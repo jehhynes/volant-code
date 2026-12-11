@@ -123,7 +123,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
 
   /**
    * The tree's keys, while the focus is in it: Up and Down go to the next and previous row, Right opens a row and Left closes it, Down in the
-   * search box goes to the first row, Escape closes the flyout. Enter and Space act as a click does, on the row's own button.
+   * search box goes to the first row, Escape closes the flyout. Enter and Space act as a click does, on the row's own button, so on a commit's
+   * row they show its whole diff.
    */
   const treeKey = (event: KeyboardEvent, target: Element): boolean => {
     const tree = target.closest<HTMLElement>('.changes-tree');
@@ -164,7 +165,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     }
 
     if ((event.key === 'ArrowRight' && row.getAttribute('aria-expanded') === 'false') || (event.key === 'ArrowLeft' && row.getAttribute('aria-expanded') === 'true')) {
-      row.click();
+      // A row whose own action is not opening (a commit's) opens from its chevron.
+      (row.parentElement!.querySelector<HTMLElement>(':scope > .tree-caret') ?? row).click();
       tree.querySelectorAll<HTMLElement>('.tree-row')[at]?.focus();
       return true;
     }

@@ -293,7 +293,7 @@ describe('the Changes list', () => {
         ? root.querySelector<HTMLElement>('[data-action="changes-back"]')!
         : text === 'Uncommitted changes'
           ? root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!
-          : [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('[data-action="tree-range"]')!;
+          : [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('.tree-row')!;
 
     // A press, as a pointer gives one, before the click: the open Go to menu closes on it.
     act(() => {

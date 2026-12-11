@@ -317,7 +317,7 @@ describe('the repository tree', () => {
     await rendered();
     await fixture.flush();
     await fixture.openTab();
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
     await rendered();
     await fixture.flush();
     release();
@@ -356,7 +356,7 @@ describe('the repository tree', () => {
   it('shows a file\'s diff in the uncommitted changes when the shown range lacks it', async () => {
     await fixture.start();
     await fixture.openTab();
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
     await rendered();
     await fixture.flush();
     await fixture.flush();

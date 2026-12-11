@@ -144,7 +144,7 @@ describe('repository reads', () => {
     await fixture.openTab();
     fixture.changesAnswers.push({ ...UNCOMMITTED, from: C2, to: C3, rows: [{ ...UNCOMMITTED.rows[0]!, path: 'left.ts' }] });
     fixture.changesGates.push(new Promise<void>((done) => (release = done)));
-    fixture.row(commit).querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row(commit).querySelector<HTMLElement>('.tree-caret')!.click();
     await rendered();
     await fixture.flush();
     await leave(source);
@@ -153,7 +153,7 @@ describe('repository reads', () => {
     const before = fixture.listGets().length;
 
     fixture.changesGates.push(new Promise<void>(() => {}));
-    fixture.row(commit).querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row(commit).querySelector<HTMLElement>('.tree-caret')!.click();
     await rendered();
     await fixture.flush();
     expect(fixture.listGets().slice(before)).toEqual([`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`]);
@@ -189,7 +189,7 @@ describe('repository reads', () => {
     await fixture.start();
     await fixture.openTab();
 
-    const click = (at: number) => fixture.row(`commit ${at}`).querySelector<HTMLElement>('.tree-row')!.click();
+    const click = (at: number) => fixture.row(`commit ${at}`).querySelector<HTMLElement>('.tree-caret')!.click();
     const toggle = async (at: number) => {
   click(at);
   await rendered();

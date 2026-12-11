@@ -72,7 +72,7 @@ describe('the Changes tree', () => {
     await rendered();
     expect(fixture.rows().map(([label]) => label)).toContain('add match table');
 
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-caret')!.click();
     await rendered();
     await fixture.flush();
     await fixture.flush();
@@ -81,16 +81,22 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
   });
 
-  it('sets what the diffs compare from a hash, a base’s diff since, FILES’ diff and main’s, keeping the tree', async () => {
+  it('sets what the diffs compare from a commit’s row, a base’s diff since, FILES’ diff and main’s, keeping the tree', async () => {
     await fixture.start();
     await fixture.openTab();
 
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    // A commit's row shows its whole diff, with no diff icon of its own, and stays closed.
+    const commit = fixture.row('query the match pool by exact distance');
+
+    expect(commit.querySelector('.tree-link.icon[data-action="tree-range"]')).toBeNull();
+    commit.querySelector<HTMLElement>('.tree-label')!.click();
     await rendered();
     await fixture.flush();
     await fixture.flush();
     expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`);
     expect(fixture.row('201-exact-scan')).toBeDefined();
+    expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.rows().map(([label]) => label)).not.toContain('3.ts');
 
     fixture.row('200-match-table').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await rendered();
@@ -182,7 +188,7 @@ describe('the Changes tree', () => {
   it("lists only an open commit's matching files when the commit is found by a path, and all of them when found by its subject", async () => {
     await fixture.start();
     await fixture.openTab();
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-caret')!.click();
     await rendered();
     await fixture.flush();
     await fixture.flush();
@@ -468,11 +474,26 @@ describe('the Changes tree', () => {
     fixture.root.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
     await rendered();
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
+    // A commit's chevron opens it in the flyout, which stays open.
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-caret')!.click();
+    await rendered();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.rows().map(([label]) => label)).toContain('3.ts');
+    expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
     // A row chosen in the flyout closes it.
     fixture.row('pool.ts').querySelector<HTMLElement>('.tree-row')!.click();
     await rendered();
     await fixture.flush();
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
+    // So does a commit's row, showing its whole diff.
+    fixture.root.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    await rendered();
+    fixture.row('drop HNSW rebuild job').querySelector<HTMLElement>('.tree-label')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
+    expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${C1}&to=${C2}`);
   });
 
   it('moves between rows with Up and Down, and opens and closes one with Right and Left', async () => {
@@ -497,6 +518,24 @@ describe('the Changes tree', () => {
     expect(fixture.rows().map(([label]) => label)).not.toContain('pool.ts');
     await press('ArrowRight');
     expect(fixture.rows().map(([label]) => label)).toContain('pool.ts');
+
+    // A commit's row opens and closes from the keys as other rows do, without changing what the diffs compare; it keeps the focus.
+    const commit = () => fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!;
+    commit().focus();
+    await press('ArrowRight');
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.rows().map(([label]) => label)).toContain('3.ts');
+    expect(document.activeElement).toBe(commit());
+    await press('ArrowLeft');
+    expect(fixture.rows().map(([label]) => label)).not.toContain('3.ts');
+    expect(document.activeElement).toBe(commit());
+    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
+    // The chevron is no Tab stop of its own, but a screen reader reaches it by its name.
+    const caret = fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-caret')!;
+
+    expect(caret.tabIndex).toBe(-1);
+    expect([caret.getAttribute('aria-label'), caret.getAttribute('aria-expanded')]).toEqual(['Expand the files of query the match pool by exact distance', 'false']);
   });
 
   it('keeps Ignore whitespace and the layout in the ⋯ menu, reading the diffs again for whitespace', async () => {
@@ -680,7 +719,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     fixture.row('200-match-table').querySelector<HTMLElement>('.tree-row')!.click();
     await rendered();
-    fixture.row('add match table').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('add match table').querySelector<HTMLElement>('.tree-caret')!.click();
     await rendered();
     await fixture.flush();
     await fixture.flush();
@@ -779,7 +818,7 @@ describe('the Changes tree', () => {
     const currentRows = () => [...fixture.tree().querySelectorAll<HTMLElement>('.tree-row[aria-current="true"]')].map((one) => one.querySelector('.tree-label')!.textContent);
 
     // Expanding a commit and choosing one of its files marks only the file aria-current, while the commit stays highlighted for its range.
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-caret')!.click();
     await rendered();
     await fixture.flush();
     await fixture.flush();
@@ -791,7 +830,7 @@ describe('the Changes tree', () => {
     expect(currentRows()).toEqual(['3.ts']);
 
     // Showing the commit's whole diff clears the file selection so the commit row itself becomes aria-current.
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
     await rendered();
     await fixture.flush();
     expect(fixture.row('query the match pool by exact distance').classList.contains('selected')).toBe(true);
@@ -802,7 +841,7 @@ describe('the Changes tree', () => {
   it('goes back from a file to the diffs first, then from a range to every change, with the one back in the bar', async () => {
     await fixture.start();
     await fixture.openTab();
-    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
     await rendered();
     await fixture.flush();
     await fixture.flush();

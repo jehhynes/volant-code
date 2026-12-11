@@ -201,8 +201,8 @@
   @media (hover: hover) and (pointer: fine) {
     /* A row keeps one height whether its controls or its age show. */
     & { height: var(--vc-row-height);
-      /* A commit's age sits at the row's end, and its diff icon and menu take its place on hover, so the subject keeps the room. */
-      &.commit:not(:hover):not(:focus-within) > .tree-link.icon, &.commit:not(:hover):not(:focus-within) > .tree-more:not(:has(.tree-menu)) { display: none; }
+      /* A commit's age sits at the row's end, and its menu takes its place on hover, so the subject keeps the room. */
+      &.commit:not(:hover):not(:focus-within) > .tree-more:not(:has(.tree-menu)) { display: none; }
       &.commit:is(:hover, :focus-within) .tree-sub, &.commit:has(.tree-menu) .tree-sub { display: none; }
     }
   }
@@ -212,6 +212,17 @@
 .tree-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target-small, var(--vc-row-height)); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
 .tree-twisty { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-icon); font-size: var(--vc-icon); color: var(--vc-muted);
   &:has(> *) { color: var(--vc-foreground); }
+}
+/* A chevron that is a target of its own (a commit's): it opens the row, which itself shows the commit's diff. */
+.tree-caret { position: relative; height: var(--vc-icon); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; cursor: pointer;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover { background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
+  }
+  /* On a touch screen its target is --vc-target wide and invisible, ending where the label starts and reaching into the indent, and as tall as
+     the row, so it takes no press from the label or the rows above and below. */
+  @media (hover: none), (pointer: coarse) {
+    &::after { content: ''; position: absolute; top: 50%; right: calc(-1 * var(--vc-gap-inline)); width: var(--vc-target); height: var(--vc-target-small); transform: translateY(-50%); }
+  }
 }
 .tree-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--vc-text-caption); color: var(--vc-muted); }
@@ -283,7 +294,8 @@
 }
 .body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--vc-muted); text-decoration: none; cursor: not-allowed; }
 /* A touch screen's targets are 44 px, each control a target of its own. The tree's rows are the exception (operator decision 2026-11-26):
-   32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target. The FILES and
+   32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target; a commit's chevron
+   alone has an invisible target 44 px wide (.tree-caret). The FILES and
    COMMITS heads, with the Files shown toggle, stay 44 px, as the tree's other header controls do. */
 @media (hover: none), (pointer: coarse) {
   .tree-item.section, .tree-item.section > .tree-row { min-height: var(--vc-target); }

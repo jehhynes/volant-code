@@ -86,8 +86,11 @@ function RefreshButton({ loading }: { loading: boolean }): VNode {
 
 const STATUS_TITLES: Record<string, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', U: 'Untracked', C: 'Conflict' };
 
-/** A tree row: a button for the row's own action, and any links and controls after it as targets of their own. */
-export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, current = selected, children, before, icon, className = '', onClick }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: string | undefined; title?: string | undefined; status?: string | undefined; selected?: boolean; current?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string; onClick?: () => void }): VNode {
+/**
+ * A tree row: a button for the row's own action, and any links and controls after it as targets of their own. A row that opens and has
+ * `onToggle` opens and closes from its chevron alone, the rest of the row doing its own action; Right and Left reach the chevron from the keyboard.
+ */
+export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, current = selected, children, before, icon, className = '', onClick, onToggle }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: string | undefined; title?: string | undefined; status?: string | undefined; selected?: boolean; current?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string; onClick?: () => void; onToggle?: () => void }): VNode {
   const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([name, value]) => [`data-${name}`, value]));
 
   return (
@@ -100,8 +103,23 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
         </span>
       ) : null}
       {open === undefined ? before : null}
+      {/* A chevron that opens the row while the row does its own action is a button of its own beside the row's, out of the Tab order, so the
+          row stays one Tab stop that Right and Left open; it keeps the focus off itself, so those keys still work after a click on it. */}
+      {open === undefined || onToggle === undefined ? null : (
+        <button
+          class={`tree-twisty tree-caret codicon codicon-chevron-${open ? 'down' : 'right'}`}
+          type="button"
+          data-action="tree-toggle"
+          tabIndex={-1}
+          aria-expanded={open}
+          aria-label={`${open ? 'Collapse' : 'Expand'} the files of ${typeof label === 'string' ? label : 'this row'}`}
+          title={open ? 'Collapse' : 'Expand'}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onToggle}
+        ></button>
+      )}
       <button class="tree-row" type="button" data-action={action} {...attrs} aria-expanded={open} aria-current={current === true ? 'true' : undefined} title={title} onClick={onClick}>
-        {open === undefined ? null : <span class={`tree-twisty codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>}
+        {open === undefined || onToggle !== undefined ? null : <span class={`tree-twisty codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>}
         {/* A row that opens has its chevron first, then its icon, as VS Code's do. */}
         {open === undefined ? null : before}
         <span class="tree-label">{label}</span>

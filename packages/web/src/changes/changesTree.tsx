@@ -1,4 +1,4 @@
-import { RepositoryTree, ToggleRow, TreeRow } from '../files/repositoryTree.js';
+import { RepositoryTree, ToggleRow, TreeHandlersContext, TreeRow } from '../files/repositoryTree.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
 import { baseName, dirName, matches, isOpen, sameRange, UNCOMMITTED } from '../files/repositoryModel.js';
@@ -6,7 +6,8 @@ import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js
 // The trees of the Changes and Files tabs: the repository and worktree and a
 // search box, then, in the Changes tab, modelled on VS Code's Source Control, CHANGES (the uncommitted files with their Viewed ticks) and COMMITS
 // (this branch's commits, then each branch it is stacked on, collapsed, then the remote default branch), and in the Files tab, modelled on its
-// Explorer, every file of the worktree as folders, and text search. Rows toggle; links choose what the diffs compare. Pinned beside the view or
+// Explorer, every file of the worktree as folders, and text search. Rows toggle, but a commit's row shows its diff and its chevron toggles it;
+// links choose what the diffs compare. Pinned beside the view or
 // opened as a flyout from the bar. Read-only: nothing here writes to git or GitHub.
 import type { ComponentChildren, VNode } from 'preact';
 import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLink, TreeData } from '@volant/shared/routes/changeRoutes';
@@ -92,7 +93,7 @@ function MenuButton({ point, label }: { point: string; label: string }): VNode {
   );
 }
 
-/** A commit's row: subject, age and the diff icon, which shows its whole diff; open, its files, each showing its diff in the commit. */
+/** A commit's row: subject and age; the row shows its whole diff and its chevron opens it to its files, each showing its diff in the commit. */
 function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommitterDate }: { sha: string; info: CommitInfo | undefined; depth: number; state: TreeState; now: number; shown: TreeRange; selectedPath: string | null; useCommitterDate: boolean }): VNode | null {
   const subject = info?.subject ?? short(sha);
 
@@ -109,13 +110,27 @@ function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommi
   const rows = open && peek !== undefined && peek !== 'loading' && !('error' in peek) ? peek.rows.filter((row) => byName || matches(state, row.path)) : null;
   const childSelected = chosen && rows !== null && selectedPath !== null && rows.some((row) => row.path === selectedPath);
   const handlers = ChangesTreeHandlersContext.use();
+  const tree = TreeHandlersContext.use();
+  const key = `commit:${sha}`;
 
   return (
     <>
-      <ToggleRow depth={depth} rowKey={`commit:${sha}`} sha={sha} open={open} label={subject} sub={info === undefined ? '' : ago(commitTime(info, useCommitterDate), now)} title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}`} selected={chosen} current={chosen && !childSelected} className="commit">
-        <RangeLink range={range} title={`Show the whole diff of ${short(sha)}`} />
+      <TreeRow
+        depth={depth}
+        action="tree-range"
+        data={{ key, sha, from: range.from, to: range.to }}
+        open={open}
+        label={subject}
+        sub={info === undefined ? '' : ago(commitTime(info, useCommitterDate), now)}
+        title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}`}
+        selected={chosen}
+        current={chosen && !childSelected}
+        className="commit"
+        onClick={() => handlers.range(range)}
+        onToggle={() => tree.toggle(key, sha)}
+      >
         <MenuButton point={sha} label={short(sha)} />
-      </ToggleRow>
+      </TreeRow>
       {!open ? null : peek === undefined || peek === 'loading' ? (
         <p class="tree-note" style={`--depth: ${depth + 1}`}>
           Reading the commit…
