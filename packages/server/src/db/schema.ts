@@ -23,6 +23,8 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE sessions SET currentAt = startedAt;
   ALTER TABLE sessions ADD COLUMN currents TEXT NOT NULL DEFAULT '[]';
   UPDATE sessions SET currents = json_array(currentAt);`,
+  // 117: a turn that ends without a done report leaves no error, so work items blocked that way before lose the sentence they kept.
+  "UPDATE workItems SET error = NULL WHERE error = 'The session finished its turn without reporting done.';",
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;

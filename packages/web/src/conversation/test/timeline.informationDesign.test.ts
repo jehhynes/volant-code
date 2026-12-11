@@ -106,11 +106,14 @@ describe('the conversation status row and question card', () => {
     expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
 
     // Routine stop on a live idle session: muted pause icon, full message and no Resume button.
-    note.innerHTML = html(renderEndedNote(session({ state: 'idle', conversation: 'full' }), false, actions, null, { tone: 'muted', text: 'The session finished its turn without reporting done.' }));
+    note.innerHTML = html(renderEndedNote(session({ state: 'idle', conversation: 'full' }), false, actions, null, { tone: 'muted', text: 'Stopped by you.' }));
     expect(note.querySelectorAll('.session-note')).toHaveLength(1);
     expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-debug-pause state-icon tone-muted');
-    expect(note.querySelector('.session-note-text')!.textContent).toBe('The session finished its turn without reporting done.');
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('Stopped by you.');
     expect(note.querySelector('[data-action="resume"]')).toBeNull();
+
+    // A turn that ended without a done report leaves no issue, so its live idle session shows no note.
+    expect(renderEndedNote(session({ state: 'idle', conversation: 'full' }), false, actions, null, null)).toBeNull();
 
     // Real failure with no session: error icon, full message and no Resume button.
     note.innerHTML = html(renderEndedNote(null, false, actions, null, { tone: 'error', text: 'Setup ended without a worktree.' }));

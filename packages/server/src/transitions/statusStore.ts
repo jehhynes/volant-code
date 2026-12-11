@@ -30,7 +30,6 @@ export interface StatusContext {
   actions: { push(action: StopSession): void };
 }
 
-export const TURN_ENDED_MESSAGE = 'The session finished its turn without reporting done.';
 export const SESSION_ENDED_MESSAGE = 'The session ended without reporting done.';
 export const TURN_ENDED_WITHOUT_APPROVAL = 'The session finished its turn without asking for approval.';
 export const SESSION_ENDED_WITHOUT_APPROVAL = 'The session ended without asking for approval.';
@@ -57,7 +56,7 @@ export function fail(store: StatusWork, now: number, id: number, cause: string):
   setStatus(store, now, id, { status: 'failed', error: cause, queuedAt: null });
 }
 
-export function block(store: StatusWork, now: number, id: number, cause: string): void {
+export function block(store: StatusWork, now: number, id: number, cause: string | null): void {
   setStatus(store, now, id, { status: 'blocked', error: cause });
 }
 
@@ -71,10 +70,13 @@ export function returnsToItsApproval(store: { work: Pick<WorkQueries, 'approval'
   return returnsToApproval(item, store.work.approval(item.id));
 }
 
-/** A run that ended without a report: `finished` for review when the prompt offered neither done nor approval, else blocked. */
+/**
+ * A run that ended without a report: `finished` for review when the prompt offered neither done nor approval, else blocked. A turn that ends
+ * without the done report its prompt offered blocks with no error, so neither the row nor the conversation shows a note for it.
+ */
 export function endRun(store: StatusWork, now: number, id: number, session: Session, turn: boolean): void {
   if (session.reports.includes('done')) {
-    block(store, now, id, turn ? TURN_ENDED_MESSAGE : SESSION_ENDED_MESSAGE);
+    block(store, now, id, turn ? null : SESSION_ENDED_MESSAGE);
   } else if (session.reports.includes('approval')) {
     block(store, now, id, turn ? TURN_ENDED_WITHOUT_APPROVAL : SESSION_ENDED_WITHOUT_APPROVAL);
   } else {

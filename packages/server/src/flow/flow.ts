@@ -17,7 +17,7 @@ import type { FlowView, ObservationEvent } from '@volant/domain/transitions/obse
 import { isStartEvent } from '@volant/domain/transitions/sessionStart';
 import { applyDoneChecked, applyLimitsDue, applyObservation, applyStart, applyStop, applyStopResult } from '../transitions/observationStore.js';
 import type { ObservationContext } from '../transitions/observationStore.js';
-import { SESSION_ENDED_MESSAGE, SESSION_ENDED_WITHOUT_APPROVAL, TURN_ENDED_MESSAGE, TURN_ENDED_WITHOUT_APPROVAL } from '../transitions/statusStore.js';
+import { SESSION_ENDED_MESSAGE, SESSION_ENDED_WITHOUT_APPROVAL, TURN_ENDED_WITHOUT_APPROVAL } from '../transitions/statusStore.js';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import type { StopEvent, StopResultEvent, StopSession } from '@volant/domain/transitions/sessionStop';
 import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
@@ -47,7 +47,6 @@ export const MESSAGES = {
   setupAtLimit: SETUP_AT_LIMIT,
   limitSkipped: LIMIT_SKIPPED,
   limitTimedOut: LIMIT_TIMED_OUT,
-  turnEnded: TURN_ENDED_MESSAGE,
   sessionEnded: SESSION_ENDED_MESSAGE,
   turnEndedWithoutApproval: TURN_ENDED_WITHOUT_APPROVAL,
   sessionEndedWithoutApproval: SESSION_ENDED_WITHOUT_APPROVAL,

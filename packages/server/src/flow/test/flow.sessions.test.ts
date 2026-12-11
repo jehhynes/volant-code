@@ -217,7 +217,7 @@ describe('sessions', () => {
 
     const b = running(h, '2', 'dev:finish');
     h.act({ type: 'state-observed', sessionId: b.session, state: 'idle', detail: null });
-    expect(h.item(b.item)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting done.' });
+    expect(h.item(b.item)).toMatchObject({ status: 'blocked', error: null });
 
     h.act({ type: 'state-observed', sessionId: b.session, state: 'running', detail: null });
     expect(h.item(b.item)).toMatchObject({ status: 'running', error: null });
@@ -462,7 +462,7 @@ describe('sessions', () => {
     expect(h.store.conversations.workItemState(item)?.headline).toBe('fixing the rest');
 
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
-    expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEnded });
+    expect(h.item(item)).toMatchObject({ status: 'blocked', error: null });
   });
 
   it('reopens a work item whose session turn ended as finished, and a resume runs it again', () => {

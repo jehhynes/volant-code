@@ -30,7 +30,7 @@ import { windowOf } from '../access/workspaces.js';
 import type { RowTarget } from './rowTarget.js';
 import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, externalRef, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
 import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
-import { SESSION_ENDED_MESSAGE, TURN_ENDED_MESSAGE } from '../transitions/statusStore.js';
+import { SESSION_ENDED_MESSAGE } from '../transitions/statusStore.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
 /** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
@@ -364,7 +364,7 @@ type RowLines = Pick<PageRow, 'time' | 'mark' | 'details' | 'issue' | 'dim'>;
 const WARNING_GLYPH = '\u{ea6c}';
 
 /** Routine stop reasons that pause a work item calmly rather than alerting with a warning icon. */
-const ROUTINE_STOPS: ReadonlySet<string> = new Set([TURN_ENDED_MESSAGE, SESSION_ENDED_MESSAGE, STOPPED, NOTHING_NEW, AUTO_START_OFF]);
+const ROUTINE_STOPS: ReadonlySet<string> = new Set([SESSION_ENDED_MESSAGE, STOPPED, NOTHING_NEW, AUTO_START_OFF]);
 
 /** The work item's active error or warning and its severity tier, or null when it has neither. */
 function itemIssue(item: WorkItemView): PageRowIssue | null {

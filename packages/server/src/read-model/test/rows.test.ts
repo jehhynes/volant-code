@@ -613,7 +613,7 @@ describe('limitTexts', () => {
     expect(sends(rowOf(setup), 'retry')).toEqual({ type: 'retry', workItemId: 1 });
     // Resumed, the setup session goes on, so Retry would start a second one; blocked for another cause, the work item has nothing to retry.
     expect(labels({ ...setup, sessions: [session({ kind: 'setup', state: 'running', rateLimit: limit })] })).not.toContain('Retry');
-    expect(labels(item(1, { status: 'blocked', error: 'The session finished its turn without reporting done.', sessions: [session({ state: 'ended' })] }))).not.toContain('Retry');
+    expect(labels(item(1, { status: 'blocked', error: null, sessions: [session({ state: 'ended' })] }))).not.toContain('Retry');
   });
 
   it('names another day by its weekday and date', () => {

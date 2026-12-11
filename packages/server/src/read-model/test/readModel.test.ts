@@ -4,7 +4,7 @@ import { MESSAGES } from '../../flow/flow.js';
 import { QUESTION_CARD, turnOf } from '@volant/domain/list/group';
 import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
-import { SESSION_ENDED_MESSAGE, TURN_ENDED_MESSAGE, TURN_ENDED_WITHOUT_APPROVAL } from '../../transitions/statusStore.js';
+import { SESSION_ENDED_MESSAGE, TURN_ENDED_WITHOUT_APPROVAL } from '../../transitions/statusStore.js';
 import { wakeText } from '@volant/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
@@ -181,11 +181,13 @@ describe('readModel', () => {
   });
 
   it('shows three calm severity tiers for work item errors, warnings and routine stops', () => {
-    // Routine stops: muted pause icon with full stop sentence in tooltip, line 3 shows only progress (no error prose).
-    const turnEnded = row(item(1, { status: 'blocked', error: TURN_ENDED_MESSAGE, state: workState('checking tests', NOW - 60_000), sessions: [session({ state: 'idle' })] }));
-    expect(turnEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: TURN_ENDED_MESSAGE, tone: 'muted' });
+    // A turn that ended without a done report blocks with no error: the plain blocked mark, progress on line 3 and no issue for a note.
+    const turnEnded = row(item(1, { status: 'blocked', error: null, state: workState('checking tests', NOW - 60_000), sessions: [session({ state: 'idle' })] }));
+    expect(turnEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: 'Blocked', tone: 'attention' });
     expect(turnEnded.details).toEqual([{ text: 'checking tests · 1m', title: null, tone: null }]);
-    expect(turnEnded.issue).toEqual({ tone: 'muted', text: TURN_ENDED_MESSAGE });
+    expect(turnEnded.issue).toBeUndefined();
+
+    // Routine stops: muted pause icon with full stop sentence in tooltip.
 
     const stopped = row(item(2, { status: 'blocked', error: STOPPED }));
     expect(stopped.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: STOPPED, tone: 'muted' });

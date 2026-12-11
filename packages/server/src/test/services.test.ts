@@ -673,7 +673,7 @@ describe('Services', () => {
 
     expect(holder.entries).toMatchObject([{ session: 's1', exitedAt: null }]);
     expect(store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false });
-    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting done.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: null });
 
     holder.exit('s1', 0);
     await services.roster.read();
