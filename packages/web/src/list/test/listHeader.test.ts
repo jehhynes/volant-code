@@ -842,6 +842,7 @@ describe('the list header', () => {
     providers: PROVIDERS,
     models: { claude: 'sonnet', codex: '' },
     modelChoices: { claude: [{ id: 'opus', label: 'opus' }, { id: 'sonnet', label: 'sonnet' }], codex: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] },
+    modes: { claude: null, codex: null },
   };
   const go = () => root.querySelector<HTMLButtonElement>('[data-action="list-dialog-go"]')!;
   const openForm = async (source: FakeSource, patch: Partial<PageHeader> = {}) => {

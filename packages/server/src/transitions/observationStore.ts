@@ -1,12 +1,12 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
-import { adoptIdentity, idleRelease, LIMIT_SKIPPED, limitAttempted, limitFound, limitTimeout, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
+import { adoptIdentity, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/provider';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from '@volant/domain/transitions/observation';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
 import type { StartEvent } from '@volant/domain/transitions/sessionStart';
 import { limitFact } from '@volant/domain/transitions/sessionHistory';
-import type { ObservedFact, SessionObservation } from '@volant/domain/transitions/sessionHistory';
+import type { ObservedFact, SessionFact, SessionObservation } from '@volant/domain/transitions/sessionHistory';
 import { timedOut, SETUP_AT_LIMIT, waitsOnLimit } from '@volant/domain/transitions/limit';
 import { doneChecked } from '@volant/domain/transitions/doneCheck';
 import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
@@ -220,7 +220,15 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
 
   const session = store.sessions.session(event.sessionId);
 
+  // An observation read from a launch the session no longer runs under, as one a switch replaced, changes nothing.
+  if (session !== null && 'launchId' in event && (event.type === 'state-observed' || event.type === 'limit-found' || event.type === 'session-ended') && !ofLaunch(session, event.launchId)) {
+    return { fact: null };
+  }
+
   switch (event.type) {
+    case 'mode-switch':
+      // Applied by `applyModeSwitch`, which the flow calls for it.
+      return { fact: null };
     case 'state-observed': {
       if (session === null) {
         return { refused: `Unknown session ${event.sessionId}.` };
@@ -263,6 +271,32 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
   }
 
   return { fact: null };
+}
+
+/**
+ * Applies a step of a switch of a session's mode (`switchStale`, `switchStepped`); a `failed` step with `ended` ends the session as its
+ * process's end does, with the step's error as the cause. Returns the History fact of its end, or the refusal of a stale step.
+ */
+export function applyModeSwitch(store: ObservationStore, context: ObservationContext, event: Extract<ObservationEvent, { type: 'mode-switch' }>, now: number): { refused: string } | { fact: SessionFact | null } {
+  const session = store.sessions.session(event.sessionId);
+  const stale = switchStale(session, event.step);
+
+  if (stale !== null) {
+    return { refused: stale };
+  }
+
+  const { step } = event;
+
+  write(store, context, switchStepped(session!, step));
+
+  if (step.step === 'failed' && step.ended === true) {
+    const current = store.sessions.session(event.sessionId)!;
+    const item = latest(store, current);
+
+    write(store, context, sessionEnded({ session: current, item, approval: item === null ? null : store.work.approval(item.id) }, { type: 'session-ended', sessionId: current.id, cause: step.error }, now));
+  }
+
+  return { fact: step.step === 'done' ? { type: 'mode-switched', to: step.to } : step.step === 'failed' ? { type: 'mode-switch-failed', to: step.to, message: step.error } : null };
 }
 
 /** Applies a session's start as its provider reported it; refuses one for a session the store does not hold. */

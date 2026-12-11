@@ -223,7 +223,7 @@ describe('Codex app-server resume', () => {
     const titles: Array<[number, string]> = [];
     const unexpected = () => { throw new Error('Unexpected call'); };
 
-    h.services.providers.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), requestsChanged: () => {}, log: () => {} });
+    h.services.providers.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), requestsChanged: () => {}, undelivered: unexpected, log: () => {} });
     for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'Named in Codex' } });
 
     expect(h.store.sessions.sessionByNativeId(thread.nativeSessionId!)!.id).toBe('claude-1');

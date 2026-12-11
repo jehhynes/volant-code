@@ -18,11 +18,13 @@ export class OperationQueries {
   readonly #find: StatementSync;
   readonly #save: StatementSync;
   readonly #trim: StatementSync;
+  readonly #settle: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#find = db.prepare('SELECT input, result FROM operations WHERE actor = ? AND command = ? AND opId = ?');
     this.#save = db.prepare('INSERT INTO operations (actor, command, opId, input, result, at) VALUES (?, ?, ?, ?, ?, ?)');
     this.#trim = db.prepare('DELETE FROM operations WHERE at < ?');
+    this.#settle = db.prepare('UPDATE operations SET result = ? WHERE actor = ? AND command = ? AND opId = ?');
   }
 
   /** The operation `actor`'s `command` with `opId` recorded, or null. */
@@ -30,6 +32,11 @@ export class OperationQueries {
     const row = this.#find.get(actor, command, opId);
 
     return row === undefined ? null : { input: text.read(row['input'], 'operations', 'input'), result: text.read(row['result'], 'operations', 'result') };
+  }
+
+  /** Replaces the result of a recorded operation, as when a command claimed before it ran records its outcome. */
+  settle(actor: string, command: string, opId: string, result: string): void {
+    this.#settle.run(result, actor, command, opId);
   }
 
   /** Records an operation at `at`, dropping those older than {@link OPERATION_KEPT_MS}; throws when one with its key exists. */

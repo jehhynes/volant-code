@@ -48,6 +48,7 @@ import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { pageUploadRoute } from './conversation/uploads.js';
 import { pageResumeRoute, pageSessionStopRoute } from './sessions/pageResume.js';
+import { interruptRoute, ModeSwitch, switchModeRoute } from './sessions/modeSwitch.js';
 import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
 import { FlowRunner } from './flow/flowRunner.js';
@@ -576,7 +577,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       new Map(
         registered.all().map(([id, kind]) => [
           id,
-          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, requestsChanged: () => conversation.sessionsChanged(), log }),
+          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, requestsChanged: () => conversation.sessionsChanged(), undelivered: (id, error) => conversation.undelivered(id, error), log }),
         ]),
       ),
     conversations: store.conversations,
@@ -661,7 +662,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, providers, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     providerListRoute(registered, () => config.current()),
     ...newSessionRoutes({
-      providers: () => registered.all().map(([id, { label }]) => ({ id, label })),
+      providers: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
       folderRoots: () => folderRootsOf(store.pageState.recentFolders(), views().snapshot),
       rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameSessionFolder),
       operations: store.operations,
@@ -690,6 +691,19 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageUploadRoute({ session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
     pageSessionStopRoute((workItemId, sessionId) => flow.send({ type: 'stop', workItemId, sessionId }).refused),
+    interruptRoute((scope) => conversation.interrupt(scope), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
+    switchModeRoute(
+      new ModeSwitch({
+        session: (id) => store.sessions.session(id),
+        provider: (session) => registered.get(session.provider),
+        providerView,
+        lanes: services.lanes,
+        step: (sessionId, step) => flow.send({ type: 'mode-switch', sessionId, step }).refused,
+        sessionsChanged: () => conversation.sessionsChanged(),
+        log,
+      }),
+      { operations: store.operations, actor: (key) => scopes.signInOf(key), now },
+    ),
     ...pagePromptRoutes(
       new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => conversation.prompts(session), input, now, log }),
     ),

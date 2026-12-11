@@ -1,5 +1,5 @@
 import { failedAtTriage, ownPrompt, retries } from '../list/group.js';
-import type { Approval, Session, Ticket, Triage, WorkItem, WorkItemStatus, Provider } from '../model.js';
+import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Provider } from '../model.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
@@ -27,7 +27,7 @@ export type WorkItemCommandEvent =
    * `carried`: Continue on another provider…, which also stops the work item's own sessions that have not ended, in any state, and records what
    * it carried to `label`, the provider's label.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; afterStop?: true; carried?: Carried }
+  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
   /** The operator's reply in an earlier session of the work item: it becomes the work item's session before the reply is sent to it. */
   | { type: 'pick-session'; workItemId: number; sessionId: string };
 
@@ -239,6 +239,8 @@ export interface ItemSessionChanges {
   prompt: string;
   provider: Provider;
   model: string | null;
+  /** The new session's mode, kept on the work item for it (`workItems.mode`); null for its provider's setting. */
+  mode: SessionMode | null;
   reopened: { patch: Partial<NewWorkItem> } | null;
   /** `pending` when the new session's run holds the work item's approval, so a run that ends without a report returns to it; else null. */
   approval: 'pending' | null;
@@ -306,7 +308,7 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
   const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED } } : null;
   const held = item.status === 'done' ? approval?.state === 'kept' : returnsToApproval(item, approval);
 
-  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), reopened, approval: held ? 'pending' : null, stop } };
+  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
 }
 
 export interface PickSessionRecords {

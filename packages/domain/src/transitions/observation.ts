@@ -1,6 +1,6 @@
 import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
 import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
-import type { IdentityChange, LiveState, ObservedSession, ProviderEvent, ProviderSessionView } from '../contract/provider.js';
+import type { IdentityChange, LiveState, ObservedSession, ProviderEvent, ProviderSessionView, SwitchStep } from '../contract/provider.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
 import { backoff, limitFor, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
@@ -22,7 +22,44 @@ export type ObservationEvent =
   /** The server typed the continue text into a session waiting on its limit, or could not, with why. */
   | { type: 'limit-attempt'; sessionId: string; error: string | null }
   /** The server did not continue a session waiting on its limit, because the operator acted in its terminal since. */
-  | { type: 'limit-skipped'; sessionId: string; reason: string };
+  | { type: 'limit-skipped'; sessionId: string; reason: string }
+  /** A step of a switch of the session's mode, as its provider reports it (`ProviderKind.switchMode`). */
+  | { type: 'mode-switch'; sessionId: string; step: SwitchStep };
+
+/** Whether an observation read from `launchId` is about the launch the session runs under now; one without a launch is. */
+export function ofLaunch(session: Pick<Session, 'launchId'>, launchId: string | undefined): boolean {
+  return launchId === undefined || (session.launchId ?? null) === launchId;
+}
+
+/**
+ * Why a switch step no longer applies, or null: the session must still run under the step's expected launch with the record the provider built
+ * the step on, so a step of a switch that recovery or another operation moved on changes nothing (G-S).
+ */
+export function switchStale(session: Session | null, step: SwitchStep): string | null {
+  if (session === null) {
+    return 'The session is gone.';
+  }
+
+  if ((session.launchId ?? null) !== step.expectedLaunch) {
+    return 'The session runs under another launch now.';
+  }
+
+  return JSON.stringify(session.providerRecord ?? null) === JSON.stringify(step.previousRecord) ? null : 'The session changed during the switch.';
+}
+
+/**
+ * A switch step's writes, once `switchStale` allowed it: each stores the provider's record; `done` also moves the session to its new launch,
+ * with a usage-limit wait rebound to it so the server's continue reaches the new process, and drops the old process's tree.
+ */
+export function switchStepped(session: Session, step: SwitchStep): SessionStep[] {
+  if (step.step !== 'done') {
+    return [{ type: 'session', sessionId: session.id, patch: { providerRecord: step.providerRecord } }];
+  }
+
+  const limit = session.rateLimit != null && session.rateLimit.launchId === step.expectedLaunch ? { rateLimit: { ...session.rateLimit, launchId: step.launchId } } : {};
+
+  return [{ type: 'session', sessionId: session.id, patch: { providerRecord: step.providerRecord, launchId: step.launchId, lastTree: null, ...limit } }];
+}
 
 /** What the flow reads of a session's provider view: what the session waits on. */
 export type FlowView = Pick<ProviderSessionView, 'waitsOn'>;

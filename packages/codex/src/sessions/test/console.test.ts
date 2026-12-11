@@ -1,3 +1,4 @@
+import { PIPELESS } from './pipeless.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@volant/holder';
 import type { Session } from '@volant/domain/model';
@@ -44,7 +45,7 @@ function setup() {
       entries.splice(0, entries.length, ...entries.map((one) => (one.session === session ? entry(session, true) : one)));
       return 0;
     },
-    screen: async () => ({ head: '', text: '' }),
+    screen: async () => ({ head: '', text: '' }), ...PIPELESS,
   };
   const terminals = new CodexTerminals({
     holder: async (start) => {
@@ -214,7 +215,7 @@ describe('Codex terminals in the holder', () => {
         t.entries.splice(0, t.entries.length, entry(session, true));
         return 0;
       },
-      screen: async () => ({ head: '', text: '' }),
+      screen: async () => ({ head: '', text: '' }), ...PIPELESS,
     };
 
     t.lookup({ holder });
@@ -326,7 +327,7 @@ describe('Codex terminals in the holder', () => {
           return [];
         },
         kill: async () => 0,
-        screen: async () => ({ head: '', text: '' }),
+        screen: async () => ({ head: '', text: '' }), ...PIPELESS,
       },
     });
 

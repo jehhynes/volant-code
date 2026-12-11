@@ -8,7 +8,7 @@ import type { ConversationAdapter, ConversationChange, ConversationChanged, Conv
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { artifactsDir } from '@volant/core/folders/paths';
-import { runsIn, SESSION_ENDED } from '@volant/domain/providers/provider';
+import { activeModes, runsIn, SESSION_ENDED } from '@volant/domain/providers/provider';
 import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
@@ -17,7 +17,7 @@ import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
-import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
+import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModesView, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
 import { ConversationLog } from './conversationLog.js';
 import type { ConversationDeps } from './conversationLog.js';
@@ -90,6 +90,8 @@ export interface SessionView {
   background: BackgroundCounts | null;
   /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
   earlier?: EarlierReply;
+  /** The modes it runs in now, the mode it can switch to and why it cannot switch now, from its provider's view. */
+  modes: SessionModesView;
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
@@ -178,6 +180,11 @@ export function sessionView(session: Session, shown: ProviderSessionView, curren
     reason,
     limit: limitOf(session, shown),
     background: backgroundCounts(session),
+    modes: {
+      active: activeModes(shown.modes),
+      switchTo: shown.modes.run === 'switch' ? (shown.modes.mode === 'terminal' ? 'structured' : 'terminal') : null,
+      switchRefusal: shown.modes.run === 'switch' ? shown.modes.switchRefusal : null,
+    },
   };
 }
 
@@ -609,6 +616,37 @@ export class ConversationService {
     finally { reservation.release(); }
   }
 
+  /**
+   * `interrupt` (`INTERRUPT`): ends the running turn of the page's session in structured mode through its adapter, which holds the session's input
+   * like an answer; why not, or null once the interrupt settled.
+   */
+  async interrupt(scope: SessionScope): Promise<string | null> {
+    const { sessionId } = scope;
+    const session = this.deps.sessions.session(sessionId);
+    const adapter = session === null ? undefined : this.#adapter(session);
+
+    if (session === null || adapter?.interrupt === undefined || !runsIn(this.deps.providerView(session), 'structured')) return 'This session has no turn to interrupt.';
+    if (session.state !== 'running' && session.state !== 'waiting') return 'No turn runs.';
+
+    const launch = session.launchId ?? null;
+    const why = await adapter.interrupt(session, { check: () => scope.recheck() === null ? this.#check(sessionId, launch) : 'The page shows another conversation now.', reserve: () => this.deps.input.reserve(sessionId, launch, 'answer') });
+
+    this.sessionsChanged();
+    return why;
+  }
+
+  /**
+   * A message its provider counted as sent that its agent dropped before taking it (`ConversationPorts.undelivered`): it leaves the conversation
+   * as a message not sent does, and goes back to the composers showing its session.
+   */
+  undelivered(id: string, error: string): void {
+    const message = this.deps.conversations.message(id);
+
+    if (message === null || this.#closed) return;
+    this.deps.conversations.updateMessage(id, { delivery: 'open' });
+    this.#delivered(id, { delivery: 'not-sent', error }, true);
+  }
+
   /** Sends a change to the windows showing its session, and to `also`, a window that must hear it wherever its scope moved, with `extra` fields. */
   #changed(sessionId: string, change: ConversationChange, also?: string, extra: { giveBack?: true } = {}): void {
     if (this.#closed) return;
@@ -905,9 +943,9 @@ export class ConversationService {
     if (showing !== null && left !== undefined) {
       this.#leftOpen.delete(showing);
 
-      // Only a provider that types messages as one joins them; another sends each alone, whatever its paste time.
+      // Only a provider that types messages as one joins them, into a session in terminal mode; another sends each alone, whatever its paste time.
       const session = this.deps.sessions.session(showing);
-      const joins = session !== null && this.#adapter(session)?.joinMessages !== undefined;
+      const joins = session !== null && this.#adapter(session)?.joinMessages !== undefined && runsIn(this.deps.providerView(session), 'terminal');
 
       for (const messages of joins ? pastedTogether(left) : left.map((message) => [message])) {
         this.#settleLeftOpen(messages);

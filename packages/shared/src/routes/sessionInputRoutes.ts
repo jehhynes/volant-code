@@ -5,6 +5,8 @@ import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
 import type { Route, StreamRoute, UploadRoute } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
+import { sessionModeSchema } from '../sessionMode.js';
+import type { SessionMode } from '../sessionMode.js';
 
 /** The most text one `console-input` types: a pasted block, not a message, which the composer sends. */
 export const CONSOLE_INPUT_CHARS = 64 * 1024;
@@ -24,6 +26,47 @@ export const ANSWER: Route<RequestAnswer, { answered: true }> = {
   response: objectOf<{ answered: true }>({ answered: trueSchema }),
   access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
+};
+
+/** How long Interrupt and a switch may take: a switch waits for the old process to end and the new one to start. */
+export const SWITCH_MS = 150_000;
+
+export type Interrupt = { scopeGen: number; opId: string; sessionId: string };
+
+/**
+ * Ends the running turn of the page's session in structured mode and keeps the session and its queued messages; answers once the interrupt has
+ * settled. 409 for a session with no turn to interrupt, and with why, such as an outcome that is not known. A repeated opId answers the first result.
+ */
+export const INTERRUPT: Route<Interrupt, { interrupted: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}interrupt`,
+  input: expecting('Expected {pageKey, scopeGen, opId, sessionId}.', objectOf<Interrupt>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema })),
+  response: objectOf<{ interrupted: true }>({ interrupted: trueSchema }),
+  access: { localOnly: false, scope: 'session' },
+  timeoutMs: SWITCH_MS,
+};
+
+/**
+ * A switch of the page's session to the other mode of a provider whose modes switch. `endsBackgroundWork`: the operator agreed to end the
+ * background work the session runs, which a switch otherwise refuses.
+ */
+export type SwitchMode = { scopeGen: number; opId: string; sessionId: string; to: SessionMode; endsBackgroundWork?: boolean };
+
+/**
+ * Switches the page's session to `to`: ends its process at a quiet point and resumes it in the other mode. 409 with why not; when the session
+ * runs background work, the refusal has the code `REFUSAL.backgroundWork` and names it, and the page asks before it sends `endsBackgroundWork`. A repeated `opId`
+ * answers the first result.
+ */
+export const SWITCH_MODE: Route<SwitchMode, { switched: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}switch-mode`,
+  input: expecting(
+    'Expected {pageKey, scopeGen, opId, sessionId, to, endsBackgroundWork?}.',
+    objectOf<SwitchMode>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, to: sessionModeSchema, endsBackgroundWork: absentOr(booleanSchema) }),
+  ),
+  response: objectOf<{ switched: true }>({ switched: trueSchema }),
+  access: { localOnly: false, scope: 'session' },
+  timeoutMs: SWITCH_MS,
 };
 
 export type Resume = { scopeGen: number; opId: string; sessionId: string };

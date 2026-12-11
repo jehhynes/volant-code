@@ -1,7 +1,7 @@
 import type { HistoryLine } from './historyLine.js';
 import { MARK_ICONS } from '@volant/shared/list/marks';
 import type { WaitKind } from '../contract/provider.js';
-import type { LimitReading, SessionState } from '../model.js';
+import type { LimitReading, SessionMode, SessionState } from '../model.js';
 import { timeAt } from '@volant/shared/time';
 
 // The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
@@ -31,7 +31,14 @@ export type SessionFact =
   | { type: 'limit-found'; limit: LimitFact }
   /** `error`: why the server could not type the continue text; null when it did. */
   | { type: 'limit-attempted'; attempt: number; error: string | null }
-  | { type: 'limit-skipped' };
+  | { type: 'limit-skipped' }
+  /** The operator's switch of the session's mode ran: it now runs in `to`. */
+  | { type: 'mode-switched'; to: SessionMode }
+  /** A switch to `to` failed, with why. */
+  | { type: 'mode-switch-failed'; to: SessionMode; message: string };
+
+/** A mode as History names it, after "runs" or "to". */
+const MODE_WORDS: Record<SessionMode, string> = { terminal: 'in the terminal', structured: 'structured' };
 
 /**
  * What a marker or roster read changed in one session of the work item `workItemId`: its state, before and after, with its detail, such as what
@@ -108,6 +115,10 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
         : { category: 'session', icon: 'warning', text: `Volant Code could not continue ${name} after its usage limit`, detail: fact.error, tone: 'warning' };
     case 'limit-skipped':
       return { category: 'session', icon: 'circle-slash', text: `Volant Code left ${name} to you after its usage limit, because you typed in it`, says: ['status', 'error'] };
+    case 'mode-switched':
+      return { category: 'session', icon: 'arrow-swap', text: `${capital(name)} now runs ${MODE_WORDS[fact.to]}`, says: ['launchId', 'providerRecord'] };
+    case 'mode-switch-failed':
+      return { category: 'session', icon: 'error', text: `Switching ${name} to run ${MODE_WORDS[fact.to]} failed`, detail: fact.message, tone: 'error' };
   }
 }
 

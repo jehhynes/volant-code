@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@volant/holder';
-import type { ConnectOptions, HolderRecord, SessionEntry, SpawnRequest } from '@volant/holder';
+import type { ConnectOptions, HolderRecord, PipeTail, SessionEntry, SpawnRequest, TailOptions } from '@volant/holder';
 import { currentHolderBuild, reserveHolderBuild } from '../install/holderInstall.js';
 
 /** How long the server waits for a started holder to answer, and for a holder it stops to exit and free its lock. */
@@ -24,6 +24,10 @@ export interface HolderConnection {
   snapshot(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null }>;
   write(session: string, data: string, key?: boolean, ifRev?: number): Promise<{ rev: number }>;
   size(session: string, cols: number, rows: number): Promise<{ rev: number }>;
+  pipes(): boolean;
+  writePipe(session: string, launch: string, data: string): Promise<void>;
+  ack(session: string, launch: string, seq: number): Promise<void>;
+  tail(options: TailOptions): Promise<PipeTail>;
   shutdown(): Promise<void>;
   onClose(listener: () => void): void;
   close(): void;

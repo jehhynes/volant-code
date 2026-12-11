@@ -1035,7 +1035,7 @@ describe('the composer list', () => {
 });
 
 describe('New session in this work item…', () => {
-  const providers = (defaultProvider: string) => ({ value: { defaultProvider, providers: PROVIDERS, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } });
+  const providers = (defaultProvider: string) => ({ value: { defaultProvider, providers: PROVIDERS, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } });
 
   it('opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent', async () => {
     const { box: input, type: typed, note, composer, calls, pending, error, send, close } = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: providers('codex') } });
@@ -1097,7 +1097,7 @@ describe('New session in this work item…', () => {
   });
 
   it("offers the New session form's Model list in the draft, kept over a reload, back to Default on a provider switch, and sends the model chosen", async () => {
-    const listed = { value: { defaultProvider: 'claude', providers: PROVIDERS, models: { claude: 'opus', codex: '' }, modelChoices: { claude: [{ id: 'sonnet', label: 'Sonnet' }], codex: [{ id: 'gpt-5.5', label: 'GPT-5.5' }] } } };
+    const listed = { value: { defaultProvider: 'claude', providers: PROVIDERS, models: { claude: 'opus', codex: '' }, modelChoices: { claude: [{ id: 'sonnet', label: 'Sonnet' }], codex: [{ id: 'gpt-5.5', label: 'GPT-5.5' }] }, modes: { claude: null, codex: null } } };
     const first = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: listed } });
     const select = () => first.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
     const options = () => [...select().options].map((one) => one.textContent);

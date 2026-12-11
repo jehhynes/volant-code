@@ -451,7 +451,7 @@ describe('the page in use', () => {
     };
     const draftPosts = () => posts.filter((post) => post.url.endsWith('/page-session'));
 
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'codex', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } };
+    answers['/providers'] = { status: 200, body: { defaultProvider: 'codex', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } };
     answers['/page-session'] = { status: 200, body: { workItemId: 1, sessionId: 's2' } };
     await hello(source, { sessions: [session({ provider: 'claude' })] });
     await typed('The work item draft');

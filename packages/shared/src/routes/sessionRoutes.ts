@@ -5,6 +5,7 @@ import { COMMAND_MS, CONTEXT_DETAILS_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
+import type { SessionMode } from '../sessionMode.js';
 
 /**
  * The context meter's details, which the page asks for on demand (`context-details`): the provider's, and the
@@ -47,6 +48,18 @@ export interface SessionView {
   readonly background: Readonly<BackgroundCounts> | null;
   /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
   readonly earlier?: EarlierReply;
+  /** The modes the session runs in, from its provider's view. */
+  readonly modes: SessionModesView;
+}
+
+/**
+ * A session's modes as the page uses them: the modes active now, which decide its Console tab, Interrupt and cards; the mode it can switch to,
+ * for a provider whose modes switch, else null; and why it cannot switch now, or null.
+ */
+export interface SessionModesView {
+  readonly active: readonly SessionMode[];
+  readonly switchTo: SessionMode | null;
+  readonly switchRefusal: string | null;
 }
 
 /** A question or approval a session asks through its provider's own protocol, answered with the `answer` command. */
@@ -55,9 +68,15 @@ export interface NativeRequest {
   id: string;
   title: string;
   kind: 'question' | 'permission' | 'unsupported';
-  questions: Array<{ id: string; question: string; options: string[]; secret?: boolean }>;
+  /** multiple: several options may be chosen; the answer joins them with ", ". */
+  questions: Array<{ id: string; question: string; options: string[]; secret?: boolean; multiple?: true }>;
   /** An approval's decisions, each with the label its button shows; `answer` sends its `id`. */
   decisions: Array<{ id: string; label: string }>;
+  /**
+   * Why Volant Code cannot tell whether the session still waits on it, as after a restart whose check failed: the card shows it with Interrupt
+   * and Stop and no decisions, and it is never answered.
+   */
+  uncertain?: string;
 }
 
 /** A prompt the session shows in its terminal, which the page reads with `prompt` and answers with `prompt-key`. */

@@ -18,7 +18,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -32,7 +39,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -97,7 +111,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -111,7 +132,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -167,7 +195,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -181,7 +216,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -251,7 +293,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -265,7 +314,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -335,7 +391,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -349,7 +412,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -414,7 +484,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -428,7 +505,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -493,7 +577,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -507,7 +598,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -580,7 +678,14 @@
           "until": 1795093200000,
           "retry": false
         },
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -597,7 +702,14 @@
           "until": 1795093200000,
           "retry": false
         },
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -662,7 +774,14 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -676,7 +795,14 @@
         "conversation": "read-only",
         "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -741,7 +867,14 @@
         "conversation": "none",
         "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -755,7 +888,14 @@
         "conversation": "none",
         "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -799,7 +939,14 @@
         "conversation": "none",
         "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -813,7 +960,14 @@
         "conversation": "none",
         "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -857,7 +1011,14 @@
         "conversation": "none",
         "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "claude",
@@ -871,7 +1032,14 @@
         "conversation": "none",
         "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -915,7 +1083,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -929,7 +1105,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -973,7 +1157,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -987,7 +1179,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1038,7 +1238,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1052,7 +1260,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1096,7 +1312,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1110,7 +1334,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1154,7 +1386,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1168,7 +1408,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1212,7 +1460,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1226,7 +1482,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1299,7 +1563,15 @@
           "until": 1795093200000,
           "retry": false
         },
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1316,7 +1588,15 @@
           "until": 1795093200000,
           "retry": false
         },
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1360,7 +1640,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1374,7 +1662,15 @@
         "conversation": "full",
         "reason": null,
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1439,7 +1735,15 @@
         "conversation": "none",
         "reason": "The session never started.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1453,7 +1757,15 @@
         "conversation": "none",
         "reason": "The session never started.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1497,7 +1809,15 @@
         "conversation": "none",
         "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1511,7 +1831,15 @@
         "conversation": "none",
         "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",
@@ -1555,7 +1883,15 @@
         "conversation": "none",
         "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "withoutHooks": {
         "provider": "codex",
@@ -1569,7 +1905,15 @@
         "conversation": "none",
         "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
-        "background": null
+        "background": null,
+        "modes": {
+          "active": [
+            "terminal",
+            "structured"
+          ],
+          "switchTo": null,
+          "switchRefusal": null
+        }
       },
       "state": {
         "id": "st-1",

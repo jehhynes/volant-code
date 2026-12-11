@@ -8,7 +8,7 @@ export const ENDING = 'a session is being ended';
  * request the session waits on; `terminal` starts a second terminal of the session, such as Codex's Console. A release is the server's own end
  * of an idle session.
  */
-export type OperationKind = 'start' | 'resume' | 'send' | 'answer' | 'terminal' | 'stop' | 'release';
+export type OperationKind = 'start' | 'resume' | 'send' | 'answer' | 'terminal' | 'stop' | 'release' | 'switch';
 
 /** An operation running in its session's lane, as the lane gives it to its work. */
 export interface LaneOperation extends SessionOperation {
@@ -30,7 +30,7 @@ export const ENDS: readonly OperationKind[] = ['stop', 'release'];
  * How long each operation holds its session's lane before the next one goes ahead. Longer than the provider's own
  * limits, such as Claude's 60-second start check, so only a write that hangs reaches it.
  */
-export const DEADLINES: Readonly<Record<OperationKind, number>> = { start: 120_000, resume: 60_000, send: 60_000, answer: 60_000, terminal: 60_000, stop: 60_000, release: 60_000 };
+export const DEADLINES: Readonly<Record<OperationKind, number>> = { start: 120_000, resume: 60_000, send: 60_000, answer: 60_000, terminal: 60_000, stop: 60_000, release: 60_000, switch: 120_000 };
 
 interface Entry {
   kind: OperationKind;
@@ -218,7 +218,8 @@ export class SessionLanes {
         },
       };
 
-      if (kind === 'resume' && stopped !== undefined) {
+      // A stop ends a resume or a switch asked for before it, before it begins.
+      if ((kind === 'resume' || kind === 'switch') && stopped !== undefined) {
         entry.cancel = () => {
           try {
             resolve(stopped());

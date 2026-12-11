@@ -86,7 +86,7 @@ export const questionsOf = (items: ReadonlyArray<MessageView | ReplyView>, given
 
   return { sessionId: given.sessionId ?? 's', ...questionsProjection(ledger, carried), drafts: given.drafts ?? {} };
 };
-export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, limit: null, context: null, ...patch });
+export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'], switchTo: null, switchRefusal: null }, background: null, limit: null, context: null, ...patch });
 export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null, ...patch });
 /** A form asking `question` that goes ahead with `action`, as the server sends it. */
@@ -250,7 +250,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'page-devices':
       return { devices: [] };
     case 'providers':
-      return { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {} };
+      return { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {} };
     case 'page-folders':
       return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repos: [], worktrees: [], computer: [] };
     case 'page-device-revoke':

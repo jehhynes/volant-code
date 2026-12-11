@@ -2,6 +2,7 @@
 // run now, and New session in this work item….
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { NewSessionMade } from '@volant/shared/routes/newSessionRoutes';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
@@ -15,8 +16,8 @@ import type { FlowRunner } from '../flow/flowRunner.js';
 const KEPT = 100;
 
 export interface NewSessionDeps {
-  /** The registered providers, in order. */
-  providers(): ReadonlyArray<{ id: string; label: string }>;
+  /** The registered providers, in order; `switches`: its sessions run in one mode at a time, which the operator chooses. */
+  providers(): ReadonlyArray<{ id: string; label: string; switches?: boolean }>;
   /** The folders the form offers first, which bound a paired device's folders. */
   folderRoots(): FolderRoots;
   /** Puts a folder new work was created in first among the recent folders. */
@@ -30,12 +31,12 @@ export interface NewSessionDeps {
    * Makes a standalone session, empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
    * runs with the work item in the transaction that makes it.
    */
-  newStandalone(folder: string, provider: string, model: string | null, prompt: string | null, made: (workItemId: number) => void): { workItemId: number } | { refused: string };
+  newStandalone(folder: string, provider: string, model: string | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode): { workItemId: number } | { refused: string };
   /**
    * Makes an ad-hoc task with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not.
    * `made` runs with the work item in the transaction that makes it.
    */
-  newTask(folder: string, provider: string, model: string | null, prompt: string, start: boolean, made: (workItemId: number) => void): { workItemId: number } | { refused: string };
+  newTask(folder: string, provider: string, model: string | null, prompt: string, start: boolean, made: (workItemId: number) => void, mode?: SessionMode): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
   /** Runs a schedule now: the run's work item, or why not. */
@@ -45,7 +46,7 @@ export interface NewSessionDeps {
    * when not null, once the sessions of its ticket in a turn were stopped: the session, or why not. `made` runs with the session in the
    * transaction that makes it.
    */
-  newItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }>;
+  newItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void, mode?: SessionMode): Promise<{ sessionId: string } | { refused: string }>;
   /** Opens a work item on the page that holds `key`, as its `select` does. */
   show(key: string, workItemId: number): void;
   /** What the page that holds `key` shows: its work item and the earlier session it chose, as text to compare; null for no page. */
@@ -57,9 +58,9 @@ export interface NewSessionDeps {
 /** The work New session, New session in this work item… and Run now make through the flow: a standalone session, a task, a work item's session and a schedule's run. */
 export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'newTask' | 'runSchedule' | 'newItemSession'> {
   return {
-    newItemSession: (workItemId, prompt, provider, model, made) => flow.startItemSession(workItemId, prompt, provider, model, made),
-    newStandalone: (folder, provider, model, prompt, made) => flow.makeWorkItem({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.', made),
-    newTask: (folder, provider, model, prompt, start, made) => flow.makeWorkItem({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
+    newItemSession: (workItemId, prompt, provider, model, made, mode) => flow.startItemSession(workItemId, prompt, provider, model, made, undefined, mode),
+    newStandalone: (folder, provider, model, prompt, made, mode) => flow.makeWorkItem({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }) }, 'The session was not made.', made),
+    newTask: (folder, provider, model, prompt, start, made, mode) => flow.makeWorkItem({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model, ...(mode === undefined ? {} : { mode }) }, 'The task was not made.', made),
     runSchedule: (name) => flow.runSchedule(name),
   };
 }
@@ -68,6 +69,9 @@ export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' |
 export function providerChoiceError(labels: readonly string[]): string {
   return labels.length === 0 ? 'No provider is registered.' : `Choose ${labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`}.`;
 }
+
+/** Why a mode is refused for `provider`: one whose modes do not switch takes none. */
+export const NO_MODE_CHOICE = "This provider's sessions run in one mode, so no mode can be chosen.";
 
 /** Keeps `answer` by `key`, dropping the oldest past `KEPT`. */
 function keep<T>(answers: Map<string, T>, key: string, answer: T): void {
@@ -99,11 +103,15 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     }),
     // Without a first message, or with `run` `now`, a standalone session that starts at once; with `queue` or `wait`, an ad-hoc task
     // started when a slot is free or waiting for Start. The folder must pass `allowedFolder`; the work item opens on the page.
-    handleRoute(NEW_SESSION, async ({ opId, folder, provider, model, prompt, run }, { key, remote }) => {
+    handleRoute(NEW_SESSION, async ({ opId, folder, provider, model, prompt, run, mode }, { key, remote }) => {
       const providers = deps.providers();
 
       if (!providers.some((one) => one.id === provider)) {
         return { status: 400, body: { error: providerChoiceError(providers.map((one) => one.label)) } };
+      }
+
+      if (mode !== undefined && providers.find((one) => one.id === provider)?.switches !== true) {
+        return { status: 400, body: { error: NO_MODE_CHOICE } };
       }
 
       const message = prompt?.trim() ?? '';
@@ -119,7 +127,8 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return pageClosed();
       }
 
-      const operation = operationKey(actor, 'new-session', opId, [folder, provider, model, prompt, run]);
+      // Without a mode the key is the one it had before a mode could be chosen.
+      const operation = operationKey(actor, 'new-session', opId, [folder, provider, model, prompt, run, ...(mode === undefined ? [] : [mode])]);
       const earlier = repeated<NewSessionMade>(deps.operations, operation);
 
       if (earlier !== null) {
@@ -135,7 +144,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       const chosen = model?.trim() ?? null;
       const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder, run });
       const made = (workItemId: number): void => record(deps.operations, operation, answer(workItemId), deps.now());
-      const result = run === 'now' ? deps.newStandalone(allowed.folder, provider, chosen, message === '' ? null : message, made) : deps.newTask(allowed.folder, provider, chosen, message, run === 'queue', made);
+      const result = run === 'now' ? deps.newStandalone(allowed.folder, provider, chosen, message === '' ? null : message, made, mode) : deps.newTask(allowed.folder, provider, chosen, message, run === 'queue', made, mode);
 
       if ('refused' in result) {
         return { status: 409, body: { error: result.refused } };
@@ -152,7 +161,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     // server restart, answers the first session and starts none while the page shows its work item and sends the same text, provider and model.
     handleWorkItemRoute(
       PAGE_SESSION,
-      async ({ opId, provider, model, text }, { key, workItemId }) => {
+      async ({ opId, provider, model, text, mode }, { key, workItemId }) => {
         const actor = deps.actor(key)!;
 
         if (text.trim() === '') {
@@ -160,7 +169,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         }
 
         const chosen = model?.trim() ?? null;
-        const operation = newConversation(actor, opId, workItemId, text, provider, chosen);
+        const operation = newConversation(actor, opId, workItemId, text, provider, chosen, mode);
         const waiting = starting.get(`${actor} ${opId}`);
 
         if (waiting !== undefined) {
@@ -169,7 +178,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
         const reply = (async (): Promise<ReplyTo<typeof PAGE_SESSION>> => {
           const before = deps.shown(key);
-          const made = await deps.newItemSession(workItemId, text, provider, chosen, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
+          const made = await deps.newItemSession(workItemId, text, provider, chosen, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()), mode);
 
           if ('refused' in made) {
             return { status: 409, body: { error: made.refused } };
@@ -196,11 +205,16 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       {
         // The provider and the sign-in first, then a repeat, before the scope generation is checked, since a page that reconnects retries under a
         // new key and scope generation.
-        before: ({ opId, provider, model, text }, { key }, shown) => {
+        before: ({ opId, provider, model, text, mode }, { key }, shown) => {
           const providers = deps.providers();
 
           if (provider !== undefined && !providers.some((one) => one.id === provider)) {
             return { status: 400, body: { error: providerChoiceError(providers.map((one) => one.label)) } };
+          }
+
+          // A mode belongs to the provider it was chosen for, which must switch modes.
+          if (mode !== undefined && (provider === undefined || providers.find((one) => one.id === provider)?.switches !== true)) {
+            return { status: 400, body: { error: provider === undefined ? 'Choose a provider for the mode.' : NO_MODE_CHOICE } };
           }
 
           // A model belongs to the provider it was chosen for, which the latest session's may not be.
@@ -214,7 +228,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
             return pageClosed();
           }
 
-          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, provider, model?.trim() ?? null)) ?? undefined);
+          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, provider, model?.trim() ?? null, mode)) ?? undefined);
         },
       },
     ),
@@ -246,7 +260,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 }
 
 /** A New session in this work item…'s operation, kept by sign-in and bound to the work item the page shows. */
-function newConversation(actor: string, opId: string, workItemId: number, text: string, provider: string | undefined, model: string | null): OperationKey {
-  // Default keeps the key it had before a model could be chosen, so a send retried across an upgrade answers its first session.
-  return operationKey(actor, 'new-conversation', opId, [workItemId, text, provider ?? null, ...(model === null ? [] : [model])]);
+function newConversation(actor: string, opId: string, workItemId: number, text: string, provider: string | undefined, model: string | null, mode?: SessionMode): OperationKey {
+  // Default keeps the key it had before a model or mode could be chosen, so a send retried across an upgrade answers its first session.
+  return operationKey(actor, 'new-conversation', opId, [workItemId, text, provider ?? null, ...(model === null && mode === undefined ? [] : [model]), ...(mode === undefined ? [] : [mode])]);
 }

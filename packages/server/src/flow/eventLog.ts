@@ -21,7 +21,7 @@ const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENT
  * polls and roster reads, are logged only when they change a row.
  */
 export function alwaysLogged(event: FlowEvent): boolean {
-  return ALWAYS_LOGGED.has(event.type) || (event.type === 'stop-succeeded' && event.resuming === true);
+  return ALWAYS_LOGGED.has(event.type) || (event.type === 'stop-succeeded' && event.resuming === true) || (event.type === 'mode-switch' && (event.step.step === 'done' || event.step.step === 'failed'));
 }
 
 function actorOf(type: FlowEvent['type']): Actor {
@@ -156,6 +156,8 @@ export function recordFact(event: FlowEvent): RecordFact | null {
       return { type: 'item-session-started' };
     case 'conversation-title':
       return { type: 'conversation-titled', title: event.text };
+    case 'mode-switch':
+      return { type: 'mode-switch-stepped' };
     // A dropped result's entry is what later work in the same event changed, such as the next triage the queue started.
     case 'triage-succeeded':
     case 'triage-failed':

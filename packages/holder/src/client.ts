@@ -117,6 +117,14 @@ export interface HolderAccess {
   /** Ends the session's program; with `launch`, only while its owner names that launch. */
   kill(session: string, launch?: string): Promise<number | null>;
   screen(session: string): Promise<{ head: string; text: string }>;
+  /** Whether the holder holds pipe programs (`PIPE_PROTOCOL`), so a structured session can start in it. */
+  pipes(): boolean;
+  /** Writes to a pipe program's stdin under its launch. */
+  writePipe(session: string, launch: string, data: string): Promise<void>;
+  /** Raises a pipe program's ack floor. */
+  ack(session: string, launch: string, seq: number): Promise<void>;
+  /** Follows a pipe program's stdout on a connection of its own. */
+  tail(options: TailOptions): Promise<PipeTail>;
 }
 
 /** The running holder, as the server finds it; `gone`: no holder holds the lock, so every session it held has ended. */
@@ -192,6 +200,11 @@ export class HolderClient {
   /** Types without attaching. When ifRev is given, the holder refuses input if the screen revision changed. */
   async write(session: string, data: string, key = false, ifRev?: number): Promise<{ rev: number }> {
     return { rev: (await this.#request({ type: 'write', session, data, ...(key ? { key: true } : {}), ...(ifRev === undefined ? {} : { ifRev }) }, 'written')).rev };
+  }
+
+  /** Whether the holder holds pipe programs: it speaks a supported protocol of `PIPE_PROTOCOL` or later. */
+  pipes(): boolean {
+    return this.compatible && this.welcome.protocol >= PIPE_PROTOCOL;
   }
 
   /** Writes to a pipe program's stdin under its launch; resolves once the holder has written it. */

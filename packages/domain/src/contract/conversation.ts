@@ -184,8 +184,8 @@ export interface ConversationAdapter {
   details?(session: Session): ProviderContextDetails | Promise<ProviderContextDetails>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /**
-   * Structured mode: ends the running turn and keeps the session and its queued messages, holding its input like an answer; resolves once the
-   * interrupt is settled, with why not, or null. No provider has it yet; it becomes required of structured providers once both implement it.
+   * Structured mode: ends the running turn and keeps the session and its queued messages, holding its input like an answer (`guard.reserve`);
+   * resolves once the interrupt is settled, with why not, or null. Required of every provider that runs structured sessions (`checkModes`).
    */
   interrupt?(session: Session, guard: ResolveGuard): Promise<string | null>;
   /** A dictated message's text as the provider types it after the message's tags; the text as written for a provider that does not escape it. */
@@ -220,6 +220,11 @@ export interface ConversationPorts {
   providerTitle(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** The session's native requests changed, which the page shows. */
   requestsChanged(): void;
+  /**
+   * A message the provider counted as sent was dropped before its agent took it, as a queued message cancelled by a Stop: it leaves the
+   * conversation, its answers reopen and its text goes back to the composers showing the session, as for a message not sent.
+   */
+  undelivered(messageId: string, error: string): void;
   log(line: string, level?: LogLevel): void;
 }
 

@@ -1,5 +1,5 @@
 // The New session form's provider choice: the providers whose CLI the server finds, and each one's models.
-import { providerDescriptor, providerValues } from '@volant/domain/providers/provider';
+import { providerDescriptor, providerValues, startMode } from '@volant/domain/providers/provider';
 import type { ProviderKind } from '@volant/domain/contract/provider';
 import type { Registry } from '@volant/shared/registry';
 import { PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
@@ -56,6 +56,8 @@ export function providerListRoute(providers: Pick<Registry<ProviderKind>, 'all'>
         providers: installed.map(({ id, kind }) => providerDescriptor([id, kind])),
         models: Object.fromEntries(installed.map(({ id, configured }) => [id, configured])),
         modelChoices: Object.fromEntries(installed.map(({ id, choices }) => [id, choices])),
+        // The Mode select starts at the mode the provider's setting gives a new session.
+        modes: Object.fromEntries(installed.map(({ id, kind }) => [id, kind.modes.run === 'switch' ? { default: startMode(kind.modes, providerValues(config().settings.sessions, kind.settings), kind.settings, null) } : null])),
         ...(installed.length === 0 ? { error: noneInstalled(providers.all().map(([, { label }]) => label)) } : {}),
       },
     };

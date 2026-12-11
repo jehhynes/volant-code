@@ -185,6 +185,13 @@ export interface ProviderKind extends ProviderDeclaration {
    * `settle`, which reports it to the flow. A release the provider puts off or skips, as while a terminal is attached, settles nothing.
    */
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
+  /**
+   * `run: 'switch'` only: ends the session's process at its quiet point and starts it in the other mode under `nextLaunchId`, reporting each
+   * step to the flow through `settle`, which answers why the flow refused it, or null. `operation` is its place in the session's lane, which
+   * a Stop, Delete or the lane's deadline invalidates. Why not, or null once switched; `background` when only background work the operator
+   * has not agreed to end refused it.
+   */
+  switchMode?(action: SwitchAction, settle: (step: SwitchStep) => Promise<string | null>, operation: SessionOperation): Promise<{ error: string; background?: true } | null>;
   /** Its own work on the server's minute timer, such as releasing sessions idle past the limit; absent with none. */
   wake?(): void;
   /**
@@ -280,12 +287,15 @@ export interface IdentityChange {
 
 /** What a provider tells the flow about its sessions (`ProviderPorts.send`). */
 export type ProviderEvent =
-  /** A live session's state from its provider's fast signal; `limit`: what the provider read about the limit a turn ended at. */
-  | { type: 'state-observed'; sessionId: string; state: LiveState; detail: string | null; limit?: LimitReading | null }
-  /** A limit read after the turn end's state, such as one its CLI writes just after the turn ends. */
-  | { type: 'limit-found'; sessionId: string; limit: LimitReading }
-  /** The process the server held for the session is gone, with why, such as its terminal holder stopping. */
-  | { type: 'session-ended'; sessionId: string; cause: string }
+  /**
+   * A live session's state from its provider's fast signal; `limit`: what the provider read about the limit a turn ended at. `launchId`: the
+   * launch it was read from, so one from a launch the session no longer runs under changes nothing.
+   */
+  | { type: 'state-observed'; sessionId: string; state: LiveState; detail: string | null; limit?: LimitReading | null; launchId?: string }
+  /** A limit read after the turn end's state, such as one its CLI writes just after the turn ends; `launchId` as for `state-observed`. */
+  | { type: 'limit-found'; sessionId: string; limit: LimitReading; launchId?: string }
+  /** The process the server held for the session is gone, with why, such as its terminal holder stopping; `launchId` as for `state-observed`. */
+  | { type: 'session-ended'; sessionId: string; cause: string; launchId?: string }
   /** The held session has been idle past its provider's idle limit, so the server ends it. */
   | { type: 'idle-release'; sessionId: string }
   /**
@@ -312,6 +322,29 @@ export type StartAction = {
   /** The mode it starts in: one of its provider's modes, and for `together`, `structured`, which drives it. */
   mode: SessionMode;
 } & SessionLaunch;
+
+/** A switch of one session's mode, which travels like `StopAction`. */
+export interface SwitchAction {
+  sessionId: string;
+  to: SessionMode;
+  /** The launch the session runs under, which the switch ends. */
+  launchId: string;
+  /** The launch the switch starts, chosen by the server so a restarted server can tell it. */
+  nextLaunchId: string;
+  /** The operator agreed, in the authorized request, to end the background work the session runs (§10.1). */
+  endsBackgroundWork: boolean;
+}
+
+/**
+ * A step of a switch (§10.2), with the record the provider built for it. The flow applies it in one transaction only while the session's launch
+ * is `expectedLaunch` and its stored record is `previousRecord`, so a step of a switch that recovery or another operation moved on changes
+ * nothing. `done` moves the session to `launchId`; `failed` with `ended` ends the session, whose old process is gone and new one never ran.
+ */
+export type SwitchStep =
+  | { step: 'begun'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; providerRecord: ProviderRecord }
+  | { step: 'ended-old'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; providerRecord: ProviderRecord }
+  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; launchId: string; providerRecord: ProviderRecord }
+  | { step: 'failed'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; error: string; ended?: true; providerRecord: ProviderRecord };
 
 export type StopReason = 'operator' | 'release';
 

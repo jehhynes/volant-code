@@ -3,6 +3,8 @@
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
 import type { Schema } from './schema.js';
+import { sessionModeSchema } from '../sessionMode.js';
+import type { SessionMode } from '../sessionMode.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, recordOf, stringSchema, textUpTo, trueSchema } from './schema.js';
 
 /** The providers whose CLI the server finds, in its order, with each one's configured model and the form's model choices. */
@@ -11,6 +13,8 @@ export interface ProviderList {
   providers: ProviderDescriptor[];
   models: Record<string, string>;
   modelChoices: Record<string, ModelChoice[]>;
+  /** For each provider whose modes switch, the mode its setting gives new sessions, which the form's Mode select starts at; null for any other. */
+  modes: Record<string, { default: SessionMode } | null>;
   /** Why no provider is offered, when none is installed. */
   error?: string;
 }
@@ -24,6 +28,7 @@ export const PROVIDER_LIST: Route<Record<string, never>, ProviderList> = {
     providers: arrayOf(objectOf<ProviderDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })) })),
     models: recordOf(stringSchema),
     modelChoices: recordOf(arrayOf(objectOf<ModelChoice>({ id: stringSchema, label: stringSchema }))),
+    modes: recordOf(nullOr(objectOf<{ default: SessionMode }>({ default: sessionModeSchema }))),
     error: absentOr(stringSchema),
   }),
   access: { localOnly: false, scope: 'page' },
@@ -86,6 +91,8 @@ export type NewSession = {
   /** The first message; none when left out. */
   prompt?: string;
   run: NewSessionRun;
+  /** The mode of its session, for a provider whose modes switch; left out for its setting's. */
+  mode?: SessionMode;
 };
 
 export interface NewSessionMade {
@@ -96,14 +103,14 @@ export interface NewSessionMade {
 
 /**
  * A standalone session, or with `run` `queue` or `wait` and a first message an ad-hoc task; the work item opens on the page. 400
- * for a folder the page may not use or a provider that is not registered, 409 with the server's refusal. A repeated `opId` of the same sign-in, also
+ * for a folder the page may not use, a provider that is not registered or a mode its provider does not switch to, 409 with the server's refusal. A repeated `opId` of the same sign-in, also
  * after a reconnect or a server restart, answers the first success, and 409 with other fields.
  */
 export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
   input: expecting(
-    'Expected {opId, folder, provider, model?, prompt?, run?}.',
+    'Expected {opId, folder, provider, model?, prompt?, run?, mode?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
       folder: stringSchema,
@@ -111,6 +118,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       model: modelSchema,
       prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : textUpTo(MAX_MESSAGE_CHARS).parse(value)) },
       run: { parse: (value) => (value === undefined || value === null ? { value: 'now' } : oneOf<NewSessionRun>('now', 'queue', 'wait').parse(value)) },
+      mode: absentOr(sessionModeSchema),
     }),
   ),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
@@ -134,6 +142,8 @@ export type ItemSession = {
   provider?: string;
   /** A model of `provider`'s, which needs `provider`; null or left out for the model the session would start with otherwise. */
   model?: string | null;
+  /** The new session's mode, for a provider whose modes switch; left out for its setting's. */
+  mode?: SessionMode;
 };
 
 /**
@@ -146,8 +156,8 @@ export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: s
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-session`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, text, provider?, model?}.',
-    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), provider: absentOr(stringSchema), model: absentOr(modelSchema) }),
+    'Expected {pageKey, scopeGen, opId, text, provider?, model?, mode?}.',
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), provider: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema) }),
   ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },

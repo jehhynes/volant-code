@@ -114,6 +114,8 @@ function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): Pr
         cannotSend: () => null,
         close: () => {},
         requests: (session) => [...(script.requests.has(session.id) ? [script.requests.get(session.id)!] : [])],
+      // Structured providers must take Interrupt; this one has no turn to end.
+      interrupt: async () => 'No turn runs.',
         answer: async (session, id, answer) => {
           if (script.requests.get(session.id)?.id !== id) throw new Error('Acme has no such request.');
           script.answers.push({ id, answer });
@@ -202,7 +204,7 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
     // New session offers Acme alone, as the default, with its configured model and its choices.
     expect(await routeOf(app, PROVIDER_LIST.path)({ pageKey: page })).toEqual({
       status: 200,
-      body: { defaultProvider: 'acme', providers: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }] } },
+      body: { defaultProvider: 'acme', providers: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }] }, modes: { acme: null } },
     });
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, provider: 'claude', prompt: 'Hello' })).toEqual({ status: 400, body: { error: 'Choose Acme.' } });
 

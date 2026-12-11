@@ -135,10 +135,11 @@ describe('New session in this work item…', () => {
   const item = { id: 4, status: 'finished' as const };
   const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, provider: 'claude', ticketSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
 
-  it('starts with the trimmed message in the chosen provider, else the work item’s, and the trimmed model chosen, else none', () => {
-    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5', reopened: null, approval: null, stop: [] } });
+  it('starts with the trimmed message in the chosen provider, else the work item’s, and the trimmed model and the mode chosen, else none', () => {
+    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5', mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, provider: 'kite', mode: 'structured' })).toMatchObject({ changes: { provider: 'kite', mode: 'structured' } });
   });
 
   it('starts in a work item not started, in progress, blocked, ready for review or failed, as it is', () => {

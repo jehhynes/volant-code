@@ -75,6 +75,8 @@ export const REFUSAL = {
   notOffered: 'not-offered',
   /** A worktree that is no longer one of the work item's worktrees, as after its folder was removed (409). */
   worktreeGone: 'worktree-gone',
+  /** A switch of a session's mode that would end background work the operator has not agreed to end (409); the text names the work. */
+  backgroundWork: 'background-work',
 } as const;
 
 export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];

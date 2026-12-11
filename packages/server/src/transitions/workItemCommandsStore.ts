@@ -184,7 +184,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     return outcome;
   }
 
-  const { prompt, provider, model, reopened, approval, stop } = outcome.changes;
+  const { prompt, provider, model, mode, reopened, approval, stop } = outcome.changes;
   const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider) ?? freshRefusal(store, context, item!);
 
   if (refused !== null) {
@@ -203,7 +203,12 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     return { made: { workItemId: event.workItemId, stopping: stop.map((session) => session.id) }, fact: { type: 'item-session-stopping' } };
   }
 
-  const sessionId = startSession(store, context, item!, { prompt, provider, model });
+  // The mode chosen for this session waits on the work item for its start, which takes it (workItems.mode).
+  if (mode !== null) {
+    store.work.updateWorkItem(item!.id, { mode });
+  }
+
+  const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, provider, model });
 
   if (reopened !== null) {
     store.work.updateWorkItem(event.workItemId, reopened.patch);

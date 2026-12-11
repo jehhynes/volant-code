@@ -1,3 +1,4 @@
+import { PIPELESS } from './pipeless.js';
 import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
@@ -365,6 +366,11 @@ export class FakeHolder implements HolderConnection {
     entry.exitedAt = this.now();
     entry.exitCode = exitCode;
   }
+
+  readonly pipes = PIPELESS.pipes;
+  readonly writePipe = PIPELESS.writePipe;
+  readonly ack = PIPELESS.ack;
+  readonly tail = PIPELESS.tail;
 
   async screen(session: string): Promise<{ head: string; text: string }> {
     const output = this.screens.get(session);

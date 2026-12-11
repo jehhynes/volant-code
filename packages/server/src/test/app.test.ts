@@ -248,7 +248,7 @@ describe('session provider metadata', () => {
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    expect(await routeOf(app, PROVIDER_LIST.path)({})).toEqual({ status: 200, body: { defaultProvider: 'claude', providers: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' } });
+    expect(await routeOf(app, PROVIDER_LIST.path)({})).toEqual({ status: 200, body: { defaultProvider: 'claude', providers: [], models: {}, modelChoices: {}, modes: {}, error: 'Neither Claude nor Codex is installed.' } });
     expect([noneInstalled([]), noneInstalled(['Claude']), noneInstalled(['Ada', 'Ben', 'Claude'])]).toEqual(['No provider is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);
   });
 });

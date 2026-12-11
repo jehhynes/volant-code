@@ -12,6 +12,8 @@ import { settingsDifferences, threadSettings } from '../app-server/threadSetting
 import type { ThreadSettings } from '../app-server/threadSettings.js';
 import { isThread } from '../view.js';
 
+/** How long an interrupt waits for Codex to report its turn completed. */
+export const INTERRUPT_MS = 30_000;
 const UNKNOWN = 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.';
 /** The labels of an approval's decisions Codex names; another decision shows by its name. */
 const DECISIONS: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Allow for this session', decline: 'Deny', cancel: 'Cancel' };
@@ -52,6 +54,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #current = new Map<string, ThreadSettings>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
+  /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
+  #interrupts = new Map<string, () => void>();
   readonly #unlisten: () => void;
   #closed = false;
 
@@ -240,7 +244,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const item = object(params['item']);
       this.#toolItems.set(`${session.id}:${String(item['id'])}`, item);
     }
-    if (event['method'] === 'turn/completed') this.#uncertainChecks.delete(session.id);
+    if (event['method'] === 'turn/completed') {
+      this.#uncertainChecks.delete(session.id);
+      this.#interrupts.get(`${String(params['threadId'])} ${String(object(params['turn'])['id'])}`)?.();
+    }
     if (event['method'] === 'item/completed') {
       const item = object(params['item']);
       if (this.#followed.get(session.id) !== this.#revision(session)) this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
@@ -277,6 +284,38 @@ export class CodexConversationAdapter implements ConversationAdapter {
       await this.deps.appServer.respond(request.nativeId, { answers: Object.fromEntries(request.view.questions.map(q => [q.id, { answers: [answers[q.id]] }])) });
     } else throw new Error('Answer this Codex request in its terminal.');
     this.#requests.delete(id);
+  }
+
+  /**
+   * Ends the thread's running turn with `turn/interrupt`, as its stop does, holding the session's input like an answer; resolves once Codex reports
+   * that turn completed, or with why not. The waiter for that turn is set before the request, so its completion is never missed; past
+   * `INTERRUPT_MS` its outcome is unknown, and it is never sent again.
+   */
+  async interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
+    let reservation: Awaited<ReturnType<ResolveGuard['reserve']>>;
+    try { reservation = await guard.reserve(); } catch (error) { return String(error); }
+    if ('refused' in reservation) return reservation.refused;
+    try {
+      const why = (reservation.current() ? null : SUPERSEDED) ?? guard.check();
+      if (why !== null) return why;
+      const threadId = session.nativeSessionId;
+      if (threadId === null) return 'The session has no Codex thread yet.';
+      const active = (await this.deps.runner.history(threadId)).filter((turn) => turn['status'] === 'inProgress');
+      if (active.length === 0) return 'No turn runs.';
+      const ended = active.map((turn) => new Promise<void>((resolve) => this.#interrupts.set(`${threadId} ${String(turn['id'])}`, resolve)));
+      try {
+        for (const turn of active) await this.deps.appServer.request('turn/interrupt', { threadId, turnId: turn['id'] }, () => (reservation.current() ? null : SUPERSEDED) ?? guard.check());
+        let timer: NodeJS.Timeout | undefined;
+        const late = new Promise<string>((resolve) => { timer = setTimeout(() => resolve(`Codex did not end the turn within ${INTERRUPT_MS / 1000} seconds; whether it was interrupted is unknown.`), INTERRUPT_MS); });
+        const answer = await Promise.race([Promise.all(ended).then(() => null), late]);
+        clearTimeout(timer);
+        return answer;
+      } finally {
+        for (const turn of active) this.#interrupts.delete(`${threadId} ${String(turn['id'])}`);
+      }
+    } catch (error) {
+      return `Codex interrupt failed: ${String(error)}`;
+    } finally { reservation.release(); }
   }
 
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {

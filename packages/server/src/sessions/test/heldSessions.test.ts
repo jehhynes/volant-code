@@ -1,3 +1,4 @@
+import { PIPELESS } from '../../test/pipeless.js';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo, Server, Socket } from 'node:net';
@@ -47,7 +48,7 @@ function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
     spawn: async () => ({ session: 's', pid: 1 }),
     list: async () => [...entries],
     kill: async () => 0,
-    screen: async () => ({ head: '', text: '' }),
+    screen: async () => ({ head: '', text: '' }), ...PIPELESS,
     snapshot: async () => { throw new Error('Unexpected snapshot'); },
     write: async () => { throw new Error('Unexpected write'); },
     size: async () => { throw new Error('Unexpected resize'); },

@@ -1,3 +1,4 @@
+import { PIPELESS } from './pipeless.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import type { ProviderEvent, SessionRunner, ResumeLaunch } from '@volant/domain/contract/provider';
@@ -35,7 +36,7 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   let stopRunning = (): void => undefined;
   // Past its deadline the lane answers the running resume and goes on, but no later operation has started, so `current()` stays true.
   let expireRunning = (): void => undefined;
-  let lookup: HolderLookup = { holder: { list: async () => entries, spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }) } };
+  let lookup: HolderLookup = { holder: { list: async () => entries, spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }), ...PIPELESS } };
   const resumes: Array<Parameters<NonNullable<SessionRunner['resumeHeld']>>> = [];
   const runner = {
     leftovers: vi.fn<NonNullable<SessionRunner['leftovers']>>(async () => []),
@@ -211,7 +212,7 @@ describe('HeldResume resume', () => {
     const h = ports(session());
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
-    const lookup: HolderLookup = { holder: { list: async () => (phase === 'the holder list' ? (h.stop(), await held, []) : []), spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }) } };
+    const lookup: HolderLookup = { holder: { list: async () => (phase === 'the holder list' ? (h.stop(), await held, []) : []), spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }), ...PIPELESS } };
 
     h.holderIs(lookup);
     h.runner.leftovers.mockImplementationOnce(async () => (phase === 'the leftovers check' ? (h.stop(), await held, []) : []));

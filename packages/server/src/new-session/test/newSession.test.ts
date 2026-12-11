@@ -128,7 +128,7 @@ describe("the New session form's routes", () => {
     // A task needs a message; bad fields, a provider that is not registered, a missing or relative folder and the flow's refusal create nothing.
     expect(await answer(NEW_SESSION.path, { opId: 's5', folder, provider: 'claude', prompt: ' ', run: 'wait' })).toEqual({ status: 400, body: { error: 'A task needs a first message.' } });
     for (const bad of [{ run: 'later' }, { model: ' ' }, { model: 'm'.repeat(201) }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
-      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?}.', code: 'invalid-input' } });
+      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?, mode?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     // A folder deleted after the form listed it, and a file, are each refused in the words a start and a resume use.

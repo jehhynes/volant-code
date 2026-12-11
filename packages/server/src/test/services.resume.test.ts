@@ -1,3 +1,4 @@
+import { PIPELESS } from './pipeless.js';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -62,7 +63,7 @@ describe('Code Mode sessions', () => {
         spawn: async () => ({ session: 's', pid: 1 }),
         list: async () => entries,
         kill: async (session) => (kills.push(session), 0),
-        screen: async () => ({ head: '', text: '' }),
+        screen: async () => ({ head: '', text: '' }), ...PIPELESS,
         snapshot: async () => { throw new Error('Unexpected snapshot'); },
         write: async () => { throw new Error('Unexpected write'); },
         size: async () => { throw new Error('Unexpected resize'); },

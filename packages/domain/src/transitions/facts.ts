@@ -38,6 +38,8 @@ export type RecordFact =
   | { type: 'session-opened' }
   | { type: 'item-session-started' }
   | { type: 'conversation-titled'; title: string }
+  /** A step of a switch of a session's mode before its end, whose changes are its record. */
+  | { type: 'mode-switch-stepped' }
   /** A triage's result or failure for an attempt that already ended, or whose triage or work item is gone. */
   | { type: 'triage-dropped' }
   /** The fact an event is stored with, until its transition ends; one refused without asking for anything keeps it. */
@@ -109,6 +111,8 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'limit-found':
     case 'limit-attempted':
     case 'limit-skipped':
+    case 'mode-switched':
+    case 'mode-switch-failed':
       return sessionLine(fact, context.session, context.now);
     case 'observed':
       return observedLine(fact, context.workItemId, context.sessions, context.now);
@@ -133,6 +137,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'session-opened':
     case 'item-session-started':
     case 'conversation-titled':
+    case 'mode-switch-stepped':
     case 'changed':
       return { category: 'ticket', icon: 'circle-small', text: '' };
   }

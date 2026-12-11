@@ -86,10 +86,10 @@ function nothing(session: Session, noMessages: string, noConsole: string): Omit<
 
 /**
  * Why a registered provider does not have the members its declared modes need, or null; the server refuses to start on one. Structured mode
- * needs native requests and their answers; a terminal the server types into needs `pasteText`; switching needs `settings.launch.mode` to name a
+ * needs native requests, their answers and interrupt; switching needs `switchMode`; a terminal the server types into needs `pasteText`; switching needs `settings.launch.mode` to name a
  * select field of the `SessionMode` values whose default is one of them.
  */
-export function checkModes(kind: Pick<ProviderDeclaration, 'label' | 'modes' | 'settings'>, adapter: Pick<ConversationAdapter, 'requests' | 'answer' | 'pasteText'>): string | null {
+export function checkModes(kind: Pick<ProviderDeclaration, 'label' | 'modes' | 'settings'> & { switchMode?: unknown }, adapter: Pick<ConversationAdapter, 'requests' | 'answer' | 'pasteText' | 'interrupt'>): string | null {
   const { modes, label } = kind;
   const structured = modes.run !== 'only' || modes.mode === 'structured';
   // A `together` session's terminal is a second client the server never types into.
@@ -99,12 +99,20 @@ export function checkModes(kind: Pick<ProviderDeclaration, 'label' | 'modes' | '
     return `${label} runs structured sessions, but its conversation adapter has no requests and answer.`;
   }
 
+  if (structured && typeof adapter.interrupt !== 'function') {
+    return `${label} runs structured sessions, but its conversation adapter has no interrupt.`;
+  }
+
   if (typed && typeof adapter.pasteText !== 'function') {
     return `${label} runs terminal sessions, but its conversation adapter has no pasteText.`;
   }
 
   if (modes.run !== 'switch') {
     return null;
+  }
+
+  if (typeof kind.switchMode !== 'function') {
+    return `${label} switches modes, but it has no switchMode.`;
   }
 
   const key = kind.settings.launch.mode;

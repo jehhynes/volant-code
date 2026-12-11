@@ -1,3 +1,4 @@
+import { PIPELESS } from './pipeless.js';
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -171,7 +172,7 @@ describe('createServerApp', () => {
         kills.push(session);
         return 0;
       },
-      screen: async () => ({ head: '', text: '' }),
+      screen: async () => ({ head: '', text: '' }), ...PIPELESS,
       snapshot: async () => { throw new Error('Unexpected snapshot'); },
       write: async () => { throw new Error('Unexpected write'); },
       size: async () => { throw new Error('Unexpected resize'); },
@@ -226,7 +227,7 @@ describe('createServerApp', () => {
         kills.push(session);
         return 0;
       },
-      screen: async () => ({ head: '', text: '' }),
+      screen: async () => ({ head: '', text: '' }), ...PIPELESS,
       snapshot: async () => { throw new Error('Unexpected snapshot'); },
       write: async () => { throw new Error('Unexpected write'); },
       size: async () => { throw new Error('Unexpected resize'); },

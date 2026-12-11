@@ -16,7 +16,7 @@ describe('New session in this work item…', () => {
     const drafts = newSessionDraft(
       new Store(),
       {
-        callRoute: async () => ({ value: { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: { claude: '' }, modelChoices: { claude: [] } } }) as never,
+        callRoute: async () => ({ value: { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: { claude: '' }, modelChoices: { claude: [] }, modes: { claude: null } } }) as never,
         callRetrying: () => new Promise((resolve) => (answer = resolve as typeof answer)) as never,
         newOp: () => `op${++opIds}`,
       },

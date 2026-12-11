@@ -1,4 +1,4 @@
-import type { ModeSupport, ProviderContribution, ProviderRuntime, ProviderSessionView, SessionModes } from '@volant/domain/contract/provider';
+import type { ModeSupport, ProviderContribution, ProviderRuntime, ProviderSessionView, SessionModes, SwitchAction, SwitchStep } from '@volant/domain/contract/provider';
 import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import type { ConversationAdapter, TerminalPrompts } from '@volant/domain/contract/conversation';
@@ -6,7 +6,10 @@ import type { Session } from '@volant/domain/model';
 import { NO_TERMINAL } from '@volant/domain/providers/provider';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
-import { ANSWER } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, INTERRUPT, SWITCH_MODE } from '@volant/shared/routes/sessionInputRoutes';
+import { operationKey } from '../routes/operations.js';
+import { OUTCOME_UNKNOWN } from '../sessions/modeSwitch.js';
+import { REFUSAL } from '@volant/shared/routes/route';
 import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { decodePageEvent } from '@volant/shared/routes/pageEvents';
@@ -29,6 +32,10 @@ interface Calls {
   answers: string[];
   /** The mode each start was prepared in, as `<provider> <mode>`. */
   prepared?: string[];
+  /** Each interrupt and switch asked of the provider, as `interrupt <session>` and `switch <session> <to> <consent>`. */
+  asked?: string[];
+  /** What the next switch answers: a refusal, or null to switch through the three steps. */
+  switchAnswer?: { error: string; background?: true } | null;
 }
 
 /** A provider's settings with no fields, or with a select of the modes that `launch.mode` names, whose default is `mode`. */
@@ -57,7 +64,8 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     held: true,
     noMessages: null,
     noConsole: null,
-    modes: typeof shown === 'function' ? shown(prepared) : shown,
+    // A switch stores the mode the session runs in now.
+    modes: typeof shown === 'function' ? shown(((session.providerRecord?.data as { mode?: SessionMode } | undefined)?.mode) ?? prepared) : shown,
     limitContinues: null,
   });
   const runtime = (): ProviderRuntime => ({
@@ -84,6 +92,26 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     exportConversation: async () => [],
     contextWindow: async () => null,
     titles: { title: () => null },
+    ...(modes.run === 'switch'
+      ? {
+          // Reports the three steps of a switch, each on the record the step before it stored.
+          switchMode: async (action: SwitchAction, settle: (step: SwitchStep) => Promise<string | null>) => {
+            calls.asked?.push(`switch ${action.sessionId} ${action.to} ${String(action.endsBackgroundWork)}`);
+
+            if (calls.switchAnswer != null) {
+              return calls.switchAnswer;
+            }
+
+            const ending = { version: 1, data: { phase: 'ending' } };
+            const starting = { version: 1, data: { phase: 'starting' } };
+            const refused = (await settle({ step: 'begun', to: action.to, expectedLaunch: action.launchId, previousRecord: null, providerRecord: ending })) ??
+              (await settle({ step: 'ended-old', to: action.to, expectedLaunch: action.launchId, previousRecord: ending, providerRecord: starting })) ??
+              (await settle({ step: 'done', to: action.to, expectedLaunch: action.launchId, previousRecord: starting, launchId: action.nextLaunchId, providerRecord: { version: 1, data: { mode: action.to } } }));
+
+            return refused === null ? null : { error: refused };
+          },
+        }
+      : {}),
     conversation: () => ({
       poll: async () => {},
       readEnded: () => {},
@@ -125,9 +153,9 @@ describe('a provider whose members do not match the modes it declares', () => {
     const calls: Calls = { closed: [], answers: [] };
     const answer = async () => {};
     const providers = [
-      madeUp('kite', { run: 'together' }, { run: 'together' }, { requests: () => [], answer }, calls),
+      madeUp('kite', { run: 'together' }, { run: 'together' }, { requests: () => [], answer, interrupt: async () => null }, calls),
       // Structured, but its adapter reads no native requests.
-      madeUp('reel', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { answer }, calls),
+      madeUp('reel', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { answer, interrupt: async () => null }, calls),
     ];
 
     await expect(serverWith(providers)).rejects.toThrow('The provider reel cannot start: Reel runs structured sessions, but its conversation adapter has no requests and answer.');
@@ -138,7 +166,7 @@ describe('a provider whose members do not match the modes it declares', () => {
     const calls: Calls = { closed: [], answers: [] };
     const answer = async () => {};
     const failing = (id: string): ProviderContribution<HolderLookup> => {
-      const [, made] = madeUp(id, { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer }, calls);
+      const [, made] = madeUp(id, { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer, interrupt: async () => null }, calls);
 
       return {
         ...made,
@@ -162,7 +190,7 @@ describe('a provider whose members do not match the modes it declares', () => {
         },
       };
     };
-    const providers = [['kite', failing('kite')] as const, madeUp('reel', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { answer }, calls)];
+    const providers = [['kite', failing('kite')] as const, madeUp('reel', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { answer, interrupt: async () => null }, calls)];
 
     await expect(serverWith(providers)).rejects.toThrow('The provider reel cannot start: Reel runs structured sessions, but its conversation adapter has no requests and answer.');
     expect(calls.closed.sort()).toEqual(['kite adapter', 'kite runtime', 'reel adapter', 'reel runtime']);
@@ -171,7 +199,7 @@ describe('a provider whose members do not match the modes it declares', () => {
   it('stops the server from starting when it switches modes without a mode setting', async () => {
     const calls: Calls = { closed: [], answers: [] };
 
-    await expect(serverWith([madeUp('kite', { run: 'switch' }, { run: 'switch', mode: 'terminal', switchRefusal: null }, { requests: () => [], answer: async () => {} }, calls)])).rejects.toThrow(
+    await expect(serverWith([madeUp('kite', { run: 'switch' }, { run: 'switch', mode: 'terminal', switchRefusal: null }, { requests: () => [], answer: async () => {}, interrupt: async () => null }, calls)])).rejects.toThrow(
       'The provider kite cannot start: Kite switches modes, but settings.launch.mode does not name a select field of terminal and structured with one of them as its default.',
     );
     expect(calls.closed.sort()).toEqual(['kite adapter', 'kite runtime']);
@@ -184,7 +212,7 @@ describe("a session's active modes", () => {
     const answer = async (_session: Session, requestId: string) => void calls.answers.push(requestId);
     const prompts: TerminalPrompts = { read: async () => null, keys: () => ({ keys: [], confirm: false }), same: () => true };
     // Each adapter has requests and prompts alike, so only the session's modes decide what the page gets.
-    const adapter = { requests: () => [REQUEST], answer, prompts };
+    const adapter = { requests: () => [REQUEST], answer, prompts, interrupt: async () => null };
     const app = await serverWith([
       madeUp('kite', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, adapter, calls),
       madeUp('reel', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, adapter, calls),
@@ -258,5 +286,132 @@ describe("a session's active modes", () => {
     app.page!.opened(false, false, 'operator');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(lines.filter(warned)).toHaveLength(1);
+  });
+});
+
+describe('switching and interrupting from the page', () => {
+  /** Starts a session of `provider` from the page and selects it: the page key, its scope generation and the session. */
+  async function opened(app: Awaited<ReturnType<typeof serverWith>>, provider: string, body: Record<string, unknown> = {}) {
+    const page = app.page!.opened(false, false, 'operator');
+
+    closers.push(() => app.windowClosed!(page));
+
+    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${provider}`, folder: temp.home, provider, prompt: 'Tidy up', ...body });
+    const workItemId = (made.body as { workItemId: number }).workItemId;
+    const sessionId = await vi.waitFor(() => {
+      const session = app.store.sessions.sessionsFor(workItemId).find((one) => one.state === 'waiting');
+
+      expect(session).toBeDefined();
+      return session!.id;
+    });
+    const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: `select-${provider}`, workItemId })).body as { scopeGen: number };
+
+    return { page, scopeGen, sessionId };
+  }
+
+  it("switches a session of a provider that switches through its three steps, once per opId, and moves it to the new launch", async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const before = app.store.sessions.session(sessionId)!.launchId;
+    const ask = (opId: string, to: string, more: object = {}) => routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId, sessionId, to, ...more });
+
+    expect((await ask('same', 'structured')).body).toEqual({ error: 'This session does not switch modes.' });
+
+    const switched = await ask('one', 'terminal');
+
+    expect(switched).toMatchObject({ status: 200, body: { switched: true } });
+    // A repeat of the same request answers the first result and switches nothing more.
+    expect(await ask('one', 'terminal')).toMatchObject({ status: 200 });
+    expect(await ask('one', 'structured')).toMatchObject({ status: 409 });
+    expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
+
+    const after = app.store.sessions.session(sessionId)!;
+
+    expect(after.launchId).not.toBe(before);
+    expect(after.providerRecord).toEqual({ version: 1, data: { mode: 'terminal' } });
+  });
+
+  it("refuses a switch the provider refuses, with the background code when only the operator's consent is missing, and passes the consent", async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [], switchAnswer: { error: 'One background shell runs; end it to switch.', background: true } };
+    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+
+    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, to: 'terminal' })).toMatchObject({ status: 409, body: { error: 'One background shell runs; end it to switch.', code: REFUSAL.backgroundWork } });
+
+    calls.switchAnswer = null;
+    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'b', sessionId, to: 'terminal', endsBackgroundWork: true })).toMatchObject({ status: 200 });
+    expect(calls.asked).toEqual([`switch ${sessionId} terminal false`, `switch ${sessionId} terminal true`]);
+  });
+
+  it("refuses a switch while the session's view refuses one, and for a provider that does not switch", async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
+    const app = await serverWith([
+      madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: 'A turn runs.' }), adapter, calls, modeSettings('swap', 'structured')),
+      madeUp('kite', { run: 'together' }, { run: 'together' }, adapter, calls),
+    ]);
+    const swap = await opened(app, 'swap');
+    const kite = await opened(app, 'kite');
+
+    expect((await routeOf(app, SWITCH_MODE.path)({ pageKey: swap.page, scopeGen: swap.scopeGen, opId: 'a', sessionId: swap.sessionId, to: 'terminal' })).body).toEqual({ error: 'A turn runs.' });
+    expect((await routeOf(app, SWITCH_MODE.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'b', sessionId: kite.sessionId, to: 'terminal' })).body).toEqual({ error: 'This session does not switch modes.' });
+    expect(calls.asked).toEqual([]);
+  });
+
+  it("never runs again an interrupt a stopped server claimed but did not answer, and answers one it settled from the operations table", async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const interrupt = async (session: Session) => (calls.asked!.push(`interrupt ${session.id}`), null);
+    const app = await serverWith([madeUp('kite', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer: async () => {}, interrupt }, calls)]);
+    const kite = await opened(app, 'kite');
+    const claimed = operationKey('operator', 'interrupt', 'lost', [kite.sessionId]);
+    const settled = operationKey('operator', 'interrupt', 'done', [kite.sessionId]);
+
+    // As a server that stopped while the interrupt ran left it, and one that answered it before stopping.
+    app.store.operations.save('operator', 'interrupt', 'lost', { input: claimed.input, result: '{"pending":true}' }, Date.now());
+    app.store.operations.save('operator', 'interrupt', 'done', { input: settled.input, result: JSON.stringify({ status: 200, body: { interrupted: true } }) }, Date.now());
+
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'lost', sessionId: kite.sessionId })).toMatchObject({ status: 409, body: { error: OUTCOME_UNKNOWN } });
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'done', sessionId: kite.sessionId })).toMatchObject({ status: 200, body: { interrupted: true } });
+    expect(calls.asked).toEqual([]);
+
+    // A new one is claimed before it runs and settled with its answer.
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'new', sessionId: kite.sessionId })).toMatchObject({ status: 200 });
+    expect(JSON.parse(app.store.operations.find('operator', 'interrupt', 'new')!.result)).toEqual({ status: 200, body: { interrupted: true } });
+    expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`]);
+  });
+  it('interrupts a structured session through its adapter once per opId, and refuses a terminal one', async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const interrupt = async (session: Session) => (calls.asked!.push(`interrupt ${session.id}`), null);
+    const app = await serverWith([
+      madeUp('kite', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer: async () => {}, interrupt }, calls),
+      madeUp('reel', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, { interrupt }, calls),
+    ]);
+    const kite = await opened(app, 'kite');
+    const reel = await opened(app, 'reel');
+
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'i1', sessionId: kite.sessionId })).toMatchObject({ status: 200, body: { interrupted: true } });
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'i1', sessionId: kite.sessionId })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: reel.page, scopeGen: reel.scopeGen, opId: 'i2', sessionId: reel.sessionId })).toMatchObject({ status: 409, body: { error: 'This session has no turn to interrupt.' } });
+    expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`]);
+  });
+
+  it("takes a New session mode only for a provider that switches, keeping it for that session's start", async () => {
+    const calls: Calls = { closed: [], answers: [], prepared: [] };
+    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
+    const app = await serverWith([
+      madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured')),
+      madeUp('kite', { run: 'together' }, { run: 'together' }, adapter, calls),
+    ]);
+    const page = app.page!.opened(false, false, 'operator');
+
+    closers.push(() => app.windowClosed!(page));
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'k', folder: temp.home, provider: 'kite', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 400 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, provider: 'swap', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 200 });
+    // The same opId with another mode is another request.
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, provider: 'swap', prompt: 'Tidy up', mode: 'structured' })).toMatchObject({ status: 409 });
+    await vi.waitFor(() => expect(calls.prepared).toEqual(['swap terminal']));
   });
 });

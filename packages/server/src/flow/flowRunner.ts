@@ -6,7 +6,7 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { ProviderKind, StopFailure } from '@volant/domain/contract/provider';
 import type { ReportTool } from '@volant/domain/reports/reports';
-import type { SessionState } from '@volant/domain/model';
+import type { SessionMode, SessionState } from '@volant/domain/model';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
 import type { Carried } from '@volant/domain/transitions/workItemCommands';
@@ -128,8 +128,8 @@ export class FlowRunner {
    * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause. With `carried`,
    * Continue on another provider…'s, the work item's own sessions that have not ended are stopped too.
    */
-  async startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void, carried?: Carried): Promise<{ sessionId: string } | { refused: string }> {
-    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }), ...(carried === undefined ? {} : { carried }) };
+  async startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode): Promise<{ sessionId: string } | { refused: string }> {
+    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }), ...(mode === undefined ? {} : { mode }), ...(carried === undefined ? {} : { carried }) };
     let stops: Promise<string | null>[] = [];
     const first = this.itemSession(event, made, (stopping) => {
       // Before the stops run, so no result is missed.

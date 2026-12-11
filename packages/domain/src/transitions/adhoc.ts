@@ -1,6 +1,6 @@
 import type { CommandFact } from './commandHistory.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
-import type { Ticket, WorkItem, Provider } from '../model.js';
+import type { Ticket, WorkItem, Provider, SessionMode } from '../model.js';
 import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**
@@ -12,9 +12,10 @@ import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 export const NEW_SESSION_TITLE = 'New session';
 
 /** `start` queues the work item to run now; otherwise it waits `unstarted` for Start. */
-export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null };
+/** `mode`: the mode of the work item's next work session, for a provider whose modes switch (`workItems.mode`). */
+export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null; mode?: SessionMode };
 /** A standalone session, empty or with `prompt` as its first message. */
-export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string };
+export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string; mode?: SessionMode };
 /** A title for a standalone session's conversation: its provider's, as `origin` says, or its first message's when absent. */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent;
@@ -105,8 +106,8 @@ function modelRefusal(model: string | null | undefined): string | null {
   return model != null && (model.trim() === '' || model.length > 200) ? 'Choose a model name under 200 characters.' : null;
 }
 
-function modelSet(model: string | null | undefined): Partial<NewWorkItem> {
-  return model != null ? { model: model.trim() } : {};
+function modelSet(model: string | null | undefined, mode?: SessionMode): Partial<NewWorkItem> {
+  return { ...(model != null ? { model: model.trim() } : {}), ...(mode === undefined ? {} : { mode }) };
 }
 
 /** a typed prompt becomes an ad-hoc ticket in the chosen repository, titled by its first line. */
@@ -121,7 +122,7 @@ export function prompt({ key, providerRefusal }: AdhocRecords, event: PromptEven
 
   const insert = adhocInsert(key, { prompt: event.prompt, title, repoRoot: event.repoRoot, status: event.start === true ? 'queued' : 'unstarted', provider: event.provider }, now);
 
-  return { changes: { insert, set: event.model != null ? modelSet(event.model) : null }, fact: { type: 'adhoc-created' } };
+  return { changes: { insert, set: event.model != null || event.mode !== undefined ? modelSet(event.model, event.mode) : null }, fact: { type: 'adhoc-created' } };
 }
 
 /**
@@ -139,7 +140,7 @@ export function newSession({ key, providerRefusal }: AdhocRecords, event: NewSes
   const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
   const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', provider: event.provider, interactive: true }, now);
 
-  return { changes: { insert, set: { ...modelSet(event.model), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
+  return { changes: { insert, set: { ...modelSet(event.model, event.mode), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }
 
 export interface TitleRecords {

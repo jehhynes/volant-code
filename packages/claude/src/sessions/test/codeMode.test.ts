@@ -1,3 +1,4 @@
+import { PIPELESS } from './pipeless.js';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -314,6 +315,11 @@ class FakeHolder implements HolderAccess {
 
     return Promise.resolve(1);
   }
+
+  readonly pipes = PIPELESS.pipes;
+  readonly writePipe = PIPELESS.writePipe;
+  readonly ack = PIPELESS.ack;
+  readonly tail = PIPELESS.tail;
 
   screen(session: string): Promise<{ head: string; text: string }> {
     const screen = this.screens.get(session);

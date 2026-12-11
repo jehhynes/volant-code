@@ -248,4 +248,32 @@ describe("a Codex thread's context", () => {
     expect(codexParts({ inputTokens: 60_000, cachedInputTokens: 50_000, outputTokens: 2_000, reasoningOutputTokens: 500 })).toEqual({ cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 });
     expect(codexParts({ inputTokens: -1, outputTokens: 'x' })).toEqual({ cacheRead: 0, cacheWrite: null, input: 0, output: 0, reasoning: 0 });
   });
+  it('interrupts the running turn and answers once Codex reports it completed; with no running turn it says so', async () => {
+    const c = setup([thread({ state: 'running' })]);
+    const session = c.stored.get('s1')!;
+    const guard = { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) };
+
+    c.turns([{ id: 't1', status: 'completed' }]);
+    expect(await c.adapter.interrupt(session, guard)).toBe('No turn runs.');
+
+    c.turns([{ id: 't1', status: 'completed' }, { id: 't2', status: 'inProgress' }]);
+    c.appServer.request.mockImplementation(async (method: string) => {
+      // Codex completes the turn after it answers the interrupt.
+      if (method === 'turn/interrupt') setTimeout(() => c.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 't2', status: 'interrupted' } } }), 0);
+      return {};
+    });
+
+    expect(await c.adapter.interrupt(session, guard)).toBeNull();
+    expect(c.appServer.request).toHaveBeenCalledWith('turn/interrupt', { threadId: 'thread-1', turnId: 't2' }, expect.any(Function));
+  });
+
+  it('interrupts nothing once a Stop took the lane, or when the lane refuses it', async () => {
+    const c = setup([thread({ state: 'running' })]);
+    const session = c.stored.get('s1')!;
+
+    c.turns([{ id: 't2', status: 'inProgress' }]);
+    expect(await c.adapter.interrupt(session, { check: () => null, reserve: async () => ({ refused: 'The session is being stopped.' }) })).toBe('The session is being stopped.');
+    expect(await c.adapter.interrupt(session, { check: () => null, reserve: async () => ({ current: () => false, release: () => {} }) })).not.toBeNull();
+    expect(c.appServer.request).not.toHaveBeenCalledWith('turn/interrupt', expect.anything(), expect.anything());
+  });
 });
