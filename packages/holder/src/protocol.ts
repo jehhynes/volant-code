@@ -28,7 +28,10 @@ export const SCROLLBACK_LINES = 10_000;
 export const HEAD_CHARS = 64 * 1024;
 /** A pipe program's output lines at or below its ack floor are kept while all its kept lines fit in this many bytes. */
 export const PIPE_KEEP_BYTES = 8 * 1024 * 1024;
-/** A pipe program's output lines above its ack floor are dropped, oldest first, only past this many bytes, and a later replay reports a `gap`. */
+/**
+ * A pipe program's output lines above its ack floor are dropped, oldest first, only past this many bytes, and a later replay reports a `gap`. The
+ * largest turn measured wrote 1.34 MiB (docs/research/terminal-holder.md, M186).
+ */
 export const PIPE_CAP_BYTES = 64 * 1024 * 1024;
 /** The end of a pipe program's stderr kept, in characters, so a failed start shows its cause. */
 export const STDERR_TAIL_CHARS = 64 * 1024;

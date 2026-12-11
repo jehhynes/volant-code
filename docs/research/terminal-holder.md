@@ -16,6 +16,7 @@
 - [M181. A Windows pseudo-console closed while its program finishes connecting, 2026-12-06](#m181-a-windows-pseudo-console-closed-while-its-program-finishes-connecting-2026-12-06)
 - [M183. A Windows exit that node-pty reports before its code, 2026-12-09](#m183-a-windows-exit-that-node-pty-reports-before-its-code-2026-12-09)
 - [M184. What a Windows pseudo-console writes once its program has connected, 2026-12-09](#m184-what-a-windows-pseudo-console-writes-once-its-program-has-connected-2026-12-09)
+- [M186. A structured Claude Code process held as a pipe program, 2026-12-11](#m186-a-structured-claude-code-process-held-as-a-pipe-program-2026-12-11)
 
 ## M69. Held sessions when the holder dies
 
@@ -188,3 +189,26 @@
 - **Result:** each first chunk, 43 to 49 ms after the spawn, was `ESC[?9001h ESC[?1004h` alone. A program that printed got a second chunk 5 to 25 ms later that cleared the screen, drew its text and set the window title to the program's path. The program that printed nothing got no further output in 2.5 s: the pseudo-console writes nothing of its own once a program has connected.
 - **Not established:** whether the start sequences and a program's first output can share one chunk; none did here.
 - **Current use:** the holder counts any output but the start sequences as the program's own, so as a sign that it has connected, wherever it comes (architecture.md § Ending a session, M181).
+
+## M186. A structured Claude Code process held as a pipe program, 2026-12-11
+
+- **Versions:** Claude Code CLI 2.1.346 (native), Haiku 5.5, Node.js 26.14.0, the holder of protocol 4 as built from the commit that added pipe programs, on Windows 11 Pro 10.0.26300.
+- **Method:** scratch scripts, not committed, started the built holder on a scratch Volant Code folder and held `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --replay-user-messages --permission-prompt-tool stdio` as a pipe program in a scratch folder, with no MCP servers, skills or slash commands. Each "server lifetime" was a new `HolderClient` and `tail`; closing both stood for the server going away. They repeated the structured-mode spike's recovery, interrupt and background-work runs through the holder, and measured three long turns.
+- **Recovery (gate G-4):**
+  - A `can_use_tool` request the client had seen was kept while no client followed the program for 5 s and replayed from seq 1 (floor 0); a second `initialize` answered in 4 ms with `session_state: requires_action` and the request pending, and an allow from the new lifetime ran the tool 80 ms later. In a second run the client left 300 ms after its message, before the request: the request was emitted with no client connected (seq 23), kept for 15 s, replayed to the next client, and listed pending by its `initialize` (3 ms).
+  - With an allow written just before the client went away and the tool still running, the replay had no tool result yet, and `initialize` (2 ms) listed nothing pending with `session_state: running`.
+  - With the floor acked to the line before an unfinished command's `queued` line and a second command queued behind it, a new lifetime's `tail` with no seq replayed from that `queued` line (its `queued`, `started`, and the second command's `queued`); `initialize` said `running`. The queued command was folded into the running turn, as without the holder.
+  - An interrupt without `cancel_queued` through the holder answered in 1 ms with `still_queued`; the lines came in the order the spike measured: the control answer, the interrupt marker, `result error_during_execution`, `cancelled` for the running command, then the queued command's own turn.
+  - The next launch under the same session ID numbered its lines from 1; a write, ack and tail naming the ended launch were refused (`No session … is held under launch L1.`).
+  - Ending an idle program closed its stdin and it exited 0 in 0.6 s. With a background `sleep 12 && echo … > file` running (`initialize`: `background_tasks: 1`), the end waited the 5 s grace and killed the tree (5.4 s in all, exit 1); the file was never written.
+- **Volume (gate G-V):** each turn from its command's `queued` line to its `result`:
+
+  | Turn | Lines | Bytes | Largest line | Rate |
+  |---|---|---|---|---|
+  | A 9,584-token reply, no tools | 1,422 | 0.47 MiB (87 % partial-message deltas) | 20 KiB (`result`) | 9.4 KB/s |
+  | 5 `Read` calls of 165 KB files | 217 | 0.88 MiB | 263 KiB (a tool result) | 48 KB/s |
+  | 15 `Bash` calls printing 200 KB each | 327 | 1.34 MiB | 82 KiB (a tool result) | 50 KB/s |
+
+- **Budgets:** `PIPE_CAP_BYTES` (64 MiB) holds about 47 of the largest turn measured, or 22 minutes of the highest rate measured, above the floor, which stays below an unfinished command. `PIPE_KEEP_BYTES` (8 MiB) keeps several finished turns below the floor, which recovery does not need. Neither changed.
+- **Not verified:** turns longer than a minute, and real sessions' `system/init` lines, which carry the operator's MCP servers and skills (2.9 KB here without them); Linux.
+- **Current use:** pipe programs in the holder and their budgets (architecture.md § System overview, `PIPE_KEEP_BYTES` and `PIPE_CAP_BYTES` in `packages/holder/src/protocol.ts`).
