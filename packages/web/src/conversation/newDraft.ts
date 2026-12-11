@@ -1,3 +1,4 @@
+import type { SessionMode } from '@volant/shared/sessionMode';
 import type { ModelShown } from '../list/modelSelect.js';
 
 /**
@@ -7,6 +8,10 @@ import type { ModelShown } from '../list/modelSelect.js';
  */
 export interface NewDraft extends ModelShown {
   readonly workItemId: number;
+  /** For each installed provider whose modes switch, the mode its setting gives a new session; null for any other. */
+  readonly modes: Readonly<Record<string, { default: SessionMode } | null>>;
+  /** The mode chosen, or '' for the provider's default. */
+  readonly mode: SessionMode | '';
   readonly opId: string;
   readonly sending: boolean;
 }

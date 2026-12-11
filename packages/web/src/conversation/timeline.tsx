@@ -49,6 +49,8 @@ export interface TimelineActions {
   requestValue(field: string, value: string, draw: boolean): void;
   /** Answers a request: a permission with its decision, questions (null) with every answer given. */
   answerRequest(requestId: string, decision: string | null): void;
+  /** Ends the running turn of the structured session shown. */
+  interrupt(): void;
   /** An artifact's card: opens its tab. */
   openArtifact(path: string): void;
 }
@@ -472,7 +474,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
         </ol>
       )}
       {requests.length > 0
-        ? requests.map((request) => <Request key={request.id} request={request} values={state.requestValues} />)
+        ? requests.map((request) => <Request key={request.id} request={request} values={state.requestValues} session={state.session} />)
         : shownPrompt?.prompt != null && terminalPrompt !== undefined
           ? <Prompt prompt={shownPrompt.prompt} title={terminalPrompt.title} waitingFor={state.session.waitingFor} sending={shownPrompt.sending} />
           : null}
@@ -519,8 +521,20 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
     <li class="working" key="turn">
       <span class={`codicon codicon-loading${session.state === 'waiting' ? '' : ' codicon-modifier-spin'}`} aria-hidden="true"></span>
       <span>{session.state === 'starting' ? 'Starting' : 'Thinking'}…</span>
+      {session.state === 'running' && session.modes.active.includes('structured') ? <InterruptButton session={session} /> : null}
     </li>
   );
+}
+
+/** Interrupt, for a session in structured mode in a turn: it ends the turn and keeps the session and its queued messages. */
+function InterruptButton({ session }: { session: SessionView }): VNode | null {
+  const actions = TimelineActionsContext.use();
+
+  return session.modes.active.includes('structured') && (session.state === 'running' || session.state === 'waiting') ? (
+    <button type="button" class="request-button secondary interrupt" data-action="interrupt" title="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
+      Interrupt
+    </button>
+  ) : null;
 }
 
 /**
@@ -582,7 +596,7 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
  * A request a session asks through its provider's protocol: a permission with its decisions as buttons under the provider's labels, or questions
  * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
-function Request({ request, values }: { request: NativeRequest; values: ReadonlyMap<string, string> }): VNode {
+function Request({ request, values, session }: { request: NativeRequest; values: ReadonlyMap<string, string>; session: SessionView | null }): VNode {
   const actions = TimelineActionsContext.use();
   const head = (
     <div class="request-title">
@@ -590,6 +604,21 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
     </div>
   );
   const key = `request-${request.id}`;
+
+  // Volant Code cannot tell whether the session still waits on it, so it is never answered from here.
+  if (request.uncertain !== undefined) {
+    return (
+      <div class="request uncertain" data-key={key} key={key}>
+        {head}
+        <p class="empty">{request.uncertain} Interrupt ends the turn; Stop session ends the session.</p>
+        {session === null ? null : (
+          <div class="request-actions">
+            <InterruptButton session={session} />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (request.kind === 'unsupported') {
     return (
@@ -610,6 +639,7 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
               {decision.label}
             </button>
           ))}
+          {session === null ? null : <InterruptButton session={session} />}
         </div>
       </div>
     );
@@ -621,6 +651,25 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
       {request.questions.map((question) => {
         const field = `${request.id}:${question.id}`;
         const value = values.get(field) ?? '';
+        // Several options of a question that takes them, joined as the answer sends them.
+        const picked = question.multiple === true ? value.split(', ').filter((one) => question.options.includes(one)) : [];
+        const toggle = (option: string): string => (picked.includes(option) ? picked.filter((one) => one !== option) : [...picked, option]).sort((a, b) => question.options.indexOf(a) - question.options.indexOf(b)).join(', ');
+
+        if (question.multiple === true) {
+          return (
+            <div class="question-block" data-key={field} key={field}>
+              <div class="question-text">{question.question}</div>
+              <div class="question-options">
+                {question.options.map((option) => (
+                  <button type="button" class="question-option" role="checkbox" aria-checked={picked.includes(option)} data-value={option} onClick={() => actions.requestValue(field, toggle(option), true)}>
+                    <Mark multi={true} checked={picked.includes(option)} />
+                    <span class="question-option-text">{option}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        }
 
         return (
           <div class="question-block" data-key={field} key={field}>
@@ -641,6 +690,7 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
         <button type="button" class="question-submit" onClick={() => actions.answerRequest(request.id, null)}>
           Submit
         </button>
+        {session === null ? null : <InterruptButton session={session} />}
       </div>
     </div>
   );

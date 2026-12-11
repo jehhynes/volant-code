@@ -4,7 +4,9 @@ import { samePath } from '@volant/domain/git/repo';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { ProviderDescriptor, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import { call } from '../connection/call.js';
+import { chosenMode } from './modeSelect.js';
 import type { Post } from '../connection/call.js';
 import { device } from '../shell/deviceStorage.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
@@ -88,6 +90,10 @@ export interface NewSessionForm {
   /** The chosen model: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
   readonly model: string;
   readonly otherModel: string;
+  /** For each provider whose modes switch, the mode its setting gives a new session; null for any other. */
+  readonly modes: Readonly<Record<string, { default: SessionMode } | null>>;
+  /** The mode chosen, or '' for the provider's default. */
+  readonly mode: SessionMode | '';
   readonly prompt: string;
   readonly run: RunAs;
   readonly more: boolean;
@@ -100,7 +106,12 @@ export interface NewSessionForm {
   readonly refusal: string | null;
 }
 
-const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
+const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
+
+/** A request's `mode` field: none for the provider's default. */
+export function withMode(mode: SessionMode | undefined): { mode?: SessionMode } {
+  return mode === undefined ? {} : { mode };
+}
 
 /** The Run as this device chose last, Interactive, start now by default. */
 function lastRun(): RunAs {
@@ -228,6 +239,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
         provider: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),
         models: offered?.models ?? {},
         choices: offered?.modelChoices ?? {},
+        modes: offered?.modes ?? {},
       });
     },
     /** Closes the form, unless it is sending. */
@@ -268,6 +280,8 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
     setModel: (model: string): void => update({ model }),
     /** The model typed under Other…. */
     setOtherModel: (otherModel: string): void => update({ otherModel }),
+    /** The mode chosen in the Mode select. */
+    setMode: (mode: SessionMode): void => update({ mode }),
     setPrompt: (prompt: string): void => update({ prompt }),
     /** The schedule Run a schedule now runs, or '' for none. */
     setSchedule: (schedule: string): void => update({ schedule, refusal: null }),
@@ -301,7 +315,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
       const form = slice.get();
 
       if (provider !== form.provider && (form.installed ?? []).some((one) => one.id === provider)) {
-        update({ provider, model: '', otherModel: '', refusal: null });
+        update({ provider, model: '', otherModel: '', mode: '', refusal: null });
       }
     },
     /** More options, which hides the schedule to run as it closes. */
@@ -335,7 +349,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
       const model = chosenModel(form.model, form.otherModel);
       const answer = scheduled
         ? await call(post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
-        : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), provider: form.provider, model, ...(message === '' ? {} : { prompt: message }), run });
+        : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), provider: form.provider, model, ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.provider])) });
 
       if (slice.get().opId !== form.opId) return;
 

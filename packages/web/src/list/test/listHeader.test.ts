@@ -836,6 +836,25 @@ describe('the list header', () => {
     page.close();
   });
 
+  it("offers Mode for a provider whose sessions switch, starting at its setting's mode, and sends a mode only when another is chosen", async () => {
+    const { page, source } = start();
+
+    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, modes: { claude: { default: 'terminal' }, codex: null } } };
+    answers['/page-folders'] = { status: 200, body: PLACES };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/gizmos', run: 'now' } };
+    await openForm(source);
+
+    expect(root.querySelector<HTMLSelectElement>('[data-field="mode"]')!.value).toBe('terminal');
+    await click('[data-provider="codex"]');
+    expect(root.querySelector('[data-field="mode"]')).toBeNull();
+    await click('[data-provider="claude"]');
+    await change('[data-field="mode"]', 'structured');
+    await click('[data-action="list-dialog-go"]');
+    await flush();
+    await flush();
+    expect(sent('page-new-session')[0]?.body).toMatchObject({ provider: 'claude', mode: 'structured' });
+    page.close();
+  });
   const PLACES = { recent: ['D:/git/gizmos'], repos: [{ name: 'widgets', folder: 'D:/git/widgets' }, { name: 'support', folder: 'D:/git/support' }], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
   const PROVIDERS_ANSWER = {
     defaultProvider: 'claude',

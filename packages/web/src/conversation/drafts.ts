@@ -1,3 +1,4 @@
+import type { SessionMode } from '@volant/shared/sessionMode';
 // The unsent text kept on this device over a reload: each work item's composer draft, whether dictated words are in it, New session
 // in this work item…'s draft, and each question card's draft. A device that refuses a write keeps the text for this page only.
 import { cardSteps } from '@volant/shared/conversation/questions';
@@ -16,6 +17,8 @@ export interface KeptNewDraft {
   provider: string;
   model: string;
   otherModel: string;
+  /** The Mode chosen, or '' for the provider's default; '' for a draft kept before Mode existed. */
+  mode: SessionMode | '';
   text: string;
   opId: string;
 }
@@ -77,7 +80,9 @@ const newDrafts = (): Record<string, KeptNewDraft> =>
       const model = typeof draft['model'] === 'string' ? draft['model'] : '';
       const otherModel = typeof draft['otherModel'] === 'string' ? draft['otherModel'] : '';
 
-      return [[id, { provider: draft['provider'], model, otherModel, text: draft['text'], opId: draft['opId'] }]];
+      const mode = draft['mode'] === 'terminal' || draft['mode'] === 'structured' ? draft['mode'] : '';
+
+      return [[id, { provider: draft['provider'], model, otherModel, mode, text: draft['text'], opId: draft['opId'] }]];
     }),
   );
 
@@ -93,7 +98,7 @@ export function keepNewDraft(workItemId: number, draft: KeptNewDraft | null): vo
   if (draft === null) {
     delete all[workItemId];
   } else {
-    all[workItemId] = { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, text: draft.text, opId: draft.opId };
+    all[workItemId] = { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, mode: draft.mode, text: draft.text, opId: draft.opId };
   }
 
   device.writeJson(NEW_DRAFTS, all);

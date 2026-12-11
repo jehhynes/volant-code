@@ -16,7 +16,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // The Console feature built from its ports, the page's key, scope and session, and its panes, no page around it.
 describe('the Console feature (consoleFeature.ts)', () => {
-  const build = (options: { answer?: Answer; module?: ConsoleModule | null } = {}) => {
+  const build = (options: { answer?: Answer; answers?: Answer[]; module?: ConsoleModule | null } = {}) => {
     const mounts: Array<{ host: HTMLElement; options: ConsoleOptions; disposed: boolean }> = [];
     const posts: Array<{ name: string; body: Record<string, unknown> }> = [];
     const now = { scope, session: session() as SessionView | null, pool: null as string | null };
@@ -31,7 +31,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
       },
     };
     const ports: ConsolePorts = {
-      post: async (name, body) => (posts.push({ name, body }), options.answer ?? { status: 200, body: { done: true }, failure: null }),
+      post: async (name, body) => (posts.push({ name, body }), options.answers?.shift() ?? options.answer ?? { status: 200, body: { done: true }, failure: null }),
       newOp: () => `op${posts.length}`,
       EventSource: class {} as unknown as ConsolePorts['EventSource'],
       load: async () => (loads++, options.module === undefined ? module : options.module),
@@ -184,5 +184,48 @@ describe('the Console feature (consoleFeature.ts)', () => {
     await tick();
     expect(loads()).toBe(2);
     expect(mounts).toHaveLength(0);
+  });
+  it("shows a structured session's note and Open in terminal in place of its console, offering to end background work when that refuses it", async () => {
+    const { feature, mounts, posts, now, pane, draw } = build({ answers: [{ status: 409, body: { error: 'One background shell runs.', code: 'background-work' }, failure: 'refused' }, { status: 200, body: { switched: true }, failure: null }] });
+    const one = pane();
+    const button = (action: string) => one.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+
+    now.session = session({ modes: { active: ['structured'], switchTo: 'terminal', switchRefusal: null } });
+    expect(feature.kind.shows()).toBe(true);
+    draw(one);
+    await tick();
+    expect(mounts).toHaveLength(0);
+    expect(one.textContent).toContain('This session runs structured, so it has no console. Open in terminal ends its process and resumes the session in the terminal.');
+
+    button('switch-terminal')!.click();
+    await tick();
+    await tick();
+    expect(posts.at(-1)).toMatchObject({ name: 'switch-mode', body: { scopeGen: 3, sessionId: 's', to: 'terminal' } });
+    expect(posts.at(-1)!.body).not.toHaveProperty('endsBackgroundWork');
+    expect(one.textContent).toContain('One background shell runs.');
+
+    button('switch-terminal-ending-work')!.click();
+    await tick();
+    await tick();
+    expect(posts.at(-1)).toMatchObject({ name: 'switch-mode', body: { to: 'terminal', endsBackgroundWork: true } });
+  });
+
+  it("disables the switch with the session's refusal, and offers Run structured above a terminal session's console", async () => {
+    const { feature, mounts, now, pane, draw } = build();
+    const one = pane();
+
+    now.session = session({ modes: { active: ['structured'], switchTo: 'terminal', switchRefusal: 'A turn runs.' } });
+    draw(one);
+    expect(one.querySelector<HTMLButtonElement>('[data-action="switch-terminal"]')!.disabled).toBe(true);
+    expect(one.textContent).toContain('A turn runs.');
+
+    const two = pane();
+
+    now.session = session({ modes: { active: ['terminal'], switchTo: 'structured', switchRefusal: null } });
+    expect(feature.kind.shows()).toBe(true);
+    draw(two);
+    await tick();
+    expect(two.querySelector('[data-action="switch-structured"]')?.textContent).toBe('Run structured');
+    expect(mounts).toHaveLength(1);
   });
 });

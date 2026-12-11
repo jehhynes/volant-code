@@ -118,3 +118,7 @@
   /* A reply's copy button on the metadata line is left out, since the reply's text is selected and copied as the system does. */
   .meta .copy { display: none; }
 }
+
+/* Interrupt, at the end of a structured session's turn row. */
+.working > .interrupt { margin-left: auto; }
+

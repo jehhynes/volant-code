@@ -6,6 +6,8 @@ import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { EarlierReply, SessionView } from '@volant/shared/routes/sessionRoutes';
 import { useRef } from 'preact/hooks';
 import { ModelSelect } from '../list/modelSelect.js';
+import { ModeSelect } from '../list/modeSelect.js';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import { handlersContext } from '../shell/handlersContext.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { AttachedFiles } from './attachments.js';
@@ -298,10 +300,10 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
 
 /**
  * The note above the composer while New session in this work item…'s draft shows: that nothing has started yet, the New session form's provider
- * switch while more than one provider is installed, its Model list once the providers are listed, and Cancel, which goes back to the current
+ * switch while more than one provider is installed, its Model list once the providers are listed, its Mode select for a provider whose modes switch, and Cancel, which goes back to the current
  * session and starts nothing.
  */
-export function DraftNote({ draft, provider, model, otherModel, cancel }: { draft: NewDraft; provider(id: string): void; model(model: string): void; otherModel(name: string): void; cancel(): void }) {
+export function DraftNote({ draft, provider, model, otherModel, mode, cancel }: { draft: NewDraft; provider(id: string): void; model(model: string): void; otherModel(name: string): void; mode(mode: SessionMode): void; cancel(): void }) {
   const installed = draft.installed ?? [];
 
   return (
@@ -321,6 +323,7 @@ export function DraftNote({ draft, provider, model, otherModel, cancel }: { draf
       {installed.length > 0 ? (
         <span class="draft-model">
           <ModelSelect shown={draft} disabled={draft.sending} setModel={model} setOtherModel={otherModel} />
+          <ModeSelect offered={draft.modes[draft.provider]} mode={draft.mode} disabled={draft.sending} setMode={mode} />
         </span>
       ) : null}
       <button type="button" class="session-resume" disabled={draft.sending} onClick={cancel}>

@@ -3,7 +3,9 @@
 // the draft; only this module writes it, and the page's header and Chat tab read it through `drafting`.
 import { ITEM_SESSION_STOP_MS, PAGE_SESSION, PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
-import { chosenModel, modelReady, NO_PROVIDER, OTHER_MODEL } from '../list/newSession.js';
+import { chosenModel, modelReady, NO_PROVIDER, OTHER_MODEL, withMode } from '../list/newSession.js';
+import { chosenMode } from '../list/modeSelect.js';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -14,7 +16,7 @@ import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
 
 /** A draft's providers and models while the server lists them. */
-const LOADING = { installed: null, models: {}, choices: {} } as const;
+const LOADING = { installed: null, models: {}, choices: {}, modes: {} } as const;
 
 /** Adds the `newDraft` slice to the store; it reads the work item and session shown, whether commands can go and the page's choice of a work item or session. */
 export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'callRoute' | 'callRetrying' | 'newOp'>, session: Pick<SessionSlice, 'scope' | 'session'>, connection: Pick<ConnectionSlice, 'connected'>, selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>) {
@@ -29,7 +31,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
   /** Counts the drafts made, so an answer for a draft that has gone, or was made again from what was kept, changes nothing. */
   let made = 0;
   const still = (draft: number): boolean => draft === made && slice.get() !== null;
-  const keep = (draft: NewDraft, text: string): void => keepNewDraft(draft.workItemId, { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, text, opId: draft.opId });
+  const keep = (draft: NewDraft, text: string): void => keepNewDraft(draft.workItemId, { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, mode: draft.mode, text, opId: draft.opId });
   /** Whether the page shows the draft for the work item it shows. */
   const shown = (): boolean => drafting(session.scope()?.workItemId ?? null);
   const drafting = (workItemId: number | null): boolean => slice.get() !== null && slice.get()!.workItemId === workItemId;
@@ -47,7 +49,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
 
     const installed = 'value' in answer ? answer.value.providers : [];
     const preferred = 'value' in answer ? answer.value.defaultProvider : '';
-    const listed = { installed, models: 'value' in answer ? answer.value.models : {}, choices: 'value' in answer ? answer.value.modelChoices : {} };
+    const listed = { installed, models: 'value' in answer ? answer.value.models : {}, choices: 'value' in answer ? answer.value.modelChoices : {}, modes: 'value' in answer ? answer.value.modes : {} };
     const has = (id: string) => installed.some((one) => one.id === id);
     const { provider, model } = slice.get()!;
 
@@ -77,7 +79,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
     start(workItemId: number, text: () => string): void {
       // The session shown, current or earlier, names the provider; with none, the server's default once the installed providers are known.
       const provider = session.session()?.provider ?? session.scope()?.workItem?.provider ?? '';
-      const draft: NewDraft = { workItemId, provider, ...LOADING, model: '', otherModel: '', opId: server.newOp(), sending: false };
+      const draft: NewDraft = { workItemId, provider, ...LOADING, model: '', otherModel: '', mode: '', opId: server.newOp(), sending: false };
 
       made++;
       slice.set(draft);
@@ -100,7 +102,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
       }
 
       made++;
-      slice.set({ workItemId, provider: kept.provider, ...LOADING, model: kept.model, otherModel: kept.otherModel, opId: kept.opId, sending: false });
+      slice.set({ workItemId, provider: kept.provider, ...LOADING, model: kept.model, otherModel: kept.otherModel, mode: kept.mode, opId: kept.opId, sending: false });
       void askProviders(text);
       return kept.text;
     },
@@ -113,7 +115,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
       const draft = slice.get();
 
       if (draft !== null && !draft.sending && id !== draft.provider) {
-        update({ provider: id, model: '', otherModel: '' });
+        update({ provider: id, model: '', otherModel: '', mode: '' });
         keep(slice.get()!, text);
       }
     },
@@ -121,6 +123,13 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
     model(model: string, text: string): void {
       if (slice.get() !== null && !slice.get()!.sending) {
         update({ model });
+        keep(slice.get()!, text);
+      }
+    },
+    /** The Mode select: the mode the draft's session starts in; `text` is the box's text. */
+    mode(mode: SessionMode, text: string): void {
+      if (slice.get() !== null && !slice.get()!.sending) {
+        update({ mode });
         keep(slice.get()!, text);
       }
     },
@@ -166,7 +175,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
       // A retry after the page moved to another work item goes with no scope generation the server takes, so it never starts there; one after a
       // reconnect to the same work item takes its new generation. The server may first wait for the sessions in a turn it stops, so the sends
       // go on for that wait too.
-      const answer = await server.callRetrying(PAGE_SESSION, () => ({ scopeGen: session.scope()?.workItemId === draft.workItemId ? session.scope()!.scopeGen : -1, opId: draft.opId, provider: draft.provider, model: chosenModel(draft.model, draft.otherModel), text }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
+      const answer = await server.callRetrying(PAGE_SESSION, () => ({ scopeGen: session.scope()?.workItemId === draft.workItemId ? session.scope()!.scopeGen : -1, opId: draft.opId, provider: draft.provider, model: chosenModel(draft.model, draft.otherModel), ...withMode(chosenMode(draft.mode, draft.modes[draft.provider])), text }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
       // One change of the slice, read and made at once: a draw it causes can show another work item's draft, which this answer leaves alone.
       const same = still(sent);
 

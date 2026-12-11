@@ -1148,7 +1148,7 @@ describe('New session in this work item…', () => {
   });
 
   it("shows a kept model its provider no longer lists under Other…, so the list shows what is sent", async () => {
-    keepNewDraft(scope.workItemId!, { provider: 'claude', model: 'retired-model', otherModel: '', text: 'Hello', opId: 'kept' });
+    keepNewDraft(scope.workItemId!, { provider: 'claude', model: 'retired-model', otherModel: '', mode: '', text: 'Hello', opId: 'kept' });
 
     const { note, close } = start({ session: session({ provider: 'claude' }) }, { answers: { providers: providers('claude') } });
 
@@ -1180,7 +1180,7 @@ describe('New session in this work item…', () => {
   });
 
   it("keeps another work item's draft shown when a draft's first message is taken after the page moved to that work item", async () => {
-    keepNewDraft(2, { provider: 'codex', model: '', otherModel: '', text: 'The other first message', opId: 'kept' });
+    keepNewDraft(2, { provider: 'codex', model: '', otherModel: '', mode: '', text: 'The other first message', opId: 'kept' });
 
     const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { providers: providers('codex') } });
 

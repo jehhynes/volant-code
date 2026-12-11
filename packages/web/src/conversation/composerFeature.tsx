@@ -737,6 +737,7 @@ export function composerFeature(
           }}
           model={(model) => newSession.model(model, text())}
           otherModel={(name) => newSession.otherModel(name, text())}
+          mode={(mode) => newSession.mode(mode, text())}
           cancel={() => {
             if (newSession.leave()) {
               restoreBox();

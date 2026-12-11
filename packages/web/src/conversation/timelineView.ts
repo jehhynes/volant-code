@@ -39,7 +39,7 @@ export interface TimelineOwners {
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key'>;
   readonly settings: Pick<WebSettingsSlice, 'get'>;
   readonly list: Pick<ListSlice, 'get'>;
-  readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest'>;
+  readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'interrupt'>;
   readonly composer: Pick<ComposerFeature, 'giveBack'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
@@ -111,6 +111,7 @@ export function timelineView(
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
+    interrupt: () => void asked.interrupt(),
     openArtifact: (path) => documents.openArtifact(path),
   };
   let place: ReplyPlace | null = null;

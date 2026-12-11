@@ -6,6 +6,7 @@ import { ProviderMark } from '../shell/providerIcons.js';
 import { FolderBrowser } from './folderBrowser.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import { ModelSelect } from './modelSelect.js';
+import { ModeSelect } from './modeSelect.js';
 import { chosenRepo, modelReady, offeredRepos, OTHER_FOLDER, RUN_AS } from './newSession.js';
 import type { NewSession } from './newSession.js';
 
@@ -162,6 +163,12 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
             <span class="dialog-label">Model</span>
             <ModelSelect shown={form} setModel={session.setModel} setOtherModel={session.setOtherModel} />
           </label>
+          {form.modes[form.provider] == null ? null : (
+            <label class="dialog-field">
+              <span class="dialog-label">Mode</span>
+              <ModeSelect offered={form.modes[form.provider]} mode={form.mode} setMode={session.setMode} />
+            </label>
+          )}
           <label class="dialog-field">
             <span class="dialog-label">First message</span>
             <GrowingText class="dialog-prompt" data-field="prompt" rows={3} placeholder="Optional. Leave empty to start without a message." value={form.prompt} onInput={(event) => session.setPrompt(event.currentTarget.value)} />
