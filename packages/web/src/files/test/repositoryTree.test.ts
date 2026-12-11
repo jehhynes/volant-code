@@ -469,7 +469,7 @@ describe('the repository tree', () => {
     vi.useRealTimers();
     await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('case.md'));
 
-    source.emit('scope', { scope: { ...scope(), worktree: '/wt-linked' } });
+    source.emit('scope', { scope: { ...scope(), worktrees: ['/wt-linked', ...scope().worktrees] } });
     await rendered();
     await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('pool.ts'));
     expect(fixture.tree().querySelector('.tree-scroll')!.textContent).not.toContain('case.md');

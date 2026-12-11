@@ -3,7 +3,6 @@
 // the commands over them, run by its owner on its own slice.
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import { FILE } from '@volant/shared/routes/changeRoutes';
 import { nextReadVersion } from './readVersion.js';
 import { quoteText } from './fileView.js';
 import { keepWrap } from './wrapPreference.js';
@@ -78,9 +77,9 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
    */
   const readFile = async (open: FileOpen, again = false, newer = true): Promise<void> => {
     const key = deps.key();
-    const generation = deps.repository.get().rangeGen;
+    const { rangeGen: generation, wt } = deps.repository.get();
 
-    if (key === null) {
+    if (key === null || wt === null) {
       return;
     }
 
@@ -95,7 +94,7 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
     fileReading = open.id;
 
     try {
-      const answered = await readRoute(deps.requests, FILE, key, { path: open.path, side: open.side, ...onlyRange(open.range) }, etag);
+      const answered = await readRoute(deps.requests, deps.repository.routes.file, key, { wt, path: open.path, side: open.side, ...onlyRange(open.range) }, etag);
 
       // A file read again keeps what it shows when the server could not answer, and goes only when it is gone or refused.
       if ('unchanged' in answered || ('failed' in answered && again && answered.failed.status !== 404 && answered.failed.status !== 403)) {

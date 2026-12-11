@@ -13,7 +13,7 @@ import { SCROLL_KEY } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
 
 const artifact = (path: string, updatedAt = 1_000, type: ArtifactView['type'] = 'markdown'): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: path, ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt });
-const scope = (scopeGen: number): ScopeView => ({ kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen, workItem: null, workItemId: 1, cwd: null, sessionId: null });
+const scope = (scopeGen: number): ScopeView => ({ kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen, workItem: null, workItemId: 1, cwd: null, worktrees: [], sessionId: null });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const places = (): Record<string, unknown> => JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? '{}');
 

@@ -258,6 +258,37 @@ export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, 
   };
 }
 
+/**
+ * Joins a `browse` route's declaration to the server's handler, which runs on parsed input for a page key this sign-in's open page holds (the
+ * router's check) and answers for whichever worktree the input names, which the handler checks against the browser's bound.
+ */
+export function handleBrowseRoute<I, O>(route: Route<I, O>, handle: (input: I, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
+  declares(route, 'browse');
+
+  return {
+    route,
+    answer: async (body, context) => {
+      const input = route.input.parse(body);
+
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
+    },
+  };
+}
+
+/** Joins a `browse` file route's declaration to the server's handler, as {@link handleBrowseRoute} does a JSON route. */
+export function handleBrowseFile<I>(route: FileRoute<I>, handle: (input: I, context: RouteContext) => Promise<FileReply>): RouteHandler {
+  declares(route, 'browse');
+
+  return {
+    route,
+    answer: async (query, context) => {
+      const input = route.input.parse(query);
+
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
+    },
+  };
+}
+
 /** Joins a `page` upload route's declaration to the server's handler, which runs only on a query the declaration parsed, once the file's bytes are read. */
 export function handlePageUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
   declares(route, 'page');

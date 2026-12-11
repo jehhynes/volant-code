@@ -7,7 +7,7 @@ import { keyedChanges } from './keyed.js';
 import type { ChangesView } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
-import type { PageScope } from '../../access/pageScopes.js';
+import type { TestScope } from './keyed.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos, twoCommits } from './gitFixture.js';
 import { CHANGES, DIFF, FILE, MARK_VIEWED } from '@volant/shared/routes/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
@@ -19,7 +19,7 @@ afterAll(() => removeRepos());
 const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 15_000 : 5_000) };
 
 describe('PageChanges', gitTimeout, () => {
-  const scope = (cwd: string | null, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string | null, scopeGen = 1): TestScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
 
   it("answers the page's selected conversation's changes with the scope generation it read them for", async () => {
     const repo = busyRepo();
@@ -57,7 +57,7 @@ describe('PageChanges', gitTimeout, () => {
   });
 
   it('refuses a key that is not a page, a page with no selection, and one with no folder', async () => {
-    const changes = (isPage: boolean, shown: PageScope | null) => keyedChanges({ isPage: () => isPage, scope: () => shown }).changes('p1');
+    const changes = (isPage: boolean, shown: TestScope | null) => keyedChanges({ isPage: () => isPage, scope: () => shown }).changes('p1', null, null, 'D:/any');
 
     expect(await changes(false, scope('x'))).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
     expect(await changes(true, null)).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } });
@@ -76,10 +76,11 @@ describe('PageChanges', gitTimeout, () => {
     expect(await startingSession.changes('p1')).toMatchObject({ status: 200, body: { shown: 8 } });
   });
 
-  it("answers the first session's folder when the work item's first session started in another folder while git read", async () => {
+  it("reads a named worktree again under the new scope generation when the work item's session moved while git read, and once only", async () => {
     const checkout = busyRepo();
     const worktree = makeRepo({ 'only.md': 'one\n' });
-    /** The page's folder, which `moves` changes during each list read, and the folders git read the list in. */
+    const other = makeRepo({ 'other.md': 'x\n' });
+    /** The page's session folder, which `moves` changes during each list read, and the folders git read the list in. */
     const page = { folder: checkout.root, generation: 1, moves: [] as string[] };
     const read: string[] = [];
     const git: Git = (args, cwd, options) => {
@@ -95,68 +96,62 @@ describe('PageChanges', gitTimeout, () => {
 
       return nodeGit(args, cwd, options);
     };
-    const changes = keyedChanges({ isPage: () => true, scope: () => scope(page.folder, page.generation), git });
+    // The ticket's worktree, then the session's folder.
+    const changes = keyedChanges({ isPage: () => true, scope: () => ({ ...scope(page.folder, page.generation), worktrees: [worktree.root, page.folder], sessionFolder: page.folder }), git });
 
     worktree.write('only.md', 'two\n');
-    // The page read the checkout before the first session; the session then started in its worktree.
-    page.moves = [worktree.root];
+    page.moves = [other.root];
 
-    expect(declared(CHANGES, await changes.changes('p1'))).toMatchObject({ status: 200, body: { scopeGen: 2, shown: 1, rows: [{ path: 'only.md' }] } });
-    expect(read).toEqual([checkout.root, worktree.root]);
+    expect(declared(CHANGES, await changes.changes('p1', null, null, worktree.root))).toMatchObject({ status: 200, body: { scopeGen: 2, shown: 1, rows: [{ path: 'only.md' }] } });
+    expect(read).toEqual([worktree.root, worktree.root]);
 
-    // A folder that moves again during the second read is refused, not read a third time.
+    // A scope that moves again during the second read is refused, not read a third time.
     read.length = 0;
-    page.folder = checkout.root;
-    page.moves = [worktree.root, checkout.root];
+    page.moves = [checkout.root, other.root];
 
-    expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-    expect(read).toEqual([checkout.root, worktree.root]);
+    expect(await changes.changes('p1', null, null, worktree.root)).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(read).toEqual([worktree.root, worktree.root]);
   });
 
-  it("answers a diff, a file and a picture's bytes from the first session's folder when the work item's first session started in another folder while git read", async () => {
+  it("refuses a diff, a file and a picture's bytes of the session's folder as gone once the first session started in another folder while git read, never another folder's", async () => {
     const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
     const checkout = busyRepo();
     const worktree = makeRepo({ 'only.md': 'one\n', 'shot.png': PNG });
     const page = { folder: checkout.root, generation: 1, moved: false };
-    const read: string[] = [];
     const git: Git = (args, cwd, options) => {
-      if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') {
-        read.push(cwd);
-
-        if (!page.moved) {
-          page.moved = true;
-          page.folder = worktree.root;
-          page.generation++;
-        }
+      if (args[0] === 'rev-parse' && args[1] === '--show-toplevel' && !page.moved) {
+        page.moved = true;
+        page.folder = worktree.root;
+        page.generation++;
       }
 
       return nodeGit(args, cwd, options);
     };
     const changes = keyedChanges({ isPage: () => true, scope: () => scope(page.folder, page.generation), git });
-    // Each read starts in the checkout, which has neither file, and the session starts in its worktree while git reads.
+    // Each read names the checkout, which has neither file, and the session starts in its worktree while git reads.
     const fromCheckout = <T>(reading: () => Promise<T>): Promise<T> => {
       Object.assign(page, { folder: checkout.root, moved: false });
-      read.length = 0;
       return reading();
     };
+    const gone = { status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } };
 
     worktree.write('only.md', 'two\n');
-    expect(declared(DIFF, await fromCheckout(() => changes.diff('p1', 'only.md')))).toMatchObject({ status: 200, body: { path: 'only.md', old: 'one\n', new: 'two\n' } });
-    expect(read).toEqual([checkout.root, worktree.root]);
-    expect(declared(FILE, await fromCheckout(() => changes.file('p1', 'only.md', 'disk')))).toMatchObject({ status: 200, body: { contents: 'two\n' } });
-    expect(read).toEqual([checkout.root, worktree.root]);
-    expect(declared(FILE, await fromCheckout(() => changes.file('p1', 'only.md', 'base')))).toMatchObject({ status: 200, body: { contents: 'one\n' } });
-    expect(read).toEqual([checkout.root, worktree.root]);
+    expect(await fromCheckout(() => changes.diff('p1', 'only.md'))).toEqual(gone);
+    expect(await fromCheckout(() => changes.file('p1', 'only.md', 'disk'))).toEqual(gone);
+    expect(await fromCheckout(() => changes.file('p1', 'only.md', 'base'))).toEqual(gone);
+    expect(await fromCheckout(() => changes.fileRaw('p1', 'shot.png', 'disk'))).toEqual(gone);
 
-    const raw = await fromCheckout(() => changes.fileRaw('p1', 'shot.png', 'disk'));
+    // The page reads the list again and names the new folder.
+    expect(declared(DIFF, await changes.diff('p1', 'only.md', null, null, null, null, worktree.root))).toMatchObject({ status: 200, body: { path: 'only.md', old: 'one\n', new: 'two\n' } });
+
+    const raw = await changes.fileRaw('p1', 'shot.png', 'disk', null, null, worktree.root);
 
     expect(raw.file !== undefined && 'bytes' in raw.file ? raw.file.bytes : null).toEqual(PNG);
-    expect(read).toEqual([checkout.root, worktree.root]);
   });
 });
 
 describe('PageChanges reuses the list read', gitTimeout, () => {
-  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string, scopeGen = 1): TestScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
   /** nodeGit, recording each invocation's arguments. */
   const recording = () => {
     const calls: string[][] = [];
@@ -319,7 +314,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
 });
 
 describe('viewed ticks', gitTimeout, () => {
-  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string, scopeGen = 1): TestScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
 
   it('refuses a tick whose scope generation ended while git read, as when the page pinned another session of the work item, and keeps nothing', async () => {
     const repo = busyRepo();
@@ -344,7 +339,7 @@ describe('viewed ticks', gitTimeout, () => {
     const repo = busyRepo();
     const ticks = new Map<string, string>();
     const hash = repo.git('hash-object', '--no-filters', 'edited.md').trim();
-    const tick = { pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash, viewed: true };
+    const tick = { pageKey: 'p1', scopeGen: 1, opId: 'v1', wt: repo.root, path: 'edited.md', hash, viewed: true };
     let shown = true;
     let retried: Promise<unknown> | null = null;
     const changes = keyedChanges({
@@ -364,6 +359,29 @@ describe('viewed ticks', gitTimeout, () => {
     expect(await retried).toEqual(changed);
     expect(await changes.viewedCommand(tick)).toEqual(changed);
     expect(ticks.size).toBe(0);
+  });
+
+  it("keeps each worktree's ticks apart: the same file at the same content in two worktrees is ticked in the one ticked only", async () => {
+    const one = busyRepo();
+    const two = busyRepo();
+    const ticks = new Map<string, string>();
+    const told: unknown[] = [];
+    const changes = keyedChanges({
+      isPage: () => true,
+      // A stored worktree, then the session's own folder.
+      scope: () => ({ ...scope(two.root), worktrees: [one.root, two.root], sessionFolder: two.root }),
+      viewed: { list: (_id, worktree) => new Map([...ticks].filter(([key]) => key.startsWith(`${worktree}|`)).map(([key, hash]) => [key.slice(worktree.length + 1), hash])), set: (_id, worktree, _range, path, hash) => (hash === null ? ticks.delete(`${worktree}|${path}`) : ticks.set(`${worktree}|${path}`, hash)) },
+      viewedChanged: (_id, _from, payload) => told.push(payload),
+    });
+    const rows = async (wt: string) => ((await changes.changes('p1', null, null, wt)).body as ChangesView).rows;
+    const edited = (await rows(one.root)).find((row) => row.path === 'edited.md')!;
+
+    // Both worktrees hold the same edit, so the same content hash.
+    expect((await rows(two.root)).find((row) => row.path === 'edited.md')!.hash).toBe(edited.hash);
+    expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', wt: one.root, path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(200);
+    expect((await rows(one.root)).find((row) => row.path === 'edited.md')!.viewed).toBe(true);
+    expect((await rows(two.root)).find((row) => row.path === 'edited.md')!.viewed).toBe(false);
+    expect(told).toEqual([{ worktree: one.root, path: 'edited.md', hash: edited.hash, viewed: true, range: '' }]);
   });
 
   it('keeps a running tick for its retry however many other answers are kept meanwhile, and ticks once', async () => {
@@ -457,7 +475,8 @@ describe('viewed ticks', gitTimeout, () => {
     expect(edited.viewed).toBe(false);
 
     expect(await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).toEqual({ status: 200, body: { path: 'edited.md', hash: edited.hash, viewed: true } });
-    expect(told).toEqual([[7, 'p1', { path: 'edited.md', hash: edited.hash, viewed: true, range: '' }]]);
+    // The session's own folder keeps its ticks under ''.
+    expect(told).toEqual([[7, 'p1', { worktree: '', path: 'edited.md', hash: edited.hash, viewed: true, range: '' }]]);
     // A retried opId answers as the first did and tells no one again.
     expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(200);
     // The same opId with a path the tick does not take is refused as input, not answered from the first.

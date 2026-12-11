@@ -52,7 +52,7 @@ describe('ConversationService artifacts', () => {
     const view = { done, current, other, file: windowOf(current, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, otherFile: windowOf(other, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, view: snapshot([done, current, other]) };
     const store = migrated.open();
     let keys = 0;
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
@@ -312,7 +312,7 @@ describe('the web page in the window scope rule', () => {
     const store = migrated.open();
     const view = world();
     let keys = 0;
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     let id = 0;
     const pageEvents = pageEventsOf(scopes);

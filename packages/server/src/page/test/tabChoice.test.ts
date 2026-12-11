@@ -15,7 +15,7 @@ function setup() {
     return store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never).id;
   });
   let keys = 0;
-  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
+  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => `k${++keys}` });
   const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now: () => NOW });
   const route = tabChoiceRoute(new TabChoice(pageEvents, scopes, store.pageState));
   const choose = async (key: string, input: Record<string, unknown>) => declared(PAGE_TABS, await route.answer({ pageKey: key, ...input }, { key, remote: false, scopes }));

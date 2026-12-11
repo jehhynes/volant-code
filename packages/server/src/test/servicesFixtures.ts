@@ -536,7 +536,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const { services, activity, store } = context;
   const sleeps: number[] = [];
   let ids = 0;
-  const pageScopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' });
+  const pageScopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => 'k' });
   const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,

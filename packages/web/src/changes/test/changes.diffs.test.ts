@@ -6,7 +6,7 @@ import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer, withoutWt } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -59,7 +59,7 @@ const LIST: ChangesList = {
 
 const listRow = (patch: Partial<PageRow> = {}): PageRow => ({ workItemId: 1, ticketId: null, title: 'Fix it', priority: null, time: null, ticket: 'gh 1', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null, ...patch });
 const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
-const scope = (scopeGen = 3, workItemId = 1) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId, cwd: 'D:/w', sessionId: 's' });
+const scope = (scopeGen = 3, workItemId = 1) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' });
 
 describe('the Changes list', () => {
   let root: HTMLElement;
@@ -193,7 +193,8 @@ describe('the Changes list', () => {
 
   const start = async (deps: Partial<Parameters<typeof startPage>[1]> = {}) => {
     treeGets = [];
-    const fetch = vi.fn(async (url: string, init?: unknown) => {
+    const fetch = vi.fn(async (address: string, init?: unknown) => {
+      const url = withoutWt(address);
       // The tree reads its uncommitted list right after the worktree's files, in one go; it answers with no rows here.
       const forTree = url.startsWith('/v1/conversation/stack') || url.startsWith('/v1/conversation/tree') || (lastUrl.startsWith('/v1/conversation/tree') && url.endsWith('&from=HEAD&to=worktree'));
 
@@ -218,7 +219,7 @@ describe('the Changes list', () => {
       }
 
       if (url === '/v1/conversation/viewed') {
-        const sent = JSON.parse(String((init as { body?: string } | undefined)?.body)) as Record<string, unknown>;
+        const { wt: _wt, ...sent } = JSON.parse(String((init as { body?: string } | undefined)?.body)) as Record<string, unknown>;
 
         ticks.push(sent);
         await ticksGate;
@@ -681,10 +682,10 @@ describe('the Changes list', () => {
 
     await openRow(0);
     visible = { first: 0, last: 0 };
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true });
     await rendered();
     expect(changesMounts[0]!.collapsed).not.toContain('docs/a.md true');
-    source.emit('viewed', { workItemId: 1, path: 'logo.png', hash: 'h-logo', viewed: true });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'logo.png', hash: 'h-logo', viewed: true });
     await rendered();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('logo.png true');
     // Every file viewed: the tab's dot goes.
@@ -692,7 +693,7 @@ describe('the Changes list', () => {
     expect(root.querySelector('.changes-tab')!.getAttribute('aria-label')).toBe('Changes, 3 of 3 files viewed');
 
     // Cleared there again: the file collapsed for its tick opens.
-    source.emit('viewed', { workItemId: 1, path: 'logo.png', hash: 'h-logo', viewed: false });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'logo.png', hash: 'h-logo', viewed: false });
     await rendered();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('logo.png false');
   });
@@ -705,7 +706,7 @@ describe('the Changes list', () => {
     await rendered();
     await flush();
     expect(changesMounts[0]!.disposed).toBe(true);
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true });
     await rendered();
     await openRow(0);
     expect(changesMounts[1]!.collapsed).toContain('docs/a.md true');
@@ -717,11 +718,11 @@ describe('the Changes list', () => {
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
     await rendered();
     await flush();
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: false });
     await rendered();
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true });
     await rendered();
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: false });
     await rendered();
     await openRow(0);
     expect(changesMounts[2]!.collapsed).not.toContain('docs/a.md true');
@@ -730,7 +731,7 @@ describe('the Changes list', () => {
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
     await rendered();
     await flush();
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true });
     await rendered();
     answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'docs/a.md' ? { ...row, hash: 'h-a2', viewed: false } : row)) } });
     source.emit('session', { session: { ...session, state: 'running' } });
@@ -1063,10 +1064,10 @@ describe('the Changes list', () => {
 
     expect(boxes()).toEqual([false, true, false]);
     // A tick in the changes to disk is not one in the commit.
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, range: '' });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true, range: '' });
     await rendered();
     expect(boxes()).toEqual([false, true, false]);
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, range: `${FIRST}..${HEAD}` });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true, range: `${FIRST}..${HEAD}` });
     await rendered();
     expect(boxes()).toEqual([true, true, false]);
   });

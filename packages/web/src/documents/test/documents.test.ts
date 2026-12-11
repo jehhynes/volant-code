@@ -81,7 +81,7 @@ describe('the documents (documents.ts)', () => {
       saveTab: () => void now.saves++,
       closeTab: (id: string) => void closedTabs.push(id),
     };
-    const scope = (): ScopeView | null => (now.workItemId === null ? null : { kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen: 1, workItem: null, workItemId: now.workItemId, cwd: null, sessionId: null });
+    const scope = (): ScopeView | null => (now.workItemId === null ? null : { kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen: 1, workItem: null, workItemId: now.workItemId, cwd: null, worktrees: [], sessionId: null });
     const shownSession = store.own<'session', { scope: ScopeView | null; session: null }>('session', { scope: scope(), session: null });
     const feature = documents(
       ports,

@@ -68,7 +68,7 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
                   quoteSelected={view.selection?.in === 'file'}
                   extra={file.rowPath == null ? null : <FileToggle onDiff={changes.fileDiff} />}
                   wrapped={shown.wrap}
-                  pageKey={ports.key() ?? ''}
+                  place={ports.place()}
                   handlers={{ quote: changes.quote, source: changes.toggleSource, wrap: choose(() => changes.wrap(shown)) }}
                 />
               ),

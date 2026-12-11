@@ -382,7 +382,7 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     services = h.services;
-    const pageScopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' });
+    const pageScopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => h.store.work.worktreesFor(ticketId), worktreePick: (workItemId) => h.store.pageState.worktreeView(workItemId).pick }, newKey: () => 'k' });
     const service = claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: h.activity,
       store: h.store,

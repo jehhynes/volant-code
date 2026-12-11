@@ -297,3 +297,28 @@
 }
 /* The Changes tab draws no blue focus outline: a control reached by the keyboard shows its hover background instead. */
 .diff-view :is(button, a):focus-visible { outline: none; }
+
+/* REPOSITORIES: the Changes tree's first section, hidden with one worktree. A row is a tree row: the folder name, the amber dot for changes
+   the operator has not seen, the branch dim, then the uncommitted files as a badge, or `session` for the session's own folder. */
+.tree-item.worktree-row .tree-label { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; }
+.tree-item.worktree-row .worktree-name { overflow: hidden; text-overflow: ellipsis; }
+.worktree-branch { display: inline-flex; align-items: center; gap: var(--vc-gap-tight); min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--vc-text-secondary); color: var(--vc-muted);
+  & .codicon { font-size: var(--vc-icon); }
+}
+.tree-item.worktree-row.selected .worktree-branch { color: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-selection-foreground)); }
+.tree-item.worktree-row > .worktree-count, .tree-item.worktree-row > .worktree-tag { align-self: center; margin-right: var(--vc-space); }
+.worktree-count { flex: none; box-sizing: border-box; min-width: calc(var(--vc-space) * 4.5); height: calc(var(--vc-space) * 4); padding: 0 calc(var(--vc-space) * 1.25); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-space) * 4); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
+.worktree-dot { flex: none; width: calc(var(--vc-space) * 2); height: calc(var(--vc-space) * 2); border-radius: 50%; background: var(--vc-attention-badge); }
+.worktree-tag { flex: none; padding: 0 var(--vc-space); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-small); font-size: var(--vc-text-caption); line-height: calc(var(--vc-space) * 3.5); color: var(--vc-muted); }
+.tree-item.worktree-row.selected .worktree-tag { color: inherit; }
+
+/* The worktree chip in the Changes bar (tree not pinned) and the Files bar (always, with two or more worktrees). */
+.worktree-chip { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height-compact); padding: 0 var(--vc-gap-inline); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-secondary); white-space: nowrap; cursor: pointer;
+  &:hover, &.open { background: var(--vc-hover); }
+  & .worktree-chip-name { overflow: hidden; text-overflow: ellipsis; }
+  & .codicon { font-size: var(--vc-icon); color: var(--vc-muted); }
+}
+.worktree-chip-anchor { position: relative; display: inline-flex; min-width: 0; }
+.worktree-menu { position: absolute; top: calc(100% + 2px); left: 0; z-index: var(--vc-z-changes-menu); min-width: 260px; max-width: min(420px, 90vw); padding: var(--vc-space) 0; }
+.worktree-menu .menu-head { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.05em; color: var(--vc-muted); }
+:where(html.phone) .worktree-chip { height: calc(var(--vc-space) * 8.5); }

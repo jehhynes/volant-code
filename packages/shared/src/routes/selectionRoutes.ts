@@ -132,10 +132,15 @@ export interface ScopeView {
   readonly workItem: WorkItemEntry | null;
   readonly workItemId: number | null;
   readonly cwd: string | null;
-  /** The ticket's linked worktree, which the Changes and Files tabs read instead of `cwd`; left out when none is linked or it no longer exists. */
-  readonly worktree?: string;
-  /** The linked worktree, which no longer exists; left out otherwise. */
-  readonly worktreeGone?: string;
+  /**
+   * The worktrees the Changes and Files tabs choose among: the ticket's worktrees whose folders exist, newest report first, then `cwd` when it is
+   * none of them.
+   */
+  readonly worktrees: readonly string[];
+  /** `cwd` when it ends `worktrees` as the session's folder (or the checkout before the first session) rather than one of the ticket's; left out otherwise. */
+  readonly sessionFolder?: string;
+  /** The worktree the operator picked, while it is listed; left out while the tabs follow the newest. */
+  readonly pick?: string;
   readonly sessionId: string | null;
   /** The page shows `sessionId`, an earlier session of its work item, read-only; left out for the current session. */
   readonly earlier?: true;
@@ -151,6 +156,9 @@ export const workItemEntrySchema = viewOf<WorkItemEntry>({
 
 export const scopeSchema = viewOf<ScopeView>({
   key: stringSchema,
+  worktrees: arrayOf(stringSchema),
+  sessionFolder: absentOr(stringSchema),
+  pick: absentOr(stringSchema),
   scopeGen: numberSchema,
   workItem: nullOr(workItemEntrySchema),
   workItemId: nullOr(numberSchema),

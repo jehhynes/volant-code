@@ -6,6 +6,9 @@ import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { device } from '../shell/deviceStorage.js';
 import type { DiffModule } from '../diff/types.js';
 import { FileOverlay } from './repositoryFileView.js';
+import type { RawPlace } from './repositoryFileView.js';
+import { WorktreeChip, WorktreeChoiceContext } from './worktreeRow.js';
+import type { WorktreeChoice } from './worktreeRow.js';
 import { TreeHandlersContext } from './repositoryTree.js';
 import type { TreeHandlers } from './repositoryTree.js';
 import { TREE_FLYOUT_MAX_WIDTH, TREE_PIN_KEY, TREE_WIDTH_KEY, treePinned } from './repositoryModel.js';
@@ -32,6 +35,10 @@ export interface Shown {
 export interface PanePorts {
   /** The page key, null before the stream's hello. */
   key(): string | null;
+  /** Where the file views' pictures are read. */
+  place(): RawPlace;
+  /** The worktrees the tabs choose among, the one shown and choosing another; null where there is no choice, as in the browser. */
+  worktrees(): WorktreeChoice | null;
   /** The diff viewer's module, loaded once for both tabs; null when it cannot load. */
   loadDiff(): Promise<DiffModule | null>;
 }
@@ -319,7 +326,19 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     latest.current.drawn?.(element.current!, shown);
   });
 
-  const pageKey = ports.key() ?? '';
+  const place = ports.place();
+  const listed = ports.worktrees();
+  // Choosing a worktree in the flyout closes it, as choosing a file does.
+  const choice: WorktreeChoice | null = listed === null ? null : { ...listed, choose: (path) => (listed.choose(path), pinned || commands.flyout(false)) };
+  const chooser = choice === null || choice.rows.length < 2 ? null : choice;
+  /** The Changes tab's chip opens the flyout at REPOSITORIES. */
+  const openRepositories = (): void => {
+    commands.flyout(true);
+    redraw(undefined);
+    requestAnimationFrame(() => treeRef.current?.querySelector('[data-section="repos"]')?.scrollIntoView?.({ block: 'start' }));
+  };
+  const chip = chooser === null || (mode === 'changes' && pinned) ? null : <WorktreeChip choice={chooser} {...(mode === 'changes' ? { open: openRepositories } : {})} />;
+  const treeToggle = pinned ? null : <TreeButton flyout={view.flyout} files={mode === 'files'} onClick={flyout} buttonRef={treeButton} />;
 
   return (
     <div
@@ -331,14 +350,21 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       onKeyDown={(event) => !event.defaultPrevented && key(event) && event.preventDefault()}
     >
       <aside class="changes-tree" aria-label={mode === 'files' ? 'Files' : 'Changes and commits'} ref={treeRef}>
-        <TreeHandlersContext.Provider value={treeHandlers}>{props.tree(pinned, canPin)}</TreeHandlersContext.Provider>
+        <WorktreeChoiceContext.Provider value={choice}>
+          <TreeHandlersContext.Provider value={treeHandlers}>{props.tree(pinned, canPin)}</TreeHandlersContext.Provider>
+        </WorktreeChoiceContext.Provider>
       </aside>
       <div class="tree-splitter" role="separator" aria-orientation="vertical" aria-label="Resize the tree" onPointerDown={drag}></div>
       <div class="changes-bar" ref={barRef}>
-        {props.bar(shown, pinned ? null : <TreeButton flyout={view.flyout} files={mode === 'files'} onClick={flyout} buttonRef={treeButton} />)}
+        {props.bar(shown, treeToggle === null && chip === null ? null : (
+          <>
+            {treeToggle}
+            {chip}
+          </>
+        ))}
       </div>
       {props.host(shown)}
-      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} pageKey={pageKey} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
+      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} place={place} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
     </div>
   );
 }

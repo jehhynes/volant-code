@@ -1,6 +1,7 @@
-// The Changes and Files tabs' reads of the shown conversation's worktree and its viewed ticks, with their
-// answers. A read's input is its query, each parameter as text; the server's handler checks what the text says, such as a plain relative path or a
-// range's points.
+// The Changes and Files tabs' reads of a worktree and its viewed ticks, with their answers: a work item's worktree (`work-item` scope), and in
+// the worktree browser any worktree of a repository in Settings (`browse` scope, under `browse/`, with no ticks). Every read names the worktree it
+// reads, `wt`, by its absolute path. A read's input is its query, each parameter as text; the server's handler checks what the text says, such as
+// a plain relative path or a range's points.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { FileRoute, Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from './schema.js';
@@ -20,7 +21,7 @@ export interface ChangeRow {
   readonly additions: number | null;
   readonly deletions: number | null;
   readonly binary: boolean;
-  /** The content hash a viewed tick is kept at, and whether the file is ticked viewed at it. */
+  /** The content hash a viewed tick is kept at, and whether the file is ticked viewed at it; left out in the browser, which has no ticks. */
   readonly hash: string;
   readonly viewed?: boolean;
 }
@@ -123,8 +124,6 @@ export interface StackData {
   readonly pr?: { readonly number: number; readonly state: PullState; readonly url: string };
   readonly links: readonly StackLink[];
   readonly main: { readonly ref: string | null; readonly behind: number | null; readonly fetchedAt: number | null };
-  /** The ticket's linked worktree when it no longer exists, so `root` is the session's folder instead; left out otherwise. */
-  readonly worktreeGone?: string;
 }
 
 /** The `tree` answer: the paths git lists in the worktree, sorted, and what it ignores, a folder as `<path>/`; with `dir`, an ignored folder's entries alone. */
@@ -154,13 +153,16 @@ export const TREE_EXPECTED = 'Expected dir as a plain relative path of a folder.
 
 export const SEARCH_EXPECTED = 'Expected q, and case, word and regex as 0 or 1, and gen as a number.';
 
-export const VIEWED_EXPECTED = 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.';
+export const VIEWED_EXPECTED = 'Expected {pageKey, scopeGen, opId, wt, path, hash, viewed[, from, to]}.';
 
 const text = stringSchema;
 
 const optionalText = absentOr(stringSchema);
 
 const page = { localOnly: false, scope: 'work-item' } as const;
+
+/** The worktree a read names: one of the shown work item's worktrees, or in the browser a worktree of a repository in Settings, by its path. */
+export type Worktree = { wt: string };
 
 /** A range's points (`parseRange` in the server), every change since the base when both are left out. */
 export type Range = { from?: string; to?: string };
@@ -176,14 +178,14 @@ const row = viewOf<ChangeRow>({
   deletions: nullOr(numberSchema),
   binary: booleanSchema,
   hash: text,
-  viewed: booleanSchema,
+  viewed: absentOr(booleanSchema),
 });
 
 /** `GET changes`: the worktree's change rows for the range. 409 with `stale` for a commit no longer on the branch. */
-export const CHANGES: Route<Range, ChangesList, 'GET'> = {
+export const CHANGES: Route<Range & Worktree, ChangesList, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}changes`,
-  input: expecting(RANGE_EXPECTED, objectOf<Range>({ from: optionalText, to: optionalText })),
+  input: expecting(RANGE_EXPECTED, objectOf<Range & Worktree>({ from: optionalText, to: optionalText, wt: text })),
   response: viewOf<ChangesList>({
     scopeGen: numberSchema,
     base: nullOr(text),
@@ -201,7 +203,7 @@ export const CHANGES: Route<Range, ChangesList, 'GET'> = {
   timeoutMs: READ_MS,
 };
 
-export type DiffQuery = Range & {
+export type DiffQuery = Range & Worktree & {
   path: string;
   /** `0` for the patch alone. */
   sides?: string;
@@ -213,7 +215,7 @@ export type DiffQuery = Range & {
 export const DIFF: Route<DiffQuery, DiffData, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}diff`,
-  input: expecting(DIFF_EXPECTED, objectOf<DiffQuery>({ path: text, sides: optionalText, from: optionalText, to: optionalText, ws: optionalText })),
+  input: expecting(DIFF_EXPECTED, objectOf<DiffQuery>({ wt: text, path: text, sides: optionalText, from: optionalText, to: optionalText, ws: optionalText })),
   response: viewOf<DiffData>({
     path: text,
     from: optionalText,
@@ -230,13 +232,13 @@ export const DIFF: Route<DiffQuery, DiffData, 'GET'> = {
   timeoutMs: READ_MS,
 };
 
-export type FileQuery = Range & {
+export type FileQuery = Range & Worktree & {
   path: string;
   /** `disk` for the range's end, `base` for its start. */
   side: string;
 };
 
-const fileQuery = expecting(FILE_EXPECTED, objectOf<FileQuery>({ path: text, side: text, from: optionalText, to: optionalText }));
+const fileQuery = expecting(FILE_EXPECTED, objectOf<FileQuery>({ wt: text, path: text, side: text, from: optionalText, to: optionalText }));
 
 /** `GET file`: a file of the worktree read whole, on disk or at the base. 404 for a path that is no file there. */
 export const FILE: Route<FileQuery, FileData, 'GET'> = {
@@ -288,10 +290,10 @@ const link = viewOf<StackLink>({
 });
 
 /** `GET stack`: the current branch's stacked bases; `refresh` `1` reads past the server's caches. */
-export const STACK: Route<{ refresh?: string }, StackData, 'GET'> = {
+export const STACK: Route<{ refresh?: string } & Worktree, StackData, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}stack`,
-  input: objectOf<{ refresh?: string }>({ refresh: optionalText }),
+  input: objectOf<{ refresh?: string } & Worktree>({ refresh: optionalText, wt: text }),
   response: viewOf<StackData>({
     scopeGen: numberSchema,
     repo: text,
@@ -307,23 +309,22 @@ export const STACK: Route<{ refresh?: string }, StackData, 'GET'> = {
     pr: absentOr(pull),
     links: arrayOf(link),
     main: objectOf<StackData['main']>({ ref: nullOr(text), behind: nullOr(numberSchema), fetchedAt: nullOr(numberSchema) }),
-    worktreeGone: optionalText,
   }),
   access: page,
   timeoutMs: READ_MS,
 };
 
 /** `GET tree`: the paths git lists in the worktree and what it ignores; with `dir`, an ignored folder's entries alone. */
-export const TREE: Route<{ dir?: string }, TreeData, 'GET'> = {
+export const TREE: Route<{ dir?: string } & Worktree, TreeData, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}tree`,
-  input: expecting(TREE_EXPECTED, objectOf<{ dir?: string }>({ dir: optionalText })),
+  input: expecting(TREE_EXPECTED, objectOf<{ dir?: string } & Worktree>({ dir: optionalText, wt: text })),
   response: viewOf<TreeData>({ scopeGen: numberSchema, paths: arrayOf(text), ignored: arrayOf(text), dir: optionalText, more: booleanSchema }),
   access: page,
   timeoutMs: READ_MS,
 };
 
-export type SearchQuery = {
+export type SearchQuery = Worktree & {
   /** The page's count of its searches; an older one than the newest is refused. */
   gen: string;
   q: string;
@@ -340,13 +341,13 @@ const match = objectOf<SearchData['files'][number]['matches'][number]>({ line: n
 export const SEARCH: Route<SearchQuery, SearchData, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}search`,
-  input: expecting(SEARCH_EXPECTED, objectOf<SearchQuery>({ gen: text, q: text, case: optionalText, word: optionalText, regex: optionalText, glob: optionalText })),
+  input: expecting(SEARCH_EXPECTED, objectOf<SearchQuery>({ wt: text, gen: text, q: text, case: optionalText, word: optionalText, regex: optionalText, glob: optionalText })),
   response: objectOf<SearchData>({ scopeGen: numberSchema, gen: numberSchema, files: arrayOf(objectOf<SearchData['files'][number]>({ path: text, matches: arrayOf(match) })), more: booleanSchema }),
   access: page,
   timeoutMs: READ_MS,
 };
 
-export type ViewedTick = Range & {
+export type ViewedTick = Range & Worktree & {
   scopeGen: number;
   opId: string;
   path: string;
@@ -355,7 +356,7 @@ export type ViewedTick = Range & {
   viewed: boolean;
 };
 
-const viewedSchema: Schema<ViewedTick> = objectOf<ViewedTick>({ scopeGen: integerSchema, opId: opIdSchema, path: text, hash: text, viewed: booleanSchema, from: optionalText, to: optionalText });
+const viewedSchema: Schema<ViewedTick> = objectOf<ViewedTick>({ scopeGen: integerSchema, opId: opIdSchema, wt: text, path: text, hash: text, viewed: booleanSchema, from: optionalText, to: optionalText });
 
 /**
  * Ticks a change row viewed at the content hash the page showed, or clears its tick, for every device. 409 when the file changed since, with its
@@ -371,3 +372,18 @@ export const MARK_VIEWED: Route<ViewedTick, { path: string; hash: string; viewed
 };
 
 export type PullState = 'open' | 'merged' | 'closed' | 'queued';
+
+const browse = { localOnly: false, scope: 'browse' } as const;
+
+/** A repository route's twin in the worktree browser, under `browse/`, which reads any worktree of a repository in Settings and has no ticks. */
+function inBrowser<R extends { path: string; access: object }>(route: R): R {
+  return { ...route, path: route.path.replace(PAGE_COMMAND_PATH, `${PAGE_COMMAND_PATH}browse/`), access: browse };
+}
+
+export const BROWSE_CHANGES = inBrowser(CHANGES);
+export const BROWSE_DIFF = inBrowser(DIFF);
+export const BROWSE_FILE = inBrowser(FILE);
+export const BROWSE_FILE_RAW = inBrowser(FILE_RAW);
+export const BROWSE_STACK = inBrowser(STACK);
+export const BROWSE_TREE = inBrowser(TREE);
+export const BROWSE_SEARCH = inBrowser(SEARCH);

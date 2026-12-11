@@ -4,12 +4,12 @@ import type { CodeHost, PullStack, StackPull, StackQuery, StackResult } from '@v
 import type { Link } from '@volant/domain/model';
 import { isPullRequest, linkKey } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
-import { BASE_REFS, etagOf, noFolder } from './changes.js';
+import { BASE_REFS, etagOf } from './changes.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
-import { goneError, readInScope, tabsFolder } from '../access/pageScopes.js';
-import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
+import { readInTarget } from '../access/tabsTarget.js';
+import type { TabsTarget } from '../access/tabsTarget.js';
 
 /**
  * The Changes tab's stacked bases: the branches the current branch was stacked on, found only
@@ -85,7 +85,7 @@ export interface PageStackDeps {
   codeHosts?: readonly CodeHost[];
   /** The URL of the work item's verified pull request link, when it has one. */
   pullLink?(workItemId: number): string | null;
-  /** The work item whose linked worktree is at `path`. */
+  /** The work item that used the worktree at `path` last. */
   workItemAt?(path: string): { id: number; title: string } | null;
   now?(): number;
 }
@@ -409,7 +409,10 @@ export class PageStack {
     return this.deps.now?.() ?? Date.now();
   }
 
-  /** The current branch's code host target, or null when no code host recognises its linked pull request or a remote. */
+  /**
+   * The current branch's code host target, or null when no code host recognises its linked pull request or a remote. The work item's linked pull
+   * request counts only for a work item with one worktree (`TabsTarget.pullFor`), since another worktree has another branch.
+   */
   #target(repo: Pick<Repo, 'remotes' | 'branch'>, workItemId: number | null): Target | null {
     const hosts = this.deps.codeHosts ?? [];
     const linked = workItemId === null ? null : (this.deps.pullLink?.(workItemId) ?? null);
@@ -487,18 +490,11 @@ export class PageStack {
   }
 
   /**
-   * `GET /v1/conversation/stack?pageKey=<page key>[&refresh=1]`: the selected conversation's worktree's `StackView`. Answers from git within its own
-   * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again. `worktreeGone` names the ticket's
-   * linked worktree when it no longer exists, so the tabs read the session's folder instead.
+   * `GET /v1/conversation/stack?pageKey=<page key>&wt=<worktree>[&refresh=1]`: the worktree's `StackView`. Answers from git within its own
+   * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again.
    */
-  async stack(scope: WorkItemScope, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number; worktreeGone?: string }>> {
-    const unread = noFolder(scope);
-
-    if (unread !== null) {
-      return unread;
-    }
-
-    const read = await readInScope(scope, (now) => this.#read(now, refresh === '1'));
+  async stack(scope: TabsTarget, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {
+    const read = await readInTarget(scope, (now) => this.#read(now, refresh === '1'));
 
     if (!('value' in read)) {
       return read;
@@ -507,7 +503,7 @@ export class PageStack {
     const answer = read.value;
 
     if ('error' in answer) {
-      return { status: 409, body: { ...answer, error: goneError(read.scope, answer.error) } };
+      return { status: 409, body: answer };
     }
 
     // Work items are looked up at each answer, after the cache, so a newly linked one shows at once.
@@ -517,16 +513,15 @@ export class PageStack {
 
       return workItem === null ? link : { ...link, workItem };
     });
-    const gone = read.scope.worktreeGone;
-    const body = { scopeGen: read.scope.scopeGen, ...answer.view, links, ...(gone === undefined ? {} : { worktreeGone: gone }) };
+    const body = { scopeGen: read.target.scopeGen, ...answer.view, links };
 
     return { status: 200, body, etag: etagOf(body) };
   }
 
-  async #read(scope: PageScope, refresh: boolean): Promise<Answer | { error: string }> {
-    const root = tabsFolder(scope)!;
+  async #read(scope: TabsTarget, refresh: boolean): Promise<Answer | { error: string }> {
+    const root = scope.folder;
     const key = await stateKey(root, this.#git);
-    const flightKey = `${root}\n${scope.workItemId ?? ''}\n${refresh ? 'refresh' : ''}\n${key ?? Math.random()}`;
+    const flightKey = `${root}\n${scope.pullFor ?? ''}\n${refresh ? 'refresh' : ''}\n${key ?? Math.random()}`;
     const flying = this.#flights.get(flightKey);
 
     if (flying !== undefined) {
@@ -539,8 +534,8 @@ export class PageStack {
     return flight;
   }
 
-  async #fly(scope: PageScope, key: string | null, refresh: boolean): Promise<Answer | { error: string }> {
-    const root = tabsFolder(scope)!;
+  async #fly(scope: TabsTarget, key: string | null, refresh: boolean): Promise<Answer | { error: string }> {
+    const root = scope.folder;
 
     for (let attempt = 0; ; attempt++) {
       const kept = this.#kept.get(root);
@@ -552,7 +547,7 @@ export class PageStack {
         return repo;
       }
 
-      const target = this.#target(repo ?? kept!.repo, scope.workItemId);
+      const target = this.#target(repo ?? kept!.repo, scope.pullFor);
       const github = target === null ? null : this.#readGithub(target, refresh);
       const settled = github instanceof Promise ? await Promise.race([github, new Promise<null>((resolve) => setTimeout(() => resolve(null), GITHUB_WAIT_MS))]) : github;
       const pending = github instanceof Promise && settled === null;

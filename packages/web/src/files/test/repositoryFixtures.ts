@@ -9,7 +9,7 @@ import { startPage } from '../../main.js';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { rendered } from '../../test/rendered.js';
-import { NO_FILE_POLL, serverAnswer } from '../../test/pageFixtures.js';
+import { NO_FILE_POLL, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 export class FakeSource {
@@ -78,11 +78,16 @@ export const STACK: StackData = {
   main: { ref: 'origin/main', behind: 15, fetchedAt: NOW * 1000 - 2 * 3600_000 },
 };
 export const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
-export const scope = () => ({ kind: 'page', key: 'pk', folder: '/wt', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: '/wt', sessionId: 's' });
+export const scope = () => ({ kind: 'page', key: 'pk', folder: '/wt', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: '/wt', worktrees: ['/wt'], sessionFolder: '/wt', sessionId: 's' });
 
 export function repositoryFixtures() {
   let root: HTMLElement;
   let gets: string[];
+  /** Every address the page fetched, its worktree (`wt`) kept, and the bodies it posted. */
+  let addresses: Array<{ url: string; body: Record<string, unknown> | null }> = [];
+  /** The `worktrees` route's answers in turn, then its last again; the fixture's one worktree before any. */
+  let worktreeAnswers: unknown[] = [];
+  let lastWorktrees: unknown = null;
   /** The URLs whose fetch has answered, in the order they answered. */
   let answered: string[];
   /** What the tree route says git ignores at the top, and each ignored folder's answer, by its path. */
@@ -133,6 +138,9 @@ export function repositoryFixtures() {
     localStorage.clear();
     gets = [];
     answered = [];
+    addresses = [];
+    worktreeAnswers = [];
+    lastWorktrees = null;
     ignoredTop = [];
     folderAnswers = new Map();
     folderGates = new Map();
@@ -158,6 +166,10 @@ export function repositoryFixtures() {
   const start = async (width = 1440) => {
     const json = (body: unknown, status = 200) => ({ status, ok: status === 200, headers: new Headers(), json: async () => structuredClone(body) }) as unknown as Response;
     const respond = async (url: string, init?: RequestInit): Promise<Response> => {
+      if (url.startsWith('/v1/conversation/worktrees')) {
+        lastWorktrees = worktreeAnswers.shift() ?? lastWorktrees;
+        return json(lastWorktrees ?? serverAnswer(url, init));
+      }
 
       if (url.startsWith('/v1/conversation/stack')) {
         const answer = stackAnswers.shift() ?? STACK;
@@ -210,7 +222,7 @@ export function repositoryFixtures() {
       }
 
       if (url === '/v1/conversation/viewed') {
-        const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        const { wt: _wt, ...sent } = JSON.parse(String(init?.body)) as Record<string, unknown>;
 
         posts.push(sent);
         await viewedGates.shift();
@@ -234,7 +246,10 @@ export function repositoryFixtures() {
 
       return json(serverAnswer(url, init));
     };
-    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const fetch = vi.fn(async (address: string, init?: RequestInit) => {
+      const url = withoutWt(address);
+
+      addresses.push({ url: address, body: typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : null });
       gets.push(url);
 
       const response = await respond(url, init);
@@ -288,6 +303,8 @@ export function repositoryFixtures() {
     get searchAnswers() { return searchAnswers; },
     get root() { return root; }, set root(value: typeof root) { root = value; },
     get gets() { return gets; }, set gets(value: typeof gets) { gets = value; },
+    get addresses() { return addresses; },
+    get worktreeAnswers() { return worktreeAnswers; },
     get ignoredTop() { return ignoredTop; }, set ignoredTop(value: typeof ignoredTop) { ignoredTop = value; },
     get folderAnswers() { return folderAnswers; }, set folderAnswers(value: typeof folderAnswers) { folderAnswers = value; },
     get folderGates() { return folderGates; }, set folderGates(value: typeof folderGates) { folderGates = value; },

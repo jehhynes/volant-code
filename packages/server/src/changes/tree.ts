@@ -1,10 +1,10 @@
 import { readdir } from 'node:fs/promises';
-import { entryInside, etagOf, fields, ignoredByGit, noFolder, relativePath } from './changes.js';
+import { entryInside, etagOf, fields, ignoredByGit, relativePath } from './changes.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit, startGit } from '../git/command.js';
 import type { Git, SpawnGit } from '../git/command.js';
-import { goneError, readInScope, tabsFolder } from '../access/pageScopes.js';
-import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
+import { readInTarget } from '../access/tabsTarget.js';
+import type { TabsTarget } from '../access/tabsTarget.js';
 import { SEARCH_EXPECTED, TREE_EXPECTED } from '@volant/shared/routes/changeRoutes';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
 
@@ -96,7 +96,7 @@ export function globPattern(glob: string): RegExp | null {
 export interface PageTreeDeps {
   git?: Git;
   /** The ignored folders Explore shows for the scope (`explorerFolders`); without it, the defaults. */
-  folders?: (scope: PageScope) => Promise<string[]>;
+  folders?: (scope: TabsTarget) => Promise<string[]>;
   /** Starts `git grep`; tests replace it. */
   spawnGit?: SpawnGit;
 }
@@ -104,7 +104,7 @@ export interface PageTreeDeps {
 export class PageTree {
   constructor(private readonly deps: PageTreeDeps) {}
 
-  /** The newest search `gen` each page key sent, and the search running for it. */
+  /** The newest search `gen` each page sent in each worktree (`TabsTarget.cache`), and the search running for it. */
   readonly #searches = new Map<string, { gen: number; stop: (() => void) | null }>();
 
   /**
@@ -113,30 +113,24 @@ export class PageTree {
    * own entries, read from disk: 400 for a path that is not plain and relative or names `.git` or node_modules, 404 for one that is not a
    * shown ignored folder inside the worktree by real path, as a learned folder deleted since is. Links and junctions are left out, as the file routes refuse them; so are {@link HIDDEN_NAMES}.
    */
-  async tree(scope: WorkItemScope, dir: string | null = null): Promise<RouteReply<TreeView & { scopeGen: number }>> {
+  async tree(scope: TabsTarget, dir: string | null = null): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     if (dir !== null && (!relativePath(dir) || hiddenPath(dir))) {
       return { status: 400, body: { error: TREE_EXPECTED } };
-    }
-
-    const unread = noFolder(scope);
-
-    if (unread !== null) {
-      return unread;
     }
 
     return dir === null ? this.#top(scope) : this.#folder(scope, dir);
   }
 
-  #folders(scope: PageScope): Promise<string[]> {
+  #folders(scope: TabsTarget): Promise<string[]> {
     return this.deps.folders?.(scope) ?? Promise.resolve([...DEFAULT_EXPLORER_FOLDERS]);
   }
 
-  async #top(scope: WorkItemScope): Promise<RouteReply<TreeView & { scopeGen: number }>> {
+  async #top(scope: TabsTarget): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
-    const read = await readInScope(scope, (now) =>
+    const read = await readInTarget(scope, (now) =>
       Promise.all([
-        git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], tabsFolder(now)!),
-        git(['status', '--porcelain=v1', '-z', '--ignored=matching', '--untracked-files=normal'], tabsFolder(now)!),
+        git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], now.folder),
+        git(['status', '--porcelain=v1', '-z', '--ignored=matching', '--untracked-files=normal'], now.folder),
         this.#folders(now),
       ]),
     );
@@ -149,23 +143,23 @@ export class PageTree {
     const failed = listed.code !== 0 ? listed : status.code !== 0 ? status : null;
 
     if (failed !== null) {
-      return { status: 409, body: { error: goneError(read.scope, `git could not list the files: ${failed.stderr.trim() || `exit ${String(failed.code)}`}`) } };
+      return { status: 409, body: { error: `git could not list the files: ${failed.stderr.trim() || `exit ${String(failed.code)}`}` } };
     }
 
     const all = [...new Set(listed.stdout.toString('utf8').split('\0').filter((path) => path !== '' && !hiddenPath(path)))].sort();
     const ignored = ignoredOf(status.stdout).filter((path) => !hiddenPath(path) && shownIgnored(folders, path)).sort();
-    const body = { scopeGen: read.scope.scopeGen, paths: all.slice(0, MAX_TREE_PATHS), ignored: ignored.slice(0, MAX_TREE_PATHS), more: all.length > MAX_TREE_PATHS || ignored.length > MAX_TREE_PATHS };
+    const body = { scopeGen: read.target.scopeGen, paths: all.slice(0, MAX_TREE_PATHS), ignored: ignored.slice(0, MAX_TREE_PATHS), more: all.length > MAX_TREE_PATHS || ignored.length > MAX_TREE_PATHS };
 
     return { status: 200, body, etag: etagOf(body) };
   }
 
-  async #folder(scope: WorkItemScope, dir: string): Promise<RouteReply<TreeView & { scopeGen: number }>> {
+  async #folder(scope: TabsTarget, dir: string): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
-    const read = await readInScope(scope, async (now): Promise<{ found: boolean; entries: string[] | Error }> => {
+    const read = await readInTarget(scope, async (now): Promise<{ found: boolean; entries: string[] | Error }> => {
       const folders = await this.#folders(now);
-      const real = shownIgnored(folders, `${dir}/`) ? await entryInside(tabsFolder(now)!, dir, 'folder') : null;
+      const real = shownIgnored(folders, `${dir}/`) ? await entryInside(now.folder, dir, 'folder') : null;
 
-      if (real === null || !(await ignoredByGit(tabsFolder(now)!, `${dir}/`, git))) {
+      if (real === null || !(await ignoredByGit(now.folder, `${dir}/`, git))) {
         return { found: false, entries: [] };
       }
 
@@ -196,7 +190,7 @@ export class PageTree {
       return { status: 409, body: { error: `Could not read ${dir}: ${entries.message}` } };
     }
 
-    const body = { scopeGen: read.scope.scopeGen, dir, paths: [], ignored: entries.slice(0, MAX_TREE_PATHS), more: entries.length > MAX_TREE_PATHS };
+    const body = { scopeGen: read.target.scopeGen, dir, paths: [], ignored: entries.slice(0, MAX_TREE_PATHS), more: entries.length > MAX_TREE_PATHS };
 
     return { status: 200, body, etag: etagOf(body) };
   }
@@ -206,7 +200,7 @@ export class PageTree {
    * git lists, literal unless `regex`, ignoring case unless `case`. A search with an older `gen` than the page's newest is refused (409) and
    * cancels nothing; a newer one stops the one running.
    */
-  async search(scope: WorkItemScope, query: URLSearchParams): Promise<RouteReply<SearchView & { scopeGen: number }>> {
+  async search(scope: TabsTarget, query: URLSearchParams): Promise<RouteReply<SearchView & { scopeGen: number }>> {
     const q = query.get('q') ?? '';
     const flag = (name: string) => query.get(name) ?? '0';
     const gen = /^\d{1,15}$/.test(query.get('gen') ?? '') ? Number(query.get('gen')) : NaN;
@@ -216,13 +210,8 @@ export class PageTree {
       return { status: 400, body: { error: SEARCH_EXPECTED } };
     }
 
-    const unread = noFolder(scope);
-
-    if (unread !== null) {
-      return unread;
-    }
-
-    const { key } = scope;
+    // Kept by page and worktree, so a search in the browser and one in a work item never stop each other.
+    const key = scope.cache;
     const running = this.#searches.get(key);
 
     if (running !== undefined && gen < running.gen) {
@@ -342,7 +331,7 @@ export class PageTree {
 
       return result;
     };
-    const searched = await readInScope(scope, (now) => grep(tabsFolder(now)!));
+    const searched = await readInTarget(scope, (now) => grep(now.folder));
 
     if (!('value' in searched)) {
       return searched;
@@ -358,7 +347,7 @@ export class PageTree {
       return { status: 400, body: { error: result.error.replace(/^fatal: /, '') } };
     }
 
-    const body = { scopeGen: searched.scope.scopeGen, gen, files: result.files, more: result.more };
+    const body = { scopeGen: searched.target.scopeGen, gen, files: result.files, more: result.more };
 
     return { status: 200, body, etag: etagOf(body) };
   }

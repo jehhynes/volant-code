@@ -40,7 +40,7 @@ describe('the files route', () => {
   it("lists the files under the page's selected conversation's folder, and refuses a page with none", async () => {
     writeFileSync(join(dir, 'readme.md'), '');
 
-    const shown = (key: string, cwd: string | null): PageScope => ({ kind: 'page', key, folder: cwd, title: 'T', scopeGen: 1, workItemId: 1, cwd, sessionId: null });
+    const shown = (key: string, cwd: string | null): PageScope => ({ kind: 'page', key, folder: cwd, title: 'T', scopeGen: 1, workItemId: 1, cwd, worktrees: cwd === null ? [] : [cwd], sessionId: null });
     const pages = new Map<string, PageScope | null>([['p1', shown('p1', dir)], ['p2', shown('p2', null)], ['p3', null]]);
     const scopes: ScopeSource = { isPage: (key) => pages.has(key), scope: (key) => pages.get(key) ?? null, storedSession: () => 'current' };
     const route = pickerFilesRoute();

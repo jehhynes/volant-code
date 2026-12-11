@@ -10,7 +10,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { NO_FILE_POLL, serverAnswer } from '../../test/pageFixtures.js';
+import { NO_FILE_POLL, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -63,7 +63,7 @@ const LIST: ChangesList = {
 
 const listRow = (patch: Partial<PageRow> = {}): PageRow => ({ workItemId: 1, ticketId: null, title: 'Fix it', priority: null, time: null, ticket: 'gh 1', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null, ...patch });
 const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
-const scope = (scopeGen = 3, workItemId = 1) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId, cwd: 'D:/w', sessionId: 's' });
+const scope = (scopeGen = 3, workItemId = 1) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' });
 
 describe('the Changes list', () => {
   let root: HTMLElement;
@@ -191,10 +191,17 @@ describe('the Changes list', () => {
   /** The tree's reads (changesTree.tsx), kept apart from the list's: the stack, the worktree's files and the uncommitted changes. */
   let treeGets: string[] = [];
   let lastUrl = '';
+  /** Every address the page read or posted to, with its worktree. */
+  let addressed: string[] = [];
+  const addresses = () => addressed;
 
   const start = async () => {
     treeGets = [];
-    const fetch = vi.fn(async (url: string, init?: unknown) => {
+    addressed = [];
+    const fetch = vi.fn(async (address: string, init?: unknown) => {
+      const url = withoutWt(address);
+
+      addressed.push(address);
       // The tree reads its uncommitted list right after the worktree's files, in one go; it answers with no rows here.
       const forTree = url.startsWith('/v1/conversation/stack') || url.startsWith('/v1/conversation/tree') || (lastUrl.startsWith('/v1/conversation/tree') && url.endsWith('&from=HEAD&to=worktree'));
 
@@ -218,7 +225,7 @@ describe('the Changes list', () => {
       }
 
       if (url === '/v1/conversation/viewed') {
-        const sent = JSON.parse(String((init as { body?: string } | undefined)?.body)) as Record<string, unknown>;
+        const { wt: _wt, ...sent } = JSON.parse(String((init as { body?: string } | undefined)?.body)) as Record<string, unknown>;
 
         ticks.push(sent);
         await ticksGate;
@@ -541,7 +548,7 @@ describe('the Changes list', () => {
 
   it("reads an opened Changes tab's list again when the work item's first session starts in another folder", async () => {
     const { source } = await start();
-    const before = { ...scope(4), cwd: 'D:/repo', folder: 'D:/repo', sessionId: null };
+    const before = { ...scope(4), cwd: 'D:/repo', worktrees: ['D:/repo'], sessionFolder: 'D:/repo', folder: 'D:/repo', sessionId: null };
 
     source.emit('hello', { key: 'pk', groups: [], scope: before, sessions: [], items: [], more: false, status: null, artifacts: [], unread: 0 });
     await rendered();
@@ -551,14 +558,14 @@ describe('the Changes list', () => {
     expect(listGets()).toHaveLength(1);
 
     // The server sends the new scope, then its hello.
-    source.emit('scope', { scope: { ...scope(5), cwd: 'D:/wt' } });
-    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope(5), cwd: 'D:/wt' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    source.emit('scope', { scope: { ...scope(5), cwd: 'D:/wt', worktrees: ['D:/wt'], sessionFolder: 'D:/wt' } });
+    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope(5), cwd: 'D:/wt', worktrees: ['D:/wt'], sessionFolder: 'D:/wt' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
     await rendered();
     await flush();
     expect(listGets()).toHaveLength(2);
 
     // A later session in another folder reads it once, though its scope and its hello each change what the page shows.
-    const next = { ...scope(6), cwd: 'D:/wt2', sessionId: 's2', workItem: { ...scope(6).workItem, sessionId: 's2' } };
+    const next = { ...scope(6), cwd: 'D:/wt2', worktrees: ['D:/wt2'], sessionFolder: 'D:/wt2', sessionId: 's2', workItem: { ...scope(6).workItem, sessionId: 's2' } };
 
     source.emit('scope', { scope: next });
     source.emit('hello', { key: 'pk', groups: [], scope: next, sessions: [{ ...session, id: 's2' }], items: [], more: false, status: null, artifacts: [], unread: 0 });
@@ -567,9 +574,9 @@ describe('the Changes list', () => {
     expect(listGets()).toHaveLength(3);
   });
 
-  it("reads an opened Changes tab's list again when the session links a worktree while it runs in a main checkout", async () => {
+  it("reads an opened Changes tab's list again, in the new worktree, when the session links a worktree while it runs in a main checkout", async () => {
     const { source } = await start();
-    const shown = { ...scope(4), cwd: 'D:/checkout', folder: 'D:/checkout' };
+    const shown = { ...scope(4), cwd: 'D:/checkout', worktrees: ['D:/checkout'], sessionFolder: 'D:/checkout', folder: 'D:/checkout' };
 
     source.emit('hello', { key: 'pk', groups: [], scope: shown, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
     await rendered();
@@ -578,12 +585,15 @@ describe('the Changes list', () => {
     await flush();
     expect(listGets()).toHaveLength(1);
 
-    // The same session and scope generation, now with a linked worktree, which the tabs read.
-    source.emit('scope', { scope: { ...shown, worktree: 'D:/worktrees/case-fix' } });
-    source.emit('hello', { key: 'pk', groups: [], scope: { ...shown, worktree: 'D:/worktrees/case-fix' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    // The same session and scope generation, now with a linked worktree first in the list, which the tabs follow, the tab staying open.
+    const linked = { ...shown, worktrees: ['D:/worktrees/case-fix', 'D:/checkout'] };
+
+    source.emit('scope', { scope: linked });
+    source.emit('hello', { key: 'pk', groups: [], scope: linked, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
     await rendered();
     await flush();
     expect(listGets()).toHaveLength(2);
+    expect(addresses().filter((one) => one.startsWith('/v1/conversation/changes?') && !one.includes('from=')).map((one) => new URLSearchParams(one.slice(one.indexOf('?'))).get('wt'))).toEqual(['D:/checkout', 'D:/worktrees/case-fix']);
   });
 
   const openRow = async (index: number) => {
@@ -607,12 +617,12 @@ describe('the Changes list', () => {
     expect(root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!.checked).toBe(true);
 
     // Another device clears it at that hash; one at another hash, or for another work item, changes nothing.
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'other', viewed: false });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'other', viewed: false });
     await rendered();
-    source.emit('viewed', { workItemId: 2, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    source.emit('viewed', { workItemId: 2, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: false });
     await rendered();
     expect(root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!.checked).toBe(true);
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: false });
     await rendered();
     expect(root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!.checked).toBe(false);
 

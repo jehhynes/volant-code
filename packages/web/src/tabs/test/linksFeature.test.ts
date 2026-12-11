@@ -14,7 +14,7 @@ import { listRow, session, showKindPane } from '../../test/pageFixtures.js';
 import { mount } from '../../shell/island.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
-const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
+const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 const issue = 'https://github.com/o/r/issues/1';
 const docs = 'https://example.com/docs';
 const state: StateView = { id: 'st-1', sessionId: 's', at: 1_000, headline: 'Fixing tests', body: '', stale: null, unread: false, shortId: 'abc12345', endedAt: null };

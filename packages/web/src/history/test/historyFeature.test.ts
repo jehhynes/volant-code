@@ -34,7 +34,7 @@ const runView: HistoryView = {
   links: [],
   sections: [{ key: 'w1', workItemId: 1, title: 'dev:build', status: 'Running', tone: null, facts: [], prompt: null, entries: Array.from({ length: 7 }, (_, index) => entry(`s${index}`, index * 60_000)) }],
 };
-const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Item 1', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's1' };
+const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Item 1', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's1' };
 
 // The History feature built from its ports, the list and session slices and stubs of the other owners' commands, no page around it.
 describe('the History feature (historyFeature.ts)', () => {

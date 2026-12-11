@@ -39,6 +39,9 @@ import { PageStack, pullLinkOf } from './changes/stack.js';
 import { LinkStates } from './read-model/linkStates.js';
 import { linkKey } from '@volant/domain/links/linkKinds';
 import { PageTree } from './changes/tree.js';
+import { PageWorktrees, worktreeRoutes } from './changes/worktreeRoutes.js';
+import { Repositories } from './git/repositories.js';
+import { WorktreeStatus } from './git/worktreeStatus.js';
 import { ConversationService } from './conversation/conversation.js';
 import { conversationRoutes } from './conversation/conversationRoutes.js';
 import { conversationTitles } from './conversation/conversationTitles.js';
@@ -103,7 +106,7 @@ import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
-import { NOTICE, VIEWED } from '@volant/shared/routes/pageEvents';
+import { NOTICE, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
 import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
@@ -441,7 +444,16 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The page that raises needs-you alerts.
   const pageTargets = new PageTargets();
   // Each window sees only its own work item; views are built off the main thread and published whole.
-  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, repliable: (sessionId) => conversation.repliable(sessionId) });
+  const scopes = new PageScopes({
+    store: {
+      workItem: (id) => store.work.workItem(id),
+      ticket: (id) => store.work.ticket(id),
+      sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId),
+      worktreesFor: (ticketId) => store.work.worktreesFor(ticketId),
+      worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick,
+    },
+    repliable: (sessionId) => conversation.repliable(sessionId),
+  });
   // The bell's notices' first times and dismissals, and the one-time notices.
   // The page's events, which every feature sends through.
   const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now });
@@ -495,6 +507,28 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     },
   });
   const pageTree = new PageTree({ folders: (scope) => explorerFolders(explorer, scope) });
+  // The worktree browser's bound, Settings › Repositories, listed again after a change of Settings; each worktree's status, shared by every page.
+  const repositories = new Repositories({ repos: () => settings().repos, now });
+  const pageWorktrees = new PageWorktrees({
+    status: new WorktreeStatus({ now }),
+    repositories,
+    pageState: store.pageState,
+    operations: store.operations,
+    transaction: (run) => store.transaction(run),
+    actor: (key) => scopes.signInOf(key),
+    isPage: (key) => scopes.isPage(key),
+    picked: (workItemId, path) => void scopes.picked(workItemId, path),
+    chosen: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => pageEvents.notify(key, WORKTREE_PICK, { workItemId, ...payload })),
+    workItemsAt: (paths) => store.work.workItemsAtWorktrees(paths),
+    openCode: async (folder) => {
+      const failed = await launch.openCode({ name: '', title: '', folders: [folder], file: null });
+
+      if (failed !== undefined) {
+        throw new Error(failed.message);
+      }
+    },
+    now,
+  });
   const pageConsole = new PageConsole({
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
@@ -587,6 +621,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   config.onReload((next) => {
     remote.read(next.settings.web);
     pageSettings.reloaded();
+    repositories.invalidate();
   });
   remote.read(settings().web);
   flow.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard) });
@@ -665,7 +700,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A row command is checked against the state as it is now, not the last build the page was sent.
     ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
-    ...changeRoutes(pageChanges, pageStack, pageTree),
+    ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context)),
+    ...worktreeRoutes(pageWorktrees),
     ...localFileRoutes(pageLocalFiles({ store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
     dictationLogRoute((line) => log(line), now),

@@ -193,7 +193,7 @@ describe('the web page routes', () => {
     writeFileSync(join(folder, 'chat', 'page.html'), '<script>1</script>');
     writeFileSync(join(folder, 'chat', 'page', 'my shot #1.png'), 'png');
 
-    const shown = (key: string): PageScope => ({ kind: 'page', key, folder, title: 'T', scopeGen: 3, workItemId: 4, cwd: folder, sessionId: 's1' });
+    const shown = (key: string): PageScope => ({ kind: 'page', key, folder, title: 'T', scopeGen: 3, workItemId: 4, cwd: folder, worktrees: [folder], sessionFolder: folder, sessionId: 's1' });
     const page: PageRoutes = {
       access: new PageAccess(store.access),
       remote: () => remoteAccess,
@@ -1171,58 +1171,58 @@ describe('the web page routes', () => {
     // The change routes: for a page key only, with the cookie, gzipped when taken, and 304 for the ETag the page holds. The handler gets the
     // query as its input and the page key from the router.
     posted.length = 0;
-    const changes = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&from=HEAD&to=worktree', { Cookie: cookie });
+    const changes = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1&from=HEAD&to=worktree', { Cookie: cookie });
 
     expect(changes.status).toBe(200);
     expect(changes.headers['etag']).toBe('"e1"');
     expect(CHANGES.response.parse(JSON.parse(changes.body))).toEqual({ value: { ...CHANGED, from: 'HEAD' } });
-    expect(posted.splice(0)).toEqual([{ from: 'HEAD', to: 'worktree' }]);
-    const gzipped = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
+    expect(posted.splice(0)).toEqual([{ wt: 'w1', from: 'HEAD', to: 'worktree' }]);
+    const gzipped = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
 
     expect(gzipped.headers['content-encoding']).toBe('gzip');
     // The gzipped bytes have their own strong ETag, and neither validates the other.
     expect(gzipped.headers['etag']).toBe('"e1-gzip"');
-    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', { Cookie: cookie, 'If-None-Match': '"e1-gzip"' })).status).toBe(200);
-    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1"' })).status).toBe(200);
-    const unchanged = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1-gzip"' });
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: cookie, 'If-None-Match': '"e1-gzip"' })).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1"' })).status).toBe(200);
+    const unchanged = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1-gzip"' });
 
     // A client that refuses gzip with q=0 gets plain bytes under the plain ETag.
     for (const refused of ['gzip;q=0', 'br, gzip; q=0.0', 'GZIP;Q=0']) {
-      const plain = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', { Cookie: cookie, 'Accept-Encoding': refused });
+      const plain = await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: cookie, 'Accept-Encoding': refused });
 
       expect(plain.headers['content-encoding']).toBeUndefined();
       expect(plain.headers['etag']).toBe('"e1"');
       expect(JSON.parse(plain.body)).toEqual(CHANGED);
     }
 
-    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', { Cookie: cookie, 'Accept-Encoding': 'br;q=1, gzip;q=0.5' })).headers['content-encoding']).toBe('gzip');
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: cookie, 'Accept-Encoding': 'br;q=1, gzip;q=0.5' })).headers['content-encoding']).toBe('gzip');
     expect(unchanged.status).toBe(304);
     expect(unchanged.headers['vary']).toBe('Accept-Encoding');
-    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', { Cookie: cookie, 'If-None-Match': '"e1"' })).status).toBe(304);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: cookie, 'If-None-Match': '"e1"' })).status).toBe(304);
     // None of the refusals below reaches the handler.
     posted.length = 0;
-    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-2', { Cookie: cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-2&wt=w1', { Cookie: cookie })).status).toBe(403);
     expect((await send(http.port, 'GET', '/v1/conversation/changes', { Cookie: cookie })).status).toBe(403);
-    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/conversation/changes?pageKey=page-1&wt=w1', {})).status).toBe(401);
     // A read is a GET; a post to its path is refused before its handler runs.
     expect((await send(http.port, 'POST', '/v1/conversation/changes', { Cookie: cookie, Origin: `http://127.0.0.1:${http.port}`, 'Content-Type': 'application/json' }, { pageKey: 'page-1' })).status).toBe(404);
     // A read's query the declaration does not take is refused with its reason.
-    const pathless = await send(http.port, 'GET', '/v1/conversation/file?pageKey=page-1&side=disk', { Cookie: cookie });
+    const pathless = await send(http.port, 'GET', '/v1/conversation/file?pageKey=page-1&wt=w1&side=disk', { Cookie: cookie });
 
     expect([pathless.status, JSON.parse(pathless.body)]).toEqual([400, { error: 'Expected a path relative to the worktree and a side, disk or base.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
     // A worktree picture under the Changes routes' checks, always with the artifacts' sandbox, a PNG too.
-    const raw = await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&path=shot.png&side=disk', { Cookie: cookie });
+    const raw = await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&wt=w1&path=shot.png&side=disk', { Cookie: cookie });
 
     expect(raw.status).toBe(200);
     expect(raw.headers['content-type']).toBe('image/png');
     expect(raw.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
     expect(raw.headers['x-content-type-options']).toBe('nosniff');
     expect(raw.body).toBe('png');
-    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&path=notes.md&side=disk', { Cookie: cookie })).status).toBe(404);
-    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-2&path=shot.png&side=disk', { Cookie: cookie })).status).toBe(403);
-    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&path=shot.png&side=disk', {})).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&wt=w1&path=notes.md&side=disk', { Cookie: cookie })).status).toBe(404);
+    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-2&wt=w1&path=shot.png&side=disk', { Cookie: cookie })).status).toBe(403);
+    expect((await send(http.port, 'GET', '/v1/conversation/file-raw?pageKey=page-1&wt=w1&path=shot.png&side=disk', {})).status).toBe(401);
 
     // The diff viewer's files: kept by the browser, gzipped when taken, and only with the cookie.
     const viewer = await send(http.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
@@ -2452,7 +2452,7 @@ describe('the web page routes', () => {
     await until(() => (http.clients() === 1 ? true : null));
 
     const post = (headers: Record<string, string>, body: unknown) => send(http.port, 'POST', MARK_VIEWED.path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
-    const tick = { scopeGen: 3, opId: 'o1', path: 'src/a.ts', hash: 'd'.repeat(40), viewed: true };
+    const tick = { scopeGen: 3, opId: 'o1', wt: 'w1', path: 'src/a.ts', hash: 'd'.repeat(40), viewed: true };
     const ticked = await post({ Cookie: ada }, { pageKey: 'page-1', ...tick, from: 'HEAD', to: 'worktree' });
 
     expect([ticked.status, JSON.parse(ticked.body)]).toEqual([200, { command: 'viewed' }]);
@@ -2460,7 +2460,7 @@ describe('the web page routes', () => {
     expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const form = 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.';
+    const form = 'Expected {pageKey, scopeGen, opId, wt, path, hash, viewed[, from, to]}.';
     const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
       [{ Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', ...tick }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [{ Cookie: 'vc_page=forged' }, { pageKey: 'page-1', ...tick }, 401, { error: 'unauthorized', code: 'signed-out' }],
@@ -2481,9 +2481,9 @@ describe('the web page routes', () => {
     // A read takes its page key from its query, refused for another sign-in's key or one no page holds.
     const read = (path: string, headers: Record<string, string>) => send(http.port, 'GET', path, { Host: `127.0.0.1:${http.port}`, ...headers });
 
-    expect((await read('/v1/conversation/changes?pageKey=page-1', { Cookie: ben })).status).toBe(403);
-    expect((await read('/v1/conversation/changes?pageKey=page-9', { Cookie: ada })).status).toBe(403);
-    expect((await read('/v1/conversation/search?pageKey=page-1&q=x', { Cookie: ada })).status).toBe(400);
+    expect((await read('/v1/conversation/changes?pageKey=page-1&wt=w1', { Cookie: ben })).status).toBe(403);
+    expect((await read('/v1/conversation/changes?pageKey=page-9&wt=w1', { Cookie: ada })).status).toBe(403);
+    expect((await read('/v1/conversation/search?pageKey=page-1&wt=w1&q=x', { Cookie: ada })).status).toBe(400);
     expect(posted).toEqual([]);
 
     // A paired device reads with its own page key, and its handler is told the read came through a remote host.
@@ -2494,10 +2494,10 @@ describe('the web page routes', () => {
 
     await until(() => (http.clients() === 2 ? true : null));
 
-    const phoneRead = await read('/v1/conversation/changes?pageKey=page-2&from=base&to=worktree', { ...ts, Cookie: phone });
+    const phoneRead = await read('/v1/conversation/changes?pageKey=page-2&wt=w1&from=base&to=worktree', { ...ts, Cookie: phone });
 
     expect([phoneRead.status, CHANGES.response.parse(JSON.parse(phoneRead.body))]).toEqual([200, { value: CHANGED }]);
-    expect(posted.splice(0)).toEqual([{ from: 'base', to: 'worktree' }]);
+    expect(posted.splice(0)).toEqual([{ wt: 'w1', from: 'base', to: 'worktree' }]);
     expect(contexts.splice(0)).toEqual([{ key: 'page-2', remote: true }]);
 
     adaPage.destroy();

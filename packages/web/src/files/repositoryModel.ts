@@ -2,12 +2,6 @@
 // choices, ranges, the file view's file, and the plain functions over them. The reads themselves are the repository slice's (repository.ts).
 import type { ReadAnswer } from '../connection/call.js';
 import type { Range, FileData, ChangesList, SearchData, StackData, TreeData } from '@volant/shared/routes/changeRoutes';
-import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
-
-/** The folder the Changes and Files tabs read, as the server chooses it: the ticket's linked worktree while it exists, else the session's folder. */
-export function tabsFolder(scope: Pick<ScopeView, 'cwd' | 'worktree'>): string | null {
-  return scope.worktree ?? scope.cwd;
-}
 
 /** A range of the change routes: from `base`, `HEAD` or a commit, to `worktree`, `HEAD` or a commit. */
 export interface TreeRange {
@@ -59,7 +53,7 @@ export const baseName = (path: string): string => path.slice(path.lastIndexOf('/
 export const dirName = (path: string): string => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
 /** Whether a tree row starts open: FILES, COMMITS and this branch do; a base, a commit and a folder do not. */
-const startsOpen = (key: string): boolean => key === 'files' || key === 'commits' || key === 'branch';
+const startsOpen = (key: string): boolean => key === 'repos' || key === 'files' || key === 'commits' || key === 'branch';
 
 export function isOpen(state: TreeChoices, key: string): boolean {
   return startsOpen(key) ? !state.closed.has(key) : state.open.has(key);

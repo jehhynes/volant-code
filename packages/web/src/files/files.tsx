@@ -10,9 +10,8 @@ import type { PanePorts } from './repositoryPane.js';
 import { newTabView, tabCommands } from './repositoryTab.js';
 import type { TabDeps, TabView } from './repositoryTab.js';
 import { diskDiff } from './repository.js';
-import { ignoredSet, isIgnored, onDisk, openOf, tabsFolder, UNCOMMITTED } from './repositoryModel.js';
+import { ignoredSet, isIgnored, onDisk, openOf, UNCOMMITTED } from './repositoryModel.js';
 import type { ChangeRange } from './repositoryModel.js';
-import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { usePanePlace } from '../shell/panes.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
@@ -35,24 +34,18 @@ export interface FilesDeps extends TabDeps {
   openDiff(path: string, range: ChangeRange): void;
   /** Opens a worktree file in its own file tab, at its line. */
   openTab(path: string, line: number | null): void;
-  /** The shown work item's current scope, for resolving the worktree root when the stack read is stale. */
-  scope(): Pick<ScopeView, 'scopeGen' | 'cwd' | 'worktree' | 'folder'> | null;
   /** Reads the list and the trees again, past the stack's caches, as Refresh does. */
   refresh(): void;
 }
 
 const trimSlash = (path: string): string => path.replaceAll('\\', '/').replace(/\/$/, '');
 
-/**
- * The worktree root for the current scope: the stack's root while it matches the scope, else the folder the tabs read. A stack that says the
- * scope's worktree is gone reads the session's folder, which the scope, sent before the worktree went, does not know.
- */
-function currentRoot(stack: { readonly scopeGen: number; readonly root: string; readonly worktreeGone?: string } | null, scope: Pick<ScopeView, 'scopeGen' | 'cwd' | 'worktree' | 'folder'> | null): string {
-  const gone = scope !== null && stack?.worktreeGone !== undefined && stack.worktreeGone === scope.worktree;
-  const cwd = trimSlash((scope === null ? null : gone ? scope.cwd : tabsFolder(scope)) ?? scope?.folder ?? '');
+/** The worktree root of the worktree the tabs read: the stack's root while it is that worktree's or holds it, else the worktree's folder. */
+function currentRoot(stack: { readonly root: string } | null, wt: string | null): string {
+  const cwd = trimSlash(wt ?? '');
   const root = trimSlash(stack?.root ?? '');
 
-  if (root !== '' && (scope === null || (stack!.scopeGen === scope.scopeGen && (cwd === '' || cwd.toLowerCase() === root.toLowerCase() || cwd.toLowerCase().startsWith(`${root.toLowerCase()}/`))))) {
+  if (root !== '' && (cwd === '' || cwd.toLowerCase() === root.toLowerCase() || cwd.toLowerCase().startsWith(`${root.toLowerCase()}/`))) {
     return root;
   }
 
@@ -202,7 +195,7 @@ export function filesSlice(store: Store, deps: FilesDeps) {
         return;
       }
 
-      const root = currentRoot(deps.repository.get().reads.stack, deps.scope());
+      const root = currentRoot(deps.repository.get().reads.stack, deps.repository.get().wt);
 
       deps.openTab(root === '' ? file.path : `${root}/${file.path}`, file.line);
     },
@@ -266,7 +259,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
               </>
             }
             wrapped={shown.wrap}
-            pageKey={ports.key() ?? ''}
+            place={ports.place()}
             handlers={{ quote: files.quoteFile, source: files.toggleSource, wrap: () => {
                   files.wrap(shown);
                   redraw(undefined);

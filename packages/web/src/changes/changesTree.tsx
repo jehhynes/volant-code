@@ -12,6 +12,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLink, TreeData } from '@volant/shared/routes/changeRoutes';
 import { commitDates, commitTime } from './commitDate.js';
 import { FileIcon } from '../files/fileIcons.js';
+import { useWorktreeChoice, WorktreeRowView } from '../files/worktreeRow.js';
 import { timeAgo as ago } from '@volant/shared/time';
 
 const short = (sha: string): string => sha.slice(0, 7);
@@ -182,6 +183,32 @@ export function ChangesTreeView({ state, list, shown, selectedPath = null, now, 
 }
 
 
+/** REPOSITORIES: the work item's worktrees, newest report first, the session's folder last, when it has two or more; choosing one shows it in both tabs. */
+function RepositoriesSection({ state }: { state: TreeState }): VNode | null {
+  const choice = useWorktreeChoice();
+
+  if (choice === null) {
+    return null;
+  }
+
+  const open = isOpen(state, 'repos');
+
+  return (
+    <>
+      <div class="tree-section-head" data-section="repos">
+        <ToggleRow depth={0} rowKey="repos" open={open} label="REPOSITORIES" sub={String(choice.rows.length)} className="section" />
+      </div>
+      {!open ? null : (
+        <div class="tree-section" role="group" aria-label="Repositories">
+          {choice.rows.map((row) => (
+            <WorktreeRowView key={row.path} row={row} depth={1} selected={row.path === choice.selected} onChoose={choice.choose} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Sections({ state, list, shown, selectedPath, now, commits, useCommitterDate }: { state: TreeState; list: ChangesList | null; shown: TreeRange; selectedPath: string | null; now: number; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
   const stack = state.stack;
   const uncommitted = state.uncommitted;
@@ -197,6 +224,7 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
 
   return (
     <>
+      <RepositoriesSection state={state} />
       <div class="tree-section-head">
         <ToggleRow depth={0} rowKey="files" open={filesOpen} label="CHANGES" sub={String(changed)} className="section">
           <RangeLink range={{ from: 'HEAD', to: 'worktree' }} title="Show the uncommitted changes" />

@@ -23,7 +23,7 @@ export const showing = (shown: string | null, spans: Partial<Record<'s' | 'e1' |
     title: 'Fix it',
     scopeGen: 1,
     workItemId: 1,
-    cwd: 'D:/w',
+    cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w',
     sessionId: shown ?? 's',
     ...(shown === null ? {} : { earlier: true }),
     workItem: {

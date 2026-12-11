@@ -35,7 +35,7 @@ function viewer() {
   const { module, mounted } = fakeModule();
   const ports: FileViewPorts = { loadDiff: async () => module, now: () => 10 * 60_000 };
   const composer = { quote: vi.fn() };
-  const views = new FileViews(new Store(), ports, composer, { scope: () => ({ ...scope, cwd: 'D:/w' }) });
+  const views = new FileViews(new Store(), ports, composer, { scope: () => ({ ...scope, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w' }) });
   const changes = vi.fn();
 
   const tree = document.createElement('div');

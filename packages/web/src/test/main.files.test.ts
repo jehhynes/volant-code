@@ -266,7 +266,7 @@ describe('the page in use', () => {
     expect(before!.parentElement!.classList.contains('broken')).toBe(false);
 
     // In another session's folder the same path is another file, at another address.
-    await hello(source, { scope: { ...scope, cwd: 'D:/other', sessionId: 's2' }, sessions: [session({ id: 's2' })], items: [reply('r1', 1, { opening, sessionId: 's2' })] });
+    await hello(source, { scope: { ...scope, cwd: 'D:/other', worktrees: ['D:/other'], sessionFolder: 'D:/other', sessionId: 's2' }, sessions: [session({ id: 's2' })], items: [reply('r1', 1, { opening, sessionId: 's2' })] });
     expect(pictures()[0]!.getAttribute('src')).not.toBe(shown);
     expect(asked(pictures()[0]!).searchParams.get('path')).toBe('./.wip/shots/before.png');
 

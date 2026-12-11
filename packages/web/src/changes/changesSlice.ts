@@ -225,6 +225,19 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     },
 
     /**
+     * The tabs read another worktree of the same work item: the tab stays open with its choices, the diffs and the file read from the one
+     * before go, and an open tab reads the list and the trees there.
+     */
+    worktreeMoved(): void {
+      diffs.clear();
+      update({ selection: null, file: null, jump: null, tickedTop: null, viewedCollapsed: new Set(), remoteTicks: new Set(), tree: { ...slice.get().tree, search: null, searchError: null } });
+
+      if (slice.get().open) {
+        void refresh();
+      }
+    },
+
+    /**
      * A list was read: a large file new to the list collapses, the diffs of files the list no longer has go, and a diff whose read failed is
      * read again.
      */

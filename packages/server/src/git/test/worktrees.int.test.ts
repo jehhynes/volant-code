@@ -11,10 +11,26 @@ afterAll(() => removeRepos());
 const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 10_000 };
 
 describe('listWorktrees', () => {
-  it('lists the repository the folder is in through the git runner', gitTimeout, async () => {
+  it('lists the repository the folder is in through the git runner, each worktree with its HEAD and whether it is locked', gitTimeout, async () => {
     const repo = makeRepo({ 'a.txt': 'a\n' });
+    const head = repo.git('rev-parse', 'HEAD').trim();
+    const root = realpathSync(repo.root).replaceAll('\\', '/');
+    const kept = `${root}-kept`;
 
-    expect(await listWorktrees(repo.root, nodeGit)).toEqual([{ path: realpathSync(repo.root).replaceAll('\\', '/'), branch: 'work' }]);
+    expect(await listWorktrees(repo.root, nodeGit)).toEqual([{ path: root, branch: 'work', head, locked: false }]);
+
+    repo.git('worktree', 'add', '-q', '--detach', kept);
+    repo.git('worktree', 'lock', '--reason', 'on a removable drive', kept);
+
+    try {
+      expect(await listWorktrees(repo.root, nodeGit)).toEqual([
+        { path: root, branch: 'work', head, locked: false },
+        { path: kept, branch: null, head, locked: true },
+      ]);
+    } finally {
+      repo.git('worktree', 'unlock', kept);
+      repo.git('worktree', 'remove', '--force', kept);
+    }
   });
 
   it('answers null for a folder outside any repository', gitTimeout, async () => {

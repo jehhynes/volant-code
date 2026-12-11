@@ -15,7 +15,9 @@ import type { Documents } from '../documents/documents.js';
 import { filesKind, filesSlice } from './files.js';
 import { shownPath } from './localLinks.js';
 import { repository } from './repository.js';
-import { ALL_CHANGES, tabsFolder } from './repositoryModel.js';
+import { ALL_CHANGES } from './repositoryModel.js';
+import { ITEM_ROUTES } from './repoTarget.js';
+import { worktrees, WORKTREES_POLL_MS } from './worktrees.js';
 import type { PanePorts } from './repositoryPane.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { Store } from '../shell/store.js';
@@ -53,6 +55,8 @@ export interface RepositoryOwners {
   tabs: Pick<TabCommands, 'show' | 'showing' | 'asFallback'>;
   /** Quote puts lines at the end of the message being written. */
   composer: Pick<ComposerFeature, 'quote'>;
+  /** Whether the browser, Task Manager or Settings covers the work item's tabs. */
+  away?(): boolean;
   /** Parts built after the repository tabs: opening a file in its own file tab. */
   parts(): { documents: Pick<Documents, 'openFile'> };
 }
@@ -79,8 +83,35 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     });
   };
   const key = connection.key;
+  /** Set while the tabs follow the scope, so a selection the follow moves is not followed twice. */
+  let following = false;
+  const list = worktrees(store, {
+    requests,
+    key,
+    post: ports.post,
+    newOp: ports.newOp,
+    scope: session.scope,
+    // Shown means drawn: not under the browser, Task Manager or Settings, which keep the tab chosen behind them.
+    inView: () => document.visibilityState === 'visible' && !(owners.away?.() ?? false) && (owners.tabs.showing() === changesTab || owners.tabs.showing() === filesTab),
+    selected: () => {
+      if (!following) {
+        followItem();
+      }
+    },
+    fail: (error) => repo.fail(error),
+    changed: async () => {
+      files.refreshFile(false);
+
+      if (changes.get().open) {
+        await changes.refresh();
+      } else if (files.get().open) {
+        await repo.readTree();
+      }
+    },
+  });
   const repo = repository(store, {
     requests,
+    routes: ITEM_ROUTES,
     key,
     listRead: () => {
       ticks.listRead();
@@ -88,9 +119,19 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     },
     stale: () => changes.setRange(ALL_CHANGES),
     folderOpen: (dir) => files.folderOpen(dir),
+    gone: () => void list.read(),
   });
   const tab = { repository: repo, requests, key, quote: (text: string) => owners.composer.quote(text) };
-  const panePorts: PanePorts = { key, loadDiff };
+  const panePorts: PanePorts = {
+    key,
+    loadDiff,
+    place: () => ({ key: key() ?? '', wt: repo.get().wt ?? '', route: ITEM_ROUTES.fileRaw }),
+    worktrees: () => {
+      const rows = list.get().rows;
+
+      return rows === null ? null : { rows, selected: repo.get().wt, choose: (path) => void list.choose(path) };
+    },
+  };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
   let fallback = false;
   const changes = changesSlice(store, {
@@ -109,6 +150,12 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     // With the page key the tick was clicked under, not the one the page has when a queued tick goes.
     markViewed: ({ pageKey, ...tick }) => call((name, body, options) => ports.post(name, { ...body, pageKey }, options), MARK_VIEWED, { opId: ports.newOp(), ...tick }),
     workItemId: () => session.scope()?.workItemId ?? null,
+    tickKey: () => {
+      const wt = repo.get().wt;
+      const scope = session.scope();
+
+      return wt === null || scope === null ? null : wt === scope.sessionFolder ? '' : wt;
+    },
   });
   const files = filesSlice(store, {
     ...tab,
@@ -119,29 +166,50 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       changes.openChanges(path);
     },
     openTab: (path, line) => owners.parts().documents.openFile(path, line),
-    scope: session.scope,
     refresh: () => void changes.refresh(true),
   });
   /**
-   * Follows the work item shown (`followed`), as the file tabs do: a reconnect's new page key or scope generation keeps it, and so does a new
-   * session of the same work item, as an approval, a retry or a reopen starts; another one drops both tabs and what they read. True when it did.
+   * Follows the work item shown and its selected worktree, as the file tabs do: a reconnect's new page key or scope generation keeps them, and
+   * so does a new session of the same work item, as an approval, a retry or a reopen starts. Another work item drops both tabs and what they
+   * read; another worktree of the same one keeps the tabs open and reads there anew. True when either moved.
    */
   const followItem = (): boolean => {
     const pageKey = connection.key();
     const scope = session.scope();
 
-    if (!repo.follow(scope === null || pageKey === null ? null : String(scope.workItemId ?? ''))) {
-      return false;
+    following = true;
+
+    try {
+      list.follow();
+    } finally {
+      following = false;
     }
 
-    changes.reset();
-    files.reset();
-    return true;
+    const moved = repo.follow(scope === null || pageKey === null || scope.workItemId === null ? null : { kind: 'item', workItemId: scope.workItemId, wt: list.selected() ?? '' });
+
+    if (moved === 'owner') {
+      changes.reset();
+      files.reset();
+    } else if (moved === 'worktree') {
+      changes.worktreeMoved();
+      files.folderMoved();
+
+      if (!changes.get().open && files.get().open) {
+        void repo.readTree();
+      }
+    }
+
+    return moved !== null;
+  };
+  /** A tab draws: it follows the work item, whose worktrees are read on the first draw. */
+  const drawn = (): void => {
+    followItem();
+    list.shown();
   };
   const changesTab: TabKind = changesKind(
     changes,
     ticks,
-    () => void followItem(),
+    drawn,
     () => {
       followItem();
       owners.tabs.asFallback(() => changes.openChanges(null));
@@ -149,7 +217,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     },
     panePorts,
   );
-  const filesTab: TabKind = filesKind(files, () => void followItem(), panePorts);
+  const filesTab: TabKind = filesKind(files, drawn, panePorts);
 
   /** Reads the Files tab's file on disk again while in view, following the work item first; `poll` leaves a read on its way. */
   const refreshFile = (poll: boolean): void => {
@@ -157,15 +225,25 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     files.refreshFile(poll);
   };
   const poll = setInterval(() => refreshFile(true), ports.pollMs);
+  // The work item's worktrees, their counts and dots, read only while a tab shows them on a page the operator can see.
+  const listPoll = setInterval(() => list.poll(), WORKTREES_POLL_MS);
 
-  ports.signal.addEventListener('abort', () => clearInterval(poll));
-  // The page shows again: a failed read tries again.
-  document.addEventListener('visibilitychange', () => refreshFile(false), { signal: ports.signal });
+  ports.signal.addEventListener('abort', () => {
+    clearInterval(poll);
+    clearInterval(listPoll);
+  });
+  // The page shows again: a failed read tries again, and the worktrees are read.
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      refreshFile(false);
+      list.poll();
+    },
+    { signal: ports.signal },
+  );
 
-  /** The shown scope's folder and current session when the tabs last saw them; null before a scope shows. */
+  /** The shown scope's worktrees, pick and current session when the tabs last saw them; null before a scope shows. */
   let placed: string | null = null;
-  /** The folder the tabs read when they last saw the scope. */
-  let folder: string | null = null;
 
   for (const stop of [
     // The tabs follow the work item shown, by the page key and the scope.
@@ -176,13 +254,15 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     // last seen rather than with the event's before, and the tabs read once.
     session.subscribe((next, before) => {
       const turnEnded = before.session?.state === 'running' && next.session?.state !== 'running';
-      const place = next.scope === null ? null : `${tabsFolder(next.scope) ?? ''}\n${next.scope.sessionId ?? ''}`;
+      const place = next.scope === null ? null : `${(next.scope.worktrees ?? []).join('\n')}\n${next.scope.pick ?? ''}\n${next.scope.sessionId ?? ''}`;
       const moved = place !== null && placed !== null && place !== placed;
-      const now = next.scope === null ? folder : tabsFolder(next.scope);
-      const otherFolder = moved && now !== folder;
 
       placed = place ?? placed;
-      folder = now;
+
+      // A new report, a turn's end or another session can change the list, its counts and dots.
+      if ((turnEnded || moved) && list.get().rows !== null) {
+        list.poll();
+      }
 
       if (followItem() || !(turnEnded || moved)) {
         return;
@@ -200,12 +280,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
           void repo.readTree();
         }
 
-        if (otherFolder) {
-          changes.folderMoved();
-          files.folderMoved();
-        } else {
-          files.refreshFile(false);
-        }
+        files.refreshFile(false);
       });
     }),
   ]) {
@@ -226,11 +301,17 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     if (data.type === 'viewed') {
       ticks.viewedEvent(data);
     }
+
+    // Another device picked a worktree, or showed one.
+    if (data.type === 'worktree-pick') {
+      list.chosenEvent(data);
+    }
   });
 
   return {
     changesKind: changesTab,
     filesKind: filesTab,
+    worktrees: list,
     tabs: {
       valid: validRepositoryTabs,
       keep: () => {
@@ -261,8 +342,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
      * other says so in the toast.
      */
     openFolder: (path: string): void => {
-      const scope = session.scope();
-      const shown = scope === null ? undefined : tabsFolder(scope);
+      const shown = repo.get().wt ?? undefined;
       const folder = (shown ?? '').replaceAll('\\', '/').replace(/\/$/, '');
       const relative = shownPath(path, shown);
       const root = folder !== '' && path.replace(/\/$/, '').toLowerCase() === folder.toLowerCase();

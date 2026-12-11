@@ -1,10 +1,11 @@
 import { shownTitle } from '@volant/domain/model';
 import { randomBytes } from 'node:crypto';
-import { statSync } from 'node:fs';
 import type { Session, WorkItem } from '@volant/domain/model';
 import { REFUSAL } from '@volant/shared/routes/route';
 import type { RefusalCode } from '@volant/shared/routes/route';
 import { windowFolders } from './workspaces.js';
+import { pathKeyOn } from '../db/work.js';
+import { isFolder } from '../git/worktrees.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
 /** Why the server refuses a page key that no connected page holds, as after the page's stream ended or the server restarted (403). */
@@ -138,7 +139,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
     }
 
     const now = source.scope(key);
-    const same = now !== null && now.workItemId === scope.workItemId && now.cwd === scope.cwd && now.worktree === scope.worktree && ((need !== 'session' && !session) || now.sessionId === sessionId);
+    const same = now !== null && now.workItemId === scope.workItemId && now.cwd === scope.cwd && ((need !== 'session' && !session) || now.sessionId === sessionId);
 
     if (!same || (ids.scopeGen !== undefined && now.scopeGen !== Number(ids.scopeGen))) {
       return scopeChanged();
@@ -212,28 +213,20 @@ export interface PageScope {
   /** The selected conversation's current session's folder, or the checkout before its first. */
   cwd: string | null;
   /**
-   * The work item's ticket's linked worktree, which the Changes and Files tabs read instead of `cwd` ({@link tabsFolder}), since a session can
-   * run in a main checkout and link a worktree it made elsewhere. Left out when none is linked or it no longer exists.
+   * The worktrees the Changes and Files tabs choose among (`tabsTarget`): the ticket's worktrees whose folders exist, newest report first, then
+   * `cwd` when it is none of them, since a session can run in a main checkout and link the worktrees it made elsewhere.
    */
-  worktree?: string;
-  /** The linked worktree, which no longer exists, so the tabs read `cwd`; left out otherwise. */
-  worktreeGone?: string;
+  worktrees: readonly string[];
+  /** `cwd` when it ends `worktrees` as the session's own folder rather than one of the ticket's worktrees; left out otherwise. */
+  sessionFolder?: string;
+  /** How many worktrees the ticket lists, whose folders exist or not; left out with none. */
+  linked?: number;
+  /** The worktree the operator picked for the work item, as `worktrees` spells it, while it is listed; left out while the tabs follow the newest. */
+  pick?: string;
   /** The session the page shows: the current session, or an earlier session of the work item that the page chose (`earlier`); null before its first. */
   sessionId: string | null;
   /** The page shows an earlier session of its work item, read-only; left out for the current session. */
   earlier?: true;
-}
-
-const isFolder = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
-
-/** The folder the Changes and Files tabs read:the ticket's linked worktree while it exists, else the current session's folder. */
-export function tabsFolder(scope: Pick<PageScope, 'cwd' | 'worktree'>): string | null {
-  return scope.worktree ?? scope.cwd;
-}
-
-/** A tabs read's error, saying first that the linked worktree no longer exists when the tabs read the session's folder instead. */
-export function goneError(scope: Pick<PageScope, 'worktreeGone'>, error: string): string {
-  return scope.worktreeGone === undefined ? error : `The linked worktree ${scope.worktreeGone} no longer exists, and the session's folder could not be read: ${error}`;
 }
 
 export interface PageScopesDeps {
@@ -241,20 +234,28 @@ export interface PageScopesDeps {
     workItem(id: number): Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'name'> | null;
     ticket(id: number): { title: string; repoRoot: string } | null;
     sessionsFor(workItemId: number): Array<Pick<Session, 'id' | 'cwd'>>;
+    /** The ticket's worktrees, newest report first, whether or not their folders exist. */
+    worktreesFor(ticketId: number): Array<{ path: string }>;
+    /** The worktree the operator picked for the work item (`worktreeViews`), or null. */
+    worktreePick(workItemId: number): string | null;
   };
   newKey?(): string;
   /** Whether an earlier session takes a reply (`ScopeSource.repliable`); none does without it. */
   repliable?(sessionId: string): boolean;
   /** Whether a folder exists; tests replace it. */
   isFolder?(path: string): boolean;
+  /** How two folder paths are compared (`pathKeyOn`); this computer's way without it. */
+  platform?: NodeJS.Platform;
 }
 
 interface Page {
   key: string;
   title: string;
   folder: string | null;
-  /** The work item's ticket's linked worktree, as the latest snapshot has it; null with none. */
-  linked: string | null;
+  /** The work item's ticket's worktrees, newest report first, as the store had them at the latest snapshot. */
+  stored: readonly string[];
+  /** The worktree the operator picked for the work item, or null. */
+  pick: string | null;
   scopeGen: number;
   selected: number | null;
   sessionId: string | null;
@@ -280,7 +281,7 @@ export class PageScopes implements ScopeSource {
   openPage(signIn: string | null = null): string {
     const key = this.deps.newKey?.() ?? randomBytes(24).toString('hex');
 
-    this.#pages.set(key, { key, title: '', folder: null, linked: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, signIn });
+    this.#pages.set(key, { key, title: '', folder: null, stored: [], pick: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, signIn });
     return key;
   }
 
@@ -302,7 +303,7 @@ export class PageScopes implements ScopeSource {
     return [...this.#pages.keys()];
   }
 
-  /** Binds every page again in a new snapshot; returns the keys whose selected conversation, its current session or its linked worktree changed. */
+  /** Binds every page again in a new snapshot; returns the keys whose selected conversation, its current session, its worktrees or its pick changed. */
   update(snapshot: Snapshot): string[] {
     this.#snapshot = snapshot;
 
@@ -310,11 +311,12 @@ export class PageScopes implements ScopeSource {
   }
 
   /**
-   * A page's selected work item again: its title, folders and current session; true when its selection, session, pin or linked worktree
-   * changed. Only a new selection, session or pin raises `scopeGen`: a worktree linked mid-session changes what the tabs read, not the conversation.
+   * A page's selected work item again: its title, folders and current session; true when its selection, session, pin, worktrees or pick
+   * changed. Only a new selection, session or pin raises `scopeGen`: a worktree linked mid-session changes what the tabs may read, not the
+   * conversation.
    */
   #bind(page: Page): boolean {
-    const before = { selected: page.selected, sessionId: page.sessionId, pinned: page.pinned, linked: page.linked };
+    const before = { selected: page.selected, sessionId: page.sessionId, pinned: page.pinned, stored: page.stored.join('\n'), pick: page.pick };
 
     if (page.selected !== null && this.deps.store.workItem(page.selected) === null) {
       page.selected = null;
@@ -330,15 +332,19 @@ export class PageScopes implements ScopeSource {
       page.scopeGen++;
     }
 
-    return changed || page.linked !== before.linked;
+    return changed || page.stored.join('\n') !== before.stored || page.pick !== before.pick;
   }
 
-  /** A page's work item's title, the folder its window works in and its ticket's linked worktree. */
+  /**
+   * A page's work item's title, the folder its window works in, its ticket's worktrees and its pick. The worktrees are read from the store, so
+   * a work item the snapshot leaves out, as an old done one, keeps them.
+   */
   #place(page: Page): void {
     const id = page.selected;
 
     if (id === null) {
-      page.linked = null;
+      page.stored = [];
+      page.pick = null;
       return;
     }
 
@@ -349,7 +355,8 @@ export class PageScopes implements ScopeSource {
     page.title = item === null || ticket === null ? page.title : shownTitle(item, ticket);
     // A ticket with no root of its own, as a GitHub issue's, stores ''; it has no folder until a session or worktree gives one.
     page.folder = (shown === undefined ? null : (windowFolders(shown)?.[0] ?? null)) ?? (ticket?.repoRoot || null);
-    page.linked = shown?.worktrees.find((worktree) => (this.deps.isFolder ?? isFolder)(worktree.path))?.path ?? null;
+    page.stored = item === null ? [] : this.deps.store.worktreesFor(item.ticketId).map((worktree) => worktree.path);
+    page.pick = item === null ? null : this.deps.store.worktreePick(id);
   }
 
   /**
@@ -369,8 +376,8 @@ export class PageScopes implements ScopeSource {
   }
 
   /**
-   * The page's scope, or null for an unknown key or a page with no selection. Whether the linked worktree exists is checked at each call, so a
-   * route's recheck sees one deleted while it read.
+   * The page's scope, or null for an unknown key or a page with no selection. Whether each worktree's folder exists is checked at each call,
+   * so a route's recheck sees one deleted while it read, and one that comes back is listed again.
    */
   scope(key: string): PageScope | null {
     const page = this.#pages.get(key);
@@ -379,8 +386,14 @@ export class PageScopes implements ScopeSource {
       return null;
     }
 
-    const linked = page.linked;
-    const there = linked !== null && (this.deps.isFolder ?? isFolder)(linked);
+    const same = pathKeyOn(this.deps.platform ?? process.platform);
+    const exists = this.deps.isFolder ?? isFolder;
+    const live = page.stored.filter((path) => exists(path));
+    const cwd = page.cwd;
+    // A session in one of the ticket's worktrees is that row, listed while its folder exists and not again as the session's folder.
+    const sessionFolder = cwd === null || cwd === '' || page.stored.some((path) => same(path) === same(cwd)) ? undefined : cwd;
+    const worktrees = sessionFolder === undefined ? live : [...live, sessionFolder];
+    const pick = page.pick === null ? undefined : worktrees.find((path) => same(path) === same(page.pick!));
 
     return {
       kind: 'page',
@@ -389,8 +402,11 @@ export class PageScopes implements ScopeSource {
       title: page.title,
       scopeGen: page.scopeGen,
       workItemId: page.selected,
-      cwd: page.cwd,
-      ...(linked === null ? {} : there ? { worktree: linked } : { worktreeGone: linked }),
+      cwd,
+      worktrees,
+      ...(sessionFolder === undefined ? {} : { sessionFolder }),
+      ...(pick === undefined ? {} : { pick }),
+      ...(page.stored.length === 0 ? {} : { linked: page.stored.length }),
       sessionId: page.sessionId,
       ...(page.pinned === null ? {} : { earlier: true as const }),
     };
@@ -436,6 +452,20 @@ export class PageScopes implements ScopeSource {
   /** The keys of connected pages whose selected conversation's shown session is this one. */
   showing(sessionId: string): string[] {
     return [...this.#pages.values()].filter((page) => page.selected !== null && page.sessionId === sessionId).map((page) => page.key);
+  }
+
+  /**
+   * The operator picked one of the work item's worktrees, or cleared the pick: each page that selected it holds the pick from now on, without a
+   * new scope generation; the keys of those pages.
+   */
+  picked(workItemId: number, path: string | null): string[] {
+    const keys = this.listing(workItemId);
+
+    for (const key of keys) {
+      this.#pages.get(key)!.pick = path;
+    }
+
+    return keys;
   }
 
   /** The keys of connected pages that selected the work item. */

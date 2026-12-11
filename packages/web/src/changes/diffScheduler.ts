@@ -5,7 +5,6 @@ import { DIFF_BUDGET, evictions, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { RepositorySlice } from '../files/repository.js';
-import { DIFF } from '@volant/shared/routes/changeRoutes';
 import type { ChangeRow, ChangesList, DiffData } from '@volant/shared/routes/changeRoutes';
 import { errorOf, onlyRange } from '../files/repositoryModel.js';
 import type { RowContent } from '../diff/types.js';
@@ -195,7 +194,13 @@ export class DiffScheduler {
     let next: CachedDiff | null = null;
     let failed = false;
 
-    const answered = await readRoute(this.deps.requests, DIFF, pageKey, { path: row.path, sides: '0', ...onlyRange(model.get().range), ...this.#ws() }, cached?.etag ?? null);
+    const wt = model.get().wt;
+
+    if (wt === null) {
+      return;
+    }
+
+    const answered = await readRoute(this.deps.requests, model.routes.diff, pageKey, { wt, path: row.path, sides: '0', ...onlyRange(model.get().range), ...this.#ws() }, cached?.etag ?? null);
 
     if ('unchanged' in answered) {
       // Only a cached diff's ETag is sent, so an unchanged answer keeps it.
@@ -247,11 +252,13 @@ export class DiffScheduler {
     const model = this.deps.repository;
     const generation = model.get().rangeGen;
 
-    if (key === null) {
+    const wt = model.get().wt;
+
+    if (key === null || wt === null) {
       return null;
     }
 
-    const answered = await readRoute(this.deps.requests, DIFF, key, { path, ...onlyRange(model.get().range), ...this.#ws() });
+    const answered = await readRoute(this.deps.requests, model.routes.diff, key, { wt, path, ...onlyRange(model.get().range), ...this.#ws() });
 
     if (!('value' in answered)) {
       if ('failed' in answered) {

@@ -27,9 +27,10 @@ export interface Access {
  * page's own stream, or a control or extension route. `page`: a page key this sign-in's open page holds. `work-item`: that page's selected work
  * item, and the session it shows, an earlier one too, when the input names one. `session`: that work item's current session, for writing, as
  * the input names it or else the session the page shows. A `work-item` or `session` route's input may name `workItemId`, `sessionId` and
- * `scopeGen`, each of which must match the page's scope.
+ * `scopeGen`, each of which must match the page's scope. `browse`: a page key as for `page`, with no work item needed, for the worktree browser,
+ * whose handler checks the worktree its input names against the repositories in Settings.
  */
-export type RouteScope = 'none' | 'page' | 'work-item' | 'session';
+export type RouteScope = 'none' | 'page' | 'work-item' | 'session' | 'browse';
 
 /** How long the page waits for an answer: a read, a command, and opening a work item. */
 export const READ_MS = 15_000;
@@ -72,6 +73,8 @@ export const REFUSAL = {
   invalidInput: 'invalid-input',
   /** A row action its row does not offer now, or a row no longer listed (409). */
   notOffered: 'not-offered',
+  /** A worktree that is no longer one of the work item's worktrees, as after its folder was removed (409). */
+  worktreeGone: 'worktree-gone',
 } as const;
 
 export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];

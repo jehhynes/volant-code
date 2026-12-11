@@ -14,7 +14,7 @@ describe('pageResume', () => {
     const store = migrated.open();
     const view = world();
     let keys = 0;
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => `k${++keys}` });
     const resumed: string[] = [];
     let refusal: string | null = null;
     let changed = 0;
@@ -60,7 +60,7 @@ describe('pageResume', () => {
   it('stops the earlier session the page shows, by its ID, answers a repeated operation as before, and refuses a session the page does not show', async () => {
     const store = migrated.open();
     const view = world();
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'k1' });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => 'k1' });
     const stops: string[] = [];
     let refusal: string | null = null;
     const route = pageSessionStopRoute((workItemId, sessionId) => {

@@ -4,15 +4,18 @@
 // all of it. Only this module writes the slice.
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import { CHANGES, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
 import type { ChangesList, SearchData } from '@volant/shared/routes/changeRoutes';
 import type { Store } from '../shell/store.js';
 import { ALL_CHANGES, UNCOMMITTED, PEEKS_KEPT, errorOf, newReads, onlyRange, rangeOf, sameRange } from './repositoryModel.js';
 import type { ChangeRange, TreeChoices, TreeReads } from './repositoryModel.js';
+import { ownerKey, targetKey } from './repoTarget.js';
+import type { RepoRoutes, RepoTarget } from './repoTarget.js';
 
 export interface Repository {
-  /** The conversation followed: the work item shown. */
+  /** The target followed (`targetKey`): the work item shown and its chosen worktree, or a worktree in the browser. */
   readonly for: string | null;
+  /** The worktree read, which every read names; null with none. */
+  readonly wt: string | null;
   /** Bumped when the page leaves the conversation or the range changes, so a diff or file read for another range is dropped. */
   readonly rangeGen: number;
   /** What the list compares, every change since the base until the Changes tab picks another; it lasts until the page leaves the conversation. */
@@ -26,6 +29,8 @@ export interface Repository {
 
 export interface RepositoryDeps {
   requests: RequestDeps;
+  /** The routes read through: the work item's or the browser's. */
+  routes: RepoRoutes;
   /** The page key, null before the stream's hello. */
   key(): string | null;
   /** A list was read: the Changes tab gives its viewer the rows. */
@@ -34,6 +39,8 @@ export interface RepositoryDeps {
   stale(): void;
   /** Whether a tab's tree has an ignored folder open, which a read of the tree reads again. */
   folderOpen(dir: string): boolean;
+  /** A read found its worktree no longer listed (409 `worktree-gone`): the list is read again, which moves the selection. */
+  gone?(): void;
 }
 
 /** How a file's Viewed tick shows in a list: its rows at `path` and `hash` ticked or not. */
@@ -62,7 +69,15 @@ export type SearchAnswer = { readonly found: SearchData } | { readonly error: st
 
 /** Adds the repository slice to the store and gives its selector and the reads that fill it. */
 export function repository(store: Store, deps: RepositoryDeps) {
-  const slice = store.own<'repository', Repository>('repository', { for: null, rangeGen: 0, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads() });
+  const slice = store.own<'repository', Repository>('repository', { for: null, wt: null, rangeGen: 0, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads() });
+  const { routes } = deps;
+  /** The page key and the worktree a read names, or null when there is no read to make. */
+  const where = (): { key: string; wt: string } | null => {
+    const key = deps.key();
+    const wt = slice.get().wt;
+
+    return key === null || wt === null ? null : { key, wt };
+  };
   const update = (change: Partial<Repository>): void => slice.set({ ...slice.get(), ...change });
   const reads = (change: Partial<TreeReads>): void => update({ reads: { ...slice.get().reads, ...change } });
   /** Bumped when the page leaves the conversation, so a tree read for the one it left is dropped. */
@@ -73,12 +88,14 @@ export function repository(store: Store, deps: RepositoryDeps) {
   /** The latest read of each ignored folder, by its path, so an older answer is dropped. */
   const ignoredReads = new Map<string, number>();
   let stackRetry: ReturnType<typeof setTimeout> | null = null;
+  /** The work item followed, or the browser (`ownerKey`). */
+  let followedOwner: string | null = null;
 
   /** Reads the list for the range; an answer for a range or conversation the page has left since is dropped. */
   const readList = async (): Promise<void> => {
-    const key = deps.key();
+    const at = where();
 
-    if (key === null) {
+    if (at === null) {
       return;
     }
 
@@ -86,7 +103,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     update({ loading: true });
 
-    const answered = await readRoute(deps.requests, CHANGES, key, onlyRange(slice.get().range));
+    const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, ...onlyRange(slice.get().range) });
 
     if (reading !== listReads) {
       return;
@@ -98,6 +115,10 @@ export function repository(store: Store, deps: RepositoryDeps) {
     if ('failed' in answered && answered.failed.body['stale'] === true && !sameRange(slice.get().range, ALL_CHANGES)) {
       deps.stale();
       return;
+    }
+
+    if ('failed' in answered && answered.failed.body['code'] === 'worktree-gone') {
+      deps.gone?.();
     }
 
     if ('value' in answered) {
@@ -117,22 +138,24 @@ export function repository(store: Store, deps: RepositoryDeps) {
    * is read once more after the deadline.
    */
   const readTree = async (force = false, retry = false): Promise<void> => {
-    const key = deps.key();
+    const at = where();
     const gen = generation;
     // A retry of the stack alone does not make an earlier full read stale.
     const order = retry ? treeReads : ++treeReads;
 
-    if (key === null) {
+    if (at === null) {
       return;
     }
+
+    const { key, wt } = at;
 
     // The list shown is the uncommitted one, which its own read keeps as the tree's.
     const shown = slice.get().list;
     const uncommittedShown = shown !== null && sameRange(rangeOf(shown), UNCOMMITTED);
     const [stack, tree, uncommitted] = await Promise.all([
-      readRoute(deps.requests, STACK, key, force ? { refresh: '1' } : {}),
-      retry ? null : readRoute(deps.requests, TREE, key, {}),
-      retry || uncommittedShown ? null : readRoute(deps.requests, CHANGES, key, { from: UNCOMMITTED.from, to: UNCOMMITTED.to }),
+      readRoute(deps.requests, routes.stack, key, force ? { wt, refresh: '1' } : { wt }),
+      retry ? null : readRoute(deps.requests, routes.tree, key, { wt }),
+      retry || uncommittedShown ? null : readRoute(deps.requests, routes.changes, key, { wt, from: UNCOMMITTED.from, to: UNCOMMITTED.to }),
     ]);
 
     // An answer for a conversation the page has left, or one a newer read overtook, is dropped.
@@ -172,10 +195,10 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
   /** Reads an ignored folder's entries when it is opened in the tree, as VS Code's Explorer reads a folder only when it is opened. */
   const readIgnored = async (dir: string): Promise<void> => {
-    const key = deps.key();
+    const at = where();
     const gen = generation;
 
-    if (key === null) {
+    if (at === null) {
       return;
     }
 
@@ -191,7 +214,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
     ignoredReads.set(dir, read);
     folders((map) => map.set(dir, 'loading'));
 
-    const answered = await readRoute(deps.requests, TREE, key, { dir });
+    const answered = await readRoute(deps.requests, routes.tree, at.key, { wt: at.wt, dir });
     const answer: readonly string[] | { error: string } = 'value' in answered ? answered.value.ignored : { error: errorOf(answered) };
 
     if (gen === generation && ignoredReads.get(dir) === read && slice.get().reads.ignored.get(dir) === 'loading') {
@@ -206,11 +229,24 @@ export function repository(store: Store, deps: RepositoryDeps) {
     readTree,
     readIgnored,
 
-    /** Follows the page's work item: another one drops the list, the range and the trees' reads; true when it did. */
-    follow(id: string | null): boolean {
-      if (id === slice.get().for) {
-        return false;
+    routes,
+
+    /**
+     * Follows the target: another work item, or another worktree of it, drops the list, the range and the trees' reads. Says what moved:
+     * `owner` for another work item (or the browser), `worktree` for another worktree of the same one, or nothing.
+     */
+    follow(target: RepoTarget | null): 'owner' | 'worktree' | null {
+      const id = targetKey(target);
+      const before = slice.get().for;
+
+      if (id === before) {
+        return null;
       }
+
+      const owner = ownerKey(target);
+      const moved = before !== null && id !== null && owner === followedOwner ? 'worktree' : 'owner';
+
+      followedOwner = owner;
 
       generation++;
       listReads++;
@@ -220,8 +256,8 @@ export function repository(store: Store, deps: RepositoryDeps) {
         stackRetry = null;
       }
 
-      slice.set({ for: id, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads() });
-      return true;
+      slice.set({ for: id, wt: target?.wt ?? null, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads() });
+      return moved;
     },
 
     /** Compares another range: the list read for the one before is dropped, and so are the diff and file reads on their way. */
@@ -269,10 +305,10 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     /** Reads an expanded commit's own changes, for its files in the tree, without making them the list the diffs show; the last {@link PEEKS_KEPT} are kept. */
     async peek(sha: string, parent: string): Promise<void> {
-      const key = deps.key();
+      const at = where();
       const gen = generation;
 
-      if (key === null) {
+      if (at === null) {
         return;
       }
 
@@ -287,7 +323,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
       reads({ peeks });
 
-      const answered = await readRoute(deps.requests, CHANGES, key, { from: parent, to: sha });
+      const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, from: parent, to: sha });
       const answer: ChangesList | { error: string } = 'value' in answered ? answered.value : { error: errorOf(answered) };
 
       if (gen === generation && slice.get().reads.peeks.has(sha)) {
@@ -297,15 +333,15 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     /** Runs the search route for a tree's box text and options, numbered `gen`; null when the page has left the conversation meanwhile. */
     async search(choices: TreeChoices, gen: number): Promise<SearchAnswer | 'left'> {
-      const key = deps.key();
+      const at = where();
       const treeGen = generation;
       const flag = (on: boolean) => (on ? '1' : '0');
 
-      if (key === null) {
+      if (at === null) {
         return 'left';
       }
 
-      const answered = await readRoute(deps.requests, SEARCH, key, { gen: String(gen), q: choices.query.trim(), case: flag(choices.matchCase), word: flag(choices.word), regex: flag(choices.regex) });
+      const answered = await readRoute(deps.requests, routes.search, at.key, { wt: at.wt, gen: String(gen), q: choices.query.trim(), case: flag(choices.matchCase), word: flag(choices.word), regex: flag(choices.regex) });
 
       if (generation !== treeGen) {
         return 'left';

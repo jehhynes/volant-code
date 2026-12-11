@@ -48,9 +48,16 @@ export function OpenTabButton({ onOpen }: { onOpen: () => void }): VNode {
 /** Lines selected in a tab's file view or in one file's diff, which Quote puts in the message. */
 export type FileSelection = { readonly path: string; readonly range: LineRange; readonly in: 'file' | 'diff' } | null;
 
+/** Where a file view's pictures are read: the page key, the worktree and its `file-raw` route, the work item's or the browser's. */
+export interface RawPlace {
+  readonly key: string;
+  readonly wt: string;
+  readonly route: typeof FILE_RAW;
+}
+
 /** `file-raw`'s address for a path of the file view's revision. */
-function rawUrl(key: string, file: FileOpen, path: string): string {
-  return routeUrl(FILE_RAW, key, { path, side: file.side, ...onlyRange(file.range) });
+function rawUrl(place: RawPlace, file: FileOpen, path: string): string {
+  return routeUrl(place.route, place.key, { wt: place.wt, path, side: file.side, ...onlyRange(file.range) });
 }
 
 /** What a file view's head does: Quote the selected lines, switch a Markdown file between its source and its preview, and Wrap. */
@@ -65,14 +72,14 @@ export interface FileHeadHandlers {
  * while lines are selected, the tab's own control (`extra`: Diff | File for a side of a listed change row, Diff for a changed file on disk), a
  * Markdown file's Source, Wrap, Copy path and Open in new window.
  */
-export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra, wrapped, pageKey, handlers }: { file: FileOpen; list: ChangesList | null; rootPath: string; quoteSelected: boolean; extra: ComponentChildren; wrapped: boolean; pageKey: string; handlers: FileHeadHandlers }): VNode {
+export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra, wrapped, place, handlers }: { file: FileOpen; list: ChangesList | null; rootPath: string; quoteSelected: boolean; extra: ComponentChildren; wrapped: boolean; place: RawPlace; handlers: FileHeadHandlers }): VNode {
   const entry = file.entry;
   const kind = entry.state === 'ok' && fileNote(entry) === null ? fileKind(entry.data) : null;
   const renderer = kind === null ? null : rendererOf(kind);
   const at = fileAt(list === null ? null : { ...list, from: file.range.from, to: file.range.to }, file.side);
   const code = renderer?.code === true || (renderer?.source === true && file.source);
   const root = rootPath.replaceAll('\\', '/').replace(/\/$/, '');
-  const raw = entry.state === 'ok' && renderer?.raw === true ? `${rawUrl(pageKey, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
+  const raw = entry.state === 'ok' && renderer?.raw === true ? `${rawUrl(place, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
 
   return (
     <span class="changes-file-head">
@@ -99,7 +106,8 @@ export interface FileOverlayProps {
   wrap: boolean;
   /** The tab's bar, under which the view lies. */
   bar: RefObject<HTMLElement | null>;
-  pageKey: string;
+  /** Where its pictures are read. */
+  place: RawPlace;
   loadDiff(): Promise<DiffModule | null>;
   /** Lines selected in the file, or the selection cleared. */
   select(range: LineRange | null): void;
@@ -111,7 +119,7 @@ export interface FileOverlayProps {
  * own for each place of the file, so it keeps where it is scrolled across versions.
  */
 export function FileOverlay(props: FileOverlayProps): VNode {
-  const { file, wrap, pageKey } = props;
+  const { file, wrap, place: raws } = props;
   const overlay = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   const load = useMemo(() => diffLoader(() => latest.current.loadDiff()), []);
@@ -149,8 +157,8 @@ export function FileOverlay(props: FileOverlayProps): VNode {
       );
     } else {
       const name = file.path.slice(file.path.lastIndexOf('/') + 1);
-      const html: Markup | undefined = kind === 'markdown' ? worktreeMarkdown(file.path, entry.data.contents ?? '', (path) => rawUrl(pageKey, file, path)) : undefined;
-      const raw = renderer.raw === true ? `${rawUrl(pageKey, file, file.path)}&v=${encodeURIComponent(entry.version)}` : undefined;
+      const html: Markup | undefined = kind === 'markdown' ? worktreeMarkdown(file.path, entry.data.contents ?? '', (path) => rawUrl(raws, file, path)) : undefined;
+      const raw = renderer.raw === true ? `${rawUrl(raws, file, file.path)}&v=${encodeURIComponent(entry.version)}` : undefined;
 
       view = (
         <div class="file-page" key={place} data-version={entry.version}>

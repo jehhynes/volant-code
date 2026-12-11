@@ -11,7 +11,7 @@ import type { PageTreeDeps, SearchView, TreeView } from '../tree.js';
 import { readDiskFile } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
-import type { PageScope } from '../../access/pageScopes.js';
+import type { TestScope } from './keyed.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
 import { SEARCH, TREE } from '@volant/shared/routes/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
@@ -21,9 +21,9 @@ beforeAll(() => isolateGit());
 const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 10_000 };
 
 function page(cwd: string, patch: Partial<PageTreeDeps> = {}) {
-  let current: PageScope = { kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, workItemId: 7, cwd, sessionId: null };
+  let current: TestScope = { kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, workItemId: 7, cwd, sessionId: null };
 
-  return { tree: keyedTree({ isPage: (key) => key === 'p', scope: () => current, ...patch }), move: (next: Partial<PageScope>) => (current = { ...current, ...next }) };
+  return { tree: keyedTree({ isPage: (key) => key === 'p', scope: () => current, ...patch }), move: (next: Partial<TestScope>) => (current = { ...current, ...next }) };
 }
 
 function repo() {
@@ -88,7 +88,7 @@ describe('PageTree.tree', gitTimeout, () => {
     expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
 
-  it("lists the first session's folder when the work item's first session started in another folder while git listed, and refuses one that moved again", async () => {
+  it("refuses the session's folder as gone when the work item's first session started in another folder while git listed, listing no other", async () => {
     const checkout = repo();
     const worktree = makeRepo({ 'only.md': 'one\n' });
     const listed: string[] = [];
@@ -110,14 +110,9 @@ describe('PageTree.tree', gitTimeout, () => {
       },
     });
 
-    expect(declared(TREE, await tree.tree('p'))).toMatchObject({ status: 200, body: { scopeGen: 2, paths: ['only.md'] } });
-    expect(listed).toEqual([checkout.root, worktree.root]);
-
-    listed.length = 0;
-    move({ cwd: checkout.root, folder: checkout.root });
-    moves.push(worktree.root, checkout.root);
-    expect(await tree.tree('p')).toMatchObject({ status: 409, body: { code: 'scope-changed' } });
-    expect(listed).toEqual([checkout.root, worktree.root]);
+    expect(await tree.tree('p', null, checkout.root)).toEqual({ status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } });
+    expect(listed).toEqual([checkout.root]);
+    expect(declared(TREE, await tree.tree('p', null, worktree.root))).toMatchObject({ status: 200, body: { scopeGen: 2, paths: ['only.md'] } });
   });
 });
 
@@ -191,15 +186,16 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
     expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
 
-  it("lists the folder in the first session's folder when the work item's first session started in another folder while it read", async () => {
+  it("refuses an ignored folder of the session's folder as gone when the work item's first session started in another folder while it read", async () => {
     const checkout = repo();
     const worktree = ignoring();
     let reads = 0;
     // The checkout has no .wip, so the first read's answer would be 404.
     const { tree, move } = page(checkout.root, { folders: async () => (++reads === 1 && move({ cwd: worktree.root, folder: worktree.root, scopeGen: 2, sessionId: 's1' }), ['.wip']) });
 
-    expect(declared(TREE, await tree.tree('p', '.wip'))).toMatchObject({ status: 200, body: { scopeGen: 2, dir: '.wip', ignored: ['.wip/artifacts/', '.wip/notes.md'] } });
-    expect(reads).toBe(2);
+    expect(await tree.tree('p', '.wip', checkout.root)).toEqual({ status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } });
+    expect(reads).toBe(1);
+    expect(declared(TREE, await tree.tree('p', '.wip', worktree.root))).toMatchObject({ status: 200, body: { scopeGen: 2, dir: '.wip', ignored: ['.wip/artifacts/', '.wip/notes.md'] } });
   });
 });
 
@@ -353,7 +349,7 @@ describe('PageTree.search', gitTimeout, () => {
     expect((await tree.search('other', new URLSearchParams({ q: 'a', gen: '1' }))).status).toBe(403);
   });
 
-  it("searches the first session's folder when the work item's first session started in another folder while git searched", async () => {
+  it("refuses a search of the session's folder as gone when the work item's first session started in another folder while git searched", async () => {
     const checkout = repo();
     const worktree = makeRepo({ 'only.md': 'alpha here\n' });
     const searched: string[] = [];
@@ -367,8 +363,8 @@ describe('PageTree.search', gitTimeout, () => {
       },
     });
 
-    expect(declared(SEARCH, await search(tree, 'alpha'))).toMatchObject({ status: 200, body: { scopeGen: 2, files: [{ path: 'only.md', matches: [{ line: 1 }] }] } });
-    expect(searched).toEqual([checkout.root, worktree.root]);
+    expect(await search(tree, 'alpha', { wt: checkout.root })).toEqual({ status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } });
+    expect(searched).toEqual([checkout.root]);
   });
 
   it("leaves a newer search's record when an older search's git ends", async () => {

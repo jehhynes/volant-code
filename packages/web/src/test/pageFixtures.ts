@@ -87,7 +87,7 @@ export const questionsOf = (items: ReadonlyArray<MessageView | ReplyView>, given
   return { sessionId: given.sessionId ?? 's', ...questionsProjection(ledger, carried), drafts: given.drafts ?? {} };
 };
 export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, limit: null, context: null, ...patch });
-export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
+export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null, ...patch });
 /** A form asking `question` that goes ahead with `action`, as the server sends it. */
 export const pageForm = (question: string, action: string, patch: Partial<PageForm> = {}): PageForm => ({ question, subtitle: null, detail: null, action, danger: false, clear: null, fields: [], ...patch });
@@ -153,10 +153,27 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../sett
  */
 export const NO_FILE_POLL = 1_000_000;
 
+/** The worktrees the last scope a fake stream sent lists, which the fake `worktrees` route answers, as the server does. */
+let shownWorktrees: readonly string[] = ['D:/w'];
+let shownPick: string | null = null;
+
+/** The worktrees and the pick of the scope a fake stream sent last. */
+export const shownScope = (): { worktrees: readonly string[]; pick: string | null } => ({ worktrees: shownWorktrees, pick: shownPick });
+
+/** Keeps the worktrees of a scope a fake stream sends (`hello` or `scope`), for the fake `worktrees` route. */
+export function noteScope(data: unknown): void {
+  const scope = (data as { scope?: { worktrees?: unknown; pick?: unknown } } | null)?.scope;
+
+  if (Array.isArray(scope?.worktrees)) {
+    shownWorktrees = scope.worktrees as string[];
+    shownPick = typeof scope.pick === 'string' ? scope.pick : null;
+  }
+}
+
 /**
  * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus`, `page-tabs`
  * and `page-dictation-end` answer as their declarations say (selectionRoutes.ts, tabRoutes.ts, logRoutes.ts), with nothing else kept, and so do the shown session's routes
- * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
+ * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts) and the work item's one worktree (worktreeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
  * and restart (heldRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one provider and empty
@@ -210,6 +227,12 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     }
     case 'tree':
       return { scopeGen: scope.scopeGen, paths: [], ignored: [], more: false };
+    case 'worktrees':
+      return { scopeGen: scope.scopeGen, pick: shownPick, rows: shownWorktrees.map((path, index) => ({ path, name: path.split('/').at(-1) ?? path, repo: 'w', branch: null, head: 'c'.repeat(40), changed: 0, fresh: false, session: index === shownWorktrees.length - 1, stamp: 's0' })) };
+    case 'worktree-pick':
+      return { path: sent['path'] ?? null };
+    case 'worktree-seen':
+      return { path: sent['path'] };
     case 'page-history':
       return { view: { key: `gh ${String(sent['ticketId'])}`, title: 'Fix it', url: '', repo: null, status: '', tone: null, playbook: null, facts: [], links: [], sections: [EMPTY_TICKET_SECTION] }, categories: HISTORY_CATEGORIES };
     case 'page-settings-read':
@@ -238,6 +261,12 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return other;
   }
 };
+/**
+ * A change route's address without its worktree, which every read names (`wt`): the work item's one worktree in these fakes, which tests of the
+ * worktree check apart (worktrees.test.ts).
+ */
+export const withoutWt = (url: string): string => url.replace(/([?&])wt=[^&]*&?/, '$1').replace(/[?&]$/, '');
+
 /** Sets the page's width and tells the page, as a window resize does. */
 export const resizeTo = (width: number): void => {
   window.innerWidth = width;
@@ -259,6 +288,8 @@ export class FakeSource {
   }
 
   emit(type: string, data: unknown): void {
+    noteScope(data);
+
     for (const listener of this.listeners.get(type) ?? []) {
       listener({ data: JSON.stringify({ type, ...(data as object) }) });
     }

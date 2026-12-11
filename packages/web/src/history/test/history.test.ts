@@ -8,7 +8,7 @@ import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryView } from '@volant/shared/routes/historyRoutes';
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { GITHUB_ICON, resizeTo, serverAnswer } from '../../test/pageFixtures.js';
+import { GITHUB_ICON, resizeTo, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -316,7 +316,8 @@ describe("the page's History tab in use", () => {
   });
 
   const start = (deps: Partial<Parameters<typeof startPage>[1]> = {}) => {
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+    const fetch = vi.fn(async (address: string, init?: { body?: string }) => {
+      const url = withoutWt(address);
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const answer = Object.entries(answers).find(([name]) => url.endsWith(name))?.[1] ?? { status: 200, body: serverAnswer(url, init) };
@@ -336,7 +337,7 @@ describe("the page's History tab in use", () => {
   const row = (patch: Partial<PageRow> = {}): PageRow => ({ workItemId: 1, ticketId: null, title: 'Inbox badge', priority: null, time: null, ticket: 'gh 77', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: { ticketId: 77, key: 'gh 77' }, ...patch });
   const groups = (rows: PageRow[]): PageGroup[] => [{ key: 'progress', title: 'In progress', glyph: 'p', empty: null, rows }];
   const conversation = (workItemId: number) => ({ workItemId, title: `Item ${workItemId}`, sessionId: `s${workItemId}`, state: 'idle', conversation: 'full', unread: 0 });
-  const scopeOf = (workItemId: number) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: `Item ${workItemId}`, scopeGen: workItemId, workItem: conversation(workItemId), workItemId, cwd: 'D:/w', sessionId: `s${workItemId}` });
+  const scopeOf = (workItemId: number) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: `Item ${workItemId}`, scopeGen: workItemId, workItem: conversation(workItemId), workItemId, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: `s${workItemId}` });
   const rows = [row(), row({ workItemId: 2, ticket: 'gh 78', history: { ticketId: 78, key: 'gh 78' } }), row({ workItemId: 3, history: null }), row({ workItemId: null, ticketId: 79, url: 'https://github.com/o/r/issues/79', history: { ticketId: 79, key: 'gh 79' } })];
   const hello = async (source: FakeSource, workItemId = 1) => {
     source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(workItemId), sessions: [], items: [], more: false, status: null, artifacts: [] });

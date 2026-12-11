@@ -72,7 +72,7 @@ afterEach(() => { close?.(); vi.restoreAllMocks(); });
 it('selects only when a scope-bound menu control is chosen, waits for its matching scope and never acts on the old work item', async () => {
   const action = { id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null };
   const source = await start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action], url: 'https://example.test/2' })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   await rendered();
   await key(el('.row[data-row="item:2"]'), 'ContextMenu');
@@ -98,7 +98,7 @@ it('acts on a row-menu control in place with the phone list still shown', async 
     { id: 'comment' as const, label: 'Add comment…', icon: 'comment', group: 'notes' as const, form: pageForm('Add a comment', 'Add comment', { detail: '', fields: [mainText()] }) },
   ];
   const source = await start([group('review', [row(1, { actions }), row(2, { actions, history: { ticketId: 2, key: 'gh 2' } })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   const choose = async (id: number, control: string): Promise<void> => {
     await key(el(`.row[data-row="item:${id}"]`), 'ContextMenu');
     el(control === 'history' ? '.row-menu [data-action="row-history"]' : `.row-menu [data-id="${control}"]`).click();
@@ -171,7 +171,7 @@ it('keeps the drawer open and shows a row-menu refusal in the toast', async () =
   history.replaceState(null, '', '#w=1');
   const action = { id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null };
   const source = await start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action] }), row(3, { actions: [action] })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   await rendered();
   await flush();
@@ -371,7 +371,7 @@ it.each(['Escape', 'reconnect'])('cancels a deferred control on %s before a matc
   await rendered();
   if (cancel === 'Escape') await key(root, 'Escape');
   else { source.emit('hello', { key: 'new-page-key', scope: null, sessions: [], items: [] }); await rendered(); }
-  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItemId: 1, workItem: null, cwd: 'D:/scratch', sessionId: null } });
+  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItemId: 1, workItem: null, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null } });
   await rendered();
   await flush();
   expect(posts.filter((post) => post.url.endsWith('/row-action'))).toEqual([]);
@@ -597,7 +597,7 @@ it('restores focus when keyed rows reorder inside the same group and closes the 
 
 it('falls back to the opened row after a refused select or a local selection whose key vanished', async () => {
   const source = await start([group('review', [row(1), row(2)]), group('done', [])]);
-  const scope = { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/scratch', sessionId: null };
+  const scope = { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null };
   source.emit('scope', { scope });
   await rendered();
   refused = true;
@@ -620,7 +620,7 @@ it('falls back to the opened row after a refused select or a local selection who
 
 it('keeps the selection on the open work item while the focus, a hover or a row menu moves, and moves it only when a row opens', async () => {
   const source = await start([group('review', [row(1), row(2, { url: 'https://example.test/2' }), row(3, { url: 'https://example.test/3' })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   await rendered();
   const marked = (): Array<[string | undefined, string | null]> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => [one.dataset['row'], one.getAttribute('aria-current')]);
@@ -670,7 +670,7 @@ it('keeps a phone list\'s selection on the open work item when Back returns to t
   el('.row[data-row="item:1"]').click();
   await rendered();
   await flush();
-  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/scratch', sessionId: null } });
+  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null } });
   await rendered();
   expect(root.classList.contains('listing')).toBe(false);
   el('[data-action="back"]').click();
@@ -685,7 +685,7 @@ it('keeps a phone list\'s selection on the open work item when Back returns to t
 
 it('selects a work item before its scope comes, and shows a refusal under the requested work item', async () => {
   const source = await start([group('review', [row(1), row(2)])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: { workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: { workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   await rendered();
   const marked = (): Array<string | undefined> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row']);
@@ -710,7 +710,7 @@ it('selects a work item before its scope comes, and shows a refusal under the re
 
 it('selects the work item the server shows by itself, as New session opens one, over the one the page last asked for', async () => {
   const source = await start([group('review', [row(1), row(2), row(3)])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   el('.row[data-row="item:2"]').click();
   await rendered();
   await flush();
@@ -724,7 +724,7 @@ it('selects the work item the server shows by itself, as New session opens one, 
 
 it('keeps the latest work item choice selected while a late scope of an earlier choice comes', async () => {
   const source = await start([group('review', [row(1), row(2), row(3)])]);
-  const scope = (id: number, gen = id) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: gen, workItem: { workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number, gen = id) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: gen, workItem: { workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   const marked = (): Array<string | undefined> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row']);
   source.emit('scope', { scope: scope(1) });
   await rendered();
@@ -857,7 +857,7 @@ it('opens and closes the search on two presses of Search before the header draws
   expect(toggle.getAttribute('aria-pressed')).toBe('false');
 });
 
-const scopeOf = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+const scopeOf = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
 const markDone = { id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null };
 
 it('cancels a control waiting for its work item on Escape from the row menu opened again meanwhile, so the matching scope runs nothing', async () => {

@@ -5,7 +5,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Settings } from '@volant/domain/settings/settings';
 import { DEFAULT_EXPLORER_FOLDERS, explorerFolders, hiddenPath, insideFolders, learnExplorerFolder, shownIgnored } from '../explorer.js';
 import type { ExplorerDeps } from '../explorer.js';
-import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
 
 beforeAll(() => isolateGit());
@@ -39,7 +38,8 @@ function deps(source = 'github', folders: string[] = []): ExplorerDeps & { learn
   };
 }
 
-const scopeOf = (cwd: string | null, workItemId: number | null = 7): PageScope => ({ kind: 'page', key: 'p', folder: cwd ?? '', title: '', scopeGen: 1, workItemId, cwd, sessionId: null });
+/** A read of the worktree at `folder`, in work item 7 by default; null for the browser's. */
+const scopeOf = (folder: string, workItemId: number | null = 7) => ({ folder, workItemId });
 
 describe('explorer folder rules', () => {
   it('hides .git and node_modules at any depth, in any case', () => {
@@ -66,11 +66,11 @@ describe('explorerFolders', gitTimeout, () => {
     expect(await explorerFolders(explorer, scopeOf(made.root))).toEqual([...DEFAULT_EXPLORER_FOLDERS, '.wip/artifacts/w7', 'out/reports', 'tmp/learned']);
   });
 
-  it("takes no other source's folders, and only the defaults with no folder", async () => {
+  it("takes no other source's folders, and no work item's folders in the browser", async () => {
     const made = makeRepo({ 'a.md': 'a\n' });
 
     expect(await explorerFolders(deps('zoho', ['out/reports']), scopeOf(made.root))).toEqual(['.wip', '.wip/artifacts/w7']);
-    expect(await explorerFolders(deps(), scopeOf(null))).toEqual(['.wip']);
+    expect(await explorerFolders(deps('github', ['out/reports']), scopeOf(made.root, null))).toEqual(['.wip']);
   });
 });
 

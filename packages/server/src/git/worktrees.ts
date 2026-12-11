@@ -10,11 +10,18 @@ export interface GitWorktree {
   path: string;
   /** Null for a detached HEAD. */
   branch: string | null;
+  /** HEAD's commit; null for a bare repository's entry or an empty one. */
+  head: string | null;
+  /** `git worktree lock` keeps it from being pruned. */
+  locked: boolean;
 }
 
 const WORKTREES_TIMEOUT_MS = 15_000;
 
-/** Parses `git worktree list --porcelain`. Paths use forward slashes, as git prints them. An entry git marks `prunable`, such as a deleted directory, is left out. */
+/**
+ * Parses `git worktree list --porcelain`, the main worktree first as git lists it. Paths use forward slashes, as git prints them. An entry git
+ * marks `prunable`, such as a deleted directory, is left out.
+ */
 export function parseWorktrees(text: string): GitWorktree[] {
   const worktrees: GitWorktree[] = [];
 
@@ -22,7 +29,7 @@ export function parseWorktrees(text: string): GitWorktree[] {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
 
     if (path !== undefined && !/^prunable\b/m.test(block)) {
-      worktrees.push({ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null });
+      worktrees.push({ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null, head: /^HEAD ([0-9a-f]+)$/m.exec(block)?.[1] ?? null, locked: /^locked\b/m.test(block) });
     }
   }
 

@@ -154,9 +154,13 @@ export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'no
 /** settings.json changed on disk. */
 export const SETTINGS_RELOADED: StreamEvent<'settings-reloaded', Record<string, never>> = { name: 'settings-reloaded', payload: objectOf({}) };
 
-/** Another device ticked a changed file viewed at its content hash, or cleared its tick, in a Changes range (`''` for uncommitted). */
+/**
+ * Another device ticked a changed file viewed at its content hash, or cleared its tick, in one of the work item's worktrees (its path, `''` for
+ * the session's folder) and a Changes range (`''` for uncommitted).
+ */
 export interface Viewed {
   workItemId: number;
+  worktree: string;
   path: string;
   hash: string;
   viewed: boolean;
@@ -165,7 +169,21 @@ export interface Viewed {
 
 export const VIEWED: StreamEvent<'viewed', Viewed> = {
   name: 'viewed',
-  payload: objectOf<Viewed>({ workItemId: numberSchema, path: stringSchema, hash: stringSchema, viewed: booleanSchema, range: absentOr(stringSchema) }),
+  payload: objectOf<Viewed>({ workItemId: numberSchema, worktree: stringSchema, path: stringSchema, hash: stringSchema, viewed: booleanSchema, range: absentOr(stringSchema) }),
+};
+
+/** Another page picked one of a work item's worktrees, or cleared its pick (null), or showed one, which clears its new-changes dot. */
+export interface WorktreeChosen {
+  workItemId: number;
+  /** The pick now; left out when only what was seen changed. */
+  pick?: string | null;
+  /** The worktree whose dot cleared, with the stamp now seen. */
+  seen?: { path: string; stamp: string };
+}
+
+export const WORKTREE_PICK: StreamEvent<'worktree-pick', WorktreeChosen> = {
+  name: 'worktree-pick',
+  payload: objectOf<WorktreeChosen>({ workItemId: numberSchema, pick: absentOr(nullOr(stringSchema)), seen: absentOr(objectOf<{ path: string; stamp: string }>({ path: stringSchema, stamp: stringSchema })) }),
 };
 
 /** A work item's tabs changed; `opId` goes to the page whose request changed them. */
@@ -175,7 +193,7 @@ export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opI
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, VIEWED, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`; `installed=1` for a page

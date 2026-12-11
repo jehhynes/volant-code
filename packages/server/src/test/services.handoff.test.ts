@@ -69,7 +69,7 @@ async function handoffWorld() {
     workItemChanged: () => {},
     now: () => T0,
   });
-  const scopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId) }, newKey: () => 'pk' });
+  const scopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => h.store.work.worktreesFor(ticketId), worktreePick: (workItemId) => h.store.pageState.worktreeView(workItemId).pick }, newKey: () => 'pk' });
 
   scopes.update(h.services.snapshot());
 

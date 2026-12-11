@@ -5,7 +5,7 @@ import { COMMIT_GONE, MAX_COMMITS, parseRange, readChanges, readDiff, readFileVi
 import { keyedChanges } from './keyed.js';
 import { nodeGit } from '../../git/command.js';
 import type { ChangesView, WorktreeChanges } from '../changes.js';
-import type { PageScope } from '../../access/pageScopes.js';
+import type { TestScope } from './keyed.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos, twoCommits } from './gitFixture.js';
 
 beforeAll(() => isolateGit());
@@ -154,7 +154,7 @@ describe('readChanges with a range', gitTimeout, () => {
 });
 
 describe('PageChanges with a range', gitTimeout, () => {
-  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string): TestScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, workItemId: 7, cwd, sessionId: 's1' });
 
   it('answers the uncommitted list, diffs and files against HEAD', { timeout: 30_000 }, async () => {
     const repo = busyRepo();
@@ -218,7 +218,7 @@ describe('PageChanges with a range', gitTimeout, () => {
 
     expect((await tick('a', { from: 'main' })).status).toBe(400);
     expect(await tick('b', { from: first, to: second })).toEqual({ status: 200, body: { path: 'committed.ts', hash: inCommit.hash, viewed: true } });
-    expect(told).toEqual([{ path: 'committed.ts', hash: inCommit.hash, viewed: true, range: `${first}..${second}` }]);
+    expect(told).toEqual([{ worktree: '', path: 'committed.ts', hash: inCommit.hash, viewed: true, range: `${first}..${second}` }]);
     expect((await row(first, second)).viewed).toBe(true);
     // The same file's tick in the commit is not one in the changes to disk, nor in another range to a commit.
     expect((await row()).viewed).toBe(false);

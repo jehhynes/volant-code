@@ -178,7 +178,7 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   let keys = 0;
   // Whether an earlier session takes a reply, as the service says once made.
   let replies: ((sessionId: string) => boolean) | null = null;
-  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}`, repliable: (id) => replies?.(id) === true });
+  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => `k${++keys}`, repliable: (id) => replies?.(id) === true });
   const projects = join(dir, 'projects');
   const logs: string[] = [];
   let id = 0;

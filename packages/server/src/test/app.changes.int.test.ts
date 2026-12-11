@@ -1,6 +1,9 @@
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BROWSE_CHANGES, BROWSE_DIFF, BROWSE_FILE, BROWSE_STACK, BROWSE_TREE, CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
+import { BROWSE_REPOSITORIES } from '@volant/shared/routes/worktreeRoutes';
 import type { ChangesList } from '@volant/shared/routes/changeRoutes';
 import type { CodeHost, StackPull } from '@volant/domain/contract/codeHost';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
@@ -30,7 +33,8 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
     const page = app.page!.opened();
     const other = app.page!.opened();
-    const read = (path: string, query: Record<string, string> = {}, key = page) => routeOf(app, path)(query, { key, remote: false });
+    // Each read names the work item's worktree, its folder.
+    const read = (path: string, query: Record<string, string> = {}, key = page) => routeOf(app, path)({ wt: repo.root, ...query }, { key, remote: false });
     const notShown = { status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } };
 
     // Before a work item is open, every read and a tick are refused as out of scope.
@@ -67,14 +71,17 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     const hash = (changes.body as ChangesList).rows[0]!.hash;
     const tick = routeOf(app, MARK_VIEWED.path);
 
-    expect(await tick({ pageKey: page, scopeGen, opId: 't1', path: 'src/a.ts', hash, viewed: true })).toEqual({ status: 200, body: { path: 'src/a.ts', hash, viewed: true } });
+    expect(await tick({ pageKey: page, scopeGen, opId: 't1', wt: repo.root, path: 'src/a.ts', hash, viewed: true })).toEqual({ status: 200, body: { path: 'src/a.ts', hash, viewed: true } });
     expect(await read(CHANGES.path)).toMatchObject({ body: { rows: [{ path: 'src/a.ts', viewed: true }] } });
-    expect(await tick({ pageKey: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-    expect(await tick({ pageKey: page, scopeGen, opId: 't3', path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
+    expect(await tick({ pageKey: page, scopeGen: scopeGen - 1, opId: 't2', wt: repo.root, path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await tick({ pageKey: page, scopeGen, opId: 't3', wt: repo.root, path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
     for (const malformed of [{ opId: '' }, { opId: undefined }, { opId: 'o'.repeat(201) }, { viewed: 'yes' }]) {
-      expect(await tick({ pageKey: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });
+      expect(await tick({ pageKey: page, scopeGen, opId: 't5', wt: repo.root, path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, wt, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });
     }
-    expect(await tick({ pageKey: other, scopeGen: 0, opId: 't4', path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
+    expect(await tick({ pageKey: other, scopeGen: 0, opId: 't4', wt: repo.root, path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
+    // A read that names no worktree, or one that is not the work item's, is refused.
+    expect(await routeOf(app, CHANGES.path)({}, { key: page, remote: false })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    expect(await read(CHANGES.path, { wt: `${repo.root}-other` })).toMatchObject({ status: 409, body: { code: 'worktree-gone' } });
   });
 
   it("answers a new work item's changes read while its first session starts, as its first session changes nothing they show", async () => {
@@ -85,7 +92,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     await app.activity.settled();
 
     const page = app.page!.opened();
-    const read = (path: string) => routeOf(app, path)({}, { key: page, remote: false });
+    const read = (path: string) => routeOf(app, path)({ wt: repo.root }, { key: page, remote: false });
 
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200, body: { scopeGen: 1 } });
 
@@ -135,9 +142,50 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     const page = app.page!.opened();
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: item.id })).toMatchObject({ status: 200 });
 
-    expect(await routeOf(app, STACK.path)({}, { key: page, remote: false })).toMatchObject({
+    expect(await routeOf(app, STACK.path)({ wt: repo.root }, { key: page, remote: false })).toMatchObject({
       status: 200,
       body: { links: expect.arrayContaining([expect.objectContaining({ name: 'foundation', relation: 'below', pr: { number: 11, state: 'open', url: base.url } })]) },
+    });
+  });
+});
+
+describe("the server's worktree browser routes", { timeout: process.platform === 'win32' ? 60_000 : 20_000 }, () => {
+  it("read a worktree of a repository in Settings for any page, this computer's or a paired device's, and nothing outside them", async () => {
+    const repo = makeRepo({ 'a.txt': 'a\n' });
+    const other = makeRepo({ 'b.txt': 'b\n' });
+    const worktree = `${repo.root}-side`;
+
+    repo.git('worktree', 'add', '-q', '-b', 'side', worktree);
+    writeFileSync(join(worktree, 'a.txt'), 'side\n');
+    other.write('b.txt', 'changed\n');
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'acme/app', folder: repo.root }] });
+
+    const app = await start();
+    const page = app.page!.opened();
+    const read = (path: string, wt: string, remote = false, key = page) => routeOf(app, path)({ wt }, { key, remote });
+
+    // No work item is open: the browser needs none, and its rows carry no viewed ticks.
+    for (const remote of [false, true]) {
+      const changes = await read(BROWSE_CHANGES.path, worktree, remote);
+
+      expect(changes).toMatchObject({ status: 200, body: { rows: [{ path: 'a.txt', status: 'M' }] } });
+      expect((changes.body as ChangesList).rows[0]).not.toHaveProperty('viewed');
+    }
+
+    expect(await read(BROWSE_TREE.path, worktree)).toMatchObject({ status: 200, body: { paths: ['a.txt'] } });
+    expect(await read(BROWSE_STACK.path, worktree)).toMatchObject({ status: 200, body: { branch: 'side' } });
+    expect(await routeOf(app, BROWSE_FILE.path)({ wt: worktree, path: 'a.txt', side: 'base' }, { key: page, remote: true })).toMatchObject({ status: 200, body: { contents: 'a\n' } });
+
+    // A repository not in Settings, and a page that is closed, read nothing.
+    const outside = { status: 403, body: { error: 'That folder is not a worktree of a repository in Settings.', code: 'out-of-scope' } };
+
+    expect(await read(BROWSE_CHANGES.path, other.root)).toEqual(outside);
+    expect(await read(BROWSE_DIFF.path, other.root)).toMatchObject({ status: 400 });
+    expect(await routeOf(app, BROWSE_DIFF.path)({ wt: other.root, path: 'b.txt' }, { key: page, remote: false })).toEqual(outside);
+    expect(await read(BROWSE_CHANGES.path, worktree, false, 'forged')).toMatchObject({ status: 403, body: { code: 'page-closed' } });
+    expect(await routeOf(app, BROWSE_REPOSITORIES.path)({}, { key: page, remote: true })).toMatchObject({
+      status: 200,
+      body: { repos: [{ name: 'acme/app', worktrees: [expect.objectContaining({ main: true }), expect.objectContaining({ branch: 'side', main: false })] }] },
     });
   });
 });

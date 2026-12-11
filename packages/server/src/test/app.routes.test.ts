@@ -58,7 +58,7 @@ describe('createServerApp', () => {
 
   it('has every declared route declare its scope, a control or extension route none', async () => {
     const declared = [...(await declaredRoutes()).values()];
-    const undeclared = declared.filter((route) => !['none', 'page', 'work-item', 'session'].includes(route.access?.scope as string)).map((route) => route.path);
+    const undeclared = declared.filter((route) => !['none', 'page', 'work-item', 'session', 'browse'].includes(route.access?.scope as string)).map((route) => route.path);
     const outside = declared.filter((route) => (route.access?.control !== undefined || route.access?.extension !== undefined) && route.access.scope !== 'none').map((route) => route.path);
 
     expect(declared.length).toBeGreaterThan(50);

@@ -7,8 +7,7 @@ import type { Settings } from '@volant/domain/settings/settings';
 import { ignoredByGit } from './changes.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
-import { tabsFolder } from '../access/pageScopes.js';
-import type { PageScope } from '../access/pageScopes.js';
+import type { TabsTarget } from '../access/tabsTarget.js';
 
 /**
  * Which folders git ignores the Changes tree's Explore shows (operator decision 2026-11-27): `.wip`, which
@@ -60,14 +59,12 @@ export interface ExplorerDeps {
   now(): number;
 }
 
-/** The folders git ignores that Explore shows in the selected conversation's folder: the defaults, the work item's artifact folder, its source's and the learned ones. */
-export async function explorerFolders(deps: ExplorerDeps, scope: PageScope): Promise<string[]> {
-  const folder = tabsFolder(scope);
-
-  if (folder === null) {
-    return [...DEFAULT_EXPLORER_FOLDERS];
-  }
-
+/**
+ * The folders git ignores that Explore shows in a worktree: the defaults, the work item's artifact folder and its source's, in a work item's
+ * worktree, and the learned ones.
+ */
+export async function explorerFolders(deps: ExplorerDeps, scope: Pick<TabsTarget, 'folder' | 'workItemId'>): Promise<string[]> {
+  const folder = scope.folder;
   const top = await realpath(folder).catch(() => null);
   const item = scope.workItemId == null ? null : deps.store.workItem(scope.workItemId);
   const source = item == null ? null : (deps.store.ticket(item.ticketId)?.source ?? null);

@@ -16,6 +16,8 @@ export interface ViewedTicksDeps {
   changes: Pick<ChangesSlice, 'get' | 'tickCollapse' | 'setCollapsed' | 'remoteTick' | 'refresh'>;
   /** The work item the page shows, which a `viewed` event must name. */
   workItemId(): number | null;
+  /** The key the server keeps the shown worktree's ticks under, which a `viewed` event must name: '' for the session's folder, else its path. */
+  tickKey(): string | null;
   /** The page key and scope generation the page shows, which a tick is posted with. */
   scope(): TickScope;
   /** Ticks a file viewed, or clears its tick, for the conversation the page key showed at `scopeGen`. */
@@ -46,6 +48,12 @@ export function viewedTicks(deps: ViewedTicksDeps) {
    */
   const post = async (path: string, hash: string, range: ChangeRange, want: boolean, refused: (sent: boolean, error: string) => void): Promise<void> => {
     const { pageKey, scopeGen } = deps.scope();
+    const wt = repository.get().wt;
+
+    if (wt === null) {
+      return;
+    }
+
     const id = `${repository.get().for ?? ''} ${range.to === 'worktree' ? 'worktree' : `${range.from}..${range.to}`} ${hash} ${path}`;
     const running = ticking.get(id);
 
@@ -63,7 +71,7 @@ export function viewedTicks(deps: ViewedTicksDeps) {
       for (let sent: typeof tick | null = null; sent === null || tick.viewed !== sent.viewed || !sameScope(sent); ) {
         sent = { ...tick };
 
-        const answer = await deps.markViewed({ pageKey: sent.pageKey, scopeGen: sent.scopeGen, path, hash, viewed: sent.viewed, from: range.from, to: range.to });
+        const answer = await deps.markViewed({ pageKey: sent.pageKey, scopeGen: sent.scopeGen, wt, path, hash, viewed: sent.viewed, from: range.from, to: range.to });
 
         if ('failed' in answer && sameScope(sent)) {
           refused(sent.viewed, String(answer.failed.body['error'] ?? `Volant Code could not load this (status ${answer.failed.status}). Try again.`));
@@ -83,7 +91,8 @@ export function viewedTicks(deps: ViewedTicksDeps) {
     const list = repository.get().list;
     const row = list?.rows.find((one) => one.path === path);
 
-    if (list === null || row === undefined) {
+    // The browser's rows carry no tick to toggle.
+    if (list === null || row === undefined || row.viewed === undefined) {
       return;
     }
 
@@ -161,7 +170,7 @@ export function viewedTicks(deps: ViewedTicksDeps) {
 
     /** Another device ticked a file or cleared its tick: the list follows it while the file's content is the one ticked. */
     viewedEvent(data: Viewed): void {
-      const ours = data['workItemId'] === deps.workItemId() && typeof data['viewed'] === 'boolean';
+      const ours = data['workItemId'] === deps.workItemId() && (data['worktree'] ?? '') === deps.tickKey() && typeof data['viewed'] === 'boolean';
       const uncommitted = repository.get().reads.uncommitted;
 
       if (ours && (data['range'] ?? '') === '' && uncommitted?.rows.some((one) => one.path === data['path'] && one.hash === data['hash'])) {

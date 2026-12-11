@@ -6,7 +6,7 @@ import type { ChangesList } from '@volant/shared/routes/changeRoutes';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer, withoutWt, noteScope } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -22,6 +22,8 @@ class FakeSource {
   }
 
   emit(type: string, data: unknown): void {
+    noteScope(data);
+
     for (const listener of this.listeners.get(type) ?? []) {
       listener({ data: JSON.stringify({ type, ...(data as object) }) });
     }
@@ -49,7 +51,7 @@ const LIST: ChangesList = {
   total: 2,
 };
 const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
-const scope = (scopeGen = 3) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' });
+const scope = (scopeGen = 3) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' });
 
 describe('worktreeTarget and fileKind', () => {
   it("resolves a link against the file's folder, and refuses one outside the worktree, an absolute path and a file: URI", () => {
@@ -143,7 +145,8 @@ describe('the Changes file view', () => {
   });
 
   const start = async (filePollMs = 1_000_000, list: ChangesList = LIST) => {
-    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const fetch = vi.fn(async (address: string, init?: RequestInit) => {
+      const url = withoutWt(address);
       gets.push(url);
 
       if (url.startsWith('/v1/conversation/changes')) {
@@ -239,7 +242,7 @@ describe('the Changes file view', () => {
       ['uri', null, true],
     ]);
     // A picture is read at the file's revision through the Changes routes, never a local file route.
-    expect(overlay()!.querySelector('.picture img, img')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&path=docs%2Fshot.png&side=disk&from=HEAD&to=worktree');
+    expect(overlay()!.querySelector('.picture img, img')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&wt=D%3A%2Fw&path=docs%2Fshot.png&side=disk&from=HEAD&to=worktree');
 
     // A refused link opens nothing, and no local file route is ever asked.
     links[1]!.click();
@@ -283,7 +286,7 @@ describe('the Changes file view', () => {
     await openTab();
     await openLine('logo.png', 'new', 1);
 
-    expect(overlay()!.querySelector('img.media')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1');
+    expect(overlay()!.querySelector('img.media')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&wt=D%3A%2Fw&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1');
   });
 
   it("offers Diff for a file that is a side of a shown row, and names a renamed file's old side by its old path", async () => {
@@ -352,7 +355,7 @@ describe('the Changes file view', () => {
 
     // Move the same work item to a new checkout while holding the stack refresh, so reads.stack.root is still the old checkout.
     heldStack = { release: () => {} };
-    source.emit('scope', { scope: { ...scope(4), cwd: 'D:/wt-2', folder: 'D:/wt-2', sessionId: 's2', workItem: { ...scope().workItem!, sessionId: 's2' } } });
+    source.emit('scope', { scope: { ...scope(4), cwd: 'D:/wt-2', worktrees: ['D:/wt-2'], sessionFolder: 'D:/wt-2', folder: 'D:/wt-2', sessionId: 's2', workItem: { ...scope().workItem!, sessionId: 's2' } } });
     await rendered();
     await flush();
     await flush();

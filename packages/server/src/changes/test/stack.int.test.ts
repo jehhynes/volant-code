@@ -12,7 +12,7 @@ import type { Git } from '../../git/command.js';
 import { MAX_LINKS } from '../stack.js';
 import { keyedStack } from './keyed.js';
 import type { PageStackDeps, StackView } from '../stack.js';
-import type { PageScope } from '../../access/pageScopes.js';
+import type { TestScope } from './keyed.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
 import { STACK } from '@volant/shared/routes/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
@@ -53,7 +53,7 @@ function stackRepo() {
   return { root: repo.root, git, at, commit, sha, together };
 }
 
-const scope = (cwd: string, patch: Partial<PageScope> = {}): PageScope => ({ kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, workItemId: 7, cwd, sessionId: null, ...patch });
+const scope = (cwd: string, patch: Partial<TestScope> = {}): TestScope => ({ kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, workItemId: 7, cwd, sessionId: null, ...patch });
 
 /** A page's stack reads; `gh` registers the GitHub code host reading through it. */
 function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (repo: string) => Gh } = {}) {
@@ -62,7 +62,7 @@ function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (re
 
   return {
     stack: keyedStack({ isPage: (key) => key === 'p', scope: () => current, codeHosts, ...patch }),
-    move: (next: Partial<PageScope>) => (current = { ...current, ...next }),
+    move: (next: Partial<TestScope>) => (current = { ...current, ...next }),
   };
 }
 
@@ -692,7 +692,7 @@ describe('PageStack caching and refusals', gitTimeout, () => {
 
     expect((await stack.stack('other')).status).toBe(403);
     move({ cwd: null });
-    expect(await stack.stack('p')).toMatchObject({ status: 409, body: { error: 'This conversation has no folder yet.' } });
+    expect(await stack.stack('p', null, repo.root)).toMatchObject({ status: 409, body: { error: 'This conversation has no folder yet.' } });
     move({ cwd: repo.root });
 
     const reading = stack.stack('p');
@@ -701,7 +701,7 @@ describe('PageStack caching and refusals', gitTimeout, () => {
     expect(await reading).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
 
-  it("reads the first session's folder when the work item's first session started in another folder during the read", async () => {
+  it("refuses the session's folder as gone when the work item's first session started in another folder during the read, reading no other", async () => {
     const checkout = stackRepo();
     const worktree = stackRepo();
     /** The folders git ran in, in order. */
@@ -720,7 +720,9 @@ describe('PageStack caching and refusals', gitTimeout, () => {
       },
     });
 
-    expect(declared(STACK, await stack.stack('p'))).toMatchObject({ status: 200, body: { scopeGen: 2, branch: 'moved-here' } });
-    expect([...folders]).toEqual([resolve(checkout.root), resolve(worktree.root)]);
+    expect(await stack.stack('p', null, checkout.root)).toEqual({ status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } });
+    expect([...folders]).toEqual([resolve(checkout.root)]);
+    // The page reads the list again and names the new folder.
+    expect(declared(STACK, await stack.stack('p', null, worktree.root))).toMatchObject({ status: 200, body: { scopeGen: 2, branch: 'moved-here' } });
   });
 });

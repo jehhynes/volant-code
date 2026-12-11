@@ -23,7 +23,7 @@ describe("the web page's row commands in the window scope rule", () => {
     const store = migrated.open();
     const view = world();
     let keys = 0;
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => `k${++keys}` });
     const routes = workItemActionRoutes(new RowCommands({
       rowAction: (workItemId, name, snooze) => {
         actions.push([workItemId, name, snooze]);

@@ -5,9 +5,10 @@ import { declared } from '../../routes/test/declared.js';
 import { checkScope, PageScopes } from '../pageScopes.js';
 import type { PageScope, ScopeSource } from '../pageScopes.js';
 import { selectRoute } from '../select.js';
+import { itemTarget } from '../tabsTarget.js';
 
 describe('checkScope', () => {
-  const shown: PageScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, workItemId: 1, cwd: 'D:/w1', sessionId: 's1' };
+  const shown: PageScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, workItemId: 1, cwd: 'D:/w1', worktrees: ['D:/w1'], sessionFolder: 'D:/w1', sessionId: 's1' };
 
   function source(scope: PageScope | null, known = true, sessions = ['s1']) {
     const now = { scope, known, sessions };
@@ -72,10 +73,9 @@ describe('checkScope', () => {
 
     expect(bySession.recheck()).toBeNull();
     expect(byItem.recheck()).toBeNull();
-    // A worktree linked while git read moves what the tabs read, so the read is followed.
-    unnamed.now.scope = { ...shown, worktree: 'D:/wt' };
-    expect(byItem.recheck()).toMatchObject({ status: 409, body: { code: 'scope-changed' } });
-    expect(byItem.follow()).toMatchObject({ workItemId: 1, worktree: 'D:/wt' });
+    // A worktree linked while git read changes only which worktrees a read may name, which each read names itself.
+    unnamed.now.scope = { ...shown, worktrees: ['D:/wt', 'D:/w1'] };
+    expect(byItem.recheck()).toBeNull();
     named.now.scope = { ...shown, sessionId: 's2', scopeGen: 3 };
     unnamed.now.scope = { ...shown, cwd: 'D:/w2' };
     expect(bySession.recheck()).toMatchObject({ status: 403, body: { code: 'out-of-scope' } });
@@ -110,14 +110,15 @@ describe('checkScope', () => {
 describe('a page that selects a work item with no folder', () => {
   it('has no folder before a session or worktree when its ticket has no repository root, so Changes reads no folder', async () => {
     const scopes = new PageScopes({
-      store: { workItem: (id) => (id === 1 ? { id, ticketId: 5, status: 'unstarted' } : null), ticket: () => ({ title: 'Issue', repoRoot: '' }), sessionsFor: () => [] },
+      store: { workItem: (id) => (id === 1 ? { id, ticketId: 5, status: 'unstarted' } : null), ticket: () => ({ title: 'Issue', repoRoot: '' }), sessionsFor: () => [], worktreesFor: () => [], worktreePick: () => null },
       newKey: () => 'p1',
     });
     const key = scopes.openPage();
 
     expect(scopes.select(key, 1)).toBe(true);
     expect(scopes.scope(key)).toMatchObject({ folder: null, cwd: null });
-    expect(await keyedChanges({ isPage: (one) => scopes.isPage(one), scope: (one) => scopes.scope(one) }).changes(key)).toEqual({ status: 409, body: { error: 'This conversation has no folder yet.' } });
+    expect(scopes.scope(key)).toMatchObject({ worktrees: [] });
+    expect(await keyedChanges({ isPage: (one) => scopes.isPage(one), scope: (one) => scopes.scope(one) }).changes(key, null, null, 'D:/any')).toEqual({ status: 409, body: { error: 'This conversation has no folder yet.' } });
   });
 });
 
@@ -125,7 +126,7 @@ describe('the select route', () => {
   function setup() {
     let keys = 0;
     const scopes = new PageScopes({
-      store: { workItem: (id) => (id === 1 || id === 2 ? { id, ticketId: id, status: 'unstarted' } : null), ticket: (id) => ({ title: `Issue ${id}`, repoRoot: '' }), sessionsFor: (id) => (id === 2 ? [{ id: 's2', cwd: 'D:/w2' }, { id: 's3', cwd: 'D:/w2' }] as never : []) },
+      store: { workItem: (id) => (id === 1 || id === 2 ? { id, ticketId: id, status: 'unstarted' } : null), ticket: (id) => ({ title: `Issue ${id}`, repoRoot: '' }), sessionsFor: (id) => (id === 2 ? [{ id: 's2', cwd: 'D:/w2' }, { id: 's3', cwd: 'D:/w2' }] as never : []), worktreesFor: () => [], worktreePick: () => null },
       newKey: () => `p${++keys}`,
     });
     const changed: string[][] = [];
@@ -163,7 +164,7 @@ describe('the select route', () => {
 
   it('follows an earlier session the page shows that a reply made current: the pin clears and the page is told, under a new generation', async () => {
     let order = ['s2', 's3'];
-    const scopes = new PageScopes({ store: { workItem: (id) => ({ id, ticketId: id, status: 'running' }), ticket: (id) => ({ title: `Issue ${id}`, repoRoot: '' }), sessionsFor: () => order.map((id) => ({ id, cwd: 'D:/w2' })) as never } });
+    const scopes = new PageScopes({ store: { workItem: (id) => ({ id, ticketId: id, status: 'running' }), ticket: (id) => ({ title: `Issue ${id}`, repoRoot: '' }), sessionsFor: () => order.map((id) => ({ id, cwd: 'D:/w2' })) as never, worktreesFor: () => [], worktreePick: () => null } });
     const key = scopes.openPage();
 
     scopes.select(key, 2, 's2');
@@ -175,5 +176,111 @@ describe('the select route', () => {
     expect(scopes.update({ workItems: [] } as never)).toEqual([key]);
     expect(scopes.scope(key)).toMatchObject({ sessionId: 's2', scopeGen: before.scopeGen + 1 });
     expect(scopes.scope(key)!.earlier).toBeUndefined();
+  });
+});
+
+describe("a page's worktrees", () => {
+  /** A page on work item 1 of ticket 5 whose stored worktrees, pick, current session's folder and existing folders the test sets. */
+  function page() {
+    const now = { stored: [] as string[], pick: null as string | null, cwd: 'D:/main', folders: new Set<string>() };
+    const scopes = new PageScopes({
+      store: {
+        workItem: (id) => (id === 1 ? { id, ticketId: 5, status: 'running' } : null),
+        ticket: () => ({ title: 'Issue', repoRoot: '' }),
+        sessionsFor: () => [{ id: 's1', cwd: now.cwd }],
+        worktreesFor: (ticketId) => (ticketId === 5 ? now.stored.map((path) => ({ path })) : []),
+        worktreePick: () => now.pick,
+      },
+      isFolder: (path) => now.folders.has(path),
+      platform: 'win32',
+      newKey: () => 'p1',
+    });
+
+    scopes.openPage();
+    scopes.select('p1', 1);
+    return { now, scopes };
+  }
+
+  it("lists the ticket's worktrees whose folders exist, newest report first, then the session's folder once, without a new scope generation", () => {
+    const { now, scopes } = page();
+    const before = scopes.scope('p1')!;
+
+    expect(before).toMatchObject({ worktrees: ['D:/main'], sessionFolder: 'D:/main' });
+
+    now.stored = ['D:/wt/b', 'D:/wt/a', 'D:/wt/gone'];
+    now.folders = new Set(['D:/wt/a', 'D:/wt/b']);
+    expect(scopes.update({ workItems: [] } as never)).toEqual(['p1']);
+    expect(scopes.scope('p1')).toMatchObject({ worktrees: ['D:/wt/b', 'D:/wt/a', 'D:/main'], sessionFolder: 'D:/main', scopeGen: before.scopeGen });
+
+    // A session in one of the worktrees, spelt another way, is that row, not another.
+    now.cwd = 'd:\\WT\\a\\';
+    scopes.update({ workItems: [] } as never);
+    expect(scopes.scope('p1')!.worktrees).toEqual(['D:/wt/b', 'D:/wt/a']);
+    expect(scopes.scope('p1')!.sessionFolder).toBeUndefined();
+  });
+
+  it('carries the pick while it is listed, and picked() moves every page on the work item without a new scope generation', () => {
+    const { now, scopes } = page();
+
+    now.stored = ['D:/wt/b', 'D:/wt/a'];
+    now.folders = new Set(['D:/wt/a', 'D:/wt/b']);
+    now.pick = 'd:/WT/a';
+    scopes.update({ workItems: [] } as never);
+    expect(scopes.scope('p1')).toMatchObject({ pick: 'D:/wt/a' });
+
+    const gen = scopes.scope('p1')!.scopeGen;
+
+    expect(scopes.picked(1, 'D:/wt/b')).toEqual(['p1']);
+    expect(scopes.scope('p1')).toMatchObject({ pick: 'D:/wt/b', scopeGen: gen });
+    expect(scopes.picked(2, 'D:/x')).toEqual([]);
+
+    // A pick whose folder is gone is not carried, and comes back with its folder.
+    now.folders.delete('D:/wt/b');
+    expect(scopes.scope('p1')!.pick).toBeUndefined();
+    now.folders.add('D:/wt/b');
+    expect(scopes.scope('p1')!.pick).toBe('D:/wt/b');
+    scopes.picked(1, null);
+    expect(scopes.scope('p1')!.pick).toBeUndefined();
+  });
+});
+
+describe('the target of a tabs read', () => {
+  const scopeOf = (worktrees: string[], sessionFolder: string | undefined, listing = { worktrees }) => {
+    const shown: PageScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, workItemId: 1, cwd: sessionFolder ?? null, worktrees, ...(sessionFolder === undefined ? {} : { sessionFolder }), sessionId: 's1' };
+    const read: ScopeSource = { isPage: () => true, scope: () => ({ ...shown, ...listing }), storedSession: () => 'current' };
+    const checked = checkScope(read, 'p', 'work-item', {});
+
+    if (!('recheck' in checked)) {
+      throw new Error('Expected the scope to hold.');
+    }
+
+    return checked;
+  };
+
+  it('names one of the listed worktrees in any spelling git or Windows gives it, refusing any other as gone', () => {
+    const scope = scopeOf(['D:/wt/b', 'D:/main'], 'D:/main');
+
+    expect(itemTarget(scope, 'd:\\WT\\B\\', 'win32')).toMatchObject({ kind: 'item', folder: 'D:/wt/b', workItemId: 1, scopeGen: 2, tickKey: 'D:/wt/b', pullFor: null });
+    // The session's own folder keeps its ticks under ''.
+    expect(itemTarget(scope, 'D:/main', 'win32')).toMatchObject({ folder: 'D:/main', tickKey: '' });
+    expect(itemTarget(scope, 'D:/wt/c', 'win32')).toEqual({ status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } });
+    // Elsewhere case counts.
+    expect(itemTarget(scope, 'd:/wt/b', 'linux')).toMatchObject({ status: 409, body: { code: 'worktree-gone' } });
+    // Only a work item with one worktree uses its linked pull request for the stack.
+    expect(itemTarget(scopeOf(['D:/wt/b'], undefined), 'D:/wt/b', 'win32')).toMatchObject({ pullFor: 1 });
+  });
+
+  it('no longer holds once its worktree leaves the list while it reads', () => {
+    const listing = { worktrees: ['D:/wt/b', 'D:/main'] };
+    const target = itemTarget(scopeOf(listing.worktrees, 'D:/main', listing), 'D:/wt/b', 'win32');
+
+    if (!('recheck' in target)) {
+      throw new Error('Expected a target.');
+    }
+
+    expect(target.recheck()).toBeNull();
+    listing.worktrees = ['D:/main'];
+    expect(target.recheck()).toMatchObject({ status: 409, body: { code: 'worktree-gone' } });
+    expect(target.follow()).toMatchObject({ status: 409, body: { code: 'worktree-gone' } });
   });
 });

@@ -19,10 +19,10 @@ const PRUNABLE = [
 ].join('\r\n');
 
 describe('parseWorktrees', () => {
-  it('lists each worktree with its branch and leaves out a prunable one', () => {
+  it('lists each worktree with its branch and HEAD and leaves out a prunable one', () => {
     expect(parseWorktrees(PRUNABLE)).toEqual([
-      { path: 'D:/git/widgets', branch: 'master' },
-      { path: 'D:/git/widgets-wt/8-live', branch: null },
+      { path: 'D:/git/widgets', branch: 'master', head: 'fb3c7c7dc4011bf53298c3b3e2b52b9737479e55', locked: false },
+      { path: 'D:/git/widgets-wt/8-live', branch: null, head: 'def', locked: false },
     ]);
   });
 });
@@ -32,6 +32,6 @@ describe('reportedWorktree', () => {
 
   it('refuses a reported path whose registration is prunable', async () => {
     expect(await reportedWorktree('D:\\git\\widgets-wt\\7-gone', git)).toBeNull();
-    expect(await reportedWorktree('D:\\git\\widgets-wt\\8-live\\', git)).toEqual({ path: 'D:/git/widgets-wt/8-live', branch: null });
+    expect(await reportedWorktree('D:\\git\\widgets-wt\\8-live\\', git)).toMatchObject({ path: 'D:/git/widgets-wt/8-live', branch: null });
   });
 });
