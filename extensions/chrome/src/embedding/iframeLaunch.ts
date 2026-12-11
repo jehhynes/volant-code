@@ -14,18 +14,24 @@ export interface IframeLaunchDeps {
 export class IframeLauncher {
   #queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly deps: IframeLaunchDeps) {}
-  /** Opens or reuses the host for `origin`'s page on work item `item` (null for none) with `link` selected. */
+  /**
+   * Opens or reuses the host for `origin`'s page on work item `item` (null for none) with `link` selected; with `link` null, as from the page's
+   * More menu, it opens the host with no selection, or brings the open one to the front as it is.
+   */
   open(origin: string, item: unknown, link: unknown): Promise<void> {
     const next = this.#queue.then(async () => {
       if (item !== null && !(Number.isSafeInteger(item) && (item as number) > 0)) throw new Error('Invalid work item.');
-      if (!frameUrl(link, origin)) throw new Error('Invalid web link.');
+      const url = link === null ? null : frameUrl(link, origin) ? link : undefined;
+      if (url === undefined) throw new Error('Invalid web link.');
       const target = new URL(this.deps.host);
       target.searchParams.set('origin', origin);
-      const selection = new URLSearchParams();
-      if (typeof item === 'number') selection.set('workItemId', String(item));
-      selection.set('url', link);
-      selection.set('request', crypto.randomUUID());
-      target.hash = selection.toString();
+      if (url !== null) {
+        const selection = new URLSearchParams();
+        if (typeof item === 'number') selection.set('workItemId', String(item));
+        selection.set('url', url);
+        selection.set('request', crypto.randomUUID());
+        target.hash = selection.toString();
+      }
       if (iframeTab(target.href, this.deps.remote)?.origin !== origin) throw new Error('Invalid Volant Code origin.');
       const tab = (await this.deps.tabs()).find((one) => {
         const page = iframeTab(one.pendingUrl ?? one.url, this.deps.remote);
@@ -33,7 +39,7 @@ export class IframeLauncher {
       });
       if (tab?.id === undefined) await this.deps.create(target.href);
       else {
-        await this.deps.update(tab.id, target.href);
+        await this.deps.update(tab.id, url === null ? undefined : target.href);
         if (tab.windowId !== undefined) await this.deps.focus(tab.windowId);
       }
     });

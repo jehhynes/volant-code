@@ -91,7 +91,7 @@ export interface PageTreeOwners {
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly history: Pick<HistoryFeature, 'open'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
-  readonly links: Pick<Links, 'Place'>;
+  readonly links: Pick<Links, 'Place' | 'hostLaunch'>;
   readonly layers: Pick<PageLayers, 'Sync'>;
   readonly consoles: Pick<ConsoleFeature, 'Covered'>;
   readonly seen: Pick<SeenMarks, 'Check'>;
@@ -164,6 +164,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         post: header.post,
         toast: header.toast,
         settings: header.settings,
+        openInExtension: owners.links.hostLaunch() ?? undefined,
       }),
       hosts.sideHead,
     ),

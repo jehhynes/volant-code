@@ -1246,6 +1246,81 @@ describe('the page in use', () => {
   });
 
 
+  it('offers Open in the extension in More actions on an ordinary page while embedded link tabs are on and the extension answers', async () => {
+    window.innerWidth = 1920;
+    const answer = (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch;
+    const sent: Record<string, unknown>[] = [];
+    let launched: unknown = { ok: true };
+    const extension = async (_id: string, message: Record<string, unknown>): Promise<unknown> => {
+      sent.push(message);
+      return message['type'] === 'links' ? { links: true, hostLaunch: true } : message['type'] === 'iframe-launch' ? launched : { ok: true };
+    };
+    const offered = async (): Promise<boolean> => {
+      await click('[data-action="list-more"]');
+      const shown = root.querySelector('.more-menu [data-action="list-open-in-extension"]') !== null;
+      await click('[data-action="list-more"]');
+      return shown;
+    };
+    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])];
+
+    // An ordinary page, with the setting on and the extension answering.
+    let page = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, extensionInstallable: () => true, toExtension: extension });
+    let source = FakeSource.last!;
+    await hello(source, { settings: { iframeBrowser: true }, groups }); await flush();
+    await click('[data-action="list-more"]');
+    expect(root.querySelector('.more-menu [data-action="list-open-in-extension"]')?.textContent).toBe('Open in the extension');
+    await click('.more-menu [data-action="list-open-in-extension"]'); await flush();
+    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([{ type: 'iframe-launch', workItemId: null, url: null }]);
+    expect(root.querySelector('.more-menu')).toBeNull();
+    // The extension's refusal shows in the toast.
+    launched = { error: 'Turn on Embedded browser tabs, then retry.' };
+    await click('[data-action="list-more"]');
+    await click('.more-menu [data-action="list-open-in-extension"]'); await flush();
+    expect(root.textContent).toContain('Turn on Embedded browser tabs, then retry.');
+    // The setting turned off hides it.
+    source.emit('settings', { settings: { iframeBrowser: false } }); await flush();
+    expect(await offered()).toBe(false);
+    page.close();
+
+    // The setting off from the start.
+    page = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, extensionInstallable: () => true, toExtension: extension });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: false }, groups }); await flush();
+    expect(await offered()).toBe(false);
+    page.close();
+
+    // No extension answers.
+    page = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, extensionInstallable: () => true, toExtension: async () => null });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups }); await flush();
+    expect(await offered()).toBe(false);
+    page.close();
+
+    // A phone, which cannot install the extension, whatever answers.
+    page = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, extensionInstallable: () => false, toExtension: extension });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups }); await flush();
+    expect(await offered()).toBe(false);
+    page.close();
+
+    // An older extension, which refuses a launch with no link, is not asked: the toast asks for an update.
+    sent.length = 0;
+    page = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, extensionInstallable: () => true, toExtension: async (_id, message) => { sent.push(message); return message['type'] === 'links' ? { links: true } : { ok: true }; } });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups }); await flush();
+    await click('[data-action="list-more"]');
+    await click('.more-menu [data-action="list-open-in-extension"]'); await flush();
+    expect(root.textContent).toContain('Update the Volant Code extension and reload it, then retry.');
+    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
+    page.close();
+
+    // Already in the extension's host.
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
+    sent.length = 0;
+    page = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, extensionInstallable: () => true, toExtension: extension });
+    source = FakeSource.last!;
+    await hello(source, { settings: { iframeBrowser: true }, groups }); await flush();
+    expect(await offered()).toBe(false);
+    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
+    page.close();
+  });
+
   it('accepts a host link handoff only from its extension parent and opens the requested link tab', async () => {
     const parentWindow = extensionHost();
     const { postMessage } = parentWindow;

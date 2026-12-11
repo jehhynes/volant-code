@@ -179,9 +179,10 @@ export function linkRequest(message: unknown): LinkRequest | null {
 
 /**
  * Answers the web page's link request: only the page of the server this copy reaches is heard, a loopback
- * page for the server on this computer, or the page's own origin for a copy on another device.
+ * page for the server on this computer, or the page's own origin for a copy on another device. `links` also says this copy opens its host
+ * with no link (`hostLaunch`), which an older copy refuses.
  */
-export async function answerLink(request: LinkRequest, origin: string | undefined, serverOrigin: string | null, open: (url: string, deadline?: number) => Promise<unknown>): Promise<{ links: true } | { opened: true } | { error: string }> {
+export async function answerLink(request: LinkRequest, origin: string | undefined, serverOrigin: string | null, open: (url: string, deadline?: number) => Promise<unknown>): Promise<{ links: true; hostLaunch: true } | { opened: true } | { error: string }> {
   const heard = origin !== undefined && (serverOrigin === null ? LOOPBACK_PAGE.test(origin) : origin === serverOrigin);
 
   if (!heard) {
@@ -189,7 +190,7 @@ export async function answerLink(request: LinkRequest, origin: string | undefine
   }
 
   if (request.type === 'links') {
-    return { links: true };
+    return { links: true, hostLaunch: true };
   }
 
   if (request.url === null) {

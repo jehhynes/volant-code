@@ -50,15 +50,22 @@ describe('embedded browser tabs', () => {
     expect(frameLink(LINK_KINDS, 'https://example.com/a', ' ')).toMatchObject({ label: 'example.com', name: 'example.com' });
     expect(frameLink(LINK_KINDS, 'https://example.com/a', 'https://example.com/a')).toMatchObject({ label: 'example.com' });
   });
-  it('launches the selected work item from an ordinary page without creating signed-out frames', async () => {
+  it('opens Volant Code in the extension from an ordinary page, saying why it could not, and launches nothing for a link', async () => {
     const r = await rig();
     r.browser.follow(row(), true); r.draw(row(), true);
-    expect(r.browser.selected).toBe('https://github.com/o/r/pull/3');
+    expect(r.browser.open('https://github.com/o/r/pull/3')).toBe(true);
     expect(r.host.querySelector('iframe')).toBeNull();
-    expect(r.host.querySelector('.iframe-toolbar')?.textContent).toContain('Open in a browser tab');
     expect(r.host.querySelector('.iframe-browser')?.classList.contains('hosted')).toBe(false);
-    Array.from(r.host.querySelectorAll('button')).find((button) => button.textContent === 'Open with sign-in support')!.click();
-    expect(r.send).toHaveBeenLastCalledWith({ type: 'iframe-launch', workItemId: 1, url: 'https://github.com/o/r/pull/3' });
+    expect(r.host.querySelectorAll('button')).toHaveLength(0);
+    expect(r.send.mock.calls.filter(([message]) => message['type'] === 'iframe-launch')).toEqual([]);
+    expect(await r.browser.launch()).toBeNull();
+    expect(r.send).toHaveBeenLastCalledWith({ type: 'iframe-launch', workItemId: null, url: null });
+    r.send.mockResolvedValueOnce({ error: 'Enable embedded browser tabs first.' });
+    expect(await r.browser.launch()).toBe('Enable embedded browser tabs first.');
+    r.send.mockResolvedValueOnce(null);
+    expect(await r.browser.launch()).toMatch(/^Could not reach the extension/);
+    r.send.mockRejectedValueOnce(new Error('gone'));
+    expect(await r.browser.launch()).toMatch(/^Could not reach the extension/);
     r.browser.dispose(); r.host.remove();
   });
   it('keeps tab identities through row refreshes, closes and reopens links, and includes every attached link', async () => {

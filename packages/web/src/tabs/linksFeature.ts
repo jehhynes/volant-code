@@ -131,6 +131,11 @@ export interface Links {
    * it answers and embedded link tabs are on in the extension's host; false when neither can, so the browser opens it.
    */
   openTextLink(url: string, name: string): boolean;
+  /**
+   * More actions' Open in the extension: on an ordinary page, with embedded link tabs enabled and the extension answering, asks the extension
+   * to open Volant Code in its host and resolves to why it could not, or null. Null where More actions does not offer it.
+   */
+  hostLaunch(): (() => Promise<string | null>) | null;
   /** A work item was chosen: what the extension's host asked to show for another waits no more. */
   selected(workItemId: number): void;
   /** The work item's select was refused: what the extension's host asked to show for it waits no more. */
@@ -404,6 +409,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   }, { signal });
   window.addEventListener('pagehide', () => iframe.configure(false), { signal });
   window.addEventListener('pageshow', () => { if (tabs.atLoad() === owners.settings.iframeBrowser()) iframe.configure(embedding()); }, { signal });
+  /** Opens Volant Code in the extension's host; an older extension, which refuses a launch with no link, is not asked. */
+  const launchHost = (): Promise<string | null> => (tabs.hostLaunch() ? iframe.launch() : Promise.resolve('Update the Volant Code extension and reload it, then retry.'));
   const iframePlace = setInterval(() => reportFrames(), PLACE_MS);
   const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
 
@@ -442,7 +449,9 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   /** Asks the extension whether it opens the page's links, at the start and whenever the page shows again, as the extension can be added or removed. */
   const askLinks = (): void =>
     void toExtension(BROWSER_EXTENSION_ID, { type: 'links' }).then((answer) => {
-      tabs.tabGroupAnswered((answer as { links?: unknown } | null)?.links === true);
+      const said = answer as { links?: unknown; hostLaunch?: unknown } | null;
+
+      tabs.linksAnswered(said?.links === true, said?.hostLaunch === true);
     });
 
   askLinks();
@@ -539,6 +548,9 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
 
       openTab(url, () => owners.rows().openOutside(row, url));
     },
+    // The `links` probe's answer (`askLinks`) says the extension is installed and hears this page; a browser that cannot install it, as a
+    // phone's, is left out whatever answers.
+    hostLaunch: () => (owners.settings.iframeBrowser() && !hosted && installable && tabs.tabGroup() ? launchHost : null),
     selected: (id) => {
       if (tabs.waiting() !== null && tabs.waiting()!.workItemId !== id) tabs.drop();
     },

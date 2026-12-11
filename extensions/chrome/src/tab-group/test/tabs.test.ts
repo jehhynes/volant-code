@@ -276,7 +276,7 @@ describe('answerLink', () => {
   it("hears a loopback page for the server on this computer and only the page's origin for a copy on another device", async () => {
     const local = opener();
 
-    expect(await answerLink({ type: 'links' }, 'http://127.0.0.1:47615', null, local.open)).toEqual({ links: true });
+    expect(await answerLink({ type: 'links' }, 'http://127.0.0.1:47615', null, local.open)).toEqual({ links: true, hostLaunch: true });
     expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'http://localhost:5173', null, local.open)).toEqual({ opened: true });
     expect(await answerLink({ type: 'links' }, 'https://pc.tail.ts.net', null, local.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(local.opened).toEqual(['https://github.com/o/r/pull/9']);

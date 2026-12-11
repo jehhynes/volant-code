@@ -198,11 +198,13 @@ interface MoreActions {
   turn(name: string): void;
   toggleItemNumbers(): void;
   poll(): void;
+  /** Opens Volant Code in the extension's host; left out where More actions does not offer it. */
+  openInExtension?: (() => void) | undefined;
 }
 
 /**
- * More actions: Show item numbers and Check sources now. On a phone, and in a header too narrow for them (`folded`), the source icons come
- * first as a check row per source.
+ * More actions: Show item numbers, Check sources now and, where offered, Open in the extension. On a phone, and in a header too narrow for
+ * them (`folded`), the source icons come first as a check row per source.
  */
 function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHeader | null; folded: boolean; showItemNumbers: boolean; actions: MoreActions }) {
   const sources = (header?.sources ?? []).flatMap((group) =>
@@ -227,6 +229,7 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
       </li>
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
+      {actions.openInExtension === undefined ? null : <MoreRow action="list-open-in-extension" icon="link-external" label="Open in the extension" run={actions.openInExtension} />}
     </ul>
   );
 }
@@ -255,6 +258,11 @@ export interface ListHeaderProps {
   toast: Pick<Toast, 'refuse'>;
   /** Settings, which a notice opens. */
   settings: Pick<Settings, 'open'>;
+  /**
+   * More actions' Open in the extension: asks the extension to open Volant Code in its host, resolving to why it could not, or null; left out
+   * where it is not offered (`Links.hostLaunch`).
+   */
+  openInExtension?: (() => Promise<string | null>) | undefined;
 }
 
 /**
@@ -263,7 +271,7 @@ export interface ListHeaderProps {
  * is open. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
+export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings, openInExtension }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
@@ -298,6 +306,13 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
   /** Sets auto-start for every device; the server's next list header shows the change. Whether the server took it. */
   const setAutoStart = (enabled: boolean): Promise<boolean> => command(() => call(post, AUTO_START_SET, { enabled }), 'Auto-start was not changed.');
   const poll = (): void => void command(() => call(post, SOURCES_POLL, {}), 'The sources were not checked.');
+  /** Opens Volant Code in the extension's host; why it could not shows in the toast. */
+  const launchHost = (launch: () => Promise<string | null>): void => {
+    refused(null);
+    void launch().then((error) => {
+      if (error !== null) refused(error);
+    });
+  };
   /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out. */
   const dismiss = (id: string | null): void => void command(() => call(post, NOTICE_DISMISS, id === null ? { all: true } : { id }), 'The notice was not dismissed.');
   const act = (action: NoticeAction): void => {
@@ -378,6 +393,7 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
                     turn,
                     toggleItemNumbers,
                     poll: then(poll),
+                    ...(openInExtension === undefined ? {} : { openInExtension: then(() => launchHost(openInExtension)) }),
                   }}
                 />
               );

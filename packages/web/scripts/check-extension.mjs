@@ -43,7 +43,7 @@ async function check(context) {
   assert.deepEqual(await message(page, { type: 'iframe-check' }), { ok: true });
   console.log('Messaging answers the page through the packaged worker.');
 
-  const [host, answer] = await Promise.all([context.waitForEvent('page'), message(page, { type: 'iframe-launch', workItemId: null, url: website })]);
+  const [host, answer] = await Promise.all([context.waitForEvent('page'), message(page, { type: 'iframe-launch', workItemId: null, url: null })]);
   assert.deepEqual(answer, { ok: true });
   const app = host.frameLocator('#app');
   await app.getByText('Volant Code child').waitFor();
@@ -95,6 +95,12 @@ async function check(context) {
   await draft.waitFor();
   assert.equal(await draft.inputValue(), 'unsaved text');
   console.log('The hosted frame retains its document across tab switches.');
+
+  // A launch with no link brings the open host to the front without navigating it.
+  assert.deepEqual(await message(page, { type: 'iframe-launch', workItemId: null, url: null }), { ok: true });
+  assert.equal(context.pages().filter((one) => one.url().startsWith(host.url().split('?')[0])).length, 1);
+  assert.equal(await draft.inputValue(), 'unsaved text');
+  console.log('A launch with no link reuses the open host as it is.');
 
   // An unleased rule marks the end of the live sweep, even when all the leased rules survive.
   const { active, marker } = await host.evaluate(async () => {

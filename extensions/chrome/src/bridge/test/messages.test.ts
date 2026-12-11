@@ -65,7 +65,7 @@ describe('background handlers', () => {
     // The extension snoozes nothing: the web page does.
     expect(runtime[0]!({ type: 'snooze', url: 'https://github.com/acme/project/issues/1', until: null }, {}, () => {})).toBe(false);
     expect(runtime[0]!({ type: 'unsnooze', url: 'https://github.com/acme/project/issues/1' }, {}, () => {})).toBe(false);
-    expect(await request(external[0]!, { type: 'links' }, { origin: 'https://server.example.com' })).toEqual({ links: true });
+    expect(await request(external[0]!, { type: 'links' }, { origin: 'https://server.example.com' })).toEqual({ links: true, hostLaunch: true });
     expect(await request(external[0]!, { type: 'links' }, { origin: 'https://other.example.com' })).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(await request(external[0]!, { type: 'unknown' })).toBeNull();
     for (const type of ['iframe-enable', 'iframe-disable', 'iframe-check', 'iframe-launch']) {

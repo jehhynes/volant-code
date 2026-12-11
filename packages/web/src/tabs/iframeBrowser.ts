@@ -116,7 +116,7 @@ export class IframeBrowser {
   }
   /** Whether a link opens in its tab: the extension answered. */
   get available(): boolean { return this.deps.tabs.available(); }
-  /** Whether the extension's host shows this page, so a link tab shows its website; the ordinary page only launches that host (`open`). */
+  /** Whether the extension's host shows this page, the only place a link tab shows its website. */
   get hosted(): boolean { return this.#hosted; }
   /** The work item the host is told the tabs are of; null for a pool ticket's, which the host takes as tabs of no work item. */
   #hostItem(): number | null { const item = this.deps.tabs.item(); return item !== null && item > 0 ? item : null; }
@@ -191,30 +191,28 @@ export class IframeBrowser {
     this.configure(false);
     this.deps.tabs.reloadNeeded();
   }
-  async #launch(item: number | null, url: string): Promise<void> {
-    let error: string | null = null;
-    this.deps.tabs.launched(null);
-    try {
-      const result = await this.deps.send({ type: 'iframe-launch', workItemId: item !== null && item > 0 ? item : null, url }) as { ok?: unknown; error?: unknown } | null;
-      if (result?.ok !== true) error = String(result?.error ?? 'Could not open embedded tabs. Open it in a browser tab, or retry.');
-    } catch { error = 'Could not reach the extension. Open it in a browser tab, or retry.'; }
-    if (error !== null) this.deps.tabs.launched(error);
-  }
   /** Opens a link in its tab, adding one named `name` (`frameLink`) for a link the work item has none for; false without the extension. */
   open(url: string, item: number | null = this.deps.tabs.item(), name = ''): boolean {
     if (!this.available || !frameUrl(url)) return false;
     this.deps.tabs.open(url, item, name);
     this.#sync();
-    if (!this.#hosted) void this.#launch(item, url);
     return true;
   }
   /** The slot the Browser pane gives the website frame while it shows one (`BrowserPane`), or null once it shows none. */
   slot(element: HTMLElement | null): void {
     this.#slot = element;
   }
-  /** Asks the extension to launch its host page with this work item's tab, as Open with sign-in support does. */
-  launch(item: number | null, url: string): void {
-    void this.#launch(item, url);
+  /**
+   * Asks the extension to open Volant Code in its host page, or bring the open one to the front, as More actions' Open in the extension does;
+   * resolves to why it could not, or null.
+   */
+  async launch(): Promise<string | null> {
+    try {
+      const answer = (await this.deps.send({ type: 'iframe-launch', workItemId: null, url: null })) as { ok?: unknown; error?: unknown } | null;
+      return answer?.ok === true ? null : String(answer?.error ?? 'Could not reach the extension. Reload it in the browser\'s extensions page, then retry.');
+    } catch {
+      return 'Could not reach the extension. Reload it in the browser\'s extensions page, then retry.';
+    }
   }
   /** Where the website frame's slot lies on the page, while it is in the page, for the layers that would draw under the sibling frame. */
   slotRect(): DOMRect | null {

@@ -16,6 +16,19 @@ describe('iframe host launch', () => {
     await launcher.open('http://localhost:4000', 13, 'https://github.com/o/r/issues/1');
     expect(new URLSearchParams(new URL(update.mock.lastCall![1]!).hash.slice(1)).get('workItemId')).toBe('13');
     expect(focus).toHaveBeenLastCalledWith(7);
+    // With no link the open host comes to the front as it is.
+    await launcher.open('http://localhost:4000', null, null);
+    expect(update).toHaveBeenLastCalledWith(4, undefined);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+  it('opens the host with no selection for no link', async () => {
+    const create = vi.fn(async (_url: string) => {});
+    const launcher = new IframeLauncher({ host, remote: null, tabs: async () => [], create, update: vi.fn(), focus: vi.fn() });
+    await launcher.open('http://localhost:4000', null, null);
+    const target = new URL(create.mock.lastCall![0]!);
+    expect(target.searchParams.get('origin')).toBe('http://localhost:4000');
+    expect(target.hash).toBe('');
+    await expect(launcher.open('https://evil.test', null, null)).rejects.toThrow('Invalid Volant Code origin');
   });
   it('rejects forged origins, work items and links, a missing link included, and recovers after failure', async () => {
     const create = vi.fn(async (_url: string) => {});

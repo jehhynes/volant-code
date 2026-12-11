@@ -39,8 +39,6 @@ interface Extension {
   readonly note: string;
   /** The Browser tab setting changed since the page loaded, which takes a reload. */
   readonly reload: boolean;
-  /** Why the extension's host could not be opened from an ordinary page; null when it could. */
-  readonly launchError: string | null;
 }
 
 interface Links {
@@ -48,10 +46,12 @@ interface Links {
   /** Each work item's link tabs as left, for when it is followed again; the latest {@link LINK_SETS_KEPT}, oldest first. */
   readonly kept: ReadonlyMap<number, LinkSet>;
   readonly extension: Extension;
-  /** Whether the extension embedded the link tabs when it last answered, closed a tab or failed to open its host. */
+  /** Whether the extension embedded the link tabs when it last answered or closed a tab. */
   readonly embedded: boolean;
   /** Whether this browser's extension answered that it opens the page's links in its Volant Code tab group. */
   readonly tabGroup: boolean;
+  /** Whether that answer said the extension opens its host with no link, which an older copy refuses. */
+  readonly hostLaunch: boolean;
   /** Whether embedded link tabs were enabled at the page's first `hello`; null before it. A change of the setting since takes a reload. */
   readonly atLoad: boolean | null;
   /** The work item links were last opened in from the conversation or kept tabs, whose Browser tab shows even when its row has no links. */
@@ -96,9 +96,10 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
   const slice = store.own<'links', Links>('links', {
     followed: NONE,
     kept: new Map(),
-    extension: { ready: false, available: false, note: CONNECTING, reload: false, launchError: null },
+    extension: { ready: false, available: false, note: CONNECTING, reload: false },
     embedded: false,
     tabGroup: false,
+    hostLaunch: false,
     atLoad: null,
     linkItem: null,
     pool: null,
@@ -148,12 +149,12 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     note: (): string => slice.get().extension.note,
     /** Whether the Browser tab setting changed since the page loaded, which takes a reload. */
     reload: (): boolean => slice.get().extension.reload,
-    /** Why the extension's host could not be opened; null when it could. */
-    launchError: (): string | null => slice.get().extension.launchError,
-    /** Whether the extension embedded the link tabs when it last answered, closed a tab or failed to open its host. */
+    /** Whether the extension embedded the link tabs when it last answered or closed a tab. */
     embedded: (): boolean => slice.get().embedded,
     /** Whether the extension opens the page's links in its Volant Code tab group. */
     tabGroup: (): boolean => slice.get().tabGroup,
+    /** Whether the extension opens its host with no link. */
+    hostLaunch: (): boolean => slice.get().hostLaunch,
     /** Whether embedded link tabs were enabled at the page's first `hello`; null before it. */
     atLoad: (): boolean | null => slice.get().atLoad,
     /** The work item links were last opened in from the conversation or kept tabs. */
@@ -265,13 +266,10 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     answered: (ok: boolean, note: string): void => update({ extension: answer({ ready: ok, available: ok, note }), embedded: ok }),
     /** The Browser tab setting changed since the page loaded. */
     reloadNeeded: (): void => update({ extension: answer({ reload: true, note: 'Reload the page to use the Browser tab setting.' }) }),
-    /** The extension's host was opened from an ordinary page, or why it could not be (`error`). */
-    launched: (error: string | null): void => {
-      if (error !== null) update({ extension: answer({ launchError: error }), embedded: slice.get().extension.ready });
-      else if (slice.get().extension.launchError !== null) update({ extension: answer({ launchError: null }) });
-    },
     /** The extension answered whether it opens the page's links in its tab group. */
     tabGroupAnswered: (opens: boolean): void => update({ tabGroup: opens }),
+    /** The extension answered the `links` probe: whether it opens the page's links in its tab group, and its host with no link. */
+    linksAnswered: (opens: boolean, hostLaunch: boolean): void => update({ tabGroup: opens, hostLaunch }),
     /** The page's first `hello` came, with embedded link tabs enabled or not; later ones change nothing. */
     loaded: (enabled: boolean): void => {
       if (slice.get().atLoad === null) update({ atLoad: enabled });
