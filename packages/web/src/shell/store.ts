@@ -3,6 +3,10 @@
 // owner exports. src/shell/test/store.test.ts refuses a writer outside its owner.
 import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { listeners } from './listeners.js';
+import { reportRunaway } from './soon.js';
+
+/** How deep changes of slices may nest, a listener of one changing another or the same, before the nesting counts as a loop. */
+export const NESTED_CHANGES_LIMIT = 200;
 
 /** What a slice's owner exports for others to read it: its value and its changes. */
 export interface Readable<T> {
@@ -55,6 +59,8 @@ export class Store {
   readonly #values = new Map<string, unknown>();
   /** What runs after each change of any slice, with the slice's name. */
   readonly #changed = listeners<[name: string]>();
+  /** How many changes are running their listeners now, one inside another. */
+  #nested = 0;
 
   /**
    * The count of changes of every slice but those `except` names, as a slice to read: the page's tree draws again on each, since what it draws
@@ -93,9 +99,23 @@ export class Store {
           return;
         }
 
+        // A listener that changes a slice whose listeners change it back, and so on, would never end: past the limit the change is kept and
+        // its listeners are not run.
+        if (this.#nested >= NESTED_CHANGES_LIMIT) {
+          this.#values.set(name, next);
+          reportRunaway(`Changes of the ${name} slice`);
+          return;
+        }
+
         this.#values.set(name, next);
-        changed.run(next, before);
-        this.#changed.run(name);
+        this.#nested++;
+
+        try {
+          changed.run(next, before);
+          this.#changed.run(name);
+        } finally {
+          this.#nested--;
+        }
       },
       subscribe: changed.subscribe,
     };

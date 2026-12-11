@@ -4,6 +4,7 @@
 // the toast, Update ready and the list's drawer, are followed for what lies under them, as the extension host's website frame does.
 import { useLayoutEffect } from 'preact/hooks';
 import type { ListDrawer } from '../list/drawer.js';
+import { soon } from './soon.js';
 
 /** The controls that can take the focus. */
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -172,7 +173,7 @@ export function pageLayers(hosts: LayerHosts, { parts }: LayerOwners): PageLayer
   const mutations = typeof MutationObserver === 'function' ? new MutationObserver(() => {
     if (!queued) {
       queued = true;
-      queueMicrotask(() => {
+      soon(() => {
         queued = false;
         changed();
       });

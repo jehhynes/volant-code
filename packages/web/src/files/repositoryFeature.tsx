@@ -26,6 +26,7 @@ import type { TabCommands } from '../tabs/tabCommands.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
 import type { DiffModule } from '../diff/types.js';
+import { soon } from '../shell/soon.js';
 
 /** What the Changes and Files tabs take from the page's environment. */
 export interface RepositoryPorts {
@@ -199,7 +200,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       const listed = scope.worktrees.find((one) => one.replaceAll('\\', '/') === path.replaceAll('\\', '/'));
 
       wanted = null;
-      queueMicrotask(() => {
+      soon(() => {
         // A pick, so the tabs stay on it through newer reports.
         if (listed !== undefined && list.get().pick !== listed) {
           void list.choose(listed);
@@ -221,7 +222,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
 
     if (moved !== null && !movedNow) {
       movedNow = true;
-      queueMicrotask(() => {
+      soon(() => {
         movedNow = false;
       });
     }
@@ -303,7 +304,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       }
 
       // Once the stream event that changed the session is applied, since a read draws the page.
-      queueMicrotask(() => {
+      soon(() => {
         if (ports.signal.aborted) {
           return;
         }

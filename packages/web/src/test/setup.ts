@@ -1,6 +1,7 @@
 import { TransformStream } from 'node:stream/web';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { UNDECLARED } from '../../scripts/browser-process.mjs';
+import { runaways } from '../shell/soon.js';
 
 globalThis.TransformStream ??= TransformStream as typeof globalThis.TransformStream;
 
@@ -92,6 +93,12 @@ afterEach(async () => {
 
   if (consoleWarn !== null) console.warn = consoleWarn;
   consoleWarn = null;
+
+  if (runaways.length > 0) {
+    const found = runaways.splice(0);
+
+    throw new Error(`The page looped without end and the guard stopped it (shell/soon.ts, shell/store.ts): ${found.join(', ')}`);
+  }
 
   if (undeclared.length > 0) {
     throw new Error(`The test's fake server gave the page an answer or event its declaration refuses:\n${undeclared.join('\n')}`);

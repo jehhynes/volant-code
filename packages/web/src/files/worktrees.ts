@@ -9,6 +9,7 @@ import { WORKTREE_PICK, WORKTREE_SEEN, WORKTREES } from '@volant/shared/routes/w
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
 import type { Store } from '../shell/store.js';
 import { errorOf } from './repositoryModel.js';
+import { soon } from '../shell/soon.js';
 
 export interface Worktrees {
   /** The work item the list is for. */
@@ -237,7 +238,7 @@ export function worktrees(store: Store, deps: WorktreesDeps) {
       // end, and the page would never take the answer it waits for.
       if (!looking) {
         looking = true;
-        queueMicrotask(() => {
+        soon(() => {
           try {
             seeShown();
           } finally {

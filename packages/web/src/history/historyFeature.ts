@@ -24,6 +24,7 @@ import type { HistoryDrawn } from './historyPane.js';
 import { historyReads } from './historyReads.js';
 import { historySlice } from './historySlice.js';
 import { historyKind } from './historyTab.js';
+import { soon } from '../shell/soon.js';
 
 /** What History takes from the page's environment. */
 export interface HistoryPorts {
@@ -183,7 +184,7 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
     history.wait(null);
 
     if (asked !== null && asked === item) {
-      queueMicrotask(() => session.scope()?.workItemId === asked && openTab());
+      soon(() => session.scope()?.workItemId === asked && openTab());
     }
   });
 

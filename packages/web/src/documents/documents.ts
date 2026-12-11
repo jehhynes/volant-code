@@ -24,6 +24,7 @@ import type { TabCommands } from '../tabs/tabCommands.js';
 import type { TabKind } from '../tabs/tabs.js';
 import { artifactsSlice } from './artifactsSlice.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
+import { soon } from '../shell/soon.js';
 
 /** The documents' fields of a work item's kept tabs (`TabSet`): the artifact shown, and the file tabs in their order with the index of the one shown. */
 type DocumentSet = {
@@ -231,7 +232,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
       const moved = before.session != null && next.session?.id !== before.session.id;
 
       if (turnEnded || moved) {
-        queueMicrotask(() => signal.aborted || refresh(false));
+        soon(() => signal.aborted || refresh(false));
       }
     }),
     // A tab chosen other than through an artifact's shows none.

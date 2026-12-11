@@ -22,6 +22,7 @@ import { cardKeyAction } from './questionCard.js';
 import { draftAnswers, moveStep, pickLetter, setComment } from './questionDisplay.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { pageQuestions } from './pageQuestions.js';
+import { soon } from '../shell/soon.js';
 
 /** How long typing in a card's Comment field pauses before the server hears it. */
 export const COMMENT_SETTLE_MS = 400;
@@ -452,7 +453,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
       takeDrafts(questions);
       // After the hello's handling: after an outage past the grace period, the page takes commands again only then.
-      queueMicrotask(() => session.get().questions === questions && followKept(questions));
+      soon(() => session.get().questions === questions && followKept(questions));
     }
 
     if (next.session !== before.session) {

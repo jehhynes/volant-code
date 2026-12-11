@@ -3,12 +3,13 @@ import type { Inputs } from 'preact/hooks';
 import { useLayoutEffect } from 'preact/hooks';
 import type { Readable } from './store.js';
 import { listeners } from './listeners.js';
+import { soon } from './soon.js';
 
 /**
  * Runs `run` before the next repaint (`requestAnimationFrame`); where the page has no repaint to wait for, as in jsdom, once the current task's
  * microtasks have run, so the changes of one task still draw once.
  */
-export const nextFrame = (run: () => void): void => (typeof requestAnimationFrame === 'function' ? void requestAnimationFrame(run) : queueMicrotask(run));
+export const nextFrame = (run: () => void): void => (typeof requestAnimationFrame === 'function' ? void requestAnimationFrame(run) : soon(run));
 
 /**
  * Runs `run` after every layout effect of the draw that ran this component's, whatever its place in the tree, as the panes' putting their boxes in
@@ -17,7 +18,7 @@ export const nextFrame = (run: () => void): void => (typeof requestAnimationFram
  * `run` makes is not the draw's own (`perFrame`): it draws in the next frame.
  */
 export function useAfterDraw(run: () => void, deps?: Inputs): void {
-  useLayoutEffect(() => queueMicrotask(run), deps);
+  useLayoutEffect(() => soon(run), deps);
 }
 
 /**
@@ -70,7 +71,7 @@ export function perFrame(sources: ReadonlyArray<(run: () => void) => () => void>
       // Preact draws in a microtask the listeners queue; the frame's draw ends with it, before this one.
       settling = SETTLE_MAX;
       take();
-      queueMicrotask(() => (settling = null));
+      soon(() => (settling = null));
     });
   };
   const ends = sources.map((subscribe) => subscribe(changed));

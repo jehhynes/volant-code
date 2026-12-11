@@ -16,7 +16,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc -p tsconfig.json && node scripts/check-slice-ownership.mjs && stylelint \"src/**/*.css\"",
+    "typecheck": "tsc -p tsconfig.json && node scripts/check-slice-ownership.mjs && node scripts/check-microtasks.mjs && stylelint \"src/**/*.css\"",
     "test": "vitest run --coverage",
     "check:extension": "node scripts/check-extension.mjs && node scripts/check-firefox-extension.mjs"
   },

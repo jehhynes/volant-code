@@ -9,6 +9,7 @@ import { parseScrolls, SCROLL_KEY, withScroll } from '../shell/route.js';
 import type { CardLinks } from './cardLinks.js';
 import type { ReplyFades } from './replyFades.js';
 import type { SessionSlice } from './sessionSlice.js';
+import { soon } from '../shell/soon.js';
 
 /**
  * What the conversation's pane reads: the session shown, whether the conversation's tab is chosen and whether a pool ticket covers it; and what
@@ -158,7 +159,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
         window.removeEventListener('pagehide', hide);
         document.removeEventListener('visibilitychange', hidden);
         // Once its replies are out of the page, the fades no longer observe them.
-        queueMicrotask(owners.fades.watch);
+        soon(owners.fades.watch);
       };
     }, []);
 

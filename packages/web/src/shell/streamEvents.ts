@@ -20,6 +20,7 @@ import type { RoutingSlice } from './route.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
+import { soon } from './soon.js';
 
 /** The events of the page's stream the page reads; the connection hears `tick` itself. */
 export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => name !== TICK.name);
@@ -96,7 +97,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const waitingRow = `item:${wanted()}`;
     if (scope?.workItemId === wanted() && rowControl.waitsFor(waitingRow)) {
       const run = rowControl.take()!;
-      queueMicrotask(() => {
+      soon(() => {
         if (session.scope()?.workItemId === wanted() && waitingRow === `item:${wanted()}`) run();
       });
     }
@@ -133,7 +134,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       // An offline page refuses its own commands, and the connection marks itself live only once the page has read its hello, so after an
       // outage past the grace period these go once the hello's handling ends.
       if (link.state() === 'offline') {
-        queueMicrotask(resume);
+        soon(resume);
       } else {
         resume();
       }

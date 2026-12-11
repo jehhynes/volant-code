@@ -18,6 +18,7 @@ import type { SelectionSlice } from './selection.js';
 import type { Frame } from './shell.js';
 import { browserBackPreview, swipeBack } from './swipeBack.js';
 import { useLayoutEffect } from 'preact/hooks';
+import { soon } from './soon.js';
 
 /** What the browser's history reads of the page and the commands it calls. */
 export interface BrowserHistoryOwners {
@@ -215,7 +216,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
           history.pushState({ [SETTINGS_ENTRY]: true }, '', location.hash || LIST_HASH);
         }
       } else if (!next.open && before.open && isPhone() && settingsEntry(history.state)) {
-        queueMicrotask(() => {
+        soon(() => {
           if (!signal.aborted && !settings.isOpen() && isPhone() && settingsEntry(history.state) && !settingsBackPending && !backPending) {
             settingsBackPending = true;
             history.back();
