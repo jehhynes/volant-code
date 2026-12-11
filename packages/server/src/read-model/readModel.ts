@@ -393,11 +393,12 @@ function itemMark(kind: Mark | null, issue: PageRowIssue | null): PageRow['mark'
   }
 
   if (kind === 'blocked') {
-    if (issue?.tone === 'muted') {
-      return { kind, glyph: MARK_GLYPHS.blocked, title: issue.text, tone: 'muted' };
+    // Only a turn that ended without a done report blocks with neither error nor warning, a routine stop.
+    if (issue === null || issue.tone === 'muted') {
+      return { kind, glyph: MARK_GLYPHS.blocked, title: issue?.text ?? MARK_TITLES.blocked, tone: 'muted' };
     }
 
-    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: issue?.text ?? MARK_TITLES.blocked, tone: 'attention' };
+    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: issue.text, tone: 'attention' };
   }
 
   if (issue?.tone === 'attention') {

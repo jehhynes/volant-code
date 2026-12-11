@@ -1043,10 +1043,9 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "icon": "warning",
+          "glyph": "",
           "title": "Blocked",
-          "tone": "attention"
+          "tone": "muted"
         },
         "details": [
           {
@@ -2611,10 +2610,9 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "icon": "warning",
+          "glyph": "",
           "title": "Blocked",
-          "tone": "attention"
+          "tone": "muted"
         },
         "details": [
           {

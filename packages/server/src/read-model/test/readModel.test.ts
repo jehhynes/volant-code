@@ -181,9 +181,9 @@ describe('readModel', () => {
   });
 
   it('shows three calm severity tiers for work item errors, warnings and routine stops', () => {
-    // A turn that ended without a done report blocks with no error: the plain blocked mark, progress on line 3 and no issue for a note.
+    // A turn that ended without a done report blocks with no error: the muted pause mark titled Blocked, progress on line 3 and no issue for a note.
     const turnEnded = row(item(1, { status: 'blocked', error: null, state: workState('checking tests', NOW - 60_000), sessions: [session({ state: 'idle' })] }));
-    expect(turnEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: 'Blocked', tone: 'attention' });
+    expect(turnEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: 'Blocked', tone: 'muted' });
     expect(turnEnded.details).toEqual([{ text: 'checking tests · 1m', title: null, tone: null }]);
     expect(turnEnded.issue).toBeUndefined();
 
