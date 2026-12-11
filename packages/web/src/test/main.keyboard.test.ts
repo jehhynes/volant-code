@@ -474,7 +474,15 @@ it('focuses a row without selecting it and leaves its link pills focusable', asy
   expect(opened).toEqual(['https://example.test/1']);
   expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
 
-  // With a reference on line 2, keyboard focus moves to it, with numbers shown or not, without duplicating the Tab stop on line 1.
+  // With Show item numbers off, line 2 shows no reference, so line 1's logo stays the ticket's Tab stop.
+  await start([group('progress', [row(1, { url: 'https://example.test/1', ref: '#1' }), row(2)])]);
+  el('.row').focus();
+  await rendered();
+  expect(root.querySelector('.row[data-row="item:1"] .row-link.ref')).toBeNull();
+  expect(el('.row[data-row="item:1"] .row-source[data-link="ticket"]').tabIndex).toBe(0);
+
+  // With it on, keyboard focus moves to the reference on line 2, without duplicating the Tab stop on line 1.
+  localStorage.setItem('volant.showItemNumbers', '1');
   await start([group('progress', [row(1, { url: 'https://example.test/1', ref: '#1' }), row(2)])]);
   el('.row').focus();
   await rendered();

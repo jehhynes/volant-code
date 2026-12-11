@@ -501,17 +501,19 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("toggles Show item numbers in More actions, showing or hiding link numbers and persisting to device storage, with the ticket's reference shown either way", async () => {
+  it("toggles Show item numbers in More actions, showing or hiding the ticket's reference and link numbers and persisting to device storage", async () => {
     const links: PageRow['links'] = [
       { label: 'PR #42', url: 'https://github.com/o/r/pull/42', kind: 'pr', badge: '42', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
     ];
     const groups = [listGroup('progress', [listRow(1, { ticket: 'gh 1', ref: '#1', url: 'https://github.com/o/r/issues/1', links })])];
-    const ref = () => root.querySelector('[data-work-item="1"] .row-line > .row-link.ref .row-link-text')!.textContent;
+    const ref = () => root.querySelector('[data-work-item="1"] .row-line > .row-link.ref .row-link-text')?.textContent ?? null;
+    const logoLink = () => root.querySelector('[data-work-item="1"] .row-source')!.getAttribute('role');
     const first = start();
 
     await hello(first.source, { groups });
-    // Default OFF: the reference shows; the secondary link is icon-only with an accessible name.
-    expect(ref()).toBe('#1');
+    // Default OFF: no reference, so line 1's logo is the ticket's link; the secondary link is icon-only with an accessible name.
+    expect(ref()).toBeNull();
+    expect(logoLink()).toBe('link');
     expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr .row-link-text')).toBeNull();
     expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr')!.getAttribute('aria-label')).toBe('PR #42');
 
@@ -523,6 +525,7 @@ describe('the list header', () => {
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(localStorage.getItem('volant.showItemNumbers')).toBe('1');
     expect(ref()).toBe('#1');
+    expect(logoLink()).toBeNull();
     expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr .row-link-text')!.textContent).toBe('42');
     first.page.close();
 
@@ -536,7 +539,8 @@ describe('the list header', () => {
     expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('volant.showItemNumbers')).toBeNull();
     expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr .row-link-text')).toBeNull();
-    expect(ref()).toBe('#1');
+    expect(ref()).toBeNull();
+    expect(logoLink()).toBe('link');
     second.page.close();
   });
 

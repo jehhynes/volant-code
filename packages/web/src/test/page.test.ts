@@ -707,7 +707,7 @@ describe('drawing', () => {
     ]);
   });
 
-  it("draws line 2 as the repository, the reference, the real playbook and the links, then the comment and Returned at its end, and leaves out an empty line 2", () => {
+  it("draws line 2 as the repository, the reference and the links, then the real playbook, the comment and Returned at its end, and leaves out an empty line 2", () => {
     const root = document.createElement('div');
     const links: PageRow['links'] = [{ label: 'PR #42', url: 'https://github.com/o/r/pull/42', kind: 'pr', badge: '42', glyph: '\u{ea64}', color: null, mentioned: false }];
     const rows = [
@@ -718,11 +718,11 @@ describe('drawing', () => {
       listRow(3, { ticket: 'app 13', playbook: 'session', standIn: true }),
     ];
 
-    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }));
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
 
     const line2 = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-line:not(.row-details)`);
 
-    expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-link ticket ref', 'row-links', 'playbook', 'row-line-end']);
+    expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-link ticket ref', 'row-links numbered', 'playbook', 'row-line-end']);
     expect(line2(1)!.querySelector('.row-repo')!.getAttribute('title')).toBe('fabrikam/fleet-telemetry-api');
     expect([...line2(1)!.querySelector('.row-repo')!.children].map((child) => [child.className, child.textContent])).toEqual([
       ['codicon codicon-repo', ''],
@@ -736,6 +736,11 @@ describe('drawing', () => {
     expect([...line2(1)!.querySelector('.row-line-end')!.children].map((child) => child.className)).toEqual(['codicon comment', 'returned']);
     expect([...line2(2)!.children].map((child) => [child.className, child.textContent])).toEqual([['row-repo', 'acme/app']]);
     expect(line2(3)).toBeNull();
+
+    // With Show item numbers off, the reference is left out and line 1's logo is the ticket's link.
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }));
+    expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-links', 'playbook', 'row-line-end']);
+    expect(root.querySelector('[data-work-item="1"] .row-source')!.getAttribute('role')).toBe('link');
   });
 
   it('collapses Done and Snoozed by default, still showing the selected row of a collapsed group, and says when there is nothing', () => {

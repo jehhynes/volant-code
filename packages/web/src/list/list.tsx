@@ -68,7 +68,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
 /**
  * A row of the list, drawn in three lines from the server's list row: line 1 the primary ticket's source logo (with the priority dot on its
  * top-right corner), the title, the questions waiting and the time; line 2, left out when empty, the repository, the ticket's reference in
- * its source and secondary links (icon-only by default, with numbers when shown), then at its end the playbook unless a stand-in (in italic,
+ * its source when item numbers are shown, and secondary links (icon-only by default, with numbers when shown), then at its end the playbook unless a stand-in (in italic,
  * without its namespace prefix, full name in tooltip), the comment icon and Returned; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
  * A work item's icon tile sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
@@ -117,8 +117,10 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const icon = icons[row.sourceKind];
   const ticketTitle = row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`;
   const ticketOpens = row.url === '' ? undefined : opens('ticket');
-  // Line 1's source logo opens the ticket too; it is the ticket's Tab stop only where line 2 shows no reference.
-  const logoLink = ticketOpens !== undefined && row.ref === undefined;
+  // Line 2 shows the reference only with Show item numbers on; line 1's source logo opens the ticket too, and is its Tab stop where line 2
+  // shows no reference.
+  const shownRef = showItemNumbers ? row.ref : undefined;
+  const logoLink = ticketOpens !== undefined && shownRef === undefined;
   // Line 2's repository: it gives way first, down to its icon and a few letters, with its whole name in the tooltip.
   const repo =
     row.repo === undefined ? null : (
@@ -129,7 +131,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
     );
   // The ticket's reference in its source, such as `#18941`, which never shrinks and opens the ticket; its name adds the ticket's key, which names
   // the source, so two sources' `#7` differ.
-  const ref = row.ref === undefined ? null : <RowLink classes="ticket ref" text={row.ref} ariaLabel={row.ticket === row.ref ? row.ref : `${row.ref}, ${row.ticket}`} title={ticketTitle} opens={ticketOpens} />;
+  const ref = shownRef === undefined ? null : <RowLink classes="ticket ref" text={shownRef} ariaLabel={row.ticket === shownRef ? shownRef : `${shownRef}, ${row.ticket}`} title={ticketTitle} opens={ticketOpens} />;
   // Line 2's links, each with its number when `numbered`, or icon-only for the numbered links' `copy`.
   const lineLinks = (numbered: boolean, copy: boolean): VNode[] =>
     row.links.map((link, linkIndex) => {
