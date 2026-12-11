@@ -87,6 +87,11 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   let following = false;
   /** The work item and worktree the browser's Go to this work item asked for, until the page shows that work item. */
   let wanted: { workItemId: number; path: string } | null = null;
+  /**
+   * Set from a move of the tabs until the task's microtasks run: a stream event's draw can follow the work item before the session's
+   * subscriber sees the event, and the move has read the tabs already.
+   */
+  let movedNow = false;
   const list = worktrees(store, {
     requests,
     key,
@@ -207,6 +212,13 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
 
     const moved = repo.follow(scope === null || pageKey === null || scope.workItemId === null ? null : { kind: 'item', workItemId: scope.workItemId, wt: list.selected() ?? '' });
 
+    if (moved !== null && !movedNow) {
+      movedNow = true;
+      queueMicrotask(() => {
+        movedNow = false;
+      });
+    }
+
     if (moved === 'owner') {
       changes.reset();
       files.reset();
@@ -284,7 +296,8 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
         list.poll();
       }
 
-      if (followItem() || !(turnEnded || moved)) {
+      // A move, by this follow or by the draw the event caused, read the tabs anew already.
+      if (followItem() || movedNow || !(turnEnded || moved)) {
         return;
       }
 

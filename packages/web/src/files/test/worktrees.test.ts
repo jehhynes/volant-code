@@ -93,6 +93,23 @@ describe("a work item's worktrees", () => {
     await vi.waitFor(() => expect(reads('/v1/conversation/changes?').map(wtOf).at(-1)).toBe('/wt/newer'));
   });
 
+  it('reads a newly reported worktree once', async () => {
+    const { source } = await start();
+    const listReads = (wt: string) => reads('/v1/conversation/changes?').filter((url) => wtOf(url) === wt && !url.includes('from=HEAD')).length;
+
+    fixture.worktreeAnswers.push(answer([row('/wt/new'), ...ROWS]));
+    source.emit('scope', { scope: { ...listed, worktrees: ['/wt/new', ...listed.worktrees] } });
+    await rendered();
+    await vi.waitFor(() => expect(listReads('/wt/new')).toBe(1));
+
+    for (let turn = 0; turn < 5; turn++) {
+      await fixture.flush();
+    }
+
+    expect(listReads('/wt/new')).toBe(1);
+    expect(reads('/v1/conversation/stack?').filter((url) => wtOf(url) === '/wt/new')).toHaveLength(1);
+  });
+
   it('reads the list every 10 s only while the tab shows on a visible page', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     await start();
