@@ -36,7 +36,7 @@ export interface PageRow {
   sourceKind: string;
   /** The ticket's URL, for its pill's tooltip; empty for an ad-hoc ticket. */
   url: string;
-  /** Line 2's repository: its shown name, and its whole name or folder for the tooltip; absent when not known or the primary repository. */
+  /** Line 2's repository: its shown name, and its whole name or folder for the tooltip; absent when not known. */
   repo?: { text: string; title: string };
   /** Line 2's reference to the ticket in its source, such as `#18941`, which opens the ticket; absent where it has none. */
   ref?: string;
@@ -142,8 +142,6 @@ export interface PageHeader {
   readonly sources: readonly SourceGroup[];
   /** The repositories in settings, in the order New session offers them. */
   readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string }>;
-  /** `primaryRepo`, which rows never name; a search further back asks again when it or `repos` changes. */
-  readonly primaryRepo: string;
   /** The schedules the New session form can run now. */
   readonly schedules: Array<{ name: string; playbook: string }>;
   /** `sessions.autoStart`: whether work from triage or a schedule starts by itself, which the header's switch shows and sets. */

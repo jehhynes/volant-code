@@ -145,8 +145,6 @@ export interface Snapshot {
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
   /** How rows shorten other repositories' keys. */
   repoKeys: RepoKeys;
-  /** `primaryRepo`: the repository rows never name; empty for none. */
-  primaryRepo: string;
   /** Each repository Volant Code knows, `owner/name`, by the name rows show for it (`repoNamesOf`). */
   repoNames: Record<string, string>;
   /** The terminal holder's sessions joined with the store, orphans first; absent when it holds none. */
@@ -335,7 +333,6 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
       sources: { ...inputs.sourceErrors },
     },
     repoKeys: repoKeysOf(settings, stored, inputs.keyLabels),
-    primaryRepo: settings.primaryRepo,
     repoNames: repoNamesOf(settings, stored),
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),

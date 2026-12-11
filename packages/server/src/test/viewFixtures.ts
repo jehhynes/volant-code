@@ -116,7 +116,6 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
     repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: {} },
     providers: PROVIDERS,
-    primaryRepo: '',
     repoNames: {},
     ...patch,
   };

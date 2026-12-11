@@ -97,7 +97,7 @@ export interface PageRow {
   /** The source's plugin, such as `github`, which picks its icon; the source's name when it is no longer configured. */
   sourceKind: string;
   url: string;
-  /** Line 2's repository (`rowRepo`): its shown name and its whole name or folder; left out when not known or the primary repository. */
+  /** Line 2's repository (`rowRepo`): its shown name and its whole name or folder; left out when not known. */
   repo?: { text: string; title: string };
   /** Line 2's reference to the ticket in its source, such as `#18941` (`externalRef`), a link to the ticket; left out where it has none. */
   ref?: string;
@@ -174,8 +174,6 @@ export interface PageHeader {
   sources: SourceGroup[];
   /** The repositories in settings, in the order New session offers them. */
   repos: Array<{ name: string; folder: string }>;
-  /** `primaryRepo`, which rows never name; a search further back asks again when it or `repos` changes. */
-  primaryRepo: string;
   /** The schedules the New session form can run now. */
   schedules: { name: string; playbook: string }[];
   /** `sessions.autoStart`, which the header's switch shows and sets. */
@@ -220,7 +218,6 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     groups: keys.map((key) => ({ key, title: GROUP_TITLES[key], glyph: GROUP_GLYPHS[key], empty: GROUP_EMPTY[key] ?? null, rows: groups[key].map(row(key)) })),
     sources: sourceGroups(snapshot.sourceStates),
     repos: snapshot.repos,
-    primaryRepo: snapshot.primaryRepo,
     schedules: snapshot.schedules,
     autoStart: snapshot.autoStart,
     providers: snapshot.providers,
@@ -252,7 +249,7 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
 /** The page's list header, from the read model, so the header and the list agree; the New session form asks `page-folders` for its folders. */
 export function pageHeader(model: Omit<PageHeader, 'notices'>, notices: PageNotice[]): PageHeader {
-  return { notices, sources: model.sources, repos: model.repos, primaryRepo: model.primaryRepo, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers };
+  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers };
 }
 
 /** The row listed for `target`, or null when no group lists it. */

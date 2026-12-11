@@ -41,12 +41,12 @@ describe('ad hoc key', () => {
 });
 
 describe("line 2's repository, reference and playbook", () => {
-  const known = { primaryRepo: 'acme/app', repoNames: { 'acme/app': 'acme/app', 'contoso-labs/app': 'contoso-labs/app', 'acme/widgets': 'widgets' } };
+  const known = { repoNames: { 'acme/app': 'acme/app', 'contoso-labs/app': 'contoso-labs/app', 'acme/widgets': 'widgets' } };
 
-  it('names a known repository by its shown name, with its whole name as the tooltip, and never the primary one', () => {
+  it('names a known repository by its shown name, with its whole name as the tooltip', () => {
     expect(rowRepo(item(1, { repository: { name: 'acme/widgets' } }), known)).toEqual({ text: 'widgets', title: 'acme/widgets' });
     expect(rowRepo(item(1, { repository: { name: 'contoso-labs/app' } }), known)).toEqual({ text: 'contoso-labs/app', title: 'contoso-labs/app' });
-    expect(rowRepo(item(1, { repository: { name: 'acme/app' } }), known)).toBeNull();
+    expect(rowRepo(item(1, { repository: { name: 'acme/app' } }), known)).toEqual({ text: 'acme/app', title: 'acme/app' });
     expect(rowRepo(item(1, { repository: null }), known)).toBeNull();
     // A repository the snapshot does not list, such as an older Done row's, shows by its name.
     expect(rowRepo(item(1, { repository: { name: 'fabrikam/portal' } }), known)).toEqual({ text: 'portal', title: 'fabrikam/portal' });
@@ -56,7 +56,7 @@ describe("line 2's repository, reference and playbook", () => {
   it("names a folder no listed repository holds by its last segment, with the folder as the tooltip", () => {
     onPlatform('win32', () => expect(rowRepo(item(1, { repository: { folder: 'D:\\scratch\\notes\\' } }), known)).toEqual({ text: 'notes', title: 'D:\\scratch\\notes\\' }));
     onPlatform('linux', () => {
-      expect(rowRepo(item(1, { repository: { folder: '/home/me/tools/' } }), { ...known, primaryRepo: '' })).toEqual({ text: 'tools', title: '/home/me/tools/' });
+      expect(rowRepo(item(1, { repository: { folder: '/home/me/tools/' } }), known)).toEqual({ text: 'tools', title: '/home/me/tools/' });
       // A POSIX folder name may hold a backslash.
       expect(rowRepo(item(1, { repository: { folder: '/home/me/a\\b' } }), known)).toEqual({ text: 'a\\b', title: '/home/me/a\\b' });
     });

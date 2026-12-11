@@ -111,12 +111,12 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
 
   signal.addEventListener('abort', cancelTimer);
 
-  // The rows found further back name repositories as the settings did when found, so a change of `repos` or `primaryRepo` asks again, and the
-  // answer to an earlier ask is dropped.
+  // The rows found further back name repositories as the settings did when found, so a change of `repos` asks again, and the answer to an
+  // earlier ask is dropped.
   const repoSettings = (): string => {
     const header = list.get().header;
 
-    return header === null ? '' : JSON.stringify([header.repos, header.primaryRepo]);
+    return header === null ? '' : JSON.stringify(header.repos);
   };
   let named = repoSettings();
   const unsubscribe = list.subscribe(() => {

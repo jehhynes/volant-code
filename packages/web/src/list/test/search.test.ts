@@ -49,9 +49,9 @@ describe("the list's search", () => {
     expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3]]]);
   });
 
-  it('asks again for the rows found further back once the repositories or the primary repository change, dropping an answer asked before', async () => {
-    const header = (primaryRepo: string) => ({ notices: [], sources: [], repos: [{ name: 'acme/app', folder: 'D:/git/app' }], primaryRepo, schedules: [], autoStart: true, providers: [] }) as PageHeader;
-    let listed = { groups, header: header('') };
+  it('asks again for the rows found further back once the repositories change, dropping an answer asked before', async () => {
+    const header = (folder: string) => ({ notices: [], sources: [], repos: [{ name: 'acme/app', folder }], schedules: [], autoStart: true, providers: [] }) as PageHeader;
+    let listed = { groups, header: header('D:/git/app') };
     const listeners: Array<() => void> = [];
     const answers: Array<(rows: number) => void> = [];
     const one = listSearch(
@@ -77,12 +77,12 @@ describe("the list's search", () => {
     await vi.waitFor(() => expect(shown(one)).toEqual([['progress', [1]], ['done', [3, 9]]]));
 
     // A list change that leaves the repositories as they were asks nothing.
-    change({ groups: [...groups], header: header('') });
+    change({ groups: [...groups], header: header('D:/git/app') });
     expect(asked).toHaveLength(1);
 
-    change({ groups, header: header('acme/app') });
+    change({ groups, header: header('D:/git/app2') });
     expect(asked).toHaveLength(2);
-    change({ groups, header: header('') });
+    change({ groups, header: header('D:/git/app') });
     expect(asked).toHaveLength(3);
     // The answer to the second ask comes last and is dropped; the third's shows.
     answers[2]!(11);

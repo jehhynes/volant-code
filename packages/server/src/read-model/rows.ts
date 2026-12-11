@@ -292,9 +292,9 @@ export function realPlaybook(entry: WorkItemView | PoolView): string | null {
 
 /**
  * Line 2's repository: its shown name (`Snapshot.repoNames`), or a folder's last segment where no listed repository holds the folder, with its
- * whole name or folder as the tooltip; null when not known or the primary repository, which rows never name.
+ * whole name or folder as the tooltip; null when not known.
  */
-export function rowRepo(entry: WorkItemView | PoolView, snapshot: Pick<Snapshot, 'primaryRepo' | 'repoNames'>): { text: string; title: string } | null {
+export function rowRepo(entry: WorkItemView | PoolView, snapshot: Pick<Snapshot, 'repoNames'>): { text: string; title: string } | null {
   const repository = entry.repository;
 
   if (repository === null) {
@@ -310,7 +310,7 @@ export function rowRepo(entry: WorkItemView | PoolView, snapshot: Pick<Snapshot,
 
   const { name } = repository;
 
-  return name === snapshot.primaryRepo ? null : { text: snapshot.repoNames[name] ?? name.slice(name.lastIndexOf('/') + 1), title: name };
+  return { text: snapshot.repoNames[name] ?? name.slice(name.lastIndexOf('/') + 1), title: name };
 }
 
 /**

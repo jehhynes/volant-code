@@ -27,7 +27,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -111,7 +110,6 @@
           "timeoutSeconds": 60
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -178,7 +176,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -248,7 +245,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -330,7 +326,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -412,7 +407,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -481,7 +475,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -552,7 +545,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -622,7 +614,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -692,7 +683,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -764,7 +754,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -836,7 +825,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -961,7 +949,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -1150,7 +1137,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {
@@ -1271,7 +1257,6 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "primaryRepo": "",
         "sources": {},
         "schedules": {},
         "alerts": {

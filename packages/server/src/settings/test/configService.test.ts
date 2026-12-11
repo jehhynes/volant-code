@@ -222,3 +222,58 @@ describe("ConfigService moving the background's Dim and Blur", () => {
     expect(config.settingsError).toContain('sessions.concurrency');
   });
 });
+
+describe('ConfigService dropping removed settings', () => {
+  it('rewrites settings.json once at start without primaryRepo, logging it, without the repo bell', async () => {
+    const repos = [{ name: 'acme/app', folder: 'D:/git/app' }];
+
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ repos, primaryRepo: 'acme/app', web: { messageTimes: true } }));
+    let writes = 0;
+    const write = (text: string) => {
+      writes++;
+      writeFileSync(join(dir, 'settings.json'), text);
+    };
+    const service = await open({ write });
+
+    expect(JSON.parse(file())).toEqual({ repos, web: { messageTimes: true } });
+    expect(service.current()).toMatchObject({ settingsError: null, settings: { repos, web: { messageTimes: true } } });
+    expect(service.current().settings).not.toHaveProperty('primaryRepo');
+    expect(service.current().repoMove).toBeUndefined();
+    expect(logs.filter((line) => line.includes('dropped'))).toEqual(['settings: settings.json: dropped primaryRepo, which is no longer a setting: rows name every repository.']);
+
+    // The rewritten file holds nothing more to drop.
+    await open({ write });
+    expect(writes).toBe(1);
+    expect(logs.filter((line) => line.includes('dropped'))).toHaveLength(1);
+  });
+
+  it("imports the plugins a file with primaryRepo names, before dropping it, and leaves a file that would not load as it was", async () => {
+    mkdirSync(join(temp.home, 'plugins'));
+    writeFileSync(
+      join(temp.home, 'plugins', 'board.mjs'),
+      `export default { kind: 'board', label: 'Board', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, ` +
+        `describe: () => ({ defaultRepository: null, labels: [], claims: [] }), create: (name) => ({ name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) }) };`,
+    );
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: ['~/plugins/board.mjs'], sources: { board: {} }, primaryRepo: '' }));
+
+    expect((await open()).current()).toMatchObject({ settingsError: null, settings: { sources: { board: { kind: 'board' } } } });
+    expect(JSON.parse(file())).toEqual({ plugins: ['~/plugins/board.mjs'], sources: { board: {} } });
+
+    const text = JSON.stringify({ sessions: { concurrency: 'many' }, primaryRepo: '' });
+
+    writeFileSync(join(dir, 'settings.json'), text);
+    const config = (await open()).current();
+
+    expect(file()).toBe(text);
+    expect(config.settingsError).toContain('sessions.concurrency');
+  });
+
+  it('drops primaryRepo with the old repo roots and the background\'s Dim in one write', async () => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ primaryRepo: '', sources: { github: { ...GITHUB, repoRoot: 'D:/git/app' } }, web: { background: { dim: 40 } } }));
+    const config = (await open()).current();
+
+    expect(JSON.parse(file())).toEqual({ sources: { github: GITHUB }, web: { background: { dark: { dim: 40 } } }, repos: [{ name: 'acme/app', folder: 'D:/git/app' }] });
+    expect(config).toMatchObject({ settingsError: null, repoMove: { written: true } });
+    expect(logs).toContain('settings: settings.json: dropped primaryRepo, which is no longer a setting: rows name every repository.');
+  });
+});

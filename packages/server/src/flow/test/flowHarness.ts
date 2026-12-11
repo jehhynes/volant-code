@@ -63,7 +63,6 @@ export function settings(patch: { sessions?: Partial<Settings['sessions']>; tria
       { name: 'support', folder: 'D:/git/support' },
       { name: 'research', folder: 'D:/git/research' },
     ],
-    primaryRepo: '',
     sources: {
       github: { kind: 'github', pollIntervalSeconds: 300, repository: 'widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', namespace: '', options: {} },
       zoho: { kind: 'zoho', pollIntervalSeconds: 300, repository: 'support', triagePlaybook: 'triage:zoho', setupPrompt: '', namespace: 'support', options: {} },

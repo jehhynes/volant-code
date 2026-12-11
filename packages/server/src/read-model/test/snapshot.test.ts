@@ -139,8 +139,8 @@ describe('session views', () => {
 });
 
 describe("rows' line 2", () => {
-  /** The rows of a store holding one work item per ticket of `tickets`, with GitHub's default repository acme/widgets and the given primary repository. */
-  function rows(primaryRepo: string, tickets: Array<{ source: string; key: string; ref?: string; repo?: string; repoRoot?: string; playbook: string | null; status?: WorkItemStatus; prompt?: string; interactive?: boolean }>) {
+  /** The rows of a store holding one work item per ticket of `tickets`, with GitHub's default repository acme/widgets. */
+  function rows(tickets: Array<{ source: string; key: string; ref?: string; repo?: string; repoRoot?: string; playbook: string | null; status?: WorkItemStatus; prompt?: string; interactive?: boolean }>) {
     const store = migrated.open();
     const base = inputs();
     const settings = {
@@ -151,7 +151,6 @@ describe("rows' line 2", () => {
         { name: 'acme/widgets', folder: 'D:/git/widgets' },
         { name: 'fabrikam/portal', folder: 'D:/git/portal' },
       ],
-      primaryRepo,
       sources: {
         github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: 'dev', options: {}, identity: { defaultRepository: { repository: 'acme/widgets', setting: 'repo' }, labels: [], claims: [] } },
         zoho: { kind: 'zoho', pollIntervalSeconds: 300, repository: 'fabrikam/portal', triagePlaybook: '', setupPrompt: '', namespace: 'support', options: {} },
@@ -177,32 +176,30 @@ describe("rows' line 2", () => {
     { source: 'adhoc', key: '13', ref: '#13', repoRoot: 'D:/scratch/notes', playbook: null, interactive: true },
   ];
 
-  it('names each repository but the primary one, qualifying a name two known repositories share, and a folder no repository holds by its name', () => {
+  it('names each repository, qualifying a name two known repositories share, and a folder no repository holds by its name', () => {
     // Windows, where folders compare without case and either separator.
     onPlatform('win32', () => {
-      const shown = rows('acme/widgets', TICKETS);
+      const shown = rows(TICKETS);
 
-      // The primary repository, here GitHub's default, is never named.
-      expect(shown.get('18941')).not.toHaveProperty('repo');
+      // A GitHub ticket is in its source's default repository.
+      expect(shown.get('18941')!.repo).toEqual({ text: 'widgets', title: 'acme/widgets' });
       expect(shown.get('contoso-labs/app#7')!.repo).toEqual({ text: 'contoso-labs/app', title: 'contoso-labs/app' });
       // A Zoho ticket is in its source's repository; its name is unique, so it shows alone.
       expect(shown.get('104233')!.repo).toEqual({ text: 'portal', title: 'fabrikam/portal' });
       // An ad-hoc folder inside a listed repository's folder is that repository, compared case and separator blind.
       expect(shown.get('12')!.repo).toEqual({ text: 'acme/app', title: 'acme/app' });
       expect(shown.get('13')!.repo).toEqual({ text: 'notes', title: 'D:/scratch/notes' });
-      // The same ad-hoc folder's repository is hidden once it is the primary one.
-      expect(rows('acme/app', TICKETS).get('12')).not.toHaveProperty('repo');
     });
   });
 
   it("gives a source's reference without its repository, and an ad-hoc row none", () => {
-    const shown = rows('', TICKETS);
+    const shown = rows(TICKETS);
 
     expect(['18941', 'contoso-labs/app#7', '104233', '12', '13'].map((title) => shown.get(title)!.ref)).toEqual(['#18941', '#7', '#104233', undefined, undefined]);
   });
 
   it('marks a stand-in playbook, which search still matches, and a real one not', () => {
-    const shown = rows('', TICKETS);
+    const shown = rows(TICKETS);
 
     expect(shown.get('18941')).toMatchObject({ playbook: 'dev:review-pr' });
     expect(shown.get('18941')).not.toHaveProperty('standIn');

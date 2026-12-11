@@ -191,6 +191,6 @@ function loadMoved(deps: ConfigServiceDeps, read: SettingsText, previous: Config
     deps.log(`settings: settings.json: ${line}`, 'warn');
   }
 
-  // Only moved repo roots are told on the bell; the background's moved Dim and Blur only log.
+  // Only moved repo roots are told on the bell; the background's moved Dim and Blur and dropped removed settings only log.
   return moved.repos ? { config: { ...config, repoMove: { written: true } }, wrote: true } : { config, wrote: false };
 }

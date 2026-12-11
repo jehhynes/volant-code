@@ -1,7 +1,7 @@
-import { PRIMARY_REPO_FIELD, REPO_FIELDS } from '@volant/domain/settings/sections';
+import { REPO_FIELDS } from '@volant/domain/settings/sections';
 import type { Issue, Json } from '@volant/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
-import { type FieldOption, type Section, declaredField, getAt, isObject, withCurrent } from '../fields.js';
+import { type FieldOption, isObject, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type SettingsPage, item, settingsPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
@@ -12,7 +12,7 @@ export interface RepoRow {
   folder: string;
 }
 
-const LEDE = 'The repositories sessions run in, each with its main checkout. Sources and schedules name them, and rows name every one but the primary repository.';
+const LEDE = 'The repositories sessions run in, each with its main checkout. Sources and schedules name them.';
 
 /** The repositories of the settings being edited; on a paired device, which reads no `repos`, the file's as the server gave them. */
 export function repoRows(state: EditorState): RepoRow[] {
@@ -40,31 +40,19 @@ export function repoOptions(state: EditorState, current: Json | undefined): Fiel
   return withCurrent([{ value: '', label: 'None' }, ...named.map((row) => ({ value: row.name, label: row.name, title: row.folder }))], current);
 }
 
-/** The page's sections: the list, then the primary repository, chosen from it once it lists one or while one is set. */
-function reposSections(state: EditorState): Section[] {
-  const current = getAt(state.value ?? undefined, 'primaryRepo');
-  const offered = current !== undefined || repoRows(state).some((row) => row.name !== '');
-
-  return [
-    { heading: '', block: 'repos', fields: [] },
-    ...(offered ? [{ heading: '', fields: [{ ...declaredField(PRIMARY_REPO_FIELD, 'primaryRepo'), kind: 'select' as const, options: repoOptions(state, current) }] }] : []),
-  ];
-}
-
 export const REPOS: SettingsPage = {
   category: 'Work',
   key: 'repos',
-  owns: ['repos', 'primaryRepo'],
+  owns: ['repos'],
   holds: (page) => page === 'repos',
   entry: (state) => item(state, 'repos', 'Repositories'),
   pages: () => ['repos'],
-  paths: () => ['repos', 'primaryRepo'],
-  sections: reposSections,
+  paths: () => ['repos'],
   view: (state) =>
     settingsPage(
       state,
       'Repositories',
-      reposSections(state),
+      [{ heading: '', block: 'repos', fields: [] }],
       state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [],
       state.local ? [] : ['Change repositories on the computer that runs Volant Code.'],
       LEDE,

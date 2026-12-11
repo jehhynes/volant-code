@@ -67,7 +67,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
 
 /**
  * A row of the list, drawn in three lines from the server's list row: line 1 the primary ticket's source logo (with the priority dot on its
- * top-right corner), the title, the questions waiting and the time; line 2, left out when empty, the repository unless it is the primary one,
+ * top-right corner), the title, the questions waiting and the time; line 2, left out when empty, the repository,
  * the ticket's reference in its source, the playbook unless a stand-in (without its namespace prefix, full name in tooltip), secondary links
  * (icon-only by default, with numbers when shown), then the comment icon and Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
@@ -119,7 +119,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const ticketOpens = row.url === '' ? undefined : opens('ticket');
   // Line 1's source logo opens the ticket too; it is the ticket's Tab stop only where line 2 shows no reference.
   const logoLink = ticketOpens !== undefined && row.ref === undefined;
-  // Line 2's repository, never the primary one: it gives way first, down to its icon and a few letters, with its whole name in the tooltip.
+  // Line 2's repository: it gives way first, down to its icon and a few letters, with its whole name in the tooltip.
   const repo =
     row.repo === undefined ? null : (
       <span class="row-repo" title={row.repo.title}>

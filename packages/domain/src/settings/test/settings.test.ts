@@ -44,7 +44,6 @@ describe('parseSettings', () => {
         sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, autoStart: true, codeMode: false },
         triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
         repos: [],
-        primaryRepo: '',
         sources: {},
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
@@ -71,7 +70,6 @@ describe('parseSettings', () => {
         sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
-        primaryRepo: 'acme/widgets',
         sources: {
           github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
@@ -86,7 +84,6 @@ describe('parseSettings', () => {
         sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
-        primaryRepo: 'acme/widgets',
         sources: {
           github: {
             kind: 'github',
@@ -237,17 +234,6 @@ describe('parseSettings', () => {
         ],
       });
       expect(repos({ app: 'D:/git/app' })).toEqual({ errors: [{ path: 'repos', message: 'repos must be a list of repositories, each with a name and a folder.', scope: 'file' }] });
-    });
-
-    it('refuses a primary repository the list lacks or that is not a name', () => {
-      expect(repos([{ name: 'acme/app', folder: 'D:/git/app' }], { primaryRepo: 'acme/site' })).toEqual({
-        errors: [{ path: 'primaryRepo', message: 'primaryRepo names acme/site, which is not in Settings › Repositories.', scope: 'file' }],
-      });
-      expect(repos([{ name: 'acme/app', folder: 'D:/git/app' }], { primaryRepo: 3 })).toEqual({
-        errors: [{ path: 'primaryRepo', message: 'primaryRepo must be the name of a repository in Settings › Repositories.', scope: 'file' }],
-      });
-      // Empty chooses none, as leaving it out does.
-      expect(repos([{ name: 'acme/app', folder: 'D:/git/app' }], { primaryRepo: '' })).toMatchObject({ settings: { primaryRepo: '' } });
     });
 
     it("refuses a source's repository or a schedule's repo that names no entry", () => {

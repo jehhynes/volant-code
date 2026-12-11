@@ -714,7 +714,7 @@ describe('drawing', () => {
       listRow(1, { repo: { text: 'fleet-telemetry-api', title: 'fabrikam/fleet-telemetry-api' }, ref: '#18941', url: 'https://github.com/fabrikam/fleet-telemetry-api/issues/18941', playbook: 'dev:review-pr', links, comment: { glyph: '\u{ea6b}', title: 'Check it' }, returned: 2 }),
       // An ad-hoc row: its folder's repository, no reference, and its stand-in left off.
       listRow(2, { ticket: 'app 12', repo: { text: 'acme/app', title: 'acme/app' }, playbook: 'ad-hoc', standIn: true }),
-      // The primary repository's ad-hoc work: nothing left for line 2.
+      // Ad-hoc work in no known repository: nothing left for line 2.
       listRow(3, { ticket: 'app 13', playbook: 'session', standIn: true }),
     ];
 
@@ -810,7 +810,7 @@ describe('drawing', () => {
     // The provider's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
     // names it; the button shows the work item's title over the session's name, both in its tooltip.
     const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
-    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], primaryRepo: '', schedules: [], autoStart: true, providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }), 'button.picker');
+    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }), 'button.picker');
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.provider')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
       [['codicon', 'provider', 'title'], 'Codex', 'Review PR 21576'],
       [['codicon', 'provider', 'title'], 'Claude', 'Fix the badge'],

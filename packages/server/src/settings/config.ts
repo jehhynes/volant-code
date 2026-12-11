@@ -19,6 +19,7 @@ import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 import { hasCheckout } from '../sessions/sessionStarts.js';
 import { moveBackgroundLook } from './moveBackgroundLook.js';
+import { dropRemovedSettings } from './dropRemovedSettings.js';
 import { moveRepoRoots, withoutRepoRoots } from './moveRepoRoots.js';
 
 export interface Config {
@@ -316,7 +317,7 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/** Reads settings.json for the settings editor, valid or not, with older keys under their current names so a save writes those. */
+/** Reads settings.json for the settings editor, valid or not, with older keys under their current names and removed ones left out, so a save writes those. */
 export function readSettingsFile(configDir: string): SettingsFile {
   const path = settingsPath(configDir);
   const text = readText(path);
@@ -327,7 +328,10 @@ export function readSettingsFile(configDir: string): SettingsFile {
   }
 
   try {
-    return { ...file, value: withCurrentKeys(JSON.parse(text)) as Json };
+    // A removed setting's key is left out, so a save, which a file that does not load needs, drops it.
+    const parsed: unknown = JSON.parse(text);
+
+    return { ...file, value: withCurrentKeys(dropRemovedSettings(parsed)?.value ?? parsed) as Json };
   } catch (error) {
     return { ...file, value: null, error: `settings.json is not valid JSON: ${(error as Error).message}` };
   }
@@ -368,7 +372,9 @@ export function filePluginPaths(read: SettingsText, providers: ProviderDeclarati
     // As the file loads once its old keys move, so a file that still holds them names its plugins.
     const file: unknown = JSON.parse(read.text);
 
-    return pluginPaths(withoutRepoRoots(moveBackgroundLook(file)?.value ?? file), providers);
+    const looked = moveBackgroundLook(file)?.value ?? file;
+
+    return pluginPaths(withoutRepoRoots(dropRemovedSettings(looked)?.value ?? looked), providers);
   } catch {
     return null;
   }
@@ -494,10 +500,10 @@ function fileIdentities(file: unknown, plugins: PluginSet): Record<string, strin
 }
 
 /**
- * settings.json's text with the one background's Dim and Blur moved to the dark scheme's ({@link moveBackgroundLook}) and its repo roots moved
- * into `repos` ({@link moveRepoRoots}), formatted as a save writes it, with a line for each moved key and whether repo roots moved; or why the
- * repo roots are not moved, which a result that would not load is too; null when the text holds no old key, or only the background's in a file
- * that would not load, whose parse then says why.
+ * settings.json's text with the one background's Dim and Blur moved to the dark scheme's ({@link moveBackgroundLook}), removed settings dropped
+ * ({@link dropRemovedSettings}) and its repo roots moved into `repos` ({@link moveRepoRoots}), formatted as a save writes it, with a line for
+ * each moved or dropped key and whether repo roots moved; or why the repo roots are not moved, which a result that would not load is too; null
+ * when the text holds no old key, or only the background's or removed ones in a file that would not load, whose parse then says why.
  */
 export function movedSettings(
   read: SettingsText,
@@ -520,21 +526,23 @@ export function movedSettings(
   }
 
   const look = moveBackgroundLook(file);
-  const moved = moveRepoRoots(look?.value ?? file, fileIdentities(file, plugins), stored, home);
+  const dropped = dropRemovedSettings(look?.value ?? file);
+  const kept = dropped?.value ?? look?.value ?? file;
+  const moved = moveRepoRoots(kept, fileIdentities(file, plugins), stored, home);
 
   if (moved !== null && 'refused' in moved) {
     return { refused: `Repo roots were not moved to Settings › Repositories: ${moved.refused}` };
   }
 
-  if (moved === null && look === null) {
+  if (moved === null && look === null && dropped === null) {
     return null;
   }
 
-  const text = `${JSON.stringify(moved?.value ?? look!.value, null, 2)}\n`;
+  const text = `${JSON.stringify(moved?.value ?? kept, null, 2)}\n`;
   const loaded = configOf({ text }, providers, undefined, recorded, plugins);
 
   if (loaded.settingsError === null) {
-    return { text, lines: [...(look?.lines ?? []), ...(moved?.lines ?? [])], repos: moved !== null };
+    return { text, lines: [...(look?.lines ?? []), ...(dropped?.lines ?? []), ...(moved?.lines ?? [])], repos: moved !== null };
   }
 
   return moved === null ? null : { refused: `Repo roots were not moved to Settings › Repositories: ${loaded.settingsError}` };
