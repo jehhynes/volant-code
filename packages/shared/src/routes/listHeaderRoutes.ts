@@ -46,7 +46,7 @@ export interface PageRow {
   standIn?: true;
   /**
    * Line 2: the ticket's links, each with its codicon glyph or SVG icon, its colour in each theme or none, and its state on its host when read;
-   * then at the line's end the comment icon and the Returned count.
+   * then at the line's end the playbook, the comment icon and the Returned count.
    */
   links: Array<{ label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string; icon?: SourceIcon; color: { dark: string; light: string } | null; state?: LinkState; mentioned: boolean }>;
   returned: number;

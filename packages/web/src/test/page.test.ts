@@ -585,7 +585,7 @@ describe('drawing', () => {
     expect(html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session() }), 'button.picker')).not.toContain('unread-dot');
   });
 
-  it("draws a row's three lines: source icon with priority dot, title and time; playbook, links, and the comment and Returned right-aligned; mark and details", () => {
+  it("draws a row's three lines: source icon with priority dot, title and time; links, then the playbook, comment and Returned right-aligned; mark and details", () => {
     const root = document.createElement('div');
     const links: PageRow['links'] = [
       { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
@@ -614,8 +614,8 @@ describe('drawing', () => {
     expect(head!.querySelector('.row-title')!.textContent).toBe('Item 1');
     expect(head!.querySelector('.row-time')!.textContent).toBe('2h');
     expect(head!.querySelector('.row-time')!.getAttribute('title')).toBe('In queue since 11:40');
-    // Line 2 in order: playbook, secondary links, and the comment and Returned right-aligned at the end; this row has no reference, so line 1's logo links the ticket.
-    expect([...line2!.children].map((child) => child.className)).toEqual(['playbook', 'row-links', 'row-line-end']);
+    // Line 2 in order: secondary links, then at its end the playbook, the comment and Returned; this row has no reference, so line 1's logo links the ticket.
+    expect([...line2!.children].map((child) => child.className)).toEqual(['row-links', 'playbook', 'row-line-end']);
     expect([...line2!.querySelector('.row-line-end')!.children].map((child) => child.className)).toEqual(['codicon comment', 'returned']);
     expect([...line2!.querySelectorAll('.row-links > .row-link')].map((child) => child.className)).toEqual(['row-link link pr link-color', 'row-link link issue mentioned']);
     // Secondary links are icon-only when showItemNumbers is OFF, keeping aria-label and full title; GitHub issue uses the solid SVG icon, not the outline glyph.
@@ -636,7 +636,7 @@ describe('drawing', () => {
     // With showItemNumbers = true: link numbers appear on line 2.
     root.innerHTML = html(renderList([listGroup('progress', [full])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
     const shownLine2 = root.querySelector<HTMLElement>('[data-work-item="1"] .row-line:not(.row-details)')!;
-    expect([...shownLine2.children].map((child) => child.className)).toEqual(['playbook', 'row-links numbered', 'row-line-end']);
+    expect([...shownLine2.children].map((child) => child.className)).toEqual(['row-links numbered', 'playbook', 'row-line-end']);
     // The numbered links and their icon-only copy, which shows when they do not fit, each named for screen readers.
     expect(shownLine2.querySelector<HTMLElement>('.row-links')!.style.getPropertyValue('--icons')).toBe('2');
     expect([...shownLine2.querySelectorAll('.row-links-full > .row-link')].map((link) => link.className)).toEqual(['row-link link pr link-color', 'row-link link issue mentioned']);
@@ -722,7 +722,7 @@ describe('drawing', () => {
 
     const line2 = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-line:not(.row-details)`);
 
-    expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-link ticket ref', 'playbook', 'row-links', 'row-line-end']);
+    expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-link ticket ref', 'row-links', 'playbook', 'row-line-end']);
     expect(line2(1)!.querySelector('.row-repo')!.getAttribute('title')).toBe('fabrikam/fleet-telemetry-api');
     expect([...line2(1)!.querySelector('.row-repo')!.children].map((child) => [child.className, child.textContent])).toEqual([
       ['codicon codicon-repo', ''],

@@ -67,9 +67,9 @@ export function linkColor(color: { dark: string; light: string } | null): Record
 
 /**
  * A row of the list, drawn in three lines from the server's list row: line 1 the primary ticket's source logo (with the priority dot on its
- * top-right corner), the title, the questions waiting and the time; line 2, left out when empty, the repository,
- * the ticket's reference in its source, the playbook unless a stand-in (without its namespace prefix, full name in tooltip), secondary links
- * (icon-only by default, with numbers when shown), then the comment icon and Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
+ * top-right corner), the title, the questions waiting and the time; line 2, left out when empty, the repository, the ticket's reference in
+ * its source and secondary links (icon-only by default, with numbers when shown), then at its end the playbook unless a stand-in (in italic,
+ * without its namespace prefix, full name in tooltip), the comment icon and Returned; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
  * A work item's icon tile sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
  */
@@ -283,8 +283,8 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
               <span class="row-line">
                 {repo}
                 {ref}
-                {playbook}
                 {links}
+                {playbook}
                 {end}
               </span>
             )}

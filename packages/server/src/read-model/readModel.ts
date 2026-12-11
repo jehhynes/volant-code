@@ -106,8 +106,8 @@ export interface PageRow {
   /** `playbook` stands in for a playbook: an ad-hoc work item's origin or a running triage (`realPlaybook`); line 2 leaves it out. */
   standIn?: true;
   /**
-   * Line 2 after the playbook: the ticket's links, a link to the ticket itself left out, mentioned ones last; then at its end the comment icon
-   * with the comments, oldest first, as its tooltip, and the Returned count.
+   * Line 2 after the reference: the ticket's links, a link to the ticket itself left out, mentioned ones last; then at its end the playbook, the
+   * comment icon with the comments, oldest first, as its tooltip, and the Returned count.
    */
   links: RowLink[];
   returned: number;
