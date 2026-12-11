@@ -1,0 +1,379 @@
+// The worktree browser: every worktree of the repositories in Settings, grouped by repository, each with the work item that used it last and
+// its uncommitted files, and the chosen one's Changes and Files, read-only. On a wide page the list takes the work items list's column and the
+// worktree the conversation's place; on a phone the list is a view of its own, and a worktree drills into its own view. Only this module
+// writes its slice.
+import type { ComponentChild, VNode } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { call, read as readRoute } from '../connection/call.js';
+import type { Post } from '../connection/call.js';
+import type { Answer, RequestDeps } from '../connection/request.js';
+import type { DiffModule } from '../diff/types.js';
+import { errorOf } from '../files/repositoryModel.js';
+import { useSlice } from '../shell/store.js';
+import type { Store } from '../shell/store.js';
+import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } from '@volant/shared/routes/worktreeRoutes';
+import type { BrowsedRepository, BrowsedWorktree } from '@volant/shared/routes/worktreeRoutes';
+import { browseTabs } from './browseTabs.js';
+
+export interface WorktreeBrowserView {
+  readonly open: boolean;
+  readonly repos: readonly BrowsedRepository[] | null;
+  readonly errors: readonly { readonly root: string; readonly error: string }[];
+  readonly loading: boolean;
+  readonly error: string | null;
+  /** The list's filter, by folder, branch or work item. */
+  readonly filter: string;
+  /** The worktree shown; null shows the list alone on a phone. */
+  readonly selected: string | null;
+  readonly tab: 'changes' | 'files';
+  /** Each worktree's uncommitted files as last read; null when git did not answer in time. */
+  readonly counts: ReadonlyMap<string, number | null>;
+}
+
+export interface WorktreeBrowserPorts {
+  requests: RequestDeps;
+  key(): string | null;
+  /** Whether this is this computer's page, which can open VS Code. */
+  local(): boolean;
+  post: Post<Answer>;
+  loadDiff(): Promise<DiffModule | null>;
+  signal: AbortSignal;
+  /** Opens a work item with its Changes tab on `path`, picked, when it is one of its worktrees. */
+  goTo(workItemId: number, path: string): void;
+  /** The browser opened: Task Manager and Settings close. */
+  opened(): void;
+  showToast(text: string): void;
+  /** How often the Files tab's file on disk is read again while it shows. */
+  pollMs: number;
+}
+
+const closed = (): WorktreeBrowserView => ({ open: false, repos: null, errors: [], loading: false, error: null, filter: '', selected: null, tab: 'changes', counts: new Map() });
+
+/** Whether a worktree shows under the filter: by its folder, branch, HEAD or work item. */
+export const shownBy = (filter: string, worktree: BrowsedWorktree): boolean => {
+  const query = filter.trim().toLowerCase();
+
+  return query === '' || [worktree.name, worktree.branch ?? '', worktree.head ?? '', worktree.workItem?.title ?? '', worktree.path].some((text) => text.toLowerCase().includes(query));
+};
+
+/** A row's second line: its branch, or the detached HEAD, then its work item, or that it is the main worktree or has none. */
+export const secondLine = (worktree: BrowsedWorktree): string =>
+  `${worktree.branch ?? `detached at ${(worktree.head ?? '').slice(0, 7)}`} · ${worktree.workItem?.title ?? (worktree.main ? 'main worktree' : 'no work item')}`;
+
+/** Adds the browser's slice to the page's store, and its tabs' slices to `tabsStore`, a store of their own, and gives its commands and components. */
+export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeBrowserPorts) {
+  const slice = store.own<'worktreeBrowser', WorktreeBrowserView>('worktreeBrowser', closed());
+  const update = (change: Partial<WorktreeBrowserView>): void => slice.set({ ...slice.get(), ...change });
+  let reads = 0;
+  const tabs = browseTabs(tabsStore, {
+    requests: ports.requests,
+    key: ports.key,
+    local: ports.local,
+    loadDiff: ports.loadDiff,
+    showing: () => slice.get().tab,
+    show: (tab) => update({ tab }),
+    visible: () => document.visibilityState === 'visible' && slice.get().open,
+  });
+
+  /** Reads the uncommitted files of each listed worktree, a batch at a time, so a repository with dozens of worktrees fills in as they come. */
+  const readCounts = async (repos: readonly BrowsedRepository[], order: number): Promise<void> => {
+    const paths = repos.flatMap((repo) => repo.worktrees.map((worktree) => worktree.path));
+    const key = ports.key();
+
+    for (let start = 0; key !== null && start < paths.length; start += STATUS_BATCH) {
+      const answered = await readRoute(ports.requests, BROWSE_STATUS, key, { paths: paths.slice(start, start + STATUS_BATCH).join('\n') });
+
+      if (order !== reads || !slice.get().open) {
+        return;
+      }
+
+      if ('value' in answered) {
+        const counts = new Map(slice.get().counts);
+
+        for (const row of answered.value.rows) {
+          counts.set(row.path, row.changed);
+        }
+
+        update({ counts });
+      }
+    }
+  };
+
+  /** Reads the repositories in Settings and their worktrees, then their counts. */
+  const readList = async (): Promise<void> => {
+    const key = ports.key();
+    const order = ++reads;
+
+    if (key === null) {
+      return;
+    }
+
+    update({ loading: true });
+
+    const answered = await readRoute(ports.requests, BROWSE_REPOSITORIES, key, {});
+
+    if (order !== reads || !slice.get().open) {
+      return;
+    }
+
+    if ('value' in answered) {
+      update({ loading: false, error: null, repos: answered.value.repos, errors: answered.value.errors });
+      void readCounts(answered.value.repos, order);
+    } else {
+      update({ loading: false, error: errorOf(answered) });
+    }
+  };
+
+  const select = (path: string | null): void => {
+    update({ selected: path });
+    tabs.follow(path);
+  };
+
+  const close = (): void => {
+    if (slice.get().open) {
+      reads++;
+      slice.set({ ...closed(), selected: slice.get().selected, tab: slice.get().tab });
+    }
+  };
+
+  // The Files tab's file on disk, read again while it shows.
+  const filePoll = setInterval(() => tabs.pollFile(), ports.pollMs);
+
+  ports.signal.addEventListener('abort', () => clearInterval(filePoll));
+  // The page shows again: the list is read again, as on Refresh.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && slice.get().open && void readList(), { signal: ports.signal });
+
+  const commands = {
+    get: slice.get,
+    subscribe: slice.subscribe,
+    isOpen: (): boolean => slice.get().open,
+
+    /** Opens the browser, reading its list; the worktree shown before shows again on a wide page. */
+    open(): void {
+      if (!slice.get().open) {
+        update({ open: true });
+        ports.opened();
+        void readList();
+      }
+    },
+    close,
+    toggle(): void {
+      if (slice.get().open) {
+        close();
+      } else {
+        commands.open();
+      }
+    },
+    refresh(): void {
+      void readList();
+      tabs.refresh();
+    },
+    select,
+    /** Back to the list from a worktree, as a phone's back does. */
+    back(): void {
+      select(null);
+    },
+    setFilter(filter: string): void {
+      update({ filter });
+    },
+    showTab(tab: 'changes' | 'files'): void {
+      update({ tab });
+      tabs.open(tab);
+    },
+    async openCode(path: string): Promise<void> {
+      const answered = await call(ports.post, BROWSE_OPEN_CODE, { wt: path });
+
+      if ('failed' in answered) {
+        ports.showToast(String(answered.failed.body['error'] ?? 'VS Code could not open that worktree.'));
+      }
+    },
+    goTo(workItemId: number, path: string): void {
+      close();
+      ports.goTo(workItemId, path);
+    },
+  };
+
+  /** The worktree shown, as last listed. */
+  const shownWorktree = (): { repo: BrowsedRepository; worktree: BrowsedWorktree } | null => {
+    const { repos, selected } = slice.get();
+
+    for (const repo of repos ?? []) {
+      const worktree = repo.worktrees.find((one) => one.path === selected);
+
+      if (worktree !== undefined) {
+        return { repo, worktree };
+      }
+    }
+
+    return null;
+  };
+
+  /** The list column's head: its title and Refresh. */
+  const SideHead = (): VNode => {
+    const view = useSlice(slice);
+
+    return (
+      <div class="wt-list-head">
+        <h2>Worktrees</h2>
+        <button class="icon" type="button" data-action="worktrees-refresh" title="Refresh" aria-label="Refresh" disabled={view.loading} onClick={commands.refresh}>
+          <span class={`codicon codicon-refresh${view.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
+        </button>
+      </div>
+    );
+  };
+
+  /** The list: the filter, then one group per repository, its main worktree first, each row its folder, branch, work item and count. */
+  const List = (): VNode => {
+    const view = useSlice(slice);
+
+    return (
+      <div class="wt-list">
+        <label class="tree-search wt-filter">
+          <span class="codicon codicon-search" aria-hidden="true"></span>
+          <input type="search" data-action="worktrees-filter" placeholder="Filter worktrees and branches" aria-label="Filter worktrees and branches" value={view.filter} onInput={(event) => commands.setFilter((event.target as HTMLInputElement).value)} />
+        </label>
+        <div class="wt-scroll">
+          {view.error !== null ? <p class="wt-note error">{view.error}</p> : null}
+          {view.repos === null && view.error === null ? <p class="wt-note">Reading the repositories…</p> : null}
+          {view.repos !== null && view.repos.length === 0 && view.errors.length === 0 ? <p class="wt-note">Add repositories in Settings › Repositories to browse their worktrees.</p> : null}
+          {(view.repos ?? []).map((repo) => {
+            const shown = repo.worktrees.filter((one) => shownBy(view.filter, one));
+
+            return shown.length === 0 ? null : (
+              <section class="wt-repo" key={repo.root} aria-label={repo.name}>
+                <h3 class="wt-repo-head" title={repo.root}>
+                  <span class="codicon codicon-repo" aria-hidden="true"></span>
+                  <span class="name">{repo.name}</span>
+                  <span class="path">{repo.root}</span>
+                </h3>
+                {shown.map((worktree) => (
+                  <WorktreeItem key={worktree.path} worktree={worktree} selected={worktree.path === view.selected} changed={view.counts.get(worktree.path)} />
+                ))}
+              </section>
+            );
+          })}
+          {view.errors.map((one) => (
+            <p class="wt-note error" key={one.root}>
+              {one.error}
+            </p>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  function WorktreeItem({ worktree, selected, changed }: { worktree: BrowsedWorktree; selected: boolean; changed: number | null | undefined }): VNode {
+    const icon = worktree.main ? 'home' : worktree.branch === null ? 'git-commit' : 'git-branch';
+
+    return (
+      <button class={`wt-item${selected ? ' selected' : ''}`} type="button" data-action="worktree-open" data-path={worktree.path} aria-current={selected ? 'true' : undefined} title={worktree.path} onClick={() => select(worktree.path)}>
+        <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+        <span class="wt-name">{worktree.name}</span>
+        <span class="wt-end">
+          {worktree.locked ? <span class="codicon codicon-lock" title="Locked" aria-label="Locked"></span> : null}
+          {changed != null && changed > 0 ? (
+            <span class="worktree-count" title={`${changed} uncommitted ${changed === 1 ? 'change' : 'changes'}`}>
+              {changed}
+            </span>
+          ) : null}
+        </span>
+        <span class="wt-sub">{secondLine(worktree)}</span>
+      </button>
+    );
+  }
+
+  /** The worktree's head: its folder, repository, branch and path, then Open in VS Code on this computer and Go to this work item. */
+  const MainHead = ({ phone, back }: { phone: boolean; back: () => void }): VNode | null => {
+    useSlice(slice);
+
+    const shown = shownWorktree();
+
+    if (shown === null) {
+      return null;
+    }
+
+    const { repo, worktree } = shown;
+    const item = worktree.workItem;
+
+    return (
+      <div class="wt-view-head">
+        {phone ? (
+          <button class="back" type="button" data-action="worktree-back" title="Back to the worktrees" aria-label="Back to the worktrees" onClick={back}>
+            <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+          </button>
+        ) : (
+          <span class={`codicon codicon-${worktree.main ? 'home' : 'git-branch'} wt-head-icon`} aria-hidden="true"></span>
+        )}
+        <div class="wt-title">
+          <div class="name">{worktree.name}</div>
+          <div class="sub" title={worktree.path}>{`${repo.name} · ${worktree.branch === null ? `detached at ${(worktree.head ?? '').slice(0, 7)}` : `branch ${worktree.branch}`} · ${worktree.path}`}</div>
+        </div>
+        {ports.local() ? (
+          <button class="wt-icon-button" type="button" data-action="worktree-open-code" title="Open in VS Code" aria-label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)}>
+            <span class="codicon codicon-vscode" aria-hidden="true"></span>
+          </button>
+        ) : null}
+        {item === undefined || phone ? null : (
+          <button class="wt-goto" type="button" data-action="worktree-go-to" title={`Open ${item.title} on this worktree`} onClick={() => commands.goTo(item.id, worktree.path)}>
+            <span class="codicon codicon-checklist" aria-hidden="true"></span>
+            Go to this work item
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  /** The worktree's Changes and Files, in their own strip, drawn again on their own store's changes. */
+  const MainBody = ({ phone }: { phone: boolean }): VNode => {
+    const view = useSlice(slice);
+
+    useSlice(tabs.changed);
+
+    const shown = shownWorktree();
+    const ref = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+      if (shown !== null) {
+        tabs.open(view.tab);
+      }
+    }, [shown?.worktree.path, view.tab]);
+
+    if (shown === null) {
+      return <div class="wt-view empty">{view.repos === null ? null : <p class="wt-note">Choose a worktree to see its changes and files.</p>}</div>;
+    }
+
+    const item = shown.worktree.workItem;
+    const kind = view.tab === 'files' ? tabs.filesTab : tabs.changesTab;
+    const Pane = kind.pane.Pane;
+    const tab = (id: 'changes' | 'files', label: string, icon: string): ComponentChild => (
+      <button class={`tab wt-tab${view.tab === id ? ' selected' : ''}`} type="button" role="tab" data-action={`worktree-tab-${id}`} aria-selected={view.tab === id} onClick={() => commands.showTab(id)}>
+        <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+        <span class="label">{label}</span>
+      </button>
+    );
+
+    return (
+      <div class="wt-view" ref={ref}>
+        {phone && item !== undefined ? (
+          <div class="wt-goto-row">
+            <button class="wt-goto" type="button" data-action="worktree-go-to" onClick={() => commands.goTo(item.id, shown.worktree.path)}>
+              <span class="codicon codicon-checklist" aria-hidden="true"></span>
+              Go to this work item
+            </button>
+          </div>
+        ) : null}
+        <div class="wt-tabs" role="tablist" aria-label="Worktree">
+          {tab('changes', 'Changes', 'diff-multiple')}
+          {tab('files', 'Files', 'files')}
+        </div>
+        <div class={`wt-pane ${(kind.pane.classes?.() ?? []).join(' ')}`}>
+          <Pane workItemId={null} />
+        </div>
+      </div>
+    );
+  };
+
+  return { ...commands, tabs, SideHead, List, MainHead, MainBody };
+}
+
+export type WorktreeBrowser = ReturnType<typeof worktreeBrowser>;

@@ -33,7 +33,7 @@ export interface FilesDeps extends TabDeps {
   /** Shows a file's diff in the Changes tab, in a range. */
   openDiff(path: string, range: ChangeRange): void;
   /** Opens a worktree file in its own file tab, at its line. */
-  openTab(path: string, line: number | null): void;
+  openTab?(path: string, line: number | null): void;
   /** Reads the list and the trees again, past the stack's caches, as Refresh does. */
   refresh(): void;
 }
@@ -197,10 +197,12 @@ export function filesSlice(store: Store, deps: FilesDeps) {
 
       const root = currentRoot(deps.repository.get().reads.stack, deps.repository.get().wt);
 
-      deps.openTab(root === '' ? file.path : `${root}/${file.path}`, file.line);
+      deps.openTab?.(root === '' ? file.path : `${root}/${file.path}`, file.line);
     },
 
     refresh: deps.refresh,
+    /** Whether a file opens in a tab of its own: in a work item, not in the browser. */
+    opensTabs: deps.openTab !== undefined,
   };
 }
 
@@ -255,7 +257,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
             extra={
               <>
                 {diskDiff(repository, view.file.path) === null ? null : <DiffButton onDiff={files.openDiff} />}
-                <OpenTabButton onOpen={files.openInTab} />
+                {files.opensTabs ? <OpenTabButton onOpen={files.openInTab} /> : null}
               </>
             }
             wrapped={shown.wrap}

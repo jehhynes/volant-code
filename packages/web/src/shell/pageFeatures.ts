@@ -73,6 +73,7 @@ import { selection as selectionSlice } from './selection.js';
 import type { Answered, Target } from './selection.js';
 import type { Frame } from './shell.js';
 import type { Store } from './store.js';
+import { worktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import { EVENTS } from './streamEvents.js';
 import { toast } from './toast.js';
 import { holdViewport } from './viewportHold.js';
@@ -126,6 +127,8 @@ export interface FeatureHooks {
 /** The page's own parts the features are built on. */
 export interface FeatureBase {
   readonly store: Store;
+  /** The worktree browser's Changes and Files tabs' store, apart from the page's, so a work item's tabs keep their state. */
+  readonly browseStore: Store;
   /** Names the element a command focuses once the page has drawn its change; the page's tree alone focuses it. */
   readonly focus: Pick<FocusSlot, 'after'>;
   /** The page's listeners on its root, the document and the window end with it. */
@@ -136,7 +139,7 @@ export interface FeatureBase {
 export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'lightbox' | 'toast' | 'settings' | 'pageBackground'>;
 
 /** Builds the page's features into `shell`'s hosts. */
-export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, focus, signal }: FeatureBase, hooks: FeatureHooks) {
+export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, browseStore, focus, signal }: FeatureBase, hooks: FeatureHooks) {
   // Every request ends within its time (request.ts): the page's controllers read through `readFetch`, and a declared route within its own.
   const timers = { fetch: deps.fetch, setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
   const readFetch = timedFetch(timers, READ_MS);
@@ -269,7 +272,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
     { store, moments, requests: timers, post, newOp, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
-    { connection: link, session, tabs, composer, parts: () => ({ documents }) },
+    { connection: link, session, tabs, composer, away: () => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen(), parts: () => ({ documents }) },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
@@ -431,6 +434,29 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
   });
   const holderRestart = restartHolder(store, post, headerDialogs);
+  // The worktree browser (worktreeBrowser.tsx): its list in the page's store, its Changes and Files in a store of their own.
+  const worktreeView = worktreeBrowser(store, browseStore, {
+    requests: timers,
+    key: link.key,
+    local: link.local,
+    post,
+    loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
+    signal,
+    goTo: (workItemId, path) => {
+      repository.pickOnOpen(workItemId, path);
+      listView.drawer.close();
+      void selecting.select(workItemId);
+    },
+    opened: () => {
+      held.close();
+      listView.drawer.close();
+    },
+    showToast: (text) => toastBox.show(text),
+    pollMs: filePollMs,
+  });
+
+  // Task Manager or Settings opening closes the browser.
+  held.subscribe((next, before) => next.open && !before.open && worktreeView.close());
 
   // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
   // After the composer, whose quote the file viewer's Quote fills.
@@ -469,7 +495,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       openNewTab: (url) => openNewTab(url),
       focusAfterDraw: focus.after,
     },
-    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane, held },
+    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
@@ -500,7 +526,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     events: window,
     platform: navigator.platform,
     standalone,
-    covered: () => settingsPane.isOpen() || held.isOpen() || layers.modal(),
+    covered: () => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen() || layers.modal(),
     closeShown: () => tabs.closeShown(),
     signal,
   });
@@ -591,7 +617,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     consoles,
     resuming,
     settings: settingsPane,
-    header: { search, dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, post: post, toast: toastBox, settings: settingsPane },
+    header: { search, dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, post: post, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
     documents,
     list: listView,
     interactions: asked,

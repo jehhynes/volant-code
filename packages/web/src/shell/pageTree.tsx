@@ -7,6 +7,7 @@ import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
 import { renderTaskManagerHeader, TaskManagerPane } from '../console/heldSessions.js';
+import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import { renderEndedNote } from '../conversation/composer.js';
 import type { EndedNoteActions } from '../conversation/composer.js';
@@ -56,7 +57,7 @@ import { useSlice } from './store.js';
 import type { Store } from './store.js';
 import type { WorkItemTabs } from './workItemTabs.js';
 import { createPortal, h } from 'preact';
-import type { ComponentChild } from 'preact';
+import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 
 /** The hosts the tree draws into through portals. */
@@ -67,6 +68,8 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly dialogs: HeaderDialog;
   readonly post: Post;
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
+  /** The worktree browser, in the list's column and the conversation's place while open. */
+  readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get' | 'back' | 'SideHead' | 'List' | 'MainHead' | 'MainBody'>;
 };
 
 /** The owners whose selectors the tree draws and whose commands its controls and its effects call. */
@@ -219,6 +222,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const shownNow = () => {
     const settingsOpen = header.settings.isOpen();
     const taskManager = !settingsOpen && header.held.isOpen();
+    const worktrees = !settingsOpen && !taskManager && header.worktrees.isOpen();
     const scope = session.scope();
     // A pool ticket shown has its Browser pane alone, with no column beside it.
     const poolRow = pool.row();
@@ -227,11 +231,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     // While Settings or Task Manager is open, the right-hand detail panel hides so it gets full main area width.
     const pending = owners.opening();
 
-    return { settingsOpen, taskManager, scope, pool: poolRow, pending, side: !settingsOpen && !taskManager && wide() && poolRow === null && (scope !== null || pending !== null) };
+    return { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, side: !settingsOpen && !taskManager && !worktrees && wide() && poolRow === null && (scope !== null || pending !== null) };
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
-    const { settingsOpen, taskManager, scope, pool: poolRow, pending, side } = shownNow();
+    const { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, side } = shownNow();
     const dot = link.dot();
     /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
     const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
@@ -250,6 +254,17 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
         panesTree({ id: 'settings', classes: ['settings-pane'], content: header.settings.MainBody() }, null),
+      ];
+    }
+
+    if (worktrees) {
+      // The browser's list in the list's column, the worktree chosen in the conversation's place; on a phone each is a view of its own.
+      return [
+        createPortal(barFrame(h(header.worktrees.SideHead, null) as VNode), hosts.sideHead),
+        createPortal(barFrame(h(header.worktrees.MainHead, { phone: isPhone(), back: () => header.worktrees.back() }) as VNode), hosts.head),
+        createPortal(null, hosts.detailHead),
+        createPortal(null, hosts.note),
+        panesTree({ id: 'worktrees', classes: ['worktrees-pane'], content: h(header.worktrees.MainBody, { phone: isPhone() }) }, null),
       ];
     }
 
@@ -320,17 +335,18 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * a work item open, with neither Settings nor Task Manager over it, takes the bottom bar's place (`work-item-open`).
    */
   const RootClasses = (): null => {
-    const { settingsOpen, taskManager, pending, side } = shownNow();
-    const listing = settingsOpen ? header.settings.drill() === 'nav' : !layout.workItemOpen() && !taskManager;
+    const { settingsOpen, taskManager, worktrees, pending, side } = shownNow();
+    const listing = settingsOpen ? header.settings.drill() === 'nav' : worktrees ? header.worktrees.get().selected === null : !layout.workItemOpen() && !taskManager;
     const classes: ReadonlyArray<[string, boolean]> = [
       ['listing', listing],
       ['settings-open', settingsOpen],
       ['wide', side],
       ['item-opening', pending !== null],
       ['dictating', composer.dictating()],
-      ['off-conversation', settingsOpen || taskManager || composer.hidden()],
+      ['worktrees-open', worktrees],
+      ['off-conversation', settingsOpen || taskManager || worktrees || composer.hidden()],
       ['hold-talk-on', owners.holdTalk.present()],
-      ['work-item-open', !settingsOpen && !taskManager && layout.workItemOpen()],
+      ['work-item-open', !settingsOpen && !taskManager && !worktrees && layout.workItemOpen()],
     ];
 
     useLayoutEffect(() => {
@@ -344,7 +360,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const PhoneBar = (): ComponentChild => {
     const settingsOpen = header.settings.isOpen();
     const taskManagerOpen = !settingsOpen && header.held.isOpen();
-    const active = settingsOpen ? 'settings' : taskManagerOpen ? 'task-manager' : 'work';
+    const worktreesOpen = !settingsOpen && !taskManagerOpen && header.worktrees.isOpen();
+    const active = settingsOpen ? 'settings' : taskManagerOpen ? 'task-manager' : worktreesOpen ? 'worktrees' : 'work';
 
     return h(PhoneNavBar, {
       active,
@@ -356,9 +373,21 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
           return;
         }
 
+        header.worktrees.close();
+
         if (header.held.isOpen() || !layout.listing()) {
           browsing.showList();
         }
+      },
+      onWorktrees: () => {
+        if (header.settings.isOpen()) {
+          header.settings.requestClose(() => header.worktrees.open());
+          return;
+        }
+
+        header.held.close();
+        // Worktrees again from a worktree goes back to the list.
+        header.worktrees.isOpen() ? header.worktrees.back() : header.worktrees.open();
       },
       onTaskManager: () => {
         if (header.settings.isOpen()) {
@@ -367,6 +396,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
           });
           return;
         }
+
+        header.worktrees.close();
 
         if (!header.held.isOpen()) {
           header.held.open();
@@ -378,6 +409,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         }
 
         header.held.close();
+        header.worktrees.close();
         header.settings.open();
       },
     });
@@ -388,7 +420,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     const settingsOpen = header.settings.isOpen();
     return [
       h(RootClasses, null),
-      createPortal(settingsOpen ? header.settings.SideNav() : h(list.Rows, null), hosts.list),
+      createPortal(settingsOpen ? header.settings.SideNav() : shownNow().worktrees ? h(header.worktrees.List, null) : h(list.Rows, null), hosts.list),
       createPortal(h(list.IconStrip, { covered: covered() }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),

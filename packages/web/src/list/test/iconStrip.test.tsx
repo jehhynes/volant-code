@@ -199,8 +199,8 @@ describe('the status icon strip', () => {
     const workHost = document.createElement('div');
 
     hosts.push(workHost);
-    mount(workHost, <PhoneNavBar active="work" onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
-    expect([...workHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    mount(workHost, <PhoneNavBar active="work" onWorkItems={onWork} onWorktrees={vi.fn()} onTaskManager={onTask} onSettings={onSettings} />);
+    expect([...workHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-worktrees', 'bottom-bar-task-manager', 'bottom-bar-settings']);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.classList.contains('active')).toBe(true);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBe('page');
     expect(workHost.querySelector('[data-action="bottom-bar-work"] .codicon-vc-work-items')).not.toBeNull();
@@ -208,8 +208,8 @@ describe('the status icon strip', () => {
     const settingsHost = document.createElement('div');
 
     hosts.push(settingsHost);
-    mount(settingsHost, <PhoneNavBar active="settings" onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
-    expect([...settingsHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    mount(settingsHost, <PhoneNavBar active="settings" onWorkItems={onWork} onWorktrees={vi.fn()} onTaskManager={onTask} onSettings={onSettings} />);
+    expect([...settingsHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-worktrees', 'bottom-bar-task-manager', 'bottom-bar-settings']);
     expect(settingsHost.querySelector('[data-action="bottom-bar-settings"]')?.classList.contains('active')).toBe(true);
     expect(settingsHost.querySelector('[data-action="bottom-bar-settings"]')?.getAttribute('aria-current')).toBe('page');
     settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-work"]')!.click();

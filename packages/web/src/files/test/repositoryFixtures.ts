@@ -9,7 +9,7 @@ import { startPage } from '../../main.js';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { rendered } from '../../test/rendered.js';
-import { NO_FILE_POLL, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
+import { NO_FILE_POLL, serverAnswer, withoutWt, noteScope, shownScope } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 export class FakeSource {
@@ -25,6 +25,8 @@ export class FakeSource {
   }
 
   emit(type: string, data: unknown): void {
+    noteScope(data);
+
     for (const listener of this.listeners.get(type) ?? []) {
       listener({ data: JSON.stringify({ type, ...(data as object) }) });
     }
@@ -85,7 +87,10 @@ export function repositoryFixtures() {
   let gets: string[];
   /** Every address the page fetched, its worktree (`wt`) kept, and the bodies it posted. */
   let addresses: Array<{ url: string; body: Record<string, unknown> | null }> = [];
-  /** The `worktrees` route's answers in turn, then its last again; the fixture's one worktree before any. */
+  /** The browser's repositories, and each worktree's count. */
+  let browseRepos: unknown = { repos: [], errors: [] };
+  let browseCounts: Record<string, number | null> = {};
+  /** The `worktrees` route's answers in turn, then the worktrees of the scope last sent, as the server answers them. */
   let worktreeAnswers: unknown[] = [];
   let lastWorktrees: unknown = null;
   /** The URLs whose fetch has answered, in the order they answered. */
@@ -141,6 +146,8 @@ export function repositoryFixtures() {
     addresses = [];
     worktreeAnswers = [];
     lastWorktrees = null;
+    browseRepos = { repos: [], errors: [] };
+    browseCounts = {};
     ignoredTop = [];
     folderAnswers = new Map();
     folderGates = new Map();
@@ -165,10 +172,34 @@ export function repositoryFixtures() {
 
   const start = async (width = 1440) => {
     const json = (body: unknown, status = 200) => ({ status, ok: status === 200, headers: new Headers(), json: async () => structuredClone(body) }) as unknown as Response;
-    const respond = async (url: string, init?: RequestInit): Promise<Response> => {
+    const respond = async (address: string, init?: RequestInit): Promise<Response> => {
+      // The browser's routes: its repositories and counts, and its twins of the change routes, answered as the work item's.
+      if (address.startsWith('/v1/conversation/browse/repositories')) {
+        return json(browseRepos);
+      }
+
+      if (address.startsWith('/v1/conversation/browse/status')) {
+        const paths = (new URLSearchParams(address.slice(address.indexOf('?'))).get('paths') ?? '').split('\n');
+
+        return json({ rows: paths.map((path) => ({ path, changed: browseCounts[path] ?? 0 })) });
+      }
+
+      if (address === '/v1/conversation/browse/open-code') {
+        return json({ done: true });
+      }
+
+      const url = address.replace('/v1/conversation/browse/', '/v1/conversation/');
+      // The browser's rows carry no Viewed tick, as the server leaves it out.
+      const ticksOf = <T,>(body: T): T => (url === address || typeof body !== 'object' || body === null || !Array.isArray((body as { rows?: unknown }).rows) ? body : { ...body, rows: (body as unknown as { rows: Array<Record<string, unknown>> }).rows.map(({ viewed: _viewed, ...row }) => row) });
+
       if (url.startsWith('/v1/conversation/worktrees')) {
-        lastWorktrees = worktreeAnswers.shift() ?? lastWorktrees;
-        return json(lastWorktrees ?? serverAnswer(url, init));
+        // A queued answer, else the last again while it lists the scope's worktrees, else those worktrees, each with the scope's pick.
+        const queued = worktreeAnswers.shift();
+        const last = (await lastWorktrees) as { rows: Array<{ path: string }> } | null;
+        const shown = shownScope();
+
+        lastWorktrees = queued ?? (last !== null && last.rows.map((row) => row.path).join('\n') === shown.worktrees.join('\n') ? { ...last, pick: shown.pick } : null);
+        return json(await (lastWorktrees ?? serverAnswer(address, init)));
       }
 
       if (url.startsWith('/v1/conversation/stack')) {
@@ -218,7 +249,7 @@ export function repositoryFixtures() {
         const answer = changesAnswers.shift();
 
         await changesGates.shift();
-        return json(answer ?? (from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] }));
+        return json(ticksOf(answer ?? (from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] })));
       }
 
       if (url === '/v1/conversation/viewed') {
@@ -305,6 +336,8 @@ export function repositoryFixtures() {
     get gets() { return gets; }, set gets(value: typeof gets) { gets = value; },
     get addresses() { return addresses; },
     get worktreeAnswers() { return worktreeAnswers; },
+    set browseRepos(value: unknown) { browseRepos = value; },
+    set browseCounts(value: Record<string, number | null>) { browseCounts = value; },
     get ignoredTop() { return ignoredTop; }, set ignoredTop(value: typeof ignoredTop) { ignoredTop = value; },
     get folderAnswers() { return folderAnswers; }, set folderAnswers(value: typeof folderAnswers) { folderAnswers = value; },
     get folderGates() { return folderGates; }, set folderGates(value: typeof folderGates) { folderGates = value; },

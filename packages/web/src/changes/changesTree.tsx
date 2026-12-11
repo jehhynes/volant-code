@@ -296,9 +296,11 @@ function ChangedFiles({ state, shown, selectedPath }: { state: TreeState; shown:
           selected={inUncommitted && row.path === selectedPath}
           className={`file status-${row.status}${row.viewed === true ? ' viewed' : ''}`}
           before={
-            <label class="tree-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
-              <input type="checkbox" data-action="tree-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
-            </label>
+            row.viewed === undefined ? undefined : (
+              <label class="tree-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
+                <input type="checkbox" data-action="tree-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
+              </label>
+            )
           }
         />
       ))}

@@ -13,6 +13,7 @@ import type { RowMenuActions } from '../conversation/header.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import { renderDialog } from '../dialogs/dialog.js';
 import type { DialogActions } from '../dialogs/dialog.js';
+import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import type { HeldSessions } from '../console/heldSessions.js';
 import type { Documents } from '../documents/documents.js';
 import type { Settings } from '../settings/settings.js';
@@ -77,12 +78,14 @@ export interface ListOwners {
   settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
   /** Task Manager, which the left icon strip toggles and opening a pool ticket closes. */
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'toggle' | 'close'>;
+  /** The worktree browser, which the strip's Worktrees button opens and Work items closes. */
+  worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'toggle' | 'close'>;
 }
 
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
-  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings, held } = owners;
+  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings, held, worktrees } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
@@ -464,6 +467,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       onOpenPinned: (workItemId) => {
         const open = (): void => {
           held.close();
+          worktrees.close();
           drawer.close();
           listActions.open(`item:${workItemId}`, workItemId);
         };
@@ -481,9 +485,12 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         if (settings.isOpen()) {
           settings.requestClose(() => {
             held.close();
+            worktrees.close();
           });
           return;
         }
+
+        worktrees.close();
 
         if (held.isOpen()) {
           held.close(true);
@@ -495,7 +502,19 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
           return;
         }
 
+        worktrees.close();
         openGroup(key);
+      },
+      worktreesOpen: worktrees.isOpen() && !held.isOpen() && !settings.isOpen(),
+      onToggleWorktrees: () => {
+        if (settings.isOpen()) {
+          settings.requestClose(() => worktrees.open());
+          return;
+        }
+
+        drawer.close();
+        held.close();
+        worktrees.toggle();
       },
       taskManagerOpen: held.isOpen(),
       onToggleTaskManager: () => {
@@ -508,6 +527,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         }
 
         drawer.close();
+        worktrees.close();
         held.toggle();
       },
       settingsOpen: settings.isOpen(),
@@ -519,6 +539,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
         drawer.close();
         held.close();
+        worktrees.close();
         settings.open();
       },
     });

@@ -115,10 +115,11 @@ export interface ChangesBarHandlers {
 export const ChangesBarHandlersContext = handlersContext<ChangesBarHandlers>("The Changes tab's bar");
 
 /** A file's Viewed tick, as on a pull request: ticked at the content it had, cleared when that changes. */
-function ViewedBox({ row }: { row: ChangeRow }): VNode {
+function ViewedBox({ row }: { row: ChangeRow }): VNode | null {
   const handlers = ChangesBarHandlersContext.use();
 
-  return (
+  // The browser's rows carry no tick: ticks are a work item's.
+  return row.viewed === undefined ? null : (
     <label class="change-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
       <input type="checkbox" data-action="diff-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
     </label>
@@ -500,10 +501,12 @@ export function DiffTools({ row, quote, disk, handlers }: { row: ChangeRow | und
     <>
       {quote ? <QuoteButton onClick={handlers.quote} /> : null}
       {disk && row.status !== 'D' ? <FileButton path={row.path} onClick={() => handlers.file(row.path)} /> : null}
-      <label class="diff-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
-        <input type="checkbox" data-action="diff-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
-        <span class="diff-viewed-label">Viewed</span>
-      </label>
+      {row.viewed === undefined ? null : (
+        <label class="diff-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
+          <input type="checkbox" data-action="diff-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
+          <span class="diff-viewed-label">Viewed</span>
+        </label>
+      )}
     </>
   );
 }

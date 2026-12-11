@@ -85,6 +85,8 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const key = connection.key;
   /** Set while the tabs follow the scope, so a selection the follow moves is not followed twice. */
   let following = false;
+  /** The work item and worktree the browser's Go to this work item asked for, until the page shows that work item. */
+  let wanted: { workItemId: number; path: string } | null = null;
   const list = worktrees(store, {
     requests,
     key,
@@ -176,6 +178,24 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const followItem = (): boolean => {
     const pageKey = connection.key();
     const scope = session.scope();
+
+    // The browser's Go to this work item: once the page shows the work item, its worktree is picked when the work item lists it, and the
+    // Changes tab shows.
+    if (wanted !== null && scope !== null && scope.workItemId === wanted.workItemId) {
+      const { path } = wanted;
+      // Only the exact folder is picked: a spelling that differs could be another folder where paths keep case.
+      const listed = scope.worktrees.find((one) => one.replaceAll('\\', '/') === path.replaceAll('\\', '/'));
+
+      wanted = null;
+      queueMicrotask(() => {
+        // A pick, so the tabs stay on it through newer reports.
+        if (listed !== undefined && list.get().pick !== listed) {
+          void list.choose(listed);
+        }
+
+        changes.openChanges(null);
+      });
+    }
 
     following = true;
 
@@ -335,6 +355,11 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
         }
       },
     } satisfies TabSetPart,
+    /** Shows the Changes tab of `workItemId` on `path`, picked, once the page shows that work item and when it lists that worktree. */
+    pickOnOpen(workItemId: number, path: string): void {
+      wanted = { workItemId, path };
+      followItem();
+    },
     /** Shows a worktree file on disk in the Files tab, at its line, as a link in a Markdown file's preview does. */
     openDiskFile: (path: string, line: number | null): void => files.openDiskFile(path, line),
     /**

@@ -22,13 +22,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const shell = drawShell(root, { min: SIDE_MIN, max: SIDE_MAX }, { min: CHAT_MIN, max: CHAT_MAX });
   // The page's state (store.ts), a slice per owner.
   const store = new Store();
+  // The worktree browser's Changes and Files tabs' own store.
+  const browseStore = new Store();
   // The page's listeners on its root, the document and the window end with the page.
   const listening = new AbortController();
   const signal = listening.signal;
   // The element a command names to focus once the page has drawn its change (focusSlot.ts).
   const focus = focusSlot();
   // The page's slices and features (pageFeatures.ts), which hand a select's answer and each stream event to the parts below.
-  const page = pageFeatures(root, shell, deps, { store, focus, signal }, { answered: (asked, outcome, error) => answers.answered(asked, outcome, error), event: (type, raw) => onEvent(type, raw) });
+  const page = pageFeatures(root, shell, deps, { store, browseStore, focus, signal }, { answered: (asked, outcome, error) => answers.answered(asked, outcome, error), event: (type, raw) => onEvent(type, raw) });
   const { layout, link, session, listed, selection, rowControl, opened, routing, selecting, tabs, choice, workTabs, links, list, composer, toast } = page;
   // A select's answer and a failed open's controls (selectAnswers.ts).
   const answers = selectAnswers({ selection, links, rowControl, list, layout, toast, back: () => browsing.back() });
