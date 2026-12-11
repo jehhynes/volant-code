@@ -56,8 +56,8 @@ export interface RowMenuActions {
   act(row: string, id: string): void;
   /** Open in VS Code. */
   command(row: string): void;
-  /** Open report: a report file in a file tab. */
-  report(row: string, file: string): void;
+  /** Open report: the draft's artifact in its tab, or a draft stored as a file path in a file tab. */
+  report(row: string, draft: { artifact: string } | { file: string }): void;
   /** History: the row's work item's History tab. */
   history(row: string): void;
   /** Opens the row's ticket (`ticket`) or a link by its index, `external` in a browser tab outside the page. */
@@ -145,11 +145,13 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     ...(links.open ? row.links.map((one, index) => link(String(index), one.label, null, 'submenu-row')) : []),
   ];
   const opens = [
-    // Open report opens its draft in a file tab of the page; Open in VS Code asks the server to start VS Code.
+    // Open report opens its draft's artifact in its tab; Open in VS Code asks the server to start VS Code.
     ...commands.map((one) =>
-      one.file === undefined
-        ? item({ 'data-action': 'row-command' }, chosen((on) => on.command(key)), one.icon, one.label)
-        : item({ 'data-action': 'row-report', 'data-file': one.file, title: one.file }, chosen((on) => on.report(key, one.file!)), one.icon, one.label),
+      one.artifact !== undefined
+        ? item({ 'data-action': 'row-report', 'data-artifact': one.artifact }, chosen((on) => on.report(key, { artifact: one.artifact! })), one.icon, one.label)
+        : one.file !== undefined
+          ? item({ 'data-action': 'row-report', 'data-file': one.file, title: one.file }, chosen((on) => on.report(key, { file: one.file! })), one.icon, one.label)
+          : item({ 'data-action': 'row-command' }, chosen((on) => on.command(key)), one.icon, one.label),
     ),
     // History, which opens the work item's History tab and shows it, in the header's menu and a row's (operator decision 2026-11-27: History is
     // a tab only on request), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item

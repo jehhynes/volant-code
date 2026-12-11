@@ -123,7 +123,7 @@ describe('allowedPath', () => {
     expect(await allowedPath(roots, 'src/missing.ts')).toBeNull();
   });
 
-  it('takes a single file named in files, such as the approval draft, wherever it is, and nothing beside it or in .git', async () => {
+  it('takes a single file named in files, such as an external artifact, wherever it is, and nothing beside it or in .git', async () => {
     const secret = join(dir, 'outside', 'secret.txt');
 
     writeFileSync(join(dir, 'outside', 'other.txt'), 'other');

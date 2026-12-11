@@ -66,9 +66,9 @@ export interface PageRow {
   search: string;
   /**
    * What the row opens, each with its codicon's name: Open in VS Code, which the server runs with `row-command`, and Open report, whose draft
-   * (`file`) the page opens in a file tab.
+   * the page opens in its artifact's tab (`artifact`), or, for a draft stored as a file path whose file was gone, in a file tab (`file`).
    */
-  opens: Array<{ label: string; icon: string; file?: string }>;
+  opens: Array<{ label: string; icon: string; artifact?: string; file?: string }>;
   /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026`; null in the other groups. */
   band: string | null;
   /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator; missing or 0 for none. */

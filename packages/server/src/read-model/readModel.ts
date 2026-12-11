@@ -125,7 +125,7 @@ export interface PageRow {
   actions: PageAction[];
   /** The label of the row's main action, shown as its button; else null. */
   main: string | null;
-  /** What the row opens: Open in VS Code, run with `row-command`, and Open report, opened in a file tab. */
+  /** What the row opens: Open in VS Code, run with `row-command`, and Open report, opened in its artifact's tab. */
   opens: PageOpen[];
   /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch. */
   search: string;

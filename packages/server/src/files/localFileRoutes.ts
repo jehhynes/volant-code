@@ -10,10 +10,8 @@ import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import { readInScope, scopeChanged } from '../access/pageScopes.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
-import { listedRow } from '../read-model/readModel.js';
-import type { ReadModel } from '../read-model/readModel.js';
-import { pageReportOf } from '../work-item-actions/pageOpens.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, mainCheckout, openPageFile, rawMime } from './localFiles.js';
+import { realPath } from './realPath.js';
 import type { LocalOpened } from './localFiles.js';
 
 /**
@@ -23,10 +21,8 @@ import type { LocalOpened } from './localFiles.js';
 export type OpenLocal = (scope: WorkItemScope, target: string, paired: boolean) => Promise<LocalOpened | null>;
 
 export interface PageLocalFilesDeps {
-  store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreesFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'> };
+  store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreesFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'>; conversations: Pick<Store['conversations'], 'externalArtifacts'> };
   settings(): Settings;
-  /** The list as it stands, whose row names an awaiting-approval report's draft. */
-  model(): Pick<ReadModel, 'groups'>;
   /** The folders a session's provider keeps its files in, such as its scratchpad. */
   providerRoots(session: Session): Promise<readonly string[]>;
   /** The Volant Code folder, which no link reaches. */
@@ -38,10 +34,10 @@ export interface PageLocalFilesDeps {
 /**
  * Opens what a link in the page's selected conversation names, inside the conversation's folders: its own, each of its work item's sessions'
  * working folder and scratchpad, and its ticket's worktree and repository root; for a paired device, only the current
- * session's working folder and those checkouts. Open report's draft, which may lie outside them, opens as that one
- * file, and a file that is one of the work item's artifacts as that artifact.
+ * session's working folder and those checkouts. A file that is one of the work item's artifacts opens as that artifact, and an external
+ * artifact's file, such as an approval's draft, opens wherever it is.
  */
-export function pageLocalFiles({ store, settings, model, providerRoots, volantFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
+export function pageLocalFiles({ store, settings, providerRoots, volantFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
   return async (scope, target, paired) => {
     const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
     const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
@@ -49,10 +45,11 @@ export function pageLocalFiles({ store, settings, model, providerRoots, volantFo
     const worktrees = ticketId === undefined ? [] : store.work.worktreesFor(ticketId).map((worktree) => worktree.path);
     // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
     const checkouts = [...worktrees, ...(await Promise.all(worktrees.map((worktree) => mainCheckout(worktree)))), root !== null && 'root' in root ? root.root : null];
-    const row = listedRow(model(), { workItemId: scope.workItemId });
-    const report = row === null ? null : pageReportOf(row);
+    // Only a file still at its kept real path: one a link has since replaced, or a folder of which, leads elsewhere and is no artifact.
+    const kept = store.conversations.externalArtifacts(scope.workItemId).map((entry) => entry.path);
+    const files = (await Promise.all(kept.map(async (path) => ((await realPath(path)) === path ? path : null)))).filter((path) => path !== null);
 
-    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, providerRoots), files: report === null ? [] : [report], never: [volantFolder] }, target, (real) => artifactAt(scope, real));
+    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, providerRoots), files, never: [volantFolder] }, target, (real) => artifactAt(scope, real));
   };
 }
 

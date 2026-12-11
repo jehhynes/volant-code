@@ -179,7 +179,7 @@ export interface Approval {
   /** The prompt Approve starts a task session with. */
   prompt: string;
   summary: string | null;
-  /** The draft Approve publishes, which the Report button opens. */
+  /** The draft Approve publishes, which Open report opens: the name of the work item's artifact, or a file path stored before drafts were artifacts whose file was gone at the last start. */
   draft: string | null;
   state: ApprovalState;
   /** Whether the operator approved it: set by Approve, cleared when the work item becomes done; only an approved approval's prompt runs. */

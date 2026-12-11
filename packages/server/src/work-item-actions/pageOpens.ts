@@ -1,30 +1,30 @@
 import type { CodeWindow } from '../access/workspaces.js';
+import { isArtifactName } from '../conversation/artifacts.js';
 
-/** What a row opens from the page: Open in VS Code, run with `row-command`, and Open report, which the page opens in a file tab at `file`. */
+/** What a row opens from the page: Open in VS Code, run with `row-command`, and Open report, which the page opens in its artifact's tab. */
 export interface PageOpen {
   label: string;
   icon: string;
-  /** Open report's draft, which the page reads through `local-file`. */
+  /** Open report's draft, the name of the work item's artifact. */
+  artifact?: string;
+  /** Open report's draft stored as a file path, whose file was gone when the server started, which the page opens in a file tab. */
   file?: string;
 }
 
 /** The words of the row's open that starts VS Code on its window. */
 export const OPEN_IN_VSCODE = 'Open in VS Code';
 
-/** The words of the row's open that shows an awaiting-approval row's draft, which the page opens in a file tab. */
+/** The words of the row's open that shows an awaiting-approval row's draft. */
 export const OPEN_REPORT = 'Open report';
 
-/** The draft the row's Open report names, which the page opens in a file tab and `local-file` reads for the page's selected work item; null without one. */
-export function pageReportOf(row: { opens: readonly PageOpen[] }): string | null {
-  return row.opens.find((open) => open.label === OPEN_REPORT)?.file ?? null;
-}
-
 /**
- * What the row opens from the page: Open in VS Code when it has a window with a workspace file, then Open report when it has a draft, `report`,
+ * What the row opens from the page: Open in VS Code when it has a window with a workspace file, then Open report when it has a draft, `draft`,
  * with or without a window. The page shows History itself, and its Changes and Console tabs show the changes and the terminal.
  */
-export function pageOpens(window: CodeWindow | null, report: string | null): PageOpen[] {
-  return [...(window?.file == null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...(report === null || report === '' ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', file: report }])];
+export function pageOpens(window: CodeWindow | null, draft: string | null): PageOpen[] {
+  const report = draft === null || draft === '' ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', ...(isArtifactName(draft) ? { artifact: draft } : { file: draft }) }];
+
+  return [...(window?.file == null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...report];
 }
 
 /** A link as the server opens it for the page: an http or https URL, normalised by the URL parser; null for any other URL. */

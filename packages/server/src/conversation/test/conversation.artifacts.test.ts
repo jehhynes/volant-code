@@ -29,6 +29,7 @@ import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
+import { draftArtifacts } from '../draftArtifacts.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, pageEventsOf, onWorkItem, select } from './conversationFixtures.js';
 import { declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
 import { declared } from '../../routes/test/declared.js';
@@ -191,6 +192,77 @@ describe('ConversationService artifacts', () => {
     rmSync(report);
     await vi.waitFor(() => expect(mine.frames.at(-1)).toMatchObject({ type: 'artifact', artifact: { path: '@1/summary.md' }, removed: true }), { timeout: 5_000 });
     expect(served('@1/summary.md')).toBeNull();
+    service.stop();
+  });
+
+  it("names an approval's draft by its artifact: one of the artifact folder, or a file elsewhere it lists as a tag does, keeping a tag's title", async () => {
+    const { service, store, openPage, put, tag, w12, logged, tagged } = setup();
+    const real = realpathSync.native(dir);
+    const review = put(w12, 2, 'review-pr/review.md', '# Review', 1_000_000);
+    const reply = join(real, 'drafts', 'reply.md');
+    const tagged1 = join(real, 'drafts', 'tagged.md');
+    const mine = openPage(2);
+
+    mkdirSync(join(real, 'drafts'));
+    writeFileSync(reply, '# Reply');
+    writeFileSync(tagged1, '# Tagged');
+    mkdirSync(join(real, '.volant'), { recursive: true });
+    writeFileSync(join(real, '.volant', 'server.json'), '{}');
+    tag('s2', [{ path: tagged1, title: 'Tagged reply' }]);
+
+    expect(service.artifactNamed(2, w12, review)).toEqual({ name: 'review-pr/review.md' });
+    expect(service.artifactNamed(2, w12, reply)).toEqual({ name: '@2/reply.md' });
+    // A file named again, or one a tag named, keeps its artifact and the tag's title.
+    expect(service.artifactNamed(2, w12, reply)).toEqual({ name: '@2/reply.md' });
+    expect(service.artifactNamed(2, w12, tagged1)).toEqual({ name: '@1/tagged.md' });
+    expect(store.conversations.externalArtifacts(2).map((one) => [one.path, one.title])).toEqual([[tagged1, 'Tagged reply'], [reply, null]]);
+    expect(tagged).toEqual([[w12, tagged1], [w12, reply]]);
+    expect(logged).toContain(`work item 2: external artifact ${reply}`);
+    await vi.waitFor(() => expect(mine.frames.filter((frame) => frame.type === 'artifact').map((frame) => (frame['artifact'] as { path: string }).path)).toContain('@2/reply.md'), { timeout: 5_000 });
+
+    expect(service.artifactNamed(2, w12, join(real, 'drafts', 'gone.md'))).toEqual({ why: 'no such file' });
+    expect(service.artifactNamed(2, w12, join(real, 'drafts'))).toEqual({ why: 'not a file' });
+    expect(service.artifactNamed(2, w12, join(real, '.volant', 'server.json'))).toEqual({ why: 'in the Volant Code folder' });
+    expect(service.artifactNamed(2, w12, put(w12, 2, 'review-pr/review/shot.md', '', 1_000_000))).toEqual({ why: 'in the artifact folder but not an artifact, which is <owner>/<file>' });
+    expect(service.artifactNamed(9, w12, reply)).toEqual({ why: 'its work item is gone' });
+    // A dotfile is no name the artifact route serves.
+    writeFileSync(join(real, 'drafts', '.reply.md'), '# Hidden');
+    expect(service.artifactNamed(2, w12, join(real, 'drafts', '.reply.md'))).toEqual({ why: 'its file name cannot name an artifact' });
+    service.stop();
+  });
+
+  it("names each stored approval's draft path by its artifact at start, leaves a draft whose file is gone as it is, and names none twice", () => {
+    const { service, store, put, w12 } = setup();
+    const real = realpathSync.native(dir);
+    const review = put(w12, 2, 'review-pr/review.md', '# Review', 1_000_000);
+    const reply = join(real, 'drafts', 'reply.md');
+    const gone = join(real, 'drafts', 'gone.md');
+    const lines: string[] = [];
+    const approval = (workItemId: number, draft: string) => ({ workItemId, prompt: '/publish', summary: null, draft, state: 'none' as const, approved: false });
+    const run = () => draftArtifacts({ work: store.work, sessions: store.sessions, artifactNamed: (workItemId, cwd, path) => service.artifactNamed(workItemId, cwd, path), log: (line) => lines.push(line) });
+
+    mkdirSync(join(real, 'drafts'));
+    writeFileSync(reply, '# Reply');
+    store.work.setApproval(approval(1, gone));
+    store.work.setApproval(approval(2, review));
+    store.work.setApproval(approval(3, reply));
+
+    expect(run()).toBe(true);
+    // Each in the folder of its work item's latest session: work item 3's in w3, where no artifact folder holds the reply.
+    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, 'review-pr/review.md', '@1/reply.md']);
+    expect(store.conversations.externalArtifacts(3).map((one) => one.path)).toEqual([reply]);
+    expect(readFileSync(reply, 'utf8')).toBe('# Reply');
+    expect(lines).toEqual([
+      `work item 1: approval draft ${gone} is not an artifact: no such file`,
+      `work item 2: approval draft ${review} is now the artifact review-pr/review.md`,
+      `work item 3: approval draft ${reply} is now the artifact @1/reply.md`,
+    ]);
+
+    // A later start names nothing again, and tries the draft whose file is gone once more.
+    lines.length = 0;
+    expect(run()).toBe(false);
+    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, 'review-pr/review.md', '@1/reply.md']);
+    expect(lines).toEqual([`work item 1: approval draft ${gone} is not an artifact: no such file`]);
     service.stop();
   });
 

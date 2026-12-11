@@ -326,25 +326,26 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("runs Open in VS Code through the server and opens Open report's draft in a file tab from the menu's opens group, and shows a refusal", async () => {
+  it("runs Open in VS Code through the server and opens Open report's draft in its artifact's tab from the menu's opens group, and shows a refusal", async () => {
+    window.innerWidth = 1440;
     const { page, source } = start();
-    const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/1/reply.md' }];
+    const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md' }];
 
-    answers['/local-file?'] = { status: 200, body: { path: 'D:/git/wt/1/reply.md', name: 'reply.md', kind: 'markdown', contents: '# Reply', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
-
-    await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, url: 'https://github.com/o/r/issues/1' })])] });
+    answers['/artifact/'] = { status: 200, body: {}, text: '# Reply' };
+    await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, url: 'https://github.com/o/r/issues/1' })])], artifacts: [artifact('@1/reply.md', 'markdown', 'md')] });
     await click('button.actions');
     // One group: what opens in VS Code, History, then the ticket.
     expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code', 'Open report', 'History', 'Open ticket']);
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(0);
     expect(root.querySelector('.actions-menu [data-action="row-command"] .codicon-vscode')).not.toBeNull();
-    // Open report reads its draft through local-file into a file tab, never through VS Code.
+    // Open report shows its draft's artifact in its tab, never through VS Code or a file read.
     await click('.actions-menu [data-action="row-report"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-command'))).toBeUndefined();
-    expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent('D:/git/wt/1/reply.md')}`))).toBe(true);
+    expect(posts.filter((post) => post.url.startsWith('/v1/conversation/local-file?'))).toEqual([]);
     expect(root.querySelector('.actions-menu')).toBeNull();
-    expect(root.querySelector('[data-action="local-tab"]')?.textContent).toContain('reply.md');
+    expect(root.querySelector<HTMLElement>('#detail .artifact-tab.selected')?.dataset['path']).toBe('@1/reply.md');
+    expect(root.querySelector('[data-action="local-tab"]')).toBeNull();
 
     answers['/row-command'] = { status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } };
     await click('button.actions');
@@ -352,21 +353,28 @@ describe('the page in use', () => {
     await flush();
     await flush();
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('VS Code did not start: Code.exe was not found beside code on PATH.');
+
+    // A draft stored as a file path, whose file was gone at the server's start, opens in a file tab, which says the server's refusal.
+    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+    await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open report', icon: 'symbol-file', file: 'D:/drafts/gone.md' }] })])] });
+    await click('button.actions');
+    await click('.actions-menu [data-action="row-report"]');
+    await flush();
+    expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent('D:/drafts/gone.md')}`))).toBe(true);
+    expect(root.querySelector('[data-action="local-tab"]')?.textContent).toContain('gone.md');
     page.close();
   });
 
-  it("opens each document in one tab whatever opened it: a link or Open report to an artifact's file in the artifact's tab, and a file by two spellings in one tab", async () => {
+  it("opens each document in one tab whatever opened it: a link to an artifact's file or Open report in the artifact's tab, and a file by two spellings in one tab", async () => {
     window.innerWidth = 1440;
     const { page, source } = start();
-    const draft = 'D:/w/.wip/artifacts/w1/chat/review.md';
     const read = (path: string, name: string, artifact?: string) => ({ status: 200, body: { path, name, kind: 'markdown', contents: '# Doc', tooLarge: false, size: 5, entries: null, more: false, modified: 1_000, ...(artifact === undefined ? {} : { artifact }) } });
 
-    answers[`path=${encodeURIComponent(draft)}`] = read(draft, 'review.md', 'chat/review.md');
     answers[`path=${encodeURIComponent('.wip/artifacts/w1/chat/plan.md')}`] = read('D:/w/.wip/artifacts/w1/chat/plan.md', 'plan.md', 'chat/plan.md');
     answers['notes.md'] = read('D:/w/notes.md', 'notes.md');
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
     await hello(source, {
-      groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open report', icon: 'symbol-file', file: draft }] })])],
+      groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open report', icon: 'symbol-file', artifact: 'chat/review.md' }] })])],
       items: [reply('r1', 2, { opening: 'See [plan](.wip/artifacts/w1/chat/plan.md), [notes](notes.md) and [the same notes](D:/w/notes.md).' })],
       artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/review.md', 'markdown', 'md')],
     });
@@ -396,12 +404,15 @@ describe('the page in use', () => {
     expect(files()).toEqual(['notes.md']);
     expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('notes.md');
 
-    // Open report on a draft that is an artifact selects that artifact.
+    // Open report selects its draft's artifact, read from no file.
+    const read2 = reads();
+
     await click('button.actions');
     await click('.actions-menu [data-action="row-report"]');
     await flush();
     expect(shownArtifact()).toBe('chat/review.md');
     expect(files()).toEqual(['notes.md']);
+    expect(reads()).toBe(read2);
     page.close();
   });
 

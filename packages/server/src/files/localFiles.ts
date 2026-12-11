@@ -27,7 +27,7 @@ export interface LocalRoots {
   folders: string[];
   /** Extra roots supplied by the sessions’ providers, checked again before opening a file. */
   providerRoots?: () => Promise<readonly string[]>;
-  /** Single files that may be read wherever they are, such as the selected work item's approval draft, except inside `never`. */
+  /** Single files that may be read wherever they are, such as the selected work item's external artifacts, except inside `never`. */
   files?: string[];
   /** Folders nothing is read from, through `files` or any root, such as the Volant Code folder, which holds the server's keys and sign-ins. */
   never?: string[];

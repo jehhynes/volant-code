@@ -111,6 +111,7 @@ import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { backgroundImages, backgroundRoutes, backgroundVersions } from './settings/background.js';
+import { draftArtifacts } from './conversation/draftArtifacts.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
@@ -163,6 +164,8 @@ export interface ServiceParts {
   changed(): void;
   /** Gives the page a change before a worker build could land, such as a resume's start and end. */
   changedNow(): void;
+  /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
+  artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string };
 }
 
 /** The session services, and the steps that start, stop and close them in turn. */
@@ -264,7 +267,7 @@ export function composeServices(parts: ServiceParts): Services {
   const minute = new MinuteTimer({ send, providers, limits: { run: () => limits.run() }, track });
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, log });
   const starts = new SessionStarts({ providers, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
-  const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, log });
+  const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
   const roster = new Roster({ sessions: store.sessions, work: store.work, providers, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -425,6 +428,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       changed: () => builder.schedule(),
       // Built on the main thread after the operation that made the change.
       changedNow: () => queueMicrotask(() => builder.publishNow()),
+      artifactNamed: (workItemId, cwd, path) => conversation.artifactNamed(workItemId, cwd, path),
       ...(options.idleReleaseMs === undefined ? {} : { idleReleaseMs: options.idleReleaseMs }),
       ...options.deps,
     });
@@ -618,6 +622,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const background = backgroundImages(volantFolder, () => pageSettings.viewsChanged(), log);
   const pageSettings = new PageSettings(pageEvents, () => settings().web, () => backgroundVersions(background));
 
+  // Approval drafts stored as file paths, from before drafts were artifacts, become their files' artifacts.
+  if (draftArtifacts({ work: store.work, sessions: store.sessions, artifactNamed: (workItemId, cwd, path) => conversation.artifactNamed(workItemId, cwd, path), log })) {
+    builder.schedule();
+  }
+
   config.onReload((next) => {
     remote.read(next.settings.web);
     pageSettings.reloaded();
@@ -702,7 +711,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
     ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context)),
     ...worktreeRoutes(pageWorktrees),
-    ...localFileRoutes(pageLocalFiles({ store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
+    ...localFileRoutes(pageLocalFiles({ store, settings, providerRoots: (session) => providerRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
     dictationLogRoute((line) => log(line), now),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, providers: registered }),

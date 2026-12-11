@@ -22,7 +22,7 @@ function deferred<T>() {
  * RECHECK_MS only when the test releases it.
  */
 function reporting(ops: SessionOps = {}) {
-  const session = { id: 's1', workItemId: 1, kind: 'task', provider: 'acme', outcome: null, state: 'running', reports: ['done'] } as unknown as Session;
+  const session = { id: 's1', workItemId: 1, kind: 'task', provider: 'acme', outcome: null, state: 'running', reports: ['done'], cwd: 'D:/git/widgets-5' } as unknown as Session;
   const item = { id: 1, ticketId: 1, status: 'running' } as WorkItem;
   const ticket = { id: 1, source: 'github', sourceKey: '5', ref: '#5' } as Ticket;
   const sent: FlowEvent[] = [];
@@ -63,6 +63,13 @@ function reporting(ops: SessionOps = {}) {
     refuse: (event, message) => refused.push({ event, message }),
     stopped: () => false,
     sleep: (ms) => waits[ms as keyof typeof waits]?.promise ?? new Promise(() => {}),
+    // The work item's artifacts: one in its artifact folder in the session's folder, and a file elsewhere, which becomes an external artifact.
+    artifactNamed: (workItemId, cwd, path) =>
+      workItemId === 1 && cwd === 'D:/git/widgets-5' && path === 'D:/git/widgets-5/.wip/artifacts/w1/review-pr/review.md'
+        ? { name: 'review-pr/review.md' }
+        : workItemId === 1 && path === 'D:/drafts/reply.md'
+          ? { name: '@3/reply.md' }
+          : { why: 'no such file' },
     log: (line) => logs.push(line),
   };
 
@@ -83,6 +90,19 @@ describe('session reports', () => {
       { event: { type: 'report', sessionId: 's1', report: { kind: 'approval' } }, message: 'This copy of the session may not report.' },
     ]);
     expect(r.sent).toEqual([]);
+  });
+
+  it("sends an approval report with its draft's artifact, in the artifact folder or elsewhere, and refuses one whose draft is no artifact", async () => {
+    const r = reporting();
+    const approval = { sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'post the reply' };
+
+    expect(await r.service.report({ ...approval, report: 'D:/git/widgets-5/.wip/artifacts/w1/review-pr/review.md' })).toEqual({ refused: null });
+    expect(await r.service.report({ ...approval, report: 'D:/drafts/reply.md' })).toEqual({ refused: null });
+    expect(await r.service.report({ ...approval, report: null })).toEqual({ refused: null });
+    expect(r.sent.map((event) => event.type === 'report' && event.report['artifact'])).toEqual(['review-pr/review.md', '@3/reply.md', null]);
+    expect(await r.service.report({ ...approval, report: 'D:/drafts/gone.md' })).toEqual({ refused: 'D:/drafts/gone.md is not an artifact: no such file.' });
+    expect(r.sent).toHaveLength(3);
+    expect(r.refused.map((one) => one.message)).toEqual(['D:/drafts/gone.md is not an artifact: no such file.']);
   });
 
   it('refuses a worktree report naming a folder git does not list, after the caller passes', async () => {

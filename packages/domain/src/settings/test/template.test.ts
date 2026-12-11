@@ -34,7 +34,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
         `- node "C:/h/server.js" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.`,
         `  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.`,
         `  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.`,
-        `  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.`,
+        `  - The report is the file holding the text Approve publishes, such as a drafted comment, which the operator opens as an artifact: write it in your artifact folder or name a file written elsewhere. Leave out --report when nothing is drafted.`,
         `- node "C:/h/server.js" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.`,
         `- node "C:/h/server.js" report claim s-1 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.`,
         ``,

@@ -859,7 +859,7 @@ describe('the page in use', () => {
       const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
       let release = (): void => {};
 
-      await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 1, key: 'gh 1' }, opens: [{ label: 'Open report', icon: 'file', file: 'D:/w/report.md' }] })])], items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 1, key: 'gh 1' }, opens: [{ label: 'Open report', icon: 'file', artifact: 'chat/report.md' }] })])], items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], artifacts: [artifact('chat/report.md', 'markdown', 'md')], questions });
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect(root.classList.contains('listing')).toBe(false);
@@ -895,8 +895,9 @@ describe('the page in use', () => {
       await rendered();
       expect(posts.some((post) => post.url.endsWith('/card-draft'))).toBe(true);
       expect(root.classList.contains('listing')).toBe(false);
+      // The report's artifact never became the work item's tab.
+      expect(posts.filter((post) => post.url.endsWith('/page-tabs')).map((post) => (post.body as { tab: string }).tab)).not.toContain('artifact:chat/report.md');
       expect(root.querySelector('.tabs [data-tab="history"]')?.getAttribute('aria-selected')).toBe('true');
-      expect(posts.filter((post) => post.url.includes('/local-file'))).toEqual([]);
       page.close();
     } finally {
       vi.useRealTimers();

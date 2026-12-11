@@ -477,6 +477,8 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     activity,
     changed,
     changedNow: changed,
+    // Any draft is named as the work item's first external artifact.
+    artifactNamed: (_workItemId, _cwd, path) => ({ name: `@1/${path.split(/[\\/]/).at(-1)}` }),
     // The fixtures' folders are only names, as their git is faked; a folder under D:/git holds a checkout, and any other is checked on disk.
     checkFolder: () => null,
     hasCheckout: (folder) => folder.startsWith('D:/git/') || existsSync(join(folder, '.git')),

@@ -65,9 +65,9 @@ describe('approval reports', () => {
     const h = new Harness();
     const { item, session } = running(h);
 
-    h.report(session, { kind: 'approval', prompt: '/review-pr pr:123 publish', summary: 'Review ready to post.', report: 'D:\\wt\\review.md' });
+    h.report(session, { kind: 'approval', prompt: '/review-pr pr:123 publish', summary: 'Review ready to post.', report: 'D:\\wt\\review.md', artifact: 'review-pr/review.md' });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
-    expect(h.approval(item)).toMatchObject({ prompt: '/review-pr pr:123 publish', summary: 'Review ready to post.', draft: 'D:\\wt\\review.md' });
+    expect(h.approval(item)).toMatchObject({ prompt: '/review-pr pr:123 publish', summary: 'Review ready to post.', draft: 'review-pr/review.md' });
 
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('awaiting-approval');
@@ -91,14 +91,14 @@ describe('approval reports', () => {
 });
 
 describe('a resumed session after an approval report', () => {
-  const APPROVAL = { prompt: '/publish', summary: 'Ready.', draft: 'D:\\wt\\review.md' };
+  const APPROVAL = { prompt: '/publish', summary: 'Ready.', draft: 'review-pr/review.md' };
   // dev:question offers approval and done, so a resumed run can finish either way.
   const harness = () => new Harness({ playbooks: playbooks(undefined, { 'dev:question': { description: 'Answer a question', reports: ['approval', 'done'], template: 'Answer {{ticket.title}}.' } }) });
 
   function awaitingApproval(h: Harness): { item: number; session: string } {
     const run = running(h);
 
-    h.report(run.session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
+    h.report(run.session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md', artifact: 'review-pr/review.md' });
     h.act({ type: 'state-observed', sessionId: run.session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: run.session, reason: 'release' });
 
@@ -147,7 +147,7 @@ describe('a resumed session after an approval report', () => {
     const h = harness();
     const { item, session } = running(h);
 
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
+    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md', artifact: 'review-pr/review.md' });
     // The approval turn itself goes on running; an unchanged state does not hold the approval.
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
@@ -176,7 +176,7 @@ describe('a resumed session after an approval report', () => {
     const { item, session } = running(h);
     const background = 'turn ended with background tasks';
 
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
+    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md', artifact: 'review-pr/review.md' });
     // Claude keeps the session running while a background task remains; that turn end does not hold the approval.
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: background });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
@@ -217,7 +217,7 @@ describe('a resumed session after an approval report', () => {
     const h = harness();
     const { item, session } = running(h);
 
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
+    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md', artifact: 'review-pr/review.md' });
     h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     h.act({ type: 'stop', workItemId: item });
@@ -232,7 +232,7 @@ describe('a resumed session after an approval report', () => {
     const h = harness();
     const { item, session } = running(h);
 
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
+    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md', artifact: 'review-pr/review.md' });
     h.act({ type: 'stop', workItemId: item });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
 
@@ -279,7 +279,7 @@ describe('a resumed session after an approval report', () => {
     const { item, session } = running(h);
 
     h.report(session, { kind: 'done', assigned: true });
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md' });
+    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:\\wt\\review.md', artifact: 'review-pr/review.md' });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 

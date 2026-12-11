@@ -89,8 +89,8 @@ describe('the report tools', () => {
 
   it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session", () => {
     const approval = transition('approval');
-    const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md' };
-    const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: 'D:/case/reply.md', state: 'none', approved: false } };
+    const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md', artifact: '@4/reply.md' };
+    const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: '@4/reply.md', state: 'none', approved: false } };
 
     expect(approval(RECORDS, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null, statusAt: 1000, readyAt: 1000 } } } });
     // Ready for review keeps its first time; an approval while already awaiting one changes no status time.
@@ -123,13 +123,15 @@ describe('the report tools', () => {
     expect(done({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
   });
 
-  it("refuse a worktree that git does not list and a link the ticket's source refuses, and complete a done report with the second read", async () => {
+  it("refuse a worktree that git does not list, a link the ticket's source refuses and a draft that is no artifact, and complete a done report with the second read and an approval with its draft's artifact", async () => {
     const read = {
       worktree: async (path: string) => (path === 'D:/wt/1' || path === 'D:/wt/2' ? { path, branch: 'fix-1' } : null),
       worktreeLinked: (_sessionId: string, path: string) => path === 'D:/wt/2',
       linkRefusal: async () => 'Not this repository.',
       stillAssigned: async () => true,
+      artifact: (_sessionId: string, path: string) => (path === 'D:/case/reply.md' ? { name: '@4/reply.md' } : { refused: `${path} is not an artifact: no such file.` }),
     };
+    const approval = { prompt: '/publish', summary: null };
 
     expect(await tools.get('worktree')!.check!({ path: 'D:/wt/1' }, 's1', read)).toEqual({ input: { path: 'D:/wt/1', branch: 'fix-1' } });
     expect(await tools.get('worktree')!.check!({ path: 'D:/other' }, 's1', read)).toEqual({ refused: 'D:/other is not a git worktree.' });
@@ -137,6 +139,9 @@ describe('the report tools', () => {
     expect(await tools.get('worktree')!.check!({ path: 'D:/wt/2' }, 's1', read)).toEqual({ input: { path: 'D:/wt/2', branch: 'fix-1', again: true } });
     expect(await tools.get('link')!.check!({ label: 'PR', target: 'https://example.com/pull/2' }, 's1', read)).toEqual({ refused: 'Not this repository.' });
     expect(await tools.get('done')!.check!({}, 's1', read)).toEqual({ input: { assigned: true } });
+    expect(await tools.get('approval')!.check!({ ...approval, report: 'D:/case/reply.md' }, 's1', read)).toEqual({ input: { ...approval, report: 'D:/case/reply.md', artifact: '@4/reply.md' } });
+    expect(await tools.get('approval')!.check!({ ...approval, report: 'D:/case/gone.md' }, 's1', read)).toEqual({ refused: 'D:/case/gone.md is not an artifact: no such file.' });
+    expect(await tools.get('approval')!.check!({ ...approval, report: null }, 's1', read)).toEqual({ input: { ...approval, report: null, artifact: null } });
   });
 });
 

@@ -66,8 +66,8 @@ export interface ListOwners {
   /** The link tabs: a pool ticket shown in the work item's place, and a row's link opened in its tab. */
   links: Pick<Links, 'pool' | 'openRowLink'>;
   selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean): Promise<void> };
-  /** The report files a row's menu opens. */
-  documents: Pick<Documents, 'openFile'>;
+  /** The drafts a row's menu opens. */
+  documents: Pick<Documents, 'openArtifact' | 'openFile'>;
   /** History, which a row's menu opens once its work item shows. */
   history: { openWithTabs(): void };
   /** The question cards a row's waiting questions go to. */
@@ -327,7 +327,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const rowMenuActions: RowMenuActions = {
     act: (key, id) => forRow(key, () => rowAction.choose(key, id)),
     command: (key) => forRow(key, () => void rowAction.runCommand()),
-    report: (key, file) => forRow(key, () => documents.openFile(file), true),
+    report: (key, draft) => forRow(key, () => ('artifact' in draft ? documents.openArtifact(draft.artifact) : documents.openFile(draft.file)), true),
     // History opens once its work item shows, after the work item's kept tabs are back.
     history: (key) => forRow(key, () => history.openWithTabs(), true),
     openLink: (key, which, external) => openLink(key, which, external),

@@ -1,6 +1,6 @@
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
@@ -422,7 +422,7 @@ describe('createServerApp', () => {
     expect(opened).toHaveLength(1);
   });
 
-  it("opens VS Code on the work item's window for the page with no command queued, and its report only on the page", async () => {
+  it("opens VS Code on the work item's window for the page with no command queued, and reads no draft outside the work item's folders", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const opened: CodeWindow[] = [];
     let fail: string | null = null;
@@ -477,11 +477,11 @@ describe('createServerApp', () => {
     expect(opened[0]!.file).toMatch(/[\\/]\.volant[\\/]windows[\\/][^\\/]+\.code-workspace$/);
     expect(existsSync(join(temp.home, '.volant', 'window-queue.json'))).toBe(false);
 
-    // Open report opens on the page, where the local-file route reads that one draft outside the work item's folders, no other.
+    // A draft is an artifact, which Open report opens in its tab; the local-file route reads no draft outside the work item's folders.
     const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
     const outside = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
 
-    expect(await local(report)).toMatchObject({ status: 200, body: { kind: 'markdown', contents: '# Reply\n' } });
+    expect(await local(report)).toEqual(outside);
     expect(await local(join(drafts, 'other.md'))).toEqual(outside);
     expect(await local(drafts)).toEqual(outside);
     // A page that shows no work item reads nothing; a paired device is told what it may read.
@@ -493,7 +493,6 @@ describe('createServerApp', () => {
     mkdirSync(join(plan, '..'), { recursive: true });
     writeFileSync(plan, '# Plan\n');
     await vi.waitFor(async () => expect((await local(plan)).body).toMatchObject({ kind: 'markdown', artifact: 'chat/plan.md' }), { timeout: 5_000 });
-    expect((await local(report)).body).not.toHaveProperty('artifact');
 
     // A draft a session names inside the Volant Code folder, which holds the server's keys, never opens.
     const keys = join(temp.home, '.volant', 'server-keys.md');
@@ -537,6 +536,60 @@ describe('createServerApp', () => {
 
     writeFailure = { message: 'The workspace file was not written: access denied', cause: new Error('access denied') };
     expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c7', workItemId: 1 })).toEqual({ status: 409, body: { error: 'The workspace file was not written: access denied' } });
+  });
+
+  it("names a stored approval's draft path by its artifact at the next start, which the row's Open report opens, and leaves a missing one a file", async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    const start = () => createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const first = await start();
+
+    for (const prompt of ['Reply', 'Gone']) first.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
+    await first.activity.settled();
+    await first.close();
+
+    const drafts = join(temp.home, 'drafts');
+    const reply = join(drafts, 'reply.md');
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
+
+    mkdirSync(drafts, { recursive: true });
+    writeFileSync(reply, '# Reply\n');
+    for (const [workItemId, draft] of [[1, reply], [2, join(drafts, 'gone.md')]] as const) {
+      writer.work.updateWorkItem(workItemId, { status: 'awaiting-approval' });
+      writer.work.setApproval({ workItemId, prompt: '/publish', summary: null, draft, state: 'none', approved: false });
+    }
+
+    writer.close();
+
+    const app = await start();
+
+    closers.push(() => app.close());
+
+    const page = app.page!.opened();
+    type Listed = { workItemId: number | null; opens: Array<{ label: string; artifact?: string; file?: string }> };
+    const opens = async (id: number) => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: Listed[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === id)!.opens;
+
+    await vi.waitFor(async () => expect(await opens(1)).toEqual([{ label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md' }]));
+    expect(await opens(2)).toEqual([{ label: 'Open report', icon: 'symbol-file', file: join(drafts, 'gone.md') }]);
+    expect(readFileSync(reply, 'utf8')).toBe('# Reply\n');
+
+    // A link to the draft, as History's, reads it outside the work item's folders as its artifact, on the work item's page only.
+    const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
+
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await local(reply)).toMatchObject({ status: 200, body: { kind: 'markdown', contents: '# Reply\n', artifact: '@1/reply.md' } });
+    expect(await local(join(drafts, 'gone.md'))).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
+    // A draft's folder replaced by a link to another folder no longer reads, on this computer or a paired device.
+    const other = join(temp.home, 'other');
+
+    mkdirSync(other);
+    writeFileSync(join(other, 'reply.md'), 'not the draft');
+    rmSync(drafts, { recursive: true });
+    symlinkSync(other, drafts, 'junction');
+    expect(await local(reply)).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
+    expect(await routeOf(app, LOCAL_FILE.path)({ path: reply }, { key: page, remote: true })).toEqual({ status: 404, body: { error: LOCAL_FILES_PAIRED_ONLY } });
+
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's2', workItemId: 2 })).toMatchObject({ status: 200 });
+    expect(await local(join(other, 'reply.md'))).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
   });
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered", async () => {

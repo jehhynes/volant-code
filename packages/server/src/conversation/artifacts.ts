@@ -401,6 +401,9 @@ export const externalName = (entry: ExternalEntry): string => `@${entry.id}/${ba
 /** An external artifact's name or the name of a file it uses: the store's ID, and the rest. */
 export const EXTERNAL_NAME = /^@(\d{1,15})\/(.+)$/;
 
+/** Whether `name` names an artifact, of the artifact folder or external, rather than a file path, as an approval's draft did before it was an artifact. */
+export const isArtifactName = (name: string): boolean => ARTIFACT_NAME.test(name) || EXTERNAL_NAME.test(name);
+
 /** Whether a real path lies in or is a `.git` folder, which is never read. */
 export const inGit = (real: string): boolean => real.split(/[\\/]/).some((part) => part.toLowerCase() === '.git');
 

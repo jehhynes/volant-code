@@ -18,7 +18,7 @@ import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
-import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
+import { ARTIFACT_NAME, ARTIFACT_SEGMENT, ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
 import { ConversationLog } from './conversationLog.js';
 import type { ConversationDeps } from './conversationLog.js';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
@@ -35,7 +35,7 @@ import type { Activity } from '../activity.js';
 import { artifactFile, artifactMime } from '../files/artifactFiles.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from '../files/localFiles.js';
 import { closeSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
 import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
@@ -823,6 +823,47 @@ export class ConversationService {
     if (changed) {
       this.#external.get(workItemId)?.set(this.deps.conversations.externalArtifacts(workItemId));
     }
+  }
+
+  /**
+   * The name of the work item's artifact whose file is at `path`, as an approval's draft: `<owner>/<file>` in its artifact folder in `cwd`, or for
+   * a file elsewhere its external artifact, which this adds as an artifact tag does, keeping the title a tag gave it; or why it is none.
+   */
+  artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string } {
+    const found = taggedFile(path, cwd || null, [{ dir: this.deps.volantFolder, why: 'in the Volant Code folder' }]);
+
+    if ('why' in found) {
+      return found;
+    }
+
+    const top = cwd ? realPathSync(artifactsDir(cwd, workItemId)) : null;
+
+    if (top !== null && under(top, found.real)) {
+      const name = relative(top, found.real).split(sep).join('/');
+
+      return ARTIFACT_NAME.test(name) ? { name } : { why: 'in the artifact folder but not an artifact, which is <owner>/<file>' };
+    }
+
+    // The artifact route serves an external artifact's file only by a name of `ARTIFACT_SEGMENT`s, so a dotfile is none.
+    if (!ARTIFACT_SEGMENT.test(basename(found.real))) {
+      return { why: 'its file name cannot name an artifact' };
+    }
+
+    const kept = () => this.deps.conversations.externalArtifacts(workItemId).find((entry) => entry.path === found.real);
+
+    if (kept() === undefined && this.deps.conversations.addExternalArtifact(workItemId, found.real, null, null, this.deps.now())) {
+      this.deps.log(`work item ${workItemId}: external artifact ${found.real}`);
+
+      if (cwd) {
+        this.deps.artifactTagged?.(cwd, found.real);
+      }
+
+      this.#external.get(workItemId)?.set(this.deps.conversations.externalArtifacts(workItemId));
+    }
+
+    const entry = kept();
+
+    return entry === undefined ? { why: 'its work item is gone' } : { name: externalName(entry) };
   }
 
   /** Sends each page its selected work item's entry when it changes without changing the selection. */

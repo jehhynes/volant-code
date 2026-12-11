@@ -40,6 +40,8 @@ export interface ReportServiceDeps {
   /** Whether the server stopped, so a second read after a done report reads no source. */
   stopped(): boolean;
   sleep(ms: number): Promise<void>;
+  /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
+  artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string };
   log(line: string, level?: LogLevel): void;
 }
 
@@ -177,6 +179,7 @@ export class ReportService {
       worktreeLinked: (sessionId, path) => this.worktreeLinked(sessionId, path),
       linkRefusal: (sessionId, target) => this.linkRefusal(sessionId, target),
       stillAssigned: (sessionId) => this.stillAssigned(sessionId),
+      artifact: (sessionId, path) => this.artifact(sessionId, path),
     };
   }
 
@@ -187,6 +190,14 @@ export class ReportService {
     const key = pathKeyOn(process.platform);
 
     return item !== null && this.deps.work.worktreesFor(item.ticketId).some((worktree) => key(worktree.path) === key(path));
+  }
+
+  /** The session's work item's artifact at `path`, by name, or why the report naming it is refused. */
+  private artifact(sessionId: string, path: string): { name: string } | { refused: string } {
+    const session = this.deps.sessions.session(sessionId);
+    const named = session === null ? { why: 'its session is gone' } : this.deps.artifactNamed(session.workItemId, session.cwd || null, path);
+
+    return 'why' in named ? { refused: `${path} is not an artifact: ${named.why}.` } : named;
   }
 
   /** Whether a fresh read of the ticket's source lists it as assigned; false when the read fails, `late` when it takes longer than REPORT_CHECK_MS. */
