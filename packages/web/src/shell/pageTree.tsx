@@ -69,7 +69,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly post: Post;
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
   /** The worktree browser, in the list's column and the conversation's place while open. */
-  readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get' | 'back' | 'SideHead' | 'List' | 'MainHead' | 'MainBody'>;
+  readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get' | 'back' | 'SideHead' | 'List' | 'MainBody'>;
 };
 
 /** The owners whose selectors the tree draws and whose commands its controls and its effects call. */
@@ -262,7 +262,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       // The browser's list in the list's column, the worktree chosen in the conversation's place; on a phone each is a view of its own.
       return [
         createPortal(barFrame(h(header.worktrees.SideHead, null) as VNode), hosts.sideHead),
-        createPortal(barFrame(h(header.worktrees.MainHead, { phone: isPhone(), back: () => header.worktrees.back() }) as VNode), hosts.head),
+        createPortal(null, hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
         panesTree({ id: 'worktrees', classes: ['worktrees-pane'], content: h(header.worktrees.MainBody, { phone: isPhone() }) }, null),

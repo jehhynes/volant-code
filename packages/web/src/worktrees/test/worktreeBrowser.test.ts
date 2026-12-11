@@ -166,8 +166,10 @@ describe('the worktree browser', () => {
     await vi.waitFor(() => expect(reads('/v1/conversation/browse/changes?').map(wtOf)).toContain('D:/src/orbit.worktrees/billing-export'));
     await vi.waitFor(() => expect(fixture.root.querySelector('.wt-view .change-row, .wt-view .tree-item.file')).not.toBeNull());
 
-    expect(fixture.root.querySelector('.wt-view-head .name')!.textContent).toBe('billing-export');
-    expect(fixture.root.querySelector('.wt-view-head .sub')!.textContent).toBe('acme/orbit · branch billing-export · D:/src/orbit.worktrees/billing-export');
+    // No head line over the strip: the pane's own header names the repository, worktree and path. Its actions end the strip.
+    expect(fixture.root.querySelector('#head')!.textContent).toBe('');
+    expect([...fixture.root.querySelectorAll('.wt-tabs > .wt-actions > [data-action]')].map((one) => one.getAttribute('data-action'))).toEqual(['worktree-open-code', 'worktree-go-to']);
+    expect(fixture.root.querySelector('[data-action="worktree-back"]')).toBeNull();
     expect(fixture.root.querySelector('.wt-view input[type="checkbox"]')).toBeNull();
     // The work item's own routes never read it.
     expect(reads('/v1/conversation/changes?').map(wtOf)).not.toContain('D:/src/orbit.worktrees/billing-export');
@@ -188,6 +190,10 @@ describe('the worktree browser', () => {
 
   it('opens a worktree in VS Code from this computer only', async () => {
     await open();
+    // A worktree no work item used has no Go to this work item.
+    act(() => items()[2]!.click());
+    await rendered();
+    expect([...fixture.root.querySelectorAll('.wt-actions > [data-action]')].map((one) => one.getAttribute('data-action'))).toEqual(['worktree-open-code']);
     act(() => items()[1]!.click());
     await rendered();
 
@@ -202,12 +208,18 @@ describe('the worktree browser', () => {
     expect(fixture.root.querySelector('[data-action="bottom-bar-worktrees"]')!.classList.contains('active')).toBe(true);
     act(() => items()[1]!.click());
     await rendered();
-    expect(fixture.root.querySelector('[data-action="worktree-back"]')).not.toBeNull();
-    // Its Go to this work item is a full-width button under the head.
-    expect(fixture.root.querySelector('.wt-goto-row [data-action="worktree-go-to"]')).not.toBeNull();
+    // The strip starts with the way back and ends with More, which holds Open in VS Code and Go to this work item.
+    expect(fixture.root.querySelector('.wt-tabs > [data-action="worktree-back"]:first-child')).not.toBeNull();
+    expect(fixture.root.querySelector('.wt-actions')).toBeNull();
+    act(() => fixture.root.querySelector<HTMLElement>('.wt-tabs [data-action="worktree-more"]')!.click());
+    await rendered();
+    expect([...fixture.root.querySelectorAll('.wt-tabs [role="menu"] .menu-row')].map((one) => [one.getAttribute('data-action'), one.textContent])).toEqual([
+      ['worktree-open-code', 'Open in VS Code'],
+      ['worktree-go-to', 'Go to this work item'],
+    ]);
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-back"]')!.click());
     await rendered();
-    expect(fixture.root.querySelector('.wt-view-head')).toBeNull();
+    expect(fixture.root.querySelector('.wt-tabs')).toBeNull();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="bottom-bar-work"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('.wt-list')).toBeNull();
