@@ -611,3 +611,25 @@ Current use: the composer's context meter shows the request size against the mod
 
 - **Pass criteria:** a token-run session uses the token's account in Code Mode's environment, keeps the shared configuration and can resume another account's transcript. **Passed**, with the losses above: no claude.ai connectors, no plan usage, and no account identity to read back.
 - **Not verified:** an interactive held session under the holder (only `claude -p`); the transcript text of a usage limit reached on a token, which `packages/claude/src/usage/limit.ts` reads; a session through the gateway with the gateway set to forward client credentials; Linux.
+
+## M174. Structured Claude sessions: `claude -p` stream-json as Volant Code drives it, 2026-12-11
+
+- **Question:** What does `claude -p --input-format stream-json --output-format stream-json` give a long-lived session that the server writes messages and answers into, and what does a message sent during a tool turn do with each `priority`?
+- **Version:** Claude Code 2.1.345 and 2.1.346 on Windows 11 Pro 10.0.26300, Haiku 5.5, in a scratch folder.
+- **Method:** scratch scripts, not committed, held the CLI with `--verbose --include-partial-messages --replay-user-messages --permission-prompt-tool stdio` and recorded both pipes. The scrubbed recordings are the fixtures in [packages/claude/src/structured/test/fixtures](../../packages/claude/src/structured/test/fixtures).
+- **Result:**
+  - Each message line's `uuid` comes back as `command_lifecycle` `queued`, `started`, then `completed` or `cancelled`, as the replayed user line, and as the transcript line's `uuid`.
+  - Without `--permission-prompt-tool stdio` every permission prompt is denied at once and AskUserQuestion is not offered. With it, a prompt arrives as a `control_request` `can_use_tool` and waits with no deadline; `control_cancel_request` withdraws it.
+  - A second `initialize` on a live process answers in about 2 ms with `pending_permission_requests`, `session_state` and `work_in_flight` (`background_tasks`, `session_crons`), without disturbing the turn.
+  - An `interrupt` without `cancel_queued` answers at once, ends the turn with `result` `error_during_execution`, then the command's `cancelled`; a queued message still runs as its own turn. With `cancel_queued: true` the queued commands are `cancelled` without `started`.
+  - An API-error turn ends with `result` `is_error: true`, `terminal_reason: "api_error"`, and its started command `cancelled` without any interrupt. `system/api_retry` carries `attempt` and `max_retries`.
+  - A message sent during a tool turn (two rounds each, `sleep 6` in Bash, then a second message):
+
+    | `priority` | Results | Order of the commands |
+    |---|---|---|
+    | none | 1 (only the second message's reply) | the second starts and completes inside the first's turn |
+    | `"next"` | 1 | as with none |
+    | `"later"` | 2 (each message its own reply) | the first completes, then the second starts |
+
+- **Limitations:** a real usage limit was not triggered, so whether `-p` writes the transcript's `rate_limit` line and waits out a limit by itself is unmeasured (gate G-L); structured sessions report that the server continues them. Long turns' line volume is measured in [terminal-holder.md](terminal-holder.md).
+- **Used by:** [packages/claude/src/structured](../../packages/claude/src/structured). Volant Code sends no `priority`, so a message sent during a tool turn folds into it as typing in the terminal does, until the operator decides otherwise.
