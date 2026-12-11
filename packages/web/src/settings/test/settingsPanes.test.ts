@@ -176,11 +176,11 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('settings-open')).toBe(false);
     expect(root.querySelector('.task-manager')).not.toBeNull();
 
-    // Dirty Settings -> click Work items icon -> Save saves and returns to Work items.
+    // Dirty Settings -> click a status group -> Save saves and returns to the work items.
     await click('[data-action="icon-strip-settings"]');
     await flush();
     await editConcurrency('5');
-    await click('.icon-strip [data-action="icon-strip-work"]');
+    await click('.icon-strip [data-group="review"]');
     expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
     const saveButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Save')!;
 
@@ -188,7 +188,7 @@ describe('Settings in app panes', () => {
     await flush();
     expect(posts.some((one) => one.url.endsWith('/page-settings-save'))).toBe(true);
     expect(root.classList.contains('settings-open')).toBe(false);
-    expect(root.querySelector('[data-action="icon-strip-work"]')?.classList.contains('active')).toBe(true);
+    expect(document.activeElement).toBe(root.querySelector('.group[data-group="review"] .group-head'));
     page.close();
   });
 

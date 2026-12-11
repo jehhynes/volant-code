@@ -332,7 +332,7 @@ describe('the page in use', () => {
     page.close();
     resizeTo(700);
   });
-  it('draws the pinned icons on the strip only while the list is unpinned, as its pin switches', async () => {
+  it('draws the pinned icons on the strip only while the list is not beside the page, as its pin switches or the column maximizes', async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
     const { page, source } = start();
@@ -351,6 +351,15 @@ describe('the page in use', () => {
     expect(shown()).toEqual(['Pin list', ['pinned', 'progress'], ['2'], 1]);
     await click('.side-head .list-pin');
     expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], [], 0]);
+    // The Changes diff maximized covers the pinned list, which is a drawer meanwhile, so the strip draws the pinned icons; restored, it does not.
+    await click('#detail .changes-tab');
+    await click('#detail .panel-max');
+    expect([root.classList.contains('maximized'), root.querySelector('#detail .changes-tab[aria-selected="true"]') !== null]).toEqual([true, true]);
+    expect(shown().slice(2)).toEqual([['2'], 1]);
+    await click('#detail .panel-max');
+    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], [], 0]);
+    // The status groups show throughout.
+    expect(root.querySelectorAll('.icon-strip [data-group]')).toHaveLength(5);
     page.close();
     resizeTo(700);
   });

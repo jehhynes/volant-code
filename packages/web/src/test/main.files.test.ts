@@ -649,7 +649,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
     expect(await press()).toBe(true);
-    await click('.icon-strip [data-action="icon-strip-work"]');
+    await click('.icon-strip [data-action="icon-strip-task-manager"]');
     expect(shown()).toBe('artifact:chat/plan.md');
     await click('.icon-strip [data-action="icon-strip-settings"]');
     await flush();

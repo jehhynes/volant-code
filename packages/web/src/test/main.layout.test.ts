@@ -746,7 +746,6 @@ describe('the page in use', () => {
 
     const { page, source } = start();
     const groupButtons = () => [...root.querySelectorAll<HTMLElement>('.icon-strip [data-group]')].map((one) => one.getAttribute('aria-label'));
-    const workButton = () => root.querySelector('.icon-strip [data-action="icon-strip-work"]');
 
     await hello(source, {
       groups: [
@@ -754,15 +753,13 @@ describe('the page in use', () => {
         listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Other' })]),
       ],
     });
-    // Pinned, the strip has the one Work items button and the list header its pin.
-    expect(groupButtons()).toEqual([]);
-    expect(workButton()).not.toBeNull();
+    // Pinned, the strip has each group with its count and the list header its pin.
+    expect(groupButtons()).toEqual(expect.arrayContaining(['blocked (1)', 'progress (2)']));
     expect(root.querySelector('.side-head .list-pin')).not.toBeNull();
 
     await click('#detail .panel-max');
     expect(root.classList.contains('maximized')).toBe(true);
-    // Maximized, the strip shows each group with its count, as unpinned, and the pin, which changes nothing there, is left out.
-    expect(workButton()).toBeNull();
+    // Maximized, the strip keeps each group with its count, and the pin, which changes nothing there, is left out.
     expect(groupButtons()).toEqual(expect.arrayContaining(['blocked (1)', 'progress (2)']));
     expect(root.querySelector('.icon-strip [data-group="blocked"] .icon-strip-badge')?.textContent).toBe('1');
     expect(root.querySelector('.icon-strip [data-action="icon-strip-task-manager"]')).not.toBeNull();
@@ -782,13 +779,26 @@ describe('the page in use', () => {
     await click('.drawer-backdrop');
     expect([root.classList.contains('drawer-open'), root.classList.contains('maximized')]).toEqual([false, true]);
 
-    // Task Manager hides the column, so the list is its pinned column again meanwhile, and the strip its Work items button.
+    // Task Manager hides the column, so the list is its pinned column again meanwhile, and a group button scrolls it rather than opening a drawer.
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
-    expect(workButton()).not.toBeNull();
-    expect(groupButtons()).toEqual([]);
-    await click('.icon-strip [data-action="icon-strip-work"]');
+    await click('.icon-strip [data-group="blocked"]');
+    expect([root.classList.contains('drawer-open'), root.querySelector('.task-manager') !== null]).toEqual([false, true]);
+    await click('.icon-strip [data-action="icon-strip-task-manager"]');
     expect(root.classList.contains('maximized')).toBe(true);
-    expect(groupButtons()).not.toEqual([]);
+
+    // The worktree browser and Settings hide the column too; a group button there opens the drawer once the maximized column is back.
+    answers['browse/repositories'] = { status: 200, body: { repos: [], errors: [] } };
+    for (const leave of ['icon-strip-worktrees', 'icon-strip-settings']) {
+      await click(`.icon-strip [data-action="${leave}"]`);
+      await flush();
+      expect(root.classList.contains('wide')).toBe(false);
+      await click('.icon-strip [data-group="progress"]');
+      await rendered();
+      await flush();
+      expect([root.classList.contains('drawer-open'), root.classList.contains('maximized'), root.classList.contains('wide')]).toEqual([true, true, true]);
+      expect(document.activeElement).toBe(root.querySelector('.group[data-group="progress"] .group-head'));
+      await click('.drawer-backdrop');
+    }
 
     // A drawer open as the column restores goes with it; the strip and the pin are as before.
     await click('.icon-strip [data-group="blocked"]');
@@ -796,17 +806,18 @@ describe('the page in use', () => {
     await click('#detail .panel-max');
     expect(root.classList.contains('maximized')).toBe(false);
     expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(groupButtons()).toEqual([]);
-    expect(workButton()).not.toBeNull();
+    expect(groupButtons()).toEqual(expect.arrayContaining(['blocked (1)', 'progress (2)']));
     expect(root.querySelector('.side-head .list-pin')).not.toBeNull();
 
-    // A group button with the focus that goes as the column folds into tabs hands the focus to Work items.
+    // A group button keeps the focus as the column folds into tabs, since the strip keeps it.
     await click('#detail .panel-max');
-    root.querySelector<HTMLElement>('.icon-strip [data-group="progress"]')!.focus();
+    const kept = root.querySelector<HTMLElement>('.icon-strip [data-group="progress"]')!;
+
+    kept.focus();
     resizeTo(1100);
     await rendered();
     expect(root.classList.contains('maximized')).toBe(false);
-    expect(document.activeElement).toBe(workButton());
+    expect(document.activeElement).toBe(kept);
     page.close();
   });
 
@@ -820,7 +831,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('shows a single Work items button in the icon strip when pinned and switches back from Task Manager', async () => {
+  it('scrolls the pinned list to a group from its strip button, opening it when collapsed, and opens no drawer', async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
 
@@ -834,22 +845,34 @@ describe('the page in use', () => {
       ],
     });
     expect(root.classList.contains('drawers')).toBe(false);
-    expect(root.querySelectorAll('.icon-strip [data-group]')).toHaveLength(0);
+    expect(root.querySelector('.icon-strip [data-action="icon-strip-work"], .icon-strip .codicon-vc-work-items')).toBeNull();
 
-    const workButton = () => root.querySelector<HTMLButtonElement>('.icon-strip [data-action="icon-strip-work"]')!;
+    const scrolled: string[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      if (this.matches('.group')) scrolled.push(this.dataset['group']!);
+    };
+    const snoozedRows = () => root.querySelectorAll('.group[data-group="snoozed"] .row').length;
 
-    expect(workButton()).not.toBeNull();
-    expect(workButton().classList.contains('active')).toBe(true);
-    expect(workButton().getAttribute('aria-pressed')).toBe('true');
+    try {
+      // Collapsed, Snoozed opens, scrolls into view and its heading takes the focus; the list stays a column.
+      if (snoozedRows() !== 0) await click('.group[data-group="snoozed"] .group-head');
+      expect(snoozedRows()).toBe(0);
+      await click('.icon-strip [data-group="snoozed"]');
+      expect(snoozedRows()).toBe(1);
+      expect(scrolled.at(-1)).toBe('snoozed');
+      expect(document.activeElement).toBe(root.querySelector('.group[data-group="snoozed"] .group-head'));
+      expect([root.classList.contains('drawers'), root.classList.contains('drawer-open')]).toEqual([false, false]);
 
-    // Open Task Manager, then click Work items in the icon strip to switch back.
-    await click('[data-action="icon-strip-task-manager"]');
-    expect(root.querySelector('.task-manager')).not.toBeNull();
-    expect(workButton().classList.contains('active')).toBe(false);
-
-    await click('[data-action="icon-strip-work"]');
-    expect(root.querySelector('.task-manager')).toBeNull();
-    expect(workButton().classList.contains('active')).toBe(true);
+      // From the worktree browser, which takes the list's column, the list comes back at the group.
+      answers['browse/repositories'] = { status: 200, body: { repos: [], errors: [] } };
+      await click('.icon-strip [data-action="icon-strip-worktrees"]');
+      expect(root.querySelector('.group[data-group="blocked"]')).toBeNull();
+      await click('.icon-strip [data-group="blocked"]');
+      expect(scrolled.at(-1)).toBe('blocked');
+      expect(document.activeElement).toBe(root.querySelector('.group[data-group="blocked"] .group-head'));
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
     page.close();
   });
 

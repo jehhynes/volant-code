@@ -1,6 +1,5 @@
-// The left vertical icon strip (always visible outside the phone's layout): a single Work items button when the sidebar is pinned, or, when
-// unpinned, the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles,
-// and Task Manager / Settings pinned to the bottom.
+// The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons while the list is not beside the page,
+// then one button per non-Done status group in sidebar order with count bubbles, and Worktrees / Task Manager / Settings pinned to the bottom.
 import type { PageGroup, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useRef } from 'preact/hooks';
@@ -167,9 +166,10 @@ export interface StatusIconStripProps {
   openWorkItem?: number | null | undefined;
   onOpenPinned?: ((workItemId: number) => void) | undefined;
   onCustomize?: ((workItemId: number) => void) | undefined;
-  pinned?: boolean | undefined;
+  /** Whether the list shows beside the page (pinned and not under the maximized column), where its Pinned group lists the pinned work items. */
+  listBeside?: boolean | undefined;
+  /** A status group's button: shows the group in the list, scrolled to or in the drawer. */
   onOpen(key: string): void;
-  onWorkItems?: (() => void) | undefined;
   taskManagerOpen?: boolean | undefined;
   onToggleTaskManager?: (() => void) | undefined;
   /** Whether the worktree browser is open, and opening or closing it. */
@@ -179,10 +179,10 @@ export interface StatusIconStripProps {
   onToggleSettings?: (() => void) | undefined;
 }
 
-export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, pinned = false, onOpen, onWorkItems, taskManagerOpen = false, onToggleTaskManager, worktreesOpen = false, onToggleWorktrees, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, listBeside = false, onOpen, taskManagerOpen = false, onToggleTaskManager, worktreesOpen = false, onToggleWorktrees, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
   const workItemsActive = !taskManagerOpen && !settingsOpen && !worktreesOpen;
-  // The pinned list's Pinned group shows the pinned work items, so the strip draws their icons only while the list is unpinned.
-  const pins = onOpenPinned === undefined || pinned ? [] : pinnedEntries(groups);
+  // The list's Pinned group shows the pinned work items, so the strip draws their icons only while the list is not beside the page.
+  const pins = onOpenPinned === undefined || listBeside ? [] : pinnedEntries(groups);
 
   return (
     <>
@@ -207,45 +207,31 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
           <div class="icon-strip-rule" aria-hidden="true"></div>
         </>
       )}
-      {pinned ? (
-        <button
-          type="button"
-          class={`icon-strip-button icon-strip-work${workItemsActive ? ' active' : ''}`}
-          data-action="icon-strip-work"
-          aria-label="Work items"
-          title="Work items"
-          aria-pressed={workItemsActive}
-          onClick={onWorkItems}
-        >
-          <span class="codicon codicon-vc-work-items" aria-hidden="true"></span>
-        </button>
-      ) : (
-        orderedStripEntries(groups).map((entry) => {
-          const group = entry.group === undefined ? undefined : { ...entry.group, rows: unpinnedRows(entry.group) };
-          const count = group?.rows.length ?? 0;
-          const label = count === 0 ? entry.title : `${entry.title} (${count})`;
-          const tone = stripBadgeTone(entry.key, group);
+      {orderedStripEntries(groups).map((entry) => {
+        const group = entry.group === undefined ? undefined : { ...entry.group, rows: unpinnedRows(entry.group) };
+        const count = group?.rows.length ?? 0;
+        const label = count === 0 ? entry.title : `${entry.title} (${count})`;
+        const tone = stripBadgeTone(entry.key, group);
 
-          return (
-            <button
-              type="button"
-              key={entry.key}
-              class={`icon-strip-button${count === 0 ? ' empty' : ''}`}
-              data-group={entry.key}
-              aria-label={label}
-              title={label}
-              onClick={() => onOpen(entry.key)}
-            >
-              <span class="codicon" aria-hidden="true">{entry.glyph}</span>
-              {count === 0 ? null : (
-                <span class={badgeClass(tone)} aria-hidden="true">
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })
-      )}
+        return (
+          <button
+            type="button"
+            key={entry.key}
+            class={`icon-strip-button${count === 0 ? ' empty' : ''}`}
+            data-group={entry.key}
+            aria-label={label}
+            title={label}
+            onClick={() => onOpen(entry.key)}
+          >
+            <span class="codicon" aria-hidden="true">{entry.glyph}</span>
+            {count === 0 ? null : (
+              <span class={badgeClass(tone)} aria-hidden="true">
+                {count}
+              </span>
+            )}
+          </button>
+        );
+      })}
       {onToggleTaskManager === undefined && onToggleSettings === undefined ? null : (
         <div class="icon-strip-bottom">
           {onToggleWorktrees === undefined ? null : (

@@ -19,6 +19,7 @@ import type { Documents } from '../documents/documents.js';
 import type { Settings } from '../settings/settings.js';
 import { isPhone } from '../shell/layout.js';
 import { device } from '../shell/deviceStorage.js';
+import { soon } from '../shell/soon.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { tabUrl } from '../tabs/linkTab.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -78,7 +79,7 @@ export interface ListOwners {
   settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
   /** Task Manager, which the left icon strip toggles and opening a pool ticket closes. */
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'toggle' | 'close'>;
-  /** The worktree browser, which the strip's Worktrees button opens and Work items closes. */
+  /** The worktree browser, which the strip's Worktrees button opens and its group buttons close. */
   worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'toggle' | 'close'>;
 }
 
@@ -358,9 +359,22 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     band: groups.toggleBand,
   };
   const dialogActions: DialogActions = { current: () => ({ dialog: rowAction.dialog(), acting: rowAction.acting() }), cancel: rowAction.cancel, go: rowAction.go, enter: rowAction.enter, pick: rowAction.pick };
-  /** Navigates to a status group: clears any active search, expands the group if collapsed, opens the drawer when unpinned, and scrolls its heading into view. */
+  /**
+   * Navigates to a status group: clears any active search, expands the group if collapsed, opens the drawer while the list is one, and scrolls
+   * its heading into view. `afterDraw` while Settings or the worktree browser closes: the list's column, and whether the list is a drawer (the
+   * maximized column comes back with the work item), are known only once that draw is done.
+   */
   const openGroup = (key: string, afterDraw = false): void => {
-    let changed = afterDraw;
+    if (afterDraw) {
+      // The focus slot's callback runs inside the draw, where a drawer that opens could not name its own focus.
+      ports.focusAfterDraw(() => {
+        soon(() => openGroup(key), 'Opening a status group');
+        return null;
+      });
+      return;
+    }
+
+    let changed = false;
 
     if (search.get().query !== '' || search.get().filter !== '') {
       search.clear();
@@ -450,12 +464,12 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   };
   /**
    * The left vertical icon strip, drawn into its host by the page's tree; while the maximized column covers the page (`covered`) the list is a
-   * drawer whatever its pin, so the strip shows the group buttons that open it, as it does unpinned.
+   * drawer whatever its pin, so the strip shows the pinned work items' icons, as it does unpinned.
    */
   const IconStrip = ({ covered }: { readonly covered: boolean }): ComponentChild => {
     const strip = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.icon-strip') : null;
 
-    // A group button that had the focus and went, as the column restores, gives it to the strip's first button, so it does not fall to the page.
+    // A pinned icon that had the focus and went, as the column restores, gives it to the strip's first button, so it does not fall to the page.
     useLayoutEffect(() => {
       if (strip !== null && (document.activeElement === null || document.activeElement === document.body)) {
         strip.querySelector<HTMLElement>('.icon-strip-button')?.focus();
@@ -465,7 +479,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       groups: listed.get().groups,
       icons: listed.icons(),
       openWorkItem: selection.pending() ?? session.scope()?.workItemId ?? null,
-      // A pinned icon opens its work item, leaving Settings and Task Manager as Work items does, and its menu opens Customize.
+      // A pinned icon opens its work item, leaving Settings, Task Manager and the worktree browser, and its menu opens Customize.
       onOpenPinned: (workItemId) => {
         const open = (): void => {
           held.close();
@@ -482,30 +496,19 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         open();
       },
       onCustomize: (workItemId) => rowMenuActions.act(`item:${workItemId}`, 'customize'),
-      pinned: layout.pinned() && !covered,
-      onWorkItems: () => {
-        if (settings.isOpen()) {
-          settings.requestClose(() => {
-            held.close();
-            worktrees.close();
-          });
-          return;
-        }
-
-        worktrees.close();
-
-        if (held.isOpen()) {
-          held.close(true);
-        }
-      },
+      listBeside: layout.pinned() && !covered,
+      // A group button scrolls the list beside the page to the group, or opens the drawer at it; Settings and the worktree browser, which take
+      // the list's column, close first.
       onOpen: (key) => {
         if (settings.isOpen()) {
           settings.requestClose(() => openGroup(key, true));
           return;
         }
 
+        const browsing = worktrees.isOpen();
+
         worktrees.close();
-        openGroup(key);
+        openGroup(key, browsing);
       },
       worktreesOpen: worktrees.isOpen() && !held.isOpen() && !settings.isOpen(),
       onToggleWorktrees: () => {
