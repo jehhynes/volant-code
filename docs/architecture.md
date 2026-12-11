@@ -88,7 +88,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 
 | State | Authoritative owner |
 |---|---|
-| Tickets, work items, approvals, triages, links, worktrees, comments, claims, snoozes, schedules, and History facts | Flow transitions in the SQLite store |
+| Tickets, work items, approvals, triages, links, worktrees (a list per ticket, newest report first), comments, claims, snoozes, schedules, and History facts | Flow transitions in the SQLite store |
 | Common session record (kind, provider, status, outcome) | Flow transitions from provider observations and server operations |
 | Provider-private session recovery data | `Session.providerRecord` (owned by its provider) |
 | Live agent processes and threads | Provider CLI / Codex app-server / terminal host (failed reads never imply exit) |
@@ -96,7 +96,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 | Command idempotency (`opId`) | `operations` table (recorded atomically with the transition) |
 | Source enabled/disabled toggles | `sourceStates` table (kept out of `settings.json`) |
 | Sign-ins, paired devices, page keys, and scope generations | Server page-access layer |
-| Per-work-item UI state (viewed ticks, closed artifacts, shared tab) | Feature tables owned by the work item (`ON DELETE CASCADE`) |
+| Per-work-item UI state (viewed ticks, kept per worktree; closed artifacts; shared tab; the picked worktree and the worktree state last seen, `worktreeViews`) | Feature tables owned by the work item (`ON DELETE CASCADE`) |
 | Settings and playbooks, including the list header's auto-start switch (`sessions.autoStart`) | `settings.json` in the config folder (read/written only by the server) |
 | Drafts, local tab sets, scroll positions, layout, seen artifact versions | Browser device storage |
 
@@ -106,7 +106,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 - **Install and handover restart:** `npm run install-local` stages verified release files (checked by SHA-256) and installs the holder before the server bundle. A running server watches its bundle and hands over cleanly to the new build once quiet, without dropping open sessions. An optional supervisor (`server.js autostart on`) restarts crashed servers while respecting intentional stops.
 - **Three network surfaces:**
   - **Local control port (ephemeral loopback):** Authenticated with a bearer token from `server.json` (used by CLI commands, hooks, and session reports).
-  - **Web UI port (configured):** Serves the web UI and its authenticated API/SSE streams, locally or over Tailscale for paired devices. Every state-mutating request is authorized against the page's sign-in and current `scopeGen`, with `opId` idempotency.
+  - **Web UI port (configured):** Serves the web UI and its authenticated API/SSE streams, locally or over Tailscale for paired devices. Every state-mutating request is authorized against the page's sign-in and current `scopeGen`, with `opId` idempotency. A Changes or Files read names its worktree (`wt`), which must be one of the shown work item's listed worktrees; the worktree browser's `browse/…` reads need no work item and are bounded to the `git worktree list` worktrees of the repositories in Settings, for paired devices too. Worktree status reads (`git status --porcelain=v2`, never taking git's optional locks) are shared server-wide per path, at most two at a time.
   - **Extension port (fixed loopback `127.0.0.1:47615`):** Read-only routes for the local browser extension, with no CORS headers and strict loopback `Host` checks against DNS rebinding.
 - **Shutdown and cleanup:** Stopping the server pauses new work, waits boundedly for in-flight operations under an activity tracker, and closes the conversation service, snapshot worker, and store in order.
 
