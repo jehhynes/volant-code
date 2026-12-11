@@ -102,12 +102,14 @@ export function codeModePrompt(artifacts: string): string {
  * session uses the subscription sign-in. `viewMode: "focus"` starts the terminal in Focus view and adds the CLI's "Focus mode"
  * prompt section, which the panel's Focus view section requires. `tui: "default"` keeps the classic renderer, whose finished output scrolls into
  * the scrollback the screen copy reads, over a user setting of `fullscreen`. A held session without Code Mode
- * keeps the operator's API settings, gateway and credentials included.
+ * keeps the operator's API settings, gateway and credentials included. Code Mode's variable goes in the env block too: `claude -p` turns Code
+ * Mode on only from there, and a Code Mode session resumed without it leaves Code Mode for good (research M, Claude Code 2.1.345), so every leg
+ * of either mode passes it.
  */
 export function codeModeSettings(codeMode = true): string {
   const view = { viewMode: 'focus', tui: 'default' };
 
-  return JSON.stringify(codeMode ? { env: { ANTHROPIC_BASE_URL: DIRECT_API, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_CUSTOM_HEADERS: '' }, ...view } : view);
+  return JSON.stringify(codeMode ? { env: { ANTHROPIC_BASE_URL: DIRECT_API, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_CUSTOM_HEADERS: '', [CODE_MODE_VARIABLE]: '1' }, ...view } : view);
 }
 
 /**

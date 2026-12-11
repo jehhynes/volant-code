@@ -30,7 +30,7 @@ const fixture = (name: string): { head: string; text: string } => JSON.parse(rea
 const ON = fixture('on');
 const OFF = fixture('telemetry-off');
 const TRUST = fixture('trust');
-const SETTINGS = '{"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTHROPIC_API_KEY":"","ANTHROPIC_AUTH_TOKEN":"","ANTHROPIC_CUSTOM_HEADERS":""},"viewMode":"focus","tui":"default"}';
+const SETTINGS = '{"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTHROPIC_API_KEY":"","ANTHROPIC_AUTH_TOKEN":"","ANTHROPIC_CUSTOM_HEADERS":"","CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"},"viewMode":"focus","tui":"default"}';
 const NATIVE = '11111111-2222-3333-4444-555555555555';
 const LAUNCH = 'launch-1';
 const ARTIFACTS = join('D:/w12', '.wip', 'artifacts', 'w12');
