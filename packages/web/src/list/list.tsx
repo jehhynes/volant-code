@@ -8,6 +8,7 @@ import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes'
 import { SourceLogo } from './listHeader.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { WindowRows } from './windowRows.js';
+import { GroupHead } from './groupHead.js';
 import { WorkTile } from './workIcon.js';
 import { pinnedEntries, pinnedNeedsYou, unpinnedRows } from './iconStrip.js';
 import { kept } from '../shell/island.js';
@@ -444,12 +445,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
 
         return (
           <section class="group" data-group={group.key} key={group.key}>
-            <button type="button" class="group-head" data-action="group" data-group={group.key} aria-expanded={open} onClick={() => actions.group(group.key)}>
-              <span class={`codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>
-              <span class="codicon group-icon" aria-hidden="true">{group.glyph}</span>
-              <span class="group-title">{group.title}</span>
-              <span class={`group-count${count === 0 ? ' zero' : ''}`} aria-label={`${count} work items`}>{count}</span>
-            </button>
+            <GroupHead group={group.key} action="group" open={open} icon={{ glyph: group.glyph }} title={group.title} count={count} countLabel={`${count} work items`} toggle={() => actions.group(group.key)} />
             {!banded
               ? rowList(rows)
               : bandRuns(rows).map((run) => {

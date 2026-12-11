@@ -1068,15 +1068,18 @@ describe("the list's CSS", () => {
     for (const rule of [head, declarationsOf((selector) => selector === '.group-head:hover').join(' ')]) {
       expect(rule).toMatch(/background: color-mix\(in srgb, var\(--vc-highlight\) \d+%, var\(--vc-content\)\)/);
     }
-    // A margin outside the section would unpin the header 8 px before the next one arrives.
-    expect(declarationsOf((selector) => selector === '.group')).toEqual([]);
+    // A margin outside the section would unpin the header 8 px before the next one arrives; the section sets only its header's height, which
+    // the worktree browser's groups share.
+    const group = declarationsOf((selector) => selector === '.group').join(' ');
+
+    expect(group).toContain('--group-head-height: 44px;');
+    expect(group).not.toContain('margin');
     expect(declarationsOf((selector) => selector === '.group::after').join(' ')).toContain('height: 8px');
     // A row or menu scrolled into view lands below the pinned header, which is as tall as the variable says.
     expect(declarationsOf((selector) => selector === '.work-list .row')).toEqual(['scroll-margin-top: var(--group-head-height);']);
-    expect(declarationsOf((selector) => selector === '.work-list').join(' ')).toContain('--group-head-height: 44px');
     const fine = css.split('@media (pointer: fine) {').slice(1).map((block) => block.slice(0, block.indexOf('\n}'))).join('\n');
 
-    expect(fine).toContain(':where(html:not(.phone)) .work-list { --group-head-height: 32px; }');
+    expect(fine).toContain(':where(html:not(.phone)) .group { --group-head-height: 32px; }');
   });
 
   it("keeps the pinned group headers the list's full width, the list a stacking context so iOS draws its scroll indicator over them", () => {

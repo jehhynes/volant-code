@@ -110,11 +110,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & > .empty { padding: 0 var(--vc-pane-padding); }
   &:has(.row-menu) { position: relative; z-index: var(--vc-z-bar-menu); }
 }
-.work-list { --group-head-height: calc(var(--vc-space) * 11);
+.work-list {
   & ul { list-style: none; margin: 0; padding: 0; }
   & .row, & .row-menu { scroll-margin-top: var(--group-head-height); }
 }
-/* The gap after a group is inside its section, so its pinned header stays until the next group's header reaches it. */
+/* A group: the work items list's, and the worktree browser's per repository (worktreeBrowser.tsx). The gap after a group is inside its section,
+   so its pinned header stays until the next group's header reaches it. */
+.group { --group-head-height: calc(var(--vc-space) * 11); }
 .group::after { content: ''; display: block; height: calc(var(--vc-space) * 2); }
 /* A group's header is a light tint of the focus blue: chevron, the group's codicon, its title and its count. It stays pinned at the
    top of the list while the group's rows scroll under it, until the next group's header pushes it up; mixed with the list's background, so the
@@ -336,7 +338,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 @media (prefers-reduced-motion: reduce) { #root.drawers.drawer-open:not(.listing) > .side, #root.wide.maximized.drawer-open:not(.listing) > .side { transition: none; } }
 /* With a mouse, the group headers can be more compact. */
 @media (pointer: fine) {
-  :where(html:not(.phone)) .work-list { --group-head-height: calc(var(--vc-space) * 8); }
+  :where(html:not(.phone)) .group { --group-head-height: calc(var(--vc-space) * 8); }
 }
 /* A source's check row (the header's source menu, and More Actions' source rows on a phone or with the icons folded) shows it on only by its
    check, and in More Actions also by its logo's colour, so the focus a click or tap leaves on it, while the menu stays open, changes nothing:

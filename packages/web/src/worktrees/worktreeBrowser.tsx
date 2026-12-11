@@ -9,6 +9,8 @@ import type { Post } from '../connection/call.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
 import type { DiffModule } from '../diff/types.js';
 import { errorOf } from '../files/repositoryModel.js';
+import { GroupHead } from '../list/groupHead.js';
+import { device } from '../shell/deviceStorage.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } from '@volant/shared/routes/worktreeRoutes';
@@ -28,6 +30,8 @@ export interface WorktreeBrowserView {
   readonly tab: 'changes' | 'files';
   /** Each worktree's uncommitted files as last read; null when git did not answer in time. */
   readonly counts: ReadonlyMap<string, number | null>;
+  /** The repositories whose groups are collapsed, by root; kept on this device. */
+  readonly collapsed: ReadonlySet<string>;
 }
 
 export interface WorktreeBrowserPorts {
@@ -47,7 +51,17 @@ export interface WorktreeBrowserPorts {
   pollMs: number;
 }
 
-const closed = (): WorktreeBrowserView => ({ open: false, repos: null, errors: [], loading: false, error: null, filter: '', selected: null, tab: 'changes', counts: new Map() });
+/** Where the page keeps the operator's open or closed choice per repository group: `{<root>: open}`. */
+export const WORKTREE_GROUPS_KEY = 'volant.worktreeGroups';
+
+/** The choices kept under `WORKTREE_GROUPS_KEY`; a kept value that does not read is ignored. */
+const keptGroups = (): Record<string, unknown> => {
+  const read = device.readJson(WORKTREE_GROUPS_KEY);
+
+  return read !== null && typeof read === 'object' && !Array.isArray(read) ? (read as Record<string, unknown>) : {};
+};
+
+const closed = (collapsed: ReadonlySet<string>): WorktreeBrowserView => ({ open: false, repos: null, errors: [], loading: false, error: null, filter: '', selected: null, tab: 'changes', counts: new Map(), collapsed });
 
 /** Whether a worktree shows under the filter: by its folder, branch, HEAD or work item. */
 export const shownBy = (filter: string, worktree: BrowsedWorktree): boolean => {
@@ -62,7 +76,7 @@ export const secondLine = (worktree: BrowsedWorktree): string =>
 
 /** Adds the browser's slice to the page's store, and its tabs' slices to `tabsStore`, a store of their own, and gives its commands and components. */
 export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeBrowserPorts) {
-  const slice = store.own<'worktreeBrowser', WorktreeBrowserView>('worktreeBrowser', closed());
+  const slice = store.own<'worktreeBrowser', WorktreeBrowserView>('worktreeBrowser', closed(new Set(Object.entries(keptGroups()).filter(([, open]) => open === false).map(([root]) => root))));
   const update = (change: Partial<WorktreeBrowserView>): void => slice.set({ ...slice.get(), ...change });
   let reads = 0;
   const tabs = browseTabs(tabsStore, {
@@ -132,7 +146,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
   const close = (): void => {
     if (slice.get().open) {
       reads++;
-      slice.set({ ...closed(), selected: slice.get().selected, tab: slice.get().tab });
+      slice.set({ ...closed(slice.get().collapsed), selected: slice.get().selected, tab: slice.get().tab });
     }
   };
 
@@ -175,6 +189,18 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     },
     setFilter(filter: string): void {
       update({ filter });
+    },
+    /** Opens or closes a repository's group, keeping the choice on this device; a page whose storage refuses keeps it until it reloads. */
+    toggleGroup(root: string): void {
+      const collapsed = new Set(slice.get().collapsed);
+      const open = collapsed.delete(root);
+
+      if (!open) {
+        collapsed.add(root);
+      }
+
+      device.writeJson(WORKTREE_GROUPS_KEY, { ...keptGroups(), [root]: open });
+      update({ collapsed });
     },
     showTab(tab: 'changes' | 'files'): void {
       update({ tab });
@@ -222,9 +248,13 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     );
   };
 
-  /** The list: the filter, then one group per repository, its main worktree first, each row its folder, branch, work item and count. */
+  /**
+   * The list: the filter, then one collapsible group per repository, as the work items list's groups, its main worktree first, each row its
+   * folder, branch, work item and count. A collapsed group shows only the worktree shown; a filter opens every group with matches.
+   */
   const List = (): VNode => {
     const view = useSlice(slice);
+    const filtering = view.filter.trim() !== '';
 
     return (
       <div class="wt-list">
@@ -238,15 +268,12 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
           {view.repos !== null && view.repos.length === 0 && view.errors.length === 0 ? <p class="wt-note">Add repositories in Settings › Repositories to browse their worktrees.</p> : null}
           {(view.repos ?? []).map((repo) => {
             const shown = repo.worktrees.filter((one) => shownBy(view.filter, one));
+            const open = filtering || !view.collapsed.has(repo.root);
 
             return shown.length === 0 ? null : (
-              <section class="wt-repo" key={repo.root} aria-label={repo.name}>
-                <h3 class="wt-repo-head" title={repo.root}>
-                  <span class="codicon codicon-repo" aria-hidden="true"></span>
-                  <span class="name">{repo.name}</span>
-                  <span class="path">{repo.root}</span>
-                </h3>
-                {shown.map((worktree) => (
+              <section class="group" data-group={repo.root} key={repo.root} aria-label={repo.name}>
+                <GroupHead group={repo.root} action="worktrees-group" open={open} icon={{ name: 'repo' }} title={repo.name} count={shown.length} countLabel={`${shown.length} ${shown.length === 1 ? 'worktree' : 'worktrees'}`} tooltip={repo.root} toggle={() => commands.toggleGroup(repo.root)} />
+                {(open ? shown : shown.filter((one) => one.path === view.selected)).map((worktree) => (
                   <WorktreeItem key={worktree.path} worktree={worktree} selected={worktree.path === view.selected} changed={view.counts.get(worktree.path)} />
                 ))}
               </section>

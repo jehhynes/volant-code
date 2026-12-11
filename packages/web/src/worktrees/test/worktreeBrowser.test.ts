@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { rendered } from '../../test/rendered.js';
+import { stylesheet } from '../../test/css.js';
 import { repositoryFixtures, scope } from '../../files/test/repositoryFixtures.js';
 import { secondLine, shownBy } from '../worktreeBrowser.js';
 import type { BrowsedWorktree } from '@volant/shared/routes/worktreeRoutes';
@@ -52,13 +56,25 @@ describe('the worktree browser', () => {
     return started;
   };
   const items = () => [...fixture.root.querySelectorAll<HTMLElement>('.wt-item')];
+  const names = () => items().map((one) => one.querySelector('.wt-name')!.textContent);
+  const heads = () => [...fixture.root.querySelectorAll<HTMLElement>('.wt-list .group-head')];
+  const typeFilter = async (text: string) => {
+    const box = fixture.root.querySelector<HTMLInputElement>('[data-action="worktrees-filter"]')!;
+
+    box.value = text;
+    act(() => void box.dispatchEvent(new Event('input', { bubbles: true })));
+    await rendered();
+  };
   const reads = (path: string) => fixture.addresses.filter((one) => one.url.startsWith(path)).map((one) => one.url);
   const wtOf = (url: string): string | null => new URLSearchParams(url.slice(url.indexOf('?'))).get('wt');
 
   it("lists Settings' repositories, each worktree with its icon, branch, work item and count, the counts read in batches", async () => {
     await open();
 
-    expect([...fixture.root.querySelectorAll('.wt-repo-head .name')].map((one) => one.textContent)).toEqual(['acme/orbit', 'acme/lantern-docs']);
+    expect(heads().map((one) => [one.querySelector('.group-title')!.textContent, one.querySelector('.group-count')!.textContent, one.title, one.getAttribute('aria-expanded')])).toEqual([
+      ['acme/orbit', '3', 'D:/src/orbit', 'true'],
+      ['acme/lantern-docs', '1', 'D:/src/lantern-docs', 'true'],
+    ]);
     expect(items().map((one) => [one.querySelector('.codicon')!.className.replace('codicon codicon-', ''), one.querySelector('.wt-name')!.textContent, one.querySelector('.wt-sub')!.textContent, one.querySelector('.worktree-count')?.textContent ?? '', one.querySelector('.codicon-lock') !== null])).toEqual([
       ['home', 'orbit', 'main · main worktree', '', false],
       ['git-branch', 'billing-export', 'billing-export · Export invoices as CSV', '2', false],
@@ -71,13 +87,75 @@ describe('the worktree browser', () => {
 
   it('filters the list as typed', async () => {
     await open();
+    await typeFilter('spike');
+    expect(names()).toEqual(['spike-cache']);
+    expect(heads().map((one) => [one.querySelector('.group-count')!.textContent, one.querySelector('.group-count')!.getAttribute('aria-label')])).toEqual([['1', '1 worktree']]);
+  });
 
-    const box = fixture.root.querySelector<HTMLInputElement>('[data-action="worktrees-filter"]')!;
-
-    box.value = 'spike';
-    act(() => void box.dispatchEvent(new Event('input', { bubbles: true })));
+  it("collapses and expands a repository's group from its head, keeping the worktree shown, and keeps the choice on this device", async () => {
+    await open();
+    act(() => items()[1]!.click());
     await rendered();
-    expect(items().map((one) => one.querySelector('.wt-name')!.textContent)).toEqual(['spike-cache']);
+
+    act(() => heads()[0]!.click());
+    await rendered();
+    expect(heads()[0]!.getAttribute('aria-expanded')).toBe('false');
+    expect(heads()[0]!.querySelector('.codicon-chevron-right')).not.toBeNull();
+    // As in the work items list, a collapsed group still shows the row that is open.
+    expect(names()).toEqual(['billing-export', 'lantern-docs']);
+    expect(JSON.parse(localStorage.getItem('volant.worktreeGroups')!)).toEqual({ 'D:/src/orbit': false });
+
+    // Closing and opening the browser keeps it collapsed.
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="icon-strip-worktrees"]')!.click());
+    await rendered();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="icon-strip-worktrees"]')!.click());
+    await rendered();
+    await vi.waitFor(() => expect(heads()).toHaveLength(2));
+    expect(heads()[0]!.getAttribute('aria-expanded')).toBe('false');
+
+    act(() => heads()[0]!.click());
+    await rendered();
+    expect(heads()[0]!.getAttribute('aria-expanded')).toBe('true');
+    expect(names()).toEqual(['orbit', 'billing-export', 'spike-cache', 'lantern-docs']);
+    expect(JSON.parse(localStorage.getItem('volant.worktreeGroups')!)).toEqual({ 'D:/src/orbit': true });
+  });
+
+  it('starts with the groups this device collapsed on an earlier load', async () => {
+    localStorage.setItem('volant.worktreeGroups', JSON.stringify({ 'D:/src/lantern-docs': false, 'D:/src/orbit': true }));
+    await open();
+
+    expect(heads().map((one) => one.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
+    expect(names()).toEqual(['orbit', 'billing-export', 'spike-cache']);
+  });
+
+  it('shows the matches of a collapsed group while filtering, and leaves out a group with none', async () => {
+    await open();
+    act(() => heads()[0]!.click());
+    await rendered();
+    await typeFilter('spike');
+
+    expect(heads().map((one) => [one.querySelector('.group-title')!.textContent, one.getAttribute('aria-expanded')])).toEqual([['acme/orbit', 'true']]);
+    expect(names()).toEqual(['spike-cache']);
+
+    await typeFilter('');
+    expect(heads()[0]!.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it("keeps every repository's head a Tab stop: the work items list's single Tab stop leaves them alone", async () => {
+    await open();
+    act(() => heads()[1]!.focus());
+    await rendered();
+
+    expect(heads().map((one) => one.tabIndex)).toEqual([0, 0]);
+    expect(heads().every((one) => one.tagName === 'BUTTON')).toBe(true);
+  });
+
+  it("draws the worktree's pane flush with its edges, as a work item's panes", () => {
+    const css = stylesheet(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../worktrees.css'), 'utf8'));
+
+    expect(css).toMatch(/#panel\.worktrees-pane \{[^}]*padding: 0 0 var\(--vc-end\);/);
+    // A row focused under its group's pinned head scrolls to below it.
+    expect(css).toMatch(/\.wt-item \{[^}]*scroll-margin-top: var\(--group-head-height\);/);
   });
 
   it("shows a worktree's Changes through the browser's routes with no Viewed ticks, its Files, and goes to its work item on that worktree", async () => {

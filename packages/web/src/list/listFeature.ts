@@ -189,8 +189,10 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     rowControl.wait(key, run);
     void selecting.select(row.workItemId, null, !opens);
   };
+  // The worktree browser draws its own groups in the list's column; they keep their own Tab order.
   list.addEventListener('focusin', (event) => {
     const target = event.target as HTMLElement;
+    if (target.closest('.work-list') === null) return;
     const stop = target.closest('.row, .group-head, .band-head');
     if (stop !== null && stopId(stop) !== listStop) {
       listStop = stopId(stop);
@@ -202,8 +204,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     target.scrollIntoView?.({ block: 'nearest' });
   }, { signal });
   list.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented) return;
     const target = event.target as HTMLElement;
+    if (event.defaultPrevented || target.closest('.work-list') === null) return;
     if (target.matches('[data-link], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       target.click();

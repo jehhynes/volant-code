@@ -1,4 +1,5 @@
-/* The worktree browser (worktreeBrowser.tsx): its list in the work items list's column, one group per repository, and the worktree chosen in the
+/* The worktree browser (worktreeBrowser.tsx): its list in the work items list's column, one group per repository drawn as the list's groups
+   (list.css), and the worktree chosen in the
    conversation's place, its head over a strip of Changes and Files and the same panes a work item shows. */
 .wt-list-head { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-stack); min-width: 0; min-height: var(--vc-bar-height); padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 3);
   & h2 { flex: 1; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
@@ -9,11 +10,7 @@
   & .codicon { color: var(--vc-muted); }
 }
 .wt-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.wt-repo-head { display: flex; align-items: center; gap: var(--vc-gap-inline); margin: 0; padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3) var(--vc-space); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.05em; color: var(--vc-muted); text-transform: uppercase;
-  & .codicon { font-size: var(--vc-icon); }
-  & .path { max-width: 55%; margin-left: auto; overflow: hidden; font-weight: normal; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
-}
-.wt-item { display: grid; grid-template-columns: var(--vc-icon-large) minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: calc(var(--vc-space) * 2); align-items: center; width: 100%; padding: calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 3) calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 4); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+.wt-item { display: grid; grid-template-columns: var(--vc-icon-large) minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: calc(var(--vc-space) * 2); align-items: center; width: 100%; padding: calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 3) calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 4); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-margin-top: var(--group-head-height);
   &:hover { background: var(--vc-hover); }
   &.selected { background: var(--vc-selection); color: var(--vc-selection-foreground); }
   & > .codicon { grid-row: 1; color: var(--vc-muted); }
@@ -45,8 +42,8 @@
   & .wt-goto { justify-content: center; width: 100%; height: var(--vc-control-height-large); }
 }
 
-/* The worktree's Changes and Files, in a strip of their own over the pane. */
-#panel.worktrees-pane { display: flex; flex-direction: column; background: var(--vc-content); }
+/* The worktree's Changes and Files, in a strip of their own over the pane, flush with the pane's edges as a work item's panes are. */
+#panel.worktrees-pane { display: flex; flex-direction: column; padding: 0 0 var(--vc-end); background: var(--vc-content); }
 .wt-view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0;
   &.empty { align-items: center; justify-content: center; }
 }
