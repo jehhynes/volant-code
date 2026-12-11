@@ -1,7 +1,7 @@
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { rendered } from '../../test/rendered.js';
-import { repositoryFixtures, scope } from './repositoryFixtures.js';
+import { FakeSource, repositoryFixtures, scope, session, STACK } from './repositoryFixtures.js';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
 
 const row = (path: string, change: Partial<WorktreeRow> = {}): WorktreeRow => ({ path, name: path.split('/').at(-1)!, repo: 'orbit', branch: path.split('/').at(-1)!, head: 'c'.repeat(40), changed: 2, fresh: false, session: false, stamp: `stamp ${path}`, ...change });
@@ -127,9 +127,115 @@ describe("a work item's worktrees", () => {
     await vi.waitFor(() => expect(posted('/v1/conversation/worktree-seen').at(-1)).toMatchObject({ path: '/wt/web', stamp: 'stamp 2' }));
   });
 
+  describe('choosing another worktree', () => {
+    const held = () => {
+      let release = (): void => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+
+      // The chosen worktree's list and uncommitted changes, then its stack, wait for the gate.
+      fixture.changesGates.push(gate, gate);
+      fixture.stackGates.push(gate);
+      return release;
+    };
+    const shown = () => ({
+      repo: fixture.tree().querySelector('.tree-repo-name')?.textContent,
+      worktree: fixture.tree().querySelector('.tree-worktree span')?.textContent,
+      note: fixture.root.querySelector('.diff-view > .diff-host .empty')?.textContent ?? null,
+      switching: fixture.root.querySelector('.diff-view')!.classList.contains('switching'),
+      selected: repoRows().findIndex((one) => one.classList.contains('selected')),
+    });
+
+    it('moves the choice at once and keeps showing the worktree before until the chosen one is read, then shows it in one change', async () => {
+      await start();
+
+      const before = shown();
+      const release = held();
+      const draws: Array<ReturnType<typeof shown>> = [];
+      const watch = new MutationObserver(() => draws.push(shown()));
+
+      fixture.stackAnswers.push({ ...STACK, repo: 'auth-repo', root: '/wt/auth' });
+      act(() => repoRows()[1]!.querySelector<HTMLElement>('.tree-row')!.click());
+      await rendered();
+      await fixture.flush();
+
+      // The choice moved; the pane still shows web, read again, under a busy cue.
+      expect(shown()).toEqual({ ...before, switching: true, selected: 1 });
+      watch.observe(fixture.root, { subtree: true, childList: true, characterData: true, attributes: true });
+      release();
+      await vi.waitFor(() => expect(shown()).toMatchObject({ repo: 'auth-repo', worktree: 'auth', switching: false, selected: 1 }));
+      watch.disconnect();
+      // No draw between showed an empty or loading pane: each showed web, or auth.
+      expect(draws.filter((one) => one.repo !== before.repo && one.repo !== 'auth-repo')).toEqual([]);
+      expect(draws.filter((one) => one.note === 'Reading the changes…')).toEqual([]);
+      expect(fixture.root.querySelector('.diff-view')).not.toBeNull();
+    });
+
+    it("says why the chosen worktree's list could not be read, as a read of it does", async () => {
+      await start();
+
+      const release = held();
+
+      fixture.changesAnswers.push({ error: 'git did not answer.' });
+      act(() => repoRows()[1]!.querySelector<HTMLElement>('.tree-row')!.click());
+      await rendered();
+      release();
+      await vi.waitFor(() => expect(shown()).toMatchObject({ note: 'git did not answer.', switching: false, selected: 1 }));
+    });
+
+    it('reads the chosen worktree, not the one still shown, when a turn ends while it is read', async () => {
+      await start();
+
+      const release = held();
+
+      act(() => repoRows()[1]!.querySelector<HTMLElement>('.tree-row')!.click());
+      await rendered();
+      // The server holds the pick, as its scope says.
+      FakeSource.last!.emit('scope', { scope: { ...listed, pick: '/wt/auth' } });
+      await rendered();
+
+      const from = fixture.addresses.length;
+
+      FakeSource.last!.emit('session', { session: { ...session, state: 'running' } });
+      await rendered();
+      FakeSource.last!.emit('session', { session: { ...session, state: 'idle' } });
+      await rendered();
+      await fixture.flush();
+      release();
+      await vi.waitFor(() => expect(shown()).toMatchObject({ switching: false, selected: 1 }));
+      await fixture.flush();
+
+      const after = fixture.addresses.slice(from).filter((one) => one.url.startsWith('/v1/conversation/changes?') || one.url.startsWith('/v1/conversation/stack?')).map((one) => wtOf(one.url));
+
+      expect(after.length).toBeGreaterThan(0);
+      expect(after.every((wt) => wt === '/wt/auth')).toBe(true);
+    });
+
+    it('goes back to the worktree shown, dropping the reads of the one chosen meanwhile', async () => {
+      await start();
+
+      const before = shown();
+      const release = held();
+
+      fixture.stackAnswers.push({ ...STACK, repo: 'auth-repo', root: '/wt/auth' });
+      act(() => repoRows()[1]!.querySelector<HTMLElement>('.tree-row')!.click());
+      await rendered();
+      act(() => repoRows()[0]!.querySelector<HTMLElement>('.tree-row')!.click());
+      await rendered();
+      release();
+
+      for (let turn = 0; turn < 4; turn++) {
+        await fixture.flush();
+      }
+
+      expect(shown()).toEqual(before);
+    });
+  });
+
   it('reads a newly reported worktree once', async () => {
     const { source } = await start();
     const listReads = (wt: string) => reads('/v1/conversation/changes?').filter((url) => wtOf(url) === wt && !url.includes('from=HEAD')).length;
+
+    const from = fixture.addresses.length;
 
     fixture.worktreeAnswers.push(answer([row('/wt/new'), ...ROWS]));
     source.emit('scope', { scope: { ...listed, worktrees: ['/wt/new', ...listed.worktrees] } });
@@ -141,7 +247,8 @@ describe("a work item's worktrees", () => {
     }
 
     expect(listReads('/wt/new')).toBe(1);
-    expect(reads('/v1/conversation/stack?').filter((url) => wtOf(url) === '/wt/new')).toHaveLength(1);
+    // Neither the new worktree nor the one before is read again.
+    expect(fixture.addresses.slice(from).filter((one) => one.url.startsWith('/v1/conversation/stack?')).map((one) => wtOf(one.url))).toEqual(['/wt/new']);
   });
 
   it('reads the list every 10 s only while the tab shows on a visible page', async () => {

@@ -19,6 +19,7 @@ import { FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
 import { fixedTab } from '../tabs/strip.js';
 import { routeWith, whole } from '../shell/route.js';
+import { ownerOfKey } from './repoTarget.js';
 
 interface FilesView extends TabView {
   /** The folder the tree scrolls to and focuses once its row draws (`exploreFolder`). */
@@ -280,7 +281,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
             },
           }}
         >
-          <RepositoryTree state={{ ...repository.reads, ...view.tree }} pinned={pinned} canPin={canPin} mode="files" loading={repository.loading} selectedFile={view.file === null ? null : { path: view.file.path, line: view.file.line }} changes={() => null} />
+          <RepositoryTree state={{ ...repository.reads, ...view.tree }} pinned={pinned} canPin={canPin} mode="files" loading={repository.loading || repository.switching !== null} selectedFile={view.file === null ? null : { path: view.file.path, line: view.file.line }} changes={() => null} />
         </ExplorerHandlersContext.Provider>
       )}
       rowToggled={files.rowToggled}
@@ -311,7 +312,7 @@ export function filesKind(files: FilesTab, follow: () => void, ports: PanePorts)
       follow();
       return files.get().open;
     },
-    pane: { Pane: () => <FilesPane key={files.repository.get().for ?? ''} files={files} ports={ports} />, classes: () => ['diff-pane'] },
+    pane: { Pane: () => <FilesPane key={ownerOfKey(files.repository.get().for) ?? ''} files={files} ports={ports} />, classes: () => ['diff-pane'] },
     // Opened through its slice's command, which reads its tree the first time.
     select: () => files.openFiles(),
     open: (route) => {

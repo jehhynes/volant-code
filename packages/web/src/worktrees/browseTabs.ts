@@ -47,6 +47,13 @@ export function browseTabs(store: Store, ports: BrowseTabsPorts) {
     listRead: () => changes.listRead(),
     stale: () => changes.setRange(ALL_CHANGES),
     folderOpen: (dir) => files.folderOpen(dir),
+    wants: () => ({ list: changes.get().open, tree: changes.get().open || files.get().open }),
+    // Another worktree, likely of another repository, shows once read: the tabs drop their choices and the file the Files tab showed.
+    switched: () => {
+      changes.worktreeMoved(true);
+      files.closeFile();
+      files.folderMoved();
+    },
   });
   const tab = { repository: repo, requests, key };
   const changes = changesSlice(store, {
@@ -102,11 +109,14 @@ export function browseTabs(store: Store, ports: BrowseTabsPorts) {
     filesTab,
     repository: repo,
 
-    /** Shows `wt`, or nothing: another worktree drops what the tabs read and opens the tab shown there. */
+    /**
+     * Shows `wt`, or nothing. From nothing, the tabs start anew and open the tab shown; from another worktree, they keep showing it until `wt`
+     * has been read (`switched`).
+     */
     follow(wt: string | null): void {
       const moved = repo.follow(wt === null ? null : { kind: 'browse', wt });
 
-      if (moved === null) {
+      if (moved !== 'owner') {
         return;
       }
 

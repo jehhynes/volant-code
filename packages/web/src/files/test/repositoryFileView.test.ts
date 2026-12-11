@@ -347,13 +347,13 @@ describe('the Changes file view', () => {
     expect(bar()!.querySelector('[data-action="file-open-tab"]')).toBeNull();
   });
 
-  it('uses the current scope folder for Open in tab when the stack refresh is still pending after a working-folder change', async () => {
+  it("keeps the file of the folder before, for Open in tab, until the new working folder's reads answer", async () => {
     const { source } = await start();
 
     await openTab();
     await openLine('src/new.ts', 'new', 7);
 
-    // Move the same work item to a new checkout while holding the stack refresh, so reads.stack.root is still the old checkout.
+    // The same work item moves to a new checkout, its stack read held: the pane still shows the checkout before, whose file opens in a tab.
     heldStack = { release: () => {} };
     source.emit('scope', { scope: { ...scope(4), cwd: 'D:/wt-2', worktrees: ['D:/wt-2'], sessionFolder: 'D:/wt-2', folder: 'D:/wt-2', sessionId: 's2', workItem: { ...scope().workItem!, sessionId: 's2' } } });
     await rendered();
@@ -365,10 +365,8 @@ describe('the Changes file view', () => {
     await flush();
     await flush();
 
-    const localGets = gets.filter((url) => url.startsWith('/v1/conversation/local-file?'));
-
-    expect(localGets).toEqual(['/v1/conversation/local-file?pageKey=pk&path=D%3A%2Fwt-2%2Fsrc%2Fnew.ts']);
-    expect(codes.at(-1)).toEqual({ path: 'D:/wt-2/src/new.ts', side: 'disk', line: 7 });
+    expect(gets.filter((url) => url.startsWith('/v1/conversation/local-file?'))).toEqual(['/v1/conversation/local-file?pageKey=pk&path=D%3A%2Fw%2Fsrc%2Fnew.ts']);
+    expect(codes.at(-1)).toEqual({ path: 'D:/w/src/new.ts', side: 'disk', line: 7 });
   });
 
   it("opens the session's folder's file in a tab when the stack says the scope's linked worktree is gone", async () => {

@@ -104,7 +104,8 @@ export function repositoryFixtures() {
   let fileGate: Promise<void> | null = null;
   let posts: Array<Record<string, unknown>>;
   let stackAnswers: StackData[];
-  let changesAnswers: ChangesList[];
+  /** The changes route's next answers; one with an `error` refuses. */
+  let changesAnswers: Array<ChangesList | { error: string }>;
   let treeGates: Array<Promise<void>>;
   /** The tree route's next answers, before the worktree's files; a status other than 200 refuses. */
   let treeAnswers: Array<{ status: number; body: unknown }>;
@@ -249,6 +250,12 @@ export function repositoryFixtures() {
         const answer = changesAnswers.shift();
 
         await changesGates.shift();
+
+        // A queued refusal, by its `error`, answers 500.
+        if (answer !== undefined && 'error' in answer) {
+          return json(answer, 500);
+        }
+
         return json(ticksOf(answer ?? (from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] })));
       }
 

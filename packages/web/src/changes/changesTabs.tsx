@@ -9,6 +9,7 @@ import type { PanePorts } from '../files/repositoryPane.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
 import { MenuRow } from '../tabs/strip.js';
 import { routeWith } from '../shell/route.js';
+import { ownerOfKey } from '../files/repoTarget.js';
 
 /** Changes: drawn by changes.tsx from its view, with the unread dot while a changed file is not ticked viewed. */
 export function changesStrip(view: () => ChangesView, open: () => void): StripKind {
@@ -55,7 +56,7 @@ export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: (
         useLayoutEffect(() => {
           if (!open) openAsFallback();
         }, [open]);
-        return <ChangesPane key={changes.repository.get().for ?? ''} changes={changes} ticks={ticks} ports={ports} />;
+        return <ChangesPane key={ownerOfKey(changes.repository.get().for) ?? ''} changes={changes} ticks={ticks} ports={ports} />;
       },
       classes: () => ['diff-pane'],
     },

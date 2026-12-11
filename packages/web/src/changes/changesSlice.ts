@@ -12,7 +12,7 @@ import { setUseCommitterDate, usesCommitterDate } from './commitDate.js';
 import { device } from '../shell/deviceStorage.js';
 import { quoteText } from '../files/fileView.js';
 import { LAYOUT_KEY } from '../files/wrapPreference.js';
-import { ALL_CHANGES, UNCOMMITTED, openOf, pointName, sameRange } from '../files/repositoryModel.js';
+import { ALL_CHANGES, UNCOMMITTED, newChoices, openOf, pointName, sameRange } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import { newTabView, tabCommands } from '../files/repositoryTab.js';
 import type { TabDeps, TabView } from '../files/repositoryTab.js';
@@ -212,10 +212,11 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     /** The tab as its strip and bar draw it: the repository's list and range, and the tab's own toggles. */
     tabView(): ChangesView {
-      const { list, loading, error, for: shownFor, range } = repository.get();
+      const { list, loading, error, for: shownFor, range, switching } = repository.get();
       const { hideViewed, ignoreSpace, compare, open } = slice.get();
 
-      return { hideViewed, ignoreSpace, compare, tab: open, list, loading, error, for: shownFor, range };
+      // Another worktree being read spins Refresh, as a read of this one does.
+      return { hideViewed, ignoreSpace, compare, tab: open, list, loading: loading || switching !== null, error, for: shownFor, range };
     },
 
     /** The conversation changed: the diffs, the tab and its picker go. */
@@ -225,16 +226,13 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     },
 
     /**
-     * The tabs read another worktree of the same work item: the tab stays open with its choices, the diffs and the file read from the one
-     * before go, and an open tab reads the list and the trees there.
+     * The repository's reads are another worktree's now, read before they replaced the ones before: the tab stays open with its choices, and
+     * the diffs and the file read from the one before go. `fresh`, for another repository's worktree, as in the browser, drops the tree's
+     * choices too.
      */
-    worktreeMoved(): void {
+    worktreeMoved(fresh = false): void {
       diffs.clear();
-      update({ selection: null, file: null, jump: null, tickedTop: null, viewedCollapsed: new Set(), remoteTicks: new Set(), tree: { ...slice.get().tree, search: null, searchError: null } });
-
-      if (slice.get().open) {
-        void refresh();
-      }
+      update({ selection: null, file: null, jump: null, tickedTop: null, viewedCollapsed: new Set(), remoteTicks: new Set(), tree: fresh ? newChoices() : { ...slice.get().tree, search: null, searchError: null }, ...(fresh ? { compare: null, focusPath: null } : {}) });
     },
 
     /**

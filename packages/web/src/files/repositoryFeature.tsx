@@ -127,6 +127,12 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     stale: () => changes.setRange(ALL_CHANGES),
     folderOpen: (dir) => files.folderOpen(dir),
     gone: () => void list.read(),
+    wants: () => ({ list: changes.get().open, tree: changes.get().open || files.get().open }),
+    // The tabs keep showing the worktree before until the one chosen has been read, and drop what they held of it in the same change.
+    switched: () => {
+      changes.worktreeMoved();
+      files.folderMoved();
+    },
   });
   const tab = { repository: repo, requests, key, quote: (text: string) => owners.composer.quote(text) };
   const panePorts: PanePorts = {
@@ -136,7 +142,8 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     worktrees: () => {
       const rows = list.get().rows;
 
-      return rows === null ? null : { rows, selected: repo.get().wt, choose: (path) => void list.choose(path) };
+      // The choice shows at once, while the tabs still show the worktree before until it has been read.
+      return rows === null ? null : { rows, selected: list.selected(), choose: (path) => void list.choose(path) };
     },
   };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
@@ -219,16 +226,10 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       });
     }
 
+    // Another worktree of the work item shows once read (`switched`).
     if (moved === 'owner') {
       changes.reset();
       files.reset();
-    } else if (moved === 'worktree') {
-      changes.worktreeMoved();
-      files.folderMoved();
-
-      if (!changes.get().open && files.get().open) {
-        void repo.readTree();
-      }
     }
 
     return moved !== null;

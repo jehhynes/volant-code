@@ -25,6 +25,14 @@ export interface Repository {
   readonly loading: boolean;
   readonly error: string | null;
   readonly reads: TreeReads;
+  /** Another worktree of the same owner being read, whose reads replace these at once when they have answered; null for none. */
+  readonly switching: string | null;
+}
+
+/** What a move to another worktree reads before it shows: the list the Changes tab shows, and the trees both tabs share. */
+export interface SwitchReads {
+  readonly list: boolean;
+  readonly tree: boolean;
 }
 
 export interface RepositoryDeps {
@@ -41,6 +49,10 @@ export interface RepositoryDeps {
   folderOpen(dir: string): boolean;
   /** A read found its worktree no longer listed (409 `worktree-gone`): the list is read again, which moves the selection. */
   gone?(): void;
+  /** What a move to another worktree of the same owner reads before it shows, by the tabs open now. */
+  wants(): SwitchReads;
+  /** The reads of another worktree replaced the ones before: the tabs drop what they held of the one before. */
+  switched(): void;
 }
 
 /** How a file's Viewed tick shows in a list: its rows at `path` and `hash` ticked or not. */
@@ -69,7 +81,7 @@ export type SearchAnswer = { readonly found: SearchData } | { readonly error: st
 
 /** Adds the repository slice to the store and gives its selector and the reads that fill it. */
 export function repository(store: Store, deps: RepositoryDeps) {
-  const slice = store.own<'repository', Repository>('repository', { for: null, wt: null, rangeGen: 0, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads() });
+  const slice = store.own<'repository', Repository>('repository', { for: null, wt: null, rangeGen: 0, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads(), switching: null });
   const { routes } = deps;
   /** The page key and the worktree a read names, or null when there is no read to make. */
   const where = (): { key: string; wt: string } | null => {
@@ -90,9 +102,17 @@ export function repository(store: Store, deps: RepositoryDeps) {
   let stackRetry: ReturnType<typeof setTimeout> | null = null;
   /** The work item followed, or the browser (`ownerKey`). */
   let followedOwner: string | null = null;
+  /** The worktree being read before it shows (`targetKey`), and each move's number, so a newer move or a move back drops an older one's reads. */
+  let heading: { id: string; wt: string; done: Promise<void>; end: () => void } | null = null;
+  let switches = 0;
 
   /** Reads the list for the range; an answer for a range or conversation the page has left since is dropped. */
   const readList = async (): Promise<void> => {
+    // While another worktree is read, a read asked for is of it: its reads start again, with what the tabs want now.
+    if (heading !== null) {
+      return switchTo(heading.id, heading.wt);
+    }
+
     const at = where();
 
     if (at === null) {
@@ -137,7 +157,133 @@ export function repository(store: Store, deps: RepositoryDeps) {
    * choosing a commit changes only that list. `force`, from Refresh, reads the stack past its caches. A stack whose GitHub phase had not ended
    * is read once more after the deadline.
    */
+  /** Reads the stack again once its GitHub phase's deadline passes. */
+  const retryStack = (): void => {
+    stackRetry = setTimeout(() => {
+      stackRetry = null;
+      void readTree(false, true);
+    }, 3_500);
+  };
+
+  /** Drops what the tabs read and their reads on the way, for another target. */
+  const dropReads = (): void => {
+    generation++;
+    listReads++;
+    treeReads++;
+
+    if (stackRetry !== null) {
+      clearTimeout(stackRetry);
+      stackRetry = null;
+    }
+  };
+
+  /** Ends a move to another worktree that has not shown yet. */
+  const stopSwitch = (): void => {
+    if (heading !== null) {
+      heading.end();
+      heading = null;
+      switches++;
+      update({ switching: null });
+    }
+  };
+
+  /**
+   * Moves to another worktree of the same owner: the list and trees the open tabs show are read there first, while the ones before stay, and
+   * then replace them in one change of the slice, an error with them.
+   */
+  const switchTo = (id: string, wt: string): Promise<void> => {
+    const turn = ++switches;
+
+    // Reads asked for while it is read wait for it to show, however often its reads start again.
+    if (heading?.id !== id) {
+      heading?.end();
+
+      let end = (): void => {};
+      const done = new Promise<void>((resolve) => (end = resolve));
+
+      heading = { id, wt, done, end };
+    }
+
+    const { done } = heading!;
+
+    update({ switching: wt });
+    void readSwitch(turn, id, wt);
+    return done;
+  };
+
+  const readSwitch = async (turn: number, id: string, wt: string): Promise<void> => {
+    const key = deps.key();
+    const wants = deps.wants();
+
+    const [list, stack, tree, uncommitted] =
+      key === null
+        ? [null, null, null, null]
+        : await Promise.all([
+            wants.list ? readRoute(deps.requests, routes.changes, key, { wt, ...onlyRange(ALL_CHANGES) }) : null,
+            wants.tree ? readRoute(deps.requests, routes.stack, key, { wt }) : null,
+            wants.tree ? readRoute(deps.requests, routes.tree, key, { wt }) : null,
+            wants.tree ? readRoute(deps.requests, routes.changes, key, { wt, from: UNCOMMITTED.from, to: UNCOMMITTED.to }) : null,
+          ]);
+
+    if (turn !== switches) {
+      return;
+    }
+
+    const ended = heading;
+
+    heading = null;
+    dropReads();
+
+    const listed = list !== null && 'value' in list ? list.value : null;
+
+    slice.set({
+      for: id,
+      wt,
+      rangeGen: slice.get().rangeGen + 1,
+      range: ALL_CHANGES,
+      list: listed,
+      loading: false,
+      error: list === null || 'value' in list ? null : errorOf(list),
+      switching: null,
+      reads: {
+        ...newReads(),
+        ...(stack === null ? {} : 'value' in stack ? { stack: stack.value } : { stackError: errorOf(stack) }),
+        ...(tree !== null && 'value' in tree ? { tree: tree.value } : {}),
+        ...(uncommitted !== null && 'value' in uncommitted ? { uncommitted: uncommitted.value } : {}),
+      },
+    });
+    deps.switched();
+
+    if (listed !== null) {
+      deps.listRead();
+    }
+
+    if (stack !== null && 'value' in stack && stack.value.pending) {
+      retryStack();
+    }
+
+    if ([list, stack, tree, uncommitted].some((one) => one !== null && 'failed' in one && one.failed.body['code'] === 'worktree-gone')) {
+      deps.gone?.();
+    }
+
+    // A tab opened while the reads were on their way reads what they left out.
+    const now = deps.wants();
+
+    if (now.list && !wants.list) {
+      void readList();
+    }
+
+    if (now.tree && !wants.tree) {
+      void readTree();
+    }
+    ended?.end();
+  };
+
   const readTree = async (force = false, retry = false): Promise<void> => {
+    if (heading !== null && !retry) {
+      return switchTo(heading.id, heading.wt);
+    }
+
     const at = where();
     const gen = generation;
     // A retry of the stack alone does not make an earlier full read stale.
@@ -167,10 +313,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
       reads({ stack: stack.value, stackError: null });
 
       if (stack.value.pending && !retry) {
-        stackRetry = setTimeout(() => {
-          stackRetry = null;
-          void readTree(false, true);
-        }, 3_500);
+        retryStack();
       }
     } else {
       reads({ stackError: errorOf(stack) });
@@ -232,14 +375,20 @@ export function repository(store: Store, deps: RepositoryDeps) {
     routes,
 
     /**
-     * Follows the target: another work item, or another worktree of it, drops the list, the range and the trees' reads. Says what moved:
-     * `owner` for another work item (or the browser), `worktree` for another worktree of the same one, or nothing.
+     * Follows the target: another work item (or the browser) drops the list, the range and the trees' reads at once; another worktree of the
+     * same one keeps them until its own have answered (`switchTo`). Says what moved: `owner`, `worktree`, or nothing.
      */
     follow(target: RepoTarget | null): 'owner' | 'worktree' | null {
       const id = targetKey(target);
       const before = slice.get().for;
 
       if (id === before) {
+        // Back to the worktree shown before another's reads answered.
+        stopSwitch();
+        return null;
+      }
+
+      if (heading !== null && id === heading.id) {
         return null;
       }
 
@@ -248,15 +397,14 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
       followedOwner = owner;
 
-      generation++;
-      listReads++;
-
-      if (stackRetry !== null) {
-        clearTimeout(stackRetry);
-        stackRetry = null;
+      if (moved === 'worktree') {
+        void switchTo(id!, target!.wt);
+        return moved;
       }
 
-      slice.set({ for: id, wt: target?.wt ?? null, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads() });
+      stopSwitch();
+      dropReads();
+      slice.set({ for: id, wt: target?.wt ?? null, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads(), switching: null });
       return moved;
     },
 

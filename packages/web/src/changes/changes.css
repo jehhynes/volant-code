@@ -94,6 +94,10 @@
   &:focus-visible { outline: none; }
   & :is(.changes-bar button, .tree-link, .tree-options-button, .tree-menu button):focus-visible:not([aria-pressed="true"], .active) { background: var(--vc-toolbar-hover); }
 }
+/* While another worktree is read (.switching), the pane shows the one before, its lists dimmed after a moment so a quick read does not flicker;
+   REPOSITORIES, which shows the choice at once, stays as it is. */
+.diff-view > .diff-host, .diff-view > .file-overlay > *, .diff-view .tree-scroll > :not([data-section="repos"], .repos-section) { transition: opacity 0.15s; }
+.diff-view.switching > .diff-host, .diff-view.switching > .file-overlay > *, .diff-view.switching .tree-scroll > :not([data-section="repos"], .repos-section) { opacity: 0.6; transition-delay: 0.2s; }
 .file-overlay { position: absolute; inset: 0; z-index: var(--vc-z-changes-file); display: flex; flex-direction: column; background: var(--vc-content); }
 /* Top-aligned, so the header slot is as tall as the controls whatever baseline the page font's line box puts them on. */
 .diff-slot { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); vertical-align: top; font-family: var(--vc-font); }

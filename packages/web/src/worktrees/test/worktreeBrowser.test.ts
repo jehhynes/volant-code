@@ -5,7 +5,7 @@ import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { rendered } from '../../test/rendered.js';
 import { stylesheet } from '../../test/css.js';
-import { repositoryFixtures, scope } from '../../files/test/repositoryFixtures.js';
+import { repositoryFixtures, scope, STACK } from '../../files/test/repositoryFixtures.js';
 import { secondLine, shownBy } from '../worktreeBrowser.js';
 import type { BrowsedWorktree } from '@volant/shared/routes/worktreeRoutes';
 
@@ -186,6 +186,49 @@ describe('the worktree browser', () => {
     source.emit('scope', { scope: { ...scope(), scopeGen: 4, workItemId: 2, workItem: { ...scope().workItem, workItemId: 2 }, worktrees: ['D:/src/orbit.worktrees/billing-export', '/wt'] } });
     await rendered();
     await vi.waitFor(() => expect(fixture.addresses.filter((one) => one.url === '/v1/conversation/worktree-pick').map((one) => one.body?.['path'])).toEqual(['D:/src/orbit.worktrees/billing-export']));
+  });
+
+  it('keeps showing the worktree before, the chosen row selected at once, until the chosen one is read', async () => {
+    await open();
+    act(() => items()[1]!.click());
+    await rendered();
+    await vi.waitFor(() => expect(fixture.root.querySelector('.wt-view .changes-tree .tree-repo-name')?.textContent).toBe('jessy'));
+
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+
+    fixture.changesGates.push(gate, gate);
+    fixture.stackGates.push(gate);
+    fixture.stackAnswers.push({ ...STACK, repo: 'spike', root: 'D:/src/orbit.worktrees/spike-cache' });
+    act(() => items()[2]!.click());
+    await rendered();
+    await fixture.flush();
+
+    expect(items().map((one) => one.classList.contains('selected'))).toEqual([false, false, true, false]);
+    // Go to this work item is billing-export's, which has one; spike-cache has none.
+    expect(fixture.root.querySelector('[data-action="worktree-go-to"]')).not.toBeNull();
+    expect(fixture.root.querySelector('.wt-view .changes-tree .tree-repo-name')!.textContent).toBe('jessy');
+    expect(fixture.root.querySelector('.wt-view .diff-view')!.classList.contains('switching')).toBe(true);
+
+    release();
+    await vi.waitFor(() => expect(fixture.root.querySelector('[data-action="worktree-go-to"]')).toBeNull());
+    expect(fixture.root.querySelector('.wt-view .changes-tree .tree-repo-name')!.textContent).toBe('spike');
+    expect(fixture.root.querySelector('.wt-view .diff-view')!.classList.contains('switching')).toBe(false);
+  });
+
+  it('reads a worktree anew when it is chosen again after Back on a phone', async () => {
+    await open(390);
+
+    const changesOf = () => reads('/v1/conversation/browse/changes?').filter((url) => wtOf(url) === 'D:/src/orbit.worktrees/billing-export' && !url.includes('from=HEAD')).length;
+
+    act(() => items()[1]!.click());
+    await rendered();
+    await vi.waitFor(() => expect(changesOf()).toBe(1));
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-back"]')!.click());
+    await rendered();
+    act(() => items()[1]!.click());
+    await rendered();
+    await vi.waitFor(() => expect(changesOf()).toBe(2));
   });
 
   it('opens a worktree in VS Code from this computer only', async () => {

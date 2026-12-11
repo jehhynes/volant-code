@@ -196,8 +196,12 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
       }
 
       if (file !== null) {
+        // The text read from the folder before is not shown under the new one's path.
+        const reading = { ...file, entry: { state: 'loading' } as const };
+
+        update({ file: reading });
         fileNewer = false;
-        void readFile(file);
+        void readFile(reading);
       }
     },
 

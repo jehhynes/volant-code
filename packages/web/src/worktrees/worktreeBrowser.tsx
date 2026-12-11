@@ -221,9 +221,10 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     },
   };
 
-  /** The worktree shown, as last listed. */
+  /** The worktree shown, as last listed: the one chosen once its tabs have read it, the one before until then. */
   const shownWorktree = (): { repo: BrowsedRepository; worktree: BrowsedWorktree } | null => {
-    const { repos, selected } = slice.get();
+    const { repos } = slice.get();
+    const selected = slice.get().selected === null ? null : (tabs.repository.get().wt ?? slice.get().selected);
 
     for (const repo of repos ?? []) {
       const worktree = repo.worktrees.find((one) => one.path === selected);

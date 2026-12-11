@@ -344,7 +344,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
 
   return (
     <div
-      class={`diff-view${mode === 'files' ? ' files-view' : ''}${pinned ? ' tree-pinned' : ''}${!pinned && view.flyout ? ' tree-open' : ''}`}
+      // While another worktree is read, what shows is the one before, dimmed after a moment (changes.css).
+      class={`diff-view${mode === 'files' ? ' files-view' : ''}${pinned ? ' tree-pinned' : ''}${!pinned && view.flyout ? ' tree-open' : ''}${commands.repository.get().switching === null ? '' : ' switching'}`}
       style={Number.isFinite(treeWidth) && treeWidth >= 180 ? { '--tree-width': `${Math.round(treeWidth)}px` } : undefined}
       // Focusable, so a click in the view gives it the focus its keys need.
       tabIndex={0}

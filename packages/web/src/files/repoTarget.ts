@@ -27,3 +27,6 @@ export const targetKey = (target: RepoTarget | null): string | null => (target =
 
 /** The part of the key that names the work item, or the browser: a change of it resets the tabs. */
 export const ownerKey = (target: RepoTarget | null): string | null => (target === null ? null : target.kind === 'item' ? `item:${target.workItemId}` : 'browse');
+
+/** The owner part of a target's key (`targetKey`), which a tab's pane is drawn anew for: another worktree of the same owner keeps the pane. */
+export const ownerOfKey = (key: string | null): string | null => (key === null ? null : key.startsWith('item:') ? key.slice(0, key.indexOf(':', 'item:'.length)) : 'browse');

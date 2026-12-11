@@ -214,7 +214,7 @@ function RepositoriesSection({ state }: { state: TreeState }): VNode | null {
         <ToggleRow depth={0} rowKey="repos" open={open} label="REPOSITORIES" sub={String(choice.rows.length)} className="section" />
       </div>
       {!open ? null : (
-        <div class="tree-section" role="group" aria-label="Repositories">
+        <div class="tree-section repos-section" role="group" aria-label="Repositories">
           {choice.rows.map((row) => (
             <WorktreeRowView key={row.path} row={row} depth={1} selected={row.path === choice.selected} onChoose={choice.choose} />
           ))}
