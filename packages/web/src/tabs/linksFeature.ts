@@ -121,11 +121,14 @@ export interface Links {
   readonly pool: Pool;
   /** Opens a web link's tab, named `name` when the work item has none for it, or selects the tab it has; without `chosen`, as for a route, never in a browser tab. */
   openLink(url: string, name?: string, chosen?: boolean): void;
-  /** Opens a row's web link: in its work item's link tab, else in the extension's tab group, else outside the page (the list's `openOutside`); a pool ticket's shows with `pool.show`. */
+  /**
+   * Opens a row's web link: in its work item's link tab, else in the extension's tab group while embedded link tabs are enabled, else outside the
+   * page (the list's `openOutside`); a pool ticket's shows with `pool.show`.
+   */
   openRowLink(key: string, row: PageRow, url: string): void;
   /**
    * Opens a web link in Markdown text that would open in a new tab, as a reply's: in its own embedded tab, else in the extension's tab group when
-   * it answers; false when neither can, so the browser opens it.
+   * it answers and embedded link tabs are enabled; false when neither can, so the browser opens it.
    */
   openTextLink(url: string, name: string): boolean;
   /** A work item was chosen: what the extension's host asked to show for another waits no more. */
@@ -167,11 +170,16 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
    */
   const browserTab = (): boolean => owners.settings.iframeBrowser() && (installable || tabs.embedded());
   /**
-   * Opens a web link in the extension's Volant Code tab group, one tab per kind, while the extension answers and no embedded link tab shows
-   * the links; runs `otherwise` without the extension, or when the extension does not open it.
+   * Whether a link opens in the extension's Volant Code tab group: the extension answered that it opens them, and embedded link tabs are enabled.
+   * With them off, links open in ordinary browser tabs.
+   */
+  const tabGroup = (): boolean => owners.settings.iframeBrowser() && tabs.tabGroup();
+  /**
+   * Opens a web link in the extension's Volant Code tab group, one tab per kind, while `tabGroup` holds and no embedded link tab shows the links;
+   * runs `otherwise` without it, or when the extension does not open it.
    */
   const openTab = (url: string, otherwise: () => void): void => {
-    if (!tabs.tabGroup()) {
+    if (!tabGroup()) {
       otherwise();
       return;
     }
@@ -532,7 +540,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     },
 
     openTextLink: (url, name) => {
-      if (!(browserReady() || tabs.tabGroup())) {
+      if (!(browserReady() || tabGroup())) {
         return false;
       }
 

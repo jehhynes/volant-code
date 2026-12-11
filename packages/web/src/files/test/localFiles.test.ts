@@ -209,7 +209,7 @@ describe('web links with the browser pane', () => {
     await new Promise((resolve) => setImmediate(resolve));
     await rendered();
   };
-  const start = async (options: { installed: boolean; paneOpen?: number; width?: number; local?: boolean; error?: string; toExtension?: (id: string, message: Record<string, unknown>) => Promise<unknown> }) => {
+  const start = async (options: { installed: boolean; paneOpen?: number; width?: number; local?: boolean; error?: string; embedded?: boolean; toExtension?: (id: string, message: Record<string, unknown>) => Promise<unknown> }) => {
     const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
     const opened: string[] = [];
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
@@ -232,7 +232,7 @@ describe('web links with the browser pane', () => {
     window.innerWidth = 1600;
     window.dispatchEvent(new Event('resize'));
     await rendered();
-    source.emit('hello', { key: 'pk', groups: [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], scope, sessions: [session], items: [reply], more: false, status: null, artifacts: [], unread: 0 });
+    source.emit('hello', { key: 'pk', groups: [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], scope, sessions: [session], items: [reply], more: false, status: null, artifacts: [], unread: 0, settings: { iframeBrowser: options.embedded ?? false } });
     await rendered();
     source.emit('pane', { pane: { enabled: true, extension: 'paired', extensionId: 'ext', marker: null, shown: false, error: options.error ?? null } });
     await rendered();
@@ -266,21 +266,23 @@ describe('web links with the browser pane', () => {
     expect(root.querySelector('[data-side="browser"]')).toBeNull();
   });
 
-  /** An extension that keeps the page's links in its tab group, answering each open with `opened`, or the given answer. */
+  /** An extension that keeps the page's links in its tab group, answering each open with `opened`, or the given answer, and embeds none. */
   const groupingExtension = (answer: unknown = { opened: true }) => {
     const sent: Array<[string, Record<string, unknown>]> = [];
 
-    return { sent, toExtension: async (id: string, message: Record<string, unknown>) => (sent.push([id, message]), message['type'] === 'links' ? { links: true } : message['type'] === 'open' ? answer : { ok: true }) };
+    return { sent, toExtension: async (id: string, message: Record<string, unknown>) => (sent.push([id, message]), message['type'] === 'links' ? { links: true } : message['type'] === 'open' ? answer : null) };
   };
+  /** The messages of `sent` about the tab group, without those about embedded tabs. */
+  const groupMessages = (sent: ReadonlyArray<[string, Record<string, unknown>]>) => sent.filter(([, one]) => one['type'] === 'links' || one['type'] === 'open');
 
-  it("opens a web link in the extension's tab group on a page on another device, when the extension answers", async () => {
+  it("opens a web link in the extension's tab group on a page on another device, when the extension answers and embedded tabs are on", async () => {
     const extension = groupingExtension();
-    const remote = await start({ installed: true, local: false, toExtension: extension.toExtension });
+    const remote = await start({ installed: true, local: false, embedded: true, toExtension: extension.toExtension });
 
     await flush();
     expect((await clickLink()).defaultPrevented).toBe(true);
     await flush();
-    expect(extension.sent).toEqual([
+    expect(groupMessages(extension.sent)).toEqual([
       ['hlbibnhgkgnjkbfledhgjblacloneije', { type: 'links' }],
       ['hlbibnhgkgnjkbfledhgjblacloneije', { type: 'open', url: 'https://example.com/docs', until: 10_000 + LINK_ANSWER_MS - 500 }],
     ]);
@@ -288,9 +290,20 @@ describe('web links with the browser pane', () => {
     expect(remote.posts.filter((post) => post.url.endsWith('/pane-open'))).toEqual([]);
   });
 
+  it("leaves a web link to the browser, not the extension's tab group, while embedded tabs are off", async () => {
+    const extension = groupingExtension();
+    const remote = await start({ installed: false, local: false, toExtension: extension.toExtension });
+
+    await flush();
+    expect((await clickLink()).defaultPrevented).toBe(false);
+    await flush();
+    expect(extension.sent).toEqual([['hlbibnhgkgnjkbfledhgjblacloneije', { type: 'links' }]]);
+    expect(remote.opened).toEqual([]);
+  });
+
   it('opens the link in a new browser tab when the extension does not open it', async () => {
     const extension = groupingExtension({ error: 'No window with id: 5.' });
-    const remote = await start({ installed: false, local: false, toExtension: extension.toExtension });
+    const remote = await start({ installed: false, local: false, embedded: true, toExtension: extension.toExtension });
 
     await flush();
     await clickLink();
@@ -301,7 +314,7 @@ describe('web links with the browser pane', () => {
 
   it("opens a link in the extension's tab group on this computer while the pane has stopped", async () => {
     const extension = groupingExtension();
-    const stopped = await start({ installed: true, error: 'The pane would not fit the column.', toExtension: extension.toExtension });
+    const stopped = await start({ installed: true, error: 'The pane would not fit the column.', embedded: true, toExtension: extension.toExtension });
 
     await flush();
     expect((await clickLink()).defaultPrevented).toBe(true);

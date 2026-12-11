@@ -1,6 +1,6 @@
 # Installing the browser extension on another computer
 
-The browser extension shows Volant Code on GitHub project boards, opens a card's work item on the web UI from Open in Volant Code or its pill, and keeps the links the web UI opens in a Volant Code tab group, one tab per kind. On the computer that runs Volant Code, load `extensions/chrome/dist` from the repository. On another computer that uses the web UI over Tailscale, install it from the page:
+The browser extension shows Volant Code on GitHub project boards, opens a card's work item on the web UI from Open in Volant Code or its pill, and, while Embedded browser tabs is on, keeps the links the web UI opens outside its embedded tabs in a Volant Code tab group, one tab per kind. On the computer that runs Volant Code, load `extensions/chrome/dist` from the repository. On another computer that uses the web UI over Tailscale, install it from the page:
 
 1. Pair the computer's browser with the web UI, if it is not paired yet: on the computer that runs Volant Code, open More Actions › Pair a device…, choose Pair a device… on the Devices page it opens, and open the link or type the code in that browser.
 2. In the paired page, open More Actions › Get the browser extension… and select Download.

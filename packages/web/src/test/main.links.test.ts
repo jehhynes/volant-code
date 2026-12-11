@@ -57,6 +57,8 @@ describe('the page in use', () => {
   act(() => root.querySelector<HTMLElement>(selector)!.click());
   await rendered();
 };
+  /** The messages of `sent` about the extension's tab group, without those about embedded tabs. */
+  const groupMessages = (sent: ReadonlyArray<Record<string, unknown>>) => sent.filter((one) => one['type'] === 'links' || one['type'] === 'open');
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
     const panel = root.querySelector('#panel')!.cloneNode(true) as Element;
@@ -214,7 +216,7 @@ describe('the page in use', () => {
     own.close();
   });
 
-  it("opens a row's links and pills in the extension's tab group on another device, and in a new tab once the extension no longer answers", async () => {
+  it("opens a row's links and pills in the extension's tab group on another device while embedded tabs are on, and in a new tab once the extension no longer answers", async () => {
     const opened: string[] = [];
     const sent: Array<Record<string, unknown>> = [];
     let installedExtension = true;
@@ -224,13 +226,13 @@ describe('the page in use', () => {
     const links = [{ label: 'PR #5', url: 'https://github.com/o/r/pull/5', kind: 'pr' as const, badge: '5', glyph: '\u{ea64}', color: null, mentioned: false }];
 
     await flush();
-    await hello(FakeSource.last!, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1', links })])] });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1', links })])] });
     posts = [];
     await click('button.actions');
     await click('.actions-menu [data-link="ticket"]');
     await click('#list [data-work-item="1"] .row-link.link.pr');
     await flush();
-    expect(sent).toEqual([{ type: 'links' }, { type: 'open', url: 'https://github.com/o/r/issues/1', until: 10_000 + LINK_ANSWER_MS - 500 }, { type: 'open', url: 'https://github.com/o/r/pull/5', until: 10_000 + LINK_ANSWER_MS - 500 }]);
+    expect(groupMessages(sent)).toEqual([{ type: 'links' }, { type: 'open', url: 'https://github.com/o/r/issues/1', until: 10_000 + LINK_ANSWER_MS - 500 }, { type: 'open', url: 'https://github.com/o/r/pull/5', until: 10_000 + LINK_ANSWER_MS - 500 }]);
     expect(opened).toEqual([]);
     expect(posts.map((post) => post.url)).not.toContain('/v1/conversation/row-open');
 
@@ -245,7 +247,7 @@ describe('the page in use', () => {
     sent.length = 0;
     await click('#list [data-work-item="1"] .row-link.link.pr');
     await flush();
-    expect(sent).toEqual([]);
+    expect(groupMessages(sent)).toEqual([]);
     expect(opened).toEqual(['https://github.com/o/r/pull/5', 'https://github.com/o/r/pull/5']);
     page.close();
   });
@@ -268,7 +270,7 @@ describe('the page in use', () => {
     };
 
     await turn();
-    await hello(FakeSource.last!, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', links })])] });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { title: 'Fix it', links })])] });
     await click('#list [data-work-item="1"] .row-link.link.pr');
     await turn();
     vi.advanceTimersByTime(LINK_ANSWER_MS - 1);
@@ -278,14 +280,64 @@ describe('the page in use', () => {
     // The next link opens at once, without asking the extension.
     sent.length = 0;
     await click('#list [data-work-item="1"] .row-link.link.pr');
-    expect(sent).toEqual([]);
+    expect(groupMessages(sent)).toEqual([]);
     expect(opened).toEqual(['https://github.com/o/r/pull/5', 'https://github.com/o/r/pull/5']);
     // Once it answers the probe again, links go to it.
     document.dispatchEvent(new Event('visibilitychange'));
     await rendered();
     await turn();
     await click('#list [data-work-item="1"] .row-link.link.pr');
-    expect(sent.at(-1)).toEqual({ type: 'open', url: 'https://github.com/o/r/pull/5', until: 10_000 + LINK_ANSWER_MS - 500 });
+    expect(groupMessages(sent).at(-1)).toEqual({ type: 'open', url: 'https://github.com/o/r/pull/5', until: 10_000 + LINK_ANSWER_MS - 500 });
+    page.close();
+  });
+
+  it("opens no link unasked while embedded tabs are off, and opens a clicked one in a new browser tab, never in the extension's tab group", async () => {
+    const opened: string[] = [];
+    const sent: Array<Record<string, unknown>> = [];
+    const issue = 'https://github.com/o/r/issues/1';
+    const docs = 'https://example.com/docs';
+    const pr = { label: 'PR #5', url: 'https://github.com/o/r/pull/5', kind: 'pr' as const, badge: '5', glyph: '\u{ea64}', color: null, mentioned: false };
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => (posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) }), { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
+    // An extension that would group and embed every link it is asked to.
+    const toExtension = async (_id: string, message: Record<string, unknown>) => (sent.push(message), message['type'] === 'links' ? { links: true } : message['type'] === 'open' ? { opened: true } : { ok: true });
+
+    // A reload on a link tab's route.
+    history.replaceState(null, '', `#w=1&t=link&u=${encodeURIComponent(docs)}`);
+
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, openUrl: (url) => opened.push(url), standalone: () => false, local: false, toExtension });
+    const groups = [listGroup('progress', [listRow(1, { title: 'Fix it', url: issue, links: [pr] }), listRow(2, { title: 'Side', url: 'https://github.com/o/r/issues/2' })])];
+
+    await flush();
+    await hello(FakeSource.last!, { settings: { iframeBrowser: false }, groups, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
+    await flush();
+    // A session reports another link, and another work item is chosen.
+    FakeSource.last!.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', url: issue, links: [pr, { ...pr, label: 'Docs', url: docs, kind: 'url' as const }] }), listRow(2, { title: 'Side', url: 'https://github.com/o/r/issues/2' })])] });
+    await flush();
+    await click('#list [data-work-item="2"]');
+    await hello(FakeSource.last!, { settings: { iframeBrowser: false }, groups, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
+    await flush();
+    await click('#list [data-work-item="1"]');
+    await hello(FakeSource.last!, { settings: { iframeBrowser: false }, groups, scope: { ...scope, scopeGen: 5 }, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
+    await flush();
+    expect(opened).toEqual([]);
+    expect(sent.filter((one) => one['type'] !== 'links')).toEqual([]);
+    expect(root.querySelector('[data-side="browser"]')).toBeNull();
+
+    // A row's pill and its ticket in the actions menu open in new browser tabs.
+    await click('#list [data-work-item="1"] .row-link.link.pr');
+    await click('button.actions');
+    await click('.actions-menu [data-link="ticket"]');
+    await flush();
+    expect(opened).toEqual([pr.url, issue]);
+
+    // A reply's link is left to the browser, which opens it in a new tab.
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    root.querySelector<HTMLElement>(`#panel .timeline a[href="${docs}"]`)!.dispatchEvent(event);
+    await flush();
+    expect(event.defaultPrevented).toBe(false);
+    expect(sent.filter((one) => one['type'] !== 'links')).toEqual([]);
+    expect(posts.map((post) => post.url)).not.toContain('/v1/conversation/row-open');
     page.close();
   });
 

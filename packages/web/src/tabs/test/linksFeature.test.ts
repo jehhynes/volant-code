@@ -256,6 +256,46 @@ describe('the link tabs (linksFeature.ts)', () => {
     expect(calls).toEqual([`close link:${issue}`]);
   });
 
+  it("opens no link in the extension's tab group while embedded tabs are off: a clicked link opens in a browser tab, a route's in none", async () => {
+    const { feature, moments, sent, opened, calls, now } = build((message) => (message['type'] === 'links' ? { links: true } : message['type'] === 'open' ? { opened: true } : { ok: true }));
+
+    now.enabled = false;
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
+    await tick();
+    // A reply's link is left to the browser.
+    expect(feature.openTextLink(docs, 'Docs')).toBe(false);
+    // A row's link opens outside the page, a History link in a new tab, and a route's link nowhere.
+    feature.openRowLink('w:1', listRow(1, { url: issue }), issue);
+    feature.openLink(docs, 'Docs');
+    feature.openLink(issue, '', false);
+    await tick();
+    expect(opened).toEqual([`outside null ${issue}`, docs]);
+    expect(sent).toEqual([{ type: 'links' }]);
+    expect(calls).toEqual([]);
+    expect(feature.kind.shows()).toBe(false);
+
+    // Turned on, and the page reloaded: the tab group takes them again.
+    const on = build((message) => (message['type'] === 'links' ? { links: true } : message['type'] === 'open' ? { opened: true } : null));
+
+    on.moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
+    await tick();
+    on.feature.openRowLink('w:1', listRow(1, { url: issue }), issue);
+    expect(on.feature.openTextLink(docs, 'Docs')).toBe(true);
+    await tick();
+    expect(on.sent.filter((one) => one['type'] === 'open').map((one) => one['url'])).toEqual([issue, docs]);
+    expect(on.opened).toEqual([]);
+
+    // Turned off again without a reload: links open outside the page at once.
+    on.now.enabled = false;
+    on.moments.event.announce({ type: 'settings', before: null, data: { type: 'settings' } as PageEvent, reconnected: false });
+    on.sent.length = 0;
+    on.feature.openRowLink('w:1', listRow(1, { url: issue }), issue);
+    expect(on.feature.openTextLink(docs, 'Docs')).toBe(false);
+    await tick();
+    expect(on.opened).toEqual([`outside null ${issue}`]);
+    expect(on.sent.filter((one) => one['type'] === 'open')).toEqual([]);
+  });
+
   it("opens a row's link in the extension's tab group, else as the page says, and shows no pool ticket outside the extension's host", async () => {
     const pool = listRow(0, { workItemId: null, ticketId: 9, url: issue });
     const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: false } : null), {}, () => pool);
