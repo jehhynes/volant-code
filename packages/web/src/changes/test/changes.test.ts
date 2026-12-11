@@ -10,7 +10,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
+import { NO_FILE_POLL, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -261,7 +261,7 @@ describe('the Changes list', () => {
 
       return { status: answer.status, ok: answer.status === 200, headers: new Headers(etag === undefined ? {} : { ETag: etag }), json: async () => answer.body } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => (await moduleGate, module) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => (await moduleGate, module), filePollMs: NO_FILE_POLL });
     const source = FakeSource.last!;
 
     pages.push(page);

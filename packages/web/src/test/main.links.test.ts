@@ -891,7 +891,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("restores the kept tabs where the column folds, whichever of the hello and the extension's answer comes first", async () => {
+  describe("restores the kept tabs where the column folds, whichever of the hello and the extension's answer comes first", () => {
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])];
     // `route` is the address reloaded: one naming the work item and no tab, or none, where the hello's scope opens the work item.
     const reload = async (route: string, sessions: unknown[], extensionFirst: boolean) => {
@@ -941,9 +941,14 @@ describe('the page in use', () => {
       for (const extensionFirst of [true, false]) {
         const order = `${route} ${extensionFirst ? 'extension first' : 'hello first'}`;
 
-        expect.soft(await reload(route, [session()], extensionFirst), order).toEqual({ folded: 'conversation', column: 'History' });
+        it(`with a session, ${order}`, async () => {
+          expect(await reload(route, [session()], extensionFirst)).toEqual({ folded: 'conversation', column: 'History' });
+        });
+
         // One with no session yet opens on its ticket where the column folds; the column keeps the tab this device left it on.
-        expect.soft(await reload(route, [], extensionFirst), order).toEqual({ folded: 'https://github.com/o/r/issues/1', column: 'History' });
+        it(`with no session yet, ${order}`, async () => {
+          expect(await reload(route, [], extensionFirst)).toEqual({ folded: 'https://github.com/o/r/issues/1', column: 'History' });
+        });
       }
     }
   });

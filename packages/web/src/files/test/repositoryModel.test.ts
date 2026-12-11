@@ -189,16 +189,19 @@ describe('repository reads', () => {
     await fixture.start();
     await fixture.openTab();
 
+    const click = (at: number) => fixture.row(`commit ${at}`).querySelector<HTMLElement>('.tree-row')!.click();
     const toggle = async (at: number) => {
-  fixture.row(`commit ${at}`).querySelector<HTMLElement>('.tree-row')!.click();
+  click(at);
   await rendered();
 };
     const reads = (at: number) => fixture.listGets().filter((url) => url.endsWith(`&to=${shas[at]}`)).length;
 
+    // Without a frame between the clicks: a row's click reads the tree's state as it is, and the commit's files answer before the next task.
+    // A frame for each of the 42 clicks takes seconds of real time on Windows.
     for (let at = 0; at <= PEEKS_KEPT; at++) {
-      await toggle(at);
-      await fixture.flush();
-      await toggle(at);
+      click(at);
+      await new Promise((resolve) => setImmediate(resolve));
+      click(at);
     }
 
     // The second opened is the oldest kept; the first was given up.

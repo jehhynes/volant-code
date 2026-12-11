@@ -148,6 +148,12 @@ const EMPTY_TICKET_SECTION = { key: 'ticket', workItemId: null, title: 'Ticket',
 /** GitHub's and Zoho's settings as the server sends them from their plugins' declarations. */
 const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../settings/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
 /**
+ * A `filePollMs` no test outlasts. The page's own poll is a real 2 s timer, so a test that counts a shown file's reads would count an extra one
+ * whenever a busy machine stretches it past 2 s.
+ */
+export const NO_FILE_POLL = 1_000_000;
+
+/**
  * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus`, `page-tabs`
  * and `page-dictation-end` answer as their declarations say (selectionRoutes.ts, tabRoutes.ts, logRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree

@@ -9,7 +9,7 @@ import { startPage } from '../../main.js';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
+import { NO_FILE_POLL, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 export class FakeSource {
@@ -109,8 +109,9 @@ export function repositoryFixtures() {
   let stackGates: Array<Promise<void> | undefined> = [];
   const layouts: string[] = [];
   const collapses: Array<[string, boolean]> = [];
+  // An immediate, not a timer turn, which takes about 15 ms on Windows and many times that on a busy machine.
   const flush = async (): Promise<void> => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setImmediate(resolve));
     await rendered();
   };
   const module: DiffModule = {
@@ -241,7 +242,7 @@ export function repositoryFixtures() {
       answered.push(url);
       return response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => module });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => module, filePollMs: NO_FILE_POLL });
     const source = FakeSource.last!;
 
     pages.push(page);

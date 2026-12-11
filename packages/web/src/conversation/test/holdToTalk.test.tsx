@@ -14,9 +14,10 @@ import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_CANCEL, HOLD_CANCEL_PX, HOLD_KEEP, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
 import type { PressEnd } from '../pageVoice.js';
 
+// Immediates, not timer turns: a timer turn takes about 15 ms on Windows, and many times that on a busy machine.
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setImmediate(resolve));
   }
 };
 const timers = { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
@@ -398,7 +399,9 @@ describe('the hold-to-talk button', () => {
     FakeRecognition.last!.listen();
     FakeRecognition.last!.hear(['run the', false]);
     pointer('pointerup');
-    vi.advanceTimersByTime(STOP_WAIT_MS);
+    await vi.advanceTimersByTimeAsync(STOP_WAIT_MS - 1);
+    expect(sends).toEqual([]);
+    vi.advanceTimersByTime(1);
     await vi.runAllTimersAsync();
     expect(sends.map((one) => one['text'])).toEqual(['run the']);
     expect(FakeRecognition.last!.aborted).toBe(true);
