@@ -8,7 +8,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { rendered } from './rendered.js';
-import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
+import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, extensionHost, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** The composer's mic as drawn: its state's class, whether it is pressed and busy, and its glyph. */
@@ -604,6 +604,7 @@ describe('the page in use', () => {
   });
 
   it("brings back a link tab added from the conversation and the link selected over a reload and another work item, with and without the extension", async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
 
     const issue = 'https://github.com/o/r/issues/1';
@@ -665,7 +666,8 @@ describe('the page in use', () => {
       await flush();
       expect(links()).toEqual([pr.url, docs]);
       expect(selected()).toBe(docs);
-      expect(root.querySelector('#detail .detail-body')!.textContent).toContain(extension ? 'Open with sign-in support' : 'Open in a browser tab');
+      if (extension) expect(root.querySelector('#detail .iframe-browser.hosted')).not.toBeNull();
+      else expect(root.querySelector('#detail .detail-body')!.textContent).toContain('Open in a browser tab');
       again.close();
     }
   });

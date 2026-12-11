@@ -216,7 +216,8 @@ describe('the page in use', () => {
     own.close();
   });
 
-  it("opens a row's links and pills in the extension's tab group on another device while embedded tabs are on, and in a new tab once the extension no longer answers", async () => {
+  it("opens a row's links and pills in the extension's tab group on another device while embedded tabs are on in its host, and in a new tab once the extension no longer answers", async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     const opened: string[] = [];
     const sent: Array<Record<string, unknown>> = [];
     let installedExtension = true;
@@ -253,6 +254,7 @@ describe('the page in use', () => {
   });
 
   it('opens the link in a new tab when the extension does not answer in time, and opens tabs itself until the extension answers the next probe', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     vi.useFakeTimers();
     onTestFinished(() => {
       vi.useRealTimers();
@@ -291,7 +293,12 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("opens no link unasked while embedded tabs are off, and opens a clicked one in a new browser tab, never in the extension's tab group", async () => {
+  it.each([
+    { hosted: false, enabled: false },
+    { hosted: true, enabled: false },
+    { hosted: false, enabled: true },
+  ])("opens no link unasked while embedded tabs are off or the page is outside the extension's host, and opens a clicked one in a new browser tab, never in the extension's tab group (%o)", async ({ hosted, enabled }) => {
+    if (hosted) vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     const opened: string[] = [];
     const sent: Array<Record<string, unknown>> = [];
     const issue = 'https://github.com/o/r/issues/1';
@@ -308,20 +315,21 @@ describe('the page in use', () => {
     const groups = [listGroup('progress', [listRow(1, { title: 'Fix it', url: issue, links: [pr] }), listRow(2, { title: 'Side', url: 'https://github.com/o/r/issues/2' })])];
 
     await flush();
-    await hello(FakeSource.last!, { settings: { iframeBrowser: false }, groups, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: enabled }, groups, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
     await flush();
     // A session reports another link, and another work item is chosen.
     FakeSource.last!.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', url: issue, links: [pr, { ...pr, label: 'Docs', url: docs, kind: 'url' as const }] }), listRow(2, { title: 'Side', url: 'https://github.com/o/r/issues/2' })])] });
     await flush();
     await click('#list [data-work-item="2"]');
-    await hello(FakeSource.last!, { settings: { iframeBrowser: false }, groups, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: enabled }, groups, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     await flush();
     await click('#list [data-work-item="1"]');
-    await hello(FakeSource.last!, { settings: { iframeBrowser: false }, groups, scope: { ...scope, scopeGen: 5 }, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: enabled }, groups, scope: { ...scope, scopeGen: 5 }, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
     await flush();
     expect(opened).toEqual([]);
     expect(sent.filter((one) => one['type'] !== 'links')).toEqual([]);
     expect(root.querySelector('[data-side="browser"]')).toBeNull();
+    expect(root.textContent).not.toContain('Get the browser extension');
 
     // A row's pill and its ticket in the actions menu open in new browser tabs.
     await click('#list [data-work-item="1"] .row-link.link.pr');
@@ -569,6 +577,7 @@ describe('the page in use', () => {
 
 
   it('creates tabs for every attached web link on selection and opens a pill only after its row is selected', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
     const sent: Record<string, unknown>[] = [];
     const page = startPage(root, {
@@ -588,9 +597,8 @@ describe('the page in use', () => {
     posts = []; sent.length = 0;
     await click('#list [data-work-item="2"] .row-link.link'); await flush();
     expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2]);
-    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
+    expect(root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url')).not.toBe('https://forum.example.com/t/2');
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
-    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([{ type: 'iframe-launch', workItemId: 2, url: 'https://forum.example.com/t/2' }]);
     expect(root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url')).toBe('https://forum.example.com/t/2');
     await click('#list [data-work-item="2"] .row-link.link'); await flush();
     expect(root.querySelectorAll('#detail [data-action="iframe-open"]')).toHaveLength(2);
@@ -598,6 +606,8 @@ describe('the page in use', () => {
   });
 
   it('honors the last pill after an acknowledged selection whose hello is late, and drops refused pill requests', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
+    window.innerWidth = 1920;
     const sent: Record<string, unknown>[] = [];
     let refuse = false;
     const page = startPage(root, {
@@ -607,20 +617,24 @@ describe('the page in use', () => {
       toExtension: async (_id, message) => { sent.push(message); return { ok: true }; },
     });
     const source = FakeSource.last!;
-    const groups = [listGroup('progress', [listRow(1, { url: 'https://forum.example.com/t/forum/one' }), listRow(2, { url: 'https://desk.zoho.com/agent/ticket/2' })])];
+    // Each row's pill is its second link, so its tab shows selected only when the pill opened it.
+    const pill = (n: number) => ({ label: `Forum ${n}`, url: `https://forum.example.com/t/forum/${n}`, kind: 'url' as const, badge: `Forum ${n}`, glyph: '\u{eb15}', color: null, mentioned: false });
+    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1', links: [pill(1)] }), listRow(2, { url: 'https://desk.zoho.com/agent/ticket/2', links: [pill(2)] })])];
+    const selected = () => root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
     await hello(source, { settings: { iframeBrowser: true }, groups }); await flush(); posts = []; sent.length = 0;
-    await click('#list [data-work-item="2"] [data-link="ticket"]'); await flush();
+    await click('#list [data-work-item="2"] .row-link.link'); await flush();
     // The server acknowledged 2, but its hello has not arrived. A click on 1 must still ask the server to return to 1.
-    await click('#list [data-work-item="1"] [data-link="ticket"]'); await flush();
+    await click('#list [data-work-item="1"] .row-link.link'); await flush();
     expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2, 1]);
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
-    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
+    expect(selected()).not.toBe(pill(2).url);
     await hello(source, { settings: { iframeBrowser: true }, groups }); await flush();
-    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([{ type: 'iframe-launch', workItemId: 1, url: 'https://forum.example.com/t/forum/one' }]);
-    sent.length = 0; refuse = true;
-    await click('#list [data-work-item="2"] [data-link="ticket"]'); await flush();
+    expect(selected()).toBe(pill(1).url);
+    refuse = true;
+    await click('#list [data-work-item="2"] .row-link.link'); await flush();
     expect(root.textContent).toContain('That work item is gone.');
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
+    expect(selected()).not.toBe(pill(2).url);
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
     page.close();
   });
@@ -655,6 +669,7 @@ describe('the page in use', () => {
   });
 
   it("opens a web link in a reply's text in a link tab of its own, and leaves it to the browser where the page has none", async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
     const sent: Record<string, unknown>[] = [];
     const answer = (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as typeof globalThis.fetch;
@@ -672,7 +687,7 @@ describe('the page in use', () => {
     expect((await follow()).defaultPrevented).toBe(true);
     await flush();
     expect(root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url')).toBe('https://example.com/log');
-    expect(sent.filter((message) => message['type'] === 'iframe-launch').map((message) => message['url'])).toEqual(['https://example.com/log']);
+    expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
     page.close();
 
     // Without the extension the browser follows the link itself.
@@ -747,7 +762,8 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('selects the link tab and offers a browser tab and the extension on desktop Chromium without it', async () => {
+  it("selects the link tab and offers a browser tab and the extension in the extension's host while the extension does not answer", async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
     const opened = vi.fn();
     const page = startPage(root, {
@@ -799,6 +815,7 @@ describe('the page in use', () => {
   });
 
   it('shows link tabs when the extension answers where its availability could not be determined', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
     const page = startPage(root, {
       linkKinds: LINK_KINDS,
@@ -813,6 +830,7 @@ describe('the page in use', () => {
   });
 
   it('opens a work item without a session on Browser and one with a session on Chat where the column folds', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1000;
     const page = startPage(root, {
       linkKinds: LINK_KINDS,
@@ -845,6 +863,7 @@ describe('the page in use', () => {
   });
 
   it('opens on Browser after reloading a work item without a session where the column folds', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1000;
     history.replaceState(null, '', '#w=1');
     const page = startPage(root, {
@@ -861,6 +880,7 @@ describe('the page in use', () => {
   });
 
   it('opens the column on Browser, else Changes, for a work item opened with History closed, and on History kept open', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' }), listRow(3)])];
     const column = () => {
@@ -921,6 +941,7 @@ describe('the page in use', () => {
   });
 
   it("opens the work item's link in the column in place of Changes, opened as its fallback, once the extension answers after the hello", async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
     localStorage.clear();
     history.replaceState(null, '', '#');
@@ -947,6 +968,7 @@ describe('the page in use', () => {
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])];
     // `route` is the address reloaded: one naming the work item and no tab, or none, where the hello's scope opens the work item.
     const reload = async (route: string, sessions: unknown[], extensionFirst: boolean) => {
+      vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
       window.innerWidth = 1000;
       history.replaceState(null, '', route);
       localStorage.clear();
@@ -1188,7 +1210,8 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('shows the experimental GitHub frame on a remote page only after extension confirmation and removes it when disabled', async () => {
+  it("shows the experimental GitHub frame in the extension's host only after extension confirmation and removes it when disabled", async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1920;
     const sent: unknown[] = [];
     let resolve!: (reply: unknown) => void;
@@ -1196,7 +1219,7 @@ describe('the page in use', () => {
       linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) } as Response; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, standalone: () => false, extensionInstallable: () => true,
-      toExtension: async (_id, message) => { sent.push(message); return message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : { ok: true }; },
+      toExtension: async (_id, message) => { sent.push(message); return message['type'] === 'iframe-enable' ? new Promise((done) => { resolve = done; }) : { ok: true }; },
     });
     const source = FakeSource.last!;
     await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
@@ -1205,8 +1228,8 @@ describe('the page in use', () => {
     expect(root.querySelector('iframe[title="GitHub browser experiment"]')).toBeNull();
     resolve({ ok: true }); await flush();
     const frame = root.querySelector<HTMLIFrameElement>('iframe[title="GitHub browser experiment"]')!;
-    expect(root.textContent).toContain('Open with sign-in support');
-    // With the extension, the pane offers neither a browser tab nor the extension.
+    // In the extension's host, the pane offers neither a browser tab, sign-in support nor the extension.
+    expect(root.textContent).not.toContain('Open with sign-in support');
     expect(root.querySelector('.iframe-actions')).toBeNull();
     expect(root.textContent).not.toContain('Get the browser extension');
     source.emit('reply', { reply: reply('r9', 9) });

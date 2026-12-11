@@ -281,8 +281,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   };
   /**
    * Opens a web link in its work item's embedded tab when enabled. Modified clicks use the default browser locally or an outside tab remotely.
-   * Ordinary clicks a link tab does not take use the extension's tab group while embedding is enabled, else the installed app's default browser
-   * or a new tab.
+   * Ordinary clicks a link tab does not take use the extension's tab group while embedding is on in its host, else the installed app's
+   * default browser or a new tab.
    */
   const openLink = (key: string, which: string, external = false): void => {
     const row = listed.rowByKey(key);

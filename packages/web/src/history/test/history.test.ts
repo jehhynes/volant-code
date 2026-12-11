@@ -8,7 +8,7 @@ import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryView } from '@volant/shared/routes/historyRoutes';
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { GITHUB_ICON, resizeTo, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
+import { extensionHost, GITHUB_ICON, resizeTo, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -995,21 +995,23 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('opens a History web link as a conversation link opens: in a link tab where the page shows them, else in a browser tab', async () => {
+  it("opens a History web link as a conversation link opens: in a link tab where the extension's host shows them, else in a browser tab", async () => {
     vi.useFakeTimers();
     const url = 'https://forum.example.com/t/5';
     const web = { label: 'Forum thread', icon: 'link-external', title: url, open: { type: 'openUrl', url } };
 
     answers['/page-history'] = { status: 200, body: { view: view({ links: [web] }), categories: CATEGORIES } };
 
-    for (const embedded of [true, false]) {
+    for (const { enabled, hosted } of [{ enabled: true, hosted: true }, { enabled: false, hosted: true }, { enabled: true, hosted: false }]) {
+      const embedded = enabled && hosted;
+      const parent = hosted ? vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost()) : null;
       opened = [];
       root = document.createElement('div');
       document.body.replaceChildren(root);
       // The extension embeds links, but does not open them in its tab group.
       const { page, source } = start({ extensionInstallable: () => true, toExtension: async (_id, message) => (message['type'] === 'links' ? null : { ok: true }) });
 
-      source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: embedded } });
+      source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: enabled } });
       await rendered();
       await flush();
       await openTab();
@@ -1030,10 +1032,12 @@ describe("the page's History tab in use", () => {
       }
 
       page.close();
+      parent?.mockRestore();
     }
   });
 
   it("opens a web link in the States dialog's state as a conversation link opens, ahead of the dialog's own controls", async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     vi.useFakeTimers();
     const url = 'https://forum.example.com/t/5';
     const older = entry('r0', T0, { category: 'state', icon: 'pulse', text: 'State 0', stateId: 'r0', body: 'Body 0' });

@@ -7,7 +7,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { LINK_ANSWER_MS } from '../../tabs/linksFeature.js';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
+import { extensionHost, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -209,7 +209,9 @@ describe('web links with the browser pane', () => {
     await new Promise((resolve) => setImmediate(resolve));
     await rendered();
   };
-  const start = async (options: { installed: boolean; paneOpen?: number; width?: number; local?: boolean; error?: string; embedded?: boolean; toExtension?: (id: string, message: Record<string, unknown>) => Promise<unknown> }) => {
+  /** Starts the page, with embedded tabs `embedded` and, with them on unless `hosted` says otherwise, in the extension's host. */
+  const start = async (options: { installed: boolean; paneOpen?: number; width?: number; local?: boolean; error?: string; embedded?: boolean; hosted?: boolean; toExtension?: (id: string, message: Record<string, unknown>) => Promise<unknown> }) => {
+    if (options.hosted ?? options.embedded === true) vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
     const opened: string[] = [];
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
@@ -299,6 +301,18 @@ describe('web links with the browser pane', () => {
     await flush();
     expect(extension.sent).toEqual([['hlbibnhgkgnjkbfledhgjblacloneije', { type: 'links' }]]);
     expect(remote.opened).toEqual([]);
+  });
+
+  it("leaves a web link to the browser, not the extension's tab group, outside the extension's host while embedded tabs are on", async () => {
+    const extension = groupingExtension();
+    const remote = await start({ installed: false, local: false, embedded: true, hosted: false, toExtension: extension.toExtension });
+
+    await flush();
+    expect((await clickLink()).defaultPrevented).toBe(false);
+    await flush();
+    expect(extension.sent).toEqual([['hlbibnhgkgnjkbfledhgjblacloneije', { type: 'links' }]]);
+    expect(remote.opened).toEqual([]);
+    expect(root.querySelector('[data-side="browser"]')).toBeNull();
   });
 
   it('opens the link in a new browser tab when the extension does not open it', async () => {

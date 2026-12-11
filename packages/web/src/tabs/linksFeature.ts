@@ -122,13 +122,13 @@ export interface Links {
   /** Opens a web link's tab, named `name` when the work item has none for it, or selects the tab it has; without `chosen`, as for a route, never in a browser tab. */
   openLink(url: string, name?: string, chosen?: boolean): void;
   /**
-   * Opens a row's web link: in its work item's link tab, else in the extension's tab group while embedded link tabs are enabled, else outside the
-   * page (the list's `openOutside`); a pool ticket's shows with `pool.show`.
+   * Opens a row's web link: in its work item's link tab, else in the extension's tab group while embedded link tabs are on in the extension's
+   * host, else outside the page (the list's `openOutside`); a pool ticket's shows with `pool.show`.
    */
   openRowLink(key: string, row: PageRow, url: string): void;
   /**
    * Opens a web link in Markdown text that would open in a new tab, as a reply's: in its own embedded tab, else in the extension's tab group when
-   * it answers and embedded link tabs are enabled; false when neither can, so the browser opens it.
+   * it answers and embedded link tabs are on in the extension's host; false when neither can, so the browser opens it.
    */
   openTextLink(url: string, name: string): boolean;
   /** A work item was chosen: what the extension's host asked to show for another waits no more. */
@@ -164,16 +164,23 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
       ...(typeof window.matchMedia === 'function' ? { finePointer: window.matchMedia('(any-pointer: fine)').matches } : {}),
     });
   const tabs = linksSlice(ports.store, ports.linkKinds);
+  /** Whether the extension's host shows this page: only its frame may frame the page, and only while embedded link tabs are enabled (`frame-ancestors`). */
+  const hosted = window.parent !== window;
   /**
-   * Whether this page shows embedded link tabs: they are enabled, and this browser can install the extension or has it answering. Where it can
-   * do neither, as on an iPhone, the page makes no Browser tabs and never asks for the extension; its links open as ordinary links do.
+   * Whether embedded link tabs are on for this page: enabled, and the page shows in the extension's host, the only place they work. Elsewhere, as
+   * in a browser tab, the installed app or on a phone, links open as with them off.
    */
-  const browserTab = (): boolean => owners.settings.iframeBrowser() && (installable || tabs.embedded());
+  const embedding = (): boolean => owners.settings.iframeBrowser() && hosted;
   /**
-   * Whether a link opens in the extension's Volant Code tab group: the extension answered that it opens them, and embedded link tabs are enabled.
-   * With them off, links open in ordinary browser tabs.
+   * Whether this page shows embedded link tabs: they are on (`embedding`), and this browser can install the extension or has it answering. Where
+   * it can do neither, the page makes no Browser tabs; its links open as ordinary links do.
    */
-  const tabGroup = (): boolean => owners.settings.iframeBrowser() && tabs.tabGroup();
+  const browserTab = (): boolean => embedding() && (installable || tabs.embedded());
+  /**
+   * Whether a link opens in the extension's Volant Code tab group: the extension answered that it opens them, and embedded link tabs are on
+   * (`embedding`). Otherwise links open in ordinary browser tabs.
+   */
+  const tabGroup = (): boolean => embedding() && tabs.tabGroup();
   /**
    * Opens a web link in the extension's Volant Code tab group, one tab per kind, while `tabGroup` holds and no embedded link tab shows the links;
    * runs `otherwise` without it, or when the extension does not open it.
@@ -217,7 +224,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   /** Whether the Browser tab shows: embedded tabs enabled for this page, and links of the open work item to show; the operator's History or Browser choice stays. */
   const showBrowser = (): boolean => browserTab() && itemLinks();
   /** Whether a click on a pool ticket's row shows its ticket: where the extension's host shows this page's link tabs, for a ticket with a web link. */
-  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !ports.phone() && browserTab() && iframe.hosted && iframe.available && frameLinks(ports.linkKinds, row).length > 0;
+  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !ports.phone() && browserTab() && iframe.available && frameLinks(ports.linkKinds, row).length > 0;
   /**
    * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation. A pool ticket has no
    * work item, so the server is told nothing and keeps the page's work item, which shows again when its row is chosen.
@@ -232,7 +239,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     const row = owners.list.rowByKey(pool.key);
 
     // Not `browserTab`, which a host's wait for a tab's site rules can turn off for a moment.
-    if (row === null || row.workItemId !== null || frameLinks(ports.linkKinds, row).length === 0 || !owners.settings.iframeBrowser() || !iframe.hosted || opening() || workItemId() !== pool.over) {
+    if (row === null || row.workItemId !== null || frameLinks(ports.linkKinds, row).length === 0 || !embedding() || opening() || workItemId() !== pool.over) {
       tabs.endPool();
       return null;
     }
@@ -380,7 +387,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
 
   const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);
   const resumeIframe = (): void => {
-    if (owners.settings.iframeBrowser() && owners.connection.connected() && document.visibilityState !== 'hidden') { void iframe.renew(); reportFrames(); }
+    if (embedding() && owners.connection.connected() && document.visibilityState !== 'hidden') { void iframe.renew(); reportFrames(); }
   };
   window.addEventListener('focus', resumeIframe, { signal });
   document.addEventListener('visibilitychange', resumeIframe, { signal });
@@ -396,7 +403,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     }
   }, { signal });
   window.addEventListener('pagehide', () => iframe.configure(false), { signal });
-  window.addEventListener('pageshow', () => { if (tabs.atLoad() === owners.settings.iframeBrowser()) iframe.configure(owners.settings.iframeBrowser()); }, { signal });
+  window.addEventListener('pageshow', () => { if (tabs.atLoad() === owners.settings.iframeBrowser()) iframe.configure(embedding()); }, { signal });
   const iframePlace = setInterval(() => reportFrames(), PLACE_MS);
   const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
 
@@ -481,8 +488,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     if (type === 'hello') tabs.loaded(owners.settings.iframeBrowser());
     if (type === 'hello' || type === 'settings') {
       if (tabs.atLoad() !== owners.settings.iframeBrowser()) iframe.requireReload();
-      else iframe.configure(owners.settings.iframeBrowser());
-      if (tabs.atLoad() === true && !owners.settings.iframeBrowser() && window.parent !== window) postToHost({ type: 'volant-iframe-disabled' });
+      else iframe.configure(embedding());
+      if (tabs.atLoad() === true && !owners.settings.iframeBrowser() && hosted) postToHost({ type: 'volant-iframe-disabled' });
     }
 
     if (type === 'hello' || type === 'scope') {
@@ -525,7 +532,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     pool,
     openLink,
     openRowLink: (key, row, url) => {
-      if (owners.settings.iframeBrowser() && iframe.available && row.workItemId !== null && frameUrl(url)) {
+      if (embedding() && iframe.available && row.workItemId !== null && frameUrl(url)) {
         owners.rows().forRow(key, () => openBrowserLink(url), true);
         return;
       }

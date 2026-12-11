@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { getAt } from '../fields.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
+import { OUTSIDE_HOST_HELP } from '../pages/display.js';
 
 /** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centred in any quiet zone. */
 const encodes = (svg: SVGElement, text: string): boolean => {
@@ -919,6 +920,27 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('[data-key="settings-extension"]')?.textContent).toContain('reaches Volant Code through this page');
     expect(host.querySelector('[data-key="settings-shortcut"]')).not.toBeNull();
     remote.end();
+  });
+
+  it("says Embedded browser tabs applies only through the extension while it is on and the page is outside the extension's host", async () => {
+    const help = () => host.querySelector('[data-path="web.iframeBrowser"] .settings-help')?.textContent;
+
+    await opened(true);
+    await go('display');
+    expect(help()).not.toContain(OUTSIDE_HOST_HELP);
+    field<HTMLInputElement>('web.iframeBrowser').click();
+    await settle();
+    expect(help()).toContain(OUTSIDE_HOST_HELP);
+
+    // In the extension's host it applies, so the help says nothing more.
+    const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
+
+    onTestFinished(() => parent.mockRestore());
+    field<HTMLInputElement>('web.iframeBrowser').click();
+    await settle();
+    field<HTMLInputElement>('web.iframeBrowser').click();
+    await settle();
+    expect(help()).not.toContain(OUTSIDE_HOST_HELP);
   });
 
   it('hides Devices and Advanced on linked devices and redirects attempts to open them', async () => {

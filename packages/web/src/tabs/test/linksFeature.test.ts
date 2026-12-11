@@ -28,9 +28,12 @@ describe('the link tabs (linksFeature.ts)', () => {
 
   afterEach(() => {
     for (const page of pages.splice(0)) page.abort();
+    vi.restoreAllMocks();
   });
 
-  const build = (extension: (message: Record<string, unknown>) => unknown = () => null, patch: Partial<LinksPorts> = {}, rowByKey: (key: string) => PageRow | null = () => null) => {
+  /** Builds the link tabs on a page the extension's host shows, else, with `hosted` false, on an ordinary page. */
+  const build = (extension: (message: Record<string, unknown>) => unknown = () => null, patch: Partial<LinksPorts> = {}, rowByKey: (key: string) => PageRow | null = () => null, hosted = true) => {
+    if (hosted) vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
     const page = new AbortController();
     const sent: Array<Record<string, unknown>> = [];
     const opened: string[] = [];
@@ -137,14 +140,14 @@ describe('the link tabs (linksFeature.ts)', () => {
   });
 
   it("shows the row's link tabs once the extension answers after the hello, and opens a conversation link in its own tab", async () => {
-    const { feature, moments, sent, calls, changed } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+    const { feature, moments, sent, calls, changed } = build((message) => (message['type'] === 'iframe-enable' ? { ok: true } : null));
 
     // Before the hello the tabs are not enabled, so the extension is not asked to embed them.
     changed();
     expect(sent).toEqual([{ type: 'links' }]);
 
     moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
-    expect(sent.at(-1)).toEqual({ type: 'iframe-check' });
+    expect(sent.at(-1)).toEqual({ type: 'iframe-enable', urls: [issue] });
     await tick();
     expect(calls).toContain('ready');
     expect(tabUrls(feature.kind)).toEqual([issue]);
@@ -157,7 +160,7 @@ describe('the link tabs (linksFeature.ts)', () => {
   });
 
   it('asks for a reload when the setting changes after the hello, and tells the extension the tabs are off when the page ends', async () => {
-    const { feature, moments, sent, now, page } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+    const { feature, moments, sent, now, page } = build((message) => (message['type'] === 'iframe-enable' ? { ok: true } : null));
 
     moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
@@ -178,7 +181,7 @@ describe('the link tabs (linksFeature.ts)', () => {
   });
 
   it("keeps a work item's link tabs as left, gives them back, and refuses a kept set in another form", async () => {
-    const first = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+    const first = build((message) => (message['type'] === 'iframe-enable' ? { ok: true } : null));
 
     first.moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
@@ -195,7 +198,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     });
 
     // Another page gets them back: the ticket's link stays closed, and the link opened from the conversation is a tab of the work item's.
-    const second = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+    const second = build((message) => (message['type'] === 'iframe-enable' ? { ok: true } : null));
 
     second.now.row = listRow(1, { url: issue });
     second.moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
@@ -207,10 +210,7 @@ describe('the link tabs (linksFeature.ts)', () => {
   });
 
   it("hides the link tabs while the extension's host takes the site rules again after a close, where this browser cannot install the extension", async () => {
-    const postMessage = vi.fn();
-    const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
-
-    try {
+    {
       let hold: ((answer: unknown) => void) | null = null;
       const { feature, moments, now, changed } = build((message) => (message['type'] !== 'iframe-enable' ? null : hold === null ? { ok: true } : new Promise((done) => (hold = done))), { installable: () => false });
 
@@ -225,13 +225,11 @@ describe('the link tabs (linksFeature.ts)', () => {
       hold = () => {};
       feature.kind.close!({ id: `link:${docs}`, fit: 0, selected: false, unread: false, closable: true, subject: docs, tab: () => null as never, row: () => null as never });
       expect(tabUrls(feature.kind)).toEqual([]);
-    } finally {
-      parent.mockRestore();
     }
   });
 
   it("follows the work item's row as the list changes it", async () => {
-    const { feature, moments, now, changed } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+    const { feature, moments, now, changed } = build((message) => (message['type'] === 'iframe-enable' ? { ok: true } : null));
 
     moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
@@ -240,6 +238,8 @@ describe('the link tabs (linksFeature.ts)', () => {
 
     now.row = listRow(1, { url: issue, links: [{ label: 'Docs', url: docs, kind: 'url' } as PageRow['links'][number]] });
     changed();
+    // The host takes the new site's rules first.
+    await tick();
     expect(tabUrls(feature.kind)).toEqual([issue, docs]);
   });
 
@@ -296,9 +296,30 @@ describe('the link tabs (linksFeature.ts)', () => {
     expect(on.sent.filter((one) => one['type'] === 'open')).toEqual([]);
   });
 
+  it.each([true, false])('opens links as with embedded tabs off on a page outside the extension\'s host, whatever the setting (on: %s)', async (enabled) => {
+    // An extension that would group and embed every link it is asked to.
+    const { feature, moments, sent, opened, calls, now, changed } = build((message) => (message['type'] === 'links' ? { links: true } : message['type'] === 'open' ? { opened: true } : { ok: true }), {}, () => null, false);
+
+    now.enabled = enabled;
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
+    changed();
+    await tick();
+    expect(feature.kind.shows()).toBe(false);
+    expect(feature.kind.opens!()).toBe(false);
+    expect(feature.openTextLink(docs, 'Docs')).toBe(false);
+    feature.openRowLink('w:1', listRow(1, { url: issue }), issue);
+    feature.openLink(docs, 'Docs');
+    feature.openLink(issue, '', false);
+    await tick();
+    expect(opened).toEqual([`outside null ${issue}`, docs]);
+    // The extension is asked only whether it opens links, never to embed, launch its host or open one.
+    expect(sent).toEqual([{ type: 'links' }]);
+    expect(calls).toEqual([]);
+  });
+
   it("opens a row's link in the extension's tab group, else as the page says, and shows no pool ticket outside the extension's host", async () => {
     const pool = listRow(0, { workItemId: null, ticketId: 9, url: issue });
-    const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: false } : null), {}, () => pool);
+    const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: false } : null), {}, () => pool, false);
 
     await tick();
     expect(feature.pool.show('pool:9')).toBe(false);
