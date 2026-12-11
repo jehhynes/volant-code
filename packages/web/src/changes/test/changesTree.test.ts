@@ -34,13 +34,38 @@ describe('tree helpers', () => {
 
 describe('the Changes tree', () => {
   const fixture = repositoryFixtures();
+  const worktreeLine = () => {
+    const line = fixture.tree().querySelector<HTMLElement>('.tree-worktree')!;
+    const icon = line.querySelector('.tree-branch .codicon');
+
+    return {
+      parts: [...line.querySelectorAll('.tree-worktree-name, .tree-branch, .tree-sub')].map((one) => one.textContent),
+      icon: icon === null ? null : icon.classList.contains('codicon-git-branch') ? 'branch' : icon.classList.contains('codicon-git-commit') ? 'commit' : 'other',
+      title: line.title,
+    };
+  };
+
+  it("shows a detached HEAD's short commit in place of the branch, and neither without a commit", async () => {
+    fixture.stackAnswers = [{ ...STACK, branch: null }];
+    await fixture.start();
+    await fixture.openTab();
+    expect(worktreeLine()).toEqual({ parts: ['jessy-201', C3.slice(0, 7), '· /wt/jessy-201'], icon: 'commit', title: `/wt/jessy-201 · detached at ${C3.slice(0, 7)}` });
+  });
+
+  it('shows the worktree and its path alone where the stack names no branch or commit', async () => {
+    fixture.stackAnswers = [{ ...STACK, branch: null, head: '' }];
+    await fixture.start();
+    await fixture.openTab();
+    expect(worktreeLine()).toEqual({ parts: ['jessy-201', 'worktree · /wt/jessy-201'], icon: null, title: '/wt/jessy-201' });
+  });
+
   it('shows the repository, the uncommitted files, this branch’s commits, its base collapsed, a branch above it and main', async () => {
     await fixture.start();
     await fixture.openTab();
 
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-pinned')).toBe(true);
     expect(fixture.tree().querySelector('.tree-repo-name')!.textContent).toBe('jessy');
-    expect(fixture.tree().querySelector('.tree-worktree')!.textContent).toBe('jessy-201worktree · /wt/jessy-201');
+    expect(worktreeLine()).toEqual({ parts: ['jessy-201', '201-exact-scan', '· /wt/jessy-201'], icon: 'branch', title: '/wt/jessy-201 · branch 201-exact-scan' });
     expect(fixture.rows()).toEqual([
       ['CHANGES', '2'],
       ['pool.ts', 'src/match'],

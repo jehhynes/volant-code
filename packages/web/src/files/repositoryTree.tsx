@@ -51,12 +51,7 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
             <span class="tree-repo-name">{stack?.repo ?? 'Changes'}</span>
             <span class="tree-sub">repo</span>
           </div>
-          {root === '' ? null : (
-            <div class="tree-worktree" title={root}>
-              <span>{baseName(root)}</span>
-              <span class="tree-sub">worktree · {root}</span>
-            </div>
-          )}
+          {root === '' ? null : <WorktreeLine root={root} branch={stack?.branch ?? null} head={stack?.head ?? ''} />}
         </div>
         {/* The Files tab's bar holds the file shown alone, so its Refresh, which reads the tree again, is here; the Changes tab's is in its bar. */}
         {mode === 'files' ? (
@@ -74,6 +69,32 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
     </div>
   );
 }
+/**
+ * The head's worktree line: the worktree's folder name, then its branch, or the short commit of a detached HEAD, muted, then its path. The path
+ * gives way first as the tree narrows, then the branch.
+ */
+function WorktreeLine({ root, branch, head }: { root: string; branch: string | null; head: string }): VNode {
+  const at = branch ?? (head === '' ? null : head.slice(0, 7));
+  const label = branch !== null ? `branch ${branch}` : at === null ? '' : `detached at ${at}`;
+
+  return (
+    <div class="tree-worktree" title={label === '' ? root : `${root} · ${label}`}>
+      <span class="tree-worktree-name">{baseName(root)}</span>
+      {at === null ? (
+        <span class="tree-sub">worktree · {root}</span>
+      ) : (
+        <>
+          <span class="tree-branch" data-branch={at}>
+            <span class={`codicon codicon-${branch !== null ? 'git-branch' : 'git-commit'}`} aria-label={branch !== null ? 'branch' : 'detached at'} role="img"></span>
+            <span class="tree-branch-name">{at}</span>
+          </span>
+          <span class="tree-sub">· {root}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 function RefreshButton({ loading }: { loading: boolean }): VNode {
   const handlers = ExplorerHandlersContext.use();
 

@@ -166,8 +166,9 @@ describe('the worktree browser', () => {
     await vi.waitFor(() => expect(reads('/v1/conversation/browse/changes?').map(wtOf)).toContain('D:/src/orbit.worktrees/billing-export'));
     await vi.waitFor(() => expect(fixture.root.querySelector('.wt-view .change-row, .wt-view .tree-item.file')).not.toBeNull());
 
-    // No head line over the strip: the pane's own header names the repository, worktree and path. Its actions end the strip.
+    // No head line over the strip: the pane's own header names the repository, worktree, branch and path. Its actions end the strip.
     expect(fixture.root.querySelector('#head')!.textContent).toBe('');
+    expect(fixture.root.querySelector('.wt-view .tree-worktree .tree-branch')?.textContent).toBe(STACK.branch);
     expect([...fixture.root.querySelectorAll('.wt-tabs > .wt-actions > [data-action]')].map((one) => one.getAttribute('data-action'))).toEqual(['worktree-open-code', 'worktree-go-to']);
     expect(fixture.root.querySelector('[data-action="worktree-back"]')).toBeNull();
     expect(fixture.root.querySelector('.wt-view input[type="checkbox"]')).toBeNull();
