@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { onPath } from '@volant/core/exec';
-import type { Exec, ModeSupport, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
+import type { Exec, ModeSupport, ProviderEvent, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 import type { ModelChoice } from '@volant/shared/routes/newSessionRoutes';
 import { HeldResume } from './sessions/heldResume.js';
@@ -30,7 +31,16 @@ import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.j
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeUsageOnce, readUsage } from './usage/usage.js';
 import { claudeWindow, exportClaude } from './transcript/export.js';
-import { heldRecord, isHeld } from './sessions/record.js';
+import { heldOf, heldRecord, isHeld, isStructured } from './sessions/record.js';
+import { randomUUID } from 'node:crypto';
+import { claudeMode } from './settings.js';
+import { StructuredSessions } from './structured/live.js';
+import { StructuredRunner } from './structured/runner.js';
+import { StructuredInput } from './structured/input.js';
+import { ClaudeRunner } from './structured/dispatch.js';
+import { ClaudeSwitch } from './structured/switch.js';
+import { readTranscriptLimit } from './usage/limit.js';
+import type { SessionMode } from '@volant/domain/model';
 
 /** The path of resources/claude-logo.svg in the Claude Code VS Code extension (anthropic.claude-code 2.1.329). */
 const ICON =
@@ -56,8 +66,8 @@ export function claudeModelChoices(settings: ProviderValues, named: readonly str
  * Every Claude session is held in the terminal holder, in Code Mode as `sessions.codeMode` says at its start; resumes keep the mode.
  * Its Claude session ID and launch are chosen before the start, so a server restarted during it finds the process in the holder.
  */
-export function claudeLaunch(settings: ProviderValues, newUuid: () => string): SessionLaunch {
-  return { nativeSessionId: newUuid(), launchId: newUuid(), providerRecord: heldRecord(claudeSettings(settings).codeMode) };
+export function claudeLaunch(settings: ProviderValues, newUuid: () => string, mode: SessionMode = claudeMode(settings)): SessionLaunch {
+  return { nativeSessionId: newUuid(), launchId: newUuid(), providerRecord: heldRecord(claudeSettings(settings).codeMode, mode) };
 }
 
 /** Why an interactive Claude session is refused while hooks are off: a held session's state comes only from its hook markers. */
@@ -77,8 +87,8 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'resume'>
   return {
     authorizeReport,
     resume: () => held.resume(session.id),
-    // The holder holds Claude's process under the Volant Code session ID.
-    terminal: () => ({ kind: 'session', id: session.id }),
+    // The holder holds Claude's process under the Volant Code session ID; a structured leg has no terminal.
+    ...(heldOf(session)?.mode === 'structured' ? {} : { terminal: () => ({ kind: 'session' as const, id: session.id }) }),
   };
 }
 
@@ -87,8 +97,8 @@ export function claudeStopTarget(session: Session): StopTarget | null {
   return session.state === 'ended' || !isHeld(session) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
 }
 
-/** Claude's sessions run in its terminal app only, until its structured mode ships with switching. */
-export const CLAUDE_MODES = { run: 'only', mode: 'terminal' } as const satisfies ModeSupport;
+/** Claude's sessions run in its terminal app or structured, one at a time; the operator switches them (§10), and `claude.mode` starts new ones. */
+export const CLAUDE_MODES = { run: 'switch' } as const satisfies ModeSupport;
 
 /** Claude Code as the server knows it before running it. */
 export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: { name: 'Claude Code', setting: 'claudePath' }, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, modes: CLAUDE_MODES, environment: [SESSION_VARIABLE] };
@@ -139,26 +149,58 @@ export function claudeProvider(deps: {
   runners: ClaudeRunnerPorts;
   /** Claude's projects folder, which holds the transcripts, and its global config. */
   conversation: { projectsDir: string; claudeConfig: string };
+  /** Where a switch's recovery reports its steps. */
+  switches?: { send(event: Extract<ProviderEvent, { type: 'mode-switch' }>): void };
 }): ClaudeProvider {
   const { held: heldRunner, nodePath, ...holder } = deps.runners;
   const projects = join(dirname(deps.settingsPath), 'projects');
-  const runner =
-    heldRunner ??
-    new CodeModeRunner({
-      ...holder,
-      transcriptExists: (cwd, nativeSessionId) => findTranscript(projects, cwd, nativeSessionId) !== null,
-      // Confirms a held process's new session ID after /clear, /branch or /resume.
-      roster: async () => {
-        const roster = await readRoster(holder.claudePath(), deps.exec);
+  const transcriptExists = (cwd: string, nativeSessionId: string) => findTranscript(projects, cwd, nativeSessionId) !== null;
+  const transcriptHas = (cwd: string, nativeSessionId: string, uuid: string) => {
+    const found = findTranscript(projects, cwd, nativeSessionId);
 
-        return 'error' in roster ? roster : roster.entries.map((entry) => ({ sessionId: entry.sessionId, ...(entry.pid === undefined ? {} : { pid: entry.pid }) }));
-      },
-    });
-  const held = new HeldResume({ ...deps.held, runner });
-  const reports = new ClaudeReports(deps.reports);
-  const stops = new ClaudeStop({ ...deps.stops, held: runner });
+    try {
+      return found !== null && readFileSync(found.path, 'utf8').includes(`"uuid":"${uuid}"`);
+    } catch {
+      return false;
+    }
+  };
+  // The live Claude processes: they confirm a held process's new session ID after /clear, /branch or /resume, and refuse a leg while another
+  // process runs the session (§10.3).
+  const roster = async () => {
+    const read = await readRoster(holder.claudePath(), deps.exec);
+
+    return 'error' in read ? read : read.entries.map((entry) => ({ sessionId: entry.sessionId, ...(entry.pid === undefined ? {} : { pid: entry.pid }) }));
+  };
   // One reader per transcript file for every part that reads it.
   const transcripts = new ClaudeTranscripts(deps.conversation.projectsDir);
+  const log = (line: string, level?: 'warn' | 'debug') => deps.signals.log(level === undefined ? line : `${line}`);
+  const streams = new StructuredSessions({
+    holder: holder.holder,
+    session: deps.stops.session,
+    send: deps.signals.send,
+    ending: () => false,
+    transcriptLimit: (session) => {
+      const file = session.nativeSessionId === null ? null : transcripts.file(session.cwd, session.nativeSessionId);
+
+      return file === null ? null : readTranscriptLimit(file, holder.now());
+    },
+    now: holder.now,
+    log,
+  });
+  const codeMode = new CodeModeRunner({ ...holder, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId) });
+  const input = new StructuredInput({ sessions: streams, session: deps.stops.session, now: holder.now, log });
+  const structuredRunner = new StructuredRunner({ held: codeMode, sessions: streams, holder: holder.holder, roster, transcriptExists, transcriptHas, newId: () => randomUUID(), log });
+  const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId));
+  const held = new HeldResume({ ...deps.held, runner });
+
+  const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });
+
+  const reports = new ClaudeReports(deps.reports);
+  const stops = new ClaudeStop({
+    ...deps.stops,
+    held: runner,
+    releaseRefusal: async (session) => (isStructured(session) && session.launchId != null ? input.releaseRefusal(session.id, session.launchId) : null),
+  });
   const signals = new ClaudeSignals({ ...deps.signals, held: runner, transcripts });
   const markers = new MarkerWatch({ ...deps.markers, read: () => signals.read() });
   const usage = claudeUsageOnce(() => readUsage(holder.claudePath(), deps.settingsPath, deps.exec));
@@ -171,14 +213,20 @@ export function claudeProvider(deps: {
     stop: (action, settle) => stops.stop(action, settle),
     observe: (sessions) => signals.observe(sessions),
     open: () => markers.open(),
-    close: () => markers.close(),
+    close: () => {
+      markers.close();
+      streams.close();
+    },
     readMarkers: () => signals.read(),
     titles,
     available: (settings) => onPath(claudeSettings(settings).claudePath),
     models: async (settings, named) => ({ configured: claudeSettings(settings).model, choices: claudeModelChoices(settings, named) }),
     classify: (input, settings) => classify({ ...input, claudePath: claudeSettings(settings).claudePath, settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
-    conversation: ({ changed, ...ports }) => new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage }, changed),
+    conversation: ({ changed, ...ports }) => {
+      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage, structured: { sessions: streams, input } }, changed);
+    },
+    switchMode: (action, settle, operation) => switches.switchMode(action, settle, operation),
     start: (action) => runner.start(action),
     reconcile: (sessions) => claudeReconcile(sessions, runner, held),
     installHooks: async () => {
@@ -255,5 +303,6 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
       held: options.runner,
     },
     conversation: claudePaths(claudeRoot, ports.osHome, Boolean(ports.env['CLAUDE_CONFIG_DIR'])),
+    switches: { send: ports.send },
   };
 }

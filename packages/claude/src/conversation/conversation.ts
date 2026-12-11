@@ -348,6 +348,29 @@ export class SessionConversation {
    * Withdraws screen copies that got no transcript copy in time; `busy` says whether the session is in a turn. A typed message counted as sent
    * that no transcript line has shown `TYPED_LATE_MS` after its paste, and no queue line either, is `unconfirmed`.
    */
+  /** A note of Volant Code's own in the conversation, such as that a turn was interrupted. */
+  note(text: string): void {
+    this.#log.note(text);
+  }
+
+  /**
+   * A message the session's structured stream shows the CLI accepted (§6): it is sent, so no time without a transcript line makes it
+   * `unconfirmed`; its transcript line, which carries its UUID, places it.
+   */
+  accept(messageId: string): void {
+    this.#accepted.add(messageId);
+
+    const message = this.deps.store.message(messageId);
+
+    if (message !== null && message.sessionId === this.sessionId && message.delivery !== 'sent' && message.transcriptUuid === null) {
+      this.deps.store.updateMessage(messageId, { delivery: 'sent', error: null });
+      this.deps.onChange({ type: 'message', message: this.deps.store.message(messageId)! });
+    }
+  }
+
+  /** Messages the structured stream accepted, which wait for their transcript line however long the CLI keeps them queued. */
+  readonly #accepted = new Set<string>();
+
   tick(busy: boolean): void {
     for (const handle of this.#reader.unconfirmed(this.#lastAssistantAt, busy)) {
       const id = this.#hold.withdraw(handle);
@@ -391,7 +414,7 @@ export class SessionConversation {
    * that shows one later still confirms it.
    */
   #unconfirm(messages: ConversationMessage[], why: string): void {
-    for (const message of messages.filter((one) => one.delivery === 'sent')) {
+    for (const message of messages.filter((one) => one.delivery === 'sent' && !this.#accepted.has(one.id))) {
       this.deps.store.updateMessage(message.id, { delivery: 'unconfirmed', error: UNCONFIRMED, provisional: false });
       this.#logUnconfirmed(message, why);
       this.deps.onChange({ type: 'message', message: this.deps.store.message(message.id)! });
@@ -615,6 +638,18 @@ export class SessionConversation {
     }
 
     if (entry.kind === 'message') {
+      // A message sent to a structured leg carries its own ID's UUID, so its line confirms it exactly, before any matching by text (§6).
+      const exact = entry.uuid === null ? null : this.deps.store.message(`m-${entry.uuid}`);
+
+      if (exact !== null && exact.sessionId === this.sessionId && exact.origin !== 'terminal') {
+        this.deps.store.updateMessage(exact.id, { at: entry.at, transcriptUuid: entry.uuid, provisional: false, delivery: 'sent', error: null });
+        this.deps.store.placeLast(exact.id);
+        this.#lastMessage = exact.id;
+        this.#messageLine(entry.uuid!, exact.id);
+        this.deps.onChange({ type: 'message', message: this.deps.store.message(exact.id)! });
+        return;
+      }
+
       // A message typed from the view is already in the conversation: the line where Claude received it confirms it and gives it its place.
       const typed = this.#typed(entry.text, entry.at);
 

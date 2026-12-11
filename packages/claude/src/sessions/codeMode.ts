@@ -33,7 +33,10 @@ const POLL_MS = 1_000;
 const COLS = 120;
 const ROWS = 40;
 
-export const HOOKS_REQUIRED = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
+/** Why a structured leg does not start on a terminal host of protocol 3, which has no pipe programs (§13.2). */
+export const NO_PIPES = 'Structured sessions start once the terminal host restarts, after its last session ends.';
+
+export const HOOKS_REQUIRED ='Claude sessions need Install hooks turned on in Settings › Advanced.';
 /** The credential variables only Code Mode must drop. */
 const CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY)$/i;
 /** The variable that turns Code Mode on. */
@@ -244,6 +247,11 @@ export interface CodeModeRunnerDeps {
   processes?(): Promise<ProcessRow[] | { error: string }>;
   /** Ends a process and its descendants; `killTree` by default. */
   killTree?(pid: number): Promise<{ error: string } | null>;
+  /**
+   * Whether a structured session is at a quiet point its idle time may end it at: no turn, request, queued message or background work its stream
+   * shows. Structured sessions count as busy without it.
+   */
+  structuredQuiet?(sessionId: string): boolean;
   /** Whether Claude keeps a transcript of the session, which a resume needs; a session is resumed whenever this is left out. */
   transcriptExists?(cwd: string, nativeSessionId: string): boolean;
   /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
@@ -409,16 +417,23 @@ export class CodeModeRunner implements SessionRunner {
     return { launchId };
   }
 
-  private owner(session: string, workItemId: number, nativeSessionId: string): TerminalOwner {
+  owner(session: string, workItemId: number, nativeSessionId: string): TerminalOwner {
     return { session, workItemId, key: this.deps.workItemKey?.(workItemId) ?? null, nativeSessionId, role: 'agent' };
   }
 
-  /** `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run. */
-  private async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
+  /**
+   * Spawns a Claude process in the holder: in a pseudo-terminal, or with `io` `'pipe'` as a structured leg that reads and writes JSON lines.
+   * `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run.
+   */
+  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
       return { error: 'error' in found ? found.error : 'The terminal host did not start.' };
+    }
+
+    if (io === 'pipe' && !found.holder.pipes()) {
+      return { error: NO_PIPES };
     }
 
     const claudePath = this.deps.claudePath();
@@ -431,7 +446,9 @@ export class CodeModeRunner implements SessionRunner {
     (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
 
     try {
-      await found.holder.spawn({ session: owner.session, label, owner: { ...owner, launch: launchId }, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
+      const env = codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode);
+
+      await found.holder.spawn({ session: owner.session, label, owner: { ...owner, launch: launchId }, file, args, cwd, env, ...(io === 'pipe' ? { io } : { cols: COLS, rows: ROWS }) });
     } catch (error) {
       return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };
     }
@@ -541,7 +558,7 @@ export class CodeModeRunner implements SessionRunner {
    * SessionStart with source clear, fork or resume under another session ID is the held process changing its ID, reported as an
    * identity change. A Code Mode session started waiting on a prompt is checked for Code Mode when its first marker arrives.
    */
-  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; identities: IdentityChange[]; gone?: true; idle: string[]; idleSince?: Record<string, number> } | { error: string }> {
+  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; identities: IdentityChange[]; gone?: true; idle: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }> {
     const found = await this.deps.holder(false);
 
     if ('gone' in found) {
@@ -563,6 +580,7 @@ export class CodeModeRunner implements SessionRunner {
     const markers = this.markerMap();
     const observed: ObservedSession[] = [];
     const identities: IdentityChange[] = [];
+    const unobserved: string[] = [];
     const idle: string[] = [];
     const idleSinces: Record<string, number> = {};
     const now = this.deps.now();
@@ -570,11 +588,32 @@ export class CodeModeRunner implements SessionRunner {
     for (const session of sessions) {
       const entry = entries.find((one) => one.session === session.id);
 
+      // A switch, or its recovery, decides the session, also while neither leg runs; its old launch's state and exit say nothing.
+      if (heldOf(session)?.switching !== undefined) {
+        unobserved.push(session.id);
+        continue;
+      }
+
       if (entry === undefined || entry.exitedAt !== null) {
         continue;
       }
 
       const tree = entry.tree === undefined ? {} : { tree: entry.tree };
+      const record = heldOf(session);
+
+      // A structured session's state comes from its stream, never from hook markers (§9); the holder says only that it runs.
+      if (record?.mode === 'structured') {
+        const since = Math.max(entry.startedAt, entry.lastInputAt ?? 0, entry.lastOutputAt ?? 0);
+
+        idleSinces[session.id] = since;
+
+        if (entry.clients === 0 && now - since >= (this.deps.idleMs ?? CODE_MODE_IDLE_MS) && this.deps.structuredQuiet?.(session.id) === true) {
+          idle.push(session.id);
+        }
+
+        observed.push({ sessionId: session.id, state: session.state === 'starting' || session.state === 'ended' ? 'idle' : session.state, detail: session.stateDetail, ...tree });
+        continue;
+      }
 
       const marker = ownMarker(markers, session);
       // Read with this roster's markers, so a turn that ended during the read starts its idle time now rather than from an older state.
@@ -628,7 +667,10 @@ export class CodeModeRunner implements SessionRunner {
     const turnEnded = (sessionId: string) =>
       ended(sessions.find((one) => one.id === sessionId)?.state) && ended(observed.find((one) => one.sessionId === sessionId)?.state) && !identities.some((change) => change.sessionId === sessionId);
 
-    return { sessions: observed, identities, idle: idle.filter((sessionId) => !tracked || turnEnded(sessionId)), idleSince: idleSinces };
+    // A structured session's idle time already waited for its stream's quiet point.
+    const structured = (sessionId: string) => sessions.some((one) => one.id === sessionId && heldOf(one)?.mode === 'structured');
+
+    return { sessions: observed, identities, idle: idle.filter((sessionId) => structured(sessionId) || !tracked || turnEnded(sessionId)), idleSince: idleSinces, unobserved };
   }
 
   /**
@@ -653,7 +695,8 @@ export class CodeModeRunner implements SessionRunner {
     const markers = this.markerMap();
 
     for (const session of sessions) {
-      const marker = ownMarker(markers, session);
+      // A structured session's hook markers set nothing (§9).
+      const marker = heldOf(session)?.mode === 'structured' ? undefined : ownMarker(markers, session);
 
       if (marker !== undefined) {
         readings.set(marker.sessionId, { at: marker.at ?? 0, observed: heldState(marker, session.promptless === true), ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}) });

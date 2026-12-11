@@ -8,7 +8,12 @@ import type { RepeatedWarnings } from '@volant/domain/contract/log';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
 import type { ClaudeTranscripts } from '../transcript/file.js';
-import { isHeld } from './record.js';
+import { heldOf, isHeld, isStructured } from './record.js';
+
+/** The launch an observation was read under, so the flow applies it only while the session still runs under it. */
+function launchOf(session: Session): { launchId?: string } {
+  return session.launchId == null ? {} : { launchId: session.launchId };
+}
 
 /** How long after a turn end each marker read still reads the transcript for a limit written after the turn's Stop. */
 export const LIMIT_READ_MS = 120_000;
@@ -79,7 +84,8 @@ export class ClaudeSignals {
     }
 
     // Only a held session's transcript is read: one an earlier server did not hold takes nothing from the flow.
-    for (const session of this.ports.active().filter((one) => claude(one) && isHeld(one))) {
+    // A session in a switch takes nothing from its old leg's markers or transcript; the switch decides it.
+    for (const session of this.ports.active().filter((one) => claude(one) && isHeld(one) && heldOf(one)?.switching === undefined)) {
       const observed = session.nativeSessionId === null ? null : (markers.get(session.nativeSessionId)?.observed ?? null);
 
       // A turn that ended waiting on a question card's answer reads idle from its marker until its next turn.
@@ -88,7 +94,7 @@ export class ClaudeSignals {
       if (observed !== null && !card && session.state !== 'starting' && (observed.state !== session.state || observed.detail !== session.stateDetail)) {
         const limit = observed.state === 'idle' || (observed.state === 'failed' && observed.detail === 'rate_limit') ? this.#transcriptLimit(session, true) : null;
 
-        this.ports.send({ type: 'state-observed', sessionId: session.id, ...observed, ...(limit === null ? {} : { limit }) });
+        this.ports.send({ type: 'state-observed', sessionId: session.id, ...observed, ...(limit === null ? {} : { limit }), ...launchOf(session) });
       } else if (session.state === 'idle' || session.state === 'failed') {
         // Each turn end is read at least once after a server start, so a limit a stopped server had not read yet is found.
         const turn = `${session.id} ${session.launchId ?? ''} ${session.stateAt}`;
@@ -114,7 +120,8 @@ export class ClaudeSignals {
     const typedAt: Record<string, number | null> = {};
 
     for (const session of held.filter(waitsOnLimit)) {
-      const at = await this.#typedAt(session);
+      // Nobody types into a structured leg: the page's messages go through the server's own lane (§9).
+      const at = isStructured(session) ? null : await this.#typedAt(session);
 
       if (at !== undefined) {
         typedAt[session.id] = at;
@@ -181,7 +188,7 @@ export class ClaudeSignals {
     const known = session.rateLimit;
 
     if (reading !== null && (known == null || known.cli !== reading.cli || known.resetsAt !== reading.resetsAt || known.kind !== reading.kind)) {
-      this.ports.send({ type: 'limit-found', sessionId: session.id, limit: reading });
+      this.ports.send({ type: 'limit-found', sessionId: session.id, limit: reading, ...launchOf(session) });
     }
   }
 
@@ -193,7 +200,7 @@ export class ClaudeSignals {
     for (const session of this.ports.active()) {
       if (isHeld(session) && session.state !== 'starting') {
         this.ports.log(`session ${session.id} ended: the terminal host stopped`);
-        this.ports.send({ type: 'session-ended', sessionId: session.id, cause: HOLDER_STOPPED });
+        this.ports.send({ type: 'session-ended', sessionId: session.id, cause: HOLDER_STOPPED, ...launchOf(session) });
       }
     }
   }

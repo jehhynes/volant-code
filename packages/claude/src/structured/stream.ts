@@ -1,0 +1,555 @@
+import type { LiveState } from '@volant/domain/contract/provider';
+import { PERMISSION_PROMPT } from '../view.js';
+
+/**
+ * What one launch of a structured Claude session has said on stdout, read from its numbered lines (`claude -p` stream-json, Claude Code
+ * 2.1.346): its commands, its open `can_use_tool` requests, its turn state, its background work, its interrupt and its control answers. It
+ * reads no time and writes nothing; `StructuredSessions` feeds it and acts on what it reports.
+ */
+
+type Json = Record<string, unknown>;
+
+/** A command the CLI saw, by the UUID Volant Code gave its message line. */
+export interface Command {
+  /** The line of its `queued`; null when the replay started after it. */
+  queuedSeq: number | null;
+  /** The CLI took it: `started`, or its replayed user line. */
+  consumed: boolean;
+  end: 'completed' | 'cancelled' | null;
+}
+
+/** A `can_use_tool` request the CLI sent, by `request_id`. */
+export interface ToolRequest {
+  requestId: string;
+  seq: number;
+  toolName: string;
+  toolUseId: string | null;
+  /** The request as the CLI sent it. */
+  request: Json;
+  /** A `tool_result` for its `tool_use_id`, or a `control_cancel_request`, followed. */
+  settled: boolean;
+  /** The reattach `initialize` did not list it, so the CLI has its answer (§5.1 step 5). */
+  answered: boolean;
+  /** Why it cannot be answered again: an answer's write whose outcome is unknown. */
+  unknown?: string;
+}
+
+/** Tools whose request is a question to the operator, not a permission prompt, as the hook markers read them. */
+const WAITING_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
+
+/** What a line changed that the caller acts on. */
+export type StreamChange =
+  /** The CLI took or queued the command; `consumed` once it started or was replayed. */
+  | { type: 'accepted'; uuid: string; consumed: boolean }
+  /** The command was cancelled before the CLI consumed it (G-D): its message was not sent. */
+  | { type: 'dropped'; uuid: string }
+  | { type: 'requests' }
+  | { type: 'control'; requestId: string; envelope: Json }
+  /** A turn ended; `limit` when it ended at a usage or rate limit, `failure` when it failed otherwise. */
+  | { type: 'result'; interrupted: boolean; limit: boolean; failure: string | null }
+  | { type: 'left-code-mode'; text: string }
+  /** A user line the CLI wrote to its transcript, by UUID. */
+  | { type: 'replayed'; uuid: string };
+
+/** An interrupt Volant Code sent and the evidence of its settlement (D3). */
+interface Interrupt {
+  requestId: string;
+  answered: boolean;
+  result: boolean;
+  /** The command it interrupted, whose `cancelled` settles it; null when no command ran, as in a turn a task started. */
+  command: string | null;
+  cancelled: boolean;
+}
+
+function object(value: unknown): Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {};
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+/** The tool results a user line carries, by `tool_use_id`. */
+function toolResults(line: Json): string[] {
+  const content = object(line['message'])['content'];
+
+  return Array.isArray(content) ? content.map(object).filter((part) => part['type'] === 'tool_result').flatMap((part) => (typeof part['tool_use_id'] === 'string' ? [part['tool_use_id']] : [])) : [];
+}
+
+/** A background task's kind as the terminal's Stop marker names it. */
+function taskKind(type: unknown): string {
+  return typeof type === 'string' && /agent/i.test(type) ? 'subagent' : typeof type === 'string' && /bash|shell/i.test(type) ? 'shell' : 'other';
+}
+
+/**
+ * A successful `initialize` answer (D1): `pending_permission_requests` sits on the `response` object beside the inner `response`. Null for an
+ * error answer, or one without the list, which recovery takes as no evidence.
+ */
+export function initializeAnswer(envelope: Json): { pid: number | null; state: unknown; background: number; crons: number; pending: Json[] } | null {
+  const response = object(envelope['response']);
+  const answer = object(response['response']);
+  const work = object(answer['work_in_flight']);
+
+  if (response['subtype'] !== 'success' || !Array.isArray(response['pending_permission_requests'])) {
+    return null;
+  }
+
+  return {
+    pid: typeof answer['pid'] === 'number' ? answer['pid'] : null,
+    state: answer['session_state'],
+    background: typeof work['background_tasks'] === 'number' ? work['background_tasks'] : 0,
+    crons: typeof work['session_crons'] === 'number' ? work['session_crons'] : 0,
+    pending: response['pending_permission_requests'].map(object),
+  };
+}
+
+export class StreamReader {
+  readonly commands = new Map<string, Command>();
+  readonly requests = new Map<string, ToolRequest>();
+  /** The highest seq read, and the floor acked so far. */
+  last = 0;
+  acked = 0;
+  state: { state: LiveState; detail: string | null } | null = null;
+  /** The kinds of the background tasks the last `background_tasks_changed` listed. */
+  background: string[] = [];
+  /** `session_crons` from the latest `initialize` answer. */
+  crons = 0;
+  pid: number | null = null;
+  /** `system/init`'s slash commands and skills, from the latest turn. */
+  init: { commands: string[]; skills: string[] } | null = null;
+  /** Lines were lost (`gap`) or the replay started after the floor: no quiet point counts until a fresh `initialize` and a later `result`. */
+  needsEvidence = false;
+  #evidence: 'none' | 'initialized' = 'none';
+  /** The command a turn started for, so an interrupt knows which `cancelled` settles it. */
+  #running: string | null = null;
+  #inTurn = false;
+  #limit = false;
+  #failure: string | null = null;
+  interrupt: Interrupt | null = null;
+  /** Messages the CLI replayed, so took, by UUID. */
+  readonly #taken = new Set<string>();
+
+  /** Reads one line of the launch's stdout; returns what changed. */
+  line(seq: number, raw: string): StreamChange[] {
+    this.last = Math.max(this.last, seq);
+
+    let line: Json;
+
+    try {
+      line = object(JSON.parse(raw));
+    } catch {
+      return [];
+    }
+
+    const changes: StreamChange[] = [];
+
+    switch (line['type']) {
+      case 'command_lifecycle':
+        this.#lifecycle(seq, line, changes);
+        break;
+      case 'control_request':
+        this.#request(seq, line, changes);
+        break;
+      case 'control_cancel_request': {
+        const request = this.requests.get(String(line['request_id']));
+
+        if (request !== undefined && !request.settled) {
+          request.settled = true;
+          changes.push({ type: 'requests' });
+          this.#afterRequest();
+        }
+
+        break;
+      }
+      case 'control_response': {
+        const response = object(line['response']);
+        const requestId = text(response['request_id']);
+
+        if (requestId !== null) {
+          if (this.interrupt?.requestId === requestId) {
+            this.interrupt.answered = true;
+          }
+
+          const answer = object(response['response']);
+
+          if (typeof answer['pid'] === 'number') {
+            this.pid = answer['pid'];
+            this.crons = typeof object(answer['work_in_flight'])['session_crons'] === 'number' ? (object(answer['work_in_flight'])['session_crons'] as number) : 0;
+          }
+
+          if (this.#recovery === requestId) {
+            this.#recovery = null;
+            this.recovered = this.initialized(line);
+            changes.push({ type: 'requests' });
+          }
+
+          changes.push({ type: 'control', requestId, envelope: line });
+        }
+
+        break;
+      }
+      case 'user':
+        this.#user(line, changes);
+        break;
+      case 'assistant':
+        this.#begin();
+
+        if (text(line['error']) === 'rate_limit') {
+          this.#limit = true;
+        } else if (text(line['error']) !== null) {
+          this.#failure = String(line['error']);
+        }
+
+        break;
+      case 'rate_limit_event':
+        if (object(line['rate_limit_info'])['status'] === 'rejected') {
+          this.#limit = true;
+        }
+
+        break;
+      case 'result':
+        this.#result(line, changes);
+        break;
+      case 'system':
+        this.#system(line, changes);
+        break;
+    }
+
+    return changes;
+  }
+
+  /**
+   * A lost stretch of lines (`gap`), or a reattach after the server went away: what the CLI did meanwhile is known only from a fresh `initialize`
+   * and a later `result`, so no quiet point counts before both (§5.1 step 6, G-R).
+   */
+  gap(): void {
+    this.needsEvidence = true;
+    this.#evidence = 'none';
+  }
+
+  /**
+   * The reattach or post-gap `initialize` answer: its pending requests are the open ones; a request read but not listed and not settled was
+   * answered before the server went away (§5.1 step 5). Its `session_state` gives the turn state when no line has.
+   */
+  initialized(envelope: Json): boolean {
+    const answer = initializeAnswer(envelope);
+
+    if (answer === null) {
+      return false;
+    }
+
+    const listed = new Set(answer.pending.map((one) => text(one['request_id'])).filter((id): id is string => id !== null));
+
+    for (const one of answer.pending) {
+      this.#request(this.last, one, []);
+    }
+
+    for (const request of this.requests.values()) {
+      if (!request.settled && !listed.has(request.requestId)) {
+        request.answered = true;
+      }
+    }
+
+    this.crons = answer.crons;
+
+    if (answer.background === 0) {
+      this.background = [];
+    }
+
+    const session = answer.state;
+
+    if (this.state === null || this.needsEvidence) {
+      this.state = session === 'running' ? { state: 'running', detail: null } : session === 'requires_action' ? this.#waiting() : session === 'idle' ? this.#ended() : this.state;
+    }
+
+    this.#inTurn = session === 'running' || session === 'requires_action';
+
+    if (this.needsEvidence) {
+      this.#evidence = 'initialized';
+    }
+
+    return true;
+  }
+
+  /** Reads the answer to the `initialize` request `requestId` as recovery's snapshot, in stream order with the lines around it (§5.1 step 5). */
+  recovering(requestId: string): void {
+    this.#recovery = requestId;
+  }
+
+  /** Whether the snapshot `recovering` names was read and valid; null while it has not come. */
+  recovered: boolean | null = null;
+  #recovery: string | null = null;
+  /** The open requests: unsettled and not answered. */
+  open(): ToolRequest[] {
+    return [...this.requests.values()].filter((request) => !request.settled && !request.answered).sort((a, b) => a.seq - b.seq);
+  }
+
+  /** Requests Volant Code answered or the CLI has the answer to, whose tool has not run yet. */
+  unsettled(): ToolRequest[] {
+    return [...this.requests.values()].filter((request) => !request.settled);
+  }
+
+  /** Commands that have neither completed nor been cancelled. */
+  unfinished(): Array<[string, Command]> {
+    return [...this.commands].filter(([, command]) => command.end === null);
+  }
+
+  /**
+   * The highest seq the holder may drop through (§5.1 step 2): below the `queued` line of the oldest unfinished command and every unsettled
+   * request, never below what was acked.
+   */
+  floor(): number {
+    const held = [...this.unfinished().map(([, command]) => command.queuedSeq ?? this.acked + 1), ...this.unsettled().map((request) => request.seq)];
+    const below = held.length === 0 ? this.last : Math.min(...held) - 1;
+
+    return Math.max(this.acked, below);
+  }
+
+  /** Why the launch is not at a quiet point a switch may end it at (§10.1), from its lines alone; null at one. */
+  busy(): string | null {
+    if (this.needsEvidence) {
+      return 'Volant Code may have missed part of the session’s output; wait for its next turn to end.';
+    }
+
+    if (this.interrupt !== null) {
+      return 'An interrupt has not settled yet.';
+    }
+
+    if (this.open().length > 0 || this.unsettled().length > 0) {
+      return 'Claude waits on a request, or a tool call it allowed still runs.';
+    }
+
+    if (this.#inTurn) {
+      return 'A turn runs.';
+    }
+
+    if (this.unfinished().length > 0) {
+      return 'A message is still queued.';
+    }
+
+    return null;
+  }
+
+  /** Whether a turn runs now. */
+  get inTurn(): boolean {
+    return this.#inTurn;
+  }
+
+  /** The command running now, which an interrupt ends. */
+  get running(): string | null {
+    return this.#running;
+  }
+
+  /** Starts tracking an interrupt Volant Code sent. */
+  interrupting(requestId: string): void {
+    this.interrupt = { requestId, answered: false, result: false, command: this.#running, cancelled: this.#running === null };
+  }
+
+  /** Whether the interrupt is settled: its answer, the interrupted turn's `result` and its command's `cancelled` (D3). */
+  settled(): boolean {
+    const interrupt = this.interrupt;
+
+    return interrupt !== null && interrupt.answered && interrupt.result && interrupt.cancelled;
+  }
+
+  #lifecycle(seq: number, line: Json, changes: StreamChange[]): void {
+    const uuid = text(line['command_uuid']);
+
+    if (uuid === null) {
+      return;
+    }
+
+    const command = this.commands.get(uuid) ?? { queuedSeq: null, consumed: false, end: null };
+
+    this.commands.set(uuid, command);
+
+    switch (line['state']) {
+      case 'queued':
+        command.queuedSeq ??= seq;
+        changes.push({ type: 'accepted', uuid, consumed: command.consumed });
+        break;
+      case 'started':
+        command.consumed = true;
+        this.#running = uuid;
+        this.#begin();
+        changes.push({ type: 'accepted', uuid, consumed: true });
+        break;
+      case 'completed':
+        command.end = 'completed';
+        break;
+      case 'cancelled':
+        command.end = 'cancelled';
+
+        if (this.interrupt?.command === uuid) {
+          this.interrupt.cancelled = true;
+        }
+
+        // Only on evidence that the CLI queued it and never took it, read without a gap since (G-D); anything less leaves its delivery as it is.
+        if (command.queuedSeq !== null && !command.consumed && !this.#taken.has(uuid) && !this.needsEvidence) {
+          changes.push({ type: 'dropped', uuid });
+        }
+
+        break;
+    }
+
+    if (command.end !== null && this.#running === uuid) {
+      this.#running = null;
+    }
+  }
+
+  #request(seq: number, line: Json, changes: StreamChange[]): void {
+    const requestId = text(line['request_id']);
+    const request = object(line['request']);
+
+    if (requestId === null || request['subtype'] !== 'can_use_tool' || this.requests.has(requestId)) {
+      return;
+    }
+
+    this.requests.set(requestId, { requestId, seq, toolName: text(request['tool_name']) ?? '', toolUseId: text(request['tool_use_id']), request, settled: false, answered: false });
+    this.#begin();
+    this.state = this.#waiting();
+    changes.push({ type: 'requests' });
+  }
+
+  #user(line: Json, changes: StreamChange[]): void {
+    const uuid = text(line['uuid']);
+
+    if (line['isReplay'] === true && uuid !== null) {
+      const command = this.commands.get(uuid);
+
+      // Taken whether or not its lifecycle lines were read.
+      this.#taken.add(uuid);
+
+      if (command !== undefined && !command.consumed) {
+        command.consumed = true;
+        changes.push({ type: 'accepted', uuid, consumed: true });
+      }
+
+      changes.push({ type: 'replayed', uuid });
+    }
+
+    const settledNow = toolResults(line);
+
+    if (settledNow.length > 0) {
+      let any = false;
+
+      for (const request of this.requests.values()) {
+        if (!request.settled && request.toolUseId !== null && settledNow.includes(request.toolUseId)) {
+          request.settled = true;
+          any = true;
+        }
+      }
+
+      if (any) {
+        changes.push({ type: 'requests' });
+        this.#afterRequest();
+      }
+    }
+  }
+
+  #system(line: Json, changes: StreamChange[]): void {
+    switch (line['subtype']) {
+      case 'status':
+        if (line['status'] === 'requesting') {
+          this.#begin();
+
+          if (this.open().length === 0) {
+            this.state = { state: 'running', detail: null };
+          }
+        }
+
+        break;
+      case 'api_retry':
+        // The CLI's own retries, shown as the state detail; Volant Code retries nothing (§9).
+        this.#begin();
+
+        if (this.open().length === 0) {
+          this.state = { state: 'running', detail: `Retrying the API request (${String(line['attempt'] ?? '?')} of ${String(line['max_retries'] ?? '?')})` };
+        }
+
+        break;
+      case 'init':
+        this.init = {
+          commands: Array.isArray(line['slash_commands']) ? line['slash_commands'].filter((one): one is string => typeof one === 'string') : [],
+          skills: Array.isArray(line['skills']) ? line['skills'].filter((one): one is string => typeof one === 'string') : [],
+        };
+        break;
+      case 'background_tasks_changed':
+        // A level signal: the set is replaced on each event (D4).
+        this.background = Array.isArray(line['tasks']) ? line['tasks'].map((task) => taskKind(object(task)['task_type'])) : [];
+        break;
+      case 'informational':
+        if (line['level'] === 'warning' && typeof line['content'] === 'string' && /Code Mode/.test(line['content'])) {
+          changes.push({ type: 'left-code-mode', text: line['content'] });
+        }
+
+        break;
+    }
+  }
+
+  #result(line: Json, changes: StreamChange[]): void {
+    const interrupted = this.interrupt !== null && line['subtype'] === 'error_during_execution';
+    const limit = this.#limit || line['terminal_reason'] === 'blocking_limit';
+    const errors = Array.isArray(line['errors']) ? line['errors'].filter((one): one is string => typeof one === 'string') : [];
+    const failed = line['is_error'] === true && !interrupted && !limit;
+    const failure = failed ? ([this.#failure, errors[0] ?? (typeof line['api_error_status'] === 'number' ? `API error ${line['api_error_status']}` : null)].filter(Boolean).join(': ') || 'error') : null;
+
+    if (this.interrupt !== null) {
+      this.interrupt.result = true;
+    }
+
+    this.#inTurn = false;
+    this.state = limit ? { state: 'failed', detail: 'rate_limit' } : failure !== null ? { state: 'failed', detail: failure } : this.#ended();
+    this.#limit = false;
+    this.#failure = null;
+
+    if (this.#evidence === 'initialized') {
+      this.needsEvidence = false;
+      this.#evidence = 'none';
+    }
+
+    changes.push({ type: 'result', interrupted, limit, failure });
+  }
+
+  /** A turn begins: on `started`, `status requesting`, the first `assistant`, or a request, since a task's end starts a turn with no command (D4). */
+  #begin(): void {
+    if (!this.#inTurn || this.state?.state !== 'running') {
+      this.#inTurn = true;
+
+      if (this.open().length === 0) {
+        this.state = { state: 'running', detail: null };
+      }
+    }
+  }
+
+  #afterRequest(): void {
+    this.state = this.open().length > 0 ? this.#waiting() : this.#inTurn ? { state: 'running', detail: null } : this.state;
+  }
+
+  /** The waiting state of the oldest open request: a permission prompt, or a question for AskUserQuestion. */
+  #waiting(): { state: LiveState; detail: string | null } {
+    const first = this.open()[0];
+
+    return { state: 'waiting', detail: first === undefined || WAITING_TOOLS.has(first.toolName) ? null : PERMISSION_PROMPT };
+  }
+
+  /** The state after a turn: idle, whatever background work still runs (§9, D4), which `background` counts apart. */
+  #ended(): { state: LiveState; detail: string | null } {
+    return { state: 'idle', detail: null };
+  }
+
+  /** Volant Code wrote the operator's answer to the request: its card closes and the turn runs on until its tool's result settles it. */
+  answer(requestId: string): void {
+    const request = this.requests.get(requestId);
+
+    if (request !== undefined) {
+      request.answered = true;
+      this.#afterRequest();
+    }
+  }
+
+  /** Forgets a settled or abandoned interrupt. */
+  clearInterrupt(): void {
+    this.interrupt = null;
+  }
+}

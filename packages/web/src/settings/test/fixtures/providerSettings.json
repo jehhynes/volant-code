@@ -23,6 +23,17 @@
         ]
       },
       {
+        "key": "claude.mode",
+        "label": "Mode",
+        "type": "select",
+        "default": "terminal",
+        "options": [
+          "terminal",
+          "structured"
+        ],
+        "help": "New Claude sessions run in this mode. A session keeps its mode until you switch it on its Console tab."
+      },
+      {
         "key": "claudePath",
         "label": "Claude Code path",
         "type": "path",
@@ -49,7 +60,8 @@
     ],
     "launch": {
       "permissionMode": "permissionMode",
-      "model": "model"
+      "model": "model",
+      "mode": "claude.mode"
     }
   },
   "codex": {

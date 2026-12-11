@@ -1,5 +1,7 @@
 import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { ProviderValues } from '@volant/domain/contract/provider';
+import { SESSION_MODES } from '@volant/shared/sessionMode';
+import type { SessionMode } from '@volant/shared/sessionMode';
 
 /** Claude Code's `--permission-mode` choices. */
 export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] as const;
@@ -9,6 +11,8 @@ export const CLAUDE_SETTINGS: ProviderSettings = {
   fields: [
     { key: 'model', label: 'Model', type: 'text', default: '', hint: "Claude's default" },
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
+    // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).
+    { key: 'claude.mode', label: 'Mode', type: 'select', default: 'terminal', options: SESSION_MODES, help: 'New Claude sessions run in this mode. A session keeps its mode until you switch it on its Console tab.' },
     { key: 'claudePath', label: 'Claude Code path', type: 'path', help: 'Its full path, when Volant Code’s PATH does not include it.', default: 'claude', advanced: true },
     {
       key: 'codeMode',
@@ -20,7 +24,7 @@ export const CLAUDE_SETTINGS: ProviderSettings = {
     },
   ],
   permissionModes: PERMISSION_MODES,
-  launch: { permissionMode: 'permissionMode', model: 'model' },
+  launch: { permissionMode: 'permissionMode', model: 'model', mode: 'claude.mode' },
 };
 
 /** Claude's own settings, as `CLAUDE_SETTINGS` declares them. */
@@ -34,6 +38,11 @@ export interface ClaudeSettings {
 /** Claude's settings from the values settings.json holds for its fields, which settings checks by each field's type. */
 export function claudeSettings(values: ProviderValues): ClaudeSettings {
   return values as unknown as ClaudeSettings;
+}
+
+/** The mode new Claude sessions start in (`claude.mode`), terminal when settings.json holds no valid value. */
+export function claudeMode(values: ProviderValues): SessionMode {
+  return SESSION_MODES.find((one) => one === values['claude.mode']) ?? 'terminal';
 }
 
 /** Claude Code's stable model aliases, which follow each new model version. */

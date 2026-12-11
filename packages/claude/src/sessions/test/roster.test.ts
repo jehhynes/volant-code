@@ -29,5 +29,8 @@ describe('roster', () => {
     expect(await readRoster('claude', fakeExec(ran({ code: 1, stderr: 'no' })))).toEqual({ error: 'no' });
     expect(await readRoster('claude', fakeExec(ran({ stdout: '{}' })))).toEqual({ error: 'claude agents returned an unexpected response.' });
     expect(await readRoster('claude', fakeExec(ran({ stdout: 'x' })))).toEqual({ error: 'claude agents returned output that is not JSON.' });
+    // An entry without its session ID, or with a pid that is not a number, could hide another writer of a session.
+    expect(await readRoster('claude', fakeExec(ran({ stdout: '[{"pid":4}]' })))).toEqual({ error: 'claude agents returned an unexpected response.' });
+    expect(await readRoster('claude', fakeExec(ran({ stdout: '[{"sessionId":"a","pid":"4"}]' })))).toEqual({ error: 'claude agents returned an unexpected response.' });
   });
 });

@@ -1,0 +1,347 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import type { ProviderEvent } from '@volant/domain/contract/provider';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { DeliveryOutcome } from '@volant/domain/contract/conversation';
+import type { Session } from '@volant/domain/model';
+import { HolderError } from '@volant/holder';
+import { heldRecord } from '../../sessions/record.js';
+import { PERMISSION_PROMPT } from '../../view.js';
+import { ClaudeRunner } from '../dispatch.js';
+import { StructuredInput } from '../input.js';
+import { MISSED, StructuredSessions } from '../live.js';
+import type { StreamListener } from '../live.js';
+import { nativeRequest } from '../requests.js';
+import { recorded } from './fixtures.js';
+import { ReplayHolder } from './replay.js';
+
+function session(patch: Partial<Session> = {}): Session {
+  return {
+    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
+    stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
+    retiredIds: [], providerRecord: heldRecord(false, 'structured'), launchId: 'L1', ...patch,
+  };
+}
+
+function message(id: string): ConversationMessage {
+  return { id, sessionId: 's1', workItemId: 1, at: 0, origin: 'page', text: 'hi', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'open', error: null, opId: null, pastedAt: null, launch: 'L1', ord: 1 } as unknown as ConversationMessage;
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * A structured leg replaying the recorded run `name` under launch L1, followed by `StructuredSessions` with timers the test fires, and the
+ * input that writes to it; the flow's events apply the state they carry to the stored session.
+ */
+function setup(name: string, patch: Partial<Session> = {}) {
+  const holder = new ReplayHolder(name);
+  let stored = session(patch);
+  const events: ProviderEvent[] = [];
+  const timers: Array<{ run: () => void; ms: number; live: boolean }> = [];
+  const heard: Array<[string, ...unknown[]]> = [];
+  let ids = 0;
+  const sessions = new StructuredSessions({
+    holder: async () => ({ holder: holder.access() }),
+    session: () => stored,
+    send: (event) => {
+      events.push(event);
+      if (event.type === 'state-observed') stored = { ...stored, state: event.state, stateDetail: event.detail };
+    },
+    ending: () => false,
+    transcriptLimit: () => null,
+    now: () => 1_000,
+    newId: () => `req-${++ids}`,
+    setTimer: (run, ms) => {
+      const timer = { run, ms, live: true };
+
+      timers.push(timer);
+      return { cancel: () => void (timer.live = false) };
+    },
+    log: () => {},
+  });
+  const listener: StreamListener = {
+    accepted: (...args) => heard.push(['accepted', ...args]),
+    dropped: (...args) => heard.push(['dropped', ...args]),
+    requests: () => heard.push(['requests']),
+    note: (...args) => heard.push(['note', ...args]),
+    leftCodeMode: (...args) => heard.push(['left', ...args]),
+  };
+
+  sessions.listen(listener);
+
+  const input = new StructuredInput({ sessions, session: () => stored, now: () => 1_000, log: () => {} });
+  /** Fires the live timers of `ms`, such as the ack's or a deadline. */
+  const fire = (ms: number) => {
+    for (const timer of timers.filter((one) => one.live && one.ms === ms)) {
+      timer.live = false;
+      timer.run();
+    }
+  };
+  const send = async (id: string, text = 'hi') => {
+    let outcome: DeliveryOutcome | null = null;
+
+    await input.send(stored, message(id), text, (one) => (outcome = one), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }), pasting: () => {} });
+    return outcome as DeliveryOutcome | null;
+  };
+
+  return { holder, sessions, input, events, heard, fire, send, stored: () => stored, setStored: (next: Partial<Session>) => (stored = { ...stored, ...next }) };
+}
+
+/** The `uuid` the recorded run's `index`-th written message had. */
+function recordedUuid(name: string, index: number): string {
+  return String(recorded(name).filter((one) => one.dir === 'out' && one.e['type'] === 'user')[index]!.e['uuid']);
+}
+
+describe('a structured leg followed through the holder', () => {
+  it("sends a message as a user line under its ID's UUID, sent once the CLI queues it, with each state the stream shows sent under its launch", async () => {
+    const { holder, sessions, events, send, heard } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    await sessions.control(live, { subtype: 'initialize' }).catch(() => undefined);
+    // The initialize write plays the recorded answer.
+    const sent = await send(`m-${recordedUuid('multiturn', 0)}`);
+
+    expect(sent).toEqual({ delivery: 'sent' });
+    expect(holder.writes.find((one) => one['type'] === 'user')).toMatchObject({ type: 'user', uuid: recordedUuid('multiturn', 0), message: { role: 'user', content: 'hi' } });
+    expect(heard).toContainEqual(['accepted', 's1', recordedUuid('multiturn', 0), true]);
+    expect(events.filter((one) => one.type === 'state-observed').map((one) => one.type === 'state-observed' && [one.state, one.launchId])).toEqual([
+      ['running', 'L1'],
+      ['idle', 'L1'],
+    ]);
+  });
+
+  it('leaves a message whose acceptance never comes uncertain, never writing it again, and one the holder refused not sent', async () => {
+    const { holder, sessions, send, fire } = setup('multiturn');
+
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    holder.hold = true;
+
+    const pending = send('m-00000000-0000-4000-8000-000000000001');
+
+    await tick();
+    fire(10_000);
+    expect(await pending).toEqual({ delivery: 'uncertain', error: expect.stringMatching(/did not confirm the message within 10 seconds/) });
+    expect(holder.writes.filter((one) => one['type'] === 'user')).toHaveLength(1);
+
+    holder.writeError = new HolderError('The terminal host refused it.', true);
+    expect(await send('m-00000000-0000-4000-8000-000000000002')).toEqual({ delivery: 'not-sent', error: 'The terminal host refused it.' });
+    // A write whose answer was lost may have reached Claude.
+    holder.writeError = new HolderError('The terminal host did not answer.');
+    expect((await send('m-00000000-0000-4000-8000-000000000003'))?.delivery).toBe('uncertain');
+  });
+
+  it('shows a permission request as a card the operator answers, and only an answer writes a control response', async () => {
+    const { holder, sessions, input, send, stored } = setup('permission');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('permission', 0)}`, 'Run this exact shell command');
+    await vi.waitFor(() => expect(live.reader.open()).toHaveLength(1));
+
+    const card = nativeRequest(live.reader.open()[0]!, live.uncertain);
+
+    expect(card).toMatchObject({ kind: 'permission', title: 'Bash: echo hi > out.txt', decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny' }] });
+    expect(stored()).toMatchObject({ state: 'waiting', stateDetail: PERMISSION_PROMPT });
+    expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([]);
+
+    await input.answer(stored(), card.id, 'deny');
+    expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([{ type: 'control_response', response: { subtype: 'success', request_id: card.id, response: { behavior: 'deny', message: 'The operator denied this in Volant Code.' } } }]);
+    expect(live.reader.open()).toEqual([]);
+    await expect(input.answer(stored(), card.id, 'allow')).rejects.toThrow('Claude no longer asks this.');
+  });
+
+  it('settles an interrupt on its answer, the turn result and the cancelled command, keeping a queued message to run as its own turn (D3)', async () => {
+    const { holder, sessions, input, send, stored, heard } = setup('interrupt');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('interrupt', 0)}`, 'Count from 1 to 400');
+    await send(`m-${recordedUuid('interrupt', 1)}`, 'Say only: queued-kept.');
+    expect(live.reader.inTurn).toBe(true);
+
+    expect(await input.interrupt(stored(), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) })).toBeNull();
+    expect(holder.writes.find((one) => one['type'] === 'control_request' && (one['request'] as Record<string, unknown>)['subtype'] === 'interrupt')).toEqual({ type: 'control_request', request_id: expect.any(String), request: { subtype: 'interrupt' } });
+    expect(live.reader.interrupt).toBeNull();
+    expect(heard).toContainEqual(['note', 's1', 'Interrupted.']);
+    // The queued message was not dropped: it runs as its own turn.
+    expect(heard.filter((one) => one[0] === 'dropped')).toEqual([]);
+  });
+
+  it('refuses Interrupt with no turn running', async () => {
+    const { holder, sessions, input, stored } = setup('multiturn');
+
+    await sessions.follow('s1', 'L1', holder.access(), true);
+    expect(await input.interrupt(stored(), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) })).toBe('No turn runs.');
+  });
+
+  it('acks the floor below an unfinished command and every unsettled request, and the holder keeps the lines above it', async () => {
+    const { holder, sessions, send, fire } = setup('permission');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('permission', 0)}`, 'Run');
+    await vi.waitFor(() => expect(live.reader.open()).toHaveLength(1));
+    fire(1_000);
+    await tick();
+
+    const request = live.reader.open()[0]!;
+
+    expect(holder.floor).toBeLessThan(request.seq);
+    expect(holder.floor).toBeLessThan(live.reader.commands.get(recordedUuid('permission', 0))!.queuedSeq!);
+  });
+
+  it('ends the session with the exit code and the end of stderr when its process exits unexpectedly, and not when a stop expects it', async () => {
+    const one = setup('multiturn');
+
+    await one.sessions.follow('s1', 'L1', one.holder.access(), true);
+    one.holder.exit(1, 'boom\nError: API key missing');
+    expect(one.events).toContainEqual({ type: 'session-ended', sessionId: 's1', launchId: 'L1', cause: 'Claude exited with code 1: boom\nError: API key missing' });
+
+    const two = setup('multiturn');
+
+    await two.sessions.follow('s1', 'L1', two.holder.access(), true);
+    two.sessions.expectExit('s1', 'L1');
+    two.holder.exit(0, '');
+    expect(two.events.filter((event) => event.type === 'session-ended')).toEqual([]);
+  });
+  it('never answers a request by itself: following every recorded run, with its reattach, writes no control response', async () => {
+    for (const name of readdirSync(join(import.meta.dirname, 'fixtures')).map((file) => file.replace(/\.jsonl$/, ''))) {
+      const { holder, sessions, fire } = setup(name);
+
+      for (const one of recorded(name).filter((line) => line.dir === 'in')) holder.emit(one.e);
+      await sessions.follow('s1', 'L1', holder.access(), false);
+      fire(10_000);
+      fire(1_000);
+      await tick();
+      expect(holder.writes.filter((line) => line['type'] === 'control_response')).toEqual([]);
+    }
+  });
+  it("gives a roster read a structured session's state from its stream, and follows a live one no server follows yet", async () => {
+    const { holder, sessions, input, send } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('multiturn', 0)}`);
+    await vi.waitFor(() => expect(live.reader.state).toEqual({ state: 'idle', detail: null }));
+
+    const terminal = { observe: async () => ({ sessions: [{ sessionId: 's1', state: 'running' as const, detail: null }], identities: [], idle: [] }), start: vi.fn(), markers: () => new Map(), stop: vi.fn(), reconcile: vi.fn(), installHooks: vi.fn() };
+    const runner = new ClaudeRunner(terminal as never, { runner: {} as never, sessions, input }, () => session());
+
+    expect(await runner.observe([session({ state: 'running' })])).toMatchObject({ sessions: [{ sessionId: 's1', state: 'idle', detail: null }] });
+  });
+});
+
+describe('a structured leg reattached after a server restart (G-R, D1)', () => {
+  /** Runs `name` until it waits on its first request, then restarts: the tails close and a new follower reattaches to the kept lines. */
+  async function restartedAtRequest(name: string) {
+    const first = setup(name);
+    const live = await first.sessions.follow('s1', 'L1', first.holder.access(), true);
+
+    void first.sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await first.send(`m-${recordedUuid(name, 0)}`, 'go');
+    await vi.waitFor(() => expect(live.reader.open()).toHaveLength(1));
+    first.fire(1_000);
+    await tick();
+    first.holder.disconnect();
+    first.sessions.close();
+
+    return first;
+  }
+
+  it('shows a request the reattach initialize lists as pending, with answer buttons', async () => {
+    const { holder } = await restartedAtRequest('permission');
+    const again = setup('permission');
+    const request = JSON.parse(holder.lines.find((line) => line.includes('can_use_tool'))!) as Record<string, unknown>;
+    const access = holder.access();
+    const writes: string[] = [];
+
+    // The reattach's initialize is answered as the CLI answers it, listing the open request.
+    const reattached = again.sessions.follow('s1', 'L1', { ...access, writePipe: async (_s: string, _l: string, data: string) => {
+      writes.push(data);
+      const sent = JSON.parse(data) as Record<string, unknown>;
+
+      holder.emit({ type: 'control_response', response: { subtype: 'success', request_id: sent['request_id'], response: { pid: 4242, session_state: 'requires_action', work_in_flight: { background_tasks: 0, session_crons: 0 } }, pending_permission_requests: [request] } });
+    } } as never, false);
+    const live = await reattached;
+
+    await vi.waitFor(() => expect(live.uncertain).toBeNull());
+    expect(live.reader.open().map((one) => one.requestId)).toEqual([request['request_id']]);
+    expect(nativeRequest(live.reader.open()[0]!, live.uncertain).decisions).toHaveLength(2);
+    expect(writes.every((one) => !one.includes('control_response'))).toBe(true);
+  });
+
+  it('counts a request the reattach initialize does not list as answered, and one it cannot learn as uncertain, never answering either', async () => {
+    const answered = await restartedAtRequest('permission');
+    const one = setup('permission');
+    const live = await one.sessions.follow('s1', 'L1', { ...answered.holder.access(), writePipe: async (_s: string, _l: string, data: string) => {
+      const sent = JSON.parse(data) as Record<string, unknown>;
+
+      answered.holder.emit({ type: 'control_response', response: { subtype: 'success', request_id: sent['request_id'], response: { pid: 4242, session_state: 'running', work_in_flight: { background_tasks: 0, session_crons: 0 } }, pending_permission_requests: [] } });
+    } } as never, false);
+
+    await vi.waitFor(() => expect(live.reader.open()).toEqual([]));
+    expect(live.reader.unsettled()).toHaveLength(1);
+
+    const silent = await restartedAtRequest('permission');
+    const two = setup('permission');
+    const writes: string[] = [];
+    const quiet = await two.sessions.follow('s1', 'L1', { ...silent.holder.access(), writePipe: async (_s: string, _l: string, data: string) => void writes.push(data) } as never, false);
+
+    two.fire(10_000);
+    await vi.waitFor(() => expect(quiet.uncertain).toBe(MISSED));
+    expect(nativeRequest(quiet.reader.open()[0]!, quiet.uncertain)).toMatchObject({ uncertain: MISSED, decisions: [] });
+    expect(two.heard).toContainEqual(['note', 's1', MISSED]);
+    expect(writes.every((line) => !line.includes('control_response'))).toBe(true);
+  });
+
+  it('trusts no quiet point after a reattach until its initialize and a later result, after acking a started or a queued command with no output since', async () => {
+    for (const ack of ['started', 'queued'] as const) {
+      const first = setup('multiturn');
+      const live = await first.sessions.follow('s1', 'L1', first.holder.access(), true);
+
+      void first.sessions.control(live, { subtype: 'initialize' });
+      await tick();
+      first.holder.hold = true;
+      const sending = first.send(`m-${recordedUuid('multiturn', 0)}`, 'go');
+
+      await tick();
+      first.holder.emit({ type: 'command_lifecycle', command_uuid: recordedUuid('multiturn', 0), state: 'queued' });
+      if (ack === 'started') first.holder.emit({ type: 'command_lifecycle', command_uuid: recordedUuid('multiturn', 0), state: 'started' });
+      expect(await sending).toEqual({ delivery: 'sent' });
+      first.fire(1_000);
+      await tick();
+      first.holder.disconnect();
+      first.sessions.close();
+
+      const again = setup('multiturn');
+      const reattached = await again.sessions.follow('s1', 'L1', { ...first.holder.access(), writePipe: async (_s: string, _l: string, data: string) => {
+        const sent = JSON.parse(data) as Record<string, unknown>;
+
+        first.holder.emit({ type: 'control_response', response: { subtype: 'success', request_id: sent['request_id'], response: { pid: 4242, session_state: ack === 'started' ? 'running' : 'idle', work_in_flight: { background_tasks: 0, session_crons: 0 } }, pending_permission_requests: [] } });
+      } } as never, false);
+
+      await vi.waitFor(() => expect(reattached.reader.pid).toBe(4242));
+      await tick();
+      // The queued line is kept above the floor, so the command is known unfinished either way.
+      expect(reattached.reader.unfinished().map(([uuid]) => uuid)).toEqual([recordedUuid('multiturn', 0)]);
+      expect(reattached.reader.busy()).not.toBeNull();
+      expect(again.sessions.quiet('s1')).toBe(false);
+
+      // The turn ends: its result is the later evidence, and the session is at a quiet point again.
+      if (ack === 'queued') first.holder.emit({ type: 'command_lifecycle', command_uuid: recordedUuid('multiturn', 0), state: 'started' });
+      first.holder.emit({ type: 'command_lifecycle', command_uuid: recordedUuid('multiturn', 0), state: 'completed' });
+      first.holder.emit({ type: 'result', subtype: 'success', is_error: false });
+      expect(reattached.reader.busy()).toBeNull();
+      expect(again.sessions.quiet('s1')).toBe(true);
+    }
+  });
+});

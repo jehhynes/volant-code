@@ -50,7 +50,7 @@ describe("a new session's mode", () => {
   });
 
   it('is cleared and ignored for a provider that does not switch modes', () => {
-    const h = new Harness();
+    const h = new Harness({ modes: { claude: { run: 'only', mode: 'terminal' } } });
     const item = waiting(h, 'claude', 'structured');
 
     expect(startOf(h.act({ type: 'start', workItemId: item })).mode).toBe('terminal');

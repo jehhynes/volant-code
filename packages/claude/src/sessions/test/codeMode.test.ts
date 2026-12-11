@@ -615,7 +615,7 @@ describe('CodeModeRunner.observe', () => {
     holder.entries = [entry('vc-1'), entry('vc-2', true)];
     marker(NATIVE, { event: 'Stop', launch: LAUNCH });
 
-    expect(await runner().observe([session(), session({ id: 'vc-2' }), session({ id: 'vc-3' })])).toEqual({ sessions: [{ sessionId: 'vc-1', state: 'idle', detail: null }], identities: [], idle: [], idleSince: { 'vc-1': 1_000 } });
+    expect(await runner().observe([session(), session({ id: 'vc-2' }), session({ id: 'vc-3' })])).toEqual({ sessions: [{ sessionId: 'vc-1', state: 'idle', detail: null }], identities: [], idle: [], idleSince: { 'vc-1': 1_000 }, unobserved: [] });
   });
 
   it('keeps the last state when no marker of the launch exists, and reads a promptless resume as idle', async () => {

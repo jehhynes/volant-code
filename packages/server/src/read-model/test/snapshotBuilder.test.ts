@@ -28,7 +28,7 @@ afterEach(() => {
 describe('buildSnapshot', () => {
   it("reports a provider's view of a session in modes it does not declare, as the work item's sessions are shown", () => {
     const store = storeWithItem();
-    // Claude, declared terminal only, shows its sessions structured.
+    // Claude, declared to switch, shows its sessions as running only structured.
     const providers = BUILT_IN_PROVIDERS.map(([id, kind]) => [id, id === 'claude' ? { ...kind, view: (session: Session) => ({ ...kind.view(session), modes: { run: 'only', mode: 'structured' } as const }) } : kind] as const);
     const defects: string[] = [];
 
@@ -37,7 +37,7 @@ describe('buildSnapshot', () => {
       buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS, (reason) => defects.push(reason));
       expect(defects).toEqual([]);
       buildSnapshot(store, inputs(), providers, (reason) => defects.push(reason));
-      expect(defects).toEqual(['Provider claude showed session s1 in modes it does not declare: its view runs only structured but the provider declares only terminal.']);
+      expect(defects).toEqual(['Provider claude showed session s1 in modes it does not declare: its view runs only but the provider declares switch.']);
     } finally {
       store.close();
     }

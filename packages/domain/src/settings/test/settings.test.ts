@@ -41,7 +41,7 @@ describe('parseSettings', () => {
     expect(parseSettings('{}', PROVIDERS)).toEqual({
       settings: {
         plugins: [],
-        sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, autoStart: true, codeMode: false },
+        sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claude: { mode: 'terminal' }, claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, autoStart: true, codeMode: false },
         triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
         repos: [],
         sources: {},
@@ -67,7 +67,7 @@ describe('parseSettings', () => {
     const result = parseSettings(
       JSON.stringify({
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js', 'D:/plugins/desk.js'],
-        sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
+        sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claude: { mode: 'terminal' }, claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
@@ -81,7 +81,7 @@ describe('parseSettings', () => {
     expect(result).toEqual({
       settings: {
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js'],
-        sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
+        sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claude: { mode: 'terminal' }, claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {

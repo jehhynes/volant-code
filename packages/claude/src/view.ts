@@ -2,6 +2,7 @@ import { CLAUDE_TERMINAL } from './sessions/terminal.js';
 import type { Session } from '@volant/domain/model';
 import type { ProviderSessionView, WaitKind } from '@volant/domain/contract/provider';
 import { heldOf } from './sessions/record.js';
+import { backgroundCounts } from '@volant/domain/list/group';
 
 /** The state detail of a `waiting` session that waits on a prompt before it starts, such as approving the project's MCP servers. */
 export const START_PROMPT = 'start-prompt';
@@ -26,19 +27,54 @@ export function claudeView(session: Session): ProviderSessionView {
   const mode = record?.codeMode === true ? 'Code Mode' : null;
   const waitsOn = waitOf(session);
 
+  const structured = record?.mode === 'structured';
+
   return {
     displayId: session.shortId,
-    ...(held ? { console: { ...CLAUDE_TERMINAL, session: { mode } } } : {}),
+    // A structured leg has no terminal: its Console tab offers Open in terminal (§12).
+    ...(held && !structured ? { console: { ...CLAUDE_TERMINAL, session: { mode } } } : {}),
     // A message to an ended held session resumes it in the terminal holder first; one its start never gave an ID has nothing to resume.
     messageResumes: held && session.nativeSessionId !== null,
     waitsOn,
-    pending: waitsOn === null ? [] : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Claude asks for permission' : 'Claude asks you', asks: asks(waitsOn, mode) }],
+    // A structured leg's requests are cards from its stream, not prompts on a screen.
+    pending: waitsOn === null || structured ? [] : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Claude asks for permission' : 'Claude asks you', asks: asks(waitsOn, mode) }],
     held,
     noMessages: held ? null : NOT_HELD,
     noConsole: held ? null : NOT_HELD,
-    modes: { run: 'only', mode: 'terminal' },
-    limitContinues: CONTINUES,
+    modes: { run: 'switch', mode: record?.mode ?? 'terminal', switchRefusal: switchRefusal(session) },
+    // A structured leg reports `cli: false` until Claude Code is seen waiting out a limit by itself in `-p` (D2, gate G-L).
+    limitContinues: structured ? null : CONTINUES,
   };
+}
+
+/**
+ * Why the session cannot switch modes now, from what the server stores; null when it may try. `switchMode` checks again with the stream and a
+ * fresh `initialize` (§10.1), and background work is asked about only then.
+ */
+export function switchRefusal(session: Session): string | null {
+  const record = heldOf(session);
+
+  if (record === null) {
+    return NOT_HELD;
+  }
+
+  if (record.switching !== undefined) {
+    return 'The session is switching modes.';
+  }
+
+  switch (session.state) {
+    case 'starting':
+      return 'The session is starting.';
+    case 'ended':
+      return 'The session has ended; send a message or Resume to start it first.';
+    case 'running':
+      // Only background work runs after a turn: the switch asks whether to end it.
+      return backgroundCounts(session) !== null ? null : 'A turn runs; wait for it to end, or interrupt it.';
+    case 'waiting':
+      return record.mode === 'structured' ? 'Claude waits on a request; answer it first.' : 'Claude waits on a prompt in its terminal; answer it first.';
+    default:
+      return null;
+  }
 }
 
 function waitOf(session: Session): WaitKind | null {

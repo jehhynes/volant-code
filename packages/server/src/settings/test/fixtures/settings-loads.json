@@ -10,6 +10,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -93,6 +96,9 @@
           "concurrency": 10,
           "permissionMode": "acceptEdits",
           "model": "opus",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "/opt/claude/bin/claude",
           "codexPath": "/opt/codex/bin/codex",
           "nodePath": "C:/nodejs/node.exe",
@@ -159,6 +165,9 @@
           "concurrency": 2,
           "permissionMode": "manual",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -228,6 +237,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -309,6 +321,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -390,6 +405,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -458,6 +476,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -528,6 +549,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -597,6 +621,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -666,6 +693,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -737,6 +767,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -808,6 +841,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -932,6 +968,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -1120,6 +1159,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",
@@ -1240,6 +1282,9 @@
           "concurrency": 2,
           "permissionMode": "auto",
           "model": "",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codexPath": "codex",
           "nodePath": "node",

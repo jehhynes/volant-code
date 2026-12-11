@@ -87,7 +87,7 @@ describe("Claude's signals", () => {
 
     s.transcript(held, [prompt, usage]);
     s.signals.read();
-    expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }) }]);
+    expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }), launchId: 'launch-1' }]);
     expect(s.ports.readRoster).not.toHaveBeenCalled();
   });
 
@@ -122,7 +122,7 @@ describe("Claude's signals", () => {
     s.transcript(idle, [prompt, usage]);
     s.signals.read();
     s.signals.read();
-    expect(s.sent).toEqual([{ type: 'limit-found', sessionId: 's1', limit: expect.objectContaining({ resetsAt: RESET }) }]);
+    expect(s.sent).toEqual([{ type: 'limit-found', sessionId: 's1', limit: expect.objectContaining({ resetsAt: RESET }), launchId: 'launch-1' }]);
 
     s.at(NOW + LIMIT_READ_MS);
     s.transcript(idle, [prompt, usage, prompt, usage]);
@@ -141,8 +141,8 @@ describe("Claude's signals", () => {
 
     s.holderGone();
     expect(s.sent).toEqual([
-      { type: 'session-ended', sessionId: 's1', cause: HOLDER_STOPPED },
-      { type: 'session-ended', sessionId: 's2', cause: HOLDER_STOPPED },
+      { type: 'session-ended', sessionId: 's1', cause: HOLDER_STOPPED, launchId: 'launch-1' },
+      { type: 'session-ended', sessionId: 's2', cause: HOLDER_STOPPED, launchId: 'launch-1' },
     ]);
     expect(s.logs).toEqual(['session s1 ended: the terminal host stopped', 'session s2 ended: the terminal host stopped']);
   });

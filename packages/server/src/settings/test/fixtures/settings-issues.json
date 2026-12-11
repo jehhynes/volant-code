@@ -10,6 +10,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -73,6 +76,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -139,6 +145,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -211,6 +220,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -288,6 +300,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -394,6 +409,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -492,6 +510,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -598,6 +619,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -677,6 +701,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -763,6 +790,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -881,6 +911,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -969,6 +1002,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1043,6 +1079,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1110,6 +1149,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1181,6 +1223,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1270,6 +1315,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1358,6 +1406,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1449,6 +1500,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1573,6 +1627,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1680,6 +1737,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1793,6 +1853,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -1897,6 +1960,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2122,6 +2188,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2250,6 +2319,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2351,6 +2423,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2475,6 +2550,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2563,6 +2641,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2663,6 +2744,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2758,6 +2842,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2841,6 +2928,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -2990,6 +3080,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -3183,6 +3276,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -3360,6 +3456,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -3616,6 +3715,9 @@
           "concurrency": 3,
           "model": "opus",
           "permissionMode": "plan",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "C:/bin/claude.exe",
           "codeMode": true,
           "codexPath": "codex",
@@ -3952,6 +4054,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",
@@ -4234,6 +4339,9 @@
           "concurrency": 2,
           "model": "",
           "permissionMode": "auto",
+          "claude": {
+            "mode": "terminal"
+          },
           "claudePath": "claude",
           "codeMode": false,
           "codexPath": "codex",

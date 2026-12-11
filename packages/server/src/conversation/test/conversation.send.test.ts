@@ -193,6 +193,19 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'not-sent', error: 'The server is restarting onto a new build; try again in a few seconds.' } });
   });
 
+  it("takes back a sent message its agent dropped before reading it (G-D): it leaves the conversation and its text goes back to the composer", async () => {
+    const { service, open, body, store } = setupSend();
+    const mine = open(2);
+
+    await sendVia(service, body(mine.key));
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+    service.undelivered('m-1', 'Claude dropped this message before reading it.');
+
+    expect(store.conversations.message('m-1')).toBeNull();
+    expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', delivery: 'not-sent', error: 'Claude dropped this message before reading it.' }, giveBack: true });
+    // One the store no longer has changes nothing.
+    service.undelivered('m-1', 'again');
+  });
   it("ends a running send when the service stops, so the server's stop does not wait for it", async () => {
     const held = new FakeHeld();
     // The typing never gets the input box, so the send runs until the stop.

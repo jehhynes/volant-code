@@ -10,6 +10,8 @@ export interface ClaudeStopPorts {
   session(id: string): Session | null;
   /** The Code Mode runner, which ends held processes and reads their terminals, input and markers. */
   held: Pick<SessionRunner, 'stop' | 'heldActivity' | 'markers'>;
+  /** Why a structured session's release must wait, from a fresh look at its stream (D4: background work); null when it may end. */
+  releaseRefusal?(session: Session): Promise<string | null>;
   /** The idle limit a held session's end waits for. */
   idleMs: number;
   now(): number;
@@ -94,14 +96,16 @@ export class ClaudeStop {
     // A usage limit read after the end was deferred keeps the session, which may be waiting for the reset itself.
     const limited = waitsOnLimit(session);
 
-    if (!('error' in activity) && activity.clients === 0 && !typed && !early && !limited) {
+    const busy = !('error' in activity) && activity.clients === 0 && !typed && !early && !limited ? ((await this.ports.releaseRefusal?.(session)) ?? null) : null;
+
+    if (!('error' in activity) && activity.clients === 0 && !typed && !early && !limited && busy === null) {
       this.#deferred.delete(action.sessionId);
       return true;
     }
 
     if (!this.#deferred.has(action.sessionId)) {
       this.#deferred.add(action.sessionId);
-      const why = 'error' in activity ? activity.error : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
+      const why = 'error' in activity ? activity.error : busy !== null ? busy : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
 
       log(`end of open session ${action.sessionId} deferred: ${why}`, 'debug');
     }

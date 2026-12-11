@@ -16,7 +16,11 @@ import { SessionCommands } from '../transcript/commands.js';
 import { TranscriptContext, transcriptDetails } from '../transcript/context.js';
 import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 import { SessionConversation } from './conversation.js';
-import { isHeld } from '../sessions/record.js';
+import { isHeld, isStructured } from '../sessions/record.js';
+import type { StructuredSessions } from '../structured/live.js';
+import type { StructuredInput } from '../structured/input.js';
+import { nativeRequest } from '../structured/requests.js';
+import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
@@ -81,8 +85,17 @@ export interface ClaudeConversationDeps {
   claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /** Hears a title Claude Code gave the session. */
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
+  /** A message counted as sent that its structured leg dropped before Claude took it. */
+  undelivered?(messageId: string, error: string): void;
+  /** The sessions' native requests changed. */
+  requestsChanged?(): void;
+  /** Structured legs: their streams and what writes to them. */
+  structured?: { sessions: StructuredSessions; input: StructuredInput };
   log(line: string, level?: LogLevel): void;
 }
+
+/** Why a queued message a structured leg cancelled before Claude took it was not sent (G-D). */
+export const DROPPED = 'Claude dropped this message before reading it, as a Stop does with queued messages. Send it again.';
 
 /** A sent message slower than this, from its queueing to its outcome, gets a warning in the server log. */
 export const SLOW_SEND_MS = 3_000;
@@ -117,6 +130,40 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   #closed = false;
   constructor(private readonly deps: ClaudeConversationDeps, private readonly changed: ConversationChanged) {
     this.#ansiTheme = ansiTheme(deps.claudeConfig);
+    deps.structured?.sessions.listen({
+      accepted: (sessionId, uuid) => this.#withReader(sessionId, (reader) => reader.conversation.accept(`m-${uuid}`)),
+      dropped: (sessionId, uuid) => {
+        const message = deps.store.conversations.message(`m-${uuid}`);
+
+        // A message its transcript line shows Claude received keeps that receipt.
+        if (message !== null && message.sessionId === sessionId && message.transcriptUuid === null) deps.undelivered?.(message.id, DROPPED);
+      },
+      requests: () => deps.requestsChanged?.(),
+      note: (sessionId, text) => this.#withReader(sessionId, (reader) => reader.conversation.note(text)),
+      leftCodeMode: (sessionId, text) => this.#withReader(sessionId, (reader) => reader.conversation.note(`This session left Code Mode: ${text}`)),
+    });
+  }
+  /** Runs `use` with the reader of a stored session. */
+  #withReader(sessionId: string, use: (reader: Reader) => void): void {
+    const session = this.deps.store.sessions.session(sessionId);
+
+    if (session !== null && !this.#closed) use(this.#reader(session));
+  }
+  /** Structured legs' open requests as the page's cards (§8). */
+  requests(session: Session): NativeRequest[] {
+    const structured = this.deps.structured;
+
+    if (structured === undefined || !isStructured(session)) return [];
+    const { open, uncertain } = structured.sessions.requests(session.id, session.launchId ?? null);
+
+    return open.map((request) => nativeRequest(request, request.unknown ?? uncertain));
+  }
+  async answer(session: Session, id: string, answer: unknown): Promise<void> {
+    if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Answer it in the terminal.');
+    await this.deps.structured.input.answer(session, id, answer);
+  }
+  interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
+    return this.deps.structured === undefined || !isStructured(session) ? Promise.resolve('Only a structured session takes Interrupt; press Esc in its console.') : this.deps.structured.input.interrupt(session, guard);
   }
   supports(session: Session): boolean { return isHeld(session); }
   /** A dictated message's text escaped as the input box takes it, so its first character is never read as a command. */
@@ -126,6 +173,8 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   /** Permission prompts, questions and start prompts read from the session's screen. */
   readonly prompts: TerminalPrompts = {
     read: async (session) => {
+      // A structured leg has no screen; its requests are cards.
+      if (isStructured(session)) return null;
       const snapshot = await this.deps.screen(session.id, 0).catch(() => null);
 
       if (snapshot === null) return null;
@@ -136,7 +185,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     keys: promptInput,
     same: samePrompt,
   };
-  cannotSend(): string | null { return this.deps.input.cannotType(); }
+  cannotSend(session: Session): string | null { return isStructured(session) ? null : this.deps.input.cannotType(); }
   close(): void {
     this.#closed = true;
     for (const id of [...this.#readers.keys()]) this.#drop(id);
@@ -234,16 +283,28 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       tries++;
     }
   }
-  send(session: Session, _message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
+  send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
+    if (this.deps.structured !== undefined && isStructured(session)) {
+      void this.deps.structured.input.send(session, message, text, done, guard);
+      return;
+    }
     const { steps, ...rest } = guard;
     void this.#input(session).send(text, done, { ...rest, ...(steps === undefined ? {} : { steps: (typed: InputSteps) => steps({ text: (now) => stepsText(typed, now), sent: (now) => sentLine(typed, now) }) }) });
   }
   resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
     const session = this.deps.store.sessions.session(message.sessionId);
+    if (session !== null && this.deps.structured !== undefined && isStructured(session) && message.launch === session.launchId) { this.deps.structured.input.resolve(message, done); return; }
     if (session === null || message.pastedAt === null || message.launch == null) { done({delivery:'not-sent',error:message.pastedAt === null ? RESTARTED_UNTYPED : RESTARTED}); return; }
     void this.#input(session).resolve(text, message.pastedAt, done, RESTARTED, guard);
   }
-  commands(session: Session): Promise<SlashCommand[]> {
+  async commands(session: Session): Promise<SlashCommand[]> {
+    if (this.deps.structured !== undefined && isStructured(session)) {
+      return structuredCommands(this.deps.structured.sessions.live(session.id)?.reader.init ?? null, await this.#transcriptCommands(session));
+    }
+
+    return this.#transcriptCommands(session);
+  }
+  #transcriptCommands(session: Session): Promise<SlashCommand[]> {
     let commands = this.#commands.get(session.id);
     if (commands === undefined) { commands = new SessionCommands(); this.#commands.set(session.id, commands); }
     return commands.list(this.#transcript(session));
@@ -418,7 +479,8 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     }
 
     // The screen first, so a reply drawn just before its transcript line was written is held for it, not published from the screen after it.
-    if (now - reader.lastBusy < SCREEN_AFTER_MS) {
+    // A structured leg has no screen.
+    if (now - reader.lastBusy < SCREEN_AFTER_MS && !isStructured(session)) {
       const screen = await this.deps.screen(session.id, SNAPSHOT_SCROLLBACK).catch(() => null);
 
       if (screen !== null && screen.rev !== reader.rev) {
@@ -491,6 +553,20 @@ async function eachAtMost<T>(items: readonly T[], limit: number, run: (item: T) 
   }));
 
   if (failures.length > 0) throw failures[0];
+}
+
+/** Built-in commands that only Claude Code's terminal app runs, which a structured leg does not offer (§6); `/compact` runs in both. */
+const TERMINAL_ONLY = new Set(['clear', 'model', 'config', 'resume', 'login', 'logout', 'theme', 'vim', 'exit', 'quit', 'help', 'status', 'doctor', 'ide', 'terminal-setup', 'permissions', 'agents', 'mcp', 'memory', 'hooks', 'bashes', 'add-dir', 'export', 'rewind', 'statusline', 'output-style', 'privacy-settings', 'upgrade', 'release-notes', 'tasks', 'plugin']);
+
+/**
+ * A structured leg's slash commands: those its `system/init` names, its skills included, else the transcript's while no turn has run, less the
+ * terminal-only built-ins; descriptions come from the transcript's list where it has one.
+ */
+export function structuredCommands(init: { commands: string[]; skills: string[] } | null, known: readonly SlashCommand[]): SlashCommand[] {
+  const described = new Map(known.map((command) => [command.name, command.description]));
+  const names = init === null ? known.map((command) => command.name) : [...new Set([...init.commands, ...init.skills])];
+
+  return names.map((name) => name.replace(/^\//, '')).filter((name) => !TERMINAL_ONLY.has(name)).map((name) => ({ name, description: described.get(name) ?? '' }));
 }
 
 /** Whether Claude Code draws in one of its ANSI themes, from the global config the session reads. */

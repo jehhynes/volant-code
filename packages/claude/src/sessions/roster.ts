@@ -22,7 +22,14 @@ export async function readRoster(claudePath: string, exec: Exec): Promise<Roster
   try {
     const entries: unknown = JSON.parse(result.stdout);
 
-    return Array.isArray(entries) ? { entries: entries as RosterEntry[] } : { error: 'claude agents returned an unexpected response.' };
+    // Every entry names its session, and its pid is a number when given: an entry that does not could hide another writer of a session (§10.3).
+    const valid = (entry: unknown): entry is RosterEntry => {
+      const one = entry as Partial<RosterEntry> | null;
+
+      return typeof one === 'object' && one !== null && typeof one.sessionId === 'string' && (one.pid === undefined || typeof one.pid === 'number');
+    };
+
+    return Array.isArray(entries) && entries.every(valid) ? { entries } : { error: 'claude agents returned an unexpected response.' };
   } catch {
     return { error: 'claude agents returned output that is not JSON.' };
   }

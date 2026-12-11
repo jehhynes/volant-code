@@ -303,7 +303,9 @@ export type ProviderEvent =
    */
   | { type: 'resuming'; sessionId: string; launchId: string }
   /** The ended session runs again under this launch, resumed by the server or found live under its stored launch. */
-  | { type: 'resumed'; sessionId: string; launchId: string };
+  | { type: 'resumed'; sessionId: string; launchId: string }
+  /** A step of a switch of the session's mode that a restarted server's recovery settles (§10.2); applied only on its expected launch and record. */
+  | { type: 'mode-switch'; sessionId: string; step: SwitchStep };
 
 /** A session's start as its provider runs it, with the provider's choices for it (`prepare`). */
 export type StartAction = {

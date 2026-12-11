@@ -1,0 +1,231 @@
+import { HolderError } from '@volant/holder';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { DeliveryOutcome, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Session } from '@volant/domain/model';
+import { answerLine } from './requests.js';
+import { initializeAnswer } from './stream.js';
+import { userLine } from './runner.js';
+import { CONTROL_MS, SETTLE_MS } from './live.js';
+import type { Live, StructuredSessions } from './live.js';
+
+/** How long a structured send waits for the CLI to queue or start its message before its delivery is uncertain (§6). */
+export const ACCEPT_MS = 10_000;
+
+const NOT_FOLLOWED = 'Volant Code is not following this session yet; send it again in a moment.';
+const RESTARTED = 'The server restarted while the message was being sent: check whether Claude has it before sending it again.';
+const RESTARTED_UNSENT = 'The server restarted before sending the message. Send it again.';
+
+/** The UUID a message's line carries: its Volant Code ID without the `m-` prefix (§6, revision 9). */
+export function messageUuid(messageId: string): string {
+  return messageId.replace(/^m-/, '');
+}
+
+export interface StructuredInputPorts {
+  sessions: StructuredSessions;
+  session(id: string): Session | null;
+  now(): number;
+  log(line: string, level?: LogLevel): void;
+}
+
+/**
+ * Messages, answers and interrupts written to structured legs through the holder (§6, §8). Nothing is ever written twice: a message whose write
+ * or acceptance is not confirmed is `uncertain`, an interrupt past its deadline has an unknown outcome, and only the operator's answer writes a
+ * `control_response`.
+ */
+export class StructuredInput {
+  constructor(private readonly ports: StructuredInputPorts) {}
+
+  /** The followed launch the session runs under now, or null. */
+  #live(session: Pick<Session, 'id' | 'launchId'>): Live | null {
+    const live = this.ports.sessions.live(session.id);
+
+    return live !== undefined && live.launch === session.launchId && live.tail !== null && live.exited === null ? live : null;
+  }
+
+  async send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): Promise<void> {
+    const reservation = await guard.reserve();
+
+    if ('refused' in reservation) {
+      done({ delivery: 'not-sent', error: reservation.refused });
+      return;
+    }
+
+    try {
+      const why = guard.check();
+      const current = this.ports.session(session.id) ?? session;
+      const live = why === null ? this.#live(current) : null;
+
+      if (why !== null || live === null) {
+        done({ delivery: 'not-sent', error: why ?? NOT_FOLLOWED });
+        return;
+      }
+
+      const uuid = messageUuid(message.id);
+
+      // Stored before the write, so a restart during it leaves a message `resolve` settles as uncertain, never one it may send again.
+      guard.pasting?.(this.ports.now());
+
+      try {
+        await this.ports.sessions.write(live, userLine(uuid, text));
+      } catch (error) {
+        const unwritten = error instanceof HolderError && (error.refused || error.notSent);
+
+        done(unwritten ? { delivery: 'not-sent', error: error.message } : { delivery: 'uncertain', error: `The terminal host did not confirm the message: ${(error as Error).message}. Check whether Claude has it before sending it again.` });
+        return;
+      }
+
+      const accepted = await this.ports.sessions.accepted(live, uuid, ACCEPT_MS);
+
+      done(accepted === null ? { delivery: 'uncertain', error: `Claude did not confirm the message within ${ACCEPT_MS / 1000} seconds. Check whether it has it before sending it again.` } : { delivery: 'sent' });
+    } finally {
+      reservation.release();
+    }
+  }
+
+  /**
+   * A message a stopped server left open: sent when the stream shows the CLI took it, else uncertain, since it may have; never written again. One
+   * the server never started writing was not sent.
+   */
+  resolve(message: ConversationMessage, done: (outcome: DeliveryOutcome) => void): void {
+    if (message.pastedAt === null) {
+      done({ delivery: 'not-sent', error: RESTARTED_UNSENT });
+      return;
+    }
+
+    const live = this.ports.sessions.live(message.sessionId);
+
+    done(live?.reader.commands.has(messageUuid(message.id)) === true ? { delivery: 'sent' } : { delivery: 'uncertain', error: RESTARTED });
+  }
+
+  /**
+   * Writes the operator's answer to an open request, under the server's `answer` reservation of the session's input, which the caller holds;
+   * throws why not. Only this writes a `control_response` for a request (§8), and never twice: a write whose outcome is unknown leaves the
+   * request unanswerable.
+   */
+  async answer(session: Session, id: string, answer: unknown): Promise<void> {
+    const live = this.#live(this.ports.session(session.id) ?? session);
+    const request = live?.reader.requests.get(id);
+
+    if (live === null || request === undefined || request.settled || request.answered) {
+      throw new Error('Claude no longer asks this.');
+    }
+
+    const why = request.unknown ?? live.uncertain;
+
+    if (why !== null) {
+      throw new Error(why);
+    }
+
+    const line = answerLine(request, answer);
+
+    try {
+      await this.ports.sessions.write(live, line);
+    } catch (error) {
+      if (!(error instanceof HolderError && (error.refused || error.notSent))) {
+        request.unknown = `Volant Code does not know whether Claude got the answer: ${(error as Error).message}`;
+        this.ports.sessions.changed(live);
+      }
+
+      throw error;
+    }
+
+    live.reader.answer(id);
+    this.ports.sessions.changed(live);
+  }
+
+  /**
+   * Interrupt (§6, D3): ends the running turn without `cancel_queued`, so a queued message still runs; resolves once the interrupt's answer, the
+   * turn's `result` and its command's `cancelled` have all arrived. Past a deadline the outcome is unknown and shown, never retried.
+   */
+  async interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
+    const reservation = await guard.reserve();
+
+    if ('refused' in reservation) {
+      return reservation.refused;
+    }
+
+    try {
+      const why = guard.check();
+      const live = why === null ? this.#live(this.ports.session(session.id) ?? session) : null;
+
+      if (why !== null || live === null) {
+        return why ?? NOT_FOLLOWED;
+      }
+
+      if (!live.reader.inTurn) {
+        return 'No turn runs.';
+      }
+
+      if (live.reader.interrupt !== null) {
+        return 'An interrupt is already on its way.';
+      }
+
+      try {
+        await this.ports.sessions.control(live, { subtype: 'interrupt' }, CONTROL_MS, (requestId) => live.reader.interrupting(requestId));
+        await this.ports.sessions.until(live, () => live.reader.settled(), SETTLE_MS, `The interrupt did not settle within ${SETTLE_MS / 1000} seconds; its outcome is unknown.`);
+      } catch (error) {
+        return (error as Error).message;
+      } finally {
+        live.reader.clearInterrupt();
+        this.ports.sessions.changed(live);
+      }
+
+      return null;
+    } finally {
+      reservation.release();
+    }
+  }
+
+  /**
+   * Before a Stop ends the launch: a running turn or queued message gets an interrupt with `cancel_queued`, so queued messages are `cancelled`
+   * and become not-sent (§6 Stop); its outcome is only logged. The exit that follows ends nothing.
+   */
+  async beforeStop(sessionId: string, launch: string): Promise<void> {
+    const live = this.ports.sessions.live(sessionId);
+
+    if (live === undefined || live.launch !== launch) {
+      return;
+    }
+
+    live.expectExit = true;
+
+    if (live.tail === null || live.exited !== null || (!live.reader.inTurn && live.reader.unfinished().length === 0)) {
+      return;
+    }
+
+    try {
+      await this.ports.sessions.control(live, { subtype: 'interrupt', cancel_queued: true }, CONTROL_MS);
+    } catch (error) {
+      this.ports.log(`session ${sessionId}: the interrupt before its stop failed: ${(error as Error).message}`, 'warn');
+    }
+  }
+
+  /**
+   * Why an idle release must wait; null only when the session's own launch, followed, shows a quiet point and a fresh `initialize` answers idle,
+   * nothing pending and no background tasks or wakeups, which ending the process would drop (D4).
+   */
+  async releaseRefusal(sessionId: string, launch: string): Promise<string | null> {
+    const live = this.ports.sessions.live(sessionId);
+
+    if (live === undefined || live.launch !== launch || live.tail === null || live.exited !== null) {
+      return 'Volant Code is not following the session, so it cannot tell that it is idle.';
+    }
+
+    const busy = live.reader.busy();
+
+    if (busy !== null) {
+      return busy;
+    }
+
+    try {
+      const answer = initializeAnswer(await this.ports.sessions.control(live, { subtype: 'initialize' }));
+
+      if (answer === null) return 'Claude did not say what it is doing.';
+      if (answer.state !== 'idle' || answer.pending.length > 0) return 'A turn runs.';
+      return answer.background > 0 || answer.crons > 0 ? `${answer.background} background task(s) and ${answer.crons} wakeup(s) run` : null;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  }
+}
