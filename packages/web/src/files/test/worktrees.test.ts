@@ -93,6 +93,40 @@ describe("a work item's worktrees", () => {
     await vi.waitFor(() => expect(reads('/v1/conversation/changes?').map(wtOf).at(-1)).toBe('/wt/newer'));
   });
 
+  it('keeps the page responsive while the worktree shown is read again after it changed on disk', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await start();
+    await vi.waitFor(() => expect(posted('/v1/conversation/worktree-seen').length).toBeGreaterThan(0));
+
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const native = globalThis.queueMicrotask;
+    let queued = 0;
+
+    // A loop of microtasks never lets the page take a timer, an event or an answer; past a bound the test fails rather than hang.
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((task) => {
+      if (++queued > 5_000) {
+        throw new Error('The page queued microtasks without end.');
+      }
+
+      native(task);
+    });
+    // The shown worktree changed on disk: its new state is fresh, and the tabs read it again, held.
+    fixture.changesGates.push(gate, gate);
+    fixture.worktreeAnswers.push(answer([{ ...ROWS[0]!, stamp: 'stamp 2', fresh: true }, ROWS[1]!, ROWS[2]!]));
+    await act(async () => void vi.advanceTimersByTime(10_000));
+    vi.useRealTimers();
+
+    for (let turn = 0; turn < 5; turn++) {
+      await fixture.flush();
+    }
+
+    expect(queued).toBeLessThan(5_000);
+    // Once the tabs show the change, its dot clears for every device.
+    release();
+    await vi.waitFor(() => expect(posted('/v1/conversation/worktree-seen').at(-1)).toMatchObject({ path: '/wt/web', stamp: 'stamp 2' }));
+  });
+
   it('reads a newly reported worktree once', async () => {
     const { source } = await start();
     const listReads = (wt: string) => reads('/v1/conversation/changes?').filter((url) => wtOf(url) === wt && !url.includes('from=HEAD')).length;

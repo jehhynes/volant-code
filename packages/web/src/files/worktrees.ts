@@ -63,6 +63,8 @@ export function worktrees(store: Store, deps: WorktreesDeps) {
   let pickRev = 0;
   /** A change of the worktree shown that the tabs are reading again: its dot clears only once they show it. */
   let pending: { path: string; stamp: string } | null = null;
+  /** Whether a look at the worktree shown (`seeShown`) is queued or running. */
+  let looking = false;
 
   /** The worktrees as the newest of the scope and the last read list them. */
   const listedNow = (): readonly string[] => {
@@ -96,11 +98,11 @@ export function worktrees(store: Store, deps: WorktreesDeps) {
     const path = selected();
     const row = path === null ? undefined : slice.get().rows?.find((one) => one.path === path);
 
-    if (scope?.workItemId === undefined || scope.workItemId === null || row === undefined || !row.fresh || row.stamp === null || !deps.inView()) {
+    if (scope?.workItemId === undefined || scope.workItemId === null || row === undefined || !row.fresh || row.stamp === null) {
       return;
     }
 
-    if (pending !== null && pending.path === row.path && pending.stamp === row.stamp) {
+    if ((pending !== null && pending.path === row.path && pending.stamp === row.stamp) || !deps.inView()) {
       return;
     }
 
@@ -231,7 +233,18 @@ export function worktrees(store: Store, deps: WorktreesDeps) {
         void read();
       }
 
-      queueMicrotask(seeShown);
+      // Once per task: `inView` asks which tab shows, which runs this again, so a look queued from inside a look would queue the next without
+      // end, and the page would never take the answer it waits for.
+      if (!looking) {
+        looking = true;
+        queueMicrotask(() => {
+          try {
+            seeShown();
+          } finally {
+            looking = false;
+          }
+        });
+      }
     },
 
     /** A poll's turn: reads the list while a tab shows it. */
