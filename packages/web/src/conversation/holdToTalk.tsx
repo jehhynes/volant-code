@@ -18,7 +18,7 @@ import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { ComposerFeature } from './composerFeature.js';
-import { Dictation, HIDDEN_STOP } from './dictation.js';
+import { Dictation, HIDDEN_STOP, restartsFor, RESUMED } from './dictation.js';
 import type { RecognitionClass } from './dictation.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { PressEnd } from './pageVoice.js';
@@ -251,6 +251,11 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
         showToast(why);
       }
     },
+    continued: (end) => {
+      voice.report('hold', end);
+      if (end.resumed) showToast(RESUMED, 'info');
+    },
+    restarts: restartsFor(navigator.userAgent),
   });
   /** Another of the page's mics started: the hold ends, its words below the draft; one in the box ends with the composer's dictation. */
   const yieldMic = (): void => void (!slice.get().box && lose('other-mic', null, (heard) => holdLost(HOLD_LOST.otherMic, heard), true));

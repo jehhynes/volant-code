@@ -86,16 +86,53 @@ export const NO_RESULT_MS = 8_000;
 export const NO_RESULT = "No words heard yet. If you are speaking, the browser is not taking dictation: stop, then try again in a minute, or use the keyboard's mic key.";
 
 /**
- * How a recognition ended, for the server log: `cause` is `error:<the browser's code>`, `browser-end` for an end the browser chose, or the
- * page's action, such as `stop` for the mic button or `hidden`; then how long it ran, how long since its last result (null with none) and how
- * many results it gave; how long after its start the browser said it started, opened the mic and heard sound, and the page said it heard no
- * words yet, each null where it did not.
+ * How long a recognition runs before the page ends it at the next pause after final words and starts another, where the browser's speech
+ * service cuts a long stretch of speech: Edge's (Microsoft's) drops continuous dictation after about 30 seconds.
+ */
+export const ROLLOVER_MS = 25_000;
+
+/** How many recognitions in a row the page starts after a dropped one without a result between them; the next drop ends dictation. */
+export const MAX_RESUMES = 2;
+
+/** Said, without stopping, when dictation goes on in a new recognition after the speech service dropped the last one. */
+export const RESUMED = 'Dictation reconnected after the speech service dropped.';
+
+/**
+ * Where the page starts a new recognition for a dictation that goes on: `rollover` at a pause after {@link ROLLOVER_MS}, and `resume` after a
+ * dropped service (a `network` error, or an end the browser chose mid-speech).
+ */
+export interface Restarts {
+  readonly rollover: boolean;
+  readonly resume: boolean;
+}
+
+/**
+ * The restarts for a browser, from its user agent: resumes in a desktop Chromium browser, as Chrome and Edge, and rollovers in Edge only, whose
+ * service has the limit. None on iOS, where every browser is WebKit, which can hear nothing after a recognition was stopped (WebKit bug 321436),
+ * nor on Android, which ends dictation after a short silence and sounds each start, nor in Safari or Firefox.
+ */
+export function restartsFor(userAgent: string): Restarts {
+  const desktopChromium = /\bChrome\//.test(userAgent) && !/Android|iPhone|iPad|iPod|CriOS|EdgiOS/.test(userAgent);
+
+  return { rollover: desktopChromium && /\bEdg\//.test(userAgent), resume: desktopChromium };
+}
+
+/**
+ * How a recognition ended, for the server log: `cause` is `error:<the browser's code>`, `browser-end` for an end the browser chose, `rollover`
+ * for one the page ended at a pause to start another, or the page's action, such as `stop` for the mic button or `hidden`; whether a new
+ * recognition resumed the dictation after it; then how long it ran, how long since its last result (null with none) and how many results it
+ * gave, and how many of them were final; how many rollovers and resumes the dictation had so far, this one's included; how long after its start
+ * the browser said it started, opened the mic and heard sound, and the page said it heard no words yet, each null where it did not.
  */
 export interface DictationEnd {
   readonly cause: string;
+  readonly resumed: boolean;
   readonly ms: number;
   readonly sinceResultMs: number | null;
   readonly results: number;
+  readonly finals: number;
+  readonly rollovers: number;
+  readonly resumes: number;
   readonly startEventMs: number | null;
   readonly audioStartMs: number | null;
   readonly soundStartMs: number | null;
@@ -138,13 +175,20 @@ export interface DictationDeps {
   failed(error: string): void;
   /** Dictation goes on but heard nothing yet, which this says ({@link NO_RESULT}). */
   unheard?(message: string): void;
-  /** The recognition ended and every word it heard was given, after `failed` for one that said why. */
+  /** The dictation ended: its last recognition ended and every word it heard was given, after `failed` for one that said why. */
   ended?(end: DictationEnd): void;
+  /** A recognition ended and a new one goes on with the dictation, its words given: a rollover, or a resume after a dropped service. */
+  continued?(end: DictationEnd): void;
+  /** Where the dictation goes on in a new recognition; none by default. */
+  readonly restarts?: Restarts;
   /** The clock, in epoch milliseconds. */
   now?(): number;
 }
 
-/** One recognition at a time, started and stopped by its button; events from a recognition already ended change nothing. */
+/**
+ * One dictation at a time, started and stopped by its button, in one recognition, or in several where {@link Restarts} let a new one go on with
+ * it; events from a recognition already ended change nothing.
+ */
 export class Dictation {
   #recognition: Recognition | null = null;
   /** The words of the current recognition that may still change; '' for none. */
@@ -155,6 +199,13 @@ export class Dictation {
   #startedAt = 0;
   #lastResultAt: number | null = null;
   #results = 0;
+  #finals = 0;
+  /** The dictation's rollovers and resumes so far, and its resumes since the last result. */
+  #rollovers = 0;
+  #resumes = 0;
+  #failing = 0;
+  /** Whether any recognition of the dictation gave a result. */
+  #heard = false;
   /** When the browser said it started, opened the mic and heard sound, and the page said no words came yet; null until then. */
   #events: { start: number | null; audio: number | null; sound: number | null; noResult: number | null } = { start: null, audio: null, sound: null, noResult: null };
   #noResultTimer: ReturnType<typeof setTimeout> | undefined;
@@ -181,11 +232,23 @@ export class Dictation {
 
     // One still finishing after a stop ends now, its words that may still change added.
     this.#close(true, 'stop');
+    this.#rollovers = 0;
+    this.#resumes = 0;
+    this.#failing = 0;
+    this.#heard = false;
+    this.#listen(this.Class, null);
+  }
 
-    const recognition = new this.Class();
+  /**
+   * Starts a recognition: the dictation's first, or, with `going`, one that goes on with it, which the mic already shows as listening. Once it
+   * starts, `going.ended` is the last one's end; if it does not, the dictation ends with `going.stopped` as the last one's end, saying `going.failed`.
+   */
+  #listen(Class: RecognitionClass, going: { ended: DictationEnd; stopped: DictationEnd; failed: string } | null): void {
+    const recognition = new Class();
+    const first = going === null;
     const current = (): boolean => this.#recognition === recognition;
     // Whether the mic shows this recognition yet: the browser starts it before its subscribers hear of it, since one may end it.
-    let shown = false;
+    let shown = !first;
     /** The browser listens: the mic says so, unless it was stopped meanwhile. */
     const listening = (): void => {
       if (this.deps.state() === 'starting' || !shown) {
@@ -198,6 +261,7 @@ export class Dictation {
     this.#startedAt = this.#now();
     this.#lastResultAt = null;
     this.#results = 0;
+    this.#finals = 0;
     this.#events = { start: null, audio: null, sound: null, noResult: null };
     recognition.continuous = true;
     recognition.interimResults = true;
@@ -216,8 +280,11 @@ export class Dictation {
       }
 
       let interim = '';
+      let final = false;
 
       this.#results++;
+      this.#failing = 0;
+      this.#heard = true;
       clearTimeout(this.#noResultTimer);
       this.#lastResultAt = this.#now();
 
@@ -230,6 +297,8 @@ export class Dictation {
         if (!result.isFinal) {
           interim += text;
         } else if (i >= event.resultIndex && text.trim() !== '') {
+          this.#finals++;
+          final = true;
           this.deps.final(text.trim());
         }
       }
@@ -239,13 +308,22 @@ export class Dictation {
 
       this.#live = interim.trim();
       this.deps.interim(this.#live);
+
+      // Final words with none after them are a pause, where a new recognition can take over without cutting a phrase in two.
+      if (final && this.#live === '' && current() && !this.#stopped && this.deps.restarts?.rollover === true && this.#now() - this.#startedAt >= ROLLOVER_MS) {
+        this.#goOn(Class, 'rollover', false, 'Dictation stopped: the browser did not start listening again.');
+      }
     };
     // An error ends the recognition at once, with why; one after the mic button's stop that only says it ended is the stop's end.
     recognition.onerror = (event) => {
       if (current()) {
         const quiet = this.#stopped && (event.error === 'aborted' || event.error === 'no-speech');
 
-        this.#end(true, quiet ? 'stop' : `error:${event.error}`, quiet ? null : dictationError(event.error));
+        if (quiet) {
+          this.#end(true, 'stop');
+        } else if (!(event.error === 'network' && this.#resume(Class, `error:${event.error}`, dictationError(event.error)))) {
+          this.#end(true, `error:${event.error}`, dictationError(event.error));
+        }
       }
     };
     recognition.onend = () => {
@@ -257,8 +335,13 @@ export class Dictation {
         this.#end(true, 'stop');
       } else {
         const now = this.#now();
+        const sinceHeard = now - (this.#lastResultAt ?? this.#startedAt);
+        const said = browserEnd(now - this.#startedAt, sinceHeard);
 
-        this.#end(true, 'browser-end', browserEnd(now - this.#startedAt, now - (this.#lastResultAt ?? this.#startedAt)));
+        // Only an end mid-speech is a dropped service; one after a pause, or before any words, is the browser's choice to stop listening.
+        if (this.#lastResultAt === null || sinceHeard >= PAUSE_MS || !this.#resume(Class, 'browser-end', said)) {
+          this.#end(true, 'browser-end', said);
+        }
       }
     };
     this.#recognition = recognition;
@@ -266,7 +349,12 @@ export class Dictation {
     try {
       recognition.start();
     } catch (error) {
-      this.#end(false, 'start-failed', `Dictation did not start: ${(error as Error).message}`);
+      if (going === null) {
+        this.#end(false, 'start-failed', `Dictation did not start: ${(error as Error).message}`);
+      } else {
+        this.#end(false, going.stopped.cause, going.failed, going.stopped);
+      }
+
       return;
     }
 
@@ -275,10 +363,16 @@ export class Dictation {
       this.deps.set('starting');
     }
 
-    // A recognition can listen and hear nothing, giving no error, so a silent one says so while it goes on.
+    if (going !== null) {
+      this.deps.continued?.(going.ended);
+      // The dictation's no-result wait, if it heard nothing yet, goes on.
+      return;
+    }
+
+    // A recognition can listen and hear nothing, giving no error, so a silent dictation says so while it goes on.
     clearTimeout(this.#noResultTimer);
     this.#noResultTimer = setTimeout(() => {
-      if (current() && !this.#stopped && this.#results === 0) {
+      if (this.#recognition !== null && !this.#stopped && !this.#heard) {
         this.#events.noResult = this.#now() - this.#startedAt;
         this.deps.unheard?.(NO_RESULT);
       }
@@ -314,6 +408,79 @@ export class Dictation {
     this.#close(false, cause);
   }
 
+  /**
+   * Goes on with the dictation in a new recognition after one the service dropped, unless the mic button stopped it or restarts or
+   * {@link MAX_RESUMES} forbid it.
+   */
+  #resume(Class: RecognitionClass, cause: string, said: string): boolean {
+    if (this.#stopped || this.deps.restarts?.resume !== true || this.#failing >= MAX_RESUMES) {
+      return false;
+    }
+
+    this.#goOn(Class, cause, true, said);
+    return true;
+  }
+
+  /**
+   * Ends the current recognition for `cause`, its words that may still change added as they are, and starts a new one for the dictation, which
+   * says `failed` if it does not start.
+   */
+  #goOn(Class: RecognitionClass, cause: string, resumed: boolean, failed: string): void {
+    const recognition = this.#recognition!;
+    const words = this.#live;
+    const stopped = this.#record(cause, false);
+
+    if (resumed) {
+      this.#resumes++;
+      this.#failing++;
+    } else {
+      this.#rollovers++;
+    }
+
+    const ended = this.#record(cause, resumed);
+
+    this.#live = '';
+
+    if (words !== '') {
+      this.deps.final(words);
+    }
+
+    this.deps.interim('');
+
+    // The page ended the dictation meanwhile, or the mic button stopped it.
+    if (this.#recognition !== recognition) {
+      return;
+    }
+
+    if (this.#stopped) {
+      this.#close(true, 'stop');
+      return;
+    }
+
+    this.#recognition = null;
+    recognition.abort();
+    this.#listen(Class, { ended, stopped, failed });
+  }
+
+  #record(cause: string, resumed: boolean): DictationEnd {
+    const now = this.#now();
+
+    return {
+      cause,
+      resumed,
+      ms: now - this.#startedAt,
+      sinceResultMs: this.#lastResultAt === null ? null : now - this.#lastResultAt,
+      results: this.#results,
+      finals: this.#finals,
+      rollovers: this.#rollovers,
+      resumes: this.#resumes,
+      startEventMs: this.#events.start,
+      audioStartMs: this.#events.audio,
+      soundStartMs: this.#events.sound,
+      noResultMs: this.#events.noResult,
+    };
+  }
+
   #now(): number {
     return this.deps.now?.() ?? Date.now();
   }
@@ -329,21 +496,10 @@ export class Dictation {
 
   /**
    * Ends the current recognition for `cause`; with `keep`, its words that may still change are added as they are, as when the browser ends it
-   * before they are final, and with `error`, says why it stopped.
+   * before they are final, and with `error`, says why it stopped; `end` is the end it gives, by default the current recognition's.
    */
-  #end(keep: boolean, cause: string, error: string | null = null): void {
+  #end(keep: boolean, cause: string, error: string | null = null, end = this.#record(cause, false)): void {
     const words = this.#live;
-    const now = this.#now();
-    const end: DictationEnd = {
-      cause,
-      ms: now - this.#startedAt,
-      sinceResultMs: this.#lastResultAt === null ? null : now - this.#lastResultAt,
-      results: this.#results,
-      startEventMs: this.#events.start,
-      audioStartMs: this.#events.audio,
-      soundStartMs: this.#events.sound,
-      noResultMs: this.#events.noResult,
-    };
 
     clearTimeout(this.#stopping);
     clearTimeout(this.#noResultTimer);

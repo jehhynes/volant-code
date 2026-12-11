@@ -9,7 +9,7 @@ import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
-import { MicGroup, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_CANCEL, HOLD_CANCEL_PX, HOLD_KEEP, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
 import type { PressEnd } from '../pageVoice.js';
@@ -157,6 +157,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     placeDisc,
     /** Each dictation end logged: its mic, its cause and the press that ended it. */
     reports,
+    toastBox,
     /** The line beside the button, or null. */
     line: (): HTMLElement | null => holdHost.querySelector<HTMLElement>('.hold-talk-line'),
     /** The italic words that may still change on the line, or null. */
@@ -571,6 +572,27 @@ describe('the hold-to-talk button', () => {
     pointer('pointerup');
     await flush();
     expect(error()).toBe('Dictation stopped: the browser heard no speech.');
+    close();
+  });
+
+  it('goes on listening while held after the speech service dropped, in Edge, says it reconnected, logs the drop and sends every word once', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0');
+    const { pointer, toastBox, sends, reports, error, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['open the', true], ['logs', false]);
+    FakeRecognition.last!.fail('network');
+    await flush();
+    expect(FakeRecognition.made).toHaveLength(2);
+    expect(toastBox.current()).toMatchObject({ text: RESUMED, tone: 'info' });
+    expect(error()).toBeNull();
+    expect(reports).toEqual([{ mic: 'hold', cause: 'error:network', press: undefined }]);
+    FakeRecognition.last!.hear(['now', true]);
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['open the logs now']);
+    expect(reports.map((one) => one.cause)).toEqual(['error:network', 'stop']);
     close();
   });
 

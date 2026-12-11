@@ -106,9 +106,13 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
         line: {
           mic,
           cause: codeOf(end.cause),
+          resumed: end.resumed,
           ms: clamp(end.ms),
           sinceResultMs: end.sinceResultMs === null ? null : clamp(end.sinceResultMs),
           results: Math.min(end.results, 100_000),
+          finals: Math.min(end.finals, 100_000),
+          rollovers: Math.min(end.rollovers, 100_000),
+          resumes: Math.min(end.resumes, 100_000),
           startEventMs: end.startEventMs === null ? null : clamp(end.startEventMs),
           audioStartMs: end.audioStartMs === null ? null : clamp(end.audioStartMs),
           soundStartMs: end.soundStartMs === null ? null : clamp(end.soundStartMs),

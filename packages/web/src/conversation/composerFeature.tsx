@@ -26,7 +26,7 @@ import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
-import { Dictation, HIDDEN_STOP, SESSION_STOP, speechRecognition } from './dictation.js';
+import { Dictation, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP, speechRecognition } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
@@ -185,6 +185,11 @@ export function composerFeature(
       voice.report(hold === null ? 'composer' : 'hold', end, hold?.press);
       hold?.ended(end.cause);
     },
+    continued: (end) => {
+      voice.report(holding === null ? 'composer' : 'hold', end);
+      if (end.resumed) showToast(RESUMED, 'info');
+    },
+    restarts: restartsFor(navigator.userAgent),
   });
   /**
    * A hold-to-talk dictating into the box (`holdDictate`), until the hold ends: what it is told of the end of its dictation, or of a Send that

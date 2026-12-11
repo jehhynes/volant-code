@@ -18,9 +18,13 @@ export function dictationLine(line: DictationEndLine): string {
   const fields = [
     `mic=${line.mic}`,
     `cause=${line.cause}`,
+    ...(line.resumed === true ? ['resumed'] : []),
     `ran=${seconds(line.ms)}`,
     `sinceResult=${line.sinceResultMs === null ? 'none' : seconds(line.sinceResultMs)}`,
     `results=${line.results}`,
+    ...(line.finals === undefined ? [] : [`finals=${line.finals}`]),
+    ...(line.rollovers === undefined ? [] : [`rollovers=${line.rollovers}`]),
+    ...(line.resumes === undefined ? [] : [`resumes=${line.resumes}`]),
     ...optional('startEvent', line.startEventMs),
     ...optional('audioStart', line.audioStartMs),
     ...optional('soundStart', line.soundStartMs),

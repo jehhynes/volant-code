@@ -50,6 +50,21 @@ describe('the page-dictation-end route', () => {
     expect(await post({ ...line, audioStartMs: -1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
   });
 
+  it('says when a new recognition resumed the dictation, and how many results were final and how many rollovers and resumes it had', async () => {
+    const { logged, post } = start();
+
+    expect(await post({ ...line, resumed: true, finals: 6, rollovers: 1, resumes: 2 })).toEqual({ status: 200, body: { logged: true } });
+    expect(await post({ ...line, cause: 'rollover', resumed: false, finals: 3, rollovers: 1, resumes: 0 })).toEqual({ status: 200, body: { logged: true } });
+    expect(logged).toEqual([
+      'Dictation ended: mic=composer cause=error:network resumed ran=61.3s sinceResult=0.8s results=14 finals=6 rollovers=1 resumes=2 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+      'Dictation ended: mic=composer cause=rollover ran=61.3s sinceResult=0.8s results=14 finals=3 rollovers=1 resumes=0 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+    ]);
+
+    for (const body of [{ ...line, resumed: 'yes' }, { ...line, finals: -1 }, { ...line, rollovers: 1.5 }, { ...line, resumes: null }]) {
+      expect(await post(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    }
+  });
+
   it("says how long a hold-to-talk press lasted, how far the finger moved and how far it was off the button, where the page sent them", async () => {
     const { logged, post } = start();
 

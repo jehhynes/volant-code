@@ -62,12 +62,24 @@ export const DICTATION_BROWSER_CHARS = 120;
 /** How a dictation ended on the page, without its words, for the server log. */
 export type DictationEndLine = {
   mic: (typeof DICTATION_MICS)[number];
-  /** `error:<the browser's code>`, `browser-end` for an end the browser chose, or the page's action, such as `stop` or `hidden`. */
+  /**
+   * `error:<the browser's code>`, `browser-end` for an end the browser chose, `rollover` for one the page ended at a pause to start another, or
+   * the page's action, such as `stop` or `hidden`.
+   */
   cause: string;
+  /** Whether a new recognition resumed the dictation after this one dropped; left out by a page from before resumes. */
+  resumed?: boolean;
   /** How long it ran, and how long since its last result, null with none, in milliseconds; and how many results it gave. */
   ms: number;
   sinceResultMs: number | null;
   results: number;
+  /**
+   * How many of the results were final, and how many rollovers and resumes the dictation had so far, this one's included; left out by a page
+   * from before they were logged.
+   */
+  finals?: number;
+  rollovers?: number;
+  resumes?: number;
   /**
    * How long after its start the browser said it started, opened the mic (`audiostart`) and heard sound (`soundstart`), and the page said it
    * heard no words yet, each null where it did not; left out by a page from before they were logged.
@@ -99,6 +111,8 @@ export type DictationEndLine = {
 const msSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 86_400_000 ? { value: value as number } : { error: 'Expected milliseconds.' }) };
 /** A whole number of pixels, from 0 to 100,000. */
 const pxSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected pixels.' }) };
+/** A whole number from 0 to 100,000. */
+const countSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected a count.' }) };
 /** A short word or code, as a cause or a connection state. */
 const codeSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(value) ? { value } : { error: 'Expected a short code.' }) };
 
@@ -113,7 +127,11 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       cause: codeSchema,
       ms: msSchema,
       sinceResultMs: nullOr(msSchema),
-      results: { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected a count.' }) },
+      resumed: absentOr(booleanSchema),
+      results: countSchema,
+      finals: absentOr(countSchema),
+      rollovers: absentOr(countSchema),
+      resumes: absentOr(countSchema),
       startEventMs: absentOr(nullOr(msSchema)),
       audioStartMs: absentOr(nullOr(msSchema)),
       soundStartMs: absentOr(nullOr(msSchema)),

@@ -4,7 +4,7 @@
 // mics before it starts, and they finish the card's (`MicGroup`), its words kept.
 import { pageQuestions } from './pageQuestions.js';
 import type { ComposerFeature } from './composerFeature.js';
-import { Dictation, HIDDEN_STOP, SESSION_STOP } from './dictation.js';
+import { Dictation, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP } from './dictation.js';
 import type { RecognitionClass } from './dictation.js';
 import type { Interactions } from './interactions.js';
 import type { SessionSlice } from './sessionSlice.js';
@@ -94,6 +94,11 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
         lost = '';
       }
     },
+    continued: (end) => {
+      composer.voice.report('card', end);
+      if (end.resumed) showToast(RESUMED, 'info');
+    },
+    restarts: restartsFor(navigator.userAgent),
   });
 
   /** Stops at once, the words still being heard added, as before another mic starts; `cause` names why for the log. */
