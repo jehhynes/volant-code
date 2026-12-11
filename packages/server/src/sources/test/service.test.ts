@@ -336,7 +336,7 @@ describe('SourcesService', () => {
     expect(linked.events.at(-1)).toEqual({ type: 'worktree-found', source: 'github', sourceKey: '7', path: 'D:/git/widgets-wt/7-fix', branch: '7-fix' });
     expect(linked.cli.gitCwds).toEqual(['D:/git/widgets']);
 
-    linked.store.work.linkWorktree({ ticketId: stored.id, path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention' });
+    linked.store.work.linkWorktree({ ticketId: stored.id, path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention', linkedAt: 0 });
     await linked.service.poll('github');
     expect(linked.events.map((event) => event.type)).toEqual(['poll', 'worktree-found', 'poll']);
 

@@ -19,7 +19,7 @@ function item(id: number, owner: Ticket, status: WorkItemView['status'], playboo
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
     createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, arrivedAt: null, doneAt: null, doneReason: null,
-    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktree: null, links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], providerLabels: PROVIDER_LABELS, latestProvider: 'claude', limitContinues: null, repository: null,
+    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktrees: [], links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], providerLabels: PROVIDER_LABELS, latestProvider: 'claude', limitContinues: null, repository: null,
   };
 }
 

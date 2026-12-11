@@ -228,7 +228,7 @@ describe('Services', () => {
     await activity.settled();
 
     expect(cli.gitCwds[0]).toBe('D:/git/widgets');
-    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', linkedBy: 'convention' });
+    expect(store.work.worktreesFor(1)[0] ?? null).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', linkedBy: 'convention' });
     expect(services.snapshot().repos).toEqual([{ name: 'acme/widgets', folder: 'D:/git/widgets' }]);
   });
   it('polls, triages through the source and classifier, and starts the chosen playbook', async () => {
@@ -250,7 +250,7 @@ describe('Services', () => {
     const native = args[args.indexOf('--session-id') + 1]!;
     expect(store.sessions.session('s1')).toMatchObject({ shortId: native.slice(0, 8), nativeSessionId: native, state: 'running', cwd: 'D:/git/widgets' });
     expect(store.work.workItem(1)?.status).toBe('running');
-    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention' });
+    expect(store.work.worktreesFor(1)[0] ?? null).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention' });
     expect(cli.calls.find((call) => call[0] === 'git')).toEqual(['git', 'worktree', 'list', '--porcelain']);
     expect(changes).toBeGreaterThan(3);
 
@@ -941,7 +941,7 @@ describe('Services', () => {
     await services.roster.read();
     await activity.settled();
 
-    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/8-new', linkedBy: 'convention' });
+    expect(store.work.worktreesFor(1)[0] ?? null).toMatchObject({ path: 'D:/git/widgets-wt/8-new', linkedBy: 'convention' });
     expect(store.sessions.session('s2')).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/8-new', state: 'running' });
   });
 
@@ -971,7 +971,7 @@ describe('Services', () => {
     expect(store.conversations.workItemState(1)?.headline).toBe('Planning');
 
     expect(await services.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:\\git\\widgets-wt\\7-fix\\' })).toEqual({ refused: null });
-    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'report' });
+    expect(store.work.worktreesFor(1)[0] ?? null).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'report' });
     expect(cli.calls.at(-1)).toEqual(['git', 'worktree', 'list', '--porcelain']);
 
     expect(await services.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' })).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });

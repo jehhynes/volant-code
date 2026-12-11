@@ -78,7 +78,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     state: null,
     focus: `https://github.com/o/r/issues/${100 + id}`,
     sessions: [],
-    worktree: null,
+    worktrees: [],
     links: [],
     comments: [],
     returned: 0,

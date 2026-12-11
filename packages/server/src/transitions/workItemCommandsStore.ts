@@ -2,7 +2,7 @@ import type { WorkQueries } from '../db/work.js';
 import type { QueueWait, Ticket, WorkItem, Provider } from '@volant/domain/model';
 import type { Applied } from '@volant/domain/transitions/domain';
 import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
-import { freshRefusal, queueRecords, queuedItem, startSession } from './startsStore.js';
+import { freshRefusal, liveWorktree, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
 import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, returnsToItsApproval, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
@@ -74,7 +74,7 @@ export function applyRetry(store: CommandStore, context: StartContext & Pick<Pro
     {
       item,
       latest: item === null ? null : (store.sessions.sessionsFor(item.id).at(-1) ?? null),
-      worktree: item !== null && store.work.worktreeFor(item.ticketId) !== null,
+      worktree: item !== null && liveWorktree(store.work, context.isFolder, item.ticketId) !== null,
       triage: item === null ? null : (store.work.triagesFor(item.id).at(-1) ?? null),
     },
     event,
@@ -185,7 +185,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
   }
 
   const { prompt, provider, model, reopened, approval, stop } = outcome.changes;
-  const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider) ?? freshRefusal(store, context.playbooks, item!);
+  const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider) ?? freshRefusal(store, context, item!);
 
   if (refused !== null) {
     return { refused };

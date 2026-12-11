@@ -37,7 +37,7 @@ function reporting(ops: SessionOps = {}) {
   providers.add('acme', { session: () => ops, instructions: {} } as unknown as ProviderKind);
   const deps: ReportServiceDeps = {
     sessions: { session: (id) => (id === session.id ? session : null), sessionByNativeId: () => null, sessionsFor: () => [session], doneChecks: () => checks },
-    work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null) },
+    work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null), worktreesFor: () => [] },
     reports: reportTools(),
     providers,
     sources: {

@@ -35,7 +35,7 @@ describe('a support ticket whose session runs in a main checkout and links a wor
         item(4, {
           ticket: { ...item(4).ticket, source: 'zoho', sourceKey: '4521', repoRoot: '' },
           sessions: [session({ workItemId: 4, cwd: checkout.root })],
-          worktree: linked === null ? null : { id: 1, ticketId: 4, path: linked, branch: 'case-fix', linkedBy: 'report' },
+          worktrees: linked === null ? [] : [{ id: 1, ticketId: 4, path: linked, branch: 'case-fix', linkedBy: 'report', linkedAt: 0 }],
         }),
       ]);
     const scopes = new PageScopes({
@@ -107,7 +107,7 @@ describe('a support ticket whose session runs in a main checkout and links a wor
     });
     const shown = { isPage: (key: string) => scopes.isPage(key), scope: (key: string) => scopes.scope(key) };
 
-    scopes.update(snapshot([item(4, { sessions: [session({ workItemId: 4, cwd: worktree })], worktree: { id: 1, ticketId: 4, path: worktree, branch: 'case-fix', linkedBy: 'report' } })]));
+    scopes.update(snapshot([item(4, { sessions: [session({ workItemId: 4, cwd: worktree })], worktrees: [{ id: 1, ticketId: 4, path: worktree, branch: 'case-fix', linkedBy: 'report', linkedAt: 0 }] })]));
     scopes.openPage();
     scopes.select('p1', 4);
     rmSync(outside, { recursive: true, force: true, maxRetries: 5 });

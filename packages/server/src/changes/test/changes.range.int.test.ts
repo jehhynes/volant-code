@@ -209,7 +209,7 @@ describe('PageChanges with a range', gitTimeout, () => {
     const changes = keyedChanges({
       isPage: () => true,
       scope: () => scope(repo.root),
-      viewed: { list: (_id, at) => new Map([...ticks].filter(([key]) => key.startsWith(`${at} `)).map(([key, hash]) => [key.slice(at.length + 1), hash])), set: (_id, at, path, hash) => (hash === null ? ticks.delete(`${at} ${path}`) : ticks.set(`${at} ${path}`, hash)) },
+      viewed: { list: (_id, _worktree, at) => new Map([...ticks].filter(([key]) => key.startsWith(`${at} `)).map(([key, hash]) => [key.slice(at.length + 1), hash])), set: (_id, _worktree, at, path, hash) => (hash === null ? ticks.delete(`${at} ${path}`) : ticks.set(`${at} ${path}`, hash)) },
       viewedChanged: (_id, _from, payload) => told.push(payload),
     });
     const row = async (from?: string, to?: string) => ((await changes.changes('p1', from, to)).body as ChangesView).rows.find((one) => one.path === 'committed.ts')!;

@@ -80,7 +80,7 @@ describe('delete', () => {
 
     expect(h.store.work.ticket(1)).not.toBeNull();
     expect(h.store.work.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/issues/1']);
-    expect(h.store.work.worktreeFor(1)).toMatchObject({ path: 'D:/wt/1', branch: '1-fix' });
+    expect(h.store.work.worktreesFor(1)[0] ?? null).toMatchObject({ path: 'D:/wt/1', branch: '1-fix' });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'delete', refused: null, fact: { type: 'deleted' } });
   });
 

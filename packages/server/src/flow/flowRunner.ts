@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isFolder } from '../git/worktrees.js';
 import type { FlowAction, FlowEvent, FlowResult } from './flow.js';
 import type { Store } from '../db/store.js';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -40,6 +41,8 @@ export interface ConversationReader {
 /** What applying events and running their actions reaches. */
 export interface FlowRunnerDeps {
   store: Store;
+  /** Whether a linked worktree's folder exists (`StartConfig.isFolder`); without it, whether a folder is there. */
+  isFolder?(path: string): boolean;
   config(): { settings: Settings; playbooks: ReadonlyMap<string, Playbook> };
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
@@ -358,6 +361,7 @@ export class FlowRunner {
           return kind?.prepare(providerValues(settings.sessions, kind.settings), randomUUID, mode) ?? {};
         },
         modes: (provider) => providers.get(provider)?.modes,
+        isFolder: this.deps.isFolder ?? isFolder,
         providerRefusal: (provider) => (providers.get(provider) !== undefined ? null : `Choose ${providers.all().map(([, kind]) => kind.label).join(' or ')}.`),
         interactiveRefusal: (provider) => providers.get(provider)?.interactiveRefusal() ?? null,
         stopTarget: (session) => providers.get(session.provider)?.stopTarget(session) ?? null,

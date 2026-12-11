@@ -190,6 +190,7 @@ class Flow {
       modes: (provider) => context.modes(provider),
       providerSettings: (provider) => context.providerSettings(provider),
       instructions: (provider) => context.instructions(provider),
+      isFolder: (path) => context.isFolder(path),
       stopTarget: (session) => context.stopTarget(session),
       view: (session) => context.view(session),
       questionCard: (sessionId) => context.questionCard?.(sessionId) === true,
@@ -243,7 +244,7 @@ class Flow {
         if (store.sessions.session(event.sessionId) !== null) store.sessions.updateSession(event.sessionId, { releasing: false });
         return;
       case 'worktree-found':
-        return applyWorktreeFound(store.work, event);
+        return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const provider = event.provider ?? context.settings.sessions.provider;
         this.applied(applyNewSession(store, event, (event.provider === undefined ? null : context.providerRefusal(provider)) ?? context.interactiveRefusal(provider), now));

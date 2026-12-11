@@ -104,7 +104,7 @@ function seeded(): StoreType {
 
   session(running, 'aaaa1111');
   store.work.insertTriage({ ticketId: badge.id, workItemId: running.id, context: 'ctx', playbook: 'dev:fix', immediacy: 'BLOCKING', severity: 'HIGH', focus: 'https://github.com/acme/app/issues/101#issuecomment-1', model: null, startedAt: T0 - DAY, endedAt: T0 - DAY + 60_000, error: null });
-  store.work.linkWorktree({ ticketId: badge.id, path: 'D:/git/app/.worktrees/101-badge', branch: '101-badge', linkedBy: 'report' });
+  store.work.linkWorktree({ ticketId: badge.id, path: 'D:/git/app/.worktrees/101-badge', branch: '101-badge', linkedBy: 'report', linkedAt: 0 });
   store.work.addLink({ ticketId: badge.id, label: 'Pull request', target: 'https://github.com/acme/app/pull/19002', reportedAt: T0 - HOUR, mentioned: false });
   store.work.addLink({ ticketId: badge.id, label: 'Issue #20087', target: 'https://github.com/acme/app/issues/20087', reportedAt: T0 - HOUR, mentioned: true });
   store.work.addLink({ ticketId: badge.id, label: 'Itself', target: 'https://github.com/acme/app/issues/101', reportedAt: T0 - HOUR, mentioned: false });
@@ -170,7 +170,7 @@ function seeded(): StoreType {
   const older = item(ticket(130, { title: 'Old badge fix' }), { status: 'done', doneAt: T0 - 40 * DAY, doneReason: 'session', statusAt: T0 - 40 * DAY, createdAt: T0 - 41 * DAY });
 
   session(older, 'ffff6666', { state: 'ended', endedAt: T0 - 40 * DAY, released: true, startedAt: T0 - 41 * DAY });
-  store.work.linkWorktree({ ticketId: older.ticketId, path: 'D:/git/app/.worktrees/130-badge', branch: '130-badge', linkedBy: 'report' });
+  store.work.linkWorktree({ ticketId: older.ticketId, path: 'D:/git/app/.worktrees/130-badge', branch: '130-badge', linkedBy: 'report', linkedAt: 0 });
   item(ticket(131, { title: 'Old docs' }), { status: 'done', doneAt: T0 - 50 * DAY, doneReason: 'operator', statusAt: T0 - 50 * DAY, createdAt: T0 - 51 * DAY });
 
   return store;

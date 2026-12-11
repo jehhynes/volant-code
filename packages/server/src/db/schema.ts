@@ -25,6 +25,47 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE sessions SET currents = json_array(currentAt);`,
   // 117: a turn that ends without a done report leaves no error, so work items blocked that way before lose the sentence they kept.
   "UPDATE workItems SET error = NULL WHERE error = 'The session finished its turn without reporting done.';",
+  // 118: a ticket's worktrees as a list, newest link first, each linked at the time of the ticket's latest worktree report or link; each work
+  // item's chosen worktree and what the operator last saw of each; viewed ticks kept per worktree, existing ones in the ticket's worktree.
+  `CREATE TABLE worktreesNext (
+    id INTEGER PRIMARY KEY,
+    ticketId INTEGER NOT NULL REFERENCES tickets(id),
+    path TEXT NOT NULL,
+    branch TEXT,
+    linkedBy TEXT NOT NULL,
+    linkedAt INTEGER NOT NULL,
+    UNIQUE (ticketId, path)
+  );
+  INSERT INTO worktreesNext (id, ticketId, path, branch, linkedBy, linkedAt)
+    SELECT wt.id, wt.ticketId, wt.path, wt.branch, wt.linkedBy, COALESCE((
+      SELECT MAX(e.at) FROM events e WHERE e.ticketId = wt.ticketId AND e.refused IS NULL
+        AND ((e.type = 'report' AND json_extract(e.fact, '$.report.kind') = 'worktree') OR e.type = 'worktree-found')
+    ), 0) FROM worktrees wt;
+  DROP TABLE worktrees;
+  ALTER TABLE worktreesNext RENAME TO worktrees;
+  CREATE INDEX worktreesByTicket ON worktrees (ticketId, linkedAt DESC);
+  CREATE TABLE worktreeViews (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    picked INTEGER NOT NULL DEFAULT 0 CHECK (picked IN (0, 1)),
+    seenStamp TEXT,
+    PRIMARY KEY (workItemId, path)
+  );
+  CREATE UNIQUE INDEX worktreeViewsPicked ON worktreeViews (workItemId) WHERE picked = 1;
+  CREATE TABLE viewedFilesNext (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    worktree TEXT NOT NULL DEFAULT '',
+    range TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (workItemId, worktree, range, path)
+  );
+  INSERT INTO viewedFilesNext (workItemId, worktree, range, path, hash, at)
+    SELECT v.workItemId, COALESCE((SELECT wt.path FROM worktrees wt JOIN workItems w ON w.ticketId = wt.ticketId WHERE w.id = v.workItemId), ''), v.range, v.path, v.hash, v.at
+    FROM viewedFiles v;
+  DROP TABLE viewedFiles;
+  ALTER TABLE viewedFilesNext RENAME TO viewedFiles;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -59,11 +100,14 @@ export const SCHEMA = `
 
   CREATE TABLE worktrees (
     id INTEGER PRIMARY KEY,
-    ticketId INTEGER NOT NULL UNIQUE REFERENCES tickets(id),
+    ticketId INTEGER NOT NULL REFERENCES tickets(id),
     path TEXT NOT NULL,
     branch TEXT,
-    linkedBy TEXT NOT NULL
+    linkedBy TEXT NOT NULL,
+    linkedAt INTEGER NOT NULL,
+    UNIQUE (ticketId, path)
   );
+  CREATE INDEX worktreesByTicket ON worktrees (ticketId, linkedAt DESC);
 
   CREATE TABLE links (
     id INTEGER PRIMARY KEY,
@@ -341,12 +385,22 @@ export const SCHEMA = `
 
   CREATE TABLE viewedFiles (
     workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    worktree TEXT NOT NULL DEFAULT '',
     range TEXT NOT NULL DEFAULT '',
     path TEXT NOT NULL,
     hash TEXT NOT NULL,
     at INTEGER NOT NULL,
-    PRIMARY KEY (workItemId, range, path)
+    PRIMARY KEY (workItemId, worktree, range, path)
   );
+
+  CREATE TABLE worktreeViews (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    picked INTEGER NOT NULL DEFAULT 0 CHECK (picked IN (0, 1)),
+    seenStamp TEXT,
+    PRIMARY KEY (workItemId, path)
+  );
+  CREATE UNIQUE INDEX worktreeViewsPicked ON worktreeViews (workItemId) WHERE picked = 1;
 
   CREATE TABLE eventChanges (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

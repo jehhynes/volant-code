@@ -716,9 +716,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
     links.push({ label: 'Open ticket', icon: 'link-external', title: ticket.url, open: { type: 'openUrl', url: ticket.url } });
   }
 
-  if (history.worktree !== null) {
-    links.push({ label: history.worktree.branch ?? 'Worktree', icon: 'repo', title: history.worktree.path, open: { type: 'openFolder', path: history.worktree.path } });
-  }
+  links.push(...history.worktrees.map((worktree) => ({ label: worktree.branch ?? 'Worktree', icon: 'repo', title: worktree.path, open: { type: 'openFolder', path: worktree.path } })));
 
   links.push(...history.links.map((link) => targetLink(link.label, link.target)));
 

@@ -78,8 +78,7 @@ export function windowOf(item: WorkItemView, windows: string, labels: KeyLabels)
   }
 
   const first = folders[0]!;
-  const worktree = item.worktree?.path ?? null;
-  const inWorktree = worktree !== null && samePath(first, worktree);
+  const inWorktree = item.worktrees.some((worktree) => samePath(first, worktree.path));
   // The hash names the first folder, so a window's first folder never changes: another folder, or a moved worktree, gets another window.
   const hash = createHash('sha256').update(normalPath(first)).digest('hex').slice(0, 6);
   // A ticket an earlier server moved to a source keeps its ad-hoc name, so its open window is still found.
@@ -90,18 +89,28 @@ export function windowOf(item: WorkItemView, windows: string, labels: KeyLabels)
   return { name, title: shownTitle(item, item.ticket), folders, file: join(windows, `${name}.code-workspace`) };
 }
 
-/** The work item's window's folders (`windowOf`): the latest session's folder first, else the worktree, with the worktree second when the session ran elsewhere; null with neither. */
-export function windowFolders(item: WorkItemView): string[] | null {
-  const first = item.sessions.at(-1)?.cwd ?? item.worktree?.path ?? null;
+/**
+ * The work item's window's folders (`windowOf`): the latest session's folder first, else its newest worktree, then its other worktrees, newest
+ * first, each once; null with neither.
+ */
+export function windowFolders(item: Pick<WorkItemView, 'sessions' | 'worktrees'>): string[] | null {
+  const first = item.sessions.at(-1)?.cwd ?? item.worktrees[0]?.path ?? null;
 
   if (first === null || first === '') {
     return null;
   }
 
-  const worktree = item.worktree?.path ?? null;
+  const folders = [first];
 
-  return worktree === null || samePath(first, worktree) ? [first] : [first, worktree];
+  for (const { path } of item.worktrees) {
+    if (!folders.some((one) => samePath(one, path))) {
+      folders.push(path);
+    }
+  }
+
+  return folders;
 }
+
 
 function normalPath(path: string): string {
   return path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();

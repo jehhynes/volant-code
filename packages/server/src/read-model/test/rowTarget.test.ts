@@ -4,13 +4,13 @@ import type { PoolView, WorkItemView } from '../snapshot.js';
 import { item, NOW, snapshot, triage } from '../../test/viewFixtures.js';
 
 describe('listsWorkItem', () => {
-  const worktree = { id: 1, ticketId: 1, path: 'D:/git/widgets-wt/101-fix', branch: '101-fix', linkedBy: 'report' as const };
+  const worktree = { id: 1, ticketId: 1, path: 'D:/git/widgets-wt/101-fix', branch: '101-fix', linkedBy: 'report' as const, linkedAt: 0 };
   const zoho = (id: number, patch: Partial<WorkItemView['ticket']> = {}): WorkItemView['ticket'] => ({ ...item(id).ticket, source: 'zoho', sourceKey: `Z${id}`, title: `Case ${id}`, url: '', ...patch });
   const pooled = (id: number, patch: Partial<PoolView> = {}): PoolView => ({ ticket: zoho(id, { pool: true, assigned: false }), triage: triage({ ticketId: id, workItemId: null, playbook: 'support:defect' }), focus: null, links: [], returned: 0, playbookChoices: [], repository: null, ...patch });
   // A snoozed ticket 8 with a done and an open work item, a snoozed pool ticket 9 with a done work item, and one row per other group.
   const data = snapshot(
     [
-      item(1, { status: 'awaiting-approval', worktree }),
+      item(1, { status: 'awaiting-approval', worktrees: [worktree] }),
       item(2),
       item(3, { status: 'triaging', playbook: null }),
       item(4, { status: 'done', doneAt: NOW, ticket: { ...item(4).ticket, source: 'adhoc', sourceKey: '7', url: '' }, playbook: null }),

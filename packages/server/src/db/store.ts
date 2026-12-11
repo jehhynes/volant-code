@@ -64,7 +64,8 @@ export interface TicketHistory {
   workItems: (Omit<WorkItem, 'taskPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; states: ConversationState[] })[];
   /** Pool triages no pick attached to a work item, oldest first. */
   poolTriages: HistoryTriage[];
-  worktree: Worktree | null;
+  /** Newest link first. */
+  worktrees: Worktree[];
   links: Link[];
   /** Oldest first. */
   events: HistoryEvent[];
@@ -454,7 +455,7 @@ export class Store {
       ticket,
       workItems,
       poolTriages: triages.filter((triage) => triage.workItemId === null),
-      worktree: this.work.worktreeFor(ticketId),
+      worktrees: this.work.worktreesFor(ticketId),
       links: this.work.linksFor(ticketId),
       events,
       revision: this.historyRevision(ticketId),

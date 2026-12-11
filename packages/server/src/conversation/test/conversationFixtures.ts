@@ -53,13 +53,13 @@ export function useTempDir(): void {
 }
 
 export const WINDOWS = 'C:/vc/windows';
-export const worktree = (path: string) => ({ id: 1, ticketId: 1, path, branch: null, linkedBy: 'report' as const });
+export const worktree = (path: string) => ({ id: 1, ticketId: 1, path, branch: null, linkedBy: 'report' as const, linkedAt: 0 });
 
 /** Work items 1 (done) and 2 share a worktree, so one item window; 3 has its own. */
 export function world() {
-  const done = item(1, { status: 'done', worktree: worktree('D:/w12'), sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w12', state: 'ended' })] });
-  const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktree: worktree('D:/w12'), status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
-  const other = item(3, { worktree: worktree('D:/w3'), sessions: [session({ id: 's3', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
+  const done = item(1, { status: 'done', worktrees: [worktree('D:/w12')], sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w12', state: 'ended' })] });
+  const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktrees: [worktree('D:/w12')], status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
+  const other = item(3, { worktrees: [worktree('D:/w3')], sessions: [session({ id: 's3', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
   const file = windowOf(current, WINDOWS, BUILT_IN_KEY_LABELS)!.file!;
   const otherFile = windowOf(other, WINDOWS, BUILT_IN_KEY_LABELS)!.file!;
 

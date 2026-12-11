@@ -40,7 +40,7 @@ describe('PageChanges', gitTimeout, () => {
   it('answers the changes, a diff, a file and a tick in the form their declarations read', async () => {
     const repo = busyRepo();
     const ticks = new Map<string, string>();
-    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), viewed: { list: () => ticks, set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) } });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), viewed: { list: () => ticks, set: (_id, _worktree, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) } });
     const list = declared(CHANGES, await changes.changes('p1'));
     const edited = (list.body as ChangesView).rows.find((row) => row.path === 'edited.md')!;
     const answers = [
@@ -329,7 +329,7 @@ describe('viewed ticks', gitTimeout, () => {
     const changes = keyedChanges({
       isPage: () => true,
       scope: () => scope(repo.root, gen),
-      viewed: { list: () => new Map(ticks), set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) },
+      viewed: { list: () => new Map(ticks), set: (_id, _worktree, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) },
       viewedChanged: (id, from, payload) => told.push([id, from, payload]),
       git: (args, cwd, options) => ((gen = 2), nodeGit(args, cwd, options)),
     });
@@ -350,7 +350,7 @@ describe('viewed ticks', gitTimeout, () => {
     const changes = keyedChanges({
       isPage: () => true,
       scope: () => (shown ? scope(repo.root) : null),
-      viewed: { list: () => new Map(ticks), set: (_id, _scope, path, value) => (value === null ? ticks.delete(path) : ticks.set(path, value)) },
+      viewed: { list: () => new Map(ticks), set: (_id, _worktree, _scope, path, value) => (value === null ? ticks.delete(path) : ticks.set(path, value)) },
       // The page loses its work item while git reads, and sends the tick again in a later turn.
       git: (args, cwd, options) => {
         shown = false;
@@ -379,7 +379,7 @@ describe('viewed ticks', gitTimeout, () => {
     const changes = keyedChanges({
       isPage: () => true,
       scope: () => (shown ? scope(repo.root) : null),
-      viewed: { list: () => new Map(ticks), set: (_id, _scope, path, value) => (value === null ? ticks.delete(path) : ticks.set(path, value)) },
+      viewed: { list: () => new Map(ticks), set: (_id, _worktree, _scope, path, value) => (value === null ? ticks.delete(path) : ticks.set(path, value)) },
       viewedChanged: (id, from, payload) => told.push([id, from, payload]),
       git: async (args, cwd, options) => {
         if (!waited) {
@@ -423,7 +423,7 @@ describe('viewed ticks', gitTimeout, () => {
       scope: () => scope(repo.root),
       viewed: {
         list: () => new Map(ticks),
-        set: (_id, _scope, path, value) => {
+        set: (_id, _worktree, _scope, path, value) => {
           if (fail) {
             fail = false;
             throw new Error('database is locked');
@@ -446,7 +446,7 @@ describe('viewed ticks', gitTimeout, () => {
     const changes = keyedChanges({
       isPage: () => true,
       scope: () => scope(repo.root),
-      viewed: { list: () => new Map(ticks), set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) },
+      viewed: { list: () => new Map(ticks), set: (_id, _worktree, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) },
       viewedChanged: (id, from, payload) => told.push([id, from, payload]),
     });
     const rows = async () => ((await changes.changes('p1')).body as ChangesView).rows;

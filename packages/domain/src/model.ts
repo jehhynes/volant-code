@@ -154,6 +154,8 @@ export interface Worktree {
   path: string;
   branch: string | null;
   linkedBy: 'report' | 'convention';
+  /** The latest report or link of the worktree; a ticket's worktrees list newest first. */
+  linkedAt: number;
 }
 
 /** A link a session reported for its ticket, such as an issue, a pull request or a case file. */

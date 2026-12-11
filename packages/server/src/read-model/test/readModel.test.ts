@@ -19,7 +19,7 @@ import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.volant\\windows';
-const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
+const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const, linkedAt: 0 };
 const row = (entry: WorkItemView): PageRow => readModel(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 /** A row's work item, or its pool ticket as `ticket <ID>`. */
 const idOf = (entry: PageRow): number | string => entry.workItemId ?? `ticket ${entry.ticketId}`;
@@ -312,7 +312,7 @@ describe('readModel', () => {
   });
 
   it('gives a row only the actions the server runs, its main action first', () => {
-    expect(row(item(7, { status: 'awaiting-approval', worktree })).actions).toEqual([
+    expect(row(item(7, { status: 'awaiting-approval', worktrees: [worktree] })).actions).toEqual([
       { id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null },
       { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state', form: null },
       { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' })] }) as unknown },
@@ -373,7 +373,7 @@ describe('readModel', () => {
   it('gives a row its main action, what it opens, its history and search text', () => {
     const waiting = row(
       item(7, {
-        worktree,
+        worktrees: [worktree],
         sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })],
         links: [{ id: 1, ticketId: 7, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: NOW, mentioned: false }],
       }),
@@ -419,7 +419,7 @@ describe('readModel', () => {
   });
 
   it("shows another repository's key by its short name and links by their repository", () => {
-    const dashboard = item(8, { worktree });
+    const dashboard = item(8, { worktrees: [worktree] });
     dashboard.ticket = { ...dashboard.ticket, sourceKey: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard' };
     dashboard.links = [
       { id: 1, ticketId: 8, label: 'Issue', target: 'https://github.com/Acme/Widgets/issues/5', reportedAt: NOW, mentioned: false },
@@ -551,7 +551,7 @@ describe('readModel', () => {
           item(7, {
             status: 'finished',
             readyAt: NOW - 3 * 3_600_000,
-            worktree,
+            worktrees: [worktree],
             sessions: [cliResumed({ state: 'ended', cwd: worktree.path })],
             links: [
               { id: 1, ticketId: 7, label: 'Pull request', target: 'https://github.com/o/r/pull/19002', reportedAt: NOW, mentioned: false },

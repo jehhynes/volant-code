@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { sessionFolderKey, isSessionFolder } from '@volant/domain/conversation/conversation';
 import { SKIPPED } from '../files/filePicker.js';
 import { folderRefusal } from '../sessions/sessionStarts.js';
+import { isFolder } from '../git/worktrees.js';
 
 /**
  * A folder as the server records it: its real path, which resolves links and, on Windows, the case of each name, so every spelling of one folder
@@ -39,9 +40,13 @@ export function sameSessionFolder(one: string, other: string): boolean {
   return sessionFolderKey(one) === sessionFolderKey(other);
 }
 
-/** The folder roots: the recent folders, the snapshot's repositories, and the worktrees of its work items that are not done. */
-export function folderRootsOf(recent: string[], snapshot: { repos: Array<{ name: string; folder: string }>; workItems: ReadonlyArray<{ status: string; worktree?: { path: string } | null }> }): FolderRoots {
-  return { recent, repos: snapshot.repos, worktrees: snapshot.workItems.flatMap((item) => (item.status !== 'done' && item.worktree != null ? [item.worktree.path] : [])) };
+/** The folder roots: the recent folders, the snapshot's repositories, and the worktrees of its work items that are not done whose folders exist. */
+export function folderRootsOf(
+  recent: string[],
+  snapshot: { repos: Array<{ name: string; folder: string }>; workItems: ReadonlyArray<{ status: string; worktrees: ReadonlyArray<{ path: string }> }> },
+  exists: (path: string) => boolean = isFolder,
+): FolderRoots {
+  return { recent, repos: snapshot.repos, worktrees: [...new Set(snapshot.workItems.flatMap((item) => (item.status === 'done' ? [] : item.worktrees.map((worktree) => worktree.path))))].filter(exists) };
 }
 
 /** The starting places of the New session form's folder list and the page's folder browser. */

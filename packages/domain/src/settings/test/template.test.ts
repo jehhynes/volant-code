@@ -29,7 +29,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
         `Report to Volant Code with these commands:`,
         `- node "C:/h/server.js" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`,
         `  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`,
-        `- node "C:/h/server.js" report worktree s-1 <path>, when you create a worktree.`,
+        `- node "C:/h/server.js" report worktree s-1 <path>, each time you create a worktree or start working in another one.`,
         `- node "C:/h/server.js" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.`,
         `- node "C:/h/server.js" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.`,
         `  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.`,

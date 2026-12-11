@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readModel, actionRowOf, listedRow } from '../../read-model/readModel.js';
 import type { ReadModel } from '../../read-model/readModel.js';
@@ -208,8 +211,17 @@ describe('pageActions', () => {
     const ids = (one: ReturnType<typeof item>) => rowOf(one).actions.map((action) => action.id);
 
     expect(ids(item(1, { status: 'blocked', sessions: [setup({ state: 'idle' })] }))).not.toContain('retry-in');
-    expect(ids(item(1, { status: 'blocked', sessions: [setup()], worktree: { id: 1, ticketId: 1, path: 'D:/wt/1', branch: null, linkedBy: 'report' } }))).toEqual(expect.arrayContaining(['retry']));
-    expect(ids(item(1, { status: 'blocked', sessions: [setup()], worktree: { id: 1, ticketId: 1, path: 'D:/wt/1', branch: null, linkedBy: 'report' } }))).not.toContain('retry-in');
+    const linked = (path: string) => item(1, { status: 'blocked', sessions: [setup()], worktrees: [{ id: 1, ticketId: 1, path, branch: null, linkedBy: 'report', linkedAt: 0 }] });
+    const folder = mkdtempSync(join(tmpdir(), 'volant-wt-'));
+
+    try {
+      expect(ids(linked(folder))).toEqual(expect.arrayContaining(['retry']));
+      expect(ids(linked(folder))).not.toContain('retry-in');
+      // A linked worktree whose folder is gone counts as none, as the setup that Retry runs again does.
+      expect(ids(linked(join(folder, 'gone')))).toEqual(expect.arrayContaining(['retry', 'retry-in']));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
     expect(ids(item(1, { status: 'failed', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry-in');
     expect(ids(item(1, { status: 'blocked', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry');
   });

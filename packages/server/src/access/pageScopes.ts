@@ -349,7 +349,7 @@ export class PageScopes implements ScopeSource {
     page.title = item === null || ticket === null ? page.title : shownTitle(item, ticket);
     // A ticket with no root of its own, as a GitHub issue's, stores ''; it has no folder until a session or worktree gives one.
     page.folder = (shown === undefined ? null : (windowFolders(shown)?.[0] ?? null)) ?? (ticket?.repoRoot || null);
-    page.linked = shown?.worktree?.path || null;
+    page.linked = shown?.worktrees.find((worktree) => (this.deps.isFolder ?? isFolder)(worktree.path))?.path ?? null;
   }
 
   /**

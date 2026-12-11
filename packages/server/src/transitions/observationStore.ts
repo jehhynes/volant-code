@@ -12,7 +12,7 @@ import { doneChecked } from '@volant/domain/transitions/doneCheck';
 import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
 import { stop, stopFailed, stopSucceeded } from '@volant/domain/transitions/sessionStop';
 import type { StopCandidate, StopEvent, StopResultEvent } from '@volant/domain/transitions/sessionStop';
-import { startSession } from './startsStore.js';
+import { liveWorktree, startSession } from './startsStore.js';
 import type { StartContext, StartStore } from './startsStore.js';
 import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval, returnsToItsApproval, setStatus, stopOf } from './statusStore.js';
 
@@ -45,7 +45,7 @@ function stateRecords(store: ObservationStore, context: ObservationContext, sess
     item,
     approval: item === null ? null : store.work.approval(item.id),
     doneCheck: store.sessions.doneCheck(session.id),
-    worktree: item !== null && store.work.worktreeFor(item.ticketId) !== null,
+    worktree: item !== null && liveWorktree(store.work, context.isFolder, item.ticketId) !== null,
     questionCard: () => context.questionCard(session.id),
   };
 }
@@ -111,9 +111,9 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
     }
 
     // A usage limit is a wait, not a failure, so it blocks the work item until the operator retries after the reset.
-    if (item.unassignedAt === null && store.work.worktreeFor(item.ticketId) === null && session.rateLimit != null) {
+    if (item.unassignedAt === null && liveWorktree(store.work, context.isFolder, item.ticketId) === null && session.rateLimit != null) {
       block(store, context.now, item.id, SETUP_AT_LIMIT);
-    } else if (item.unassignedAt === null && store.work.worktreeFor(item.ticketId) === null) {
+    } else if (item.unassignedAt === null && liveWorktree(store.work, context.isFolder, item.ticketId) === null) {
       fail(store, context.now, item.id, SETUP_WITHOUT_WORKTREE);
     } else {
       finishSetup(store, context, item, session);
@@ -300,7 +300,7 @@ export function applyLimitsDue(store: ObservationStore, context: ObservationCont
     if (waitsOnLimit(session) && timedOut(session.rateLimit!, now)) {
       const item = latest(store, session);
 
-      write(store, context, limitTimeout(session, item, { worktree: item !== null && store.work.worktreeFor(item.ticketId) !== null, held: context.stopTarget(session) !== null }));
+      write(store, context, limitTimeout(session, item, { worktree: item !== null && liveWorktree(store.work, context.isFolder, item.ticketId) !== null, held: context.stopTarget(session) !== null }));
     }
   }
 }

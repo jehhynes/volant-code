@@ -8,6 +8,7 @@ import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
+import { isFolder } from '../git/worktrees.js';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { ActionForm, ActionOffer, ActionRow, FormField, WorkActionEntry } from './workActions.js';
 
@@ -128,7 +129,7 @@ function guidance(playbook: string | null, playbooks: string[]): ActionForm {
 function retryInForm(item: WorkItemView): ActionForm | null {
   const labels = Object.values(item.providerLabels);
 
-  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktree !== null || item.interactive === true || labels.length < 2) {
+  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isFolder(worktree.path)) || item.interactive === true || labels.length < 2) {
     return null;
   }
 

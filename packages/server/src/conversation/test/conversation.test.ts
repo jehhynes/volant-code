@@ -63,7 +63,7 @@ describe('standalone sessions on the page', () => {
       const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
       store.sessions.insertSession(one as StoredSession);
-      standaloneItems.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, worktree: null, focus: null, sessions: [one] }));
+      standaloneItems.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, worktrees: [], focus: null, sessions: [one] }));
 
       return workItem.id;
     };

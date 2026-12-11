@@ -23,7 +23,7 @@ import type { LocalOpened } from './localFiles.js';
 export type OpenLocal = (scope: WorkItemScope, target: string, paired: boolean) => Promise<LocalOpened | null>;
 
 export interface PageLocalFilesDeps {
-  store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreeFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'> };
+  store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreesFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'> };
   settings(): Settings;
   /** The list as it stands, whose row names an awaiting-approval report's draft. */
   model(): Pick<ReadModel, 'groups'>;
@@ -46,9 +46,9 @@ export function pageLocalFiles({ store, settings, model, providerRoots, volantFo
     const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
     const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
     const root = ticket === null ? null : ticketRoot(settings(), ticket);
-    const worktree = ticketId === undefined ? null : (store.work.worktreeFor(ticketId)?.path ?? null);
+    const worktrees = ticketId === undefined ? [] : store.work.worktreesFor(ticketId).map((worktree) => worktree.path);
     // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
-    const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];
+    const checkouts = [...worktrees, ...(await Promise.all(worktrees.map((worktree) => mainCheckout(worktree)))), root !== null && 'root' in root ? root.root : null];
     const row = listedRow(model(), { workItemId: scope.workItemId });
     const report = row === null ? null : pageReportOf(row);
 

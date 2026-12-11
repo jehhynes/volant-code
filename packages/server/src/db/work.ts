@@ -13,6 +13,22 @@ import type { Change, ChangeRecorder } from './changes.js';
 
 export type NewWorktree = Omit<Worktree, 'id'>;
 
+/** A worktree's newest use (`WorkQueries.workItemsAtWorktrees`): the work item, its title (`shownTitle`) and status, and when. */
+export interface WorktreeUse {
+  id: number;
+  title: string;
+  status: WorkItemStatus;
+  at: number;
+}
+
+/**
+ * How two worktree paths are compared: on Windows git names a worktree C:/..., which a stored path may spell with backslashes or another case
+ * (`pathKey`); elsewhere paths differ by case and a backslash is a file name character, so only a trailing separator is ignored.
+ */
+export function pathKeyOn(platform: NodeJS.Platform): (path: string) => string {
+  return platform === 'win32' ? pathKey : (one: string) => one.replace(/\/+$/, '');
+}
+
 /** What the list's rows read of some work items and tickets (`WorkQueries.listRecords`), each in the order its single-row read gives. */
 export interface ListRecords {
   tickets: Ticket[];
@@ -79,7 +95,8 @@ export interface DoneSearchEntry {
   /** The operator's name for it, or null. */
   name: string | null;
   ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'adhocKey'>;
-  branch: string | null;
+  /** Its ticket's worktrees' branches, newest first. */
+  branches: string[];
   /** The targets of its ticket's links. */
   links: string[];
 }
@@ -173,6 +190,7 @@ const WORKTREE: Columns<Worktree> = {
   path: text,
   branch: optionalText,
   linkedBy: oneOf<Worktree['linkedBy']>({ report: true, convention: true }),
+  linkedAt: number,
 };
 
 /** Reads a `worktrees` row; throws naming the column when the row does not hold a linked worktree. */
@@ -243,7 +261,7 @@ export function decodeDoneSearchEntry(row: StoredRow): DoneSearchEntry {
       sourceKey: read(text, 'tickets', 'sourceKey'),
       adhocKey: read(optionalText, 'tickets', 'adhocKey'),
     },
-    branch: read(optionalText, 'worktrees', 'branch'),
+    branches: read(LINK_TARGETS, 'worktrees', 'branches'),
     links: read(LINK_TARGETS, 'links', 'links'),
   };
 }
@@ -304,10 +322,12 @@ export class WorkQueries {
   readonly #addLink: StatementSync;
   readonly #findLink: StatementSync;
   readonly #linksFor: StatementSync;
-  readonly #worktreeFor: StatementSync;
-  readonly #linkWorktree: StatementSync;
-  readonly #findWorktree: StatementSync;
-  readonly #worktreePaths: StatementSync;
+  readonly #worktreesFor: StatementSync;
+  readonly #addWorktree: StatementSync;
+  readonly #moveWorktree: StatementSync;
+  readonly #worktree: StatementSync;
+  readonly #worktreeUses: StatementSync;
+  readonly #sessionUses: StatementSync;
 
   constructor(db: DatabaseSync, recorder: ChangeRecorder) {
     this.#statements = new Statements(db);
@@ -348,10 +368,10 @@ export class WorkQueries {
     this.#doneSearchEntries = db.prepare(
       `SELECT w.id, w.playbook, w.taskPrompt IS NOT NULL AS prompted, w.interactive, w.name,
         w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
-        t.title, t.source, t.sourceKey, t.adhocKey, wt.branch,
+        t.title, t.source, t.sourceKey, t.adhocKey,
+        (SELECT json_group_array(b.branch) FROM (SELECT branch FROM worktrees WHERE ticketId = w.ticketId AND branch IS NOT NULL ORDER BY linkedAt DESC, id DESC) b) AS branches,
         (SELECT json_group_array(l.target) FROM links l WHERE l.ticketId = w.ticketId) AS links
       FROM workItems w JOIN tickets t ON t.id = w.ticketId
-        LEFT JOIN worktrees wt ON wt.ticketId = w.ticketId
       WHERE w.status = 'done' AND w.doneAt >= ? AND w.doneAt < ? AND t.snoozed = 0 ORDER BY w.doneAt DESC, w.id DESC`,
     );
     this.#triage = db.prepare('SELECT * FROM triages WHERE id = ?');
@@ -375,14 +395,19 @@ export class WorkQueries {
     );
     this.#findLink = db.prepare('SELECT * FROM links WHERE ticketId = :ticketId AND target = :target');
     this.#linksFor = db.prepare('SELECT * FROM links WHERE ticketId = ? ORDER BY id');
-    this.#worktreeFor = db.prepare('SELECT * FROM worktrees WHERE ticketId = ?');
-    this.#linkWorktree = db.prepare(
-      'INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (:ticketId, :path, :branch, :linkedBy) ' +
-        'ON CONFLICT (ticketId) DO UPDATE SET path = excluded.path, branch = excluded.branch, linkedBy = excluded.linkedBy',
+    this.#worktreesFor = db.prepare('SELECT * FROM worktrees WHERE ticketId = ? ORDER BY linkedAt DESC, id DESC');
+    this.#addWorktree = db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (:ticketId, :path, :branch, :linkedBy, :linkedAt)');
+    this.#moveWorktree = db.prepare('UPDATE worktrees SET path = :path, branch = :branch, linkedBy = :linkedBy, linkedAt = :linkedAt WHERE id = :id');
+    this.#worktree = db.prepare('SELECT * FROM worktrees WHERE id = ?');
+    // Each ticket's newest work item, with the worktrees linked to the ticket and when.
+    this.#worktreeUses = db.prepare(
+      `SELECT wt.path AS path, wt.linkedAt AS at, w.id AS id, COALESCE(w.name, t.title) AS title, w.status AS status FROM worktrees wt
+        JOIN workItems w ON w.id = (SELECT MAX(id) FROM workItems WHERE ticketId = wt.ticketId) JOIN tickets t ON t.id = wt.ticketId`,
     );
-    this.#findWorktree = db.prepare('SELECT * FROM worktrees WHERE ticketId = :ticketId');
-    this.#worktreePaths = db.prepare(
-      'SELECT wt.path AS path, w.id AS id, COALESCE(w.name, t.title) AS title FROM worktrees wt JOIN workItems w ON w.ticketId = wt.ticketId JOIN tickets t ON t.id = wt.ticketId ORDER BY w.id DESC',
+    // Each session's folder and start, with its work item.
+    this.#sessionUses = db.prepare(
+      `SELECT s.cwd AS path, s.startedAt AS at, w.id AS id, COALESCE(w.name, t.title) AS title, w.status AS status FROM sessions s
+        JOIN workItems w ON w.id = s.workItemId JOIN tickets t ON t.id = w.ticketId WHERE s.cwd <> ''`,
     );
   }
 
@@ -628,26 +653,54 @@ export class WorkQueries {
     }
   }
 
-  worktreeFor(ticketId: number): Worktree | null {
-    const row = this.#worktreeFor.get(ticketId);
-
-    return row === undefined ? null : decodeWorktree(row);
+  /** The ticket's worktrees, newest link first, whether or not their folders exist. */
+  worktreesFor(ticketId: number): Worktree[] {
+    return this.#worktreesFor.all(ticketId).map(decodeWorktree);
   }
 
-  /** The newest work item whose ticket's linked worktree is at `path`, with its title (`shownTitle`). */
-  workItemAtWorktree(path: string, platform: NodeJS.Platform = process.platform): { id: number; title: string } | null {
-    // On Windows git names a worktree C:/..., which a stored path may spell with backslashes or another case (`pathKey`); elsewhere paths
-    // differ by case and a backslash is a file name character, so only a trailing separator is ignored.
-    const key = platform === 'win32' ? pathKey : (one: string) => one.replace(/\/+$/, '');
-    const wanted = key(path);
-    const found = this.#worktreePaths.all().find((row) => key(text.read(row['path'], 'worktrees', 'path')) === wanted);
+  /**
+   * The newest use of each worktree of `paths`, by its path: the newest of its link to a ticket, which counts for that ticket's newest work
+   * item, and a session's start in it, which counts for that session's work item; a path with no use is left out.
+   */
+  workItemsAtWorktrees(paths: readonly string[], platform: NodeJS.Platform = process.platform): Map<string, WorktreeUse> {
+    const key = pathKeyOn(platform);
+    const wanted = new Map(paths.map((path) => [key(path), path]));
+    const found = new Map<string, WorktreeUse>();
 
-    return found === undefined ? null : { id: number.read(found['id'], 'workItems', 'id'), title: text.read(found['title'], 'tickets', 'title') };
+    for (const row of [...this.#worktreeUses.all(), ...this.#sessionUses.all()]) {
+      const path = wanted.get(key(text.read(row['path'], 'worktrees', 'path')));
+      const use = {
+        id: number.read(row['id'], 'workItems', 'id'),
+        title: text.read(row['title'], 'tickets', 'title'),
+        status: WORK_ITEM.status.read(row['status'], 'workItems', 'status'),
+        at: number.read(row['at'], 'worktrees', 'at'),
+      };
+      const kept = path === undefined ? undefined : found.get(path);
+
+      if (path !== undefined && (kept === undefined || use.at > kept.at || (use.at === kept.at && use.id > kept.id))) {
+        found.set(path, use);
+      }
+    }
+
+    return found;
   }
 
-  /** Links the ticket's worktree, replacing an earlier link. */
-  linkWorktree(worktree: NewWorktree): void {
-    this.#upsert('worktrees', WORKTREE, this.#linkWorktree, this.#findWorktree, worktree, ['ticketId'], decodeWorktree, worktreeChanges);
+  /**
+   * Links a worktree to the ticket: a path the ticket has not listed is added, and one it has, by `pathKey` on Windows, moves to the top with
+   * the path as given now.
+   */
+  linkWorktree(worktree: NewWorktree, platform: NodeJS.Platform = process.platform): void {
+    const key = pathKeyOn(platform);
+    const listed = this.worktreesFor(worktree.ticketId);
+    const before = listed.find((one) => key(one.path) === key(worktree.path)) ?? null;
+    // A worktree listed already keeps its stored spelling, which its Viewed ticks and pick are kept under; and a link in the same millisecond
+    // as the newest still lists first.
+    const newest = listed[0];
+    const linkedAt = newest !== undefined && newest.id === before?.id ? Math.max(worktree.linkedAt, newest.linkedAt) : Math.max(worktree.linkedAt, (newest?.linkedAt ?? -1) + 1);
+    const { ticketId, ...moved } = writeRow('worktrees', WORKTREE, { ...worktree, path: before?.path ?? worktree.path, linkedAt });
+    const id = before === null ? Number(this.#addWorktree.run({ ticketId: ticketId!, ...moved }).lastInsertRowid) : (this.#moveWorktree.run({ ...moved, id: before.id }), before.id);
+
+    this.#record(() => worktreeChanges(before, decodeWorktree(this.#worktree.get(id)!)));
   }
 
   /** Adds a link to the ticket; a link to the same target replaces its label, and stays unmentioned once a session reported it. */

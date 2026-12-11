@@ -1,4 +1,10 @@
+import { statSync } from 'node:fs';
 import type { Git } from './command.js';
+
+/** Whether a folder exists, as a linked worktree must for Volant Code to list it, read it or start a session in it. */
+export function isFolder(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+}
 
 export interface GitWorktree {
   path: string;

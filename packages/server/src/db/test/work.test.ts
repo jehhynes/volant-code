@@ -4,7 +4,8 @@ import type { StoredRow } from '../columns.js';
 import { decodeApproval, decodeComment, decodeDoneSearchEntry, decodeLink, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../work.js';
 import type { NewTicket, NewWorkItem } from '../../../../domain/src/transitions/domain.js';
 import type { Change, ChangeRecorder } from '../changes.js';
-import type { ApprovalState } from '../../../../domain/src/model.js';
+import type { ApprovalState, Session } from '../../../../domain/src/model.js';
+import { SessionQueries } from '../sessions.js';
 import { migrated } from './migrated.js';
 
 const TICKET_ROW = {
@@ -29,6 +30,9 @@ const TICKET_ROW = {
   blockers: '[{"url":"https://example.com/acme/app/6","ref":"#6","title":"Blocker"}]',
   repo: 'acme/app',
 };
+
+/** A session of work item 1, which each test gives its own ID, work item, folder and start. */
+const NEW_SESSION: Session = { id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme/app', state: 'running', stateAt: 10, turnAt: 10, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 10, endedAt: null, released: false, releasing: false, question: null, reports: ['done'], retiredIds: [] };
 
 const NEW_TICKET: NewTicket = {
   source: 'acme',
@@ -124,7 +128,7 @@ const DONE_SEARCH_ROW = {
   sourceKey: '7',
   sourceId: null,
   adhocKey: null,
-  branch: 'fix-7',
+  branches: '["fix-7"]',
   links: '["https://example.com/acme/app/pull/8"]',
 };
 
@@ -154,7 +158,7 @@ describe('work row decoders', () => {
   });
 
   it('read a linked worktree, and refuse one whose column has the wrong type, naming the column', () => {
-    const row = { id: 2, ticketId: 1, path: 'D:/acme/app-7', branch: null, linkedBy: 'convention' };
+    const row = { id: 2, ticketId: 1, path: 'D:/acme/app-7', branch: null, linkedBy: 'convention', linkedAt: 0 };
 
     expect(decodeWorktree(row)).toEqual(row);
     expect(() => decodeWorktree({ ...row, path: null })).toThrow("A worktrees row's path is not text.");
@@ -196,7 +200,7 @@ describe('work row decoders', () => {
       first: true,
       name: 'App fix',
       ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null },
-      branch: 'fix-7',
+      branches: ['fix-7'],
       links: ['https://example.com/acme/app/pull/8'],
     });
   });
@@ -208,6 +212,7 @@ describe('work row decoders', () => {
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, doneReason: 1 })).toThrow("A workItems row's doneReason is not text.");
     expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, title: null })).toThrow("A tickets row's title is not text.");
     expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, links: '[1]' })).toThrow("A links row's links is not a JSON list of text.");
+    expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, branches: '[null]' })).toThrow("A worktrees row's branches is not a JSON list of text.");
   });
 
   it('refuse a ticket row whose column has the wrong type, naming the column', () => {
@@ -311,7 +316,10 @@ describe('WorkQueries', () => {
 
     work.updateWorkItem(parent.id, { status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.' });
     const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'finished', readyAt: 12 });
-    db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7', 'fix-7', 'report');
+    // Two worktrees of the ticket, one with no branch: the done work item is still one entry, with the branches newest first.
+    db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7', 'fix-7', 'report', 2);
+    db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7b', 'fix-7b', 'report', 3);
+    db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7c', null, 'report', 4);
 
     expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null, name: null, icon: null, color: null, pinnedAt: null, mode: null });
     expect(work.workItem(99)).toBeNull();
@@ -320,7 +328,7 @@ describe('WorkQueries', () => {
     expect(work.workItems(21).map((one) => one.id)).toEqual([child.id]);
     expect(work.workItems(20).map((one) => one.id)).toEqual([child.id, parent.id]);
     expect(work.doneSearchEntries(0, 100)).toEqual([
-      { id: parent.id, playbook: 'dev:fix', prompted: true, interactive: false, first: true, name: null, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null }, branch: 'fix-7', links: [] },
+      { id: parent.id, playbook: 'dev:fix', prompted: true, interactive: false, first: true, name: null, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null }, branches: ['fix-7b', 'fix-7'], links: [] },
     ]);
   });
 
@@ -354,29 +362,56 @@ describe('WorkQueries', () => {
     expect(log.changes).toEqual([{ ticketId: ticket.id, workItemId: null, sessionId: null, type: 'triage-discarded', triageId: pool.id }]);
   });
 
-  it('links the worktree of a ticket in a database given only its connection, recording the first link as added and a relink as moved', () => {
+  it('links worktrees to a ticket in a database given only its connection, recording a new path as added and a path linked again as moved', () => {
     const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
     log.changes.length = 0;
-    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: 'fix-7', linkedBy: 'convention' });
-    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7b', branch: null, linkedBy: 'report' });
+    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: 'fix-7', linkedBy: 'convention', linkedAt: 1 });
+    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7b', branch: null, linkedBy: 'report', linkedAt: 2 });
+    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: 'fix-7b', linkedBy: 'report', linkedAt: 3 });
 
-    expect(work.worktreeFor(ticket.id)).toEqual({ id: expect.any(Number), ticketId: ticket.id, path: 'D:/acme/app-7b', branch: null, linkedBy: 'report' });
-    expect(work.worktreeFor(99)).toBeNull();
+    expect(work.worktreesFor(ticket.id).map((one) => [one.path, one.branch, one.linkedBy, one.linkedAt])).toEqual([
+      ['D:/acme/app-7', 'fix-7b', 'report', 3],
+      ['D:/acme/app-7b', null, 'report', 2],
+    ]);
     const owner = { ticketId: ticket.id, workItemId: null, sessionId: null };
 
     expect(log.changes).toEqual([
       { ...owner, type: 'worktree-added', path: 'D:/acme/app-7', branch: 'fix-7' },
-      { ...owner, type: 'worktree-moved', path: 'D:/acme/app-7b' },
-      { ...owner, type: 'field', entity: 'worktree', field: 'branch', from: 'fix-7', to: null },
+      { ...owner, type: 'worktree-added', path: 'D:/acme/app-7b', branch: null },
+      { ...owner, type: 'worktree-moved', path: 'D:/acme/app-7' },
+      { ...owner, type: 'field', entity: 'worktree', field: 'branch', from: 'fix-7', to: 'fix-7b' },
       { ...owner, type: 'field', entity: 'worktree', field: 'linkedBy', from: 'convention', to: 'report' },
     ]);
-    expect(work.workItemAtWorktree('d:\\acme\\app-7b\\', 'win32')).toEqual({ id: item.id, title: 'Fix the app' });
-    expect(work.workItemAtWorktree('D:/acme/app-7b/', 'linux')).toEqual({ id: item.id, title: 'Fix the app' });
-    expect(work.workItemAtWorktree('d:/acme/app-7b', 'linux')).toBeNull();
+    const at = (path: string, platform: NodeJS.Platform) => work.workItemsAtWorktrees([path], platform).get(path) ?? null;
+
+    expect(at('d:\\acme\\app-7b\\', 'win32')).toEqual({ id: item.id, title: 'Fix the app', status: item.status, at: 2 });
+    expect(at('D:/acme/app-7b/', 'linux')).toEqual({ id: item.id, title: 'Fix the app', status: item.status, at: 2 });
+    expect(at('d:/acme/app-7b', 'linux')).toBeNull();
+  });
+
+  it("finds a worktree's newest use: a link to a ticket, for its newest work item, or a session's start in it, for that session's work item", () => {
+    const work = new WorkQueries(db, recorder());
+    const linked = work.insertTicket(NEW_TICKET);
+    const linkedItem = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: linked.id });
+    const other = work.insertTicket({ ...NEW_TICKET, sourceKey: 'acme/app#8', title: 'Other' });
+    const otherItem = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: other.id });
+    const sessions = new SessionQueries(db, recorder());
+
+    work.linkWorktree({ ticketId: linked.id, path: 'D:/acme/app-7', branch: null, linkedBy: 'report', linkedAt: 10 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'older', workItemId: otherItem.id, cwd: 'D:/acme/app-7', startedAt: 5 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'newer', workItemId: otherItem.id, cwd: 'D:/acme/app-8', startedAt: 20 });
+
+    const found = work.workItemsAtWorktrees(['D:/acme/app-7', 'D:/acme/app-8', 'D:/acme/app-9'], 'linux');
+
+    expect(Object.fromEntries([...found].map(([path, use]) => [path, [use.id, use.at]]))).toEqual({ 'D:/acme/app-7': [linkedItem.id, 10], 'D:/acme/app-8': [otherItem.id, 20] });
+
+    // A later session in the linked worktree is its newest use.
+    sessions.insertSession({ ...NEW_SESSION, id: 'latest', workItemId: otherItem.id, cwd: 'D:/acme/app-7', startedAt: 30 });
+    expect(work.workItemsAtWorktrees(['D:/acme/app-7'], 'linux').get('D:/acme/app-7')).toMatchObject({ id: otherItem.id, title: 'Other', at: 30 });
   });
 
   it('keeps links in a database given only its connection: a repeated target replaces its label and stays unmentioned once reported', () => {
@@ -461,7 +496,7 @@ describe('WorkQueries', () => {
     const triages = tickets.map((ticket, index) => [work.insertTriage({ ...base, ticketId: ticket.id, workItemId: null }).id, work.insertTriage({ ...base, ticketId: ticket.id, workItemId: items[index * 2]!.id }).id]);
 
     for (const ticket of tickets) {
-      work.linkWorktree({ ticketId: ticket.id, path: `D:/acme/app-${ticket.id}`, branch: null, linkedBy: 'report' });
+      work.linkWorktree({ ticketId: ticket.id, path: `D:/acme/app-${ticket.id}`, branch: null, linkedBy: 'report', linkedAt: 0 });
       work.addLink({ ticketId: ticket.id, label: 'PR', target: `https://example.com/acme/app/pull/${ticket.id}`, reportedAt: 1, mentioned: false });
       work.addLink({ ticketId: ticket.id, label: 'Issue', target: `https://example.com/acme/app/${ticket.id}0`, reportedAt: 2, mentioned: true });
     }
@@ -638,7 +673,7 @@ describe('WorkQueries', () => {
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const triage = work.insertTriage({ ticketId: ticket.id, workItemId: item.id, context: null, playbook: null, model: null, startedAt: 3, endedAt: null, error: null, immediacy: null, severity: null, focus: null });
 
-    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: null, linkedBy: 'report' });
+    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: null, linkedBy: 'report', linkedAt: 0 });
     work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'none', approved: false });
     // The approvals table's CHECK constraint refuses the value, as it would not in a database written another way.
     db.exec(`PRAGMA ignore_check_constraints = ON; UPDATE ${table} SET ${column} = 'paused'`);
@@ -646,7 +681,7 @@ describe('WorkQueries', () => {
     const reads = {
       workItems: () => work.workItem(item.id),
       triages: () => work.triage(triage.id),
-      worktrees: () => work.worktreeFor(ticket.id),
+      worktrees: () => work.worktreesFor(ticket.id),
       approvals: () => work.approval(item.id),
     } as Record<string, () => unknown>;
 

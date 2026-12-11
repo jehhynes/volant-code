@@ -20,7 +20,7 @@ export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'w
 
 /** What the sources service reads and writes in the store: the on/off states, and the tickets and worktrees its reads concern. */
 export type SourceStore = Pick<Store, 'enabledSources' | 'setSourceEnabled' | 'keepSourceStates'> & {
-  work: Pick<Store['work'], 'fillDefaultRepository' | 'currentTickets' | 'claimedTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreeFor'>;
+  work: Pick<Store['work'], 'fillDefaultRepository' | 'currentTickets' | 'claimedTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreesFor'>;
 };
 
 export interface SourcesDeps {
@@ -244,7 +244,7 @@ export class SourcesService {
       const ticket = key === null ? null : this.deps.store.work.findTicket(name, key);
 
       // The flow links only a ticket without a worktree, and each event rebuilds the views, so a linked ticket gets none.
-      if (key !== null && ticket !== null && this.deps.store.work.worktreeFor(ticket.id) === null) {
+      if (key !== null && ticket !== null && this.deps.store.work.worktreesFor(ticket.id).length === 0) {
         this.deps.send({ type: 'worktree-found', source: name, sourceKey: key, path: worktree.path, branch: worktree.branch! });
       }
     }

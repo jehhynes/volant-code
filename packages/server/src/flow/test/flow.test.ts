@@ -407,19 +407,45 @@ describe('setup', () => {
     expect(h.status(1)).toBe('running');
   });
 
-  it('accepts a worktree found by branch convention, and a report replaces it', () => {
+  it('accepts a worktree found by branch convention only for a ticket with none, and a report adds one above it', () => {
     const h = new Harness();
     const setup = toSetup(h);
 
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '15619', path: 'D:/wt/conv', branch: '15619-x' });
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '15619', path: 'D:/wt/other', branch: '15619-y' });
-    expect(h.store.work.worktreeFor(1)).toMatchObject({ path: 'D:/wt/conv', linkedBy: 'convention' });
+    expect(h.store.work.worktreesFor(1)).toEqual([expect.objectContaining({ path: 'D:/wt/conv', linkedBy: 'convention', linkedAt: h.now })]);
 
     h.report(setup, { kind: 'worktree', path: 'D:/wt/new', branch: null });
-    expect(h.store.work.worktreeFor(1)).toMatchObject({ path: 'D:/wt/new', linkedBy: 'report' });
+    expect(h.store.work.worktreesFor(1).map((one) => [one.path, one.linkedBy])).toEqual([
+      ['D:/wt/new', 'report'],
+      ['D:/wt/conv', 'convention'],
+    ]);
 
     const task = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
     expect(task.cwd).toBe('D:/wt/new');
+  });
+
+  it('starts the task in the newest worktree whose folder exists, a report again moving one to the top, and runs setup again when every folder is gone', () => {
+    const h = new Harness();
+    const setup = toSetup(h);
+
+    h.report(setup, { kind: 'worktree', path: 'D:/wt/a', branch: 'a' });
+    h.now += 1;
+    h.report(setup, { kind: 'worktree', path: 'D:/wt/b', branch: 'b' });
+    h.now += 1;
+    // Reported again, A moves above B.
+    h.report(setup, { kind: 'worktree', path: 'D:/wt/a', branch: 'a' });
+    expect(h.store.work.worktreesFor(1).map((one) => one.path)).toEqual(['D:/wt/a', 'D:/wt/b']);
+    h.goneFolders.add('D:/wt/a');
+
+    const task = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
+    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/wt/b' });
+
+    // Once both folders are gone the ticket has no worktree to work in: a new session needs setup first.
+    h.goneFolders.add('D:/wt/b');
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' }).refused).toMatch(/^This playbook requires a worktree/);
+    h.goneFolders.delete('D:/wt/b');
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' }).refused).toBeNull();
   });
 
   it('fails when the setup session ends without a worktree, and Retry starts a new setup', () => {

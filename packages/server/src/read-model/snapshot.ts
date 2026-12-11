@@ -74,7 +74,8 @@ export interface WorkItemView extends WorkItem {
   /** The URL an item window opens: the latest successful triage's focus, else the ticket's URL. */
   focus: string | null;
   sessions: ShownSession[];
-  worktree: Worktree | null;
+  /** Its ticket's worktrees, newest link first, whether or not their folders exist. */
+  worktrees: Worktree[];
   links: Link[];
   /** The operator's comments, oldest first. */
   comments: Comment[];
@@ -221,7 +222,8 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
   const states = new Map(store.conversations.workItemStatesAmong(ids).map((state) => [state.workItemId, state]));
   const triages = groupBy(records.triages, (triage) => triage.workItemId);
   const poolTriages = groupBy(records.triages.filter((triage) => triage.workItemId === null), (triage) => triage.ticketId);
-  const worktrees = new Map(records.worktrees.map((worktree) => [worktree.ticketId, worktree]));
+  // `listRecords` reads them by ID; a ticket's list is newest link first.
+  const worktrees = groupBy([...records.worktrees].sort((a, b) => b.linkedAt - a.linkedAt || b.id - a.id), (worktree) => worktree.ticketId);
   const links = groupBy(records.links, (link) => link.ticketId);
   const comments = groupBy(records.comments, (comment) => comment.workItemId);
   const approvals = new Map(records.approvals.map((approval) => [approval.workItemId, approval]));
@@ -260,7 +262,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       sessions: sessionViews,
       ...leftoversOf(stored.at(-1)),
       ...(stored.at(-1)?.state === 'ended' && resuming.has(stored.at(-1)!.id) ? { resuming: true as const } : {}),
-      worktree: worktrees.get(item.ticketId) ?? null,
+      worktrees: worktrees.get(item.ticketId) ?? [],
       links: links.get(item.ticketId) ?? [],
       comments: comments.get(item.id) ?? [],
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),

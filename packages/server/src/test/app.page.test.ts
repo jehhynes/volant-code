@@ -457,7 +457,7 @@ describe('createServerApp', () => {
     const ticketId = (app.services.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
-    writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
+    writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report', linkedAt: 0 });
     writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
     writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none', approved: false });
     writer.close();

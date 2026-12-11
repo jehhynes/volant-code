@@ -22,6 +22,7 @@ const OWNED: Record<string, string[]> = {
   doneChecks: ['sessions'],
   pageTabs: ['workItems'],
   viewedFiles: ['workItems'],
+  worktreeViews: ['workItems'],
 };
 
 /** How a test names a row of each table: by its ID, else by the columns that key it. */
@@ -33,6 +34,7 @@ const KEYS: Record<string, (row: Record<string, unknown>) => string> = {
   doneChecks: (row) => `${row['sessionId']}`,
   pageTabs: (row) => `${row['workItemId']}`,
   viewedFiles: (row) => `${row['workItemId']}/${row['path']}`,
+  worktreeViews: (row) => `${row['workItemId']}/${row['path']}`,
   historyRevisions: (row) => `${row['ticketId']}:${row['revision']}`,
   pagePrefs: (row) => `${row['name']}`,
   operations: (row) => `${row['opId']}`,
@@ -65,7 +67,8 @@ const ROWS = `
   INSERT INTO pageTabs (workItemId, tab) VALUES (1, 'console'), (2, 'browser');
   INSERT INTO viewedFiles (workItemId, path, hash, at) VALUES (1, 'src/a.ts', 'h1', 1), (2, 'src/b.ts', 'h2', 1);
   INSERT INTO links (ticketId, label, target, reportedAt) VALUES (1, 'PR', 'https://example.test/pr/1', 1);
-  INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (1, 'D:/acme-wt', 'fix-one', 'report');
+  INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (1, 'D:/acme-wt', 'fix-one', 'report', 1);
+  INSERT INTO worktreeViews (workItemId, path, picked, seenStamp) VALUES (1, 'D:/acme-wt', 1, 's1'), (2, 'D:/acme', 0, 's2');
   INSERT INTO claims (ticketId, key, at, sessionId, workItemId, playbook) VALUES (2, 'assign-1', 1, 'z1', 1, 'dev:fix');
   INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId, fact) VALUES
     (101, 1, 'start', 'operator', 1, 1, NULL, '{"type":"changed"}'), (102, 1, 'poll', 'source', 1, NULL, NULL, '{"type":"changed"}'), (103, 1, 'start', 'operator', 2, 2, NULL, '{"type":"changed"}');
@@ -181,6 +184,7 @@ describe('rows a work item owns', () => {
       triages: ['1'],
       viewedFiles: ['1/src/a.ts'],
       workItems: ['1'],
+      worktreeViews: ['1/D:/acme-wt'],
     });
     expect(missing(after, before)).toEqual({ historyRevisions: ['1:5'] });
   });
@@ -203,7 +207,9 @@ describe('rows a work item owns', () => {
     store.conversations.addDismissal('z1', 'r1', 'port', 9);
     expect(store.conversations.addExternalArtifact(1, 'D:/notes/late.md', null, null, 9)).toBe(false);
     store.pageState.setPageTabs(1, { tab: 'console', closed: [] });
-    store.pageState.setViewedFile(1, 'src/a.ts', 'h9', 9);
+    store.pageState.setViewedFile(1, '', 'src/a.ts', 'h9', 9);
+    store.pageState.setPick(1, 'D:/acme-wt');
+    store.pageState.setSeen(1, 'D:/acme-wt', 's9');
 
     expect(store.conversations.message('m9')).toBeNull();
     expect(store.conversations.reply('r9')).toBeNull();
@@ -213,7 +219,8 @@ describe('rows a work item owns', () => {
     expect(store.conversations.dismissals('z1')).toEqual([]);
     expect(store.conversations.externalArtifacts(1)).toEqual([]);
     expect(store.pageState.pageTabs(1)).toBeNull();
-    expect(store.pageState.viewedFiles(1)).toEqual(new Map());
+    expect(store.pageState.viewedFiles(1, '')).toEqual(new Map());
+    expect(store.pageState.worktreeView(1)).toEqual({ pick: null, seen: new Map() });
     store.close();
   });
 });

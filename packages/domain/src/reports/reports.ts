@@ -108,6 +108,8 @@ export interface ReportChanges {
 export interface ReportReaders {
   /** The git worktree at `path`, or null when it is none. */
   worktree(path: string): Promise<{ path: string; branch: string | null } | null>;
+  /** Whether the session's ticket already lists the worktree at `path`. */
+  worktreeLinked(sessionId: string, path: string): boolean;
   /** Why the ticket's source refuses a link the session reports, or null. */
   linkRefusal(sessionId: string, target: string): Promise<string | null>;
   /** Whether a fresh read still lists the session's ticket as assigned. */
@@ -200,17 +202,18 @@ const stage = reportTool({
 const worktree = reportTool({
   args: [{ key: 'path', meta: 'path', type: 'path', kept: true }],
   offer: 'playbook',
-  contract: '- {{report}} worktree {{session.id}} <path>, when you create a worktree.',
-  option: { order: 3, label: 'Worktree', help: 'The session can link a worktree it creates. Branch names link worktrees without it.' },
-  check: async (input, _sessionId, read) => {
+  contract: '- {{report}} worktree {{session.id}} <path>, each time you create a worktree or start working in another one.',
+  option: { order: 3, label: 'Worktree', help: 'The session can link the worktrees it creates or moves to. Branch names link a worktree without it.' },
+  check: async (input, sessionId, read) => {
     const found = await read.worktree(input.path);
 
-    return found === null ? { refused: `${input.path} is not a git worktree.` } : { input: { path: found.path, branch: found.branch } };
+    // A path the ticket lists already moves to the top, which History words as a report again.
+    return found === null ? { refused: `${input.path} is not a git worktree.` } : { input: { path: found.path, branch: found.branch, ...(read.worktreeLinked(sessionId, found.path) ? { again: true } : {}) } };
   },
   reads: ['ticketId'],
-  // A worktree belongs to the ticket, so a returned ticket keeps it.
-  apply: ({ ticketId }, input) => ({ changes: { worktree: { ticketId, path: input.path, branch: input.branch ?? null, linkedBy: 'report' } } }),
-  history: (detail) => ({ icon: 'repo', text: `Reported the worktree ${str(detail['path'])}`, folder: str(detail['path']), says: ['*'] }),
+  // A worktree belongs to the ticket, so a returned ticket keeps it. A report adds the path to the ticket's worktrees or moves it to the top.
+  apply: ({ ticketId }, input, now) => ({ changes: { worktree: { ticketId, path: input.path, branch: input.branch ?? null, linkedBy: 'report', linkedAt: now } } }),
+  history: (detail) => ({ icon: 'repo', text: `Reported the worktree ${str(detail['path'])}${detail['again'] === true ? ' again' : ''}`, folder: str(detail['path']), says: ['*'] }),
 });
 
 const done = reportTool({

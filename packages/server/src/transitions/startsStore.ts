@@ -1,4 +1,4 @@
-import type { Session, SessionKind, SessionMode, Ticket, WorkItem, PermissionMode, Provider } from '@volant/domain/model';
+import type { Session, SessionKind, SessionMode, Ticket, WorkItem, Worktree, PermissionMode, Provider } from '@volant/domain/model';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { ModeSupport, ProviderInstructions, SessionLaunch } from '@volant/domain/contract/provider';
@@ -73,6 +73,8 @@ export interface StartConfig {
   providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
   instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
+  /** Whether a folder exists, so a worktree whose folder is gone neither counts as linked nor takes a session. */
+  isFolder(path: string): boolean;
 }
 
 /** What a start reads besides the store, and where it adds its start and the releases it causes. */
@@ -82,7 +84,7 @@ export interface StartContext extends StartConfig, StatusContext {
 
 /** What a start reads and writes. */
 export interface StartStore extends StatusStore {
-  work: StatusStore['work'] & Pick<WorkQueries, 'worktreeFor' | 'reposBySource' | 'triagesFor'>;
+  work: StatusStore['work'] & Pick<WorkQueries, 'worktreesFor' | 'reposBySource' | 'triagesFor'>;
   sessions: StatusStore['sessions'] & Pick<SessionQueries, 'insertSession'>;
 }
 
@@ -100,11 +102,19 @@ function setupRefusal(store: Pick<StartStore, 'sessions'>, item: WorkItem): stri
   return retryOffered({ ...item, sessions: store.sessions.sessionsFor(item.id) }) ? 'This playbook requires a worktree. Retry to start setup.' : 'This playbook requires a worktree, and none is linked.';
 }
 
-/** Why New session in this work item… cannot start in the work item, checked before it stops anything: its playbook needs a worktree and none is linked; else null. */
-export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, playbooks: ReadonlyMap<string, Playbook>, item: WorkItem): string | null {
-  const playbook = item.playbook === null ? null : playbooks.get(item.playbook);
+/**
+ * The ticket's newest worktree whose folder exists, which a task session starts in and which counts as its linked worktree; null with none,
+ * including when every linked worktree's folder is gone.
+ */
+export function liveWorktree(work: Pick<WorkQueries, 'worktreesFor'>, isFolder: (path: string) => boolean, ticketId: number): Worktree | null {
+  return work.worktreesFor(ticketId).find((worktree) => isFolder(worktree.path)) ?? null;
+}
 
-  return playbook?.kind === 'task' && playbook.requiresWorktree && store.work.worktreeFor(item.ticketId) === null ? setupRefusal(store, item) : null;
+/** Why New session in this work item… cannot start in the work item, checked before it stops anything: its playbook needs a worktree and none is linked; else null. */
+export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, context: Pick<StartConfig, 'playbooks' | 'isFolder'>, item: WorkItem): string | null {
+  const playbook = item.playbook === null ? null : context.playbooks.get(item.playbook);
+
+  return playbook?.kind === 'task' && playbook.requiresWorktree && liveWorktree(store.work, context.isFolder, item.ticketId) === null ? setupRefusal(store, item) : null;
 }
 
 /**
@@ -130,7 +140,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     return null;
   }
 
-  const worktree = playbook?.requiresWorktree ? store.work.worktreeFor(ticket.id) : null;
+  const worktree = playbook?.requiresWorktree ? liveWorktree(store.work, context.isFolder, ticket.id) : null;
   const resolved = ticketRoot(settings, ticket);
   const repoRoot = 'root' in resolved ? resolved.root : '';
   // A start after Approve runs the approved prompt, as does every later one until the work item is done.

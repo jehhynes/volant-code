@@ -49,7 +49,7 @@ class Run {
   constructor(readonly store: Store = migrated.open()) {}
 
   send(event: FlowEvent): void {
-    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(SETTINGS.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
+    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(SETTINGS.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
   }
 
   history(): TicketHistory {
@@ -128,7 +128,7 @@ describe('History model', () => {
   it('says when a schedule came due and when its open run kept it from making another', () => {
     const store = migrated.open();
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repo: 'widgets', every: 'day', day: null, at: 10 * 60 } } };
-    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
+    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
 
     tick(T0);
     tick(T0 + 61 * MINUTE);
@@ -146,7 +146,7 @@ describe('History model', () => {
     const cleanup = { playbook: 'dev:question', repo: 'widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };
-      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
+      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
     };
 
     tick(T0, { cleanup });
@@ -521,6 +521,17 @@ describe('History model', () => {
     expect(sections.find((section) => section.key === 'ticket')!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: [] });
     expect(sections[0]!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: ['Task session starting in D:/wt/77'] });
     expect(entry(playbook)).toMatchObject({ text: 'Handed the work to dev:review', lines: ['Status: Running → Queued'] });
+
+    // A worktree the ticket lists already is reported again; an earlier server's move, a replacement, keeps its own line.
+    const again = event('report', [{ ...ticket, type: 'worktree-moved', path: 'D:/wt/77' }], { type: 'report', report: { kind: 'worktree', path: 'D:/wt/77', again: true } });
+    const replaced = event('tick', [{ ...ticket, type: 'worktree-moved', path: 'D:/wt/78' }]);
+
+    const ticketEntries = historyView({ ...base, events: [again, replaced] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.find((section) => section.key === 'ticket')!.entries;
+
+    expect(ticketEntries.map((one) => [one.text, one.lines])).toEqual([
+      ['Reported the worktree D:/wt/77 again', []],
+      ['Worktree: D:/wt/78', []],
+    ]);
   });
 
   it("collapses a session's state changed alone, and tones an entry by the status or state it changed to", () => {

@@ -46,9 +46,9 @@ describe('ConversationService artifacts', () => {
   function setup() {
     const w12 = join(dir, 'w12');
     const w3 = join(dir, 'w3');
-    const done = item(1, { status: 'done', worktree: worktree(w12), sessions: [session({ id: 's1', workItemId: 1, cwd: w12, state: 'ended' })] });
-    const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktree: worktree(w12), status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
-    const other = item(3, { worktree: worktree(w3), sessions: [session({ id: 's3', workItemId: 3, cwd: w3, providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
+    const done = item(1, { status: 'done', worktrees: [worktree(w12)], sessions: [session({ id: 's1', workItemId: 1, cwd: w12, state: 'ended' })] });
+    const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktrees: [worktree(w12)], status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
+    const other = item(3, { worktrees: [worktree(w3)], sessions: [session({ id: 's3', workItemId: 3, cwd: w3, providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
     const view = { done, current, other, file: windowOf(current, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, otherFile: windowOf(other, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, view: snapshot([done, current, other]) };
     const store = migrated.open();
     let keys = 0;

@@ -93,7 +93,7 @@ export class DoneSearch {
         moved: entry.ticket.adhocKey !== null && entry.first,
         ticket: entry.ticket as Ticket,
         links: entry.links.map((target) => ({ target }) as Link),
-        worktree: entry.branch === null ? null : ({ branch: entry.branch } as WorkItemView['worktree']),
+        worktrees: entry.branches.map((branch) => ({ branch }) as WorkItemView['worktrees'][number]),
       };
 
       return { id: entry.id, text: searchText(shown, 'done', snapshot, this.linkKinds).toLocaleLowerCase() };

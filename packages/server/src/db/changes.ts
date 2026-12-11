@@ -48,6 +48,7 @@ export type Change = ChangeOwner &
     | { type: 'triage-error'; triageId: number; error: string | null }
     | { type: 'triage-discarded'; triageId: number }
     | { type: 'worktree-added'; path: string; branch: string | null }
+    /** A worktree the ticket listed, linked again, which moves it to the top of its worktrees; before version 118, another worktree that replaced the ticket's one. */
     | { type: 'worktree-moved'; path: string }
     | { type: 'link-added'; label: string }
     | { type: 'link-renamed'; from: string; to: string }
@@ -178,7 +179,7 @@ export function worktreeChanges(before: Worktree | null, after: Worktree): Chang
 
   return before === null
     ? [{ ...owner, type: 'worktree-added', path: after.path, branch: after.branch }]
-    : [...when(before.path !== after.path, { ...owner, type: 'worktree-moved', path: after.path }), ...plain('worktree', owner, before, after, ['branch', 'linkedBy'])];
+    : [{ ...owner, type: 'worktree-moved', path: after.path }, ...plain('worktree', owner, before, after, ['branch', 'linkedBy'])];
 }
 
 export function linkChanges(before: Link | null, after: Link): Change[] {

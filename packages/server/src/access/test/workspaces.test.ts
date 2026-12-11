@@ -13,25 +13,25 @@ import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.volant\\windows';
-const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
+const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const, linkedAt: 0 };
 const row = (entry: WorkItemView): PageRow => readModel(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 
 describe('windowOf', () => {
 
   it('opens the latest session folder first, with the worktree second when the session ran elsewhere', () => {
-    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:\\git\\widgets\\.worktrees\\107-fix\\' })] }), W, BUILT_IN_KEY_LABELS)).toEqual({
+    expect(windowOf(item(7, { worktrees: [worktree], sessions: [session({ cwd: 'D:\\git\\widgets\\.worktrees\\107-fix\\' })] }), W, BUILT_IN_KEY_LABELS)).toEqual({
       name: 'gh-107-9a479b',
       title: 'Issue <7>',
       folders: ['D:\\git\\widgets\\.worktrees\\107-fix\\'],
       file: join(W, 'gh-107-9a479b.code-workspace'),
     });
-    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:/git/widgets' })] }), W, BUILT_IN_KEY_LABELS)).toEqual({
+    expect(windowOf(item(7, { worktrees: [worktree], sessions: [session({ cwd: 'D:/git/widgets' })] }), W, BUILT_IN_KEY_LABELS)).toEqual({
       name: 'gh-107-widgets-760e0e',
       title: 'Issue <7>',
       folders: ['D:/git/widgets', 'D:/git/widgets/.worktrees/107-fix'],
       file: join(W, 'gh-107-widgets-760e0e.code-workspace'),
     });
-    expect(windowOf(item(7, { worktree }), W, BUILT_IN_KEY_LABELS)).toEqual({
+    expect(windowOf(item(7, { worktrees: [worktree] }), W, BUILT_IN_KEY_LABELS)).toEqual({
       name: 'gh-107-9a479b',
       title: 'Issue <7>',
       folders: ['D:/git/widgets/.worktrees/107-fix'],
@@ -64,7 +64,7 @@ describe('windowOf', () => {
 
   it('gives each first folder its own name, so a window never changes its first folder', () => {
     const names = ['D:/one/review', 'D:/two/review'].map((cwd) => windowOf(item(7, { sessions: [session({ cwd })] }), W, BUILT_IN_KEY_LABELS)!.name);
-    const moved = windowOf(item(7, { worktree: { ...worktree, path: 'E:/wt/107-fix' } }), W, BUILT_IN_KEY_LABELS)!.name;
+    const moved = windowOf(item(7, { worktrees: [{ ...worktree, path: 'E:/wt/107-fix' }] }), W, BUILT_IN_KEY_LABELS)!.name;
 
     expect(names[0]).toMatch(/^gh-107-review-[0-9a-f]{6}$/);
     expect(names[1]).toMatch(/^gh-107-review-[0-9a-f]{6}$/);

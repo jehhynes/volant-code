@@ -746,8 +746,11 @@ export type Ticked = RouteReply<{ path: string; hash: string; viewed: boolean }>
 
 export interface PageChangesDeps {
   git?: Git;
-  /** The work items' viewed ticks (the store's `viewedFiles`), by tick range (`WorktreeChanges.tickRange`); without them no file shows as viewed. */
-  viewed?: { list(workItemId: number, range: string): Map<string, string>; set(workItemId: number, range: string, path: string, hash: string | null): void };
+  /**
+   * The work items' viewed ticks (the store's `viewedFiles`), by worktree (the stored worktree's path, `''` for the session's folder) and tick
+   * range (`WorktreeChanges.tickRange`); without them no file shows as viewed.
+   */
+  viewed?: { list(workItemId: number, worktree: string, range: string): Map<string, string>; set(workItemId: number, worktree: string, range: string, path: string, hash: string | null): void };
   /** Tells the other pages showing a work item that a tick changed, as a `viewed` event. */
   viewedChanged?(workItemId: number, from: string, payload: { path: string; hash: string; viewed: boolean; range: string }): void;
   /** The ignored folders Explore shows for a scope (`explorerFolders`), whose files the file view reads too; without it, none. */
@@ -1098,7 +1101,7 @@ export class PageChanges {
       return { status: 409, body: { ...read, error: goneError(scope, read.error) } };
     }
 
-    const ticked = scope.workItemId === null ? new Map<string, string>() : (this.deps.viewed?.list(scope.workItemId, read.tickRange) ?? new Map<string, string>());
+    const ticked = scope.workItemId === null ? new Map<string, string>() : (this.deps.viewed?.list(scope.workItemId, scope.worktree ?? '', read.tickRange) ?? new Map<string, string>());
     const body = { scopeGen: scope.scopeGen, ...read.view, rows: read.view.rows.map((row) => ({ ...row, viewed: row.hash !== 'unreadable' && ticked.get(row.path) === row.hash })) };
 
     return { status: 200, body, etag: etagOf(body) };
@@ -1363,7 +1366,7 @@ export class PageChanges {
       return { status: 409, body: { error: `${path} changed since it was shown; read it again.`, hash: row.hash } };
     }
 
-    this.deps.viewed.set(scope.workItemId, read.tickRange, path, viewed ? hash : null);
+    this.deps.viewed.set(scope.workItemId, scope.worktree ?? '', read.tickRange, path, viewed ? hash : null);
     this.deps.viewedChanged?.(scope.workItemId, scope.key, { path, hash, viewed, range: read.tickRange });
     return { status: 200, body: { path, hash, viewed } };
   }

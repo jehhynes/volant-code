@@ -11,8 +11,8 @@ describe('page opens', () => {
   const window = { name: 'gh-o-r-101', folders: ['D:/git/wt/101'], title: 'gh 101', file: 'C:/vc/windows/gh-o-r-101.code-workspace' };
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft, never History or Open changes", () => {
-    const worktree = { id: 1, ticketId: 1, path: 'D:/git/wt/101', branch: '101', linkedBy: 'report' as const };
-    const review = rowOf(item(1, { status: 'awaiting-approval', worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) }));
+    const worktree = { id: 1, ticketId: 1, path: 'D:/git/wt/101', branch: '101', linkedBy: 'report' as const, linkedAt: 0 };
+    const review = rowOf(item(1, { status: 'awaiting-approval', worktrees: [worktree], approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) }));
 
     expect(review.opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/101/report.md' }]);
     expect(pageReportOf(review)).toBe('D:/git/wt/101/report.md');
@@ -23,7 +23,7 @@ describe('page opens', () => {
     expect(pageOpens({ ...window, file: null }, null)).toEqual([]);
     expect(pageOpens(window, '')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }]);
     // A row that is not awaiting approval has no report.
-    expect(pageReportOf(rowOf(item(1, { worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) })))).toBeNull();
+    expect(pageReportOf(rowOf(item(1, { worktrees: [worktree], approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) })))).toBeNull();
   });
 
   it("opens only the row's own http or https ticket URL or link, unchanged but for the URL parser's form", () => {

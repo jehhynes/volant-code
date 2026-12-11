@@ -66,7 +66,7 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     state: null,
     focus: null,
     sessions: [],
-    worktree: null,
+    worktrees: [],
     links: [],
     returned: 0,
     repository: null,

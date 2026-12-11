@@ -47,6 +47,33 @@ export function decodeViewedFile(row: Record<string, unknown>): [path: string, h
   return [text('viewedFiles', row, 'path'), text('viewedFiles', row, 'hash')];
 }
 
+/** A work item's choice among its worktrees and what the operator last saw of each (`worktreeViews`). */
+export interface WorktreeView {
+  /** The worktree the operator picked, by its path in the work item's list; null while the view follows the newest. */
+  pick: string | null;
+  /** Each worktree's status stamp when the operator last saw it, by its path. */
+  seen: Map<string, string>;
+}
+
+/** Reads `worktreeViews` rows as a work item's pick and seen stamps; throws naming the column that does not hold its value. */
+export function decodeWorktreeView(rows: readonly Record<string, unknown>[]): WorktreeView {
+  const view: WorktreeView = { pick: null, seen: new Map() };
+
+  for (const row of rows) {
+    const path = text('worktreeViews', row, 'path');
+
+    if (row['picked'] === 1) {
+      view.pick = path;
+    }
+
+    if (row['seenStamp'] !== null) {
+      view.seen.set(path, text('worktreeViews', row, 'seenStamp'));
+    }
+  }
+
+  return view;
+}
+
 /** Reads an `explorerFolders` row as its folder's path; throws naming the column that is not text. */
 export function decodeExplorerFolder(row: Record<string, unknown>): string {
   return text('explorerFolders', row, 'path');
@@ -58,8 +85,9 @@ export function decodePagePref(row: Record<string, unknown>): string {
 }
 
 /**
- * The web page's state kept for every device: each work item's tabs and viewed ticks, the page's choices, the
- * recent folders among them, and the ignored folders Explore learned, in the `pageTabs`, `viewedFiles`, `pagePrefs` and `explorerFolders` tables.
+ * The web page's state kept for every device: each work item's tabs, viewed ticks and choice among its worktrees, the page's choices, the
+ * recent folders among them, and the ignored folders Explore learned, in the `pageTabs`, `viewedFiles`, `worktreeViews`, `pagePrefs` and
+ * `explorerFolders` tables.
  */
 export class PageStateQueries {
   readonly #workItem: StatementSync;
@@ -72,18 +100,28 @@ export class PageStateQueries {
   readonly #savePref: StatementSync;
   readonly #explorerFolders: StatementSync;
   readonly #addExplorerFolder: StatementSync;
+  readonly #worktreeView: StatementSync;
+  readonly #unpick: StatementSync;
+  readonly #pick: StatementSync;
+  readonly #see: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#workItem = db.prepare('SELECT 1 FROM workItems WHERE id = ?');
     this.#tabs = db.prepare('SELECT tab, closed FROM pageTabs WHERE workItemId = ?');
     this.#saveTabs = db.prepare('INSERT INTO pageTabs (workItemId, tab, closed) VALUES (?, ?, ?) ON CONFLICT (workItemId) DO UPDATE SET tab = excluded.tab, closed = excluded.closed');
-    this.#viewed = db.prepare('SELECT path, hash FROM viewedFiles WHERE workItemId = ? AND range = ?');
-    this.#tickViewed = db.prepare('INSERT INTO viewedFiles (workItemId, range, path, hash, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workItemId, range, path) DO UPDATE SET hash = excluded.hash, at = excluded.at');
-    this.#clearViewed = db.prepare('DELETE FROM viewedFiles WHERE workItemId = ? AND range = ? AND path = ?');
+    this.#viewed = db.prepare('SELECT path, hash FROM viewedFiles WHERE workItemId = ? AND worktree = ? AND range = ?');
+    this.#tickViewed = db.prepare(
+      'INSERT INTO viewedFiles (workItemId, worktree, range, path, hash, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (workItemId, worktree, range, path) DO UPDATE SET hash = excluded.hash, at = excluded.at',
+    );
+    this.#clearViewed = db.prepare('DELETE FROM viewedFiles WHERE workItemId = ? AND worktree = ? AND range = ? AND path = ?');
     this.#pref = db.prepare('SELECT value FROM pagePrefs WHERE name = ?');
     this.#savePref = db.prepare('INSERT INTO pagePrefs (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value');
     this.#explorerFolders = db.prepare('SELECT path FROM explorerFolders WHERE root = ? ORDER BY path');
     this.#addExplorerFolder = db.prepare('INSERT INTO explorerFolders (root, path, at) VALUES (?, ?, ?) ON CONFLICT (root, path) DO NOTHING');
+    this.#worktreeView = db.prepare('SELECT path, picked, seenStamp FROM worktreeViews WHERE workItemId = ? ORDER BY path');
+    this.#unpick = db.prepare('UPDATE worktreeViews SET picked = 0 WHERE workItemId = ? AND picked = 1');
+    this.#pick = db.prepare('INSERT INTO worktreeViews (workItemId, path, picked) VALUES (?, ?, 1) ON CONFLICT (workItemId, path) DO UPDATE SET picked = 1');
+    this.#see = db.prepare('INSERT INTO worktreeViews (workItemId, path, seenStamp) VALUES (?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET seenStamp = excluded.seenStamp');
   }
 
   /** A work item's tabs on the web page, or null before any was chosen. */
@@ -100,17 +138,48 @@ export class PageStateQueries {
     }
   }
 
-  /** A work item's viewed ticks in one range: each ticked file's path and the content hash it was ticked at. The empty range is the changes to disk. */
-  viewedFiles(workItemId: number, range = ''): Map<string, string> {
-    return new Map(this.#viewed.all(workItemId, range).map(decodeViewedFile));
+  /**
+   * A work item's viewed ticks in one of its worktrees and one range: each ticked file's path and the content hash it was ticked at. The worktree
+   * is one of its ticket's stored worktrees by its stored path, or `''` for the session's own folder; the empty range is the changes to disk.
+   */
+  viewedFiles(workItemId: number, worktree: string, range = ''): Map<string, string> {
+    return new Map(this.#viewed.all(workItemId, worktree, range).map(decodeViewedFile));
   }
 
-  /** Ticks a changed file viewed at a content hash in a range, or clears its tick with null; no tick for a work item no longer stored. */
-  setViewedFile(workItemId: number, path: string, hash: string | null, at: number, range = ''): void {
+  /** Ticks a changed file viewed at a content hash in a worktree and range, or clears its tick with null; no tick for a work item no longer stored. */
+  setViewedFile(workItemId: number, worktree: string, path: string, hash: string | null, at: number, range = ''): void {
     if (hash === null) {
-      this.#clearViewed.run(workItemId, range, path);
+      this.#clearViewed.run(workItemId, worktree, range, path);
     } else if (this.#workItem.get(workItemId) !== undefined) {
-      this.#tickViewed.run(workItemId, range, path, hash, at);
+      this.#tickViewed.run(workItemId, worktree, range, path, hash, at);
+    }
+  }
+
+  /** A work item's pick among its worktrees and the stamps the operator last saw; no pick and nothing seen before either was written. */
+  worktreeView(workItemId: number): WorktreeView {
+    return decodeWorktreeView(this.#worktreeView.all(workItemId));
+  }
+
+  /**
+   * Picks a worktree of a work item for every device, replacing an earlier pick, or with null clears the pick so the view follows the newest;
+   * nothing for a work item no longer stored. The caller's transaction holds both writes together.
+   */
+  setPick(workItemId: number, path: string | null): void {
+    if (this.#workItem.get(workItemId) === undefined) {
+      return;
+    }
+
+    this.#unpick.run(workItemId);
+
+    if (path !== null) {
+      this.#pick.run(workItemId, path);
+    }
+  }
+
+  /** Keeps the status stamp of a worktree of a work item as the operator saw it; nothing for a work item no longer stored. */
+  setSeen(workItemId: number, path: string, stamp: string): void {
+    if (this.#workItem.get(workItemId) !== undefined) {
+      this.#see.run(workItemId, path, stamp);
     }
   }
 

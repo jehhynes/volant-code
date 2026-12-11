@@ -387,7 +387,7 @@ describe('sessions', () => {
     expect(h.report(a.session, { kind: 'worktree', path: 'D:/wt/1', branch: null }).refused).toBe("This session's report contract does not offer the worktree report.");
     expect(h.item(a.item)).toMatchObject({ status: 'running', doneAt: null });
     expect(h.store.sessions.session(a.session)?.outcome).toBeNull();
-    expect(h.store.work.worktreeFor(h.item(a.item).ticketId)).toBeNull();
+    expect(h.store.work.worktreesFor(h.item(a.item).ticketId)).toEqual([]);
 
     h.act({ type: 'state-observed', sessionId: a.session, state: 'idle', detail: null });
     expect(h.item(a.item)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without asking for approval.' });
@@ -563,7 +563,7 @@ describe('sessions', () => {
     const repoRoot = 'D:/repo';
     const session = h.started(only(h.act({ type: 'adhoc', prompt: 'Prepare the change', repoRoot, start: true }), 'start-session'));
     h.report(session, { kind: 'worktree', path: 'D:/wt/change', branch: 'change' });
-    expect(h.store.work.worktreeFor(1)?.path).toBe('D:/wt/change');
+    expect(h.store.work.worktreesFor(1)[0]?.path).toBe('D:/wt/change');
     h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });

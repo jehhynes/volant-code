@@ -1,5 +1,6 @@
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
+import { pathKeyOn } from '../db/work.js';
 import type { WorkQueries } from '../db/work.js';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ProviderKind } from '@volant/domain/contract/provider';
@@ -23,7 +24,7 @@ export const RECHECK_MS = 30_000;
 /** What the session reports, the claim command and the contract hook reach. */
 export interface ReportServiceDeps {
   sessions: Pick<SessionQueries, 'session' | 'sessionByNativeId' | 'sessionsFor' | 'doneChecks'>;
-  work: Pick<WorkQueries, 'workItem' | 'ticket'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'worktreesFor'>;
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
   providers: Pick<Registry<Pick<ProviderKind, 'instructions' | 'restore' | 'session'>>, 'get'>;
@@ -171,7 +172,21 @@ export class ReportService {
 
   /** The reads the report tools' checks use. */
   private get readers(): ReportReaders {
-    return { worktree: (path) => reportedWorktree(path, this.deps.git), linkRefusal: (sessionId, target) => this.linkRefusal(sessionId, target), stillAssigned: (sessionId) => this.stillAssigned(sessionId) };
+    return {
+      worktree: (path) => reportedWorktree(path, this.deps.git),
+      worktreeLinked: (sessionId, path) => this.worktreeLinked(sessionId, path),
+      linkRefusal: (sessionId, target) => this.linkRefusal(sessionId, target),
+      stillAssigned: (sessionId) => this.stillAssigned(sessionId),
+    };
+  }
+
+  /** Whether the session's ticket lists the worktree at `path` already, compared as `linkWorktree` compares them. */
+  private worktreeLinked(sessionId: string, path: string): boolean {
+    const session = this.deps.sessions.session(sessionId);
+    const item = session === null ? null : this.deps.work.workItem(session.workItemId);
+    const key = pathKeyOn(process.platform);
+
+    return item !== null && this.deps.work.worktreesFor(item.ticketId).some((worktree) => key(worktree.path) === key(path));
   }
 
   /** Whether a fresh read of the ticket's source lists it as assigned; false when the read fails, `late` when it takes longer than REPORT_CHECK_MS. */

@@ -92,7 +92,7 @@ describe('DoneSearch', () => {
     const id = ticket('18941', 'Inbox badge', old, { playbook: 'dev:review-pr' });
 
     store.work.addLink({ ticketId: id, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: old, mentioned: false });
-    store.work.linkWorktree({ ticketId: id, path: 'D:/wt/18941', branch: '18941-inbox-badge', linkedBy: 'report' } as never);
+    store.work.linkWorktree({ ticketId: id, path: 'D:/wt/18941', branch: '18941-inbox-badge', linkedBy: 'report', linkedAt: 0 });
     ticket('200', 'Other work', old);
     const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
     const titles = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);

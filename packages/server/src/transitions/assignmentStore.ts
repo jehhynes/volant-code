@@ -191,9 +191,9 @@ export function applyRetriagePool(store: AssignmentStore, event: RetriagePoolEve
 }
 
 /** Links a worktree found by the source's branch convention to its ticket when the ticket has none. */
-export function applyWorktreeFound(work: Pick<WorkQueries, 'findTicket' | 'worktreeFor' | 'linkWorktree'>, event: WorktreeFoundEvent): void {
+export function applyWorktreeFound(work: Pick<WorkQueries, 'findTicket' | 'worktreesFor' | 'linkWorktree'>, event: WorktreeFoundEvent, now: number): void {
   const ticket = work.findTicket(event.source, event.sourceKey);
-  const link = worktreeFound({ ticket, linked: ticket !== null && work.worktreeFor(ticket.id) !== null }, event);
+  const link = worktreeFound({ ticket, linked: ticket !== null && work.worktreesFor(ticket.id).length > 0 }, event, now);
 
   if (link !== null) {
     work.linkWorktree(link);

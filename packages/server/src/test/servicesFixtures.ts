@@ -480,6 +480,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     // The fixtures' folders are only names, as their git is faked; a folder under D:/git holds a checkout, and any other is checked on disk.
     checkFolder: () => null,
     hasCheckout: (folder) => folder.startsWith('D:/git/') || existsSync(join(folder, '.git')),
+    isFolder: (folder) => folder.startsWith('D:/git/') || existsSync(folder),
     ...extra,
   };
   const services = composeServices(parts);

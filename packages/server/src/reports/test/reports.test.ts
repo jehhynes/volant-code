@@ -60,7 +60,7 @@ describe('the report tools', () => {
   });
 
   it("link a worktree and a link to the session's ticket, also from a superseded session", () => {
-    expect(transition('worktree')(SUPERSEDED, { path: 'D:/wt/1', branch: 'fix-1' }, 1000)).toEqual({ changes: { worktree: { ticketId: 7, path: 'D:/wt/1', branch: 'fix-1', linkedBy: 'report' } } });
+    expect(transition('worktree')(SUPERSEDED, { path: 'D:/wt/1', branch: 'fix-1' }, 1000)).toEqual({ changes: { worktree: { ticketId: 7, path: 'D:/wt/1', branch: 'fix-1', linkedBy: 'report', linkedAt: 1000 } } });
     expect(transition('link')(SUPERSEDED, { label: 'PR', target: 'https://example.com/pull/2' }, 1000)).toEqual({
       changes: { link: { ticketId: 7, label: 'PR', target: 'https://example.com/pull/2', reportedAt: 1000, mentioned: false } },
     });
@@ -124,10 +124,17 @@ describe('the report tools', () => {
   });
 
   it("refuse a worktree that git does not list and a link the ticket's source refuses, and complete a done report with the second read", async () => {
-    const read = { worktree: async (path: string) => (path === 'D:/wt/1' ? { path: 'D:/wt/1', branch: 'fix-1' } : null), linkRefusal: async () => 'Not this repository.', stillAssigned: async () => true };
+    const read = {
+      worktree: async (path: string) => (path === 'D:/wt/1' || path === 'D:/wt/2' ? { path, branch: 'fix-1' } : null),
+      worktreeLinked: (_sessionId: string, path: string) => path === 'D:/wt/2',
+      linkRefusal: async () => 'Not this repository.',
+      stillAssigned: async () => true,
+    };
 
     expect(await tools.get('worktree')!.check!({ path: 'D:/wt/1' }, 's1', read)).toEqual({ input: { path: 'D:/wt/1', branch: 'fix-1' } });
     expect(await tools.get('worktree')!.check!({ path: 'D:/other' }, 's1', read)).toEqual({ refused: 'D:/other is not a git worktree.' });
+    // A worktree the ticket lists already is a report again, which History says.
+    expect(await tools.get('worktree')!.check!({ path: 'D:/wt/2' }, 's1', read)).toEqual({ input: { path: 'D:/wt/2', branch: 'fix-1', again: true } });
     expect(await tools.get('link')!.check!({ label: 'PR', target: 'https://example.com/pull/2' }, 's1', read)).toEqual({ refused: 'Not this repository.' });
     expect(await tools.get('done')!.check!({}, 's1', read)).toEqual({ input: { assigned: true } });
   });

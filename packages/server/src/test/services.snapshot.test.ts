@@ -432,7 +432,7 @@ describe('Services', () => {
     expect(source.branchRepos).toContain('acme/widgets-dashboard');
     // The fake clone's branch 7-fix is the dashboard's 7, not the default repository's.
     expect(store.work.findTicket('github', '7')).toBeNull();
-    expect(store.work.worktreeFor(store.work.findTicket('github', 'acme/widgets-dashboard#7')!.id)).toMatchObject({ branch: '7-fix' });
+    expect(store.work.worktreesFor(store.work.findTicket('github', 'acme/widgets-dashboard#7')!.id)[0]).toMatchObject({ branch: '7-fix' });
   });
 
   it('gives rows short keys for other repositories: a label, else a unique name, else owner/name#n', () => {

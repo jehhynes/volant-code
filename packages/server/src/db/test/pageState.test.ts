@@ -49,16 +49,16 @@ describe('PageStateQueries', () => {
     const page = new PageStateQueries(db);
 
     page.setPageTabs(7, { tab: 'browser', closed: [{ path: 'chat/a.md', updatedAt: 5 }] });
-    page.setViewedFile(7, 'src/a.ts', 'h1', 10);
-    page.setViewedFile(7, 'src/a.ts', 'c1', 11, 'b..c');
+    page.setViewedFile(7, '', 'src/a.ts', 'h1', 10);
+    page.setViewedFile(7, '', 'src/a.ts', 'c1', 11, 'b..c');
     page.setPagePref('sample', 'browser');
     page.rememberFolders(['D:/acme/app'], (a, b) => a === b);
     expect(page.addExplorerFolder('D:/acme/app', 'out/reports', 12)).toBe(true);
     expect(page.addExplorerFolder('D:/acme/app', 'out/reports', 13)).toBe(false);
 
     expect(page.pageTabs(7)).toEqual({ tab: 'browser', closed: [{ path: 'chat/a.md', updatedAt: 5 }] });
-    expect(page.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h1']]));
-    expect(page.viewedFiles(7, 'b..c')).toEqual(new Map([['src/a.ts', 'c1']]));
+    expect(page.viewedFiles(7, '')).toEqual(new Map([['src/a.ts', 'h1']]));
+    expect(page.viewedFiles(7, '', 'b..c')).toEqual(new Map([['src/a.ts', 'c1']]));
     expect(page.pagePref('sample')).toBe('browser');
     expect(page.recentFolders()).toEqual(['D:/acme/app']);
     expect(page.explorerFolders('D:/acme/app')).toEqual(['out/reports']);
@@ -69,18 +69,18 @@ describe('PageStateQueries', () => {
 
     page.setPageTabs(7, { tab: 'console', closed: [] });
     page.setPageTabs(8, { tab: 'browser', closed: [] });
-    page.setViewedFile(7, 'src/a.ts', 'h1', 10);
-    page.setViewedFile(7, 'src/a.ts', 'c1', 11, 'b..c');
-    page.setViewedFile(8, 'src/a.ts', 'h2', 12);
+    page.setViewedFile(7, '', 'src/a.ts', 'h1', 10);
+    page.setViewedFile(7, '', 'src/a.ts', 'c1', 11, 'b..c');
+    page.setViewedFile(8, '', 'src/a.ts', 'h2', 12);
     page.setPagePref('sample', 'browser');
     // Foreign keys take the work item's tabs and ticks with it.
     db.exec('DELETE FROM workItems WHERE id = 7');
 
     expect(page.pageTabs(7)).toBeNull();
-    expect(page.viewedFiles(7)).toEqual(new Map());
-    expect(page.viewedFiles(7, 'b..c')).toEqual(new Map());
+    expect(page.viewedFiles(7, '')).toEqual(new Map());
+    expect(page.viewedFiles(7, '', 'b..c')).toEqual(new Map());
     expect(page.pageTabs(8)).toEqual({ tab: 'browser', closed: [] });
-    expect(page.viewedFiles(8)).toEqual(new Map([['src/a.ts', 'h2']]));
+    expect(page.viewedFiles(8, '')).toEqual(new Map([['src/a.ts', 'h2']]));
     expect(page.pagePref('sample')).toBe('browser');
   });
 
@@ -93,7 +93,7 @@ describe('PageStateQueries', () => {
     db.exec("INSERT INTO explorerFolders (root, path, at) VALUES ('D:/acme/app', x'00', 1)");
     db.exec("INSERT INTO pagePrefs (name, value) VALUES ('sample', x'00')");
     expect(() => page.pageTabs(7)).toThrow("A pageTabs row's tab is not text.");
-    expect(() => page.viewedFiles(7)).toThrow("A viewedFiles row's hash is not text.");
+    expect(() => page.viewedFiles(7, '')).toThrow("A viewedFiles row's hash is not text.");
     expect(() => page.explorerFolders('D:/acme/app')).toThrow("An explorerFolders row's path is not text.");
     expect(() => page.pagePref('sample')).toThrow("A pagePrefs row's value is not text.");
   });
@@ -132,10 +132,10 @@ describe('Store.pageState', () => {
 
     storeOwners(store, [7]);
     store.pageState.setPageTabs(7, { tab: 'console', closed: [] });
-    store.pageState.setViewedFile(7, 'src/a.ts', 'h1', 10);
+    store.pageState.setViewedFile(7, '', 'src/a.ts', 'h1', 10);
     store.deleteWorkItem(7);
     expect(store.pageState.pageTabs(7)).toBeNull();
-    expect(store.pageState.viewedFiles(7)).toEqual(new Map());
+    expect(store.pageState.viewedFiles(7, '')).toEqual(new Map());
     store.close();
   });
 });

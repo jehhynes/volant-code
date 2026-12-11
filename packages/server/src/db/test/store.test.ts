@@ -48,7 +48,7 @@ describe('Store', () => {
     store.close();
 
     const raw = new DatabaseSync(path);
-    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 117 });
+    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 118 });
     expect(raw.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' });
     raw.close();
 
@@ -57,7 +57,7 @@ describe('Store', () => {
     reopened.close();
   });
 
-  it('migrates a database the removed migrations left at version 112 to version 117, keeping its rows, and gives its work items no name, icon, colour, pin or mode', () => {
+  it('migrates a database the removed migrations left at version 112 to version 118, keeping its rows, and gives its work items no name, icon, colour, pin or mode', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 112);
@@ -74,10 +74,10 @@ describe('Store', () => {
     expect(store.work.workItem(1)?.name).toBe('Mine');
     store.close();
 
-    expect(version(path)).toBe(117);
+    expect(version(path)).toBe(118);
   });
 
-  it("migrates a database at version 113 to version 117, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
+  it("migrates a database at version 113 to version 118, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS[0]!}`);
@@ -95,7 +95,7 @@ describe('Store', () => {
     expect(store.work.pinnedWorkItems()).toEqual([1]);
     store.close();
 
-    expect(version(path)).toBe(117);
+    expect(version(path)).toBe(118);
 
     // The column takes only a tile colour.
     const after = new DatabaseSync(path);
@@ -103,7 +103,7 @@ describe('Store', () => {
     after.close();
   });
 
-  it('migrates a database at version 114 to version 117, keeping its work items, and takes a mode of the two session modes only', () => {
+  it('migrates a database at version 114 to version 118, keeping its work items, and takes a mode of the two session modes only', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 114, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 2).join(' ')}`);
@@ -119,14 +119,14 @@ describe('Store', () => {
     expect(store.work.workItem(1)?.mode).toBe('structured');
     store.close();
 
-    expect(version(path)).toBe(117);
+    expect(version(path)).toBe(118);
 
     const after = new DatabaseSync(path);
     expect(() => after.exec("UPDATE workItems SET mode = 'both'")).toThrow(/CHECK constraint failed/);
     after.close();
   });
 
-  it('migrates a database at version 115 to version 117, making each session current once, from its start, so the work item keeps its latest-started session', () => {
+  it('migrates a database at version 115 to version 118, making each session current once, from its start, so the work item keeps its latest-started session', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 115, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 3).join(' ')}`);
@@ -151,10 +151,10 @@ describe('Store', () => {
     expect(store.sessions.sessionsAmong([1]).map((one) => one.id)).toEqual(['later', 'first']);
     store.close();
 
-    expect(version(path)).toBe(117);
+    expect(version(path)).toBe(118);
   });
 
-  it('migrates a database at version 116 to version 117, clearing the error a turn that ended without a done report left and keeping every other', () => {
+  it('migrates a database at version 116 to version 118, clearing the error a turn that ended without a done report left and keeping every other', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 116, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 4).join(' ')}`);
@@ -173,7 +173,44 @@ describe('Store', () => {
     ]);
     store.close();
 
-    expect(version(path)).toBe(117);
+    expect(version(path)).toBe(118);
+  });
+
+  it("migrates a database at version 117 to version 118: each ticket's worktree is the first of its list, linked when its latest worktree report or link was, and viewed ticks move to that worktree", () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 117, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 5).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', 'o/r#1', 'One', 'u1', 1, ''), (2, 'github', 'o/r#2', 'Two', 'u2', 1, ''), (3, 'github', 'o/r#3', 'Three', 'u3', 1, ''), (4, 'github', 'o/r#4', 'Four', 'u4', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 5), (2, 2, 'running', 5), (3, 3, 'running', 5);
+      INSERT INTO worktrees (id, ticketId, path, branch, linkedBy) VALUES (7, 1, 'D:/wt/1', '1-fix', 'report'), (8, 2, 'D:/wt/2', '2-fix', 'convention'), (9, 4, 'D:/wt/4', null, 'report');
+      INSERT INTO events (at, type, actor, ticketId, fact) VALUES
+        (40, 'report', 'session', 1, '{"type":"report","report":{"kind":"worktree","path":"D:/wt/0"}}'),
+        (50, 'report', 'session', 1, '{"type":"report","report":{"kind":"worktree","path":"D:/wt/1"}}'),
+        (60, 'report', 'session', 1, '{"type":"report","report":{"kind":"stage","stage":"Testing"}}'),
+        (30, 'worktree-found', 'source', 2, '{"type":"worktree-found","path":"D:/wt/2","branch":"2-fix"}');
+      INSERT INTO events (at, type, actor, ticketId, refused, fact) VALUES (90, 'report', 'session', 1, 'D:/nope is not a git worktree.', '{"type":"report","report":{"kind":"worktree","path":"D:/nope"}}');
+      INSERT INTO viewedFiles (workItemId, range, path, hash, at) VALUES (1, '', 'src/a.ts', 'h1', 1), (1, 'b..c', 'src/a.ts', 'c1', 2), (3, '', 'src/c.ts', 'h3', 3);`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(store.work.worktreesFor(1)).toEqual([{ id: 7, ticketId: 1, path: 'D:/wt/1', branch: '1-fix', linkedBy: 'report', linkedAt: 50 }]);
+    expect(store.work.worktreesFor(2)).toEqual([{ id: 8, ticketId: 2, path: 'D:/wt/2', branch: '2-fix', linkedBy: 'convention', linkedAt: 30 }]);
+    // A worktree whose report or link the log no longer has was linked at 0.
+    expect(store.work.worktreesFor(4)).toEqual([{ id: 9, ticketId: 4, path: 'D:/wt/4', branch: null, linkedBy: 'report', linkedAt: 0 }]);
+    expect(store.pageState.viewedFiles(1, 'D:/wt/1')).toEqual(new Map([['src/a.ts', 'h1']]));
+    expect(store.pageState.viewedFiles(1, 'D:/wt/1', 'b..c')).toEqual(new Map([['src/a.ts', 'c1']]));
+    expect(store.pageState.viewedFiles(1, '')).toEqual(new Map());
+    // A work item whose ticket had no worktree keeps its ticks under the session's folder.
+    expect(store.pageState.viewedFiles(3, '')).toEqual(new Map([['src/c.ts', 'h3']]));
+    expect(store.pageState.worktreeView(1)).toEqual({ pick: null, seen: new Map() });
+    // A ticket now takes a second worktree, which lists first.
+    store.work.linkWorktree({ ticketId: 1, path: 'D:/wt/1b', branch: null, linkedBy: 'report', linkedAt: 100 });
+    expect(store.work.worktreesFor(1).map((one) => one.path)).toEqual(['D:/wt/1b', 'D:/wt/1']);
+    store.close();
+
+    expect(version(path)).toBe(118);
   });
 
   it('leaves a database at version 113 unchanged when the migration to 114 fails', () => {
@@ -191,7 +228,7 @@ describe('Store', () => {
     rmSync(path);
   });
 
-  it('opens a database at version 117 as it is', () => {
+  it('opens a database at version 118 as it is', () => {
     const path = join(dir, 'volant.db');
 
     migrated.write(path);
@@ -203,7 +240,7 @@ describe('Store', () => {
     Store.open(path).close();
 
     const after = new DatabaseSync(path);
-    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([117, objects]);
+    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([118, objects]);
     after.close();
   });
 
@@ -224,7 +261,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 117. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 118. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -240,8 +277,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 117. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [118, 'The database is schema version 118, and this build needs version 117. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 118. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [119, 'The database is schema version 119, and this build needs version 118. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -263,17 +300,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 117\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 118\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-117 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-118 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 117, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 118, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.
@@ -469,15 +506,39 @@ describe('Store', () => {
     store.close();
   });
 
-  it('replaces a ticket worktree link', () => {
+  it("keeps a ticket's worktrees as a list, newest link first: a new path is added and a path linked again moves to the top", () => {
     const store = migrated.open();
     const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
-    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention' });
-    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention', linkedAt: 10 });
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report', linkedAt: 20 });
+    expect(store.work.worktreesFor(ticket.id)).toEqual([
+      { id: 2, ticketId: 1, path: 'D:/wt/b', branch: null, linkedBy: 'report', linkedAt: 20 },
+      { id: 1, ticketId: 1, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention', linkedAt: 10 },
+    ]);
 
-    expect(store.work.worktreeFor(ticket.id)).toEqual({ id: 1, ticketId: 1, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
+    // The same folder spelt as git prints it on Windows is the same entry, which keeps its spelling, so its ticks and pick stay with it.
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'd:\\WT\\a\\', branch: '1-a', linkedBy: 'report', linkedAt: 30 }, 'win32');
+    expect(store.work.worktreesFor(ticket.id)).toEqual([
+      { id: 1, ticketId: 1, path: 'D:/wt/a', branch: '1-a', linkedBy: 'report', linkedAt: 30 },
+      { id: 2, ticketId: 1, path: 'D:/wt/b', branch: null, linkedBy: 'report', linkedAt: 20 },
+    ]);
+    // B reported again in the same millisecond as A still lists first.
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report', linkedAt: 30 });
+    expect(store.work.worktreesFor(ticket.id).map((one) => [one.path, one.linkedAt])).toEqual([['D:/wt/b', 31], ['D:/wt/a', 30]]);
+    // B reported once more at that clock stays first.
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report', linkedAt: 30 });
+    expect(store.work.worktreesFor(ticket.id).map((one) => [one.path, one.linkedAt])).toEqual([['D:/wt/b', 31], ['D:/wt/a', 30]]);
+    expect(store.work.worktreesFor(99)).toEqual([]);
+    store.close();
   });
+
+  /** A path's newest use as the stack's branch rows read it: the work item and its title. */
+  const use = (found: Map<string, { id: number; title: string }>, path: string) => {
+    const one = found.get(path);
+
+    return one === undefined ? null : { id: one.id, title: one.title };
+  };
 
   it("finds the newest work item at a linked worktree's path", () => {
     const store = migrated.open();
@@ -488,17 +549,17 @@ describe('Store', () => {
 
     const newer = store.work.insertWorkItem(item(2));
 
-    store.work.linkWorktree({ ticketId: ticket.id, path: '/wt/a', branch: '1-a', linkedBy: 'report' });
-    expect(store.work.workItemAtWorktree('/wt/a')).toEqual({ id: newer.id, title: 'One' });
-    expect(store.work.workItemAtWorktree('/wt/b')).toBeNull();
+    store.work.linkWorktree({ ticketId: ticket.id, path: '/wt/a', branch: '1-a', linkedBy: 'report', linkedAt: 0 });
+    expect(use(store.work.workItemsAtWorktrees(['/wt/a']), '/wt/a')).toEqual({ id: newer.id, title: 'One' });
+    expect(use(store.work.workItemsAtWorktrees(['/wt/b']), '/wt/b')).toBeNull();
     // On Windows a path stored with backslashes matches git's forward-slash spelling in any case, non-ASCII letters included.
-    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:\\Wörk\\wt-c\\', branch: '1-c', linkedBy: 'report' });
-    expect(store.work.workItemAtWorktree('d:/wÖrk/WT-C', 'win32')).toEqual({ id: newer.id, title: 'One' });
-    expect(store.work.workItemAtWorktree('d:/wörk/wt', 'win32')).toBeNull();
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:\\Wörk\\wt-c\\', branch: '1-c', linkedBy: 'report', linkedAt: 0 });
+    expect(use(store.work.workItemsAtWorktrees(['d:/wÖrk/WT-C'], 'win32'), 'd:/wÖrk/WT-C')).toEqual({ id: newer.id, title: 'One' });
+    expect(use(store.work.workItemsAtWorktrees(['d:/wörk/wt'], 'win32'), 'd:/wörk/wt')).toBeNull();
     // Elsewhere case and backslashes count; only a trailing slash does not.
-    store.work.linkWorktree({ ticketId: ticket.id, path: '/work/Wt-d/', branch: '1-d', linkedBy: 'report' });
-    expect(store.work.workItemAtWorktree('/work/Wt-d', 'linux')).toEqual({ id: newer.id, title: 'One' });
-    expect(store.work.workItemAtWorktree('/work/wt-d', 'linux')).toBeNull();
+    store.work.linkWorktree({ ticketId: ticket.id, path: '/work/Wt-d/', branch: '1-d', linkedBy: 'report', linkedAt: 0 });
+    expect(use(store.work.workItemsAtWorktrees(['/work/Wt-d'], 'linux'), '/work/Wt-d')).toEqual({ id: newer.id, title: 'One' });
+    expect(use(store.work.workItemsAtWorktrees(['/work/wt-d'], 'linux'), '/work/wt-d')).toBeNull();
   });
 
   it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
@@ -510,10 +571,10 @@ describe('Store', () => {
     const upperItem = store.work.insertWorkItem(item(upper.id, 1));
     // The newer work item is at the other path, so a case-insensitive match would find it first.
     store.work.insertWorkItem(item(lower.id, 2));
-    store.work.linkWorktree({ ticketId: upper.id, path: '/work/Feature', branch: null, linkedBy: 'report' });
-    store.work.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report' });
+    store.work.linkWorktree({ ticketId: upper.id, path: '/work/Feature', branch: null, linkedBy: 'report', linkedAt: 0 });
+    store.work.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report', linkedAt: 0 });
 
-    expect(store.work.workItemAtWorktree('/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
+    expect(use(store.work.workItemsAtWorktrees(['/work/Feature']), '/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
   });
 
   it("keeps a work item's web page tabs, replaces them whole, reads a malformed closed list as none, and drops them with the work item", () => {
@@ -603,26 +664,26 @@ describe('Store', () => {
     const store = migrated.open();
 
     storeOwners(store, [7, 8]);
-    expect(store.pageState.viewedFiles(7)).toEqual(new Map());
-    store.pageState.setViewedFile(7, 'src/a.ts', 'h1', 10);
-    store.pageState.setViewedFile(7, 'src/b.ts', 'h2', 11);
-    store.pageState.setViewedFile(7, 'src/a.ts', 'h3', 12);
-    store.pageState.setViewedFile(8, 'src/a.ts', 'other', 13);
-    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3'], ['src/b.ts', 'h2']]));
-    store.pageState.setViewedFile(7, 'src/b.ts', null, 14);
-    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    expect(store.pageState.viewedFiles(7, '')).toEqual(new Map());
+    store.pageState.setViewedFile(7, '', 'src/a.ts', 'h1', 10);
+    store.pageState.setViewedFile(7, '', 'src/b.ts', 'h2', 11);
+    store.pageState.setViewedFile(7, '', 'src/a.ts', 'h3', 12);
+    store.pageState.setViewedFile(8, '', 'src/a.ts', 'other', 13);
+    expect(store.pageState.viewedFiles(7, '')).toEqual(new Map([['src/a.ts', 'h3'], ['src/b.ts', 'h2']]));
+    store.pageState.setViewedFile(7, '', 'src/b.ts', null, 14);
+    expect(store.pageState.viewedFiles(7, '')).toEqual(new Map([['src/a.ts', 'h3']]));
     // A commit range's ticks are kept apart from the changes to disk, cleared on their own, and dropped with the work item too.
-    store.pageState.setViewedFile(7, 'src/a.ts', 'c1', 15, 'b..c');
-    store.pageState.setViewedFile(7, 'src/b.ts', 'c2', 15, 'b..c');
-    expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map([['src/a.ts', 'c1'], ['src/b.ts', 'c2']]));
-    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
-    store.pageState.setViewedFile(7, 'src/a.ts', null, 16, 'b..c');
-    expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map([['src/b.ts', 'c2']]));
-    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    store.pageState.setViewedFile(7, '', 'src/a.ts', 'c1', 15, 'b..c');
+    store.pageState.setViewedFile(7, '', 'src/b.ts', 'c2', 15, 'b..c');
+    expect(store.pageState.viewedFiles(7, '', 'b..c')).toEqual(new Map([['src/a.ts', 'c1'], ['src/b.ts', 'c2']]));
+    expect(store.pageState.viewedFiles(7, '')).toEqual(new Map([['src/a.ts', 'h3']]));
+    store.pageState.setViewedFile(7, '', 'src/a.ts', null, 16, 'b..c');
+    expect(store.pageState.viewedFiles(7, '', 'b..c')).toEqual(new Map([['src/b.ts', 'c2']]));
+    expect(store.pageState.viewedFiles(7, '')).toEqual(new Map([['src/a.ts', 'h3']]));
     store.deleteWorkItem(7);
-    expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map());
-    expect(store.pageState.viewedFiles(7)).toEqual(new Map());
-    expect(store.pageState.viewedFiles(8)).toEqual(new Map([['src/a.ts', 'other']]));
+    expect(store.pageState.viewedFiles(7, '', 'b..c')).toEqual(new Map());
+    expect(store.pageState.viewedFiles(7, '')).toEqual(new Map());
+    expect(store.pageState.viewedFiles(8, '')).toEqual(new Map([['src/a.ts', 'other']]));
     store.close();
   });
 

@@ -109,10 +109,10 @@ describe('pageList recorded rows', () => {
 
   it("matches the recorded page rows, with every row action's offer, group, order and main control", async () => {
     const adhoc = { ...item(22).ticket, source: 'adhoc', sourceKey: '22', url: '' };
-    const worktree = { id: 1, ticketId: 21, path: 'D:/git/widgets/.worktrees/121-fix', branch: '121-fix', linkedBy: 'report' as const };
+    const worktree = { id: 1, ticketId: 21, path: 'D:/git/widgets/.worktrees/121-fix', branch: '121-fix', linkedBy: 'report' as const, linkedAt: 0 };
     const view = snapshot(
       [
-        item(21, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'], worktree }),
+        item(21, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'], worktrees: [worktree] }),
         item(22, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt', ticket: adhoc, focus: null }),
         item(23, { status: 'awaiting-approval', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }) }),
         item(24, { sessions: [session({ id: 's24', workItemId: 24, providerRecord: heldRecord(true) })] }),

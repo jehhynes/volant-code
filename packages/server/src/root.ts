@@ -152,6 +152,8 @@ export interface ServiceParts {
   checkFolder?(path: string): string | null;
   /** Whether a listed repository's folder holds its checkout; tests whose folders are only names replace it. */
   hasCheckout?(folder: string): boolean;
+  /** Whether a linked worktree's folder exists, so one that is gone takes no session; tests whose folders are only names replace it. */
+  isFolder?(path: string): boolean;
   /** Shorter deadlines for the operations in a session's lane, for tests. */
   deadlines?: Partial<Record<OperationKind, number>>;
   /** Asks for a new build of the views after a change. */
@@ -279,6 +281,7 @@ export function composeServices(parts: ServiceParts): Services {
     changed,
     now,
     newSessionId: parts.newSessionId,
+    ...(parts.isFolder === undefined ? {} : { isFolder: parts.isFolder }),
     log,
   });
   const limits = new LimitContinue({
@@ -482,10 +485,15 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   };
   const pageChanges = new PageChanges({
     folders: (scope) => explorerFolders(explorer, scope),
-    viewed: { list: (workItemId, range) => store.pageState.viewedFiles(workItemId, range), set: (workItemId, range, path, hash) => store.pageState.setViewedFile(workItemId, path, hash, now(), range) },
+    viewed: { list: (workItemId, worktree, range) => store.pageState.viewedFiles(workItemId, worktree, range), set: (workItemId, worktree, range, path, hash) => store.pageState.setViewedFile(workItemId, worktree, path, hash, now(), range) },
     viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => pageEvents.notify(key, VIEWED, { workItemId, ...payload })),
   });
-  const pageStack = new PageStack({ codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => store.work.workItemAtWorktree(path) });
+  const pageStack = new PageStack({ codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => {
+      const use = store.work.workItemsAtWorktrees([path]).get(path);
+
+      return use === undefined ? null : { id: use.id, title: use.title };
+    },
+  });
   const pageTree = new PageTree({ folders: (scope) => explorerFolders(explorer, scope) });
   const pageConsole = new PageConsole({
     isPage: (key) => scopes.isPage(key),

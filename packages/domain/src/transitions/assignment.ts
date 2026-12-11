@@ -298,7 +298,10 @@ export function retriagePool(records: PoolRecords): Outcome<{ deleted: number[] 
   return refused === null ? { changes: { deleted: records.triages.map((triage) => triage.id) }, fact: { type: 'pool-retriaged' } } : { refused };
 }
 
-/** A found worktree links to its ticket unless the ticket has one; null when it changes nothing. */
-export function worktreeFound({ ticket, linked }: { ticket: Pick<Ticket, 'id'> | null; linked: boolean }, event: WorktreeFoundEvent): Omit<Worktree, 'id'> | null {
-  return ticket === null || linked ? null : { ticketId: ticket.id, path: event.path, branch: event.branch, linkedBy: 'convention' };
+/**
+ * A found worktree links to its ticket unless the ticket has one; null when it changes nothing. Only a ticket with no worktree takes one, since
+ * every branch that matches would bring in other people's stacks.
+ */
+export function worktreeFound({ ticket, linked }: { ticket: Pick<Ticket, 'id'> | null; linked: boolean }, event: WorktreeFoundEvent, now: number): Omit<Worktree, 'id'> | null {
+  return ticket === null || linked ? null : { ticketId: ticket.id, path: event.path, branch: event.branch, linkedBy: 'convention', linkedAt: now };
 }

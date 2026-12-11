@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 117]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 118]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -77,7 +77,7 @@ describe('the current schema', () => {
     ['a check dropped', " CHECK (kind IN ('setup', 'task'))", ''],
     ['a cascade dropped', 'sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE', 'sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id)'],
     ['an index dropped', 'CREATE INDEX ticketsByPool ON tickets (pool);', ''],
-    ['a uniqueness dropped', 'ticketId INTEGER NOT NULL UNIQUE REFERENCES tickets(id),', 'ticketId INTEGER NOT NULL REFERENCES tickets(id),'],
+    ['a uniqueness dropped', ',\n    UNIQUE (ticketId, target)', ''],
     ['a table added whose name starts like an internal one', 'CREATE TABLE tickets (', 'CREATE TABLE sqliteX (a); CREATE TABLE tickets ('],
     ['a partial index condition changed', "WHERE status != 'done';", "WHERE status != 'failed';"],
     ['AUTOINCREMENT dropped', 'attempt INTEGER PRIMARY KEY AUTOINCREMENT,', 'attempt INTEGER PRIMARY KEY,'],
@@ -85,6 +85,9 @@ describe('the current schema', () => {
     ["a migration's check dropped", " CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'))", ''],
     ["a migration's index dropped", 'CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;', ''],
     ["a migration's mode check dropped", " CHECK (mode IS NULL OR mode IN ('terminal', 'structured'))", ''],
+    ["a migration's list key changed", '    UNIQUE (ticketId, path)\n', '    UNIQUE (ticketId)\n'],
+    ["a migration's partial index dropped", 'CREATE UNIQUE INDEX worktreeViewsPicked ON worktreeViews (workItemId) WHERE picked = 1;', ''],
+    ["a migration's key column left out", 'PRIMARY KEY (workItemId, worktree, range, path)', 'PRIMARY KEY (workItemId, range, path)'],
   ])('differs from the recorded schema with %s', (_name, from, to) => {
     const mutated = SCHEMA.replace(from, to);
     const recorded = schemaOf(`${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')}`);
