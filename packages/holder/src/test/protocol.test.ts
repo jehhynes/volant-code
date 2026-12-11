@@ -82,3 +82,40 @@ describe('parseClientMessage', () => {
     expect(parseClientMessage(line)).toEqual({ error });
   });
 });
+
+describe('protocol 4 messages', () => {
+  const spawn = { type: 'spawn', id: 1, session: 's1', label: 'l', file: 'claude', args: ['-p'], cwd: 'D:/work', env: {} };
+  const owner = { session: 's1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent', launch: 'L1' };
+
+  it('reads a pipe spawn that names its launch, and a pseudo-terminal spawn with or without io', () => {
+    expect(parseClientMessage(JSON.stringify({ ...spawn, owner, io: 'pipe', cols: 80 }))).toEqual({ ...spawn, owner, io: 'pipe' });
+    expect(parseClientMessage(JSON.stringify({ ...spawn, cols: 80, rows: 24 }))).toEqual({ ...spawn, cols: 80, rows: 24 });
+    expect(parseClientMessage(JSON.stringify({ ...spawn, io: 'pty', cols: 80, rows: 24 }))).toEqual({ ...spawn, cols: 80, rows: 24 });
+  });
+
+  it('refuses a pipe spawn without a launch, a terminal spawn without a size and an unknown io', () => {
+    const invalid = { error: 'Invalid spawn message.' };
+    const { launch: _launch, ...unlaunched } = owner;
+
+    expect(parseClientMessage(JSON.stringify({ ...spawn, io: 'pipe' }))).toEqual(invalid);
+    expect(parseClientMessage(JSON.stringify({ ...spawn, owner: unlaunched, io: 'pipe' }))).toEqual(invalid);
+    expect(parseClientMessage(JSON.stringify({ ...spawn, io: 'pty' }))).toEqual(invalid);
+    expect(parseClientMessage(JSON.stringify({ ...spawn, owner, io: 'socket', cols: 80, rows: 24 }))).toEqual(invalid);
+  });
+
+  it('reads tail, ack and a write that names its launch', () => {
+    expect(parseClientMessage('{"type":"tail","session":"s1","launch":"L1","after":null}')).toEqual({ type: 'tail', session: 's1', launch: 'L1', after: null });
+    expect(parseClientMessage('{"type":"tail","session":"s1","launch":"L1","after":7}')).toEqual({ type: 'tail', session: 's1', launch: 'L1', after: 7 });
+    expect(parseClientMessage('{"type":"ack","id":2,"session":"s1","launch":"L1","seq":0}')).toEqual({ type: 'ack', id: 2, session: 's1', launch: 'L1', seq: 0 });
+    expect(parseClientMessage('{"type":"write","id":3,"session":"s1","data":"x\\n","launch":"L1"}')).toEqual({ type: 'write', id: 3, session: 's1', data: 'x\n', launch: 'L1' });
+  });
+
+  it('refuses a tail or ack without a launch or with a seq that is not a count', () => {
+    expect(parseClientMessage('{"type":"tail","session":"s1","after":null}')).toEqual({ error: 'Invalid tail message.' });
+    expect(parseClientMessage('{"type":"tail","session":"s1","launch":"L1"}')).toEqual({ error: 'Invalid tail message.' });
+    expect(parseClientMessage('{"type":"tail","session":"s1","launch":"L1","after":-1}')).toEqual({ error: 'Invalid tail message.' });
+    expect(parseClientMessage('{"type":"ack","id":2,"session":"s1","launch":"L1","seq":1.5}')).toEqual({ error: 'Invalid ack message.' });
+    expect(parseClientMessage('{"type":"ack","id":2,"session":"s1","seq":1}')).toEqual({ error: 'Invalid ack message.' });
+    expect(parseClientMessage('{"type":"write","id":3,"session":"s1","data":"x","launch":""}')).toEqual({ error: 'Invalid write message.' });
+  });
+});

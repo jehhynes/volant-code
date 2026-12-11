@@ -15,6 +15,7 @@ const POLL_MS = 100;
 /** The holder calls the server makes; `HolderClient` provides them. */
 export interface HolderConnection {
   readonly welcome: { protocol: number; build: string; pid: number };
+  /** The holder speaks a supported protocol, so its terminal operations work; pipe operations also need protocol 4. */
   readonly compatible: boolean;
   spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
   list(): Promise<SessionEntry[]>;
@@ -75,8 +76,9 @@ function launchDetached(nodePath: string, args: string[], logPath: string): void
 }
 
 /**
- * The server's link to the terminal holder of its Volant Code folder: one connection, kept while it lasts. `find(true)` starts
- * a holder when none runs, and replaces one of another protocol once it holds no live session.
+ * The server's link to the terminal holder of its Volant Code folder: one connection, kept while it lasts. `find` returns a holder of any
+ * supported protocol (`SUPPORTED_PROTOCOLS`), whose operations each decide what that protocol serves; `find(true)` starts a holder when none
+ * runs, and replaces one of a protocol it does not support once it holds no live session.
  */
 export class HolderLink {
   #client: { holder: HolderConnection } | null = null;
@@ -369,7 +371,7 @@ export class HolderLink {
     return this.deps.lockHeld?.() ?? answers(holderLockAddress(this.deps.volantFolder));
   }
 
-  /** A holder of another protocol keeps its live sessions; once it holds none it is asked to exit, and this build starts. */
+  /** A holder of a protocol this server does not support keeps its live sessions; once it holds none it is asked to exit, and this build starts. */
   async #replace(old: HolderConnection): Promise<HolderFound> {
     let live: number;
 

@@ -264,7 +264,7 @@ describe('HolderLink', () => {
       expect(await holder.find(true)).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
       expect(launched).toEqual([[join(volantFolder, 'holder', BUILD, 'holder.js'), `--volant-folder=${volantFolder}`, `--build=${BUILD}`]]);
-      expect(logs).toEqual(['terminal host of protocol 1 replaced by protocol 3', `started the terminal host ${BUILD}`]);
+      expect(logs).toEqual(['terminal host of protocol 1 replaced by protocol 4', `started the terminal host ${BUILD}`]);
     });
   });
 

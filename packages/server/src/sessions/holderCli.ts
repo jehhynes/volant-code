@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { HolderClient, PROTOCOL, parseHolderRecord, recordPath } from '@volant/holder';
+import { HolderClient, PROTOCOL, SUPPORTED_PROTOCOLS, parseHolderRecord, recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import { findHeld, heldFromHolder, heldTexts, isClientTerminal } from './held.js';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
@@ -88,9 +88,9 @@ export function olderHolder(welcome: HolderIdentity, installed: string | null): 
   return (installed !== null && welcome.build !== installed) || welcome.protocol !== PROTOCOL;
 }
 
-/** A line naming the holder, marked when it is from an older build, with what it cannot do. */
+/** A line naming the holder, marked when it is from an older build, with what it cannot do: a protocol this server does not support types into nothing. */
 export function holderLine(welcome: HolderIdentity, installed: string | null): string {
-  const lacks = welcome.protocol !== PROTOCOL ? ' and cannot type into sessions' : '';
+  const lacks = SUPPORTED_PROTOCOLS.includes(welcome.protocol) ? '' : ' and cannot type into sessions';
   const than = installed !== null && installed !== welcome.build ? ` than the installed ${installed}` : '';
   const older = olderHolder(welcome, installed) ? `; it is from an older build${than}${lacks}, and \`holder stop --all\` ends it so the next session starts the installed build` : '';
 

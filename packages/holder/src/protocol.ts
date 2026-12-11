@@ -1,7 +1,14 @@
 /** The terminal holder's wire protocol: JSON lines in UTF-8 over loopback TCP. */
 
-/** Bumped for any change other than an added optional field. `hello`, `welcome`, `list`, `kill` and `shutdown` keep their shape in every protocol, so any client can list and stop the sessions of a holder of another version. */
-export const PROTOCOL = 3;
+/**
+ * Bumped for any change other than an added optional field. `hello`, `welcome`, `list`, `kill` and `shutdown` keep their shape in every protocol, so
+ * any client can list and stop the sessions of a holder of another version. Protocol 4 adds pipe programs and keeps every protocol-3 message.
+ */
+export const PROTOCOL = 4;
+/** The protocols whose terminal operations this client uses, listed so a later protocol is not assumed to keep them. */
+export const SUPPORTED_PROTOCOLS: readonly number[] = [3, 4];
+/** The first protocol with pipe programs (`io: 'pipe'`, `tail`, `ack` and a `write` that names the launch). */
+export const PIPE_PROTOCOL = 4;
 /** A longer line from a client closes the connection. */
 export const MAX_LINE_BYTES = 1024 * 1024;
 /** The longest line a client accepts from the holder it authenticated: a `list` or `screen` reply can pass `MAX_LINE_BYTES`. */
@@ -19,6 +26,12 @@ export const EXIT_RETENTION_MS = 10 * 60_000;
 export const SCROLLBACK_LINES = 10_000;
 /** The start of a session's output kept for start checks after it has scrolled away, in characters. */
 export const HEAD_CHARS = 64 * 1024;
+/** A pipe program's output lines at or below its ack floor are kept while all its kept lines fit in this many bytes. */
+export const PIPE_KEEP_BYTES = 8 * 1024 * 1024;
+/** A pipe program's output lines above its ack floor are dropped, oldest first, only past this many bytes, and a later replay reports a `gap`. */
+export const PIPE_CAP_BYTES = 64 * 1024 * 1024;
+/** The end of a pipe program's stderr kept, in characters, so a failed start shows its cause. */
+export const STDERR_TAIL_CHARS = 64 * 1024;
 /**
  * Whom a session's program serves, as the client that spawned it says; the holder keeps it and lists it without reading it. `role` is the
  * program's part in that session, such as its agent or a console of it. A session may have no owner.
@@ -56,20 +69,26 @@ export interface SessionEntry {
   tree?: Array<{ pid: number; created: string }>;
   /** The program is starting, so `pid` is 0 and it has no output yet. */
   starting: boolean;
+  /** Set for a program held with pipes, whose stdout is kept as numbered lines; absent for a pseudo-terminal, as from a protocol-3 holder. */
+  io?: 'pipe';
+  /** The end of a pipe program's stderr, when it wrote any. */
+  stderr?: string;
 }
 
-export interface SpawnRequest {
+interface SpawnBase {
   session: string;
   label: string;
+  /** A pipe program needs one that names its launch, since its operations name it. */
   owner?: TerminalOwner;
   file: string;
   args: string[];
   cwd: string;
   /** The whole environment of the program. */
   env: Record<string, string>;
-  cols: number;
-  rows: number;
 }
+
+/** A program to hold: in a pseudo-terminal of the given size (`io` absent, as in protocol 3, or `pty`), or with pipes. */
+export type SpawnRequest = SpawnBase & ({ io?: 'pty'; cols: number; rows: number } | { io: 'pipe' });
 
 export type ClientMessage =
   | { type: 'hello'; token: string }
@@ -82,8 +101,11 @@ export type ClientMessage =
   /**
    * `key`: the input is a key typed in a terminal, such as the web page's console, so it sets `keyAt` as an attached client's does. `ifRev`:
    * write only while the session's revision is still this one, as a `snapshot` gave it, so the input goes to the screen the client read.
+   * `launch`: write only while the program's owner names this launch; required for a pipe program, which takes neither `key` nor `ifRev`.
    */
-  | { type: 'write'; id: number; session: string; data: string; key?: boolean; ifRev?: number }
+  | { type: 'write'; id: number; session: string; data: string; key?: boolean; ifRev?: number; launch?: string }
+  /** Raises a pipe program's ack floor to `seq`: the lines at or below it may be dropped. */
+  | { type: 'ack'; id: number; session: string; launch: string; seq: number }
   /** Resizes the session's pseudo-terminal without attaching, for a client that types through `write`. */
   | { type: 'size'; id: number; session: string; cols: number; rows: number }
   | { type: 'watch'; id: number }
@@ -92,7 +114,9 @@ export type ClientMessage =
   /** Watches one session's screen without attaching: no resize, no `clients` count, and no input. */
   | { type: 'view'; session: string }
   | { type: 'input'; data: string }
-  | { type: 'resize'; cols: number; rows: number };
+  | { type: 'resize'; cols: number; rows: number }
+  /** Follows a pipe program's stdout on this connection: the kept lines after `after` (all of them for null), `tailed`, then each new line. */
+  | { type: 'tail'; session: string; launch: string; after: number | null };
 
 export type HostMessage =
   | { type: 'welcome'; protocol: number; build: string; pid: number }
@@ -115,12 +139,20 @@ export type HostMessage =
   | { type: 'resized'; cols: number; rows: number }
   | { type: 'watching'; re: number }
   | { type: 'bye'; re: number }
-  | { type: 'exited'; session?: string; exitCode: number | null }
+  /** `stderr`: the end of a pipe program's stderr. */
+  | { type: 'exited'; session?: string; exitCode: number | null; stderr?: string }
   | { type: 'attached'; session: string; clients: number }
   | { type: 'detached'; session: string; clients: number }
   | { type: 'replay'; data: string }
   | { type: 'replayed' }
-  | { type: 'output'; data: string };
+  | { type: 'output'; data: string }
+  /** A pipe program's output line; a long one comes in parts of the same `seq`, each but the last with `more`. */
+  | { type: 'line'; seq: number; data: string; more?: true }
+  /** Lines above the ack floor were dropped past the cap; the replay goes on from `first`. */
+  | { type: 'gap'; first: number }
+  /** The kept lines of a tail are sent; new lines follow. */
+  | { type: 'tailed' }
+  | { type: 'acked'; re: number };
 
 /** Splits a byte stream into lines; a line over the limit is an error, since the peer is not following the protocol. */
 export class LineReader {
@@ -263,9 +295,18 @@ export function parseClientMessage(line: string): ClientMessage | { error: strin
     case 'spawn': {
       const owner = parseOwner(m.owner);
 
-      return isId(m.id) && isName(m.session) && isLabel(m.label) && owner !== null && isPath(m.file) && Array.isArray(m.args) && m.args.every(isText) && isPath(m.cwd) && isEnvironment(m.env) && isSize(m.cols) && isSize(m.rows)
-        ? { type: 'spawn', id: m.id, session: m.session, label: m.label, ...(owner === undefined ? {} : { owner }), file: m.file, args: m.args as string[], cwd: m.cwd, env: m.env, cols: m.cols, rows: m.rows }
-        : invalid;
+      if (!(isId(m.id) && isName(m.session) && isLabel(m.label) && owner !== null && isPath(m.file) && Array.isArray(m.args) && m.args.every(isText) && isPath(m.cwd) && isEnvironment(m.env))) {
+        return invalid;
+      }
+
+      const base = { type: 'spawn' as const, id: m.id, session: m.session, label: m.label, ...(owner === undefined ? {} : { owner }), file: m.file, args: m.args as string[], cwd: m.cwd, env: m.env };
+
+      if (m.io === undefined || m.io === 'pty') {
+        return isSize(m.cols) && isSize(m.rows) ? { ...base, cols: m.cols, rows: m.rows } : invalid;
+      }
+
+      // A pipe program's operations name its launch.
+      return m.io === 'pipe' && owner?.launch !== undefined ? { ...base, io: 'pipe' } : invalid;
     }
     case 'list':
     case 'watch':
@@ -280,9 +321,21 @@ export function parseClientMessage(line: string): ClientMessage | { error: strin
         ? { type: 'snapshot', id: m.id, session: m.session, scrollback: m.scrollback as number }
         : invalid;
     case 'write':
-      return isId(m.id) && isName(m.session) && isText(m.data) && m.data !== '' && (m.key === undefined || typeof m.key === 'boolean') && (m.ifRev === undefined || isId(m.ifRev))
-        ? { type: 'write', id: m.id, session: m.session, data: m.data, ...(m.key === true ? { key: true } : {}), ...(m.ifRev === undefined ? {} : { ifRev: m.ifRev as number }) }
+      return isId(m.id) && isName(m.session) && isText(m.data) && m.data !== '' && (m.key === undefined || typeof m.key === 'boolean') && (m.ifRev === undefined || isId(m.ifRev)) && (m.launch === undefined || isName(m.launch))
+        ? {
+            type: 'write',
+            id: m.id,
+            session: m.session,
+            data: m.data,
+            ...(m.key === true ? { key: true } : {}),
+            ...(m.ifRev === undefined ? {} : { ifRev: m.ifRev as number }),
+            ...(m.launch === undefined ? {} : { launch: m.launch as string }),
+          }
         : invalid;
+    case 'ack':
+      return isId(m.id) && isName(m.session) && isName(m.launch) && isId(m.seq) ? { type: 'ack', id: m.id, session: m.session, launch: m.launch, seq: m.seq } : invalid;
+    case 'tail':
+      return isName(m.session) && isName(m.launch) && (m.after === null || isId(m.after)) ? { type: 'tail', session: m.session, launch: m.launch, after: m.after as number | null } : invalid;
     case 'size':
       return isId(m.id) && isName(m.session) && isSize(m.cols) && isSize(m.rows) ? { type: 'size', id: m.id, session: m.session, cols: m.cols, rows: m.rows } : invalid;
     case 'view':

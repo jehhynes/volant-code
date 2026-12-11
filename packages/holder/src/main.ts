@@ -7,6 +7,7 @@ import { answers } from '@volant/core/folders/answers';
 import { Host } from './host.js';
 import { closePseudoTerminal, releasePseudoTerminal } from './close.js';
 import { loadNodePty } from './nodePty.js';
+import { spawnPipe } from './pipeChild.js';
 import { MemorySampler, killTree } from './processes.js';
 import { PROTOCOL } from './protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from './record.js';
@@ -142,6 +143,7 @@ async function main(): Promise<void> {
     token,
     build,
     spawnPty: await loadNodePty(),
+    spawnPipe: (file, args, options) => spawnPipe(file, args, options),
     killTree: (pid) => killTree(pid),
     closePty: (pty) => closePseudoTerminal(pty),
     closeAfterOutput: process.platform === 'win32',

@@ -42,7 +42,7 @@ const consoleOf = (session: string) => `${session}/console`;
 /** A holder connection that lists `entries`. */
 function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
   return {
-    welcome: { protocol: 3, build, pid: 4243 },
+    welcome: { protocol: 4, build, pid: 4243 },
     compatible: true,
     spawn: async () => ({ session: 's', pid: 1 }),
     list: async () => [...entries],

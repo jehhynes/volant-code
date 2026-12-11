@@ -1,7 +1,7 @@
 import { connect } from 'node:net';
 import type { Socket } from 'node:net';
 import { START_TIMEOUT_MS } from './nodePty.js';
-import { KILL_DEADLINE_MS, LineReader, MAX_HOST_LINE_BYTES, PROTOCOL, encode, parseHostMessage } from './protocol.js';
+import { KILL_DEADLINE_MS, LineReader, MAX_HOST_LINE_BYTES, PIPE_PROTOCOL, SUPPORTED_PROTOCOLS, encode, parseHostMessage } from './protocol.js';
 import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest } from './protocol.js';
 
 export class HolderError extends Error {
@@ -17,8 +17,11 @@ export class HolderError extends Error {
 }
 
 function otherProtocol(protocol: number): string {
-  return `The terminal host speaks protocol ${protocol}, not ${PROTOCOL}.`;
+  return `The terminal host speaks protocol ${protocol}, not ${SUPPORTED_PROTOCOLS.join(' or ')}.`;
 }
+
+/** Why a holder of a supported protocol without pipe programs refuses one. */
+export const NO_PIPES = 'Structured sessions start once the terminal host restarts.';
 
 export interface Welcome {
   protocol: number;
@@ -128,6 +131,7 @@ export class HolderClient {
   #onEvent: ((event: HolderEvent) => void) | null = null;
   #onClose: ((error: HolderError) => void) | null = null;
   #requestTimeoutMs = 5_000;
+  #options!: ConnectOptions;
   welcome!: Welcome;
 
   private constructor() {}
@@ -137,6 +141,7 @@ export class HolderClient {
     const { socket, welcome } = await open(options, (message) => client.#receive(message), (error) => client.#close(error));
 
     client.#socket = socket;
+    client.#options = options;
     client.welcome = welcome;
     client.#requestTimeoutMs = options.requestTimeoutMs ?? client.#requestTimeoutMs;
 
@@ -148,8 +153,9 @@ export class HolderClient {
     this.#onClose = listener;
   }
 
+  /** Starts a program; a pipe program needs a holder of `PIPE_PROTOCOL`. */
   async spawn(request: SpawnRequest): Promise<{ session: string; pid: number }> {
-    const reply = await this.#request({ type: 'spawn', ...request }, 'spawned', START_TIMEOUT_MS);
+    const reply = await this.#request({ type: 'spawn', ...request }, 'spawned', START_TIMEOUT_MS, request.io === 'pipe' ? PIPE_PROTOCOL : undefined);
 
     return { session: reply.session, pid: reply.pid };
   }
@@ -188,6 +194,29 @@ export class HolderClient {
     return { rev: (await this.#request({ type: 'write', session, data, ...(key ? { key: true } : {}), ...(ifRev === undefined ? {} : { ifRev }) }, 'written')).rev };
   }
 
+  /** Writes to a pipe program's stdin under its launch; resolves once the holder has written it. */
+  async writePipe(session: string, launch: string, data: string): Promise<void> {
+    await this.#request({ type: 'write', session, data, launch }, 'written', 0, PIPE_PROTOCOL);
+  }
+
+  /** Raises a pipe program's ack floor to `seq`, so the holder may drop the lines at or below it. */
+  async ack(session: string, launch: string, seq: number): Promise<void> {
+    await this.#request({ type: 'ack', session, launch, seq }, 'acked', 0, PIPE_PROTOCOL);
+  }
+
+  /** Follows a pipe program's stdout on a connection of its own, as `Viewer` follows a screen. */
+  tail(options: TailOptions): Promise<PipeTail> {
+    if (this.#closed !== null) {
+      return Promise.reject(new HolderError(this.#closed.message, false, true));
+    }
+
+    if (this.welcome.protocol < PIPE_PROTOCOL || !this.compatible) {
+      return Promise.reject(new HolderError(this.compatible ? NO_PIPES : otherProtocol(this.welcome.protocol), false, true));
+    }
+
+    return PipeTail.open({ port: this.#options.port, token: this.#options.token, ...(this.#options.timeoutMs === undefined ? {} : { timeoutMs: this.#options.timeoutMs }), ...options });
+  }
+
   /** Resizes the pseudo-terminal without attaching and returns its revision. */
   async size(session: string, cols: number, rows: number): Promise<{ rev: number }> {
     return { rev: (await this.#request({ type: 'size', session, cols, rows }, 'sized')).rev };
@@ -208,22 +237,30 @@ export class HolderClient {
     this.#socket.destroy();
   }
 
-  /** Whether the holder speaks this client's protocol; with another, only `list`, `kill` and `shutdown` may be sent. */
+  /**
+   * Whether the holder speaks a protocol whose terminal operations this client uses (`SUPPORTED_PROTOCOLS`); with another, only `list`, `kill`
+   * and `shutdown` may be sent. Pipe programs also need `PIPE_PROTOCOL`.
+   */
   get compatible(): boolean {
-    return this.welcome.protocol === PROTOCOL;
+    return SUPPORTED_PROTOCOLS.includes(this.welcome.protocol);
   }
 
   /**
    * Sends a request and waits for its answer for the request deadline plus `programMs`. An answer that does not come in time rejects, not
-   * refused, since the holder may have acted on the request, and a late answer is dropped.
+   * refused, since the holder may have acted on the request, and a late answer is dropped. A request that needs protocol `minimum` is not
+   * sent to an older holder, which would ignore the fields it does not know.
    */
-  #request<T extends HostMessage['type']>(request: Request, expected: T, programMs = 0): Promise<Extract<HostMessage, { type: T }>> {
+  #request<T extends HostMessage['type']>(request: Request, expected: T, programMs = 0, minimum?: number): Promise<Extract<HostMessage, { type: T }>> {
     if (this.#closed !== null) {
       return Promise.reject(new HolderError(this.#closed.message, false, true));
     }
 
     if (!this.compatible && request.type !== 'list' && request.type !== 'kill' && request.type !== 'shutdown') {
       return Promise.reject(new HolderError(otherProtocol(this.welcome.protocol), false, true));
+    }
+
+    if (minimum !== undefined && this.welcome.protocol < minimum) {
+      return Promise.reject(new HolderError(NO_PIPES, false, true));
     }
 
     const id = this.#nextId++;
@@ -327,7 +364,7 @@ export class Attachment {
       (error) => options.onClose?.(exited ? null : error),
     );
 
-    if (welcome.protocol !== PROTOCOL) {
+    if (!SUPPORTED_PROTOCOLS.includes(welcome.protocol)) {
       socket.destroy();
       throw new HolderError(otherProtocol(welcome.protocol));
     }
@@ -391,7 +428,7 @@ export class Viewer {
       (error) => options.onClose?.(exited ? null : error),
     );
 
-    if (welcome.protocol !== PROTOCOL) {
+    if (!SUPPORTED_PROTOCOLS.includes(welcome.protocol)) {
       socket.destroy();
       throw new HolderError(otherProtocol(welcome.protocol), true);
     }
@@ -401,6 +438,76 @@ export class Viewer {
     return new Viewer(socket);
   }
 
+  close(): void {
+    this.#socket.destroy();
+  }
+}
+
+export interface TailOptions {
+  session: string;
+  launch: string;
+  /** Replays the kept lines after this seq; null replays those after the ack floor. */
+  after: number | null;
+  /** Each line, whole, in order. */
+  onLine(seq: number, line: string): void;
+  /** Lines before `first` that the holder no longer has, or a line longer than its cap, were dropped. */
+  onGap?(first: number): void;
+  /** The kept lines are delivered; new lines follow. */
+  onReplayed?(): void;
+  /** The program exited, with the end of its stderr. */
+  onExit?(exitCode: number | null, stderr: string): void;
+  /** The connection ended, with the holder's refusal when there was one. */
+  onClose?(error: HolderError | null): void;
+}
+
+/** A client that follows one pipe program's stdout lines (`tail`). */
+export class PipeTail {
+  readonly #socket: Socket;
+
+  private constructor(socket: Socket) {
+    this.#socket = socket;
+  }
+
+  /** Rejects, not sent, for a holder without pipe programs. */
+  static async open(options: ConnectOptions & TailOptions): Promise<PipeTail> {
+    let exited = false;
+    /** The parts of a line whose last part has not come. */
+    let parts: string[] = [];
+    const { socket, welcome } = await open(
+      options,
+      (message) => {
+        if (message.type === 'line') {
+          parts.push(message.data);
+
+          if (message.more !== true) {
+            const line = parts.join('');
+
+            parts = [];
+            options.onLine(message.seq, line);
+          }
+        } else if (message.type === 'gap') {
+          options.onGap?.(message.first);
+        } else if (message.type === 'tailed') {
+          options.onReplayed?.();
+        } else if (message.type === 'exited') {
+          exited = true;
+          options.onExit?.(message.exitCode, message.stderr ?? '');
+        }
+      },
+      (error) => options.onClose?.(exited ? null : error),
+    );
+
+    if (!SUPPORTED_PROTOCOLS.includes(welcome.protocol) || welcome.protocol < PIPE_PROTOCOL) {
+      socket.destroy();
+      throw new HolderError(SUPPORTED_PROTOCOLS.includes(welcome.protocol) ? NO_PIPES : otherProtocol(welcome.protocol), false, true);
+    }
+
+    socket.write(encode({ type: 'tail', session: options.session, launch: options.launch, after: options.after }));
+
+    return new PipeTail(socket);
+  }
+
+  /** Stops following; the program keeps running and its lines stay kept above the floor. */
   close(): void {
     this.#socket.destroy();
   }

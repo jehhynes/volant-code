@@ -24,7 +24,7 @@ function serverSession(session: string, fields: Partial<HeldSession> = {}): Held
 
 type Reply = Awaited<ReturnType<HolderCliDeps['post']>>;
 
-const CURRENT = { protocol: 3, build: 'aaaaaaaaaaaaaaaa', pid: 34000 };
+const CURRENT = { protocol: 4, build: 'aaaaaaaaaaaaaaaa', pid: 34000 };
 const OLDER = { protocol: 1, build: '61663226176fa458', pid: 34000 };
 
 /** A server that answers with `reply` (per path when a function), or none when it is a string, and a holder that lists `entries`, or none when null. */
@@ -230,20 +230,30 @@ describe('server.js holder', () => {
     expect(down.state.out).toMatch(/^The Volant Code server is not running, so this is the terminal host's own list\.\nTerminal host: pid 34000, build 61663226176fa458, protocol 1; it is from an older build .*\nWork item +Volant Code ID/);
   });
 
+  it('marks a holder of an earlier supported protocol as older without saying it cannot type, so the restart stays offered', async () => {
+    const previous = { protocol: 3, build: 'cccccccccccccccc', pid: 34000 };
+    const shown = cli({ status: 200, error: null, body: { sessions: [], holder: previous, installed: CURRENT.build } }, null, undefined, CURRENT, null);
+
+    expect(await shown.run('list')).toBe(0);
+    expect(shown.state.out).toBe(
+      'Terminal host: pid 34000, build cccccccccccccccc, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo open sessions.\n',
+    );
+  });
+
   it('marks a holder whose build is not the installed one, by the server\'s installed build or its own, and none when no build is installed', async () => {
     const otherBuild = { ...CURRENT, build: 'bbbbbbbbbbbbbbbb' };
     const fromServer = cli({ status: 200, error: null, body: { sessions: [], holder: otherBuild, installed: CURRENT.build } }, null, undefined, CURRENT, null);
 
     expect(await fromServer.run('list')).toBe(0);
     expect(fromServer.state.out).toBe(
-      'Terminal host: pid 34000, build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo open sessions.\n',
+      'Terminal host: pid 34000, build bbbbbbbbbbbbbbbb, protocol 4; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo open sessions.\n',
     );
 
     // A server from before `installed` sends none, so the CLI reads the Volant Code folder's.
     const local = cli({ status: 200, error: null, body: { sessions: [], holder: otherBuild } }, null);
 
     expect(await local.run('list')).toBe(0);
-    expect(local.state.out).toContain('build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa,');
+    expect(local.state.out).toContain('build bbbbbbbbbbbbbbbb, protocol 4; it is from an older build than the installed aaaaaaaaaaaaaaaa,');
 
     const down = cli('The Volant Code server is not running', [], undefined, otherBuild);
 

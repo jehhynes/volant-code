@@ -26,7 +26,7 @@ describe('handshake', () => {
     const { port } = await started();
     const client = await HolderClient.connect({ port, token: TOKEN });
 
-    expect(client.welcome).toEqual({ protocol: 3, build: 'build-1', pid: 4242 });
+    expect(client.welcome).toEqual({ protocol: 4, build: 'build-1', pid: 4242 });
     client.close();
   });
 
@@ -36,7 +36,7 @@ describe('handshake', () => {
     const current = await HolderClient.connect({ port, token: TOKEN });
 
     // A session the other version spawned, which this client can still list and stop.
-    current.welcome = { ...current.welcome, protocol: 3 };
+    current.welcome = { ...current.welcome, protocol: 4 };
     await current.spawn(spawnRequest('s1'));
     current.close();
 
@@ -44,11 +44,11 @@ describe('handshake', () => {
 
     expect(client.compatible).toBe(false);
     expect((await client.list()).map((entry) => entry.session)).toEqual(['s1']);
-    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
-    await expect(client.screen('s1')).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
+    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal host speaks protocol 1, not 3 or 4.');
+    await expect(client.screen('s1')).rejects.toThrow('The terminal host speaks protocol 1, not 3 or 4.');
     expect(await client.kill('s1')).toBe(1);
     await client.shutdown();
-    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
+    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal host speaks protocol 1, not 3 or 4.');
     client.close();
   });
 
@@ -615,7 +615,7 @@ describe('watch', () => {
       { type: 'detached', session: 's1', clients: 0 },
       { type: 'exited', session: 's1', exitCode: 7 },
     ]);
-    expect(unwatched.messages).toEqual([{ type: 'welcome', protocol: 3, build: 'build-1', pid: 4242 }]);
+    expect(unwatched.messages).toEqual([{ type: 'welcome', protocol: 4, build: 'build-1', pid: 4242 }]);
     unwatched.socket.destroy();
     watcher.close();
     other.close();

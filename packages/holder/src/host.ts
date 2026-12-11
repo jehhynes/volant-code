@@ -11,13 +11,19 @@ import {
   CLOSE_GRACE_MS,
   KILL_DEADLINE_MS,
   LineReader,
+  PIPE_CAP_BYTES,
+  PIPE_KEEP_BYTES,
   PROTOCOL,
   SCROLLBACK_LINES,
+  STDERR_TAIL_CHARS,
   chunkData,
   encode,
   parseClientMessage,
 } from './protocol.js';
 import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest, TerminalOwner } from './protocol.js';
+import { PipeLog } from './pipeLog.js';
+import type { PipeLine } from './pipeLog.js';
+import type { PipeChild, PipeFactory } from './pipeChild.js';
 
 /** A listener registration that `dispose` removes, as node-pty returns. */
 export interface Disposable {
@@ -44,6 +50,11 @@ export interface HostOptions {
   /** The protocol to announce; tests set another to stand for a holder of another version. */
   protocol?: number;
   spawnPty: PtyFactory;
+  /** Starts a program with pipes; without it the holder refuses `io: 'pipe'`. */
+  spawnPipe?: PipeFactory;
+  /** A pipe program's budgets, `PIPE_KEEP_BYTES` and `PIPE_CAP_BYTES` by default. */
+  pipeKeepBytes?: number;
+  pipeCapBytes?: number;
   /** Ends a process and its descendants. */
   killTree: (pid: number) => Promise<{ error: string } | null>;
   /**
@@ -80,8 +91,23 @@ export interface HostOptions {
   exitRetentionMs?: number;
 }
 
+/** A pipe program: its stdin and stdout instead of a pseudo-terminal, its output kept as numbered lines. */
+interface Pipe {
+  io: 'pipe';
+  child: PipeChild;
+  log: PipeLog;
+  /** The end of its stderr. */
+  stderr: string;
+  /** Connections that follow its lines (`tail`). */
+  tails: Set<Connection>;
+  /** Its own process has exited, though its output may still be open; its pid may then belong to another process. */
+  rootExited: boolean;
+}
+
 interface Held {
   session: string;
+  /** Set for a pipe program, which has no pseudo-terminal, screen or size; null for a pseudo-terminal. */
+  pipe: Pipe | null;
   label: string;
   owner: TerminalOwner | undefined;
   pid: number;
@@ -97,7 +123,8 @@ interface Held {
   exitCode: number | null;
   /** When the holder closed the pseudo-terminal to end the program (`performance.now()`); input and resizes stop then. */
   closedAt: number | null;
-  pty: Pty;
+  /** Null for a pipe program. */
+  pty: Pty | null;
   /** The `onData` and `onExit` registrations, removed when the session is forgotten so the pseudo-terminal cannot keep it. */
   listeners: Disposable[];
   /** The screen and scrollback, until the program's last output is parsed after its exit; then `ended` keeps what it still serves. */
@@ -156,6 +183,9 @@ function flat(text: string): string {
  */
 const KEPT_SCROLLBACKS = [0, 400];
 
+/** What a queued line costs a tail's queue besides its text: its message's frame. */
+const LINE_FRAME_CHARS = 48;
+
 /** How long a Windows program closed before it has shown output of its own, so possibly still connecting, has to exit. */
 const CLOSE_AT_START_MS = 1_000;
 
@@ -164,11 +194,11 @@ const START_SEQUENCES = /\u001b\[\?(?:9001|1004)h/g;
 
 interface Connection {
   socket: Socket;
-  state: 'hello' | 'ready' | 'attach' | 'view' | 'closed';
+  state: 'hello' | 'ready' | 'attach' | 'view' | 'tail' | 'closed';
   watching: boolean;
   held: Held | null;
-  /** Output, and for a viewer the sizes, that arrive while the replay is being prepared; sent after it. */
-  pending: Array<string | { cols: number; rows: number }> | null;
+  /** Output, for a viewer the sizes, and for a tail the lines, that arrive while the replay is being prepared; sent after it. */
+  pending: Array<string | { cols: number; rows: number } | PipeLine> | null;
   /** The replay is being written with backpressure, so the queue limit does not apply to it. */
   replaying: boolean;
   /** The characters held in `pending`, which the queue limit bounds as it bounds the socket's queue. */
@@ -280,6 +310,7 @@ export class Host {
       clients: 0,
       memoryBytes: null,
       starting: true,
+      ...(request.io === 'pipe' ? { io: 'pipe' as const } : {}),
     }));
 
     return [...held.map((one): SessionEntry => ({
@@ -297,6 +328,8 @@ export class Host {
       clients: one.clients.size,
       memoryBytes: one.exitedAt === null ? (memory.get(one.pid) ?? null) : null,
       ...(one.exitedAt === null && this.#options.tree !== undefined ? { tree: this.#options.tree(one.pid) } : {}),
+      ...(one.pipe === null ? {} : { io: 'pipe' as const }),
+      ...(one.pipe !== null && one.pipe.stderr !== '' ? { stderr: one.pipe.stderr } : {}),
     })), ...starting];
   }
 
@@ -372,6 +405,7 @@ export class Host {
     const held = connection.held;
 
     held?.viewers.delete(connection);
+    held?.pipe?.tails.delete(connection);
 
     if (held !== null && held.clients.delete(connection)) {
       this.#broadcast({ type: 'detached', session: held.session, clients: held.clients.size });
@@ -398,8 +432,8 @@ export class Host {
       return;
     }
 
-    if (connection.state === 'view') {
-      this.#refuse(connection, `A viewing client cannot send ${message.type}.`);
+    if (connection.state === 'view' || connection.state === 'tail') {
+      this.#refuse(connection, `A ${connection.state === 'view' ? 'viewing' : 'tailing'} client cannot send ${message.type}.`);
       return;
     }
 
@@ -434,7 +468,13 @@ export class Host {
         this.#snapshot(connection, message.id, message.session, message.scrollback);
         return;
       case 'write':
-        this.#write(connection, message.id, message.session, message.data, message.key === true, message.ifRev);
+        this.#write(connection, message.id, message.session, message.data, message.key === true, message.ifRev, message.launch);
+        return;
+      case 'ack':
+        this.#ack(connection, message.id, message.session, message.launch, message.seq);
+        return;
+      case 'tail':
+        this.#tail(connection, message.session, message.launch, message.after);
         return;
       case 'size':
         this.#size(connection, message.id, message.session, message.cols, message.rows);
@@ -477,6 +517,26 @@ export class Host {
       return;
     }
 
+    if (request.io === 'pipe') {
+      const spawnPipe = this.#options.spawnPipe;
+
+      if (spawnPipe === undefined) {
+        this.#send(connection, { type: 'error', re: id, message: 'This terminal host cannot hold pipe programs.' });
+        return;
+      }
+
+      let started: Promise<PipeChild>;
+
+      try {
+        started = spawnPipe(request.file, request.args, { cwd: request.cwd, env: request.env });
+      } catch (error) {
+        started = Promise.reject(error as Error);
+      }
+
+      this.#start(connection, id, request, started, (child) => this.#holdPipe(connection, id, request, child));
+      return;
+    }
+
     let started: Pty | Promise<Pty>;
 
     try {
@@ -487,29 +547,159 @@ export class Host {
     }
 
     if (started instanceof Promise) {
-      this.#starting.set(request.session, {
-        request,
-        startedAt: this.#now(),
-        settled: started.then(
-          (pty) => {
-            this.#starting.delete(request.session);
-            this.#hold(connection, id, request, pty);
-          },
-          (error: unknown) => {
-            this.#starting.delete(request.session);
-            this.#send(connection, { type: 'error', re: id, message: `${request.file} could not be started: ${(error as Error).message}` });
-            this.#options.onLiveChange?.(this.live());
-          },
-        ),
-      });
-      this.#options.onLiveChange?.(this.live());
+      this.#start(connection, id, request, started, (pty) => this.#hold(connection, id, request, pty));
       return;
     }
 
     this.#hold(connection, id, request, started);
   }
 
-  #hold(connection: Connection, id: number, request: SpawnRequest, pty: Pty): void {
+  /** Counts a program that starts later as starting, until it is held or its start fails. */
+  #start<T>(connection: Connection, id: number, request: SpawnRequest, started: Promise<T>, hold: (program: T) => void): void {
+    this.#starting.set(request.session, {
+      request,
+      startedAt: this.#now(),
+      settled: started.then(
+        (program) => {
+          this.#starting.delete(request.session);
+          hold(program);
+        },
+        (error: unknown) => {
+          this.#starting.delete(request.session);
+          this.#send(connection, { type: 'error', re: id, message: `${request.file} could not be started: ${(error as Error).message}` });
+          this.#options.onLiveChange?.(this.live());
+        },
+      ),
+    });
+    this.#options.onLiveChange?.(this.live());
+  }
+
+  /** A held session with no program kind yet: the fields both kinds share, at their start values. */
+  #newHeld(request: SpawnRequest, pid: number): Omit<Held, 'pipe' | 'pty' | 'term' | 'serializer' | 'cols' | 'rows'> {
+    return {
+      session: request.session,
+      label: request.label,
+      owner: request.owner,
+      pid,
+      cwd: request.cwd,
+      startedAt: this.#now(),
+      lastInputAt: null,
+      keyAt: null,
+      lastOutputAt: null,
+      ownOutput: false,
+      exitedAt: null,
+      exitCode: null,
+      closedAt: null,
+      listeners: [],
+      disposing: false,
+      unparsed: 0,
+      ended: null,
+      head: '',
+      clients: new Set(),
+      viewers: new Set(),
+      rev: 0,
+      exitWaiters: new Set(),
+      outputWaiters: new Set(),
+      removal: null,
+    };
+  }
+
+  #holdPipe(connection: Connection, id: number, request: SpawnRequest, child: PipeChild): void {
+    const existing = this.#sessions.get(request.session);
+
+    if (existing !== undefined) {
+      this.#forget(existing);
+    }
+
+    const pipe: Pipe = {
+      io: 'pipe',
+      child,
+      log: new PipeLog(this.#options.pipeKeepBytes ?? PIPE_KEEP_BYTES, this.#options.pipeCapBytes ?? PIPE_CAP_BYTES),
+      stderr: '',
+      tails: new Set(),
+      rootExited: false,
+    };
+    const held: Held = { ...this.#newHeld(request, child.pid), pipe, pty: null, term: null, serializer: null, cols: 0, rows: 0 };
+
+    this.#sessions.set(request.session, held);
+    child.onStdout((chunk) => {
+      held.lastOutputAt = this.#now();
+      this.#lines(held, pipe, pipe.log.push(chunk));
+    });
+    child.onStderr((text) => {
+      held.lastOutputAt = this.#now();
+
+      const tail = (pipe.stderr + text).slice(-STDERR_TAIL_CHARS);
+      const first = tail.charCodeAt(0);
+
+      // The cut keeps no half of a surrogate pair.
+      pipe.stderr = first >= 0xdc00 && first <= 0xdfff ? tail.slice(1) : tail;
+    });
+    child.onExit(() => {
+      pipe.rootExited = true;
+    });
+    child.onClose((exitCode, outputHeld) => {
+      if (outputHeld) {
+        this.#options.log?.(`Session ${held.session} exited while a process it started kept its output open; that process may still run.`);
+      }
+
+      const last = pipe.log.end();
+
+      if (last !== null) {
+        this.#lines(held, pipe, [last]);
+      }
+
+      this.#exited(held, exitCode);
+    });
+    this.#send(connection, { type: 'spawned', re: id, session: held.session, pid: held.pid });
+    this.#options.onLiveChange?.(this.live());
+  }
+
+  /** A pipe program's new lines, to each tail: after its replay, or queued until the replay is sent. */
+  #lines(held: Held, pipe: Pipe, lines: PipeLine[]): void {
+    if (lines.length === 0) {
+      return;
+    }
+
+    held.rev++;
+
+    for (const tail of pipe.tails) {
+      if (tail.pending === null) {
+        lines.forEach((line) => this.#sendLine(tail, line));
+        continue;
+      }
+
+      tail.pending.push(...lines);
+      // Each queued line costs its frame too, so empty and lost lines count.
+      tail.pendingChars += lines.reduce((sum, line) => sum + LINE_FRAME_CHARS + ('data' in line ? line.data.length : 0), 0);
+
+      if (tail.pendingChars > (this.#options.clientQueueBytes ?? CLIENT_QUEUE_BYTES)) {
+        tail.state = 'closed';
+        tail.pending = null;
+        tail.socket.destroy();
+      }
+    }
+  }
+
+  /** The parts of a line, each within `DATA_CHUNK_BYTES` once encoded, all but the last marked `more`; a lost line is a gap. */
+  #lineMessages(line: PipeLine): HostMessage[] {
+    if (!('data' in line)) {
+      return [{ type: 'gap', first: line.seq + 1 }];
+    }
+
+    // An empty line is one part.
+    const parts = line.data === '' ? [''] : chunkData(line.data);
+
+    return parts.map((data, index) => (index < parts.length - 1 ? { type: 'line', seq: line.seq, data, more: true } : { type: 'line', seq: line.seq, data }));
+  }
+
+  #sendLine(connection: Connection, line: PipeLine): void {
+    for (const message of this.#lineMessages(line)) {
+      this.#send(connection, message);
+    }
+  }
+
+  #hold(connection: Connection, id: number, request: SpawnRequest & { cols: number; rows: number }, pty: Pty): void {
     const existing = this.#sessions.get(request.session);
 
     if (existing !== undefined) {
@@ -521,37 +711,7 @@ export class Host {
 
     term.loadAddon(serializer);
 
-    const held: Held = {
-      session: request.session,
-      label: request.label,
-      owner: request.owner,
-      pid: pty.pid,
-      cwd: request.cwd,
-      startedAt: this.#now(),
-      lastInputAt: null,
-      keyAt: null,
-      lastOutputAt: null,
-      ownOutput: false,
-      exitedAt: null,
-      exitCode: null,
-      closedAt: null,
-      pty,
-      listeners: [],
-      term,
-      serializer,
-      disposing: false,
-      unparsed: 0,
-      ended: null,
-      head: '',
-      cols: request.cols,
-      rows: request.rows,
-      clients: new Set(),
-      viewers: new Set(),
-      rev: 0,
-      exitWaiters: new Set(),
-      outputWaiters: new Set(),
-      removal: null,
-    };
+    const held: Held = { ...this.#newHeld(request, pty.pid), pipe: null, pty, term, serializer, cols: request.cols, rows: request.rows };
 
     this.#sessions.set(request.session, held);
     held.listeners.push(
@@ -608,24 +768,27 @@ export class Host {
     held.exitedAt = this.#now();
     held.exitCode = exitCode;
 
-    try {
-      this.#options.releasePty?.(held.pty);
-    } catch (error) {
-      this.#options.log?.(`The terminal of session ${held.session} could not be released: ${(error as Error).message}`);
+    if (held.pty !== null) {
+      try {
+        this.#options.releasePty?.(held.pty);
+      } catch (error) {
+        this.#options.log?.(`The terminal of session ${held.session} could not be released: ${(error as Error).message}`);
+      }
     }
 
+    const stderr = held.pipe === null ? {} : { stderr: held.pipe.stderr };
     // A client still waiting for its replay is told after it; the others once the output still being parsed is on the last screen.
-    const ready = [...held.clients, ...held.viewers].filter((client) => client.pending === null);
+    const ready = [...held.clients, ...held.viewers, ...(held.pipe?.tails ?? [])].filter((client) => client.pending === null);
 
     this.#parsed(held, () => {
       this.#keepEnded(held);
 
       for (const client of ready) {
-        this.#send(client, { type: 'exited', exitCode });
+        this.#send(client, { type: 'exited', exitCode, ...stderr });
         this.#end(client);
       }
     });
-    this.#broadcast({ type: 'exited', session: held.session, exitCode });
+    this.#broadcast({ type: 'exited', session: held.session, exitCode, ...stderr });
 
     for (const waiter of held.exitWaiters) {
       waiter();
@@ -837,7 +1000,7 @@ export class Host {
     try {
       // A Windows pseudo-console closed before its first output leaves the program running. A program that shows no output
       // within the grace has its terminal closed and its tree killed at once.
-      if (this.#options.closeAfterOutput === true && this.#options.closePty !== undefined && held.lastOutputAt === null && held.closedAt === null) {
+      if (held.pty !== null && this.#options.closeAfterOutput === true && this.#options.closePty !== undefined && held.lastOutputAt === null && held.closedAt === null) {
         const output = new Promise<'output'>((resolve) => {
           outputWaiter = () => resolve('output');
           held.outputWaiters.add(outputWaiter);
@@ -858,12 +1021,18 @@ export class Host {
         // A Windows program closed while it was still connecting to its pseudo-console runs on. Only its own output shows
         // that it has connected, however long after the pseudo-console's start sequences.
         const atStartMs = this.#options.closeAtStartMs ?? CLOSE_AT_START_MS;
-        const atStart = this.#options.closeAfterOutput === true && !held.ownOutput;
+        const atStart = held.pty !== null && this.#options.closeAfterOutput === true && !held.ownOutput;
         const waitMs = atStart ? Math.min(atStartMs, graceMs) : graceMs;
         const first = await Promise.race([exited, deadline, after(waitMs - (performance.now() - held.closedAt!), 'grace' as const)]);
 
         if (first !== 'grace') {
           return first;
+        }
+
+        // A pipe program whose own process has exited is waited for, not tree-killed: its pid may name another process by now. Its exit
+        // comes once its output closes, or once its pipe gives up on a descendant that holds it.
+        if (held.pipe?.rootExited === true) {
+          return await Promise.race([exited, deadline]);
         }
 
         this.#options.log?.(
@@ -891,11 +1060,19 @@ export class Host {
       return true;
     }
 
-    let closed = false;
     const closedAt = performance.now();
 
+    // A pipe program reads the end of its input as the request to finish; with work running it may not exit, and the tree kill ends it.
+    if (held.pipe !== null) {
+      held.pipe.child.end();
+      held.closedAt = closedAt;
+      return true;
+    }
+
+    let closed = false;
+
     try {
-      closed = this.#options.closePty?.(held.pty) ?? false;
+      closed = this.#options.closePty?.(held.pty!) ?? false;
     } catch (error) {
       this.#options.log?.(`The terminal of session ${held.session} could not be closed: ${(error as Error).message}`);
     }
@@ -909,11 +1086,47 @@ export class Host {
     return closed;
   }
 
-  #screen(connection: Connection, id: number, session: string): void {
+  /** The session's terminal; null after answering why not, when it is not held or is a pipe program. */
+  #terminal(connection: Connection, id: number, session: string): Held | null {
     const held = this.#sessions.get(session);
 
-    if (held === undefined) {
-      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held.` });
+    if (held === undefined || held.pipe !== null) {
+      this.#send(connection, { type: 'error', re: id, message: held === undefined ? `No session ${session} is held.` : `Session ${session} is not a terminal.` });
+      return null;
+    }
+
+    return held;
+  }
+
+  /** The session's pipe program under `launch`; null after answering why not. */
+  #pipe(connection: Connection, id: number | undefined, session: string, launch: string): { held: Held; pipe: Pipe } | null {
+    const held = this.#sessions.get(session);
+    const refusal =
+      held === undefined
+        ? `No session ${session} is held.`
+        : held.pipe === null
+          ? `Session ${session} is not a pipe program.`
+          : held.owner?.launch !== launch
+            ? `No session ${session} is held under launch ${launch}.`
+            : null;
+
+    if (refusal !== null) {
+      if (id === undefined) {
+        this.#refuse(connection, refusal);
+      } else {
+        this.#send(connection, { type: 'error', re: id, message: refusal });
+      }
+
+      return null;
+    }
+
+    return { held: held!, pipe: held!.pipe! };
+  }
+
+  #screen(connection: Connection, id: number, session: string): void {
+    const held = this.#terminal(connection, id, session);
+
+    if (held === null) {
       return;
     }
 
@@ -922,10 +1135,9 @@ export class Host {
 
   /** The screen and `scrollback` lines above it with their attributes, once the output already received is parsed. */
   #snapshot(connection: Connection, id: number, session: string, scrollback: number): void {
-    const held = this.#sessions.get(session);
+    const held = this.#terminal(connection, id, session);
 
-    if (held === undefined) {
-      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held.` });
+    if (held === null) {
       return;
     }
 
@@ -943,11 +1155,21 @@ export class Host {
    * `lastInputAt` and the revision, and as a key typed in a terminal (`keyAt`) only with `key`, as the web page's console sends its keys. With
    * `ifRev` it is refused once the revision has passed it, so input checked against a screen reaches only that screen.
    */
-  #write(connection: Connection, id: number, session: string, data: string, key: boolean, ifRev: number | undefined): void {
+  #write(connection: Connection, id: number, session: string, data: string, key: boolean, ifRev: number | undefined, launch: string | undefined): void {
     const held = this.#sessions.get(session);
 
     if (held === undefined) {
       this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held.` });
+      return;
+    }
+
+    if (held.pipe !== null) {
+      this.#writePipe(connection, id, session, data, key, ifRev, launch);
+      return;
+    }
+
+    if (launch !== undefined && held.owner?.launch !== launch) {
+      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held under launch ${launch}.` });
       return;
     }
 
@@ -968,16 +1190,126 @@ export class Host {
     }
 
     held.rev++;
-    held.pty.write(data);
+    held.pty!.write(data);
     this.#send(connection, { type: 'written', re: id, session, rev: held.rev });
+  }
+
+  /** Writes to a pipe program's stdin under its launch, answering once the data is written; it has no screen, so no `key` or `ifRev`. */
+  #writePipe(connection: Connection, id: number, session: string, data: string, key: boolean, ifRev: number | undefined, launch: string | undefined): void {
+    if (launch === undefined || key || ifRev !== undefined) {
+      this.#send(connection, { type: 'error', re: id, message: `Session ${session} is a pipe program: a write names its launch and takes no key or revision.` });
+      return;
+    }
+
+    const found = this.#pipe(connection, id, session, launch);
+
+    if (found === null) {
+      return;
+    }
+
+    const { held, pipe } = found;
+
+    if (held.exitedAt !== null || held.closedAt !== null) {
+      this.#send(connection, { type: 'error', re: id, message: `Session ${session} has ended.` });
+      return;
+    }
+
+    held.lastInputAt = this.#now();
+    held.rev++;
+    pipe.child.write(data, (error) =>
+      this.#send(connection, error === null ? { type: 'written', re: id, session, rev: held.rev } : { type: 'error', re: id, message: `Session ${session} did not take the input: ${error.message}` }),
+    );
+  }
+
+  /** Raises a pipe program's ack floor, so its lines at or below it may be dropped. */
+  #ack(connection: Connection, id: number, session: string, launch: string, seq: number): void {
+    const found = this.#pipe(connection, id, session, launch);
+
+    if (found === null) {
+      return;
+    }
+
+    const refusal = found.pipe.log.ack(seq);
+
+    this.#send(connection, refusal === null ? { type: 'acked', re: id } : { type: 'error', re: id, message: refusal });
+  }
+
+  /** Follows a pipe program's lines on this connection: the kept lines after `after`, then new ones; refused for another launch. */
+  #tail(connection: Connection, session: string, launch: string, after: number | null): void {
+    const found = this.#pipe(connection, undefined, session, launch);
+
+    if (found === null) {
+      return;
+    }
+
+    const { held, pipe } = found;
+
+    connection.state = 'tail';
+    connection.held = held;
+    connection.pending = [];
+
+    if (held.exitedAt === null) {
+      pipe.tails.add(connection);
+    }
+
+    // The replay is read now, so each later line goes to `pending` and none is sent twice or lost.
+    void this.#replayLines(connection, held, pipe.log.replay(after));
+  }
+
+  /** Writes a tail's replay at the pace the client reads it, then the lines that arrived meanwhile. */
+  async #replayLines(connection: Connection, held: Held, replay: { gap: number | null; lines: PipeLine[] }): Promise<void> {
+    connection.replaying = true;
+
+    if (replay.gap !== null) {
+      this.#send(connection, { type: 'gap', first: replay.gap });
+    }
+
+    for (const line of replay.lines) {
+      for (const message of this.#lineMessages(line)) {
+        if (connection.state === 'closed' || connection.socket.destroyed) {
+          return;
+        }
+
+        if (!connection.socket.write(encode(message))) {
+          await this.#drained(connection);
+        }
+      }
+    }
+
+    connection.replaying = false;
+    this.#send(connection, { type: 'tailed' });
+
+    for (const line of connection.pending ?? []) {
+      this.#sendLine(connection, line as PipeLine);
+    }
+
+    connection.pending = null;
+
+    if (held.exitedAt !== null) {
+      this.#send(connection, { type: 'exited', exitCode: held.exitCode, stderr: held.pipe!.stderr });
+      this.#end(connection);
+    }
+  }
+
+  /** Resolves once the connection's socket can take more, or has closed. */
+  #drained(connection: Connection): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const done = (): void => {
+        connection.socket.off('drain', done);
+        connection.socket.off('close', done);
+        resolve();
+      };
+
+      connection.socket.on('drain', done);
+      connection.socket.on('close', done);
+    });
   }
 
   /** Resizes a session's pseudo-terminal for a client that is not attached and types through `write`, so the program draws for its screen. */
   #size(connection: Connection, id: number, session: string, cols: number, rows: number): void {
-    const held = this.#sessions.get(session);
+    const held = this.#terminal(connection, id, session);
 
-    if (held === undefined) {
-      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held.` });
+    if (held === null) {
       return;
     }
 
@@ -997,8 +1329,8 @@ export class Host {
   #view(connection: Connection, session: string): void {
     const held = this.#sessions.get(session);
 
-    if (held === undefined) {
-      this.#refuse(connection, `No session ${session} is held.`);
+    if (held === undefined || held.pipe !== null) {
+      this.#refuse(connection, held === undefined ? `No session ${session} is held.` : `Session ${session} is not a terminal.`);
       return;
     }
 
@@ -1033,8 +1365,8 @@ export class Host {
   #attach(connection: Connection, session: string, cols: number, rows: number): void {
     const held = this.#sessions.get(session);
 
-    if (held === undefined) {
-      this.#refuse(connection, `No session ${session} is held.`);
+    if (held === undefined || held.pipe !== null) {
+      this.#refuse(connection, held === undefined ? `No session ${session} is held.` : `Session ${session} is not a terminal.`);
       return;
     }
 
@@ -1072,16 +1404,7 @@ export class Host {
       }
 
       if (!connection.socket.write(encode({ type: 'replay', data: part }))) {
-        await new Promise<void>((resolve) => {
-          const done = (): void => {
-            connection.socket.off('drain', done);
-            connection.socket.off('close', done);
-            resolve();
-          };
-
-          connection.socket.on('drain', done);
-          connection.socket.on('close', done);
-        });
+        await this.#drained(connection);
       }
     }
 
@@ -1090,7 +1413,7 @@ export class Host {
 
     for (const data of connection.pending ?? []) {
       if (typeof data !== 'string') {
-        this.#send(connection, { type: 'resized', ...data });
+        this.#send(connection, { type: 'resized', ...(data as { cols: number; rows: number }) });
         continue;
       }
 
@@ -1122,7 +1445,7 @@ export class Host {
     held.lastInputAt = this.#now();
     held.keyAt = held.lastInputAt;
     held.rev++;
-    held.pty.write(data);
+    held.pty!.write(data);
   }
 
   #resize(held: Held, cols: number, rows: number): void {
@@ -1133,7 +1456,7 @@ export class Host {
     held.cols = cols;
     held.rows = rows;
     held.rev++;
-    held.pty.resize(cols, rows);
+    held.pty!.resize(cols, rows);
 
     // A viewer gets the size in order with the output, which from here is drawn at it.
     for (const viewer of held.viewers) {

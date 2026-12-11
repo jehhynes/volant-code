@@ -134,7 +134,7 @@ describe('built holder', () => {
     const first = startHolder(volantFolder);
     const found = await record(volantFolder, first);
 
-    expect(found).toMatchObject({ protocol: 3, build: 'test-build', pid: first.pid });
+    expect(found).toMatchObject({ protocol: 4, build: 'test-build', pid: first.pid });
     expect(found.token).toMatch(/^[0-9a-f]{64}$/);
 
     const second = startHolder(volantFolder);
@@ -144,9 +144,52 @@ describe('built holder', () => {
 
     const client = await HolderClient.connect({ port: found.port, token: found.token });
 
-    expect(client.welcome).toEqual({ protocol: 3, build: 'test-build', pid: first.pid });
+    expect(client.welcome).toEqual({ protocol: 4, build: 'test-build', pid: first.pid });
     client.close();
   }, 30_000);
+
+  it('holds a pipe program whose lines outlive the client, under its launch, and ends its tree', async () => {
+    const volantFolder = newVolantFolder();
+    const holder = startHolder(volantFolder);
+    const found = await record(volantFolder, holder);
+    let client = await HolderClient.connect({ port: found.port, token: found.token });
+    const { cols: _cols, rows: _rows, ...pipeProgram } = nodeProgram("process.stdin.on('data', (d) => process.stdout.write('got ' + d)); setInterval(() => {}, 1000);");
+    const owner = { session: 's1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent', launch: 'L1' };
+    const { pid } = await client.spawn({ session: 's1', label: 'item 1', owner, io: 'pipe', ...pipeProgram });
+
+    // The teardown checks that the program ended; one an assertion below left running is ended here first.
+    pids.push(pid);
+
+    try {
+      await client.writePipe('s1', 'L1', 'one\n');
+      await until(() => client.ack('s1', 'L1', 0).then(() => client.list()).then((entries) => entries[0]!.lastOutputAt !== null), 'the first line');
+      client.close();
+
+      // A new client, as after a server restart, replays the line no one read.
+      client = await HolderClient.connect({ port: found.port, token: found.token });
+
+      const lines: string[] = [];
+      const tail = await client.tail({ session: 's1', launch: 'L1', after: null, onLine: (seq, line) => lines.push(`${seq} ${line}`) });
+
+      await until(() => lines.length === 1, 'the replay');
+      await client.writePipe('s1', 'L1', 'two\n');
+      await until(() => lines.length === 2, 'the live line');
+      expect(lines).toEqual(['1 got one', '2 got two']);
+      expect((await client.list())[0]).toMatchObject({ session: 's1', pid, io: 'pipe', exitedAt: null });
+      // The program ignores the end of its input, so the kill ends its tree after the grace.
+      expect(await client.kill('s1', 'L1')).not.toBeUndefined();
+      expect(alive(pid)).toBe(false);
+      tail.close();
+    } finally {
+      const stopper = await HolderClient.connect({ port: found.port, token: found.token });
+
+      if ((await stopper.list()).some((entry) => entry.exitedAt === null)) await stopper.kill('s1');
+      stopper.close();
+    }
+
+    await client.shutdown();
+    expect(await holder.exited).toBe(0);
+  }, 60_000);
 
   it('runs a program in a real pseudo-terminal that outlives the client, kills its tree, and shuts down once none is live', async () => {
     const volantFolder = newVolantFolder();

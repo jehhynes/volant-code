@@ -563,7 +563,7 @@ describe('view', () => {
   it('refuses a view on a holder of another protocol', async () => {
     const state = await started({ protocol: 1 });
 
-    await expect(Viewer.open({ port: state.port, token: TOKEN, session: 's1', onSize: () => undefined, onData: () => undefined })).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
+    await expect(Viewer.open({ port: state.port, token: TOKEN, session: 's1', onSize: () => undefined, onData: () => undefined })).rejects.toThrow('The terminal host speaks protocol 1, not 3 or 4.');
   });
 });
 
