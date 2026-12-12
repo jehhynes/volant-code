@@ -54,7 +54,7 @@ export const REPOS: SettingsPage = {
       'Repositories',
       [{ heading: '', block: 'repos', fields: [] }],
       state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [],
-      state.local ? [] : ['Change repositories on the computer that runs Volant Code.'],
+      [],
       LEDE,
       (issue) => repoIndex(issue) !== null,
     ),

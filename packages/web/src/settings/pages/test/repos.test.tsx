@@ -127,12 +127,12 @@ describe('Settings › Repositories', () => {
     expect(host.querySelector('.settings-nav-entry[data-page="repos"] .settings-dirty')).toBeNull();
   });
 
-  it('shows the repositories read-only on a paired device, which changes them on the computer that runs Volant Code', async () => {
+  it('shows the repositories read-only on a paired device, with no note about where to change them', async () => {
     await open({ local: false, value: { schedules: file.schedules } });
 
     expect(inputs()).toEqual([]);
     expect(texts('.settings-row.repo:not(.heading) > span')).toEqual(['acme/app', 'D:/git/app', 'notes', 'D:/notes']);
-    expect(texts('.settings-note')).toEqual(['Change repositories on the computer that runs Volant Code.']);
+    expect(texts('.settings-note')).toEqual([]);
     expect(texts('.settings-buttons button')).toEqual([]);
   });
 
