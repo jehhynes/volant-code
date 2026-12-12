@@ -148,7 +148,7 @@ export function listDrawer(
       root.classList.toggle('drawer-open', slice.get() !== null);
 
       if (dropped && drawer.contains(document.activeElement) && getComputedStyle(drawer).display === 'none') {
-        (head.querySelector<HTMLElement>('.back-toggle') ?? root.querySelector<HTMLElement>('.wt-tabs > .wt-back'))?.focus();
+        (head.querySelector<HTMLElement>('.back-toggle') ?? root.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]') ?? root.querySelector<HTMLElement>('.wt-tabs > .wt-back'))?.focus();
       }
     },
   };

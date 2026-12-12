@@ -159,7 +159,8 @@ export function renderSettingsSideHead(view: View, on: Handlers): VNode {
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
       ) : null}
-      <h1 id="settings-title" class="settings-title">
+      {/* Focusable, so the focus has a place while the index reads the settings. */}
+      <h1 id="settings-title" class="settings-title" tabIndex={-1}>
         Settings
       </h1>
     </div>

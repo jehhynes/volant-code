@@ -672,12 +672,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   // The control that had the focus when the close question opened, which Keep editing gives it back.
   let askedFrom: HTMLElement | null = null;
   /**
-   * Where the focus goes with no control of its own: standalone Settings' Close, else the Settings index's current entry, or on a phone's page,
-   * which hides the index, its Back to the index.
+   * Where the focus goes with no control of its own: standalone Settings' Close, else the Settings index's current entry, or its title while it
+   * reads the settings; on a phone's page, which hides the index, the page's Back to the index.
    */
   const homeControl = (): HTMLElement | null =>
     queryRoot.querySelector<HTMLElement>('.settings-close') ??
-    (isPhone() && view.drill === 'page' ? queryRoot.querySelector<HTMLElement>('.settings-back') : (queryRoot.querySelector<HTMLElement>('.settings-nav-entry.current') ?? queryRoot.querySelector<HTMLElement>('.settings-nav-entry')));
+    (isPhone() && view.drill === 'page'
+      ? queryRoot.querySelector<HTMLElement>('.settings-main-head .settings-back')
+      : (queryRoot.querySelector<HTMLElement>('.settings-nav-entry.current') ?? queryRoot.querySelector<HTMLElement>('.settings-nav-entry') ?? queryRoot.querySelector<HTMLElement>('.settings-side-head .settings-title')));
 
   const isDirty = (): boolean => state?.dirty === true || saving !== null;
 

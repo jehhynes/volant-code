@@ -364,6 +364,52 @@ describe('Settings in app panes', () => {
     }
   });
 
+  it("gives the focus to the Settings index's title while it reads, and Keep editing to a phone page's Back when the focus was outside Settings", async () => {
+    const originalWidth = window.innerWidth;
+
+    window.innerWidth = 390;
+    withSettings();
+
+    try {
+      const { page, source } = start(true);
+      const read = answers['/page-settings-read']!;
+      let release: () => void = () => {};
+
+      answers['/page-settings-read'] = { ...read, wait: new Promise<void>((resolve) => (release = resolve)) };
+      await hello(source, { groups: [listGroup('progress', [listRow(1)])] });
+      await click('[data-action="bottom-bar-settings"]');
+      await flush();
+      expect(root.querySelector('.settings-nav-entry')).toBeNull();
+      expect(document.activeElement).toBe(root.querySelector('.settings-side-head .settings-title'));
+
+      // Escape from the title closes Settings as from any control in it.
+      await act(() => {
+        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+      await rendered();
+      expect(root.classList.contains('settings-open')).toBe(false);
+      release();
+      await flush();
+
+      answers['/page-settings-read'] = read;
+      await click('[data-action="bottom-bar-settings"]');
+      await flush();
+      await click('.side .settings-nav-entry[data-key="sessions"]');
+      await rendered();
+      await editConcurrency('5');
+      (document.activeElement as HTMLElement | null)?.blur();
+      await click('[data-action="bottom-bar-work"]');
+      expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
+      await click('#settings .settings-ask [data-dismiss]');
+      await rendered();
+      expect(root.querySelector('#settings .settings-ask')).toBeNull();
+      expect(document.activeElement).toBe(root.querySelector('.settings-main-head .settings-back'));
+      page.close();
+    } finally {
+      window.innerWidth = originalWidth;
+    }
+  });
+
   it("hides the phone's bottom bar while a work item is open, and shows it on the list, Task Manager and Settings", async () => {
     const originalWidth = window.innerWidth;
 

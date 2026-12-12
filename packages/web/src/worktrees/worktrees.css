@@ -41,7 +41,7 @@
 .wt-icon-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
 }
-/* Back starts 6 px in, where Task Manager's, Settings' and the worktree list's Back start. */
+/* Back starts 6 px in, where a Settings page's Back starts. */
 .wt-back { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); margin-left: calc(var(--vc-space) * 1.5); border: none; border-right: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); cursor: pointer; }
 .wt-more > .tab-more-button { height: 100%; border-bottom: none; background: transparent; }
 .wt-tab { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); padding: 0 calc(var(--vc-space) * 3); border: none; border-right: 1px solid var(--vc-border); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer;

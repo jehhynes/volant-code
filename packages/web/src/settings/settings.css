@@ -39,7 +39,9 @@
     @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   }
 }
-.settings-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.settings-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); text-overflow: ellipsis; white-space: nowrap;
+  &:focus { outline: none; }
+}
 .settings-back { display: none !important; }
 .settings-body { flex: 1; min-height: 0; display: flex; }
 .settings-nav { flex: none; width: 220px; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--vc-space) * 2); border-right: 1px solid var(--vc-border); background: var(--vc-chrome); }

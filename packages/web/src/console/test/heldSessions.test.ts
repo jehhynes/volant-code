@@ -401,10 +401,24 @@ describe('heldSessions (Task Manager)', () => {
     await rendered();
     expect(root.classList.contains('drawer-open')).toBe(false);
     expect(document.activeElement).toBe(root.querySelector('.task-manager-tab[aria-selected="true"]'));
+
+    // Narrowed to a phone, which hides the list (list.css), the open drawer goes and the focus leaves it for the selected tab too.
+    await click('.icon-strip [data-group="progress"]');
+    expect(root.classList.contains('drawer-open')).toBe(true);
+    root.querySelector<HTMLElement>('.side .row')!.focus();
+    const side = root.querySelector('.side')!;
+    const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => ({ display: element === side ? 'none' : 'block' }) as CSSStyleDeclaration);
+
+    window.innerWidth = 390;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    await rendered();
+    style.mockRestore();
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    expect(document.activeElement).toBe(root.querySelector('.task-manager-tab[aria-selected="true"]'));
     page.close();
   });
 
-  it('integrates Task Manager with phone browser Back, Back button, and focus restoration', async () => {
+  it("integrates Task Manager with a phone's browser Back, the bottom bar's Work items, and focus restoration", async () => {
     const originalWidth = window.innerWidth;
 
     window.innerWidth = 390;
