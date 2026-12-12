@@ -38,6 +38,11 @@ describe('dictation with the browser speech recognition', () => {
     expect(speechRecognition({ webkitSpeechRecognition: Prefixed })).toBe(Prefixed);
     expect(speechRecognition({})).toBeNull();
     expect(speechRecognition({ SpeechRecognition: 'not a class' })).toBeNull();
+    // iOS and iPadOS offer no dictation, whatever the browser has.
+    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 } })).toBeNull();
+    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 } })).toBeNull();
+    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 0 } })).toBe(Prefixed);
+    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 15)', maxTouchPoints: 5 } })).toBe(Prefixed);
     expect(new Dictation(null, deps()).supported).toBe(false);
   });
 

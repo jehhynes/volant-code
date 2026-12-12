@@ -28,8 +28,22 @@ export interface RecognitionResults {
 
 export type RecognitionClass = new () => Recognition;
 
-/** The browser's speech recognition, or null where it has none. */
+/**
+ * Whether the browser runs on iOS or iPadOS, where every browser is WebKit; iPadOS reports a Mac, told apart by its touch screen. WebKit's
+ * recognition hears only the first dictation after the app opens (WebKit bug 321436), so the page offers none there.
+ */
+export function onIos(navigator: { userAgent?: string; maxTouchPoints?: number } | undefined): boolean {
+  const agent = navigator?.userAgent ?? '';
+
+  return /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && (navigator?.maxTouchPoints ?? 0) > 1);
+}
+
+/** The browser's speech recognition, or null where it has none or it is unreliable (iOS). */
 export function speechRecognition(scope: object = globalThis): RecognitionClass | null {
+  if (onIos((scope as { navigator?: { userAgent?: string; maxTouchPoints?: number } }).navigator)) {
+    return null;
+  }
+
   const found = (scope as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition ?? (scope as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
 
   return typeof found === 'function' ? (found as RecognitionClass) : null;
