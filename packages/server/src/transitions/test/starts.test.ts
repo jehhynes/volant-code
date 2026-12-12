@@ -69,16 +69,14 @@ describe('slots', () => {
   });
 });
 
-describe('one turn per ticket', () => {
-  it('waits for a session of the same ticket that is starting, running or waiting, naming whose it is', () => {
+describe("a work item's own session", () => {
+  it('waits for its own session that is starting, running or waiting, not for another work item of the ticket', () => {
     const sessions = [live('s1', 1, 7, { state: 'starting', playbook: 'dev:review' }), live('s2', 2, 7, { state: 'waiting' }), live('s3', 3, 8)];
     const item = queued(2, 7);
 
-    expect(queueWaits(records(sessions, [], 5), item, NOW)).toEqual([
-      { kind: 'session', sessionId: 's1', shortId: 's1-short', ownItem: false, playbook: 'dev:review' },
-      { kind: 'session', sessionId: 's2', shortId: 's2-short', ownItem: true, playbook: null },
-    ]);
+    expect(queueWaits(records(sessions, [], 5), item, NOW)).toEqual([{ kind: 'session', sessionId: 's2', shortId: 's2-short' }]);
     expect(nextStart(records(sessions, [item], 5), NOW)).toBeNull();
+    expect(nextStart(records(sessions.slice(0, 1), [item], 5), NOW)).toBe(2);
   });
 
   it('does not wait for a session of the ticket whose turn ended, such as one kept open idle', () => {

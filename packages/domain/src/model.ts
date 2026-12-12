@@ -310,8 +310,8 @@ export interface SessionQuestionReport {
 /** Why a queued work item has not started. */
 export type QueueWait =
   | { kind: 'slot'; used: number; limit: number }
-  /** A live session of the ticket; `playbook` is its work item's, or null when it is this work item's own session. */
-  | { kind: 'session'; sessionId: string; shortId: string | null; ownItem: boolean; playbook: string | null }
+  /** The work item's own earlier session, in a turn. */
+  | { kind: 'session'; sessionId: string; shortId: string | null }
   | { kind: 'snoozed' }
   | { kind: 'blockers'; blockers: TicketBlocker[] }
   /** A session of the harness the work item starts in stopped at a usage limit, until `until`. */

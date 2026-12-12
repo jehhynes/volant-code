@@ -106,11 +106,11 @@
     },
     {
       "workItemId": 6,
-      "window": "schedule-review-app-4beedd"
+      "window": null
     },
     {
       "workItemId": 5,
-      "window": null
+      "window": "schedule-cleanup-app-4beedd"
     },
     {
       "workItemId": 4,
@@ -140,11 +140,11 @@
     },
     {
       "workItemId": 6,
-      "taskPrompt": "/review schedule"
+      "taskPrompt": null
     },
     {
       "workItemId": 5,
-      "taskPrompt": null
+      "taskPrompt": "/cleanup-worktrees schedule cleanup cleanup"
     },
     {
       "workItemId": 4,
@@ -461,12 +461,12 @@
       "title": "Remove finished worktrees",
       "url": "",
       "repo": "app",
-      "status": "Queued",
+      "status": "Running",
       "tone": null,
       "playbook": "ops:cleanup",
       "facts": [
         "In your queue since 12:02 PM",
-        "2 work items, 1 session, 1d 0h"
+        "2 work items, 2 sessions, 1d 0h"
       ],
       "links": [],
       "sections": [
@@ -474,10 +474,11 @@
           "key": "w5",
           "workItemId": 5,
           "title": "ops:cleanup",
-          "status": "Queued",
+          "status": "Running",
           "tone": null,
           "facts": [
-            "Created 12:02 PM"
+            "Created 12:02 PM",
+            "1 session, 7m"
           ],
           "prompt": null,
           "entries": [
@@ -488,12 +489,46 @@
               "icon": "play",
               "text": "You ran the schedule now",
               "lines": [
-                "Work item created: Queued, ops:cleanup"
+                "Work item created: Queued, ops:cleanup",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
               ],
               "detail": null,
-              "shortId": null,
+              "shortId": "ddd44444",
               "links": [],
               "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "18:5",
+              "at": 1791475380000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session ddd44444 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "ddd44444",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session ddd44444",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s4",
+                    "cwd": "D:/git/app",
+                    "harness": "claude",
+                    "session": "s4",
+                    "workItemId": 5
+                  }
+                }
+              ],
+              "tone": null,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -652,7 +687,7 @@
               "stage": false
             },
             {
-              "key": "23:t",
+              "key": "24:t",
               "at": 1791475680000,
               "category": "ticket",
               "icon": "issues",
@@ -677,12 +712,12 @@
       "title": "Review the week",
       "url": "",
       "repo": "app",
-      "status": "Running",
+      "status": "Queued",
       "tone": null,
       "playbook": "ops:review",
       "facts": [
         "In your queue since 12:04 PM",
-        "1 work item, 1 session, 5m"
+        "1 work item, 0 sessions"
       ],
       "links": [],
       "sections": [
@@ -690,25 +725,21 @@
           "key": "w6",
           "workItemId": 6,
           "title": "ops:review",
-          "status": "Running",
+          "status": "Queued",
           "tone": null,
           "facts": [
-            "Created 12:04 PM",
-            "1 session, 5m"
+            "Created 12:04 PM"
           ],
           "prompt": null,
           "entries": [
             {
-              "key": "18:6",
+              "key": "19:6",
               "at": 1791475440000,
               "category": "you",
               "icon": "play",
               "text": "You ran the schedule now",
               "lines": [
-                "Work item created: Queued, ops:review",
-                "Task prompt written",
-                "Task session starting in D:/git/app",
-                "Status: Queued → Running"
+                "Work item created: Queued, ops:review"
               ],
               "detail": null,
               "shortId": null,
@@ -751,7 +782,7 @@
               "stage": false
             },
             {
-              "key": "22:t",
+              "key": "23:t",
               "at": 1791475680000,
               "category": "ticket",
               "icon": "issues",
@@ -798,7 +829,7 @@
           "prompt": "Explain the badge",
           "entries": [
             {
-              "key": "19:7",
+              "key": "20:7",
               "at": 1791475500000,
               "category": "session",
               "icon": "terminal",
@@ -831,7 +862,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "19:t",
+              "key": "20:t",
               "at": 1791475500000,
               "category": "ticket",
               "icon": "issues",
@@ -879,7 +910,7 @@
           "prompt": "Tidy the docs",
           "entries": [
             {
-              "key": "20:8",
+              "key": "21:8",
               "at": 1791475560000,
               "category": "you",
               "icon": "add",
@@ -911,7 +942,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "20:t",
+              "key": "21:t",
               "at": 1791475560000,
               "category": "you",
               "icon": "add",
@@ -959,7 +990,7 @@
           "prompt": "Update the changelog",
           "entries": [
             {
-              "key": "21:9",
+              "key": "22:9",
               "at": 1791475620000,
               "category": "you",
               "icon": "add",
@@ -991,7 +1022,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "21:t",
+              "key": "22:t",
               "at": 1791475620000,
               "category": "you",
               "icon": "add",

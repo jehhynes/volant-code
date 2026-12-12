@@ -388,11 +388,8 @@ export function waitTexts(item: WorkItemView): { text: string; title: string }[]
     switch (wait.kind) {
       case 'slot':
         return { text: `Waits to start · ${wait.used} of ${wait.limit} sessions running`, title: `Volant Code starts at most ${wait.limit} sessions at once (Settings › Sessions); this one starts when fewer are running.` };
-      case 'session': {
-        const owner = wait.ownItem ? 'its session' : wait.playbook ?? 'the ad-hoc session';
-
-        return { text: `Waits for ${owner} to finish its turn`, title: `Session ${wait.shortId ?? wait.sessionId} on this ticket is running or waiting on a question. This starts when its turn ends.` };
-      }
+      case 'session':
+        return { text: 'Waits for its session to finish its turn', title: `Session ${wait.shortId ?? wait.sessionId} of this work item is running or waiting on a question. This starts when its turn ends.` };
       case 'snoozed':
         return { text: 'Starts after the snooze ends', title: 'The ticket is snoozed.' };
       case 'blockers':

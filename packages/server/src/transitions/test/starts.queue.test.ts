@@ -100,13 +100,13 @@ describe('queueWaits', () => {
 
     expect(h.act({ type: 'approve', workItemId: 1 })).toEqual([]);
     expect(h.status(1)).toBe('queued');
-    expect(waitsOf(h, 1)).toEqual([{ kind: 'session', sessionId: first, shortId: 'a9d3f95b', ownItem: true, playbook: null }]);
+    expect(waitsOf(h, 1)).toEqual([{ kind: 'session', sessionId: first, shortId: 'a9d3f95b' }]);
 
     const next = startReplacing(h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null }), first);
     expect(next).toMatchObject({ workItemId: 1, prompt: expect.stringContaining('/publish') });
   });
 
-  it('names the playbook of another work item whose session on the same ticket is open', () => {
+  it('does not wait for another work item of the ticket whose session is in a turn', () => {
     const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const first = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
@@ -115,10 +115,7 @@ describe('queueWaits', () => {
 
     h.poll(issue('1', false));
     const [again] = h.poll(issue('1'));
-    expect(h.triaged(again, 'support:defect')).toEqual([]);
-
-    expect(h.status(2)).toBe('queued');
-    expect(waitsOf(h, 2)).toEqual([{ kind: 'session', sessionId: first, shortId: 'abc12345', ownItem: false, playbook: 'support:defect' }]);
+    expect(only(h.triaged(again, 'support:defect'), 'start-session')).toMatchObject({ workItemId: 2 });
   });
 
   it('names a snooze, together with full slots', () => {

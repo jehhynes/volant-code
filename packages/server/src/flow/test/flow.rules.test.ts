@@ -5,7 +5,7 @@ import { Rig, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings 
 import { CONTRACT, only } from './flowFixtures.js';
 import { heldRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
 
-describe('limits and the one-session-in-a-turn rule', () => {
+describe("limits and the work item's own session", () => {
   it('ends only the sessions a roster read looked for, so a start confirmed during the read survives it', () => {
     const h = new Rig();
     const [triage] = h.poll(issue('1'));
@@ -133,7 +133,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: null, warning: null });
   });
 
-  it('holds a reassigned ticket’s new work item while the done work item’s session is still in its turn', () => {
+  it('starts a reassigned ticket’s new work item while the done work item’s session is still in its turn', () => {
     const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
@@ -141,12 +141,8 @@ describe('limits and the one-session-in-a-turn rule', () => {
     h.report(session, { kind: 'done' });
     h.poll();
     const [again] = h.poll(issue('1'));
-    expect(h.triaged(again, 'support:defect')).toEqual([]);
-    expect(h.status(2)).toBe('queued');
-
-    // The turn's end starts it, before the release stops the earlier session.
-    const actions = h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
-    expect(actions.find((action) => action.type === 'start-session')).toMatchObject({ workItemId: 2 });
+    // Only a work item's own earlier session holds its start (multi-environment.md § Requirements this changes).
+    expect(only(h.triaged(again, 'support:defect'), 'start-session')).toMatchObject({ workItemId: 2 });
   });
 
   it('finishes a deferred unassignment without a warning when the session ends its turn, fails to start, or is stopped', () => {

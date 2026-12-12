@@ -61,10 +61,9 @@ export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem
     waits.push({ kind: 'slot', used, limit: concurrency });
   }
 
-  for (const session of live.filter((entry) => entry.item.ticketId === item.ticketId && TURN_IN_PROGRESS.includes(entry.state))) {
-    const ownItem = session.item.id === item.id;
-
-    waits.push({ kind: 'session', sessionId: session.id, shortId: session.shortId, ownItem, playbook: ownItem ? null : session.item.playbook });
+  // Only the work item's own earlier session holds it: both work in one worktree. Another work item's session of the ticket does not.
+  for (const session of live.filter((entry) => entry.item.id === item.id && TURN_IN_PROGRESS.includes(entry.state))) {
+    waits.push({ kind: 'session', sessionId: session.id, shortId: session.shortId });
   }
 
   if (item.ticket.snoozed) {

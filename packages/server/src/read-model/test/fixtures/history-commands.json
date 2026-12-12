@@ -1567,12 +1567,12 @@
       "title": "Remove finished worktrees",
       "url": "",
       "repo": "app",
-      "status": "Queued",
+      "status": "Running",
       "tone": null,
       "playbook": "ops:cleanup",
       "facts": [
         "In your queue since 12:02 PM",
-        "2 work items, 1 session, 7d 0h"
+        "2 work items, 2 sessions, 7d 0h"
       ],
       "links": [],
       "sections": [
@@ -1580,10 +1580,11 @@
           "key": "w2",
           "workItemId": 2,
           "title": "ops:cleanup",
-          "status": "Queued",
+          "status": "Running",
           "tone": null,
           "facts": [
-            "Created 12:02 PM"
+            "Created 12:02 PM",
+            "1 session, 4m"
           ],
           "prompt": null,
           "entries": [
@@ -1594,7 +1595,10 @@
               "icon": "play",
               "text": "You ran the schedule now",
               "lines": [
-                "Work item created: Queued, ops:cleanup"
+                "Work item created: Queued, ops:cleanup",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
               ],
               "detail": null,
               "shortId": null,

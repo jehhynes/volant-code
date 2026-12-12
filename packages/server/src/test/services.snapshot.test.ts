@@ -198,7 +198,7 @@ describe('Services', () => {
     expect(services.snapshot().workItems.map((item) => [item.status, item.waits])).toEqual([['running', []]]);
 
     store.work.updateWorkItem(1, { status: 'queued', queuedAt: T0 });
-    expect(services.snapshot().workItems[0]!.waits).toMatchObject([{ kind: 'session', sessionId: 's1', ownItem: true, playbook: null }]);
+    expect(services.snapshot().workItems[0]!.waits).toMatchObject([{ kind: 'session', sessionId: 's1' }]);
   });
 
   it("refuses a link report its ticket's source refuses, and logs the refusal in History", async () => {

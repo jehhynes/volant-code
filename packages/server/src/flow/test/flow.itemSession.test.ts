@@ -104,7 +104,7 @@ describe("New session in this work item… in a work item", () => {
     expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'In Codex', harness: 'codex' })).model).toBe('gpt-picked');
   });
 
-  it("stops the ticket's session in a turn with Stop first, and starts the new session when sent again once that one ended", () => {
+  it("stops the work item's session in a turn with Stop first, and starts the new session when sent again once that one ended", () => {
     const h = new Rig();
     const { task } = developed(h);
 

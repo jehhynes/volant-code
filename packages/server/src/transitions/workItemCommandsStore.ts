@@ -175,7 +175,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
       ticket: item === null ? null : ticketOf(store, item),
       approval: item === null ? null : store.work.approval(item.id),
       harness: item === null ? context.settings.models.default.harness : (store.sessions.sessionsFor(item.id).at(-1)?.harness ?? itemHarness(context.settings, context.playbooks, item)),
-      ticketSessions: item === null ? [] : store.work.workItemsForTicket(item.ticketId).flatMap((one) => store.sessions.sessionsFor(one.id)),
+      itemSessions: item === null ? [] : store.sessions.sessionsFor(item.id),
     },
     event,
   );

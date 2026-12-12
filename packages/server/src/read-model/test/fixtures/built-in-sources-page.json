@@ -228,22 +228,22 @@
           ]
         },
         {
-          "workItemId": 6,
+          "workItemId": 5,
           "ticketId": null,
-          "title": "Review the week",
+          "title": "Remove finished worktrees",
           "priority": null,
           "time": {
-            "text": "5m",
-            "title": "Started working 2026-10-08 16:04 UTC"
+            "text": "7m",
+            "title": "Started working 2026-10-08 16:02 UTC"
           },
-          "ticket": "schedule review",
+          "ticket": "schedule cleanup",
           "sourceKind": "schedule",
           "url": "",
           "repo": {
             "text": "app",
             "title": "app"
           },
-          "playbook": "ops:review",
+          "playbook": "ops:cleanup",
           "links": [],
           "returned": 0,
           "comment": null,
@@ -273,7 +273,7 @@
                 "danger": true,
                 "clear": null,
                 "fields": [],
-                "question": "Stop the session for schedule review?",
+                "question": "Stop the session for schedule cleanup?",
                 "action": "Stop session"
               }
             },
@@ -317,7 +317,7 @@
               "icon": "clockface",
               "group": "state",
               "form": {
-                "subtitle": "Review the week",
+                "subtitle": "Remove finished worktrees",
                 "detail": null,
                 "danger": false,
                 "clear": null,
@@ -347,7 +347,7 @@
                     "kind": "line",
                     "key": "text",
                     "label": "Name",
-                    "text": "Review the week",
+                    "text": "Remove finished worktrees",
                     "max": 120
                   },
                   {
@@ -413,7 +413,7 @@
                 "danger": true,
                 "clear": null,
                 "fields": [],
-                "question": "Delete schedule review?",
+                "question": "Delete schedule cleanup?",
                 "action": "Delete"
               }
             }
@@ -425,19 +425,19 @@
               "icon": "vscode"
             }
           ],
-          "search": "Review the week · schedule review · ops:review · In progress",
+          "search": "Remove finished worktrees · schedule cleanup · ops:cleanup · In progress",
           "band": null,
           "questions": 0,
           "history": {
-            "ticketId": 5,
-            "key": "schedule review"
+            "ticketId": 4,
+            "key": "schedule cleanup"
           },
           "harness": {
             "id": "claude",
             "live": true
           },
           "order": [
-            1791475440000
+            1791475320000
           ]
         },
         {
@@ -845,22 +845,22 @@
           ]
         },
         {
-          "workItemId": 5,
+          "workItemId": 6,
           "ticketId": null,
-          "title": "Remove finished worktrees",
+          "title": "Review the week",
           "priority": null,
           "time": {
-            "text": "7m",
-            "title": "In your queue since 2026-10-08 16:02 UTC"
+            "text": "5m",
+            "title": "In your queue since 2026-10-08 16:04 UTC"
           },
-          "ticket": "schedule cleanup",
+          "ticket": "schedule review",
           "sourceKind": "schedule",
           "url": "",
           "repo": {
             "text": "app",
             "title": "app"
           },
-          "playbook": "ops:cleanup",
+          "playbook": "ops:review",
           "links": [],
           "returned": 0,
           "comment": null,
@@ -873,11 +873,6 @@
             {
               "text": "Waits to start · 3 of 2 sessions running",
               "title": "Volant Code starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
-              "tone": null
-            },
-            {
-              "text": "Waits for ops:cleanup to finish its turn",
-              "title": "Session ccc33333 on this ticket is running or waiting on a question. This starts when its turn ends.",
               "tone": null
             }
           ],
@@ -897,7 +892,7 @@
               "icon": "clockface",
               "group": "state",
               "form": {
-                "subtitle": "Remove finished worktrees",
+                "subtitle": "Review the week",
                 "detail": null,
                 "danger": false,
                 "clear": null,
@@ -927,7 +922,7 @@
                     "kind": "line",
                     "key": "text",
                     "label": "Name",
-                    "text": "Remove finished worktrees",
+                    "text": "Review the week",
                     "max": 120
                   },
                   {
@@ -993,23 +988,23 @@
                 "danger": true,
                 "clear": null,
                 "fields": [],
-                "question": "Delete schedule cleanup?",
+                "question": "Delete schedule review?",
                 "action": "Delete"
               }
             }
           ],
           "main": null,
           "opens": [],
-          "search": "Remove finished worktrees · schedule cleanup · ops:cleanup · Not started",
+          "search": "Review the week · schedule review · ops:review · Not started",
           "band": null,
           "questions": 0,
           "history": {
-            "ticketId": 4,
-            "key": "schedule cleanup"
+            "ticketId": 5,
+            "key": "schedule review"
           },
           "order": [
             2,
-            1791475320000
+            1791475440000
           ]
         },
         {

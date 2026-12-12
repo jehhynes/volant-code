@@ -133,7 +133,7 @@ describe('Reopen', () => {
 describe('New session in this work item…', () => {
   const ASK = { type: 'item-session', workItemId: 4, prompt: '  Look at the logs. ' } as const;
   const item = { id: 4, status: 'finished' as const };
-  const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, harness: 'claude', ticketSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
+  const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, harness: 'claude', itemSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
 
   it('starts with the trimmed message in the chosen harness, else the work item’s, and the trimmed model and the mode chosen, else none', () => {
     expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'claude', model: null, mode: null, reopened: null, approval: null, stop: [] } });
@@ -148,8 +148,8 @@ describe('New session in this work item…', () => {
     }
   });
 
-  it("stops the ticket's sessions in a turn, of any of its work items, before it starts, and refuses when one is in a turn again after that stop", () => {
-    const ticketSessions = [
+  it("stops the work item's own sessions in a turn before it starts, never another work item's of the ticket, and refuses when one is in a turn again after that stop", () => {
+    const itemSessions = [
       { id: 'old', workItemId: 2, state: 'running' as const },
       { id: 'idle', workItemId: 4, state: 'idle' as const },
       { id: 'asks', workItemId: 4, state: 'waiting' as const },
@@ -157,24 +157,25 @@ describe('New session in this work item…', () => {
       { id: 'gone', workItemId: 4, state: 'ended' as const },
     ];
 
-    expect(itemSession(records({ ticketSessions }), ASK)).toMatchObject({ changes: { stop: [{ id: 'old', workItemId: 2 }, { id: 'asks', workItemId: 4 }, { id: 'new', workItemId: 4 }] } });
-    expect(itemSession(records({ ticketSessions }), { ...ASK, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
+    expect(itemSession(records({ itemSessions }), ASK)).toMatchObject({ changes: { stop: [{ id: 'asks', workItemId: 4 }, { id: 'new', workItemId: 4 }] } });
+    expect(itemSession(records({ itemSessions }), { ...ASK, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
     expect(itemSession(records(), { ...ASK, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
   it("Continue in another harness… also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {
     const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
-    const ticketSessions = [
+    const itemSessions = [
       { id: 'other', workItemId: 2, state: 'idle' as const },
       { id: 'idle', workItemId: 4, state: 'idle' as const },
       { id: 'failed', workItemId: 4, state: 'failed' as const },
       { id: 'gone', workItemId: 4, state: 'ended' as const },
     ];
 
-    expect(itemSession(records({ ticketSessions }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }, { id: 'failed', workItemId: 4 }] } });
-    expect(itemSession(records({ ticketSessions }), { ...carried, afterStop: true })).toEqual({ refused: RUNS_AGAIN });
-    expect(itemSession(records({ ticketSessions: [{ id: 'old', workItemId: 2, state: 'running' }] }), { ...carried, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
-    expect(itemSession(records({ ticketSessions: [ticketSessions[3]!] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
+    expect(itemSession(records({ itemSessions }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }, { id: 'failed', workItemId: 4 }] } });
+    expect(itemSession(records({ itemSessions }), { ...carried, afterStop: true })).toEqual({ refused: RUNS_AGAIN });
+    expect(itemSession(records({ itemSessions: [{ id: 'old', workItemId: 2, state: 'running' }] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
+    expect(itemSession(records({ itemSessions: [{ id: 'own', workItemId: 4, state: 'running' }] }), { ...carried, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
+    expect(itemSession(records({ itemSessions: [itemSessions[3]!] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
   it('Continue in another harness… starts while the work item awaits approval, and its session holds the approval, but not during triage, the queue or setup', () => {
@@ -182,11 +183,11 @@ describe('New session in this work item…', () => {
     const awaiting = { id: 4, status: 'awaiting-approval' as const };
     const idle = [{ id: 'idle', workItemId: 4, state: 'idle' as const }];
 
-    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, ticketSessions: idle }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }] } });
-    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, ticketSessions: [{ id: 'idle', workItemId: 4, state: 'ended' }] }), { ...carried, afterStop: true })).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
+    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, itemSessions: idle }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }] } });
+    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, itemSessions: [{ id: 'idle', workItemId: 4, state: 'ended' }] }), { ...carried, afterStop: true })).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
     // A run that holds the approval is stopped, which returns the work item to the approval the new session then holds.
-    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' }, ticketSessions: [{ id: 'run', workItemId: 4, state: 'running' }] }), carried)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
-    expect(itemSession(records({ item: { id: 4, status: 'running' }, ticketSessions: [] }), carried)).toMatchObject({ changes: { approval: null } });
+    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' }, itemSessions: [{ id: 'run', workItemId: 4, state: 'running' }] }), carried)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
+    expect(itemSession(records({ item: { id: 4, status: 'running' }, itemSessions: [] }), carried)).toMatchObject({ changes: { approval: null } });
 
     for (const status of ['triaging', 'queued', 'setup'] as const) {
       expect(itemSession(records({ item: { id: 4, status } }), carried)).toEqual({ refused: CARRIED_SESSION_STATUS });
@@ -200,8 +201,8 @@ describe('New session in this work item…', () => {
     // A run that holds the approval is stopped, which returns the work item to the approval the new session then holds.
     const run = [{ id: 'run', workItemId: 4, state: 'running' as const }];
 
-    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' }, ticketSessions: run }), ASK)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
-    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, ticketSessions: [{ id: 'run', workItemId: 4, state: 'ended' }] }), { ...ASK, afterStop: true })).toMatchObject({ changes: { approval: 'pending', stop: [] } });
+    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' }, itemSessions: run }), ASK)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
+    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, itemSessions: [{ id: 'run', workItemId: 4, state: 'ended' }] }), { ...ASK, afterStop: true })).toMatchObject({ changes: { approval: 'pending', stop: [] } });
     expect(itemSession(records({ item: { id: 4, status: 'running' } }), ASK)).toMatchObject({ changes: { approval: null } });
   });
 

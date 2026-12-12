@@ -230,8 +230,8 @@ export interface ItemSessionRecords {
   approval: Pick<Approval, 'state'> | null;
   /** The harness of the work item's latest session, else the one its next session starts in. */
   harness: Harness;
-  /** The sessions of the work item's ticket, of any of its work items. */
-  ticketSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state'>[];
+  /** The work item's sessions; another work item's of the same ticket are its own (multi-environment.md § Requirements this changes). */
+  itemSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state'>[];
 }
 
 /** What New session in this work item… starts; for a done work item, what its return to In progress clears. */
@@ -244,7 +244,7 @@ export interface ItemSessionChanges {
   reopened: { patch: Partial<NewWorkItem> } | null;
   /** `pending` when the new session's run holds the work item's approval, so a run that ends without a report returns to it; else null. */
   approval: 'pending' | null;
-  /** The ticket's sessions in a turn, which Stop ends before the new session starts; none to start it now. */
+  /** The work item's sessions in a turn, which Stop ends before the new session starts; none to start it now. */
   stop: Pick<Session, 'id' | 'workItemId'>[];
 }
 
@@ -258,20 +258,20 @@ export const ITEM_SESSION_STATUS = 'A new session cannot start while the work it
 
 export const CARRIED_SESSION_STATUS = 'The work item cannot continue on another harness while it is triaging, queued or setting up a worktree.';
 
-export const IN_TURN_AGAIN = 'A session of this ticket is in a turn again since it was stopped, so no new session started.';
+export const IN_TURN_AGAIN = 'A session of this work item is in a turn again since it was stopped, so no new session started.';
 
 export const RUNS_AGAIN = 'A session of this work item runs again since it was stopped, so no new session started.';
 
 /**
  * New session in this work item…: another session of the work item, started at once with the operator's first message as its prompt, in the
- * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, and a reply in one makes it current again. A session of the ticket in a
- * turn is stopped first, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
+ * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, and a reply in one makes it current again. A session of the work item in a
+ * turn is stopped first; another work item's of the same ticket keeps running, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
  * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
  * The new session holds the approval the work item awaits, or the one the stopped run held: the approval stays pending, and a run that ends
  * without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
  * Continue in another harness… (`carried`) is the same, but also stops the work item's own sessions that have not ended.
  */
-export function itemSession({ item, ticketItems, ticket, approval, harness, ticketSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
+export function itemSession({ item, ticketItems, ticket, approval, harness, itemSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
   }
@@ -297,11 +297,11 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, tick
   }
 
   // Continue in another harness… ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
-  const own = (one: Pick<Session, 'workItemId' | 'state'>): boolean => event.carried !== undefined && one.workItemId === item.id && one.state !== 'ended';
-  const stop = ticketSessions.filter((one) => TURN_IN_PROGRESS.includes(one.state) || own(one)).map(({ id, workItemId }) => ({ id, workItemId }));
+  const sessions = itemSessions.filter((one) => one.workItemId === item.id);
+  const stop = sessions.filter((one) => TURN_IN_PROGRESS.includes(one.state) || (event.carried !== undefined && one.state !== 'ended')).map(({ id, workItemId }) => ({ id, workItemId }));
 
   if (stop.length > 0 && event.afterStop === true) {
-    return { refused: ticketSessions.some((one) => TURN_IN_PROGRESS.includes(one.state)) ? IN_TURN_AGAIN : RUNS_AGAIN };
+    return { refused: sessions.some((one) => TURN_IN_PROGRESS.includes(one.state)) ? IN_TURN_AGAIN : RUNS_AGAIN };
   }
 
   // A stopped run that held the approval returns the work item to it, and the new session holds it again.
