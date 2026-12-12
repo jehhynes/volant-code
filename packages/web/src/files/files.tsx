@@ -59,13 +59,16 @@ export function filesSlice(store: Store, deps: FilesDeps) {
   const update = (change: Partial<FilesView>): void => slice.set({ ...slice.get(), ...change });
   const commands = tabCommands(slice.get, update, deps);
 
-  /** Shows the Files tab: its first showing in a conversation reads the tree, which the Changes tab shares. The file it showed stays. */
+  /**
+   * Shows the Files tab: its first showing in a conversation reads the tree, which the Changes tab shares. The file it showed stays; with no
+   * file, the tree opens as a flyout where it is not pinned, so a file can be chosen straight away.
+   */
   const openFiles = (): void => {
     if (!slice.get().open || deps.repository.get().reads.tree === null) {
       void deps.repository.readTree();
     }
 
-    update({ open: true });
+    update(slice.get().file === null ? { open: true, flyout: true } : { open: true });
     deps.show();
   };
 
@@ -76,6 +79,8 @@ export function filesSlice(store: Store, deps: FilesDeps) {
   const openDiskFile = (path: string, line: number | null): void => {
     // At a line, as from a search result, a Markdown file shows its source there; otherwise its preview.
     commands.openFile(openOf({ path, rowPath: null, side: 'disk', range: UNCOMMITTED, line, source: line !== null }));
+    // The flyout closes, and is cleared under a pinned tree too, so the tree does not open over the file once the tree unpins.
+    update({ flyout: false });
     openFiles();
   };
 
@@ -216,11 +221,6 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
   const repository = useSlice(files.repository);
   // The Wrap choice this device keeps, which no slice holds: a change draws the pane again.
   const [, redraw] = useReducer((count: number) => count + 1, 0);
-  const closeFlyout = (pinned: boolean): void => {
-    if (!pinned) {
-      files.flyout(false);
-    }
-  };
 
   /** A folder asked for is revealed once its row draws: scrolled to and focused. */
   const reveal = (drawn: HTMLElement | null): void => {
@@ -247,9 +247,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
       ports={ports}
       bar={(shown, treeButton) => [
         treeButton,
-        view.file === null ? (
-          <span class="changes-note">Choose a file in the tree.</span>
-        ) : (
+        view.file === null ? null : (
           <RepositoryFileHead
             file={view.file}
             list={repository.list}
@@ -275,10 +273,8 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
         <ExplorerHandlersContext.Provider
           value={{
             refresh: files.refresh,
-            disk: (path, line) => {
-              closeFlyout(pinned);
-              files.openDiskFile(path, line);
-            },
+            // Choosing a file closes the flyout (openDiskFile).
+            disk: files.openDiskFile,
           }}
         >
           <RepositoryTree state={{ ...repository.reads, ...view.tree }} pinned={pinned} canPin={canPin} mode="files" loading={repository.loading || repository.switching !== null} selectedFile={view.file === null ? null : { path: view.file.path, line: view.file.line }} changes={() => null} />

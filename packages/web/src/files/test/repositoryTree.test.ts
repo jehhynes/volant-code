@@ -405,6 +405,62 @@ describe('the repository tree', () => {
     expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
   });
 
+  it('opens the Files tree as a flyout when the tab shows no file, and leaves the pinned tree as it is', async () => {
+    await fixture.start(900);
+    await fixture.openFilesTab();
+
+    const view = () => fixture.root.querySelector<HTMLElement>('.diff-view.files-view')!;
+
+    expect(view().classList.contains('tree-open')).toBe(true);
+    // The bar does not repeat the pane's note.
+    expect(view().querySelector('.changes-bar')!.textContent).toBe('');
+    expect(view().querySelector('.diff-host')!.textContent).toBe('Choose a file in the tree to show it here.');
+
+    // Closed by hand, the flyout leaves the pane's note; the tab shown again with no file opens it again.
+    view().querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    await rendered();
+    expect(view().classList.contains('tree-open')).toBe(false);
+    expect(view().querySelector('.diff-host')!.textContent).toBe('Choose a file in the tree to show it here.');
+    await fixture.openTab();
+    await fixture.openFilesTab();
+    expect(view().classList.contains('tree-open')).toBe(true);
+
+    // Choosing a file closes the flyout; the tab shown again with that file keeps it closed.
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(view().classList.contains('tree-open')).toBe(false);
+    await fixture.openTab();
+    await fixture.openFilesTab();
+    expect(view().classList.contains('tree-open')).toBe(false);
+  });
+
+  it('shows the pinned Files tree with no flyout on a wide page', async () => {
+    await fixture.start();
+    await fixture.openFilesTab();
+
+    const view = fixture.root.querySelector<HTMLElement>('.diff-view.files-view')!;
+
+    expect(view.classList.contains('tree-pinned')).toBe(true);
+    expect(view.classList.contains('tree-open')).toBe(false);
+    expect(view.querySelector('[data-action="tree-flyout"]')).toBeNull();
+
+    // A file chosen there leaves no flyout to open over it once the page narrows and the tree unpins.
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    window.innerWidth = 900;
+    window.dispatchEvent(new Event('resize'));
+    await fixture.openTab();
+    await fixture.openFilesTab();
+
+    const narrowed = fixture.root.querySelector<HTMLElement>('.diff-view.files-view')!;
+
+    expect(narrowed.classList.contains('tree-pinned')).toBe(false);
+    expect(narrowed.classList.contains('tree-open')).toBe(false);
+    expect(narrowed.querySelector('.file-overlay')).not.toBeNull();
+  });
+
   it('focuses the folder a link names though the page draws while a folder on the way is read', async () => {
     let release: () => void = () => {};
 
