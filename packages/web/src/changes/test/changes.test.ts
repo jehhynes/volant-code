@@ -902,8 +902,9 @@ describe('the Changes list text', () => {
     // The base by name is the first commit's parent too.
     expect(rangeKind({ from: 'base', to: FIRST }, COMMITS, BASE)).toBe('commit');
     expect(rangeKind({ from: BASE, to: HEAD }, COMMITS, BASE)).toBe('compare');
-    expect(rangeLabel({ from: BASE, to: HEAD }, COMMITS, BASE)).toBe('Base → fedcba9');
-    expect(rangeLabel({ from: FIRST, to: 'worktree' }, COMMITS, BASE)).toBe('1111111 → Working tree');
+    expect(rangeLabel({ from: BASE, to: HEAD }, COMMITS, BASE)).toEqual({ sha: null, text: 'Base → fedcba9' });
+    expect(rangeLabel({ from: FIRST, to: 'worktree' }, COMMITS, BASE)).toEqual({ sha: null, text: '1111111 → Working tree' });
+    expect(rangeLabel({ from: FIRST, to: HEAD }, COMMITS, BASE)).toEqual({ sha: 'fedcba9', text: 'Second change' });
     expect(compareValid({ from: 'base', to: FIRST }, COMMITS, BASE)).toBe(true);
     expect(compareValid({ from: FIRST, to: FIRST }, COMMITS, BASE)).toBe(false);
     expect(compareValid({ from: HEAD, to: FIRST }, COMMITS, BASE)).toBe(false);

@@ -20,6 +20,22 @@
 .changes-goto { flex: none; }
 /* The worktree chip gives way before the range, which names what the diffs compare. */
 .changes-bar > :is(.worktree-chip, .worktree-chip-anchor, .worktree-label) { flex-shrink: 4; }
+/* Beside the range, the chip keeps its size up to a quarter of the bar, and the range alone gives way, down to its icon, a commit's SHA and
+   its chevron, so Go to and the chip are never squeezed. */
+.changes-bar:has(.changes-range) :is(.worktree-chip, .worktree-label) { flex-shrink: 0; max-width: min(16em, 25%); }
+/* A grid, so the chip's least width (min-content) is its icons and dot, its name's column alone shrinking to nothing; a lone worktree's name
+   clips instead of spilling. */
+.changes-bar .worktree-chip { display: inline-grid; grid-auto-flow: column; grid-template-columns: auto minmax(0, max-content); min-width: min-content; }
+.changes-bar .worktree-label { overflow: hidden; }
+/* A bar under 480 px, a phone's, has no room for the chip's name and a whole SHA: both give way too, down to their icons and chevrons, and
+   on the narrowest bars Go to's count last of all. The buttons' names keep them whole. */
+@container (max-width: 479px) {
+  .changes-bar:has(.changes-range) :is(.worktree-chip, .worktree-label) { flex-shrink: 1; }
+  .changes-range:has(> .changes-range-sha) { grid-template-columns: auto minmax(0, max-content) minmax(0, max-content);
+    & > .changes-range-sha { overflow: hidden; text-overflow: ellipsis; }
+  }
+}
+@container (max-width: 339px) { .changes-goto { flex-shrink: 1; display: inline-grid; grid-auto-flow: column; grid-template-columns: minmax(0, max-content); min-width: min-content; } }
 .changes-menu { position: absolute; z-index: var(--vc-z-changes-menu); top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); }
 .changes-spacer { flex: 1; }
 .changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -32,7 +48,12 @@
 }
 /* The range button, cut to its share of the bar, opens the range menu under it; on a narrow touch bar the menu takes the bar's width. */
 .changes-range-anchor { position: relative; flex: 0 1 auto; min-width: 0; display: inline-flex; }
-.changes-range { max-width: 100%; }
+/* A commit's range shows its SHA whole and cuts its subject; the tooltip and the range menu show the subject whole. */
+/* A grid, so its least width (min-content) leaves out the label, whose column alone shrinks to nothing. */
+.changes-range { display: inline-grid; grid-auto-flow: column; grid-template-columns: auto minmax(0, max-content); max-width: 100%; min-width: min-content;
+  &:has(> .changes-range-sha) { grid-template-columns: auto auto minmax(0, max-content); }
+  & > .changes-range-sha { line-height: calc(var(--vc-font-size) * 18 / 13); }
+}
 /* View options' count of its settings on that hide content (Hide viewed, Ignore whitespace), inside its button's corner. */
 .changes-more { position: relative; }
 .changes-more-count { position: absolute; top: 0; right: -2px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge);
@@ -46,6 +67,13 @@
   & .base-row b { font-weight: var(--vc-weight-strong); }
   & .compare-sub.warn { color: var(--vc-warning); }
   & .compare-list { max-height: min(50vh, 420px); }
+  /* A subject with no spaces wraps anywhere rather than widen the menu. */
+  & .range-head { overflow-wrap: anywhere; }
+}
+/* A range's row keeps its name whole; what it counts since, which names a base branch that can be long, gives way. */
+.range-menu:not(.base-step) [role="menuitemradio"] {
+  & > .menu-option-text { flex: 1 0 auto; }
+  & > .compare-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .range-menu .menu-label { flex: none; padding: calc(var(--vc-space) * 2) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-size: var(--vc-text-caption); text-transform: uppercase; letter-spacing: 0.04em; }
 .menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;

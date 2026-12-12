@@ -42,12 +42,12 @@ export function pointLabel(point: string, base: string | null): string {
   return point === 'base' || point === base ? 'Base' : point === 'upstream' ? 'Upstream' : point === 'worktree' ? 'Working tree' : point === 'HEAD' ? 'HEAD' : short(point);
 }
 
-/** What the range button says: the range in a few words. */
-export function rangeLabel(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
+/** What the range button says: the range in a few words, a commit's as its short SHA and its subject. */
+export function rangeLabel(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): { sha: string | null; text: string } {
   const kind = rangeKind(range, commits, base);
   const commit = commits.find((one) => one.sha === range.to);
 
-  return kind === 'all' ? 'All changes' : kind === 'outgoing' ? 'Outgoing' : kind === 'uncommitted' ? 'Uncommitted' : kind === 'commit' ? `${short(commit!.sha)} ${commit!.subject}` : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}`;
+  return kind === 'commit' ? { sha: short(commit!.sha), text: commit!.subject } : { sha: null, text: kind === 'all' ? 'All changes' : kind === 'outgoing' ? 'Outgoing' : kind === 'uncommitted' ? 'Uncommitted' : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}` };
 }
 
 /** What a count of commits says: `1 commit`, `3 commits`, `200+ commits`. */

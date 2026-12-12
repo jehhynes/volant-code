@@ -344,6 +344,8 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
 
   return (
     <div class="glass changes-menu range-menu" role="menu" aria-label="What the diffs compare">
+      {/* A commit or two points, which no row names, in full above the rows: the bar's button cuts a commit's subject. */}
+      {kind === 'commit' || kind === 'compare' ? <p class="changes-goto-head range-head">{rangeTitle(changes.range, list?.commits ?? [], list?.base ?? null, stack)}</p> : null}
       {option('range-all', ALL_CHANGES, RANGE_ICONS.all, 'All changes', `since ${base}${commits === null ? '' : ` · ${commitCount(commits, list?.commitsMore === true)}`}`, kind === 'all')}
       {outgoing === null ? null : option('range-outgoing', OUTGOING, RANGE_ICONS.outgoing, 'Outgoing', outgoing, kind === 'outgoing')}
       {option('range-uncommitted', UNCOMMITTED, RANGE_ICONS.uncommitted, 'Uncommitted', uncommitted === null ? '' : `${uncommitted.total} ${uncommitted.total === 1 ? 'file' : 'files'}`, kind === 'uncommitted')}
@@ -509,6 +511,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   const commits = list?.commits ?? [];
   const base = list?.base ?? null;
   const title = rangeTitle(changes.range, commits, base, tree.stack ?? null);
+  const label = rangeLabel(changes.range, commits, base);
   const treeButton = tree.treeButton;
   const handlers = ChangesBarHandlersContext.use();
   const goTo = useRef<HTMLButtonElement>(null);
@@ -548,7 +551,9 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     <Menu as="span" class="changes-range-anchor" place={inBar} rows=".range-menu .menu-option[role], .range-menu input" closeOn={changes.for ?? ''} button={(open, toggle) => (
       <button class={`bar-dropdown changes-range${open ? ' open' : ''}`} type="button" data-action="changes-range" aria-expanded={open} aria-haspopup="menu" title={`Comparing: ${title}`} onClick={toggle}>
         <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
-        <span class="bar-dropdown-label changes-range-label">{rangeLabel(changes.range, commits, base)}</span>
+        {label.sha === null ? null : <span class="changes-range-sha">{label.sha}</span>}
+        {label.sha === null ? null : ' '}
+        <span class="bar-dropdown-label changes-range-label">{label.text}</span>
         <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
       </button>
     )}>

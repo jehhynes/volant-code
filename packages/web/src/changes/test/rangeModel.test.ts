@@ -87,7 +87,7 @@ describe('the range and compare model', () => {
     const upstream = (patch: Partial<NonNullable<StackData['upstream']>>): StackData => ({ ...STACK, upstream: { ref: 'origin/feature/top', state: 'tracking', ahead: 2, behind: 0, unpushed: [HEAD, FIRST], fetchedAt: null, ...patch } });
     const outgoing = { from: 'upstream', to: 'worktree' };
 
-    expect([rangeKind(outgoing, COMMITS), rangeLabel(outgoing, COMMITS, BASE), tickRange({ ...LIST, ...outgoing })]).toEqual(['outgoing', 'Outgoing', '']);
+    expect([rangeKind(outgoing, COMMITS), rangeLabel(outgoing, COMMITS, BASE).text, tickRange({ ...LIST, ...outgoing })]).toEqual(['outgoing', 'Outgoing', '']);
     expect(outgoingTitle(upstream({}))).toBe('Changes not on origin/feature/top: 2 commits and the working tree');
     expect(outgoingTitle(upstream({ ahead: 1, behind: 3 }))).toBe('Changes not on origin/feature/top: 1 commit and the working tree. origin/feature/top has 3 commits this branch lacks');
     expect(outgoingTitle(upstream({ state: 'none' }))).toBe('Not pushed yet: every change since main is outgoing');

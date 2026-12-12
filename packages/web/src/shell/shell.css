@@ -15,7 +15,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
    back (swipeBack.ts); a code block or table inside that scrolls sideways is a scroller of its own, so it can still pan. A feature's rule
    that sets overflow on one of these boxes, as a pane that hosts a terminal does, overrides this one, which has no specificity. Stylelint's
    volant/scroll-axis (scripts/stylelint-scroll-axis.mjs) refuses a rule that scrolls up and down without these, so a new box is listed here. */
-:where(.scroll, .menu, .context-menu, .composer-menu, .folder-menu, .folder-browser, #list, .icon-strip, .dialog-body, .icon-grid.icon-matches, .artifact-doc, .hist-body, .settings-nav, .settings-page, .settings-bar-text, .changes-rows, .tree-scroll, .compare-list, .changes-more-menu, .wt-scroll) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+:where(.scroll, .menu, .context-menu, .composer-menu, .folder-menu, .folder-browser, #list, .icon-strip, .dialog-body, .icon-grid.icon-matches, .artifact-doc, .hist-body, .settings-nav, .settings-page, .settings-bar-text, .changes-rows, .tree-scroll, .compare-list, .changes-more-menu, .range-menu, .wt-scroll) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 /* iOS enlarges the text of long blocks when the phone turns to landscape (text autosizing), so a long reply would draw bigger than a short
    one; every text keeps its set size. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

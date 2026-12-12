@@ -893,10 +893,15 @@ describe('the Changes tree', () => {
     expect(actions().slice(0, 3)).toEqual(['tree-flyout', 'changes-menu', 'changes-range']);
     expect(back()).toBeNull();
     expect(fixture.root.querySelector('.file-overlay')).toBeNull();
-    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('3333333 query the match pool by exact distance');
+    // A commit's SHA stands apart from its subject, which alone gives way to the bar's other controls.
+    expect(fixture.root.querySelector('.changes-range-sha')!.textContent).toBe('3333333');
+    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('query the match pool by exact distance');
+    expect(fixture.root.querySelector('[data-action="changes-range"]')!.textContent).toBe('3333333 query the match pool by exact distance');
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('.range-menu .menu-option')!.getAttribute('data-action')).toBe('range-all');
+    // The menu names the commit in full, above its rows.
+    expect(fixture.root.querySelector('.range-menu .range-head')!.textContent).toBe('Commit 3333333: query the match pool by exact distance');
     fixture.root.querySelector<HTMLElement>('.range-menu [data-action="range-all"]')!.click();
     await rendered();
     await fixture.flush();
