@@ -59,8 +59,9 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.task-manager-header .list-toggle')).toBeNull();
     expect(root.querySelector('.task-manager-header .codicon-pulse')).toBeNull();
     expect(root.querySelector('.task-manager-header .codicon-close')).toBeNull();
-    expect(root.querySelector('.task-manager-header [data-action="list-held-refresh"]')).toBeNull();
-    expect(root.querySelector('#tm-panel-sessions .task-manager-toolbar [data-action="list-held-refresh"]')).not.toBeNull();
+    // A phone's Refresh is an icon button at the header's end, not a button above the table.
+    expect(root.querySelector('.task-manager-header > .task-manager-title + button.icon[data-action="list-held-refresh"] .codicon-refresh')).not.toBeNull();
+    expect(root.querySelector('#tm-panel-sessions [data-action="list-held-refresh"]')).toBeNull();
     expect(root.querySelector('.task-manager')?.textContent).toContain('Loading…');
     list();
     await flush();
@@ -337,7 +338,9 @@ describe('heldSessions (Task Manager)', () => {
     await hello(source);
     await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
-    expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
+    // Outside a phone Refresh stays above the table, not in the header.
+    expect(root.querySelector('.task-manager-header [data-action="list-held-refresh"]')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('#tm-panel-sessions .task-manager-toolbar [data-action="list-held-refresh"]'));
     await flush();
     await click('[data-action="task-manager-back"]');
     expect(root.querySelector('.task-manager')).toBeNull();

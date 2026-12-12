@@ -129,9 +129,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .group-icon { font-size: var(--vc-icon-large); }
 }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
-/* A group's count: a neutral grey chip, muted at zero; Blocked on you's stands out in the warning text colour, whose 4.5:1 against the
-   editor background holds both ways, and Ready for review's, when not zero, in the accent badge. */
-.group-count { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), transparent); color: var(--vc-foreground);
+/* A count's pill, the same for a group's count and a worktree's or a commit group's (worktreeRow.tsx, worktreeBrowser.tsx, changesTree.tsx): a
+   neutral grey chip, muted at zero; Blocked on you's stands out in the warning text colour, whose 4.5:1 against the editor background holds
+   both ways, and a count that asks for attention, as Ready for review's when not zero, takes the accent badge. */
+:is(.group-count, .worktree-count, .push-count) { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), transparent); color: var(--vc-foreground);
   &.zero { background: color-mix(in srgb, var(--vc-muted) calc(var(--vc-tint) * 18 / 14), transparent); color: var(--vc-muted); }
 }
 .group[data-group="blocked"] .group-count { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }

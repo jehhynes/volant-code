@@ -276,6 +276,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         barFrame(
           renderTaskManagerHeader(
             () => (isPhone() ? browsing.back() : header.held.close(true)),
+            isPhone() ? header.held : null,
           ),
         ),
         null,

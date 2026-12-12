@@ -44,8 +44,10 @@ describe('a session that takes no answers', () => {
 });
 
 describe('the marks and buttons that compete', () => {
-  it('draws group counts in a neutral chip instead of the unread colour', () => {
-    const rule = /^\.group-count \{[^}]*\}/m.exec(css)![0];
+  it('draws group, worktree and commit group counts in one neutral chip instead of the unread colour', () => {
+    const rule = /^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/m.exec(css)![0];
+
+    expect(rule.slice(0, rule.indexOf('{'))).toMatch(/\.worktree-count.*\.push-count|\.push-count.*\.worktree-count/);
 
     expect(rule).toContain('background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); color: var(--vc-foreground);');
     expect(rule).not.toContain('badge');

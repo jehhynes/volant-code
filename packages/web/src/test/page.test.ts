@@ -1142,8 +1142,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.icon-strip-badge.review').join(' ')).toContain('background: var(--vc-badge); color: var(--vc-badge-foreground);');
     expect(declarationsOf((selector) => selector === '.task-manager-header').join(' ')).toMatch(/min-height: var\(--vc-target, 35px\);.*padding: 0 4px 0 6px;.*background: var\(--vc-chrome\);/);
     expect(declarationsOf((selector) => selector === '.settings-head').join(' ')).toMatch(/min-height: var\(--vc-target, 35px\);.*padding: 0 4px 0 12px;.*background: var\(--vc-chrome\);/);
-    expect(declarationsOf((selector) => selector === '.task-manager-title').join(' ')).toMatch(/font-size: 13px; font-weight: 600;/);
-    expect(declarationsOf((selector) => selector === '.settings-title').join(' ')).toMatch(/font-size: 13px; font-weight: 600;/);
+    expect(declarationsOf((selector) => selector === '.task-manager-title').join(' ')).toMatch(/font-size: 16px; font-weight: 600;/);
+    expect(declarationsOf((selector) => selector === '.settings-title').join(' ')).toMatch(/font-size: 16px;.*font-weight: 600;/);
     expect(declarationsOf((selector) => selector === '.task-manager').join(' ')).toMatch(/max-width: 1320px;.*margin: 0;/);
     expect(declarationsOf((selector) => selector === '.settings-page-inner').join(' ')).toMatch(/max-width: 820px;.*margin: 0;/);
     expect(declarationsOf((selector) => selector === '.settings-page-inner > .settings-bar').join(' ')).toMatch(/position: sticky;.*bottom: 0;.*background: var\(--vc-content\);/);

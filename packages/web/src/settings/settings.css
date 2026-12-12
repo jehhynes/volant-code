@@ -41,7 +41,7 @@
     @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   }
 }
-.settings-title { flex: 1; margin: 0; font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); }
+.settings-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .settings-back { display: none !important; }
 .settings-body { flex: 1; min-height: 0; display: flex; }
 .settings-nav { flex: none; width: 220px; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--vc-space) * 2); border-right: 1px solid var(--vc-border); background: var(--vc-chrome); }
@@ -253,6 +253,11 @@ textarea.settings-text { resize: vertical;
 /* On a phone a new playbook's namespace and name share the row, the name taking the room the namespace leaves. */
 :where(html.phone) .settings-name .settings-text.settings-namespace { width: 40%; }
 :where(html.phone) .settings-name .settings-text:not(.settings-namespace) { flex: 1; min-width: 0; }
+/* On a phone the bar names the page, so its heading stays only for the focus and screen readers, and its description leads the page. */
+:where(html.phone) .settings-page-title {
+  & h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  & .settings-lede { margin-top: 0; }
+}
 :where(html.phone) .settings-page { padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 3) calc(var(--vc-space) * 6); }
 /* The phone's bar is one 52 px row above .bottom-bar (which holds the bottom safe-area inset). */
 :where(html.phone) .settings-bar { min-height: 52px; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3); }
