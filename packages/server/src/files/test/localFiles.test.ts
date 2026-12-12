@@ -140,7 +140,7 @@ describe('allowedPath', () => {
 
   it('takes a file a page attached, directly in the upload folder under a name Volant Code gives, and nothing else there or beside it', async () => {
     const folder = join(dir, 'volant-pasted');
-    const uploads = { folder, names: UPLOADED_NAME };
+    const uploads = { root: folder, folder, names: UPLOADED_NAME };
     const picture = join(folder, 'pasted-20261212-101500-0a1b2c.png');
     const attached = join(folder, 'attached-20261212-101500-0a1b2c-notes.txt');
 
@@ -175,8 +175,10 @@ describe('allowedPath', () => {
 
     writeFileSync(picture, 'png');
     symlinkSync(target, join(dir, 'volant-pasted'), 'junction');
-    expect(await allowedPath({ ...roots, uploads: { folder: join(dir, 'volant-pasted'), names: UPLOADED_NAME } }, join(dir, 'volant-pasted', 'pasted-20261212-101500-0a1b2c.png'))).toBeNull();
-    expect(await allowedPath({ ...roots, uploads: { folder: join(dir, 'volant-pasted'), names: UPLOADED_NAME } }, picture)).toBeNull();
+    const uploads = { root: join(dir, 'volant-pasted'), folder: join(dir, 'volant-pasted'), names: UPLOADED_NAME };
+
+    expect(await allowedPath({ ...roots, uploads }, join(dir, 'volant-pasted', 'pasted-20261212-101500-0a1b2c.png'))).toBeNull();
+    expect(await allowedPath({ ...roots, uploads }, picture)).toBeNull();
   });
 
   it('never takes a single file inside a never folder, such as the Volant Code folder, by any spelling or link', async () => {

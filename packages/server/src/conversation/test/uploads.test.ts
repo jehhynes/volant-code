@@ -29,12 +29,15 @@ describe('files a web page attaches', () => {
   it.runIf(process.platform !== 'win32')('keeps the folder and its files private to the user, in a folder named for the user, tightening a folder others can read', () => {
     expect(UPLOAD_DIR).toBe(join(tmpdir(), `volant-pasted-${process.getuid!()}`));
     const fresh = join(dir, 'fresh');
-    const notes = writeUpload('notes.txt', Buffer.from('hello'), NOW, fresh);
+    const notes = writeUpload('notes.txt', Buffer.from('hello'), NOW, 1, fresh);
     expect(statSync(fresh).mode & 0o777).toBe(0o700);
+    expect(statSync(join(fresh, 'w1')).mode & 0o777).toBe(0o700);
     expect(statSync((notes as { path: string }).path).mode & 0o777).toBe(0o600);
     chmodSync(fresh, 0o775);
-    expect(writeUpload('more.txt', Buffer.from('hello'), NOW, fresh)).toHaveProperty('path');
+    chmodSync(join(fresh, 'w1'), 0o775);
+    expect(writeUpload('more.txt', Buffer.from('hello'), NOW, 1, fresh)).toHaveProperty('path');
     expect(statSync(fresh).mode & 0o777).toBe(0o700);
+    expect(statSync(join(fresh, 'w1')).mode & 0o777).toBe(0o700);
   });
 
   it.runIf(process.platform !== 'win32')('refuses a folder another user owns, writing, tightening and deleting nothing there', () => {
@@ -44,7 +47,7 @@ describe('files a web page attaches', () => {
     writeFileSync(join(theirs, 'pasted-20261101-000000-abcdef.png'), PNG);
     utimesSync(join(theirs, 'pasted-20261101-000000-abcdef.png'), WEEK_AGO, WEEK_AGO);
 
-    expect(writeUpload('notes.txt', Buffer.from('hello'), NOW, theirs, process.getuid!() + 1)).toEqual({ error: `notes.txt was not saved: ${theirs} belongs to another user.` });
+    expect(writeUpload('notes.txt', Buffer.from('hello'), NOW, 1, theirs, process.getuid!() + 1)).toEqual({ error: `notes.txt was not saved: ${theirs} belongs to another user.` });
     expect(readdirSync(theirs)).toEqual(['pasted-20261101-000000-abcdef.png']);
     expect(statSync(theirs).mode & 0o777).toBe(0o777);
   });
@@ -75,27 +78,29 @@ describe('files a web page attaches', () => {
   });
 
   it('writes a picture under a pasted image name and any other file under its own name, never over a file, and refuses what Claude cannot read', () => {
-    const picture = writeUpload('Screenshot 2026.png', PNG, NOW, dir);
+    const picture = writeUpload('Screenshot 2026.png', PNG, NOW, 1, dir);
 
-    expect(picture).toEqual({ path: expect.stringMatching(/[\\/]pasted-20261119-210509-[0-9a-f]{6}\.png$/), image: true });
+    expect(picture).toEqual({ path: expect.stringMatching(/[\\/]w1[\\/]pasted-20261119-210509-[0-9a-f]{6}\.png$/), image: true });
     expect(readFileSync((picture as { path: string }).path)).toEqual(PNG);
     // A picture is known by its bytes, whatever its name says.
-    expect(writeUpload('clipboard', Buffer.from('GIF89a..'), NOW, dir)).toEqual({ path: expect.stringMatching(/pasted-20261119-210509-[0-9a-f]{6}\.gif$/), image: true });
+    expect(writeUpload('clipboard', Buffer.from('GIF89a..'), NOW, 1, dir)).toEqual({ path: expect.stringMatching(/pasted-20261119-210509-[0-9a-f]{6}\.gif$/), image: true });
 
-    const notes = writeUpload('my notes.txt', Buffer.from('hello'), NOW, dir);
+    const notes = writeUpload('my notes.txt', Buffer.from('hello'), NOW, 1, dir);
 
-    expect(notes).toEqual({ path: expect.stringMatching(/[\\/]attached-20261119-210509-[0-9a-f]{6}-my_notes\.txt$/), image: false });
+    expect(notes).toEqual({ path: expect.stringMatching(/[\\/]w1[\\/]attached-20261119-210509-[0-9a-f]{6}-my_notes\.txt$/), image: false });
     expect(readFileSync((notes as { path: string }).path, 'utf8')).toBe('hello');
-    expect(writeUpload('fake.png', Buffer.from('not a picture'), NOW, dir)).toEqual({ error: 'fake.png is not a PNG, JPEG, GIF or WebP image.' });
-    expect(writeUpload('photo.JPEG', Buffer.from('not a picture'), NOW, dir)).toEqual({ error: 'photo.JPEG is not a PNG, JPEG, GIF or WebP image.' });
+    expect(writeUpload('fake.png', Buffer.from('not a picture'), NOW, 1, dir)).toEqual({ error: 'fake.png is not a PNG, JPEG, GIF or WebP image.' });
+    expect(writeUpload('photo.JPEG', Buffer.from('not a picture'), NOW, 1, dir)).toEqual({ error: 'photo.JPEG is not a PNG, JPEG, GIF or WebP image.' });
     // An extension hidden behind a trailing dot or an invisible character is the one the file would be written with.
-    expect(writeUpload('fake.png.', Buffer.from('not a picture'), NOW, dir)).toEqual({ error: 'fake.png. is not a PNG, JPEG, GIF or WebP image.' });
-    expect(writeUpload('fake.png\u200b', Buffer.from('not a picture'), NOW, dir)).toEqual({ error: 'fake.png\u200b is not a PNG, JPEG, GIF or WebP image.' });
-    expect(writeUpload('empty.txt', Buffer.alloc(0), NOW, dir)).toEqual({ error: 'empty.txt is empty.' });
-    expect(writeUpload('', Buffer.alloc(0), NOW, dir)).toEqual({ error: 'The file is empty.' });
-    expect(writeUpload('big.bin', Buffer.alloc(MAX_UPLOAD_BYTES + 1), NOW, dir)).toEqual({ error: 'big.bin is larger than 10 MB.' });
+    expect(writeUpload('fake.png.', Buffer.from('not a picture'), NOW, 1, dir)).toEqual({ error: 'fake.png. is not a PNG, JPEG, GIF or WebP image.' });
+    expect(writeUpload('fake.png\u200b', Buffer.from('not a picture'), NOW, 1, dir)).toEqual({ error: 'fake.png\u200b is not a PNG, JPEG, GIF or WebP image.' });
+    expect(writeUpload('empty.txt', Buffer.alloc(0), NOW, 1, dir)).toEqual({ error: 'empty.txt is empty.' });
+    expect(writeUpload('', Buffer.alloc(0), NOW, 1, dir)).toEqual({ error: 'The file is empty.' });
+    expect(writeUpload('big.bin', Buffer.alloc(MAX_UPLOAD_BYTES + 1), NOW, 1, dir)).toEqual({ error: 'big.bin is larger than 10 MB.' });
     expect(MAX_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
-    expect(readdirSync(dir)).toHaveLength(3);
+    expect(readdirSync(dir)).toEqual(['w1']);
+    expect(readdirSync(join(dir, 'w1'))).toHaveLength(3);
+    expect(writeUpload('notes.txt', Buffer.from('hello'), NOW, 2, dir)).toEqual({ path: expect.stringMatching(/[\\/]w2[\\/]attached-[^\\/]*-notes\.txt$/), image: false });
   });
 
   it('deletes only its own and the Conversation view\'s files older than a week, never another file, a folder or anything through a link', () => {
@@ -109,8 +114,17 @@ describe('files a web page attaches', () => {
 
       writeFileSync(join(dir, 'attached-20261118-101010-abcdef-b.txt'), 'x');
       mkdirSync(join(dir, 'attached-20261101-101010-aaaaaa-folder'));
-      writeUpload('c.txt', Buffer.from('c'), NOW, dir);
-      expect(readdirSync(dir).filter((name) => !name.startsWith('attached-20261119')).sort()).toEqual(['attached-20261101-101010-aaaaaa-folder', 'attached-20261118-101010-abcdef-b.txt', 'important.txt', 'pasted-20261101-101010-abcdef.png.bak']);
+      // Another work item's folder: its old file goes, its newer one stays; one left empty goes.
+      for (const [item, name, time] of [['w7', 'pasted-20261101-101010-abcdef.png', WEEK_AGO], ['w7', 'pasted-20261118-101010-abcdef.png', new Date(NOW)], ['w8', 'pasted-20261101-101010-abcdef.png', WEEK_AGO]] as const) {
+        mkdirSync(join(dir, item), { recursive: true });
+        writeFileSync(join(dir, item, name), 'x');
+        utimesSync(join(dir, item, name), time, time);
+      }
+
+      writeUpload('c.txt', Buffer.from('c'), NOW, 1, dir);
+      expect(readdirSync(dir).sort()).toEqual(['attached-20261101-101010-aaaaaa-folder', 'attached-20261118-101010-abcdef-b.txt', 'important.txt', 'pasted-20261101-101010-abcdef.png.bak', 'w1', 'w7']);
+      expect(readdirSync(join(dir, 'w7'))).toEqual(['pasted-20261118-101010-abcdef.png']);
+      expect(readdirSync(join(dir, 'w1'))).toEqual([expect.stringMatching(/^attached-20261119-/)]);
 
       // A folder that is a link or junction is refused before anything in its target is read or deleted.
       const old = join(target, 'attached-20261101-101010-abcdef-a.txt');
@@ -118,7 +132,7 @@ describe('files a web page attaches', () => {
       writeFileSync(old, 'x');
       utimesSync(old, WEEK_AGO, WEEK_AGO);
       symlinkSync(target, join(dir, 'linked'), 'junction');
-      expect(writeUpload('c.txt', Buffer.from('c'), NOW, join(dir, 'linked'))).toEqual({ error: `c.txt was not saved: ${join(dir, 'linked')} is not a plain folder.` });
+      expect(writeUpload('c.txt', Buffer.from('c'), NOW, 1, join(dir, 'linked'))).toEqual({ error: `c.txt was not saved: ${join(dir, 'linked')} is not a plain folder.` });
       expect(readdirSync(target)).toEqual(['attached-20261101-101010-abcdef-a.txt']);
     } finally {
       rmSync(target, { recursive: true, force: true, maxRetries: 3 });
@@ -150,7 +164,7 @@ describe('the upload command', () => {
     // The server's answer is the one its declaration reads.
     const written = declared(UPLOAD, await upload(page, 1, 'a.png', PNG));
 
-    expect(written).toEqual({ status: 200, body: { path: expect.stringMatching(/[\\/]uploads[\\/]pasted-\d{8}-\d{6}-[0-9a-f]{6}\.png$/), image: true } });
+    expect(written).toEqual({ status: 200, body: { path: expect.stringMatching(/[\\/]uploads[\\/]w3[\\/]pasted-\d{8}-\d{6}-[0-9a-f]{6}\.png$/), image: true } });
     expect(readFileSync((written.body as { path: string }).path)).toEqual(PNG);
     expect(await upload(page, 1, 'notes.png', Buffer.from('hello'))).toEqual({ status: 400, body: { error: 'notes.png is not a PNG, JPEG, GIF or WebP image.' } });
 
@@ -164,6 +178,6 @@ describe('the upload command', () => {
     scopes.update(view.view);
     scopes.select(page, 3, 's3');
     expect(await upload(page, scopes.scope(page)!.scopeGen, 'c.txt', Buffer.from('c'))).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
-    expect(readdirSync(join(dir, 'uploads'))).toHaveLength(1);
+    expect(readdirSync(join(dir, 'uploads', 'w3'))).toHaveLength(1);
   });
 });

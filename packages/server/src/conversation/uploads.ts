@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Session } from '@volant/domain/model';
@@ -11,17 +11,24 @@ import { handleUpload } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 
 /**
- * Where the files a web page attaches are written, so a message can mention them. Outside Windows the temporary
- * folder is shared by every user, so the folder name carries the user ID.
+ * Where the files a web page attaches are written, so a message can mention them, each work item's in its own folder (`uploadFolder`). Outside
+ * Windows the temporary folder is shared by every user, so the folder name carries the user ID.
  */
 export const UPLOAD_DIR = join(tmpdir(), `volant-pasted${sharedTempOwner() === undefined ? '' : `-${String(sharedTempOwner())}`}`);
+/** A work item's folder in the upload folder. */
+const ITEM_FOLDER = /^w\d+$/;
+
+/** The folder in the upload folder `dir` that holds the files attached in work item `workItemId`, which only that work item's pages read back. */
+export function uploadFolder(workItemId: number, dir = UPLOAD_DIR): string {
+  return join(dir, `w${workItemId}`);
+}
 const UPLOAD_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 /** The longest name an attached file keeps after its time and random part. */
 const NAME_CHARS = 80;
 /** The names Volant Code gives attached files and pasted images; cleanup deletes only these. */
 export const UPLOADED_NAME = /^(pasted-\d{8}-\d{6}-[0-9a-f]{6}\.(png|jpg|gif|webp)|attached-\d{8}-\d{6}-[0-9a-f]{6}-[A-Za-z0-9._-]+)$/;
-/** The upload folder as the local file routes read it back: its files with these names, the folder this user's outside Windows. */
-export const UPLOADS = { folder: UPLOAD_DIR, names: UPLOADED_NAME, ...(sharedTempOwner() === undefined ? {} : { owner: sharedTempOwner()! }) };
+/** The upload folder as the local file routes read it back: a work item's folder's files with these names, the folder this user's outside Windows. */
+export const UPLOADS = { root: UPLOAD_DIR, folder: (workItemId: number) => uploadFolder(workItemId), names: UPLOADED_NAME, ...(sharedTempOwner() === undefined ? {} : { owner: sharedTempOwner()! }) };
 /** File extensions that require a supported image signature. */
 const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp)$/i;
 
@@ -63,12 +70,55 @@ export function safeName(name: string): string {
 }
 
 /**
- * Writes a file a web page attached to `dir` under a new name with its time and returns its path. A PNG, JPEG, GIF or WebP picture, known by its
- * first bytes, gets a pasted image's name, as the Conversation view writes one; any other file `attached-<time>-<random>-<its name>`. Refuses an
- * empty file, one larger than 10 MB, one with a picture extension but no supported image signature, and a folder that is a link or junction, which could
- * point the cleanup elsewhere. Deletes the files it and the Conversation view wrote there that are older than a week, and only those.
+ * Makes `dir` when it is missing and checks that it is a plain folder, not a link or junction, which could point the cleanup elsewhere; outside
+ * Windows also that `uid` owns it, tightening it to that user. Why not, or null.
  */
-export function writeUpload(name: string, bytes: Uint8Array, now: number, dir = UPLOAD_DIR, uid: number | undefined = sharedTempOwner()): { path: string; image: boolean } | { error: string } {
+function ownFolder(dir: string, shown: string, uid: number | undefined): string | null {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+
+  const folder = lstatSync(dir);
+
+  if (folder.isSymbolicLink() || !folder.isDirectory()) {
+    return `${shown} was not saved: ${dir} is not a plain folder.`;
+  }
+
+  // Outside Windows, only this user may own or read the folder: another user could have made it first in a shared temporary folder.
+  if (uid !== undefined) {
+    if (folder.uid !== uid) {
+      return `${shown} was not saved: ${dir} belongs to another user.`;
+    }
+
+    if ((folder.mode & 0o077) !== 0) {
+      chmodSync(dir, 0o700);
+    }
+  }
+
+  return null;
+}
+
+/** Deletes the files with an uploaded file's name in `dir` that are older than a week, and only those. */
+function deleteOld(dir: string, now: number): void {
+  for (const old of readdirSync(dir).filter((one) => UPLOADED_NAME.test(one))) {
+    try {
+      const file = lstatSync(join(dir, old));
+
+      if (file.isFile() && now - file.mtimeMs > UPLOAD_KEPT_MS) {
+        unlinkSync(join(dir, old));
+      }
+    } catch {
+      // Gone already, or in use.
+    }
+  }
+}
+
+/**
+ * Writes a file a web page attached in work item `workItemId` to its folder in `dir` (`uploadFolder`) under a new name with its time and returns
+ * its path. A PNG, JPEG, GIF or WebP picture, known by its first bytes, gets a pasted image's name, as the Conversation view writes one; any
+ * other file `attached-<time>-<random>-<its name>`. Refuses an empty file, one larger than 10 MB, one with a picture extension but no supported
+ * image signature, and a folder that is a link or junction. Deletes the files it wrote in `dir`, in any work item's folder or in `dir` itself,
+ * that are older than a week, and only those, and a work item's folder left empty.
+ */
+export function writeUpload(name: string, bytes: Uint8Array, now: number, workItemId: number, dir = UPLOAD_DIR, uid: number | undefined = sharedTempOwner()): { path: string; image: boolean } | { error: string } {
   const shown = name.trim() === '' ? 'The file' : name;
 
   if (bytes.length === 0) {
@@ -86,41 +136,43 @@ export function writeUpload(name: string, bytes: Uint8Array, now: number, dir = 
     return { error: `${shown} is not a PNG, JPEG, GIF or WebP image.` };
   }
 
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const refused = ownFolder(dir, shown, uid);
 
-  const folder = lstatSync(dir);
-
-  if (folder.isSymbolicLink() || !folder.isDirectory()) {
-    return { error: `${shown} was not saved: ${dir} is not a plain folder.` };
+  if (refused !== null) {
+    return { error: refused };
   }
 
-  // Outside Windows, only this user may own or read the folder: another user could have made it first in a shared temporary folder.
-  if (uid !== undefined) {
-    if (folder.uid !== uid) {
-      return { error: `${shown} was not saved: ${dir} belongs to another user.` };
-    }
+  const target = uploadFolder(workItemId, dir);
 
-    if ((folder.mode & 0o077) !== 0) {
-      chmodSync(dir, 0o700);
-    }
-  }
+  // Files written before each work item had its folder sit in `dir` itself.
+  deleteOld(dir, now);
 
-  for (const old of readdirSync(dir).filter((one) => UPLOADED_NAME.test(one))) {
-    try {
-      const file = lstatSync(join(dir, old));
+  for (const item of readdirSync(dir).filter((one) => ITEM_FOLDER.test(one) && join(dir, one) !== target)) {
+    const folder = join(dir, item);
 
-      if (file.isFile() && now - file.mtimeMs > UPLOAD_KEPT_MS) {
-        unlinkSync(join(dir, old));
+    if (lstatSync(folder).isDirectory()) {
+      deleteOld(folder, now);
+
+      try {
+        rmdirSync(folder);
+      } catch {
+        // It still holds files.
       }
-    } catch {
-      // Gone already, or in use.
     }
   }
+
+  const refusedItem = ownFolder(target, shown, uid);
+
+  if (refusedItem !== null) {
+    return { error: refusedItem };
+  }
+
+  deleteOld(target, now);
 
   const at = new Date(now);
   const two = (value: number): string => String(value).padStart(2, '0');
   const stamp = `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}-${randomBytes(3).toString('hex')}`;
-  const path = join(dir, image === null ? `attached-${stamp}-${safeName(name)}` : `pasted-${stamp}.${image}`);
+  const path = join(target, image === null ? `attached-${stamp}-${safeName(name)}` : `pasted-${stamp}.${image}`);
 
   // A new file only: never one already there.
   writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
@@ -137,7 +189,7 @@ export interface PageUploadDeps {
 }
 
 /**
- * A file the page's composer attaches, written for a mention in its next message: only while the page's current
+ * A file the page's composer attaches, written for a mention in its next message to its work item's upload folder: only while the page's current
  * session, which the router checked, can take a message. `{path, image}`, or why not.
  */
 export function pageUpload(deps: PageUploadDeps, scope: SessionScope, name: string, bytes: Uint8Array): ReplyTo<typeof UPLOAD> {
@@ -150,7 +202,7 @@ export function pageUpload(deps: PageUploadDeps, scope: SessionScope, name: stri
   }
 
   try {
-    const written = writeUpload(name, bytes, deps.now(), deps.dir);
+    const written = writeUpload(name, bytes, deps.now(), scope.workItemId, deps.dir);
 
     return 'error' in written ? { status: 400, body: written } : { status: 200, body: written };
   } catch (error) {

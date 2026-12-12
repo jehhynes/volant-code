@@ -30,11 +30,11 @@ export interface LocalRoots {
   /** Single files that may be read wherever they are, by real path, such as the selected work item's artifacts, except inside `never`. */
   files?: string[];
   /**
-   * The folder the page's attached files are written to, and the names Volant Code gives them there: such a file, directly in the folder, may
-   * be read, so an attached picture's preview and a reply's or state's picture of it show. Outside Windows, `owner` is the user ID the folder
-   * must belong to.
+   * The upload folder (`root`), the folder in it the files attached in the page's work item are written to, and the names Volant Code gives
+   * them there: such a file, directly in the folder, may be read, so an attached picture's preview and a reply's or state's picture of it show.
+   * Nothing else in the upload folder is read, whatever other root holds it. Outside Windows, `owner` is the user ID both folders must belong to.
    */
-  uploads?: { folder: string; names: RegExp; owner?: number };
+  uploads?: { root: string; folder: string; names: RegExp; owner?: number };
   /** Folders nothing is read from, through `files` or any root, such as the Volant Code folder, which holds the server's keys and sign-ins. */
   never?: string[];
   /** Whether a folder's entries may be listed; false for a paired device. */
@@ -177,10 +177,12 @@ async function singleFile(roots: LocalRoots, real: string): Promise<boolean> {
  * the upload's writer requires; and every `never` folder must resolve, as for a single file. A folder or link with such a name is none.
  */
 async function uploadedFile(roots: LocalRoots, uploads: NonNullable<LocalRoots['uploads']>, real: string): Promise<boolean> {
-  const folder = await lstat(uploads.folder).catch(() => null);
+  for (const dir of [uploads.root, uploads.folder]) {
+    const folder = await lstat(dir).catch(() => null);
 
-  if (folder === null || folder.isSymbolicLink() || !folder.isDirectory() || (uploads.owner !== undefined && folder.uid !== uploads.owner)) {
-    return false;
+    if (folder === null || folder.isSymbolicLink() || !folder.isDirectory() || (uploads.owner !== undefined && folder.uid !== uploads.owner)) {
+      return false;
+    }
   }
 
   for (const never of roots.never ?? []) {
@@ -216,11 +218,14 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
     }
   }
 
-  if ((roots.files ?? []).length > 0 && (await singleFile(roots, real))) {
-    return real;
+  // The upload folder holds every work item's attachments, so only the page's work item's are read there, even through a wider root.
+  const uploadRoot = roots.uploads === undefined ? null : await realPath(roots.uploads.root);
+
+  if (uploadRoot !== null && (sameReal(uploadRoot, real) || under(uploadRoot, real))) {
+    return (await uploadedFile(roots, roots.uploads!, real)) ? real : null;
   }
 
-  if (roots.uploads !== undefined && (await uploadedFile(roots, roots.uploads, real))) {
+  if ((roots.files ?? []).length > 0 && (await singleFile(roots, real))) {
     return real;
   }
 
