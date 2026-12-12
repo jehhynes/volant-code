@@ -39,8 +39,8 @@ export function parseArtifactsSeen(text: string | null): ArtifactsSeen {
 }
 
 /** The work item's artifacts this device has not shown at their version; none for a work item it has not seen yet. */
-export function unreadArtifacts(artifacts: readonly ArtifactView[], workItemId: number | null, seen: ArtifactsSeen): Set<string> {
-  const shown = workItemId === null ? undefined : seen[String(workItemId)];
+export function unreadArtifacts(artifacts: readonly ArtifactView[], item: string | null, seen: ArtifactsSeen): Set<string> {
+  const shown = item === null ? undefined : seen[item];
 
   return shown === undefined ? new Set() : new Set(artifacts.filter((artifact) => !(artifact.path in shown) || artifact.updatedAt > shown[artifact.path]!).map((artifact) => artifact.path));
 }
@@ -49,9 +49,9 @@ export function unreadArtifacts(artifacts: readonly ArtifactView[], workItemId: 
  * `seen` with the artifacts shown for the work item at their versions, each the newer of the kept one and its own, so two pages' records merge;
  * an empty record marks the work item as seen. Null when nothing changes.
  */
-export function openArtifactsSeen(seen: ArtifactsSeen, workItemId: number, artifacts: ReadonlyArray<Pick<ArtifactView, 'path' | 'updatedAt'>>): ArtifactsSeen | null {
-  const shown = seen[String(workItemId)];
+export function openArtifactsSeen(seen: ArtifactsSeen, item: string, artifacts: ReadonlyArray<Pick<ArtifactView, 'path' | 'updatedAt'>>): ArtifactsSeen | null {
+  const shown = seen[item];
   const added = artifacts.filter((artifact) => shown === undefined || !(artifact.path in shown) || artifact.updatedAt > shown[artifact.path]!);
 
-  return shown !== undefined && added.length === 0 ? null : { ...seen, [String(workItemId)]: { ...shown, ...Object.fromEntries(added.map((artifact) => [artifact.path, artifact.updatedAt])) } };
+  return shown !== undefined && added.length === 0 ? null : { ...seen, [item]: { ...shown, ...Object.fromEntries(added.map((artifact) => [artifact.path, artifact.updatedAt])) } };
 }

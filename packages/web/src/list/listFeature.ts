@@ -1,6 +1,7 @@
 // The list: its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
 // drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { ListRow } from './listState.js';
 import { ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
@@ -59,7 +60,7 @@ export interface ListOwners {
   session: Pick<SessionSlice, 'scope'>;
   /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */
   connection: Pick<ConnectionSlice, 'connected' | 'local' | 'view'>;
-  selection: Pick<SelectionSlice, 'choice' | 'latest' | 'pending' | 'wanted'>;
+  selection: Pick<SelectionSlice, 'choice' | 'latest' | 'pending' | 'wanted' | 'wantedEnvironment'>;
   /** The row menu's control waiting for its work item to show. */
   rowControl: RowControlSlice;
   search: ListSearch;
@@ -67,7 +68,7 @@ export interface ListOwners {
   layout: Pick<PageLayoutSlice, 'listChosen' | 'workItemOpen' | 'pinned' | 'pin'>;
   /** The link tabs: a pool ticket shown in the work item's place, and a row's link opened in its tab. */
   links: Pick<Links, 'pool' | 'openRowLink'>;
-  selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean): Promise<void> };
+  selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): Promise<void> };
   /** The drafts a row's menu opens. */
   documents: Pick<Documents, 'artifacts' | 'openArtifact' | 'openFile'>;
   /** The work item opened last, whose `hello` brings its artifacts and kept tabs, after which Open report's draft opens. */
@@ -97,6 +98,13 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
+  /** The key of the row of the work item open, or opening, in its environment; null with none or while the list lacks it. */
+  const openRowKey = (): string | null => {
+    const id = selection.pending() ?? session.scope()?.workItemId ?? null;
+    const row = id === null ? undefined : listed.get().groups.flatMap((group) => group.rows).find((one) => one.workItemId === id && (one.environment ?? null) === selection.wantedEnvironment());
+
+    return row === undefined ? null : rowKey(row);
+  };
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `all` counts what closed every row's menu, `rows` what closed one row's. */
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
   const menuCloseOn = (key: string): string => `${menuCloses.get().all}:${menuCloses.get().rows.get(key) ?? 0}`;
@@ -174,7 +182,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const row = listed.rowByKey(key);
     if (row === null) return;
     const wanted = selection.wanted();
-    if (row.workItemId === null || (row.workItemId === session.scope()?.workItemId && (wanted === null || wanted === row.workItemId))) {
+    // The environment that holds the row: its work item is the one shown only in the shown environment.
+    const at = row.environment ?? null;
+    if (row.workItemId === null || (row.workItemId === session.scope()?.workItemId && at === selection.wantedEnvironment() && (wanted === null || wanted === row.workItemId))) {
       // The shown work item behind a phone's list comes forward for a control that shows it, which runs once select has drawn it, after any
       // card comment it sends first, unless another choice came meanwhile. The list chosen now, not as last drawn: a forward to another work item
       // waiting for a comment has chosen the conversation already, and a select here would win over it.
@@ -183,8 +193,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         // select() takes the next token at once; a later select takes another.
         const token = selection.choice() + 1;
 
-        void selecting.select(id).then(() => {
-          if (selection.latest(token) && selection.wanted() === id && session.scope()?.workItemId === id) run();
+        void selecting.select(id, null, false, at).then(() => {
+          if (selection.latest(token) && selection.wanted() === id && selection.wantedEnvironment() === at && session.scope()?.workItemId === id) run();
         });
         return;
       }
@@ -192,7 +202,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       return;
     }
     rowControl.wait(key, run);
-    void selecting.select(row.workItemId, null, !opens);
+    void selecting.select(row.workItemId, null, !opens, at);
   };
   // The worktree browser draws its own groups in the list's column; they keep their own Tab order.
   list.addEventListener('focusin', (event) => {
@@ -241,9 +251,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     // In the list's order: the Pinned group's rows, then each status group's others, each with the status group it is in.
     const all = listed.get().groups;
     const rows = [...pinnedEntries(all), ...all.flatMap((group) => unpinnedRows(group).map((row) => ({ group, row })))];
-    const workItemId = session.scope()?.workItemId;
-    const selected = listFocus ?? (workItemId == null ? null : `item:${workItemId}`);
-    const at = rows.findIndex(({ row }) => rowKey(row) === selected);
+    const current = listFocus ?? openRowKey();
+    const at = rows.findIndex(({ row }) => rowKey(row) === current);
     const start = at < 0 ? (event.shiftKey ? rows.length : -1) : at;
     for (let step = 1; step <= rows.length; step++) {
       const entry = rows[((start + (event.shiftKey ? -step : step)) % rows.length + rows.length) % rows.length]!;
@@ -256,7 +265,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       // The group and band it is listed in open: a pinned work item is listed only in the Pinned group, which has no bands.
       if (isPinned(entry.row)) groups.show('pinned', null);
       else groups.show(entry.group.key, entry.row.band);
-      void selecting.select(entry.row.workItemId);
+      void selecting.select(entry.row.workItemId, null, false, (entry.row as ListRow).environment ?? null);
       // Its row, drawn with its group open and no filter, takes the focus.
       ports.focusAfterDraw(() => {
         const target = listRowElement(key);
@@ -270,8 +279,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /** The server's request fields that name a row: a work item's ID, or a pool ticket's. */
   const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
   /** Opens a row's link in this computer's default browser, or shows why not. */
-  const openOnComputer = (row: PageRow, url: string): void =>
-    void ports.callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`), 'warning'));
+  const openOnComputer = (row: ListRow, url: string): void =>
+    void (ports.clientOf?.(row.environment ?? null) ?? ports).callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`), 'warning'));
   /**
    * Shows a pool ticket in the work item's place (`pool.show`), at `url` for one of its links: the list's focus moves to its row, and the
    * drawer closes. False where it does not show. The link tabs' change draws the page.
@@ -387,15 +396,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const listActions: ListActions = {
     open: (key, workItemId) => {
       listFocus = key;
-      void selecting.select(workItemId);
+      void selecting.select(workItemId, null, false, listed.rowByKey(key)?.environment ?? null);
     },
     // A row's waiting questions open its work item at its oldest open card, within a few seconds of its conversation coming; in the background
     // session whose prompt they wait in, when the row names one.
     questions: (key, workItemId) => {
       listFocus = key;
-      const background = listed.rowByKey(key)?.questionSession;
+      const row = listed.rowByKey(key);
+      const background = row?.questionSession;
 
-      cards.forRow(workItemId, background === undefined ? selecting.select(workItemId) : selecting.select(workItemId, background));
+      cards.forRow(workItemId, selecting.select(workItemId, background ?? null, false, row?.environment ?? null));
     },
     // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
     poolRow: (key) => showPool(key),
@@ -526,14 +536,14 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     return h(StatusIconStrip, {
       groups: listed.get().groups,
       icons: listed.icons(),
-      openWorkItem: selection.pending() ?? session.scope()?.workItemId ?? null,
+      openWorkItem: openRowKey(),
       // A pinned icon opens its work item, leaving Settings, Task Manager and the worktree browser, and its menu opens Customize.
-      onOpenPinned: (workItemId) => {
+      onOpenPinned: (key) => {
         const open = (): void => {
           held.close();
           worktrees.close();
           drawer.close();
-          listActions.open(`item:${workItemId}`, workItemId);
+          listActions.open(key, listed.rowByKey(key)?.workItemId ?? -1);
         };
 
         if (settings.isOpen()) {
@@ -543,7 +553,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
         open();
       },
-      onCustomize: (workItemId) => rowMenuActions.act(`item:${workItemId}`, 'customize'),
+      onCustomize: (key) => rowMenuActions.act(key, 'customize'),
       listBeside: layout.pinned() && !covered,
       // A group button scrolls the list beside the page to the group, or opens the drawer at it; Settings and the worktree browser, which take
       // the list's column, close first.

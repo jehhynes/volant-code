@@ -46,9 +46,9 @@ export function needsText(message: string): string {
 
 /**
  * Shows each message as a silent browser notification, one per work item, whose click brings the page forward and shows that work item; nothing
- * until the operator allowed notifications.
+ * until the operator allowed notifications. `tagOf` names a work item in its notification's tag, so equal IDs of two environments keep their own.
  */
-export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: number) => void): void {
+export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: number) => void, tagOf: (workItemId: number) => string = String): void {
   const Notice = (globalThis as { Notification?: typeof Notification }).Notification;
 
   if (Notice === undefined || Notice.permission !== 'granted') {
@@ -56,7 +56,7 @@ export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: numb
   }
 
   for (const item of items) {
-    const notice = new Notice('Volant Code', { body: needsText(item.message), tag: `volant-needs-${item.workItemId}`, silent: true });
+    const notice = new Notice('Volant Code', { body: needsText(item.message), tag: `volant-needs-${tagOf(item.workItemId)}`, silent: true });
 
     notice.onclick = () => {
       window.focus();

@@ -6,13 +6,14 @@ import type { Links } from '../tabs/linksFeature.js';
 import { isPhone } from './layout.js';
 import type { OpeningActions } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { LIST_HASH } from './route.js';
-import type { Answered, SelectionSlice } from './selection.js';
+import { itemRowKey } from '../list/listState.js';
+import { LIST_HASH, workHash } from './route.js';
+import type { Answered, SelectionSlice, Target } from './selection.js';
 import type { Toast } from './toast.js';
 
 /** The owners a select's answer and a failed open's controls change. */
 export interface SelectAnswerOwners {
-  readonly selection: Pick<SelectionSlice, 'wanted' | 'retry' | 'leave'>;
+  readonly selection: Pick<SelectionSlice, 'wanted' | 'wantedEnvironment' | 'retry' | 'leave'>;
   readonly links: Pick<Links, 'refused'>;
   readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
   readonly list: Pick<List, 'focusRow' | 'closeRowMenus'>;
@@ -22,11 +23,13 @@ export interface SelectAnswerOwners {
   back(): void;
   /** The work item shown was deleted (browserHistory.ts). */
   deleted(workItemId: number): void;
+  /** The ID an environment's routes and row keys name it by: null for the page's own (environments.ts `routeId`). */
+  routeId(address: string | null): string | null;
 }
 
 export interface SelectAnswers {
   /** After a select's answer has changed the selection. */
-  answered(asked: number, outcome: Answered, error: string): void;
+  answered(asked: Target, outcome: Answered, error: string): void;
   /** The work item shown was deleted, on this device or another: the page shows none, and a phone goes back to the list. */
   gone(workItemId: number): void;
   /** A failed open's controls: Try again asks for the open once more; Back leaves it. */
@@ -35,14 +38,22 @@ export interface SelectAnswers {
 
 export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
   const { selection, links, rowControl, list, layout, toast } = owners;
+  /** The row key and the address of the shown work item, in the shown environment; null and `#` with none. */
+  const shownPlace = (): { row: string | null; hash: string } => {
+    const shown = selection.wanted();
+    const id = owners.routeId(selection.wantedEnvironment());
+
+    return shown === null ? { row: null, hash: '#' } : { row: itemRowKey(shown, id), hash: workHash(shown, id) };
+  };
   /** Back to the list from an open that failed: the work item the server still shows is the page's again, and a phone shows the list. */
   const leaveOpening = (): void => {
     const shown = selection.leave();
+    const place = shownPlace();
 
     // The list's keyboard place follows back to the work item shown, as after a refused select of the shown one's dropdown.
-    list.focusRow(shown === null ? null : `item:${shown}`);
+    list.focusRow(place.row);
     rowControl.take();
-    history.replaceState(history.state, '', shown === null ? '#' : `#w=${shown}`);
+    history.replaceState(history.state, '', place.hash);
 
     if (isPhone() || shown === null) {
       owners.back();
@@ -51,18 +62,20 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
 
   return {
     answered: (asked, outcome, error) => {
-      if (outcome !== 'taken') links.refused(asked);
-      if (outcome !== 'taken' && rowControl.waitsFor(`item:${asked}`)) rowControl.take();
+      const askedRow = itemRowKey(asked.workItemId, owners.routeId(asked.environment ?? null));
+
+      if (outcome !== 'taken') links.refused(asked.workItemId);
+      if (outcome !== 'taken' && rowControl.waitsFor(askedRow)) rowControl.take();
 
       if (outcome === 'refused') {
         // Another conversation or session of the shown work item's dropdown: the shown one stays, with why above its box.
-        const shown = selection.wanted();
+        const place = shownPlace();
 
-        list.focusRow(shown === null ? null : `item:${shown}`);
+        list.focusRow(place.row);
         rowControl.take();
-        list.closeRowMenus(`item:${asked}`);
+        list.closeRowMenus(askedRow);
         // A phone's list keeps its own address.
-        history.replaceState(history.state, '', isPhone() && layout.listChosen() ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
+        history.replaceState(history.state, '', isPhone() && layout.listChosen() ? LIST_HASH : place.hash);
         toast.refuse(error);
       }
     },

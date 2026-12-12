@@ -33,7 +33,7 @@ export function messageSends({ callRetrying, newOp }: Pick<ComposerServer, 'call
     return all !== null && typeof all === 'object' && !Array.isArray(all) ? (all as Kept) : {};
   };
   /** Keeps `op` as the work item's unsettled send, or with null settles `settled`, only while it is still the one kept, as another page of this device may have kept a newer one. */
-  const keep = (workItemId: number | null, op: { key: string; opId: string } | null, settled?: string): void => {
+  const keep = (workItemId: string | null, op: { key: string; opId: string } | null, settled?: string): void => {
     if (workItemId === null) {
       return;
     }
@@ -58,7 +58,7 @@ export function messageSends({ callRetrying, newOp }: Pick<ComposerServer, 'call
      * lost is tried again with the same opId, by the retries and by the next send of the same text, so the server types it once however often it
      * arrives.
      */
-    async send(from: number | null, scopeGen: () => number, target: { sessionId: string; launch: string | null }, text: string, command: boolean, dictated: boolean): Promise<SendOutcome> {
+    async send(from: string | null, scopeGen: () => number, target: { sessionId: string; launch: string | null }, text: string, command: boolean, dictated: boolean): Promise<SendOutcome> {
       const sendKey = JSON.stringify([target.sessionId, target.launch, text, command]);
       const before = from === null ? undefined : kept()[String(from)];
       const op = before?.key === sendKey ? before.opId : newOp();

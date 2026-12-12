@@ -70,7 +70,7 @@ const NO_CARD: CardDraft = { local: null, sending: false, error: null };
  * Adds the `interactions` slice to the store. It reads the session shown (session slice), whether the page is connected, and the composer's record
  * of messages the server reported not sent; `signal` ends its timers with the page.
  */
-export function interactions(store: Store, server: InteractionServer, signal: AbortSignal, session: Pick<SessionSlice, 'get' | 'scope' | 'session' | 'subscribe'>, connection: Pick<ConnectionSlice, 'connected'>, composer: Pick<ComposerFeature, 'takeUnsent'>) {
+export function interactions(store: Store, server: InteractionServer, signal: AbortSignal, session: Pick<SessionSlice, 'get' | 'scope' | 'session' | 'subscribe'>, connection: Pick<ConnectionSlice, 'connected'>, composer: Pick<ComposerFeature, 'takeUnsent'>, keyOf: (sessionId: string) => string = (sessionId) => sessionId) {
   const { callRoute, callRetrying, newOp } = server;
   const slice = store.own<'interactions', Asked>('interactions', { cards: new Map(), requestValues: new Map(), prompt: null });
   /** While a change the page already shows, as a comment typed, is written: it asks for no draw. */
@@ -145,7 +145,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const card = cardNow(key);
 
     if (card !== null && session.get().questions?.sessionId === sessionId) {
-      keepCardDraft(sessionId, card, draft);
+      keepCardDraft(keyOf(sessionId), card, draft);
     }
   };
   /**
@@ -176,9 +176,9 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       const held = questions.drafts[card.key];
 
       if (held !== undefined) {
-        keepCardDraft(questions.sessionId, card, held);
+        keepCardDraft(keyOf(questions.sessionId), card, held);
       } else if (questions.sessionId === shownId) {
-        const kept = keptCardDraft(questions.sessionId, card);
+        const kept = keptCardDraft(keyOf(questions.sessionId), card);
 
         if (kept !== undefined) {
           void setDraft(card.key, kept);
@@ -186,7 +186,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       }
     }
 
-    keepOpenCardDrafts(questions.sessionId, open);
+    keepOpenCardDrafts(keyOf(questions.sessionId), open);
   };
   /** A draft as text whatever its keys' order, to tell whether the server's draft is the one this page sent. */
   const sameDraft = (draft: unknown): string => JSON.stringify(draft, (_key, value: unknown) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value));

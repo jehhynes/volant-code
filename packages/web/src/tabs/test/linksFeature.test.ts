@@ -73,7 +73,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       list: { row: () => now.row, icons: () => ({}), review: () => false, rowByKey, subscribe: listOwner.subscribe },
       // A work item with a session and a state, whose History shows: its links do not open on Browser ahead of the conversation.
       session: { scope: () => scope, session: () => session(), state: () => state, subscribe },
-      selection: { wanted: () => 1, placeholder: () => null, subscribe },
+      selection: { wanted: () => 1, wantedEnvironment: () => null, placeholder: () => null, subscribe },
       selecting: { select: (id) => void calls.push(`select ${id}`) },
       tabs: {
         shown: () => feature.kind,

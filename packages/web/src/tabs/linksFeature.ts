@@ -72,9 +72,9 @@ export interface LinksOwners {
   list: Pick<ListSlice, 'row' | 'review' | 'icons' | 'rowByKey' | 'subscribe'>;
   session: Pick<SessionSlice, 'scope' | 'session' | 'state' | 'subscribe'>;
   /** The work item asked for and the one opening under its placeholder. */
-  selection: Pick<SelectionSlice, 'wanted' | 'placeholder' | 'subscribe'>;
+  selection: Pick<SelectionSlice, 'wanted' | 'wantedEnvironment' | 'placeholder' | 'subscribe'>;
   /** Opens a work item, as a row's click does (selectCommands.ts); typed here, since the selection's commands take the link tabs. */
-  selecting: { select(workItemId: number): unknown };
+  selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): unknown };
   tabs: Pick<TabCommands, 'shown' | 'choose' | 'show' | 'saveTab' | 'closeTab' | 'ready'>;
   /** The extension's host says whether it has the focus, for the page's seen marks. */
   seen: Pick<SeenMarks, 'hostFocus'>;
@@ -404,7 +404,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     if (message?.type === 'volant-iframe-focus') owners.seen.hostFocus(message.focused);
     if (message?.type === 'volant-iframe-select') {
       tabs.wait(message.workItemId, message.url);
-      if (owners.session.scope()?.workItemId !== message.workItemId || owners.selection.wanted() !== message.workItemId) owners.selecting.select(message.workItemId);
+      // The extension asks the page's own environment's server.
+      if (owners.session.scope()?.workItemId !== message.workItemId || owners.selection.wanted() !== message.workItemId || owners.selection.wantedEnvironment() !== null) owners.selecting.select(message.workItemId, null, false, null);
       applyHostSelection();
     }
   }, { signal });

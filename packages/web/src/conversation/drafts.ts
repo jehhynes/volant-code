@@ -1,6 +1,7 @@
 import type { SessionMode } from '@volant/shared/sessionMode';
 // The unsent text kept on this device over a reload: each work item's composer draft, whether dictated words are in it, New session
-// in this work item…'s draft, and each question card's draft. A device that refuses a write keeps the text for this page only.
+// in this work item…'s draft, and each question card's draft. A device that refuses a write keeps the text for this page only. Each is kept
+// by the work item's or session's key, its environment's ID with its own (`itemKey`), so equal IDs of two environments keep their own.
 import { cardSteps } from '@volant/shared/conversation/questions';
 import type { CardDraft, CardPick, LedgerCard } from '@volant/shared/routes/questionRoutes';
 import { device } from '../shell/deviceStorage.js';
@@ -28,43 +29,43 @@ const record = (key: string): Record<string, unknown> => {
 
   return kept !== null && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, unknown>) : {};
 };
-const dictated = (): number[] => {
+const dictated = (): string[] => {
   const kept = device.readJson(DICTATED);
 
-  return Array.isArray(kept) ? kept.filter((one): one is number => typeof one === 'number') : [];
+  return Array.isArray(kept) ? kept.filter((one): one is string => typeof one === 'string') : [];
 };
 
 /** A work item's draft; '' for none. */
-export function draftOf(workItemId: number): string {
-  const draft = record(DRAFTS)[workItemId];
+export function draftOf(item: string): string {
+  const draft = record(DRAFTS)[item];
 
   return typeof draft === 'string' ? draft : '';
 }
 
 /** Keeps a work item's draft; '' drops it. */
-export function keepDraft(workItemId: number, text: string): void {
+export function keepDraft(item: string, text: string): void {
   const all = record(DRAFTS);
 
   if (text === '') {
-    delete all[workItemId];
+    delete all[item];
   } else {
-    all[workItemId] = text;
+    all[item] = text;
   }
 
   device.writeJson(DRAFTS, all);
 }
 
 /** Whether a work item's draft holds dictated words, so its message goes as dictated and the server tags it `[voice]`. */
-export function isDictated(workItemId: number): boolean {
-  return dictated().includes(workItemId);
+export function isDictated(item: string): boolean {
+  return dictated().includes(item);
 }
 
 /** Marks a work item's draft as holding dictated words, or not; the 50 newest are kept. */
-export function keepDictated(workItemId: number, on: boolean): void {
-  const kept = dictated().filter((one) => one !== workItemId);
+export function keepDictated(item: string, on: boolean): void {
+  const kept = dictated().filter((one) => one !== item);
 
   // Storage full or refused: the message goes as typed.
-  device.writeJson(DICTATED, on ? [...kept, workItemId].slice(-50) : kept);
+  device.writeJson(DICTATED, on ? [...kept, item].slice(-50) : kept);
 }
 
 /** New session in this work item…'s drafts kept, by work item; a malformed one is left out, and one kept without a model has Default. */
@@ -87,18 +88,18 @@ const newDrafts = (): Record<string, KeptNewDraft> =>
   );
 
 /** New session in this work item…'s draft kept for a work item; undefined for none or a malformed one. */
-export function newDraftOf(workItemId: number): KeptNewDraft | undefined {
-  return newDrafts()[workItemId];
+export function newDraftOf(item: string): KeptNewDraft | undefined {
+  return newDrafts()[item];
 }
 
 /** Keeps New session in this work item…'s draft of a work item, or with null drops it. */
-export function keepNewDraft(workItemId: number, draft: KeptNewDraft | null): void {
+export function keepNewDraft(item: string, draft: KeptNewDraft | null): void {
   const all = newDrafts();
 
   if (draft === null) {
-    delete all[workItemId];
+    delete all[item];
   } else {
-    all[workItemId] = { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, mode: draft.mode, text: draft.text, opId: draft.opId };
+    all[item] = { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, mode: draft.mode, text: draft.text, opId: draft.opId };
   }
 
   device.writeJson(NEW_DRAFTS, all);

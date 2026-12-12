@@ -25,26 +25,26 @@ describe('New session in this work item…', () => {
       { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1 },
     );
 
-    drafts.start(1, () => text);
+    drafts.start('1', () => text);
     const sent = drafts.send(text);
 
     // While the first draft's send waits, the operator opens another draft in the same work item and types in it.
-    drafts.start(1, () => text);
+    drafts.start('1', () => text);
     text = 'Second message';
     drafts.keep(text);
     // The providers' answer, which presets the newer draft's provider, arrives before the send's.
-    await vi.waitFor(() => expect(newDraftOf(1)).toEqual({ provider: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' }));
+    await vi.waitFor(() => expect(newDraftOf('1')).toEqual({ provider: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' }));
     answer({ value: { workItemId: 1, sessionId: 's2' } });
     await sent;
 
-    expect(newDraftOf(1)).toEqual({ provider: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' });
+    expect(newDraftOf('1')).toEqual({ provider: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' });
 
     // The newer draft's own send drops it.
     const second = drafts.send(text);
 
     answer({ value: { workItemId: 1, sessionId: 's3' } });
     await second;
-    expect(newDraftOf(1)).toBeUndefined();
+    expect(newDraftOf('1')).toBeUndefined();
     expect(drafts.get()).toBeNull();
   });
   it("sends the Mode chosen with the first message, and none while the provider's setting stands", async () => {
@@ -61,16 +61,16 @@ describe('New session in this work item…', () => {
       { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1 },
     );
 
-    drafts.start(1, () => '');
+    drafts.start('1', () => '');
     await vi.waitFor(() => expect(drafts.get()?.modes).toEqual({ claude: { default: 'terminal' } }));
     await drafts.send('Hello');
     expect(bodies[0]).not.toHaveProperty('mode');
 
-    drafts.start(1, () => '');
+    drafts.start('1', () => '');
     await vi.waitFor(() => expect(drafts.get()?.installed).not.toBeNull());
     drafts.mode('structured', 'Hello');
     // Kept over a reload with the draft.
-    expect(newDraftOf(1)).toMatchObject({ mode: 'structured', text: 'Hello' });
+    expect(newDraftOf('1')).toMatchObject({ mode: 'structured', text: 'Hello' });
     await drafts.send('Hello');
     expect(bodies[1]).toMatchObject({ provider: 'claude', mode: 'structured' });
   });

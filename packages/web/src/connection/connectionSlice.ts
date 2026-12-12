@@ -15,6 +15,8 @@ interface PageConnection {
   readonly connected: boolean;
   /** The page key the environment gave in `hello`, which every command to it names; null before the first. */
   readonly key: PageKey | null;
+  /** The environment's ID as its `hello` names it, else as the device paired with it; null before either. */
+  readonly id: string | null;
 }
 
 export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'environment' | 'open' | 'event'> {
@@ -62,7 +64,7 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
     let last: PageConnection | undefined;
     const own = (): PageConnection => (last = slice.get().get(environment.address) ?? last)!;
 
-    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null }));
+    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null, id: environment.id }));
 
     // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the
     // watchdog: in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the
@@ -88,6 +90,8 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       connected: (): boolean => own().connected,
       /** The page key the environment gave, with the environment, so whatever is built from it reaches that environment. */
       key: (): PageKey | null => own().key,
+      /** The environment's ID: from its `hello`, else the one the device paired with; null before either. */
+      id: (): string | null => own().id,
       /** Whether the page is the environment's own page on its computer, which may pair devices and open VS Code: as its server last said, else by the page's address. */
       local: (): boolean => own().view.local ?? environment.local,
       /** Runs `listener` after each change of this connection, its page key or whether commands can go. */
@@ -97,8 +101,9 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
         }),
 
       // ---- Operations ----
-      /** The stream's `hello` came: its page key, when it names one, and commands can go. */
-      hello: (key: string | undefined): void => update((before) => ({ ...before, key: key === undefined || key === before.key?.value ? before.key : { environment, value: key }, connected: true })),
+      /** The stream's `hello` came: its page key and the environment's ID, when it names them, and commands can go. */
+      hello: (key: string | undefined, id?: string): void =>
+        update((before) => ({ ...before, key: key === undefined || key === before.key?.value ? before.key : { environment, value: key }, id: id ?? before.id, connected: true })),
       /** A command answered 401: the sign-in may have gone with the stream still open, so the connection asks the server. */
       check: (): void => connection.check(),
       start: (): void => connection.start(),

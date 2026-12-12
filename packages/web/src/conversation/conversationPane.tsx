@@ -16,6 +16,8 @@ import { soon } from '../shell/soon.js';
  * acts on its timeline once drawn: the card links and the reply fades.
  */
 export interface ConversationPaneOwners {
+  /** What the places' keys start with: the shown environment's ID, so equal IDs of two environments keep their own places. */
+  readonly scope?: () => string;
   session: Pick<SessionSlice, 'scope' | 'session'>;
   tabs: { homeChosen(): boolean };
   pool: { shown(): string | null };
@@ -51,7 +53,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
   /** The conversations that took their kept place in this page's life; later the page's own memory of them (`left`) serves. */
   const placed = new Set<string>();
   /** A conversation's place's key: by work item and session, so an earlier session shown keeps its own place and lends it to no other; none without a work item. */
-  const placeKey = (w: number | null, sessionId: string): string | null => (w === null ? null : `${w} conversation ${sessionId}`);
+  const placeKey = (w: number | null, sessionId: string): string | null => (w === null ? null : `${owners.scope?.() ?? ''}${w} conversation ${sessionId}`);
 
   // The work item left takes its kept places when it is opened again.
   signal.addEventListener(

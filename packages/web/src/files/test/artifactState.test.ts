@@ -22,18 +22,18 @@ describe('the artifact versions this device showed', () => {
     // a5 and a7 shown at their versions, a6 at an older one; a4 never.
     const seen = { '1': { 'chat/a5.md': 1_005, 'chat/a6.md': 1_000, 'chat/a7.md': 1_007, 'chat/a0.md': 1_000 }, '2': { 'chat/a4.md': 1_004 } };
 
-    expect([...unreadArtifacts(eight.slice(4), 1, seen)]).toEqual(['chat/a4.md', 'chat/a6.md']);
-    expect([...unreadArtifacts(eight, 3, seen)]).toEqual([]);
+    expect([...unreadArtifacts(eight.slice(4), '1', seen)]).toEqual(['chat/a4.md', 'chat/a6.md']);
+    expect([...unreadArtifacts(eight, '3', seen)]).toEqual([]);
     expect([...unreadArtifacts(eight, null, seen)]).toEqual([]);
   });
 
   it('records each version shown, keeping the newer of two, records a work item seen with none, and leaves the record it was given alone', () => {
     const seen = { '1': { 'chat/a1.md': 1_001, 'chat/a3.md': 5_000, 'chat/a4.md': 900 } };
 
-    expect(openArtifactsSeen(seen, 1, [eight[2]!, eight[1]!, eight[3]!, eight[4]!])).toEqual({ '1': { 'chat/a1.md': 1_001, 'chat/a2.md': 1_002, 'chat/a3.md': 5_000, 'chat/a4.md': 1_004 } });
-    expect(openArtifactsSeen(seen, 1, [{ path: 'chat/a1.md', updatedAt: 2_000 }])).toEqual({ '1': { 'chat/a1.md': 2_000, 'chat/a3.md': 5_000, 'chat/a4.md': 900 } });
-    expect(openArtifactsSeen(seen, 3, [])).toEqual({ ...seen, '3': {} });
-    expect(openArtifactsSeen(seen, 1, [eight[1]!])).toBeNull();
+    expect(openArtifactsSeen(seen, '1', [eight[2]!, eight[1]!, eight[3]!, eight[4]!])).toEqual({ '1': { 'chat/a1.md': 1_001, 'chat/a2.md': 1_002, 'chat/a3.md': 5_000, 'chat/a4.md': 1_004 } });
+    expect(openArtifactsSeen(seen, '1', [{ path: 'chat/a1.md', updatedAt: 2_000 }])).toEqual({ '1': { 'chat/a1.md': 2_000, 'chat/a3.md': 5_000, 'chat/a4.md': 900 } });
+    expect(openArtifactsSeen(seen, '3', [])).toEqual({ ...seen, '3': {} });
+    expect(openArtifactsSeen(seen, '1', [eight[1]!])).toBeNull();
     expect(seen).toEqual({ '1': { 'chat/a1.md': 1_001, 'chat/a3.md': 5_000, 'chat/a4.md': 900 } });
   });
 });

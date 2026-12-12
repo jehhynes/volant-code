@@ -79,6 +79,14 @@ export function environmentsDialog(store: Store, deps: { environments: PageEnvir
         return;
       }
 
+      // One environment shows once: one that answers at a second address, or the page's own, is not added again.
+      const known = paired.environment.id === null ? null : deps.environments.byId(paired.environment.id);
+
+      if (known !== null) {
+        slice.set({ ...slice.get(), busy: false, error: known.environment.own ? `${address} is the environment that served this page.` : `${address} is ${known.environment.address}, which this page already reaches.` });
+        return;
+      }
+
       deps.environments.add(paired.environment);
       keep();
       slice.set(EMPTY);

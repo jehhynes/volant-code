@@ -1,84 +1,300 @@
-// The list slice: the list the server sends the page, its groups of rows and its header, from the stream's
-// `hello` and `list` events, and the row selectors other features read. Only this module writes it.
+// The list slice: the list each environment sends the page, its groups of rows and its header, from each stream's `hello` and `list` events,
+// merged into the one list of the open project (docs/multi-environment.md § The page and its environments), and the row selectors other
+// features read. Only this module writes it.
 import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import { doneBand } from '@volant/shared/list/doneBands';
+import { environmentName } from '../connection/environment.js';
+import type { Environment } from '../connection/environment.js';
 import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
+import type { ListRow } from './listState.js';
 
 const NO_PROVIDERS: readonly ProviderDescriptor[] = [];
 
+/** Where this device keeps the project it shows. */
+export const PROJECT_KEY = 'volant.project';
+
+/** A group of the merged list, whose rows name another environment's. */
+export interface ListGroup extends Omit<PageGroup, 'rows'> {
+  readonly rows: readonly ListRow[];
+}
+
 export interface Listed {
-  readonly groups: readonly PageGroup[];
-  /** What the list's header shows: the sources of the server's list header; null before the server sent it. */
+  readonly groups: readonly ListGroup[];
+  /** What the list's header shows: the managing environment's header for the open project; null before it sent one. */
   readonly header: PageHeader | null;
 }
 
+/** One environment's list, as its stream last sent it. */
+interface Sent {
+  readonly groups: readonly PageGroup[];
+  readonly header: PageHeader | null;
+}
+
+/** A project the page reaches: its key, its name, and whether a row of it is the operator's turn. */
+export interface ProjectChoice {
+  readonly key: string;
+  readonly name: string;
+  readonly waiting: boolean;
+}
+
+/** One environment as the list reads it: its connection's locality, whether commands can go to it, and its ID. */
+export interface ListEnvironment {
+  readonly environment: Environment;
+  readonly link: { local(): boolean; connected(): boolean; id(): string | null };
+}
+
+/** The groups' order, Blocked on you and Snoozed showing only while they have rows; a group of another name goes last. */
+const GROUP_ORDER = ['review', 'blocked', 'progress', 'unstarted', 'snoozed', 'done'];
+
 /**
- * The groups without Open in VS Code, the open with no file, which the server runs with `row-command`, for a paired device's page:
- * VS Code starts on the computer that runs the server, where the operator using the device is not, and a phone or tablet cannot run it.
+ * The groups without Open in VS Code, the open with no file, which the server runs with `row-command`, for a page off the environment's
+ * computer: VS Code starts on the computer that runs the server, where the operator using the device is not, and a phone or tablet cannot run it.
  */
 function withoutVsCode(groups: readonly PageGroup[]): readonly PageGroup[] {
   return groups.map((group) => ({ ...group, rows: group.rows.map((row) => (row.opens.some((one) => one.file === undefined) ? { ...row, opens: row.opens.filter((one) => one.file !== undefined) } : row)) }));
 }
 
+/** The project an environment's header names: its key and name; an environment that names none has one of its own, named by its machine name. */
+export function projectOf(environment: Pick<Environment, 'address'>, header: PageHeader | null): { key: string; name: string } {
+  const project = header?.project ?? null;
+
+  return project === null ? { key: `@${environment.address}`, name: environmentName(environment) } : { key: project.key, name: project.name };
+}
+
+/** Compares two rows by their groups' `order`, number by number. */
+const byOrder = (a: Pick<PageRow, 'order'>, b: Pick<PageRow, 'order'>): number => {
+  const left = a.order ?? [];
+  const right = b.order ?? [];
+
+  for (let at = 0; at < Math.max(left.length, right.length); at++) {
+    const one = (left[at] ?? 0) - (right[at] ?? 0);
+
+    if (one !== 0) return one;
+  }
+
+  return 0;
+};
+
 /**
- * Adds the list slice to the store and gives its selectors and the page's writes from its stream. `local` says whether the page is this
- * computer's, whose rows keep Open in VS Code; `scope` is the page's scope, whose work item's row is the selected one.
+ * A Done row's band by this page's clock, from the done time its `order` carries, so the bands of environments in other time zones stay one
+ * run each; a row without `order`, from an older server, keeps its own.
  */
-export function listSlice(store: Store, connection: { local(): boolean }, session: { scope(): ScopeView | null }) {
+const bandByPage = (row: ListRow, now: number): ListRow => {
+  const doneAt = row.order?.[0];
+
+  return doneAt === undefined || row.band === null ? row : { ...row, band: doneBand(-doneAt, now) };
+};
+
+/** One environment's groups as the merged list takes them. */
+export interface EnvironmentGroups {
+  readonly own: boolean;
+  readonly address: string;
+  readonly id: string | null;
+  readonly groups: readonly PageGroup[];
+}
+
+/**
+ * The environments' groups merged, in the order given (the page's own first): each group's rows by `order`, rows of equal order in the
+ * environments' order; a group shows once, with the first environment's title and empty text. Another environment's rows name it.
+ */
+export function mergeGroups(lists: readonly EnvironmentGroups[], now: number = Date.now()): ListGroup[] {
+  const merged = new Map<string, { group: PageGroup; rows: ListRow[] }>();
+
+  for (const list of lists) {
+    for (const group of list.groups) {
+      const rows = list.own ? group.rows : group.rows.map((row): ListRow => ({ ...row, environment: list.address, environmentId: list.id ?? '' }));
+      const held = merged.get(group.key);
+
+      if (held === undefined) {
+        merged.set(group.key, { group, rows: [...rows] });
+      } else {
+        held.rows.push(...rows);
+      }
+    }
+  }
+
+  const rank = (key: string): number => (GROUP_ORDER.includes(key) ? GROUP_ORDER.indexOf(key) : GROUP_ORDER.length);
+
+  // One environment's list keeps its own groups as they came; several are merged in the groups' order, and each group's rows by `order`, which
+  // a stable sort leaves in the environments' order where equal.
+  return lists.length < 2
+    ? (lists[0]?.groups.map((group) => ({ ...group, rows: merged.get(group.key)!.rows })) ?? [])
+    : [...merged.values()].sort((a, b) => rank(a.group.key) - rank(b.group.key)).map(({ group, rows }) => ({ ...group, rows: group.key === 'done' ? rows.sort(byOrder).map((row) => bandByPage(row, now)) : rows.sort(byOrder) }));
+}
+
+/**
+ * Adds the list slice to the store and gives its selectors and the page's writes from each environment's stream. Each environment's rows keep
+ * Open in VS Code only on a page on its computer (`link.local`); another environment's rows show while commands can go to it. `scope` is the
+ * shown work item's, in the environment `shown` names (null for the page's own), whose row is the selected one. `storage` keeps the project shown.
+ */
+export function listSlice(
+  store: Store,
+  environments: { all(): readonly ListEnvironment[]; subscribe(listener: () => void): () => void },
+  session: { scope(): ScopeView | null },
+  shown: () => string | null = () => null,
+  storage: { read(key: string): string | null; write(key: string, value: string): unknown } | null = null,
+  now: () => number = () => Date.now(),
+) {
+  const sent = store.own<'environmentLists', { readonly lists: ReadonlyMap<string, Sent>; readonly project: string | null }>('environmentLists', { lists: new Map(), project: storage?.read(PROJECT_KEY) ?? null });
   const slice = store.own<'list', Listed>('list', { groups: [], header: null });
-  const rows = (): readonly Readonly<PageRow>[] => slice.get().groups.flatMap((group) => group.rows);
+  /** Each environment the page reaches with what it sent, the page's own first; another shows only while commands can go to it. */
+  const reached = () =>
+    environments.all().flatMap((one) => {
+      const list = sent.get().lists.get(one.environment.address);
+
+      return list === undefined || (!one.environment.own && !one.link.connected()) ? [] : [{ ...one, list, project: projectOf(one.environment, list.header) }];
+    });
+  /** The project shown: the one chosen, while an environment names it, else the page's own environment's. */
+  const openProject = (all: ReturnType<typeof reached>): string | null => {
+    const chosen = sent.get().project;
+
+    return all.some((one) => one.project.key === chosen) ? chosen : (all.find((one) => one.environment.own)?.project.key ?? all[0]?.project.key ?? null);
+  };
+  /** The environments of the open project, the page's own first. */
+  const ofProject = () => {
+    const all = reached();
+    const open = openProject(all);
+
+    return all.filter((one) => one.project.key === open);
+  };
+  /** The environment an environment's definition of the open project names as its manager: one that leaves it out names itself. */
+  const namedBy = (one: ReturnType<typeof ofProject>[number]): string | null => one.list.header?.project?.managedBy ?? one.link.id();
+  /** The managing environment of the open project: one a definition names, the page's own first; null while none named is reached. */
+  const managing = () => {
+    const all = ofProject();
+    const named = new Set(all.map(namedBy));
+
+    return all.find((one) => one.link.id() !== null && named.has(one.link.id())) ?? null;
+  };
+  /** The shown environment's address, null for the page's own. */
+  const shownAddress = (): string | null => {
+    const address = shown();
+
+    return address === null || environments.all().find((one) => one.environment.address === address)?.environment.own === true ? null : address;
+  };
+  /** What the last merge was made of: each environment shown, its list, whether the page is on its computer, and its ID. */
+  let made: readonly unknown[] = [];
+  /** Merges the lists again; `sent` for an environment's own event, which every listener hears as a list event, changed or not. */
+  const merge = (sent = false): void => {
+    const shownNow = ofProject();
+    const inputs = shownNow.flatMap((one) => [one.environment.address, one.list, one.link.local(), one.link.id()]);
+
+    // A change of another environment's connection that shows or hides nothing leaves the list as it was.
+    if (!sent && inputs.length === made.length && inputs.every((one, at) => one === made[at])) {
+      return;
+    }
+
+    made = inputs;
+
+    const lists = shownNow.map((one) => ({ own: one.environment.own, address: one.environment.address, id: one.link.id(), groups: one.link.local() ? one.list.groups : withoutVsCode(one.list.groups) }));
+
+    slice.set({ groups: mergeGroups(lists, now()), header: (managing() ?? shownNow[0])?.list.header ?? null });
+  };
+  const rows = (): readonly ListRow[] => slice.get().groups.flatMap((group) => group.rows);
+  /** Whether a row is the shown environment's. */
+  const inShown = (row: ListRow): boolean => (row.environment ?? null) === shownAddress();
   /** The list's row of the selected work item, which carries its actions; null before a select or while the list lacks it. */
-  const row = (): Readonly<PageRow> | null => {
+  const row = (): ListRow | null => {
     const id = session.scope()?.workItemId ?? null;
 
-    return id === null ? null : (rows().find((one) => one.workItemId === id) ?? null);
+    return id === null ? null : (rows().find((one) => one.workItemId === id && inShown(one)) ?? null);
   };
+
+  // A connection that goes or comes back hides or shows its environment's rows.
+  environments.subscribe(() => merge());
 
   return {
     // ---- Selectors ----
-    /** The list's groups and header. */
+    /** The merged list's groups and the open project's header. */
     get: slice.get,
     /** Runs `listener` after each change of the list, as a `list` event's, with the value before it. */
     subscribe: slice.subscribe,
     row,
     /** A row of the list by its key (`rowKey`); null for one it does not have. */
-    rowByKey: (key: string): Readonly<PageRow> | null => rows().find((one) => rowKey(one) === key) ?? null,
+    rowByKey: (key: string): ListRow | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
     /** The registered providers, whose marks the rows draw, from the list's header. */
     providers: (): readonly ProviderDescriptor[] => slice.get().header?.providers ?? NO_PROVIDERS,
     /** The page's title. */
     title: (): string => 'Volant Code',
-    /** The first row waiting on you in Blocked on you, which the empty conversation pane offers. */
-    firstBlocked: (): { workItemId: number; title: string } | null => {
+    /** The first row waiting on you in Blocked on you, which the empty conversation pane offers, with its environment (null for the page's own). */
+    firstBlocked: (): { workItemId: number; title: string; environment: string | null } | null => {
       const blocked = slice.get().groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);
 
-      return blocked === undefined ? null : { workItemId: blocked.workItemId!, title: blocked.title };
+      return blocked === undefined ? null : { workItemId: blocked.workItemId!, title: blocked.title, environment: blocked.environment ?? null };
     },
-    /** A work item's title as its row shows it, or "Work item" while the list lacks it. */
-    titleOf: (workItemId: number): string => rows().find((one) => one.workItemId === workItemId)?.title ?? 'Work item',
+    /** A work item's title as its row shows it, in the shown environment, or "Work item" while the list lacks it. */
+    titleOf: (workItemId: number): string => rows().find((one) => one.workItemId === workItemId && inShown(one))?.title ?? 'Work item',
     /** Whether the selected work item is in Ready for review. */
     review: (): boolean => {
       const selected = row();
 
       return selected !== null && slice.get().groups.some((group) => group.key === 'review' && group.rows.includes(selected));
     },
+    /** The projects of the environments the page reaches, the page's own first; one name for each key, the first environment's. */
+    projects: (): readonly ProjectChoice[] => {
+      const found = new Map<string, ProjectChoice>();
+
+      for (const one of reached()) {
+        // A stripe in Blocked on you or Ready for review is the server's sign that a row is the operator's turn.
+        const waiting = one.list.groups.some((group) => (group.key === 'blocked' || group.key === 'review') && group.rows.some((row) => row.stripe !== null));
+        const before = found.get(one.project.key);
+
+        found.set(one.project.key, { key: one.project.key, name: before?.name ?? one.project.name, waiting: waiting || before?.waiting === true });
+      }
+
+      return [...found.values()];
+    },
+    /** The project of the environment at `address`, as its header names it; null before it sent its list. */
+    projectOf: (address: string): { key: string; name: string } | null => {
+      const one = environments.all().find((each) => each.environment.address === address);
+      const list = sent.get().lists.get(address);
+
+      return one === undefined || list === undefined ? null : projectOf(one.environment, list.header);
+    },
+    /** The open project's key; null before any environment sent its list. */
+    project: (): string | null => openProject(reached()),
+    /** The addresses of the environments whose rows the list shows, the page's own first: with more than one, each row names its environment. */
+    shownEnvironments: (): readonly string[] => ofProject().map((one) => one.environment.address),
+    /**
+     * The address of the open project's managing environment, whose header the list shows and on whose sources its toggles act; null while the
+     * page reaches none that a definition names, when the header is the first environment's.
+     */
+    managing: (): string | null => managing()?.environment.address ?? null,
+    /** Whether the environments of the open project give it different managing environments. */
+    managedTwice: (): boolean => new Set(ofProject().map(namedBy)).size > 1,
 
     // ---- Writes ----
-    /** Takes one event of the stream; a paired device's page keeps no Open in VS Code. */
-    apply: (event: PageEvent): void => {
+    /** Takes one event of an environment's stream. */
+    apply: (environment: Pick<Environment, 'address'>, event: PageEvent): void => {
       if (event.type !== 'hello' && event.type !== 'list') {
         return;
       }
 
-      const now = slice.get();
-      const groups = event.groups === undefined ? now.groups : connection.local() ? event.groups : withoutVsCode(event.groups);
+      const before = sent.get().lists.get(environment.address);
 
-      slice.set({ groups, header: event.header ?? now.header });
+      sent.set({ ...sent.get(), lists: new Map(sent.get().lists).set(environment.address, { groups: event.groups ?? before?.groups ?? [], header: event.header ?? before?.header ?? null }) });
+      merge(true);
+    },
+    /** Forgets a removed environment's list. */
+    forget: (address: string): void => {
+      const lists = new Map(sent.get().lists);
+
+      lists.delete(address);
+      sent.set({ ...sent.get(), lists });
+      merge();
+    },
+    /** Shows a project, kept on this device. */
+    openProject: (key: string): void => {
+      sent.set({ ...sent.get(), project: key });
+      storage?.write(PROJECT_KEY, key);
+      merge();
     },
   };
 }

@@ -30,19 +30,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // The element a command names to focus once the page has drawn its change (focusSlot.ts).
   const focus = focusSlot();
   // The page's slices and features (pageFeatures.ts), which hand a select's answer and each stream event to the parts below.
-  const page = pageFeatures(root, shell, deps, { store, browseStore, focus, signal }, { answered: (asked, outcome, error) => answers.answered(asked, outcome, error), event: (type, raw) => onEvent(type, raw) });
+  const page = pageFeatures(root, shell, deps, { store, browseStore, focus, signal }, { answered: (asked, outcome, error) => answers.answered(asked, outcome, error), event: (environment, type, raw) => onEvent(environment, type, raw) });
   const { layout, link, session, listed, selection, rowControl, opened, routing, selecting, tabs, choice, workTabs, links, list, composer, toast } = page;
   // A select's answer and a failed open's controls (selectAnswers.ts).
-  const answers = selectAnswers({ selection, links, rowControl, list, layout, toast, back: () => browsing.back(), deleted: (workItemId) => browsing.deleted(workItemId) });
+  const answers = selectAnswers({ selection, links, rowControl, list, layout, toast, back: () => browsing.back(), deleted: (workItemId) => browsing.deleted(workItemId), routeId: (address) => page.environments.routeId(address) });
   // The address and the browser's history (browserHistory.ts), and a phone's Back.
-  const browsing = browserHistory(root, shell, { layout, selection, session, opened, routing, selecting, pool: links.pool, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
+  const browsing = browserHistory(root, shell, { layout, selection, environments: page.environments, session, opened, routing, selecting, pool: links.pool, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
   // Every event of the page's stream (streamEvents.ts).
   const onEvent = streamEvents(
-    { link, list: listed, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab },
+    { environments: page.environments, shown: () => selection.wantedEnvironment(), ownId: page.ownId, giveBackElsewhere: page.giveBackElsewhere, list: listed, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab },
     page.moments.event,
   );
   // The connection as the page draws it (connectionScreen.ts), and the page's tree (pageTree.tsx).
-  const connection = connectionScreen(root, shell, link, () => deps.now());
+  const connection = connectionScreen(root, shell, page.ownLink, () => deps.now());
   const tree = pageTree(
     root,
     shell,

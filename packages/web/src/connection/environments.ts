@@ -48,6 +48,17 @@ export function pageEnvironments(store: Store, [ownEnvironment, ...others]: read
     all: (): readonly EnvironmentClient[] => [...clients],
     /** The environment at `address`, or null when the page does not reach it. */
     of: (address: string): EnvironmentClient | null => clients.find((client) => client.environment.address === address) ?? null,
+    /**
+     * The environment with the ID `id`, as its `hello` or its pairing named it; null when the page reaches none. An environment's ID names it in
+     * what outlives the page (multi-environment.md § Environment identity).
+     */
+    byId: (id: string): EnvironmentClient | null => clients.find((client) => (client.link.id() ?? client.environment.id) === id) ?? null,
+    /** The ID of the environment at `address` for a route or a kept key: null for the page's own (a bare route names it) or one the page does not reach. */
+    routeId: (address: string | null): string | null => {
+      const client = address === null ? null : clients.find((one) => one.environment.address === address);
+
+      return client === undefined || client === null || client.environment.own ? null : (client.link.id() ?? client.environment.id);
+    },
     /** Reaches another environment from now on, started when the page is. */
     add: (environment: Environment): EnvironmentClient => {
       const client = clientOf(environment);

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, parseScrolls, routeHash, routeWith, SCROLLS_KEPT, startRoute, whole, withScroll, worktreesEntry } from '../route.js';
+import { parseRoute, parseScrolls, routeHash, routeWith, SCROLLS_KEPT, startRoute, whole, withScroll, workHash, worktreesEntry } from '../route.js';
 
 describe('the route', () => {
+  it("names another environment's work item by that environment's ID, and the page's own by its ID alone", () => {
+    expect(workHash(12, null)).toBe('#w=12');
+    expect(workHash(12, 'env-b')).toBe('#w=12&e=env-b');
+    expect(parseRoute('#w=12&e=env-b&t=changes&f=a.ts')).toEqual({ w: 12, e: 'env-b', t: 'changes', with: { f: 'a.ts' } });
+    expect(routeHash(parseRoute('#w=12&e=env-b&t=changes&f=a.ts'))).toBe('#w=12&e=env-b&t=changes&f=a.ts');
+    // An environment named with no work item names nothing.
+    expect(parseRoute('#e=env-b')).toEqual({ w: null, t: null, with: {} });
+  });
+
   it('reads and writes the work item, its tab and what the tab shows in the hash, and nothing for anything else', () => {
     expect(parseRoute('#w=12')).toEqual({ w: 12, t: null, with: {} });
     expect(parseRoute('#w=12&t=artifact%3Achat%2Freport.md')).toMatchObject({ w: 12, t: 'artifact:chat/report.md' });

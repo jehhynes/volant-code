@@ -217,7 +217,7 @@ describe('the status icon strip', () => {
     const host = document.createElement('div');
 
     hosts.push(host);
-    mount(host, <StatusIconStrip groups={groups} icons={{}} openWorkItem={4} onOpenPinned={onOpenPinned} onCustomize={onCustomize} onOpen={vi.fn()} />);
+    mount(host, <StatusIconStrip groups={groups} icons={{}} openWorkItem="item:4" onOpenPinned={onOpenPinned} onCustomize={onCustomize} onOpen={vi.fn()} />);
     const pins = [...host.querySelectorAll<HTMLButtonElement>('.icon-strip-pinned')];
 
     expect(pins.map((one) => one.dataset['pinned'])).toEqual(['7', '6', '4', '5', '9', '10', '11']);
@@ -264,9 +264,9 @@ describe('the status icon strip', () => {
     ]);
 
     pins[0]!.click();
-    expect(onOpenPinned).toHaveBeenLastCalledWith(7);
+    expect(onOpenPinned).toHaveBeenLastCalledWith('item:7');
     pins[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    expect(onCustomize).toHaveBeenLastCalledWith(6);
+    expect(onCustomize).toHaveBeenLastCalledWith('item:6');
     expect(onOpenPinned).toHaveBeenCalledTimes(1);
   });
 
@@ -292,11 +292,11 @@ describe('the status icon strip', () => {
       vi.advanceTimersByTime(200);
       touch('pointerup');
       pin.click();
-      expect([onOpenPinned.mock.calls, onCustomize.mock.calls]).toEqual([[[3]], []]);
+      expect([onOpenPinned.mock.calls, onCustomize.mock.calls]).toEqual([[['item:3']], []]);
 
       touch('pointerdown');
       vi.advanceTimersByTime(500);
-      expect(onCustomize).toHaveBeenLastCalledWith(3);
+      expect(onCustomize).toHaveBeenLastCalledWith('item:3');
       touch('pointerup');
       pin.click();
       expect(onOpenPinned).toHaveBeenCalledTimes(1);

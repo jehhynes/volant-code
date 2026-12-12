@@ -19,14 +19,17 @@ export const ITEM_ROUTES: RepoRoutes = { changes: CHANGES, diff: DIFF, file: FIL
 
 export const BROWSE_ROUTES: RepoRoutes = { changes: BROWSE_CHANGES, diff: BROWSE_DIFF, file: BROWSE_FILE, fileRaw: BROWSE_FILE_RAW, stack: BROWSE_STACK, tree: BROWSE_TREE, search: BROWSE_SEARCH, ticks: false };
 
-/** A repository slice's target: a work item's worktree, or a worktree in the browser. */
-export type RepoTarget = { readonly kind: 'item'; readonly workItemId: number; readonly wt: string } | { readonly kind: 'browse'; readonly wt: string };
+/**
+ * A repository slice's target: a work item's worktree, or a worktree in the browser, in the environment with the ID `environment` (none before
+ * the environment names one), so equal work item IDs and paths of two environments are two targets.
+ */
+export type RepoTarget = { readonly kind: 'item'; readonly workItemId: number; readonly wt: string; readonly environment?: string } | { readonly kind: 'browse'; readonly wt: string; readonly environment?: string };
+
+/** The part of the key that names the work item, or the browser, with its environment: a change of it resets the tabs. */
+export const ownerKey = (target: RepoTarget | null): string | null => (target === null ? null : target.kind === 'item' ? `item:${target.environment ?? ''}/${target.workItemId}` : `browse@${target.environment ?? ''}`);
 
 /** The key a repository slice follows: another work item drops the tabs, another worktree only what they read. */
-export const targetKey = (target: RepoTarget | null): string | null => (target === null ? null : target.kind === 'item' ? `item:${target.workItemId}:${target.wt}` : `browse:${target.wt}`);
-
-/** The part of the key that names the work item, or the browser: a change of it resets the tabs. */
-export const ownerKey = (target: RepoTarget | null): string | null => (target === null ? null : target.kind === 'item' ? `item:${target.workItemId}` : 'browse');
+export const targetKey = (target: RepoTarget | null): string | null => (target === null ? null : `${ownerKey(target)}:${target.wt}`);
 
 /** The owner part of a target's key (`targetKey`), which a tab's pane is drawn anew for: another worktree of the same owner keeps the pane. */
-export const ownerOfKey = (key: string | null): string | null => (key === null ? null : key.startsWith('item:') ? key.slice(0, key.indexOf(':', 'item:'.length)) : 'browse');
+export const ownerOfKey = (key: string | null): string | null => (key === null ? null : key.slice(0, key.indexOf(':', key.startsWith('item:') ? 'item:'.length : 0)));

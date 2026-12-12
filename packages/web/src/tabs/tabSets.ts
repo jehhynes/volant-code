@@ -32,8 +32,8 @@ export const TABS_KEY = 'volant.tabs';
 /** How many work items' tabs it keeps, the latest. */
 export const TAB_SETS_KEPT = 30;
 
-/** A work item's key in the kept tab sets: not a bare number, so the sets keep their order, the latest last. */
-export const tabSetKey = (workItemId: number): string => `w${workItemId}`;
+/** A work item's key in the kept tab sets, by its key (`itemKey`): not a bare number, so the sets keep their order, the latest last. */
+export const tabSetKey = (item: number | string): string => `w${item}`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -49,7 +49,7 @@ export function parseTabSets(raw: string | null, parts: Readonly<Record<string, 
     return Object.fromEntries(
       Object.entries(kept).filter(
         ([key, set]) =>
-          /^w[1-9][0-9]*$/.test(key) &&
+          /^w([^/]+\/)?[1-9][0-9]*$/.test(key) &&
           isRecord(set) &&
           typeof set['side'] === 'string' &&
           typeof set['tab'] === 'string' &&
@@ -64,8 +64,8 @@ export function parseTabSets(raw: string | null, parts: Readonly<Record<string, 
 }
 
 /** The tab sets with a work item's set as the latest, the latest {@link TAB_SETS_KEPT}. */
-export function withTabSet(sets: Record<string, TabSet>, workItemId: number, set: TabSet): Record<string, TabSet> {
-  const key = tabSetKey(workItemId);
+export function withTabSet(sets: Record<string, TabSet>, item: number | string, set: TabSet): Record<string, TabSet> {
+  const key = tabSetKey(item);
 
   return Object.fromEntries([...Object.entries(sets).filter(([one]) => one !== key), [key, set] as const].slice(-TAB_SETS_KEPT));
 }
@@ -75,10 +75,14 @@ export interface TabSetsInputs {
   storage: DeviceStorage;
   choice: { kept(): ChosenTabs; restore(set: ChosenTabs): void };
   parts: Readonly<Record<string, TabSetPart>>;
+  /** A work item's key in what the device keeps (`itemKey`), of the environment shown; its ID as text when left out. */
+  keyOf?: (workItemId: number) => string;
 }
 
 /** Each work item's kept tabs on this device, read again before each change, so the device's other pages keep theirs. */
 export function tabSets(inputs: TabSetsInputs) {
+  /** A work item's key in what the device keeps: of the shown environment (`itemKey`), else its ID. */
+  const keyOf = inputs.keyOf ?? String;
   /** Whether local storage refused the last write. */
   let unkept = false;
   /** The sets as kept; null when none are kept and local storage refused the last write, as without it, so the page keeps them for itself. */
@@ -104,20 +108,21 @@ export function tabSets(inputs: TabSetsInputs) {
     /** Keeps a work item's tabs as they show now, the latest `TAB_SETS_KEPT`, added to what this device's other pages kept since. */
     keep: (workItemId: number): void => {
       const set = current();
-      const key = tabSetKey(workItemId);
+      const item = keyOf(workItemId);
+      const key = tabSetKey(item);
 
       if (Object.keys(sets).at(-1) === key && JSON.stringify(sets[key]) === JSON.stringify(set)) {
         return;
       }
 
-      sets = withTabSet(read() ?? sets, workItemId, set);
+      sets = withTabSet(read() ?? sets, item, set);
       unkept = !inputs.storage.writeJson(TABS_KEY, sets);
     },
     /** Puts back a work item's kept tabs, if it has any: each feature's part, then the tabs it showed. */
     restore: (workItemId: number | null): void => {
       sets = read() ?? sets;
 
-      const set = workItemId === null ? undefined : sets[tabSetKey(workItemId)];
+      const set = workItemId === null ? undefined : sets[tabSetKey(keyOf(workItemId))];
 
       if (set === undefined || workItemId === null) {
         return;

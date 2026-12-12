@@ -374,7 +374,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
         dialogs.close();
       }
 
-      void selecting.select(answer.value.workItemId);
+      void selecting.select(answer.value.workItemId, null, false, null);
     },
   };
 }

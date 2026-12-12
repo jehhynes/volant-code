@@ -325,7 +325,7 @@ describe('the composer', () => {
     expect(box.value).toBe('fix it and test it');
     expect([box.selectionStart, box.selectionEnd, box.selectionDirection]).toEqual([1, 4, 'backward']);
     expect(host.querySelector<HTMLElement>('.live-words')!.hidden).toBe(true);
-    expect(JSON.parse(localStorage.getItem('volant.dictated')!)).toEqual([1]);
+    expect(JSON.parse(localStorage.getItem('volant.dictated')!)).toEqual(['1']);
 
     mic()!.click();
     expect(FakeRecognition.last!.stopped).toBe(true);
@@ -1093,7 +1093,7 @@ describe('New session in this work item…', () => {
     expect(draftPosts()).toHaveLength(2);
     expect(draftPosts().at(-1)!.body['opId']).toBe(refused);
     expect(note.querySelector('.draft-note')).toBeNull();
-    expect(composer.newDraft.drafting(scope.workItemId)).toBe(false);
+    expect(composer.newDraft.drafting(String(scope.workItemId))).toBe(false);
     expect(input.value).toBe('The work item draft');
     close();
   });
@@ -1130,7 +1130,7 @@ describe('New session in this work item…', () => {
     const reselect = () => again.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
 
     await flush();
-    expect(again.composer.newDraft.drafting(scope.workItemId)).toBe(true);
+    expect(again.composer.newDraft.drafting(String(scope.workItemId))).toBe(true);
     expect(reselect().value).toBe(':other');
     expect(again.note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!.value).toBe('claude-next');
 
@@ -1150,7 +1150,7 @@ describe('New session in this work item…', () => {
   });
 
   it("shows a kept model its provider no longer lists under Other…, so the list shows what is sent", async () => {
-    keepNewDraft(scope.workItemId!, { provider: 'claude', model: 'retired-model', otherModel: '', mode: '', text: 'Hello', opId: 'kept' });
+    keepNewDraft(String(scope.workItemId), { provider: 'claude', model: 'retired-model', otherModel: '', mode: '', text: 'Hello', opId: 'kept' });
 
     const { note, close } = start({ session: session({ provider: 'claude' }) }, { answers: { providers: providers('claude') } });
 
@@ -1182,7 +1182,7 @@ describe('New session in this work item…', () => {
   });
 
   it("keeps another work item's draft shown when a draft's first message is taken after the page moved to that work item", async () => {
-    keepNewDraft(2, { provider: 'codex', model: '', otherModel: '', mode: '', text: 'The other first message', opId: 'kept' });
+    keepNewDraft('2', { provider: 'codex', model: '', otherModel: '', mode: '', text: 'The other first message', opId: 'kept' });
 
     const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { providers: providers('codex') } });
 
@@ -1194,7 +1194,7 @@ describe('New session in this work item…', () => {
     page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
     await flush();
-    expect(composer.newDraft.drafting(2)).toBe(true);
+    expect(composer.newDraft.drafting('2')).toBe(true);
     expect(box.value).toBe('The other first message');
     close();
   });
@@ -1212,7 +1212,7 @@ describe('New session in this work item…', () => {
     const second = start({}, { answers });
 
     await flush();
-    expect(second.composer.newDraft.drafting(scope.workItemId)).toBe(true);
+    expect(second.composer.newDraft.drafting(String(scope.workItemId))).toBe(true);
     expect(second.box.value).toBe('Start over');
     expect(second.note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
     second.note.querySelector<HTMLElement>('.draft-note .session-resume')!.click();

@@ -7,7 +7,7 @@ import type { ModelShown } from '../list/modelSelect.js';
  * that send waits for its answer.
  */
 export interface NewDraft extends ModelShown {
-  readonly workItemId: number;
+  readonly workItemId: string;
   /** For each installed provider whose modes switch, the mode its setting gives a new session; null for any other. */
   readonly modes: Readonly<Record<string, { default: SessionMode } | null>>;
   /** The mode chosen, or '' for the provider's default. */

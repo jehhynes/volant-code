@@ -3,10 +3,14 @@
 import type { Store } from './store.js';
 import type { PageKey } from '../connection/environment.js';
 
-/** A work item and the session of it to show: an earlier one, read-only, or null for its current one. */
+/**
+ * A work item and the session of it to show: an earlier one, read-only, or null for its current one; in the environment at `environment`, or
+ * the page's own while null or left out.
+ */
 export interface Target {
   readonly workItemId: number;
   readonly sessionId: string | null;
+  readonly environment?: string | null;
 }
 
 /** A work item opening under its own head and a placeholder, until its `hello`, or why it could not be opened (opening.tsx). */
@@ -35,8 +39,10 @@ interface Selection {
   readonly chosen: Chosen | null;
   /** What the server last took for this page key; null while unknown. */
   readonly bound: Target | null;
-  /** The select on its way, with the page key it went on; one at a time, whatever the choice does meanwhile. */
-  readonly request: { readonly target: Target; readonly key: PageKey } | null;
+  /** The select on its way, with the page key and the binding it went on; one at a time, whatever the choice does meanwhile. */
+  readonly request: { readonly target: Target; readonly key: PageKey; readonly binding: number } | null;
+  /** Raised by each new stream and each change of environment, so an answer to a select sent before counts for nothing. */
+  readonly binding: number;
 }
 
 const SHOWN: Shows = { as: 'shown' };
@@ -55,11 +61,13 @@ export interface SelectionDeps {
   answered(target: Target, outcome: Answered, error: string): void;
 }
 
-const same = (a: Target | null, b: Target | null): boolean => a === b || (a !== null && b !== null && a.workItemId === b.workItemId && a.sessionId === b.sessionId);
+/** The environment a target names, null for the page's own. */
+const environmentOf = (target: Target | null): string | null => target?.environment ?? null;
+const same = (a: Target | null, b: Target | null): boolean => a === b || (a !== null && b !== null && a.workItemId === b.workItemId && a.sessionId === b.sessionId && environmentOf(a) === environmentOf(b));
 
 /** Adds the selection slice to the store and gives its operations and selectors. One select at a time; the latest target wins, whatever order answers and scopes come in. */
 export function selection(store: Store, deps: SelectionDeps) {
-  const slice = store.own<'selection', Selection>('selection', { choice: 0, chosen: null, bound: null, request: null });
+  const slice = store.own<'selection', Selection>('selection', { choice: 0, chosen: null, bound: null, request: null, binding: 0 });
   const update = (change: Partial<Selection>): void => slice.set({ ...slice.get(), ...change });
   /** The latest choice's target; null before any. */
   const target = (): Target | null => slice.get().chosen?.target ?? null;
@@ -76,10 +84,12 @@ export function selection(store: Store, deps: SelectionDeps) {
       return;
     }
 
-    update({ request: { target: asked, key } });
+    const binding = now.binding;
+
+    update({ request: { target: asked, key, binding } });
     void deps.send(asked).then((answer) => {
-      // An answer for a stream that has gone leaves the new stream's select alone.
-      if (key !== deps.key()) {
+      // An answer for a stream that has gone, or from an environment the page left since, even one it came back to, leaves the new select alone.
+      if (key !== deps.key() || binding !== slice.get().binding) {
         return;
       }
 
@@ -116,6 +126,8 @@ export function selection(store: Store, deps: SelectionDeps) {
     latest: (choice: number): boolean => slice.get().choice === choice,
     /** The work item the page asks to show; null before any choice. */
     wanted: (): number | null => target()?.workItemId ?? null,
+    /** The address of the environment whose work item the page asks to show: the shown environment; null for the page's own. */
+    wantedEnvironment: (): string | null => environmentOf(target()),
     /** The work item opening under its own head, with why it could not be opened; null with none. */
     placeholder: (): Placeholder | null => {
       const chosen = slice.get().chosen;
@@ -140,6 +152,12 @@ export function selection(store: Store, deps: SelectionDeps) {
     choose: (target: Target, placeholder: boolean): void => {
       const now = slice.get();
 
+      // Another environment's work item: nothing the page asked of the one it leaves counts for it.
+      if (environmentOf(target) !== environmentOf(now.chosen?.target ?? null)) {
+        update({ chosen: { target, shows: { as: 'opening', error: null } }, bound: null, request: null, binding: now.binding + 1 });
+        return;
+      }
+
       update({
         chosen: { target, shows: placeholder ? { as: 'opening', error: null } : { as: 'under-head' } },
         // Asked again after its open failed.
@@ -163,8 +181,8 @@ export function selection(store: Store, deps: SelectionDeps) {
       }
     },
     ask,
-    /** The route's work item at the start, opening under its own head once the stream opens. */
-    start: (workItemId: number): void => update({ chosen: { target: { workItemId, sessionId: null }, shows: { as: 'opening', error: null } } }),
+    /** The route's work item at the start, in its environment (null for the page's own), opening under its own head once the stream opens. */
+    start: (workItemId: number, environment: string | null = null): void => update({ chosen: { target: { workItemId, sessionId: null, environment }, shows: { as: 'opening', error: null } } }),
     /** Try again: the failed open is asked once more; false with none failed. */
     retry: (): boolean => {
       const chosen = slice.get().chosen;
@@ -207,7 +225,7 @@ export function selection(store: Store, deps: SelectionDeps) {
       }
     },
     /** A new stream has a new key, unbound: nothing it took and no select on it yet. */
-    rebind: (): void => update({ bound: null, request: null }),
+    rebind: (): void => update({ bound: null, request: null, binding: slice.get().binding + 1 }),
   };
 }
 

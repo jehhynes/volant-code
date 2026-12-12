@@ -114,6 +114,8 @@ export function sessionSlice(store: Store) {
     // ---- Writes ----
     /** Takes one event of the stream. */
     apply: (event: PageEvent): void => slice.set(applied(slice.get(), event)),
+    /** Shows nothing, as the page leaves one environment's work item for another's, until that environment's `scope` and `hello` come. */
+    clear: (): void => slice.set(NO_SESSION),
     /** Takes the older items a `history` page brought, before those shown, and whether more remain. */
     earlier: (items: readonly Readonly<ItemView>[], more: boolean): void => {
       const shown = slice.get();

@@ -45,7 +45,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     },
   };
   const commands = selectCommands(
-    { history, toast: { clear: (tone) => void done.push(`clear ${tone}`) } },
+    { history, toast: { clear: (tone) => void done.push(`clear ${tone}`) }, routeId: () => null },
     {
       selection,
       session: { scope: () => shown },

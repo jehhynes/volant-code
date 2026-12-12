@@ -42,7 +42,7 @@ export interface TimelineOwners {
   readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
-  readonly composer: Pick<ComposerFeature, 'giveBack'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
+  readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
@@ -106,7 +106,7 @@ export function timelineView(
   };
   const timelineActions: TimelineActions = {
     // Back in the composer to read and send again; never sent from here, since the session may have it.
-    resend: (message) => composer.giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
+    resend: (message) => composer.giveBack(message.workItemId === null ? null : composer.keyOf(message.workItemId), message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
     copyReply: (reply) => copyText(reply.opening),
     openReply,
     earlier: () => void earlier.read(),
@@ -152,7 +152,7 @@ export function timelineView(
       foldReplyDetails,
       messageTimes,
       asker: askerOf(list.get().header, shown.session),
-      drafting: composer.newDraft.drafting(shown.scope?.workItemId ?? null),
+      drafting: composer.newDraft.drafting(shown.scope?.workItemId == null ? null : composer.keyOf(shown.scope.workItemId)),
       prompt: asking.prompt,
       cards: asking.cards,
       requestValues: asking.requestValues,

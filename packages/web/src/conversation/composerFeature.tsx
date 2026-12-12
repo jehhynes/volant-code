@@ -49,14 +49,14 @@ const SENT = 'Sent. Its reply shows on the Chat tab.';
 interface Held {
   readonly text: string;
   readonly error: string;
-  readonly workItemId: number | null;
+  readonly workItemId: string | null;
   readonly dictated: boolean;
 }
 
 /** The composer's state. */
 export interface ComposerState {
-  /** The work item whose draft the box holds. */
-  readonly workItemId: number | null;
+  /** The key of the work item whose draft the box holds: its environment's ID with its own (`itemKey`). */
+  readonly workItemId: string | null;
   readonly text: string;
   /** Dictated words that may still change. */
   readonly live: string;
@@ -66,7 +66,7 @@ export interface ComposerState {
   readonly sent: boolean;
   readonly dictation: MicState;
   /** Why a message of another work item was not sent, shown when the composer shows that work item again. */
-  readonly errors: ReadonlyMap<number, string>;
+  readonly errors: ReadonlyMap<string, string>;
   /** Messages given back while the composer was sending. */
   readonly held: readonly Held[];
   /**
@@ -102,22 +102,24 @@ export interface ComposerOwners {
   readonly tabs: Pick<TabCommands, 'homeShown' | 'homeChosen' | 'showHome'>;
   readonly cards: Pick<CardLinks, 'chip' | 'subscribe'>;
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
+  /** The key of a work item of the shown environment (`itemKey`), which its draft, files and sends are kept by; its ID as text when left out. */
+  readonly keyOf?: (workItemId: number) => string;
 }
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
-  { session, connection, selection, layout, tabs, cards, parts }: ComposerOwners,
+  { session, connection, selection, layout, tabs, cards, parts, keyOf = String }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
-  const shown = (): number | null => slice.get().workItemId;
+  const shown = (): string | null => slice.get().workItemId;
   const text = (): string => slice.get().text;
   const box = createRef<HTMLTextAreaElement>();
   const meterHost = createRef<HTMLSpanElement>();
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
   const editing = composerInput();
-  const withError = (workItemId: number, error: string | null): ReadonlyMap<number, string> => {
+  const withError = (workItemId: string, error: string | null): ReadonlyMap<string, string> => {
     const errors = new Map(slice.get().errors);
 
     if (error === null) {
@@ -132,7 +134,7 @@ export function composerFeature(
   const showError = (error: string | null): void => (error === null ? clearToast('warning') : showToast(error));
 
   /** Says why a work item's message or file was refused: above its box now, or when it shows again. */
-  const refuse = (workItemId: number | null, error: string): void => {
+  const refuse = (workItemId: string | null, error: string): void => {
     if (workItemId === shown()) {
       showError(error);
     } else if (workItemId !== null) {
@@ -142,7 +144,7 @@ export function composerFeature(
   const sends = messageSends(server);
   const files = attachments(store, server.requests, connection, refuse);
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
-  const newSession = newSessionDraft(store, server, session, connection, selection);
+  const newSession = newSessionDraft(store, server, session, connection, selection, keyOf);
   /** Puts the work item's own draft back in the box once New session in this work item…'s draft left. */
   const restoreBox = (): void => {
     set({ text: shown() === null ? '' : draftOf(shown()!) });
@@ -333,13 +335,13 @@ export function composerFeature(
     }
   };
   /** The work item of the message on its way from the box, null with none. */
-  let sendingFrom: number | null = null;
+  let sendingFrom: string | null = null;
   /**
    * Puts a message's text that was not sent back in its own work item's draft, below what is there, with why; dictated text keeps the draft
    * dictated. While a message of the work item is on its way, the text waits for its answer, which empties the draft once taken; New session in
    * this work item…'s draft keeps its own text, so the work item's own draft takes it.
    */
-  const giveBack = (workItemId: number | null, message: string, error: string, dictated = false): void => {
+  const giveBack = (workItemId: string | null, message: string, error: string, dictated = false): void => {
     const below = (draft: string): string => (message === '' ? draft : draft.trim() === '' ? message : `${draft.replace(/\n+$/, '')}\n\n${message}`);
     const { workItemId: current, sending } = slice.get();
 
@@ -516,14 +518,14 @@ export function composerFeature(
    */
   let micPressed: {
     readonly on: boolean;
-    readonly workItemId: number | null;
+    readonly workItemId: string | null;
     readonly sessionId: string | null;
     phase: 'tap' | 'hold' | 'over';
     readonly key: boolean;
     readonly before: { readonly text: string; readonly dictated: boolean };
   } | null = null;
   /** Whether the work item or session shown is no longer the one a press of the mic pressed in. */
-  const micMoved = (press: { workItemId: number | null; sessionId: string | null }): boolean => shown() !== press.workItemId || (session.session()?.id ?? null) !== press.sessionId;
+  const micMoved = (press: { workItemId: string | null; sessionId: string | null }): boolean => shown() !== press.workItemId || (session.session()?.id ?? null) !== press.sessionId;
   /**
    * The mic's hold's dictation ended (`cause`), as by its release, a Send, another mic or the page hidden: its release does nothing more. The
    * browser ending it leaves the hold held, so its release sends the box.
@@ -824,7 +826,8 @@ export function composerFeature(
 
   /** The composer follows the work item shown: its own draft, enabled only for a session it can talk to. */
   const followShown = (): void => {
-    const id = session.scope()?.workItemId ?? null;
+    const scoped = session.scope()?.workItemId ?? null;
+    const id = scoped === null ? null : keyOf(scoped);
 
     if (id !== shown()) {
       // Dictation belongs to the work item it was started in, whose draft takes its words still being heard.
@@ -1007,11 +1010,13 @@ export function composerFeature(
       box.current?.focus();
     },
     giveBack,
+    /** The key of a work item of the shown environment, which `giveBack`, `sendWords` and the New session draft name it by. */
+    keyOf,
     /**
      * Sends dictated words alone to a work item's current session, through Send's path, while the composer still shows that work item and
      * session and it takes a message; the box and its draft stay as they are. Words not sent go back below the draft, with why.
      */
-    async sendWords(workItemId: number, sessionId: string, words: string): Promise<void> {
+    async sendWords(workItemId: string, sessionId: string, words: string): Promise<void> {
       const current = session.session();
 
       if (words.trim() === '' || shown() !== workItemId || current?.id !== sessionId || !talks()) {
@@ -1031,7 +1036,7 @@ export function composerFeature(
     /** A not-sent event for a message no card took: its text goes back to its own work item's draft when it is this page's or the server gives it back. */
     notSent(message: MessageView, error: string, back: boolean): void {
       if (sends.notSent(message, error, back)) {
-        giveBack(message.workItemId, message.text, error, message.origin === 'voice');
+        giveBack(message.workItemId === null ? null : keyOf(message.workItemId), message.text, error, message.origin === 'voice');
       }
     },
     takeUnsent: (messageId: string): string | undefined => sends.takeUnsent(messageId),
@@ -1050,7 +1055,7 @@ export function composerFeature(
       dictation.finish('new-session');
       keep();
       set({ text: '' });
-      newSession.start(workItemId, text);
+      newSession.start(keyOf(workItemId), text);
       editing.reset();
       list.close();
       showError(null);

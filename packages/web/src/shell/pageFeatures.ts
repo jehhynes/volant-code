@@ -1,12 +1,14 @@
 // The page's slices and features, built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
-import { decodePageEvent } from '@volant/shared/routes/pageEvents';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
 import { ownEnvironment } from '../connection/environment.js';
 import { pageEnvironments } from '../connection/environments.js';
-import type { EnvironmentClient } from '../connection/environments.js';
+import { shownClient } from '../connection/shownClient.js';
+import type { Environment } from '../connection/environment.js';
+import { draftOf, keepDraft } from '../conversation/drafts.js';
+import { moveKeptKeys } from './keptKeys.js';
 import { keptEnvironments } from '../connection/deviceEnvironments.js';
 import { environmentsDialog } from '../list/environmentsDialog.js';
 import { upload } from '../connection/call.js';
@@ -72,7 +74,7 @@ import { isPhone } from './layout.js';
 import { pageMoments } from './moments.js';
 import type { Opening } from './opening.js';
 import { pageLayout } from './pageLayout.js';
-import { routing as routingSlice } from './route.js';
+import { routing as routingSlice, scrollScope } from './route.js';
 import { sashes } from './sashes.js';
 import { selectCommands } from './selectCommands.js';
 import { selection as selectionSlice } from './selection.js';
@@ -84,23 +86,6 @@ import { EVENTS } from './streamEvents.js';
 import { toast } from './toast.js';
 import { holdViewport } from './viewportHold.js';
 import { workItemTabs } from './workItemTabs.js';
-
-/** Another environment's stream event: its `hello` gives its connection its page key; false for a `hello` the page cannot read. */
-export function otherHello(client: EnvironmentClient | null, type: string, raw: string): boolean {
-  if (type !== 'hello' || client === null) {
-    return true;
-  }
-
-  const decoded = decodePageEvent(type, raw);
-
-  // A hello the page cannot read, or one without a page key, leaves the connection as it was, so it does not go live on it.
-  if (decoded === null || 'error' in decoded || decoded.value.type !== 'hello' || typeof decoded.value.key !== 'string') {
-    return false;
-  }
-
-  client.link.hello(decoded.value.key);
-  return true;
-}
 
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
@@ -142,9 +127,9 @@ export interface PageDeps {
 /** What the page's features hand to the parts built after them. */
 export interface FeatureHooks {
   /** After a select's answer has changed the selection (selectAnswers.ts). */
-  answered(asked: number, outcome: Answered, error: string): void;
-  /** Each event of the page's stream (streamEvents.ts); false for one in another form. */
-  event(type: string, raw: string): boolean;
+  answered(asked: Target, outcome: Answered, error: string): void;
+  /** Each event of an environment's stream (streamEvents.ts); false for one in another form. */
+  event(environment: Environment, type: string, raw: string): boolean;
 }
 
 /** The page's own parts the features are built on. */
@@ -212,9 +197,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     installed: () => standalone(),
     requests: timers,
     events: EVENTS,
-    // The page's own environment's events reach the page; another's `hello` gives its connection its page key, and its other events wait for
-    // the merged list (build step 4).
-    event: (environment, type, raw) => (environment.own ? hooks.event(type, raw) : otherHello(environments.of(environment.address), type, raw)),
+    // Each environment's events reach the page with their environment (streamEvents.ts).
+    event: (environment, type, raw) => hooks.event(environment, type, raw),
     fetch: (url, init) => deps.fetch(url, init),
     now: () => deps.now(),
     setTimeout: (run, ms) => setTimeout(run, ms),
@@ -223,24 +207,28 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     reload: () => (deps.reload ?? (() => location.reload()))(),
     signal,
   });
-  const { link, post, callRoute, callRetrying, newOp } = environments.own;
+  // The shown environment's client (shownClient.ts): the one that holds the work item the page opens, else the page's own. Everything about
+  // the work item goes through it; the list, alerts and the page's own Settings reach each environment themselves.
+  const shown = shownClient(environments, () => selection.wantedEnvironment(), (listener) => selection.subscribe((next, before) => next !== before && listener()));
+  const { link, post, callRoute, callRetrying, newOp } = shown;
+  const own = environments.own;
 
   signal.addEventListener(
     'abort',
-    link.subscribe(() => {
-      if (link.state() === 'live' && !wasLive) {
+    own.link.subscribe(() => {
+      if (own.link.state() === 'live' && !wasLive) {
         reloadFailedFonts();
       }
 
-      wasLive = link.state() === 'live';
+      wasLive = own.link.state() === 'live';
     }),
   );
   // What the page shows of the work item it selected (sessionSlice.ts), the list (listSlice.ts) and the web settings (webSettings.ts), from its stream.
   const session = sessionSlice(store);
-  const listed = listSlice(store, link, session);
+  const listed = listSlice(store, environments, session, () => selection.wantedEnvironment(), device, () => deps.now());
   const settingsShown = webSettings(store);
   // What the operator sees, for unread items and needs-you alerts (seenMarks.ts): the page's focus and the unread items in view.
-  const seen = seenMarks(session, link, { post, panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
+  const seen = seenMarks(session, link, { post, targets: () => environments.all(), panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
   // The work item whose tabs were last chosen on its opening (tabs.ts), which its `hello` brings.
   const opened = openedSlice(store);
   // The route whose tab shows once its work item has come (route.ts, `applyRoute`).
@@ -255,20 +243,34 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const shownTarget = (): Target | null => {
     const scope = session.scope();
 
-    return scope?.workItemId == null ? null : { workItemId: scope.workItemId, sessionId: scope.earlier === true ? scope.sessionId : null };
+    return scope?.workItemId == null ? null : { workItemId: scope.workItemId, sessionId: scope.earlier === true ? scope.sessionId : null, environment: selection.wantedEnvironment() };
   };
   // Opening a work item (selection.ts): one select at a time, the latest choice wins whatever order the answers and scope events come in.
   const selection = selectionSlice(store, {
     key: link.key,
     shown: shownTarget,
     send: async (target) => {
-      const answer = await callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
+      // The select goes to the environment that holds the work item, which shows it on this page's stream there.
+      const client = target.environment == null ? own : (environments.of(target.environment) ?? own);
+      const answer = await client.callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
 
       // A 200 answer the declaration does not read is no answer (status 0), so it is not taken.
       return 'value' in answer ? { status: 200, error: '' } : { status: answer.failed.status === 200 ? 0 : answer.failed.status, error: String(answer.failed.body['error'] ?? FAILURE_TEXT.bad) };
     },
-    answered: (target, outcome, error) => hooks.answered(target.workItemId, outcome, error),
+    answered: (target, outcome, error) => hooks.answered(target, outcome, error),
   });
+  // Leaving one environment's work item for another's, the page shows nothing of the one it left until the other's `scope` and `hello` come.
+  let shownEnvironment: string | null = null;
+
+  signal.addEventListener(
+    'abort',
+    selection.subscribe(() => {
+      if (selection.wantedEnvironment() !== shownEnvironment) {
+        shownEnvironment = selection.wantedEnvironment();
+        session.clear();
+      }
+    }),
+  );
 
   // Which tab each pane shows, and choosing, showing, closing and keeping a tab (tabCommands.ts); the tab kinds below register into it.
   const tabs = tabCommands(
@@ -277,7 +279,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   );
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
-    { history, toast: toastBox },
+    { history, toast: toastBox, routeId: (address) => environments.routeId(address) },
     { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cardMic, cards, workTabs, held }) },
   );
   /**
@@ -297,7 +299,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const voice = pageVoice({ callRoute, connection: link, installed: standalone, now: () => deps.now(), browser: navigator, document, held: heldMic }, signal);
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
-    { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
+    { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }), keyOf: (workItemId) => shown.keyOf(workItemId) },
   );
   /** Whether Settings, Task Manager or the worktree browser takes the work item's place, on every layout. */
   const away = (): boolean => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen();
@@ -525,7 +527,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     goTo: (workItemId, path) => {
       repository.pickOnOpen(workItemId, path);
       listView.drawer.close();
-      void selecting.select(workItemId);
+      void selecting.select(workItemId, null, false, null);
     },
     opened: () => {
       held.close();
@@ -551,6 +553,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       post,
       newOp,
       storage: device,
+      keyOf: (workItemId) => shown.keyOf(workItemId),
       signal,
       pollMs: filePollMs,
       requests: timers,
@@ -575,6 +578,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       callRoute,
       callRetrying,
       newOp,
+      // A row's own controls go to the environment that holds it.
+      clientOf: (address) => (address === null ? own : (environments.of(address) ?? own)),
       now: () => deps.now(),
       standalone: () => standalone(),
       openNewTab: (url) => openNewTab(url),
@@ -588,7 +593,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // (`TabKind.openAsFallback`), Changes.
   const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
   // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
-  const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
+  const keptTabs = tabSets({ storage: device, choice, keyOf: (workItemId) => shown.keyOf(workItemId), parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
 
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
   const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });
@@ -628,7 +633,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
   // ---- Interactions (interactions.ts): question cards, a provider's requests and prompts in the terminal ----
-  const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer);
+  const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer, (sessionId) => shown.keyOf(sessionId));
   // The question cards' mic (cardDictation.ts), which shares the page's one recognition with the composer's.
   const cardMic = cardDictation({ store, Recognition: dictationRecognition(voice.microphone, window), signal }, { session, layout: shownLayout, selection, asked, composer });
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
@@ -639,7 +644,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
   // The reply fades (replyFades.ts), fitted to the replies the timeline draws.
   const fades = replyFades(root, timeline, signal);
-  const conversation = conversationPane(panel, tabStorage, signal, { session, tabs, pool: links.pool, opened, cards, fades }, timeline);
+  const conversation = conversationPane(panel, tabStorage, signal, { session, tabs, pool: links.pool, opened, cards, fades, scope: () => scrollScope(link) }, timeline);
 
   // The experimental hold-to-talk button (holdToTalk.tsx), which sends through the composer.
   const holdTalk = holdToTalk(
@@ -682,6 +687,16 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     dropWorkIcons,
     environments,
     link,
+    /** The page's own environment's connection, whose loss takes over the page. */
+    ownLink: own.link,
+    /** What the device kept by bare IDs becomes the page's own environment's, once its `hello` names its ID (keptKeys.ts). */
+    ownId: (id: string): void => moveKeptKeys(device, id),
+    /** A message another environment did not send goes below its work item's kept draft there. */
+    giveBackElsewhere: (item: string, text: string): void => {
+      const draft = draftOf(item);
+
+      keepDraft(item, draft.trim() === '' ? text : `${draft.replace(/\n+$/, '')}\n\n${text}`);
+    },
     session,
     listed,
     webSettings: settingsShown,

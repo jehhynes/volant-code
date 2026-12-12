@@ -33,6 +33,8 @@ export interface PanePlace {
 }
 
 const PlaceContext = createContext<PanePlace | null>(null);
+/** What the scroll places' keys start with: the shown environment's ID, so equal work item IDs of two environments keep their own places. */
+const ScrollScope = createContext('');
 
 /** The place of the pane a component is drawn in. */
 export function usePanePlace(): PanePlace {
@@ -130,7 +132,7 @@ function Put({ put }: { put: () => void }): null {
 }
 
 /** The pane hosts, each with what it shows, or null to show nothing. */
-export function Panes({ hosts }: { hosts: ReadonlyArray<readonly [HTMLElement, PaneShown | null]> }): VNode {
+export function Panes({ hosts, scope = '' }: { hosts: ReadonlyArray<readonly [HTMLElement, PaneShown | null]>; scope?: string }): VNode {
   const given = useMemo<HostClasses>(() => new WeakMap(), []);
   const refused = useMemo(() => new Map<string, number>(), []);
   const boxes = useMemo(() => new Set<HTMLElement>(), []);
@@ -144,7 +146,7 @@ export function Panes({ hosts }: { hosts: ReadonlyArray<readonly [HTMLElement, P
     }
   });
 
-  return <>{hosts.map(([host, shown]) => (shown === null ? null : <PaneBox key={shown.id} host={host} shown={shown} given={given} refused={refused} boxes={boxes} />))}</>;
+  return <ScrollScope.Provider value={scope}>{hosts.map(([host, shown]) => (shown === null ? null : <PaneBox key={shown.id} host={host} shown={shown} given={given} refused={refused} boxes={boxes} />))}</ScrollScope.Provider>;
 }
 
 /**
@@ -153,7 +155,9 @@ export function Panes({ hosts }: { hosts: ReadonlyArray<readonly [HTMLElement, P
  * scrolled to, else from the storage; it is kept as the pane scrolls, and written when the key changes, the pane ends and the page hides. A place
  * the storage refuses is kept for this page and written again with the next.
  */
-export function useScrollPlace(key: string | null, scroller: () => HTMLElement | null, ready: boolean): void {
+export function useScrollPlace(unscoped: string | null, scroller: () => HTMLElement | null, ready: boolean): void {
+  const scope = useContext(ScrollScope);
+  const key = unscoped === null ? null : `${scope}${unscoped}`;
   const place = usePanePlace();
   const latest = useRef({ key, scroller, ready, place });
   /** Where this pane last scrolled to under the key, since the key's place was brought back. */

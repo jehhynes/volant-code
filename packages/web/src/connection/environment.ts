@@ -47,6 +47,21 @@ export function streamInit(environment: Environment): EventSourceInit | undefine
   return environment.own ? undefined : { withCredentials: true };
 }
 
+/**
+ * A work item's or session's key in what outlives the page (device storage, a notification's tag): the ID of the environment that holds it, as
+ * its `hello` names it, with the work item's or session's own (multi-environment.md § Environment identity).
+ */
+export function itemKey(environmentId: string, id: number | string): string {
+  return `${environmentId}/${id}`;
+}
+
+/** The environment's name as the page shows it: its address's machine name, or "This computer" for a page on a loopback address. */
+export function environmentName(environment: Pick<Environment, 'address'>): string {
+  const host = new URL(environment.address).hostname;
+
+  return LOOPBACK.has(host) ? 'This computer' : (host.split('.')[0] ?? host);
+}
+
 /** A page key as text, for a cache or freshness key: the environment's address with the key, since two environments may give the same key. */
 export function keyText(key: PageKey | null): string {
   return key === null ? '' : `${key.environment.address} ${key.value}`;

@@ -9,6 +9,8 @@ import type { Store } from './store.js';
  */
 export interface Route {
   readonly w: number | null;
+  /** The ID of another environment that holds the work item (`e=`); null or left out for the page's own. */
+  readonly e?: string | null;
   readonly t: string | null;
   /** The address's other parameters, in its order, without empty ones: what the tab shows, as a file and its line or a link's URL. */
   readonly with?: Readonly<Record<string, string>>;
@@ -24,6 +26,8 @@ export function routing(store: Store) {
   return {
     /** The work item of the route waiting; null with none. */
     waiting: (): number | null => slice.get()?.w ?? null,
+    /** The ID of the environment of the route waiting, null for the page's own or with none. */
+    waitingEnvironment: (): string | null => slice.get()?.e ?? null,
     /** Waits with the route until its work item comes; a later route replaces it. */
     wait: (route: Route): void => slice.set(route),
     /** The route waiting, which stops waiting; null with none. */
@@ -93,9 +97,9 @@ export const whole = (value: string | null | undefined): number | null => {
 };
 
 /** The parameters of a route's own, which `with` leaves out. */
-const OWN = new Set(['w', 't']);
+const OWN = new Set(['w', 'e', 't']);
 
-/** The route a hash names, as `#w=12&t=changes&f=src%2Fa.ts`; no work item for any other. */
+/** The route a hash names, as `#w=12&t=changes&f=src%2Fa.ts`, or another environment's `#w=12&e=<ID>&t=changes`; no work item for any other. */
 export function parseRoute(hash: string): Route {
   if (hash === LIST_HASH) {
     return { w: null, t: null, with: {}, list: true };
@@ -116,7 +120,9 @@ export function parseRoute(hash: string): Route {
     }
   }
 
-  return { w, t: w === null ? null : params.get('t') || null, with: Object.fromEntries([...named].filter(([, value]) => value !== '')) };
+  const e = w === null ? null : params.get('e') || null;
+
+  return { w, ...(e === null ? {} : { e }), t: w === null ? null : params.get('t') || null, with: Object.fromEntries([...named].filter(([, value]) => value !== '')) };
 }
 
 /** What a tab shows, as a route's `with`: each value given, as text. */
@@ -138,12 +144,26 @@ export function routeHash(route: Route): string {
   if (route.w !== null) {
     params.push(['w', String(route.w)]);
 
+    if (route.e != null) {
+      params.push(['e', route.e]);
+    }
+
     if (route.t !== null) {
       params.push(['t', route.t], ...Object.entries(route.with ?? {}).filter(([name]) => !OWN.has(name)));
     }
   }
 
   return params.length === 0 ? '#' : `#${params.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
+}
+
+/** A work item's place in the page's memory: the ID its environment's routes name it by (null for the page's own) and its ID. */
+export function itemPlace(environmentId: string | null, workItemId: number): string {
+  return `${environmentId ?? ''}/${workItemId}`;
+}
+
+/** The address of a work item's conversation: `#w=<id>`, with `&e=<ID>` for another environment's (`environmentId`, null for the page's own). */
+export function workHash(workItemId: number, environmentId: string | null): string {
+  return routeHash({ w: workItemId, e: environmentId, t: null });
 }
 
 /** The route to start on: the address's, the list for `#list`, the worktree browser for `#worktrees`, or with none there, the one this device kept. */
@@ -164,7 +184,14 @@ export interface ScrollPlace {
   top: number;
 }
 
-/** The places kept, by `<work item> <tab>`; none from a malformed value. */
+/** What a scroll place's key starts with for the environment `link` reaches: its ID and a slash, none before it names one. */
+export function scrollScope(link: { id(): string | null }): string {
+  const id = link.id();
+
+  return id === null ? '' : `${id}/`;
+}
+
+/** The places kept, by `<environment ID>/<work item> <tab>`; none from a malformed value. */
 export function parseScrolls(raw: string | null): Record<string, ScrollPlace> {
   try {
     const kept = JSON.parse(raw ?? '{}') as unknown;

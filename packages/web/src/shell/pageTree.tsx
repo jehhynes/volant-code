@@ -50,6 +50,7 @@ import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs 
 import type { Opening, OpeningActions } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
 import { Panes } from './panes.js';
+import { scrollScope } from './route.js';
 import type { PaneShown } from './panes.js';
 import { barFrame } from './shell.js';
 import type { Frame } from './shell.js';
@@ -80,18 +81,18 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 /** The owners whose selectors the tree draws and whose commands its controls and its effects call. */
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
-  readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload'>;
+  readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked'>;
   readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly selecting: { select(workItemId: number): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
+  readonly selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
   readonly layout: Pick<PageLayoutSlice, 'wide' | 'listing' | 'workItemOpen' | 'maximized' | 'maximize'>;
   readonly choice: Pick<TabChoice, 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
-  readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'newDraft' | 'dictating' | 'hidden' | 'subscribe'>;
+  readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'newDraft' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly history: Pick<HistoryFeature, 'open'>;
@@ -211,7 +212,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** A head drawn with the header's controls and the open work item's row menu. */
   const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, list.rowControls(tree));
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
-  const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
+  const drafting = (): boolean => {
+    const shown = session.scope()?.workItemId ?? null;
+
+    return composer.newDraft.drafting(shown === null ? null : composer.keyOf(shown));
+  };
   /** The ended session's note's Resume, and the earlier session's Show current session and Stop session. */
   const endedActions: EndedNoteActions = { resume: () => void resuming.resume(), showCurrent: (workItemId) => openWorkItem(workItemId), stop: (sessionId) => void resuming.stop(sessionId) };
   /** The note above the composer: New session in this work item…'s draft, or the work item's issue, ended or earlier session's note. */
@@ -230,7 +235,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   /** Each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
   const panesTree = (main: PaneShown | null, side: PaneShown | null): ComponentChild =>
-    h(DiagramsContext.Provider, { value: owners.diagrams }, h(MarkdownLinksContext.Provider, { value: owners.markdownLinks }, h(Panes, { hosts: [[hosts.panel, main], [hosts.detailBody, side]] })));
+    h(DiagramsContext.Provider, { value: owners.diagrams }, h(MarkdownLinksContext.Provider, { value: owners.markdownLinks }, h(Panes, { hosts: [[hosts.panel, main], [hosts.detailBody, side]], scope: scrollScope(link) })));
   /** A kind's pane for the work item shown, as a pane host shows it. */
   const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
   /** What the page shows: Settings, Task Manager, the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
@@ -303,7 +308,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
         pending === null ? null : renderOpeningTabs(true),
         pending === null
-          ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) }
+          ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), (workItemId) => void selecting.select(workItemId, null, false, listed.firstBlocked()?.environment ?? null)) }
           : { id: 'opening', classes: [], content: renderOpening(pending, owners.openingActions) },
         side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
       );

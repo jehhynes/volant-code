@@ -19,6 +19,11 @@ function environmentsOf() {
   const environments = {
     all: () => list.map((environment) => ({ environment, link: { view: () => view({}) } })),
     of: (address: string) => list.find((one) => one.address === address) ?? null,
+    byId: (id: string) => {
+      const found = list.find((one) => one.id === id);
+
+      return found === undefined ? null : { environment: found };
+    },
     add: vi.fn((environment: Environment) => void list.push(environment)),
     remove: vi.fn((address: string) => void list.splice(list.findIndex((one) => one.address === address), 1)),
   };
@@ -58,6 +63,12 @@ describe('the Environments dialog', () => {
     dialog.type('code', 'X');
     await dialog.add();
     expect([posted.length, dialog.get().error]).toEqual([1, 'This page already reaches https://laptop.example.ts.net.']);
+
+    // Another address of an environment the page reaches is refused once it answers with that environment's ID.
+    dialog.type('address', 'https://laptop-2.example.ts.net');
+    dialog.type('code', 'Y');
+    await dialog.add();
+    expect([environments.add.mock.calls.length, dialog.get().error]).toEqual([1, 'https://laptop-2.example.ts.net is https://laptop.example.ts.net, which this page already reaches.']);
 
     dialog.remove('https://laptop.example.ts.net');
     expect(JSON.parse(kept.get(ENVIRONMENTS_KEY)!)).toEqual([]);

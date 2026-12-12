@@ -54,6 +54,8 @@ export function artifactsSlice(
   signal: AbortSignal,
   session: { scope(): ScopeView | null },
   tabs: { saved(): SavedTabs | null },
+  /** A work item's key in what the device keeps (`itemKey`), of the environment shown; its ID as text when left out. */
+  keyOf: (workItemId: number) => string = String,
 ) {
   /**
    * Which artifact versions this device has shown, read again when another of its pages keeps a change; null when none are kept and local
@@ -133,13 +135,17 @@ export function artifactsSlice(
     /** Whether an artifact's tab can show: the work item has it and its tab is not closed. */
     applies: (path: string): boolean => list().some((one) => one.path === path) && !closed().has(path),
     /** The work item's artifacts this device has not shown at their version. */
-    unread: (): Set<string> => unreadArtifacts(list(), workItem(), slice.get().seen),
+    unread: (): Set<string> => {
+      const shown = workItem();
+
+      return unreadArtifacts(list(), shown === null ? null : keyOf(shown), slice.get().seen);
+    },
     /** Whether this device has seen the open work item before: its artifacts count as shown from its first sight. */
     seenItem: (): boolean => {
       const workItemId = workItem();
       const { unkept, seen } = slice.get();
 
-      return workItemId === null || (readSeen(unkept) ?? seen)[String(workItemId)] !== undefined;
+      return workItemId === null || (readSeen(unkept) ?? seen)[keyOf(workItemId)] !== undefined;
     },
     /** The slice's changes, after which the page draws again. */
     subscribe: slice.subscribe,
@@ -160,7 +166,7 @@ export function artifactsSlice(
 
       const { unkept, seen } = slice.get();
       const kept = readSeen(unkept) ?? seen;
-      const next = openArtifactsSeen(kept, workItemId, artifacts);
+      const next = openArtifactsSeen(kept, keyOf(workItemId), artifacts);
 
       change({ seen: next ?? kept, unkept: next === null ? unkept : !storage.writeJson(ARTIFACTS_SEEN, next) });
     },

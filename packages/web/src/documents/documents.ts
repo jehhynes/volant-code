@@ -57,6 +57,8 @@ export interface DocumentPorts {
   newOp(): string;
   /** Where this device keeps which artifact versions it has shown. */
   storage: DeviceStorage;
+  /** A work item's key in what the device keeps (`itemKey`), of the environment shown; its ID as text when left out. */
+  keyOf?: (workItemId: number) => string;
   /** Ends the documents' listeners and their poll with the page. */
   signal: AbortSignal;
   /** How often the file tab shown is read again while in view. */
@@ -84,7 +86,7 @@ export interface DocumentOwners {
 export function documents(ports: DocumentPorts, owners: DocumentOwners) {
   const { store } = ports;
   const { connection: link, session, tabs, repository, composer } = owners;
-  const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs);
+  const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs, ports.keyOf);
   const views = new FileViews(
     store,
     { loadDiff: () => ports.loadDiff(), now: () => ports.now() },

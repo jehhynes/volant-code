@@ -50,7 +50,7 @@ export interface RepositoryPorts {
 /** The owners whose selectors the tabs read and whose commands they call, each passed whole. */
 export interface RepositoryOwners {
   /** The page key, and whether this is this computer's page, which can open a file in VS Code. */
-  connection: Pick<ConnectionSlice, 'key' | 'local' | 'subscribe'>;
+  connection: Pick<ConnectionSlice, 'key' | 'local' | 'subscribe' | 'id'>;
   /** The work item shown, its folder and scope generation, and its session. */
   session: Pick<SessionSlice, 'scope' | 'session' | 'subscribe'>;
   /** Shows a kind's tab, as the operator's choice, and says which kind's pane the page shows. */
@@ -247,7 +247,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       following = false;
     }
 
-    const moved = repo.follow(scope === null || pageKey === null || scope.workItemId === null ? null : { kind: 'item', workItemId: scope.workItemId, wt: list.selected() ?? '' });
+    const moved = repo.follow(scope === null || pageKey === null || scope.workItemId === null ? null : { kind: 'item', workItemId: scope.workItemId, wt: list.selected() ?? '', environment: connection.id() ?? '' });
 
     if (moved !== null && !movedNow) {
       movedNow = true;

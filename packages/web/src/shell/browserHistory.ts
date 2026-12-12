@@ -11,7 +11,7 @@ import { device } from './deviceStorage.js';
 import { isPhone } from './layout.js';
 import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, SETTINGS_ENTRY, settingsEntry, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry, WORKTREES_ENTRY, WORKTREES_HASH, worktreesEntry } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, SETTINGS_ENTRY, settingsEntry, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry, WORKTREES_ENTRY, WORKTREES_HASH, worktreesEntry } from './route.js';
 import type { Route, RoutingSlice } from './route.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
@@ -24,9 +24,11 @@ import { soon } from './soon.js';
 /** What the browser's history reads of the page and the commands it calls. */
 export interface BrowserHistoryOwners {
   readonly layout: Pick<PageLayoutSlice, 'wide' | 'listing' | 'workItemOpen' | 'chooseList'>;
-  readonly selection: Pick<SelectionSlice, 'wanted' | 'start'>;
+  readonly selection: Pick<SelectionSlice, 'wanted' | 'wantedEnvironment' | 'start'>;
+  /** The environments by the IDs a route names them by (environments.ts). */
+  readonly environments: { routeId(address: string | null): string | null; byId(id: string): { readonly environment: { readonly address: string; readonly own: boolean } } | null };
   readonly session: Pick<SessionSlice, 'scope'>;
-  readonly opened: Pick<OpenedSlice, 'item'>;
+  readonly opened: Pick<OpenedSlice, 'item' | 'place'>;
   readonly routing: Pick<RoutingSlice, 'wait' | 'waiting'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
   readonly pool: Pick<Pool, 'shown'>;
@@ -60,6 +62,10 @@ export interface BrowserHistory {
 export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'main' | 'side'>, owners: BrowserHistoryOwners, signal: AbortSignal): BrowserHistory {
   const { layout, selection, session, opened, routing, selecting, pool, held, settings, choice, worktrees } = owners;
   const wanted = (): number | null => selection.wanted();
+  /** The ID a route names the shown environment by, null for the page's own. */
+  const wantedId = (): string | null => owners.environments.routeId(selection.wantedEnvironment());
+  /** A work item's place in the routes: its environment's ID with its ID, so equal IDs of two environments differ. */
+  const placeOf = (route: Pick<Route, 'w' | 'e'>): string => itemPlace(route.e ?? null, route.w ?? 0);
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
 
   // WebKit scrolls the document back to a history entry's offset on Back, which iOS lets move the page while its visual viewport is shorter
@@ -92,7 +98,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
   const routeOf = (): Route => {
     const tab = layout.wide() ? choice.side() : choice.main();
-    return { w: wanted(), ...tab.route() };
+    return { w: wanted(), e: wantedId(), ...tab.route() };
   };
   /** The hash last kept. */
   let keptRoute: string | null = null;
@@ -231,9 +237,9 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     history.back();
   };
   /** The work items deleted while this page showed them, whose conversation entries open nothing. */
-  const gone = new Set<number>();
+  const gone = new Set<string>();
   /** Whether a history entry is a conversation's entry for a deleted work item. */
-  const goneEntry = (state: unknown): boolean => conversationEntry(state) && gone.has(parseRoute(location.hash).w ?? 0);
+  const goneEntry = (state: unknown): boolean => conversationEntry(state) && gone.has(placeOf(parseRoute(location.hash)));
   /** A work item deleted under Settings or Task Manager left the list showing over its conversation's entry, which goes once they close. */
   const afterOverlay = (state: unknown): void => {
     if (goneEntry(state) && !backPending) {
@@ -241,9 +247,11 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     }
   };
   const deleted = (workItemId: number): void => {
-    gone.add(workItemId);
+    const place = placeOf({ w: workItemId, e: wantedId() });
 
-    if (parseRoute(device.read(ROUTE_KEY) ?? '').w === workItemId) {
+    gone.add(place);
+
+    if (placeOf(parseRoute(device.read(ROUTE_KEY) ?? '')) === place) {
       device.remove(ROUTE_KEY);
     }
 
@@ -269,7 +277,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let settingsBackPending = false;
   /** The address of Task Manager's or Settings' entry: the one under it, the work item's or the list's in the worktree browser's place. */
   const overlayHash = (): string =>
-    parseRoute(location.hash).worktrees === undefined ? location.hash || LIST_HASH : wanted() !== null && layout.workItemOpen() ? routeHash({ w: wanted(), t: null }) : LIST_HASH;
+    parseRoute(location.hash).worktrees === undefined ? location.hash || LIST_HASH : wanted() !== null && layout.workItemOpen() ? workHash(wanted()!, wantedId()) : LIST_HASH;
   /** Whether the worktree browser's `history.back()` has not landed yet. */
   let worktreesBackPending = false;
   /**
@@ -379,19 +387,24 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
 
     worktrees.close();
 
-    if (route.w === null) {
+    // Another environment's work item opens only in an environment this page reaches.
+    const environment = route.e == null ? null : owners.environments.byId(route.e);
+
+    if (route.w === null || (route.e != null && environment === null)) {
       return;
     }
+
+    const address = environment === null || environment.environment.own ? null : environment.environment.address;
 
     routing.wait(route);
 
     if (cause === 'start') {
-      selection.start(route.w);
-    } else if (route.w === wanted() && session.scope()?.workItemId === route.w && opened.item() === route.w && owners.opening() === null) {
+      selection.start(route.w, address);
+    } else if (route.w === wanted() && address === selection.wantedEnvironment() && session.scope()?.workItemId === route.w && opened.place() === placeOf({ w: route.w, e: wantedId() }) && owners.opening() === null) {
       owners.routeTab();
       keepRoute();
     } else {
-      void selecting.select(route.w);
+      void selecting.select(route.w, null, false, address);
     }
   };
 
@@ -519,7 +532,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         if (listing) {
           history.replaceState(history.state, '', LIST_HASH);
         } else {
-          history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${wanted()}`);
+          history.pushState({ [CONVERSATION_ENTRY]: true }, '', workHash(wanted()!, wantedId()));
           keepRoute();
         }
 

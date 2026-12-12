@@ -133,4 +133,17 @@ describe("a row's controls (rowActions.ts)", () => {
     await Promise.resolve();
     expect(actions.dialog()).toMatchObject({ handoff: { error: 'The work item has no session to continue from.' }, values: ['', ''] });
   });
+
+  it("sends a pool ticket's control to the environment that holds its row", async () => {
+    const start: PageAction = { id: 'start', label: 'Start', icon: 'play', group: 'main', form: null };
+    const laptopRow = { ...listRow(0, { workItemId: null, ticketId: 5, actions: [start] }), environment: 'https://laptop.example.ts.net', environmentId: 'env-b' };
+    const sentTo: string[] = [];
+    const client = (name: string): Pick<RowActionPorts, 'callRoute' | 'newOp'> => ({ callRoute: async (route) => (sentTo.push(`${name} ${route.path}`), { value: { done: true } } as never), newOp: () => 'op' });
+    const ports: RowActionPorts = { ...client('shown'), callRetrying: async () => ({ value: {} }) as never, now: () => 0, clientOf: (address) => client(address ?? 'own') };
+    const actions = rowActions(new Store(), ports, { row: () => null, rowByKey: (key) => (key === rowKey(laptopRow) ? laptopRow : null) }, { scope: () => scope }, { show: () => {}, clear: () => {} });
+
+    actions.choose(rowKey(laptopRow), 'start');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(sentTo).toEqual(['https://laptop.example.ts.net /v1/conversation/pool-action']);
+  });
 });

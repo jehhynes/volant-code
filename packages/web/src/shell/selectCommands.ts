@@ -13,7 +13,8 @@ import type { RowControlSlice } from '../list/rowControl.js';
 import type { Links } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, taskManagerEntry, worktreesEntry } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, taskManagerEntry, workHash, worktreesEntry } from './route.js';
+import { itemRowKey } from '../list/listState.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
 
@@ -36,6 +37,8 @@ export interface SelectingParts {
 export interface SelectingPorts {
   readonly history: Pick<History, 'state' | 'replaceState' | 'pushState'>;
   readonly toast: Pick<Toast, 'clear'>;
+  /** The ID an environment's routes and row keys name it by: null for the page's own (environments.ts `routeId`). */
+  routeId(address: string | null): string | null;
 }
 
 /**
@@ -43,7 +46,7 @@ export interface SelectingPorts {
  * layout, whose phone list stays or gives way to the conversation; and the parts built after the commands.
  */
 export interface SelectingOwners {
-  readonly selection: Pick<SelectionSlice, 'next' | 'latest' | 'choose' | 'chooseSession' | 'ask' | 'settle'>;
+  readonly selection: Pick<SelectionSlice, 'next' | 'latest' | 'choose' | 'chooseSession' | 'ask' | 'settle' | 'wantedEnvironment'>;
   readonly session: { scope(): ScopeView | null };
   readonly rowControl: Pick<RowControlSlice, 'take'>;
   readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
@@ -52,7 +55,7 @@ export interface SelectingOwners {
 }
 
 /** The selection's commands. */
-export function selectCommands({ history, toast }: SelectingPorts, { selection, session, rowControl, tabs, layout, parts }: SelectingOwners) {
+export function selectCommands({ history, toast, routeId }: SelectingPorts, { selection, session, rowControl, tabs, layout, parts }: SelectingOwners) {
   /**
    * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
    * choice came meanwhile, which wins over this one.
@@ -73,9 +76,14 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
   return {
     /**
      * Opens a work item. `sessionId` names an earlier session of it to show read-only; null shows its current session. `behind` selects it for a
-     * row menu's control that acts in place: a phone's list and a drawer stay shown, and a refusal shows in the toast.
+     * row menu's control that acts in place: a phone's list and a drawer stay shown, and a refusal shows in the toast. `environment` is the
+     * address of the environment that holds it, null for the page's own; left out, the shown one's.
      */
-    async select(workItemId: number, sessionId: string | null = null, behind = false): Promise<void> {
+    async select(workItemId: number, sessionId: string | null = null, behind = false, environment?: string | null): Promise<void> {
+      const at = environment === undefined ? selection.wantedEnvironment() : environment;
+      // The work item shown is this one, in this environment.
+      const same = session.scope()?.workItemId === workItemId && at === selection.wantedEnvironment();
+      const hash = workHash(workItemId, routeId(at));
       const left = leaveComments();
 
       if (left !== true && !(await left)) {
@@ -90,7 +98,7 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       // The phone's list stays in the conversation's place.
       const stay = behind && listing;
 
-      list.focusRow(`item:${workItemId}`);
+      list.focusRow(itemRowKey(workItemId, routeId(at)));
       if (!list.waitsForFocus()) rowControl.take();
       list.closeRowMenus();
 
@@ -108,9 +116,9 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       // A session of the shown work item opens under the same head.
       // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
       // list hides.
-      const placeholder = !behind && session.scope()?.workItemId !== workItemId;
+      const placeholder = !behind && !same;
 
-      selection.choose({ workItemId, sessionId }, placeholder);
+      selection.choose({ workItemId, sessionId, ...(at === null ? {} : { environment: at }) }, placeholder);
       // The maximized column restores for the placeholder, so the opening, or why it failed, shows.
       if (placeholder) layout.maximize(false);
       toast.clear('warning');
@@ -122,17 +130,17 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       // Behind the phone's list the address stays the list's (keepRoute). If Task Manager was open over the list, or the worktree browser over
       // the list or a conversation, replace its entry.
       if (!stay && ((listing && taskManagerEntry(history.state)) || worktreesEntry(history.state) !== null)) {
-        history.replaceState({ [CONVERSATION_ENTRY]: true }, '', `#w=${workItemId}`);
+        history.replaceState({ [CONVERSATION_ENTRY]: true }, '', hash);
       } else if (!stay && listing && !conversationEntry(history.state)) {
         history.replaceState(history.state, '', LIST_HASH);
-        history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${workItemId}`);
+        history.pushState({ [CONVERSATION_ENTRY]: true }, '', hash);
       } else if (!stay) {
-        history.replaceState(history.state, '', `#w=${workItemId}`);
+        history.replaceState(history.state, '', hash);
       }
 
       // Where the column folds into the conversation's tabs, the work item already open shows its Chat tab again; another opens on it
       // with its hello (`openTabs`), so a refused select leaves the open work item's tab as it was.
-      if (session.scope()?.workItemId === workItemId && !layout.wide()) {
+      if (same && !layout.wide()) {
         tabs.fold();
       }
 
@@ -158,7 +166,9 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       links.pool.end();
       composer.leave();
       toast.clear('warning');
-      selection.chooseSession({ workItemId, sessionId });
+      const environment = selection.wantedEnvironment();
+
+      selection.chooseSession({ workItemId, sessionId, ...(environment === null ? {} : { environment }) });
       selection.ask();
     },
   };

@@ -169,14 +169,23 @@ export function fitTabs<T extends TabView>(tabs: readonly T[], fit: TabFit, menu
  * put a newly opened work item's tabs out. Only this module writes it.
  */
 export function opened(store: Store) {
-  const slice = store.own<'opened', number | null>('opened', null);
+  const slice = store.own<'opened', { readonly workItemId: number; readonly place: string } | null>('opened', null);
 
   return {
-    /** The work item opened last; null with none. */
-    item: (): number | null => slice.get(),
-    /** A `hello` showed the work item, or none; each subscriber runs when it differs from the one opened last. */
-    open: (workItemId: number | null): void => slice.set(workItemId),
-    subscribe: slice.subscribe,
+    /** The work item opened last, in the shown environment; null with none. */
+    item: (): number | null => slice.get()?.workItemId ?? null,
+    /** The work item opened last with its environment (`itemPlace`), so equal IDs of two environments differ; null with none. */
+    place: (): string | null => slice.get()?.place ?? null,
+    /**
+     * A `hello` showed the work item at `place`, its environment's ID with its ID (`itemPlace`), or none; each subscriber runs when it differs
+     * from the one opened last.
+     */
+    open: (workItemId: number | null, place: string | null = workItemId === null ? null : `/${workItemId}`): void => {
+      if ((slice.get()?.place ?? null) !== place) {
+        slice.set(workItemId === null || place === null ? null : { workItemId, place });
+      }
+    },
+    subscribe: (listener: (item: number | null, before: number | null) => void): (() => void) => slice.subscribe((next, before) => listener(next?.workItemId ?? null, before?.workItemId ?? null)),
   };
 }
 

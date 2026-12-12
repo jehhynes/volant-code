@@ -18,3 +18,9 @@ export function pageKey(value: string, environment: Environment = OWN): PageKey 
 
 /** The own environment's page key for a key string, or none. */
 export const keyOf = (value: string | null): PageKey | null => (value === null ? null : pageKey(value));
+
+/** The page's environments as the list reads them: the own one alone, on this computer's page or a paired device's, as `local` says. */
+export const ownOnly = (local = true) => ({
+  all: () => [{ environment: OWN, link: { local: () => local, connected: () => true, id: () => null } }],
+  subscribe: () => () => {},
+});

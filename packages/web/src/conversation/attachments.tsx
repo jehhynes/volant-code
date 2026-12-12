@@ -41,12 +41,12 @@ const kept = (): Kept => {
  * Adds the attached files' slice to the store, each work item's files, and gives its selectors and commands. `requests` sends the files; the
  * connection asks whether the sign-in is gone when the server answers 401; `refused` hears that the server did not take a work item's file, with why.
  */
-export function attachments(store: Store, requests: RequestDeps, connection: Pick<ConnectionSlice, 'check'>, refused: (workItemId: number, error: string) => void) {
+export function attachments(store: Store, requests: RequestDeps, connection: Pick<ConnectionSlice, 'check'>, refused: (workItemId: string, error: string) => void) {
   let attachedId = 0;
-  const slice = store.own<'attachments', ReadonlyMap<number, readonly Attached[]>>('attachments', new Map());
-  const of = (workItemId: number): readonly Attached[] => slice.get().get(workItemId) ?? [];
+  const slice = store.own<'attachments', ReadonlyMap<string, readonly Attached[]>>('attachments', new Map());
+  const of = (workItemId: string): readonly Attached[] => slice.get().get(workItemId) ?? [];
   /** Reads the files this device kept for a work item, the first time the page shows it, so another tab's files kept meanwhile come too. */
-  const load = (workItemId: number): void => {
+  const load = (workItemId: string): void => {
     if (slice.get().has(workItemId)) {
       return;
     }
@@ -61,7 +61,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
     slice.set(next);
   };
   /** Sets a work item's files, and keeps those the server took on this device. */
-  const put = (workItemId: number, list: readonly Attached[]): void => {
+  const put = (workItemId: string, list: readonly Attached[]): void => {
     const next = new Map(slice.get());
 
     next.set(workItemId, list);
@@ -84,7 +84,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
     if (entry.preview !== null) URL.revokeObjectURL(entry.preview);
   };
   /** Sends one file to the server for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
-  const upload = async (workItemId: number, key: PageKey, scopeGen: number, file: File, entry: Attached): Promise<void> => {
+  const upload = async (workItemId: string, key: PageKey, scopeGen: number, file: File, entry: Attached): Promise<void> => {
     let error: string | null = null;
     let taken: { path: string; image: boolean } | null = null;
 
@@ -151,7 +151,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
      * Sends files to the server for a work item's next message, at most 10 MB each and 10 to a message, each as a chip at once; answers why any
      * were refused.
      */
-    add(workItemId: number, key: PageKey, scopeGen: number, files: readonly File[]): string[] {
+    add(workItemId: string, key: PageKey, scopeGen: number, files: readonly File[]): string[] {
       load(workItemId);
       const added: Array<{ entry: Attached; file: File }> = [];
       const refused: string[] = [];
@@ -183,7 +183,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
       return refused;
     },
     /** Removes a work item's file and ends its upload; false when it has no such file. */
-    remove(workItemId: number, id: number): boolean {
+    remove(workItemId: string, id: number): boolean {
       load(workItemId);
       const entry = of(workItemId).find((one) => one.id === id);
 
@@ -197,7 +197,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
       return true;
     },
     /** Drops the files a sent message carried; files attached while it was sent stay. */
-    sent(workItemId: number, files: readonly Attached[]): void {
+    sent(workItemId: string, files: readonly Attached[]): void {
       load(workItemId);
 
       for (const one of of(workItemId).filter((kept) => files.some((sent) => sent.id === kept.id))) release(one);

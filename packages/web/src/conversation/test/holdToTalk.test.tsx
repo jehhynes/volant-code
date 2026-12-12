@@ -753,7 +753,7 @@ describe('the hold-to-talk button', () => {
     expect(sends.map((one) => one['text'])).toEqual(['typed message']);
     // The typed message, taken, empties the draft; the hold's words then go into it.
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('spoken');
-    expect(composer.get().workItemId).toBe(2);
+    expect(composer.get().workItemId).toBe('2');
     close();
   });
 

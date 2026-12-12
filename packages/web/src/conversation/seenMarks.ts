@@ -7,6 +7,7 @@ import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import { notificationsAllowed } from '../list/alerts.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { keyText } from '../connection/environment.js';
 import { useAfterDraw } from '../shell/frame.js';
 import type { SessionSlice } from './sessionSlice.js';
 
@@ -14,8 +15,18 @@ import type { SessionSlice } from './sessionSlice.js';
 export const SEEN_MS = 1_000;
 const SEEN_CHECK_MS = 250;
 
+/** An environment the page's focus goes to: its connection's page key and whether commands can go, and its commands. */
+export interface FocusTarget {
+  readonly environment: { readonly address: string };
+  readonly link: Pick<ConnectionSlice, 'key' | 'connected'>;
+  readonly post: Post<Answer>;
+}
+
 export interface SeenMarksPorts {
+  /** The shown environment's commands, which mark what is seen. */
   post: Post<Answer>;
+  /** Every environment the page reaches: each chooses the page that raises its needs-you alerts by the focus it reports. */
+  targets(): readonly FocusTarget[];
   /** The panes in view: the conversation's, and on a wide page the column beside it. */
   panes(): readonly HTMLElement[];
   now(): number;
@@ -27,14 +38,16 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
   const reported = new Set<string>();
   let seenFor: string | null = null;
   let hostFocused = false;
-  let focusSent: boolean | null = null;
+  /** The focus last sent to each environment, by its address. */
+  const focusSent = new Map<string, boolean>();
   const focusedVisible = (): boolean => document.visibilityState !== 'hidden' && (document.hasFocus() || hostFocused);
 
   /** Reports the unread items in view long enough, and starts the time of those just come into view. */
   const check = (): void => {
     const scope = session.scope();
     const shown = session.session();
-    const key = scope === null || shown === null ? null : `${scope.scopeGen} ${shown.id}`;
+    // The page key names the environment shown, so equal generations and session IDs of two environments differ.
+    const key = scope === null || shown === null ? null : `${keyText(connection.key())} ${scope.scopeGen} ${shown.id}`;
 
     if (key !== seenFor) {
       seenFor = key;
@@ -97,15 +110,19 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
     }
   };
   /**
-   * Tells the server whether the page is focused and visible when that changed, or with `force` in any case, and checks what is seen; it runs
-   * as the window's focus and visibility change.
+   * Tells each environment whether the page is focused and visible when that changed, or with `force` in any case, and checks what is seen; it
+   * runs as the window's focus and visibility change. With `address`, only that environment's connection is told, as its new stream opens.
    */
-  const report = (force = false): void => {
+  const report = (force = false, address?: string): void => {
     const focused = focusedVisible();
 
-    if (connection.key() !== null && (force || focused !== focusSent)) {
-      focusSent = focused;
-      void call(ports.post, PAGE_FOCUS, { focused, notify: notificationsAllowed() });
+    for (const target of ports.targets()) {
+      const at = target.environment.address;
+
+      if ((address === undefined || address === at) && target.link.key() !== null && target.link.connected() && (force || focused !== focusSent.get(at))) {
+        focusSent.set(at, focused);
+        void call(target.post, PAGE_FOCUS, { focused, notify: notificationsAllowed() });
+      }
     }
 
     check();

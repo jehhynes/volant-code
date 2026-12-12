@@ -5,9 +5,25 @@ import { createContext } from 'preact';
 /** The longest menu label for a link; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;
 
-/** A row's key in the list: `item:<work item ID>`, or a pool ticket's `ticket:<ticket ID>`. */
-export function rowKey(row: Pick<PageRow, 'workItemId' | 'ticketId'>): string {
-  return row.workItemId !== null ? `item:${row.workItemId}` : `ticket:${row.ticketId ?? ''}`;
+/**
+ * A row of the merged list (multi-environment.md § The page and its environments): another environment's row names that environment by its
+ * address and its ID; the page's own environment's names none.
+ */
+export type ListRow = Readonly<PageRow> & { readonly environment?: string; readonly environmentId?: string };
+
+/**
+ * A row's key in the list: `item:<work item ID>`, or a pool ticket's `ticket:<ticket ID>`, for the page's own environment; another
+ * environment's puts its ID before the number, as `item:<environment ID>/<work item ID>`.
+ */
+export function rowKey(row: Pick<ListRow, 'workItemId' | 'ticketId' | 'environmentId'>): string {
+  const before = row.environmentId === undefined ? '' : `${row.environmentId}/`;
+
+  return row.workItemId !== null ? `item:${before}${row.workItemId}` : `ticket:${before}${row.ticketId ?? ''}`;
+}
+
+/** The key of a work item's row in the environment with `environmentId`, null for the page's own (`rowKey`). */
+export function itemRowKey(workItemId: number, environmentId: string | null = null): string {
+  return `item:${environmentId === null ? '' : `${environmentId}/`}${workItemId}`;
 }
 
 /** A row's title as its tooltip gives it: the title, with the ticket's title under it while the work item has a name. */

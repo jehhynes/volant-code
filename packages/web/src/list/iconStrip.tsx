@@ -5,6 +5,7 @@ import type { VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import { SourceLogo } from './listHeader.js';
 import { WorkTile } from './workIcon.js';
+import { rowKey } from './listState.js';
 
 /** The status groups shown in the icon strip, in sidebar fallback order, with fallback titles and codicon glyphs. */
 export const STRIP_GROUPS = [
@@ -68,9 +69,11 @@ const HOLD_MS = 500;
  * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, and the needs-you dot while it needs the operator;
  * a press opens it, a right click or a held touch opens Customize. `active` while it is open.
  */
-function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: Readonly<Record<string, SourceIcon>>; onOpen(workItemId: number): void; onCustomize(workItemId: number): void }): VNode {
+function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: Readonly<Record<string, SourceIcon>>; onOpen(key: string): void; onCustomize(key: string): void }): VNode {
   const { row } = entry;
   const id = row.workItemId!;
+  // The row's key names its environment too, so equal IDs of two environments open their own.
+  const key = rowKey(row);
   const label = pinnedLabel(entry);
   const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; held: boolean }>({ timer: null, held: false });
   const release = (): void => {
@@ -92,12 +95,12 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
           return;
         }
 
-        onOpen(id);
+        onOpen(key);
       }}
       onContextMenu={(event) => {
         event.preventDefault();
         release();
-        onCustomize(id);
+        onCustomize(key);
       }}
       onPointerDown={(event) => {
         hold.current.held = false;
@@ -106,7 +109,7 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
           release();
           hold.current.timer = setTimeout(() => {
             hold.current = { timer: null, held: true };
-            onCustomize(id);
+            onCustomize(key);
           }, HOLD_MS);
         }
       }}
@@ -171,9 +174,10 @@ export interface StatusIconStripProps {
   /** The source kinds' logos (`sourceIcons`), which a pinned work item without an icon shows. */
   icons?: Readonly<Record<string, SourceIcon>> | undefined;
   /** The open work item, whose pinned icon is marked. */
-  openWorkItem?: number | null | undefined;
-  onOpenPinned?: ((workItemId: number) => void) | undefined;
-  onCustomize?: ((workItemId: number) => void) | undefined;
+  /** The key of the open work item's row (`rowKey`), whose pinned icon is active; null with none. */
+  openWorkItem?: string | null | undefined;
+  onOpenPinned?: ((key: string) => void) | undefined;
+  onCustomize?: ((key: string) => void) | undefined;
   /** Whether the list shows beside the page (pinned and not under the maximized column), where its Pinned group lists the pinned work items. */
   listBeside?: boolean | undefined;
   /** A status group's button: shows the group in the list, scrolled to or in the drawer. */
@@ -210,7 +214,7 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
       {pins.length === 0 ? null : (
         <>
           {pins.map((entry) => (
-            <PinnedButton key={entry.row.workItemId} entry={entry} active={workItemsActive && entry.row.workItemId === openWorkItem} icons={icons} onOpen={onOpenPinned!} onCustomize={(id) => onCustomize?.(id)} />
+            <PinnedButton key={rowKey(entry.row)} entry={entry} active={workItemsActive && rowKey(entry.row) === openWorkItem} icons={icons} onOpen={onOpenPinned!} onCustomize={(key) => onCustomize?.(key)} />
           ))}
           <div class="icon-strip-rule" aria-hidden="true"></div>
         </>

@@ -10,6 +10,7 @@ import { parseRoute } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
 import { listGroup, showKindPane, showPane } from '../../test/pageFixtures.js';
+import { OWN, ownOnly } from '../../test/pageKeys.js';
 import { listSlice } from '../../list/listSlice.js';
 import { sessionSlice } from '../../conversation/sessionSlice.js';
 import { h } from 'preact';
@@ -59,10 +60,10 @@ describe('the History feature (historyFeature.ts)', () => {
     const noop = (): void => {};
     let shownTab: string | null = null;
     const session = sessionSlice(store);
-    const list = listSlice(store, { local: () => true }, session);
+    const list = listSlice(store, ownOnly(true), session);
 
     session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    list.apply({ type: 'list', groups: [listGroup('working', [row])] });
+    list.apply(OWN, { type: 'list', groups: [listGroup('working', [row])] });
     const feature = historyFeature(
       { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0, statesHost },
       { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop, showing: () => (shownTab === 'history' ? feature.kind : null) }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
@@ -122,7 +123,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
     follow('history');
     expect(posts).toHaveLength(1);
-    list.apply({ type: 'list', groups: [listGroup('working', [{ ...row, title: 'Inbox badge, renamed' }])] });
+    list.apply(OWN, { type: 'list', groups: [listGroup('working', [{ ...row, title: 'Inbox badge, renamed' }])] });
     await vi.advanceTimersByTimeAsync(SOON_MS);
     expect(posts).toHaveLength(2);
     session.apply({ type: 'state', state: pinned('a') });
@@ -134,7 +135,7 @@ describe('the History feature (historyFeature.ts)', () => {
     expect(posts).toHaveLength(3);
 
     follow(null);
-    list.apply({ type: 'list', groups: [listGroup('working', [row])] });
+    list.apply(OWN, { type: 'list', groups: [listGroup('working', [row])] });
     session.apply({ type: 'state', state: pinned('b') });
     await vi.advanceTimersByTimeAsync(SOON_MS);
     expect(posts).toHaveLength(3);
@@ -146,7 +147,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
     follow('history');
     session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    list.apply({ type: 'hello', key: 'pk', groups: [listGroup('working', [row])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    list.apply(OWN, { type: 'hello', key: 'pk', groups: [listGroup('working', [row])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
     follow('history');
     await vi.advanceTimersByTimeAsync(SOON_MS);
     expect(posts).toHaveLength(2);
@@ -158,7 +159,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
     follow('history');
     // A new list whose open work item's row offers another ticket's History, as a `hello` for another work item brings.
-    list.apply({ type: 'list', groups: [listGroup('working', [{ ...row, history: { ticketId: 78, key: 'gh 78' } }])] });
+    list.apply(OWN, { type: 'list', groups: [listGroup('working', [{ ...row, history: { ticketId: 78, key: 'gh 78' } }])] });
     follow('history');
     await vi.advanceTimersByTimeAsync(SOON_MS);
     expect(posts.map((one) => one.body['ticketId'])).toEqual([77, 78]);
@@ -170,7 +171,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
     follow('history');
     await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('Unknown ticket 77.'));
-    list.apply({ type: 'list', groups: [listGroup('working', [{ ...row, history: { ticketId: 78, key: 'gh 78' } }])] });
+    list.apply(OWN, { type: 'list', groups: [listGroup('working', [{ ...row, history: { ticketId: 78, key: 'gh 78' } }])] });
     follow('history');
     expect(pane.querySelector('.hist-error')).toBeNull();
   });

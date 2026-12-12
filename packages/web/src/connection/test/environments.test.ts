@@ -1,7 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { Store } from '../../shell/store.js';
 import { pageEnvironments } from '../environments.js';
-import { otherHello } from '../../shell/pageFeatures.js';
 import type { Environment } from '../environment.js';
 import { OTHER, OWN } from '../../test/pageKeys.js';
 import { otherEnvironment } from '../environment.js';
@@ -162,18 +161,5 @@ describe("the page's environments (environments.ts)", () => {
     await vi.waitFor(() => expect(client.link.view()).toMatchObject({ state: 'incompatible', outdated: 'environment' }));
     expect((await client.post('scope', {})).failure).toBe('refused');
     expect(legacy.posted).toEqual([]);
-  });
-
-  it("gives another environment's connection the key of a hello it reads, and refuses one it cannot read or without a key", () => {
-    const { environments } = build();
-    const other = environments.of(OTHER.address)!;
-
-    expect(otherHello(other, 'hello', 'null')).toBe(false);
-    expect(otherHello(other, 'hello', '{"key": 7}')).toBe(false);
-    expect(other.link.key()).toBeNull();
-    expect(otherHello(other, 'hello', JSON.stringify({ key: 'k9', groups: [], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] }))).toBe(true);
-    expect(other.link.key()?.value).toBe('k9');
-    // Its other events wait for the merged list.
-    expect(otherHello(other, 'list', '{}')).toBe(true);
   });
 });

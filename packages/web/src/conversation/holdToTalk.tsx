@@ -92,7 +92,7 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk' | 'holdToTalkKey'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'subscribe' | 'hidden' | 'sendWords' | 'giveBack' | 'voice' | 'holdDictate' | 'holdSend' | 'holdFinish' | 'micKey' | 'dictate'>;
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'subscribe' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'holdDictate' | 'holdSend' | 'holdFinish' | 'micKey' | 'dictate'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'phone'>;
   readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
@@ -111,7 +111,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   const voice = composer.voice;
   const set = (change: Partial<HoldState>): void => slice.set({ ...slice.get(), ...change });
   /** The work item and session a hold started in, which its words go to; null while idle. */
-  let target: { workItemId: number; sessionId: string } | null = null;
+  /** The work item a hold started in, by its key (`itemKey`), and its session. */
+  let target: { workItemId: string; sessionId: string } | null = null;
   /** Whether the recognition has not ended yet, and why it stopped when the operator did not ask, until its end is handled. */
   let running = false;
   let said: string | null = null;
@@ -147,7 +148,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     }
   };
   /** Puts a hold's words below the draft of the work item it started in, with `error` above the box; with no words, only says `error`. */
-  const keepWords = (to: { workItemId: number } | null, heard: string, error: string): void => {
+  const keepWords = (to: { workItemId: string } | null, heard: string, error: string): void => {
     if (to !== null && heard !== '') {
       composer.giveBack(to.workItemId, heard, error, true);
     } else {
@@ -271,7 +272,11 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     }
   };
   /** Whether the work item or session shown is no longer the one a hold started in. */
-  const moved = (to: { workItemId: number; sessionId: string }): boolean => session.scope()?.workItemId !== to.workItemId || session.session()?.id !== to.sessionId;
+  const moved = (to: { workItemId: string; sessionId: string }): boolean => {
+    const shown = session.scope()?.workItemId;
+
+    return shown == null || composer.keyOf(shown) !== to.workItemId || session.session()?.id !== to.sessionId;
+  };
   /** Whether the phone shows a work item's Chat tab, whose composer, with its own mic, takes the bottom of the screen. */
   const phoneChat = (): boolean => layout.phone() && !layout.listing() && tabs.homeChosen() && !composer.hidden();
   /** Whether a work item is in view: not the phone's list, nor Settings, Task Manager or a pool ticket in its place. */
@@ -318,7 +323,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       return;
     }
 
-    target = { workItemId: scope.workItemId, sessionId: shown.id };
+    target = { workItemId: composer.keyOf(scope.workItemId), sessionId: shown.id };
     said = null;
 
     // Into the box while the composer shows; the composer's mic finishes the page's other mics.

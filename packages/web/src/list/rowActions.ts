@@ -13,6 +13,7 @@ import { chosenTarget, formDialog, withHandoff } from '../dialogs/dialogModel.js
 import type { FormDialog } from '../dialogs/dialogModel.js';
 import type { Store } from '../shell/store.js';
 import type { Toast } from '../shell/toast.js';
+import type { ListRow } from './listState.js';
 import type { ListSlice } from './listSlice.js';
 
 export interface RowAction {
@@ -31,6 +32,8 @@ export interface RowActionPorts {
   callRetrying<I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>>;
   newOp(): string;
   now(): number;
+  /** The commands of the environment at `address` (null for the page's own), which a row's own controls go to; the shown one's when left out. */
+  clientOf?(address: string | null): Pick<RowActionPorts, 'callRoute' | 'newOp'>;
 }
 
 /**
@@ -39,6 +42,8 @@ export interface RowActionPorts {
  */
 export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListSlice, 'row' | 'rowByKey'>, session: Pick<SessionSlice, 'scope'>, toast: Pick<Toast, 'show' | 'clear'>) {
   const slice = store.own<'rowAction', RowAction>('rowAction', { dialog: null, acting: false });
+  /** The commands of the environment that holds a row: a row menu's control goes there, the selected work item's once it shows. */
+  const clientOf = (row: ListRow): Pick<RowActionPorts, 'callRoute' | 'newOp'> => ports.clientOf?.(row.environment ?? null) ?? ports;
   const showError = (text: string | null): void => (text === null ? toast.clear('warning') : toast.show(text, 'warning'));
   /** Sets the dialog's entries, while it is open. */
   const entered = (change: (dialog: FormDialog) => FormDialog): void => {
@@ -62,8 +67,8 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
       row === null
         ? { failed: { status: 409, body: { error: 'This work item is no longer in the list.' } } }
         : row.workItemId !== null
-          ? await ports.callRoute(ROW_ACTION, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), workItemId: row.workItemId, id, ...extra })
-          : await ports.callRoute(POOL_ACTION, { opId: ports.newOp(), ticketId: row.ticketId ?? -1, id, ...extra });
+          ? await clientOf(row).callRoute(ROW_ACTION, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), workItemId: row.workItemId, id, ...extra })
+          : await clientOf(row).callRoute(POOL_ACTION, { opId: ports.newOp(), ticketId: row.ticketId ?? -1, id, ...extra });
 
     slice.set({ dialog: null, acting: false });
     showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);

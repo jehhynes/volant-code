@@ -57,9 +57,9 @@ describe('attachment uploads', () => {
     const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ path: '/tmp/shot.png', image: true }), { status: 200 }));
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, vi.fn());
 
-    files.load(1);
-    files.add(1, pageKey('page-1', OTHER), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
-    await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('/tmp/shot.png'));
+    files.load('1');
+    files.add('1', pageKey('page-1', OTHER), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    await vi.waitFor(() => expect(files.of('1')[0]?.path).toBe('/tmp/shot.png'));
     expect(String(fetch.mock.calls[0]![0])).toMatch(/^https:\/\/laptop\.example\.ts\.net\/v1\/conversation\/[^?]+\?pageKey=page-1&/);
     expect(fetch.mock.calls[0]![1].credentials).toBe('include');
   });
@@ -73,10 +73,10 @@ describe('attachment uploads', () => {
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
     const paths: Array<string | null> = [];
 
-    files.load(1);
-    files.subscribe((next) => paths.push(next.get(1)?.[0]?.path ?? null));
-    expect(files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })])).toEqual([]);
-    await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('C:/Temp/shot.png'));
+    files.load('1');
+    files.subscribe((next) => paths.push(next.get('1')?.[0]?.path ?? null));
+    expect(files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })])).toEqual([]);
+    await vi.waitFor(() => expect(files.of('1')[0]?.path).toBe('C:/Temp/shot.png'));
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[1]![0]).toBe(`${fetch.mock.calls[0]![0]}&retry=1`);
     expect(fetch.mock.calls[0]![1].body).toBe(fetch.mock.calls[1]![1].body);
@@ -91,11 +91,11 @@ describe('attachment uploads', () => {
     const refused = vi.fn();
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
-    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(files.of(1)).toEqual([]);
-    expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: the server did not answer (TypeError: Load failed).');
+    expect(files.of('1')).toEqual([]);
+    expect(refused).toHaveBeenCalledWith('1', 'shot.png was not attached: the server did not answer (TypeError: Load failed).');
   });
 
   it('does not retry a server refusal', async () => {
@@ -105,11 +105,11 @@ describe('attachment uploads', () => {
     const expired = vi.fn();
     const files = attachments(new Store(), { ...timers, fetch }, { check: expired }, refused);
 
-    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(expired).toHaveBeenCalledOnce();
-    expect(files.of(1)).toEqual([]);
+    expect(files.of('1')).toEqual([]);
   });
 
   it('keeps the attached file when the device cannot store it', async () => {
@@ -123,13 +123,13 @@ describe('attachment uploads', () => {
       const refused = vi.fn();
       const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
-      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
-      await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('C:/Temp/shot.png'));
+      files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+      await vi.waitFor(() => expect(files.of('1')[0]?.path).toBe('C:/Temp/shot.png'));
       expect(setItem).toHaveBeenCalled();
-      expect(files.of(1)).toMatchObject([{ name: 'shot.png', path: 'C:/Temp/shot.png', image: true }]);
+      expect(files.of('1')).toMatchObject([{ name: 'shot.png', path: 'C:/Temp/shot.png', image: true }]);
       expect(refused).not.toHaveBeenCalled();
-      expect(files.remove(1, files.of(1)[0]!.id)).toBe(true);
-      expect(files.of(1)).toEqual([]);
+      expect(files.remove('1', files.of('1')[0]!.id)).toBe(true);
+      expect(files.of('1')).toEqual([]);
     } finally {
       setItem.mockRestore();
     }
@@ -143,11 +143,11 @@ describe('attachment uploads', () => {
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
     try {
-      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+      files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
       await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
-      expect(refused).toHaveBeenCalledWith(1, 'That did not work. Try again.');
+      expect(refused).toHaveBeenCalledWith('1', 'That did not work. Try again.');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('/v1/conversation/upload answered in another form'));
-      expect(files.of(1)).toEqual([]);
+      expect(files.of('1')).toEqual([]);
     } finally {
       warn.mockRestore();
     }
@@ -160,13 +160,13 @@ describe('attachment uploads', () => {
     const refused = vi.fn();
     const files = attachments(new Store(), { fetch, setTimeout: (run) => deadlines.push(run), clearTimeout: () => {} }, { check: vi.fn() }, refused);
 
-    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(deadlines).toHaveLength(1));
     deadlines[0]!();
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
-    expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: the server did not answer (TimeoutError: That took too long.).');
+    expect(refused).toHaveBeenCalledWith('1', 'shot.png was not attached: the server did not answer (TimeoutError: That took too long.).');
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(files.of(1)).toEqual([]);
+    expect(files.of('1')).toEqual([]);
   });
 
   it('does not retry a request after its chip was removed', async () => {
@@ -176,13 +176,13 @@ describe('attachment uploads', () => {
     const refused = vi.fn();
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
-    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
-    const id = files.of(1)[0]!.id;
+    files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    const id = files.of('1')[0]!.id;
 
-    expect(files.remove(1, id)).toBe(true);
+    expect(files.remove('1', id)).toBe(true);
     fail(new TypeError('Load failed'));
     await new Promise((resolve) => setImmediate(resolve));
-    expect(files.of(1)).toEqual([]);
+    expect(files.of('1')).toEqual([]);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(refused).not.toHaveBeenCalled();
   });
@@ -194,20 +194,20 @@ describe('attachment uploads', () => {
     // This tab started before the other kept its file.
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, vi.fn());
 
-    other.add(4, pageKey('page-1'), 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
-    await vi.waitFor(() => expect(other.of(4)[0]?.path).toBe('C:/Temp/notes.txt'));
-    expect(files.of(4)).toEqual([]);
-    files.load(4);
-    expect(files.of(4)).toMatchObject([{ name: 'notes.txt', path: 'C:/Temp/notes.txt', image: false, abort: null }]);
-    expect(files.of(1)).toEqual([]);
+    other.add('4', pageKey('page-1'), 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    await vi.waitFor(() => expect(other.of('4')[0]?.path).toBe('C:/Temp/notes.txt'));
+    expect(files.of('4')).toEqual([]);
+    files.load('4');
+    expect(files.of('4')).toMatchObject([{ name: 'notes.txt', path: 'C:/Temp/notes.txt', image: false, abort: null }]);
+    expect(files.of('1')).toEqual([]);
 
     // Removed here, it is no longer kept for the next tab.
-    expect(files.remove(4, files.of(4)[0]!.id)).toBe(true);
+    expect(files.remove('4', files.of('4')[0]!.id)).toBe(true);
 
     const next = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, vi.fn());
 
-    next.load(4);
-    expect(next.of(4)).toEqual([]);
+    next.load('4');
+    expect(next.of('4')).toEqual([]);
   });
 
   it("previews a file the server took as a picture in its chip, which opens the picture viewer, and frees the preview when the chip goes", async () => {
@@ -229,27 +229,27 @@ describe('attachment uploads', () => {
       });
       const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, vi.fn());
 
-      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png'), new File(['notes'], 'notes.png', { type: 'image/png' })]);
+      files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png'), new File(['notes'], 'notes.png', { type: 'image/png' })]);
       expect(made).toHaveLength(0);
       const host = document.createElement('div');
 
-      drawChips(host, [...files.of(1)], () => {});
+      drawChips(host, [...files.of('1')], () => {});
       expect(host.querySelector('img')).toBeNull();
-      await vi.waitFor(() => expect(files.of(1).every((one) => one.path !== null)).toBe(true));
-      drawChips(host, [...files.of(1)], () => {});
+      await vi.waitFor(() => expect(files.of('1').every((one) => one.path !== null)).toBe(true));
+      drawChips(host, [...files.of('1')], () => {});
       const preview = host.querySelector<HTMLImageElement>('.attachment-preview')!;
 
       expect([preview.getAttribute('src'), preview.alt, preview.dataset['action']]).toEqual(['blob:page/1', 'shot.png', 'view-picture']);
       expect(host.querySelectorAll('.attachment-preview')).toHaveLength(1);
       expect(freed).toEqual([]);
 
-      expect(files.remove(1, files.of(1)[0]!.id)).toBe(true);
+      expect(files.remove('1', files.of('1')[0]!.id)).toBe(true);
       expect(freed).toEqual(['blob:page/1']);
 
       // A picture sent with a message frees its preview too.
-      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'again.png', { type: 'image/png' })]);
+      files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'again.png', { type: 'image/png' })]);
       await vi.waitFor(() => expect(made).toHaveLength(2));
-      files.sent(1, files.of(1));
+      files.sent('1', files.of('1'));
       expect(freed).toEqual(['blob:page/1', 'blob:page/2']);
     } finally {
       create.mockRestore();
@@ -262,9 +262,9 @@ describe('attachment uploads', () => {
     const files = attachments(new Store(), { ...timers, fetch: vi.fn(() => new Promise<Response>(() => {})) }, { check: vi.fn() }, vi.fn());
     const next = attachments(new Store(), { ...timers, fetch: vi.fn() }, { check: vi.fn() }, vi.fn());
 
-    files.add(4, pageKey('page-1'), 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
-    expect(files.of(4)).toMatchObject([{ name: 'notes.txt', path: null }]);
-    next.load(4);
-    expect(next.of(4)).toEqual([]);
+    files.add('4', pageKey('page-1'), 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    expect(files.of('4')).toMatchObject([{ name: 'notes.txt', path: null }]);
+    next.load('4');
+    expect(next.of('4')).toEqual([]);
   });
 });
