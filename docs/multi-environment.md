@@ -23,12 +23,18 @@ Separating projects is for order, not security: one environment and one store ma
 - **The page on this computer opens at its tailnet name** (2026-12-12), as on every other device, so one sign-in works for every environment; the local `127.0.0.1` page reaches only its own environment.
 - **One environment per computer** (2026-12-12). Two Volant Code folders on one computer are out of scope for now.
 - **A tagged device is identified by its machine name** (2026-12-12), through Tailscale, together with its paired token, since a tagged device carries no Tailscale login.
+- **Build toward the end design** (2026-12-12). While only one project runs in one environment, no build step handles the transitional states between steps.
+- **A project names its managing environment by the environment's ID** (2026-12-12), with its address only as a hint. Each environment gets an ID when its server first opens its store, so a renamed machine or one at a new address still matches, and a Volant Code folder copied to another computer is detected as a copy and takes its own ID ([Environment identity](#environment-identity)).
+- **`managedBy` is optional while one environment runs a project** (2026-12-12); left out, the environment that loads it manages it.
+- **The Projects settings page is this computer's alone** (2026-12-12), as Devices and Advanced are, and **a project's key is fixed once created**, as a schedule's name is.
+- **An unreachable environment's rows are hidden** (2026-12-12), with a notice naming the environment, for simplicity.
 
 ## Terms
 
 | Term | Meaning |
 |---|---|
-| Environment | One install of Volant Code: one server with its own Volant Code folder, store and settings, reached at its own page address. A computer usually runs one; two Volant Code folders on one computer are two environments with two addresses. |
+| Environment | One install of Volant Code: one server with its own Volant Code folder, store and settings, reached at its own page address. One computer runs one. |
+| Environment ID | The identity an environment's server creates when it first opens its store and keeps there. It never changes with the machine's name or address; a copy of the Volant Code folder on another computer takes a new one. |
 | Project | A group of sources, repositories, playbooks and schedules, identified by its key in the settings file, such as `acme-storefront`, and shown by its name, such as "ACME Storefront". Every ticket and work item belongs to one project. The same key in two environments' settings files is the same project. |
 | Managing environment | The one environment that polls a project's sources for new work, triages its tickets, runs its schedules and starts its work automatically. The project's settings name it. |
 | Ticket lookup | A source's read of one ticket, which says of it what a poll would: whether it is in the assigned state, for which assignment, and its blockers. |
@@ -53,12 +59,12 @@ Two things connect environments, and no others:
   "projects": {
     "acme-storefront": {
       "name": "ACME Storefront",
-      "managedBy": "https://desktop.example.ts.net",
+      "managedBy": { "id": "6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f", "address": "https://desktop.example.ts.net" },
       "sources": ["acme-board", "acme-support"]
     },
     "home-lab": {
       "name": "Home lab",
-      "managedBy": "https://laptop.example.ts.net",
+      "managedBy": { "id": "b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b", "address": "https://laptop.example.ts.net" },
       "sources": ["personal-board"]
     }
   }
@@ -75,7 +81,14 @@ Two things connect environments, and no others:
 
 ### Managing a project
 
-A project's `managedBy` is its managing environment's page address, the whole of it, so that two environments on one computer, which share a tailnet name, differ by their ports. An environment manages a project when `managedBy` is its own address. One shared definition therefore gives a project exactly one managing environment, and tells every other environment where it is.
+A project's `managedBy` names its managing environment by its [environment ID](#environment-identity), with the page address where it was last seen as a hint. An environment manages a project when `managedBy` holds its own ID, or when `managedBy` is left out, which is allowed while one environment runs the project. One shared definition therefore gives a project exactly one managing environment, and tells every other environment where to reach it.
+
+### Environment identity
+
+- **Created once.** An environment's server creates a random ID the first time it opens its store and keeps it there, with a hash of the computer's own machine ID (`MachineGuid` on Windows, `/etc/machine-id` on Linux).
+- **Kept through renames and moves.** The machine's name, its tailnet address and the folder's path are not part of the identity, so a renamed or readdressed machine still manages the projects that name it. The address in `managedBy` is where other environments and the page reach it first; an environment that answers there with another ID is not it.
+- **A copy takes its own ID.** When the store opens on a computer whose machine ID differs from the one kept, the folder was copied: the server takes a new ID, remembers the one it was copied from, and logs it. Settings › Projects says so, and the copy manages no project that names the original.
+- **Shown in Settings.** Settings › Projects shows this environment's ID and address, and sets `managedBy` to them in one press.
 
 | The environment | Does |
 |---|---|
@@ -89,7 +102,7 @@ The ticket lookup is a new, optional member of the source interface. Three rules
 - It answers assigned, not assigned or failed, and a failed lookup changes nothing, as a failed poll does. A ticket leaves only on a second lookup that confirms it, as a source confirms with a read of its own before a poll reports a ticket gone.
 - A source without it cannot have its tickets run outside the managing environment, and the page offers no other environment for them.
 
-Different environments can manage different projects. The operator moves a project by changing `managedBy`; until every environment has loaded the change, two may each take themselves for the managing environment, which the page's warning shows.
+Different environments can manage different projects. The operator moves a project by changing `managedBy`.
 
 What only the managing environment does:
 
@@ -105,14 +118,15 @@ Servers exchange only what the design cannot do without. Today that is one messa
 
 - **The notice is a claim from another environment.** A session's `claim` report claims another ticket's current assignment, so that no duplicate work is made for it. The notice is the same claim, sent by an environment in place of a session, with the same effects and refusals.
 - **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there.
-- **What it holds.** The project's key, the source, the ticket's identity and the assignment it is for, as the source identifies that assignment. The managing environment takes the sender from the sign-in, never from the message.
+- **What it holds.** A request ID the sender creates, the project's key, the source, the ticket's identity and the assignment it is for, as the source identifies that assignment. The managing environment takes the sender from the sign-in, never from the message.
+- **Once per request ID.** The managing environment records each request ID with its answer, and answers a repeat with that answer, so a notice sent again after a lost answer has its effect once.
 - **What the managing environment does with it.** While the ticket's assignment stays the one named, it makes no duplicate work for it and removes a duplicate work item that has never had a session. It refuses the notice when its own open work item for the ticket has had a session or has a start in flight; both work items then show, each with its environment, and the operator ends one. A notice for an assignment that is no longer the ticket's current one changes nothing.
 - **Where a ticket was last worked** is kept apart from that: the managing environment remembers, per ticket, the last environment a notice named, and uses it only to choose a default and to hold an automatic start ([Where a work item runs](#where-a-work-item-runs)).
 - **One direction.** Only an environment that does not manage a project calls, and only the managing environment is called. The managing environment calls no one.
 - **A record, not a command.** No environment starts, stops or changes anything in another through the link.
-- **Not a lock.** The sender starts its work without waiting for the notice to arrive. While the managing environment is unreachable, the sender keeps the notice and sends it again.
+- **Not a lock.** The sender starts its work without waiting for the notice to arrive. While the managing environment is unreachable, or its answer is lost, the sender keeps the notice and sends it again with the same request ID.
 - **Pairing.** Each environment pairs once with each managing environment it reports to, as a device pairs: the operator takes a code for an environment from the managing environment's own page and enters it on the other environment's own page, whose server exchanges it for a token and keeps it in its store. Both steps need the operator at that computer. The managing environment lists the sign-in beside its devices and revokes it the same way.
-- **What the sign-in allows.** It is bound to the sending environment and to the projects named when pairing, and is accepted for the notice alone: it reads nothing and reaches no other route. The request still passes the checks of any remote request, an allowed host and an allowed Tailscale login, or for a tagged device its machine name. The sender uses the token only for the address it paired with, so a changed `managedBy` needs a new pairing and never sends the token to a new address.
+- **What the sign-in allows.** It is bound to the sending environment and to the projects named when pairing, and is accepted for the notice alone: it reads nothing and reaches no other route. The request still passes the checks of any remote request, an allowed host and an allowed Tailscale login, or for a tagged device its machine name. Pairing also leaves both environments a secret of their own. The sender reaches the managing environment at the address `managedBy` gives and sends its token only after that environment proves it holds the pairing's secret, not merely its ID, which settings files show; so a token never reaches another environment, and a managing environment at a new address needs no new pairing.
 - **An environment not yet paired** with a project's managing environment shows that on its page and still runs the work the operator starts there; its notices wait for the pairing.
 
 A later need is added here only as another record that an environment writes or reads, never as an instruction from one server to another.
@@ -123,9 +137,9 @@ A later need is added here only as another record that an environment writes or 
 - **Each device pairs with each environment,** as it pairs with one today. Pairing still starts only on the environment's own computer and still needs an allowed host and Tailscale login. An environment's Devices list shows and revokes the sign-in as any other.
 - **A sign-in for another environment's page is bound to the origin that paired for it.** Each environment keeps its own `SameSite=Strict` cookie, which the browser sends because every tailnet name is same-site ([Loading another environment's content](#loading-another-environments-content)); the server accepts a cross-origin request only from the origin the sign-in was paired for.
 - **A work item opens in the current page** (operator decision). Everything about a work item — its conversation, artifacts and approval drafts, files, changes, console, History and commands — goes directly to the environment that holds it. The page keeps one connection per environment and never switches to another environment's page to show a work item.
-- **The list is the one merged view.** The page merges the rows of every added environment that names the open project. An environment that is unreachable or not paired shows as such, and its rows are absent.
+- **The list is the one merged view.** The page merges the rows of every added environment that names the open project. The rows of an environment that is unreachable, not paired or on an incompatible build are hidden (operator decision 2026-12-12), and a notice names the environment and says why.
 - **Alerts cover every project.** The page announces a work item that becomes the operator's turn in any project of any added environment, whichever project it shows, and the message names the project. The existing rules hold for each environment's connection: its first list announces nothing, so adding an environment or reaching one again repeats no alert, and each event is announced once. A work item lives in one environment, so no two environments announce the same one.
-- **Builds must match.** The page uses an environment only when its server's build speaks the page's routes, and otherwise says that the environment needs an update.
+- **Versions meet in a window.** The page and each environment exchange a version at the connection's handshake: each side states its own protocol version, the oldest version of the other side it works with, and the capability names it supports, such as `start-elsewhere` or `notice`. Builds need not match. When either side is outside the other's window, the environment is incompatible, and the notice names the machine to update: this page's computer or that environment's. Within the window, the page offers a feature only where the environment names its capability. Servers check each other's version the same way before a notice.
 - **Local-only actions stay local.** What a paired device cannot do today, pairing and Open in VS Code among them, is refused from another environment's page, as from any remote device. Another environment's Settings are edited within a paired device's limits.
 - **The page's look is its own environment's.** View settings such as each colour scheme's background (`web.background.light`, `web.background.dark`) come from the environment that served the page.
 
@@ -143,9 +157,11 @@ One case is held back. When a ticket returns, its playbook has `autoStart`, and 
 
 Only a ticket in the assigned state can be started in another environment, and only while it is not snoozed. The page offers the choice on such a row alone; the chosen environment cannot see a snooze, which the managing environment holds.
 
-1. The page sends the chosen environment the project's key, the source, the ticket's identity and what the operator's Start carried: the playbook they chose, if any, and their guidance or prompt.
+1. The page sends the chosen environment a request ID it creates, the project's key, the source, the ticket's identity and what the operator's Start carried: the playbook they chose, if any, and their guidance or prompt. The environment records the request ID with its answer and answers a repeat with that answer, so a Start sent again makes one work item.
 2. That environment looks the ticket up through that source. When the lookup says it is assigned, it arrives there as any ticket does: a work item, a triage unless the operator chose the playbook, then the start under the usual checks, blockers included. When the lookup fails or says otherwise, the environment refuses the start with the reason and keeps nothing.
 3. That environment sends the managing environment its notice.
+
+When the page loses the answer (the connection drops or the request times out), the row shows the start's outcome as unknown, never as failed or not started, and asks that environment again with the same request ID once it is reachable; the answer settles the row. The operator can press Start again only after that.
 
 The merged list shows one row per work item, from the environment that runs it. The managing environment's own work item for the ticket, never started, is removed by the notice. Until the notice arrives the page shows both, and where the managing environment refused the notice it keeps showing both.
 
@@ -158,14 +174,14 @@ With one environment and one project, the page is as it is today: nothing below 
 | Place | Change |
 |---|---|
 | List header | A project switcher, shown with more than one project, which marks the projects that have work waiting on the operator. A filter by environment in a menu. The source toggles and the auto-start switch (`sessions.autoStart`) act on the managing environment. An Environments dialog, outside Settings so that a paired device reaches it, to add an environment by its address and pairing code, see each one's state and remove it. |
-| List | A notice for each environment that is unreachable, not paired or on another build, saying its work items are not shown and what fixes it. Only the page's own environment takes over the page when it cannot be reached. |
+| List | A notice for each environment that is unreachable, not paired or incompatible, naming the environment, saying its work items are not shown, and what fixes it, such as which machine to update. Only the page's own environment takes over the page when it cannot be reached. |
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
 | Start | Start keeps one press and uses the default environment, named in its tooltip. Start in… in the row's menu chooses another, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. |
 | New session | An environment and a project. The folders, recent folders, providers and models the form offers are those of the chosen environment. |
 | Pinned group and icon strip | The open project's pinned work items from every environment. |
 | Dialogs of one environment | Open sessions, the server log, the worktree browser, the terminal host's notice and the update card each belong to one environment, and each has an environment switcher. |
 | Open in VS Code | Offered only on a page opened on the computer of the environment that holds the work item, since it opens there. |
-| Settings | A Projects page: key, name, managing environment and sources; at first it names the one project. Pairing an environment, on both sides. Settings stay local to an environment, and the page says which environment's it edits. |
+| Settings | A Projects page, on this computer's page only: this environment's ID and address, and each project's key, name, managing environment and sources; at first it names the one project. Pairing an environment, on both sides. Settings stay local to an environment, and the page says which environment's it edits. |
 
 The conversation, artifact, Changes, Files, History and Console tabs do not change: each talks to the environment that holds the work item.
 
@@ -219,9 +235,9 @@ The managing environment may later hand work to other environments without the o
 
 ## Build order
 
-1. Projects within one server, with `managedBy` naming the one environment.
+1. Projects within one server, with `managedBy` naming the one environment by its environment ID.
 2. The page's connection and client take an environment, with one environment.
-3. Cross-origin sign-in and loading, adding environments on a device, and the build check.
+3. Cross-origin sign-in and loading, adding environments on a device, and the version check.
 4. The merged list, alerts across environments and the dialogs' environment switchers.
 5. Pairing between environments and the notice.
 6. The ticket lookup, starting a ticket in another environment, and the held automatic start.
