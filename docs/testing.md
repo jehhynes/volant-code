@@ -67,6 +67,26 @@ Run live acceptance on demand after changing a runner, source fetch, or report p
 4. Run an ad-hoc Claude session and a Codex thread in a scratch git repo under `.wip/`: verify reporting (`stage`, `worktree`, `done`), question cards, resume/stop, console replay, idle timeout, and server restart recovery.
 5. Stop the acceptance server with `server.js --stop --home=...` and record the date, CLI/browser versions, and results in [docs/research/acceptance-runs.md](research/acceptance-runs.md).
 
+### Permission prompts
+
+Run after changing permission cards, held messages, the permission log or a provider's permission requests, on the isolated server above, with Claude's permission mode `manual` (or `default`) so tools ask, a scratch repository under `.wip/`, and the page at desktop and phone width. Record each item as pass, fail or not run, with the date and the Claude Code and Codex versions, in [acceptance-runs.md](research/acceptance-runs.md), and anything newly measured in [claude-code.md](research/claude-code.md) M188 or [codex.md](research/codex.md) M189.
+
+1. **Terminal, a background subagent's Bash prompt:** the card names the subagent and the command; the row shows the permission mark in Blocked on you and the needs-you alert sounds. A message sent meanwhile shows "Waits for your answer to Claude's permission prompt". Allow once from the page runs the command, the message goes after it, and one note says "You allowed Bash: … (from <device>)".
+2. **Terminal, answered in the Console:** the same prompt answered with a key in the Console ends the card with "Answered in the Console", and a held message goes.
+3. **Terminal, two subagents asking at once:** one card answerable, the other "Claude shows one prompt at a time…"; after the first answer the second gains its buttons.
+4. **Terminal, Deny with words:** on a main-thread and on a subagent prompt, the words appear in the transcript's tool result ("… the user said: …") and the turn goes on; an empty Deny sends "The operator denied this in Volant Code."
+5. **Terminal, WebFetch and ExitPlanMode:** words on WebFetch's option 3 reach Claude; Keep planning with words on ExitPlanMode keeps planning (ExitPlanMode still answers through its question handling in terminal sessions).
+6. **Terminal, allow-always:** "Allow `node *` in this project" takes two presses, writes `Bash(node *)` to the scratch repository's `.claude/settings.local.json`, and the same command does not ask again.
+7. **Terminal, a menu that is not a permission dialog:** a message sent while a menu is open shows "Waits: a menu is open in the terminal" and goes once the menu closes.
+8. **Structured, two background subagents asking at once:** each card names its subagent (check the label is the subagent's type, which assumes a `task_started` task ID equals the request's `agent_id`; "subagent" means it does not); answer them out of order.
+9. **Structured, allow-always:** the single "Allow …" button names each rule and folder with its place; after two presses the rule is in `.claude/settings.local.json` and the same command does not ask again; another card of the same set opened before the answer says "The rule you just saved may cover this", one asked after does not.
+10. **Structured, Deny with words and Interrupt:** the words reach the subagent verbatim; Interrupt while only a background subagent's request is open withdraws it ("Withdrawn: … Claude withdrew it, as an interrupt does.") and the session leaves Blocked on you.
+11. **Codex, if a Console change can raise an approval** (set the thread's approvals to ask with reviewer `user` from `codex resume --remote`): the card offers Allow once, "Allow commands that start with …" (saved in `~/.codex/rules/default.rules` of the isolated `CODEX_HOME`) and Deny and stop; a message sent meanwhile waits and goes as the next turn after Deny and stop's turn ended; the same answered in the terminal client ends the card "Answered in another client". If the Console cannot set reviewer `user`, record that and skip.
+12. **Restart with a prompt open:** `server.js restart` while a terminal and a structured card are open; after reload each card is there and answerable once, a held message is still held, and no end is noted twice.
+13. **A page of the old build across the handover:** it shows no permission card and no hold line, keeps working otherwise, and its old Allow on a prompt that is now a card is refused with "Reload the page to answer this prompt."
+
+Measure and record while there: whether the amend field takes the bracketed paste (Volant Code pastes the words), where "Yes, and always allow access to <folder> from this project" keeps its folder, whether "Yes, manually approve edits" on ExitPlanMode leaves plan mode for the default mode, whether Claude still shows a queued dialog that a rule just saved covers, a dialog left open past two minutes (for the countdown's fixture), and whether a Codex thread shows `waitingOnApproval` while its auto-reviewer reviews (the card for an approval Volant Code cannot see would then show briefly).
+
 ## Isolated servers
 
 A server started with its own `--home` for screenshots, live acceptance, or a test adds hook entries for that home to Claude's `settings.json` (in `CLAUDE_CONFIG_DIR`, else `~/.claude`) and Codex's `hooks.json` (in `CODEX_HOME`, else `~/.codex`):

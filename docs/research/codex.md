@@ -10,6 +10,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M108. Codex's terminal app on a thread the server drives, 2026-11-21](#m108-codexs-terminal-app-on-a-thread-the-server-drives-2026-11-21)
 - [M136. Codex's model list in the app-server, 2026-11-22](#m136-codexs-model-list-in-the-app-server-2026-11-22)
 - [M151. gh and git in Codex's Windows sandbox, 2026-11-24](#m151-gh-and-git-in-codexs-windows-sandbox-2026-11-24)
+- [M189. Codex approvals through the app-server, 2026-12-12](#m189-codex-approvals-through-the-app-server-2026-12-12)
 
 ## M42. Codex triage
 
@@ -89,3 +90,16 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **Result:** the resume answered `model: "gpt-5.6-luna"`, and the rollout's `turn_context` for both turns named `gpt-5.6-luna`, not the configured default: a thread loaded from disk keeps the model it last ran with.
 - **Not verified:** a resume through the daemon's control socket; a thread whose model was changed in a terminal with `/model`; Linux.
 - **Current use:** a resumed app-server session passes no model, so it keeps the one it ran with ([appServerRunner.ts](../../packages/codex/src/app-server/appServerRunner.ts)).
+
+## M189. Codex approvals through the app-server, 2026-12-12
+
+- **Question:** What do Codex's command and file change approvals offer a client of `codex app-server`, what does each decision do, and what does another client's answer look like?
+- **Version:** Codex CLI 0.177.1 (`gpt-6-luna`) with its own `codex app-server --listen ws://…`, a JSON-RPC client and `codex resume --remote` as a second client, under `untrusted` with reviewer `user` and `read-only`, `on-request` with `workspace-write`, and Volant Code's auto mode (`on-request`, reviewer `auto_review`); the amendment probe on the operator's 0.177.x CLI.
+- **Result:**
+  - `item/commandExecution/requestApproval` carried `command`, `cwd`, `commandActions`, `turnId`, `reason` (under `on-request`) and `availableDecisions` `["accept", {"acceptWithExecpolicyAmendment": {"execpolicy_amendment": [...]}}, "cancel"]`; neither configuration offered `decline` or `acceptForSession` for a command. `item/fileChange/requestApproval` carried no `availableDecisions` and no diff, which is on the `fileChange` item's `item/started` (`changes[].diff`).
+  - `cancel` refuses the call and ends the turn (`turn/completed` `interrupted`, about 350 ms after `serverRequest/resolved`), as the terminal client's No does. `decline`, though not offered, was accepted: the model saw `Rejected("rejected by user")` and the turn went on. `acceptForSession` on a file change kept the file allowed for the next turn.
+  - Answering with the amendment wrote `prefix_rule(pattern=[...], decision="allow")` to `~/.codex/rules/default.rules` (folder and file created), with `config.toml` unchanged; the pattern was the parsed inner command (`["echo", "volant-amend-probe"]`), while 0.177.1's recorded request named the whole argv with the shell.
+  - `serverRequest/resolved` follows every answer, this client's own too, and names no client; the terminal client answered a request the other client held open.
+  - Under Volant Code's auto mode the reviewer answered the request itself (`item/autoApprovalReview/*`, `guardianWarning`) and no request reached the client.
+- **Not measured:** Codex sub-agents; what the auto-reviewer does when it refuses or escalates; whether the Console can set reviewer `user`; whether a thread's status shows `waitingOnApproval` while the auto-reviewer reviews.
+- **Used by:** [packages/codex/src/conversation/adapter.ts](../../packages/codex/src/conversation/adapter.ts).
