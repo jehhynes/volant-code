@@ -412,9 +412,22 @@ describe("the page's History tab in use", () => {
     expect(histories()).toEqual([77]);
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
 
-    // A chip, the filter and a group the operator closed stay through the next read.
-    root.querySelector<HTMLElement>('.hist-chip[data-category="session"]')!.click();
+    // A chip, the filter and a group the operator closed stay through the next read. On a phone the chips are in the filter sheet, which
+    // Filters opens over the page and Done closes; Filters counts the types hidden.
+    const filters = () => root.querySelector<HTMLElement>('.history-view [data-action="history-chips"]')!;
+    const sheet = () => root.querySelector('#states-dialog .hist-filters-sheet');
+
+    expect(root.querySelector('.history-view .hist-chip, .history-view [data-action="history-all"]')).toBeNull();
+    filters().click();
     await rendered();
+    expect(sheet()?.getAttribute('aria-modal')).toBe('true');
+    sheet()!.querySelector<HTMLElement>('.hist-chip[data-category="session"]')!.click();
+    await rendered();
+    expect(filters().getAttribute('aria-label')).toBe('Filters, 1 hidden');
+    expect(filters().querySelector('.filters-count')?.textContent).toBe('1');
+    [...sheet()!.querySelectorAll<HTMLElement>('.dialog-foot button')].find((one) => one.textContent?.trim() === 'Done')!.click();
+    await rendered();
+    expect(sheet()).toBeNull();
     expect(root.querySelector('[data-section="w1"] .hist-group-facts')?.textContent).toBe('Started 09:00 · 2 of 3 match');
     const filter = root.querySelector<HTMLInputElement>('.hist-filter')!;
 
@@ -428,14 +441,20 @@ describe("the page's History tab in use", () => {
     root.querySelector<HTMLElement>('[data-action="history-section"][data-section="w1"]')!.click();
     await rendered();
     expect(toggles()).toEqual(['false', 'false']);
-    root.querySelector<HTMLElement>('[data-action="history-all"][data-all="open"]')!.click();
-    await rendered();
+    // Expand all and Collapse all are in the sheet, and close it.
+    const all = async (which: 'open' | 'close') => {
+      filters().click();
+      await rendered();
+      sheet()!.querySelector<HTMLElement>(`[data-action="history-all"][data-all="${which}"]`)!.click();
+      await rendered();
+      expect(sheet()).toBeNull();
+    };
+
+    await all('open');
     expect(toggles()).toEqual(['true', 'true']);
-    root.querySelector<HTMLElement>('[data-action="history-all"][data-all="close"]')!.click();
-    await rendered();
+    await all('close');
     expect(toggles()).toEqual(['false', 'false']);
-    root.querySelector<HTMLElement>('[data-action="history-all"][data-all="open"]')!.click();
-    await rendered();
+    await all('open');
 
     // A list change reads it again a second later, and so does the 30-second tick; a failed read keeps the view and says why.
     source.emit('list', { groups: groups(rows) });
@@ -473,7 +492,7 @@ describe("the page's History tab in use", () => {
     historyTab()!.click();
     await rendered();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
-    expect(root.querySelector('.hist-chip[data-category="session"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(filters().getAttribute('aria-label')).toBe('Filters, 1 hidden');
     await flush();
     expect(histories()).toEqual([77, 77, 77, 77]);
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Renamed');
@@ -898,9 +917,14 @@ describe("the page's History tab in use", () => {
     await hello(source);
     await openTab();
     await flush();
-    root.querySelector<HTMLElement>('.hist-chip[data-category="you"]')!.click();
+    root.querySelector<HTMLElement>('.history-view [data-action="history-chips"]')!.click();
+    await rendered();
+    root.querySelector<HTMLElement>('.hist-filters-sheet .hist-chip[data-category="you"]')!.click();
     await rendered();
     expect(histories()).toEqual([77]);
+    [...root.querySelectorAll<HTMLElement>('.hist-filters-sheet .dialog-foot button')].find((one) => one.textContent?.trim() === 'Done')!.click();
+    await rendered();
+    const filtersLabel = () => root.querySelector('.history-view [data-action="history-chips"]')?.getAttribute('aria-label');
 
     // Another work item's conversation opens on its own tabs, History closed; History chosen there reads that work item's ticket, at Loading… first.
     await openItem(source, 2);
@@ -909,7 +933,7 @@ describe("the page's History tab in use", () => {
     expect(root.querySelector('.history-view > .hist-empty')?.textContent).toBe('Loading…');
     await flush();
     expect(histories()).toEqual([77, 78]);
-    expect(root.querySelector('.hist-chip[data-category="you"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(filtersLabel()).toBe('Filters');
 
     // Back on the first, the strip opens on the conversation. History chosen, its chips are as the operator set them.
     await openItem(source, 1);
@@ -918,7 +942,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     await flush();
     expect(histories()).toEqual([77, 78, 77]);
-    expect(root.querySelector('.hist-chip[data-category="you"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(filtersLabel()).toBe('Filters, 1 hidden');
 
     // A work item whose row offers no ticket History has the menu item all the same, its tab showing its head, the state and why, and reads nothing.
     await openItem(source, 3);

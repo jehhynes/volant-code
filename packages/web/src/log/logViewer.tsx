@@ -1,4 +1,6 @@
+import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { ModalFrame } from '../dialogs/modalFrame.js';
 
 export const LOG_POLL_MS = 2_000;
 /** Lines each poll reads; new lines beyond it in one poll leave a gap the view says. */
@@ -63,6 +65,7 @@ const STAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s/;
 
 export type Level = 'error' | 'warn' | 'info' | 'debug';
 const LEVELS: ReadonlyArray<{ level: Level; label: string }> = [{ level: 'error', label: 'Errors' }, { level: 'warn', label: 'Warnings' }, { level: 'info', label: 'Info' }, { level: 'debug', label: 'Details' }];
+const DEFAULT_LEVELS: readonly Level[] = ['error', 'warn', 'info'];
 const LINE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) (?:(error|warn|info|debug) +)?(.*)$/;
 
 /** A log line: its time, level and area from `<ISO> <level> <area>: <text>`; a line before levels counts as info, and one with no timestamp, such as a stack frame, belongs to the line above. */
@@ -115,7 +118,17 @@ type Model = {
 
 const EMPTY: Model = { drawn: [], latest: [], partial: false, waiting: 0, gap: false, atStart: false, limited: false, missing: false, loaded: false, note: null, file: '', size: 0 };
 
-export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
+/**
+ * The phone's layout (`phone`) puts the filters in a bottom sheet drawn into `sheet.host`, whose dialogs the page's layers take in on
+ * `sheet.sync`; without a host the sheet draws in place.
+ */
+export interface LogViewerProps {
+  fetch: typeof fetch;
+  phone?: boolean | undefined;
+  sheet?: { host: HTMLElement; sync(): void } | undefined;
+}
+
+export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogViewerProps) {
   const [, redraw] = useState(0);
   const model = useRef<Model>(EMPTY);
   const [filter, setFilter] = useState('');
@@ -137,8 +150,15 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
   const followingRef = useRef(following);
   followingRef.current = following;
 
-  const [levels, setLevels] = useState<ReadonlySet<Level>>(() => new Set<Level>(['error', 'warn', 'info']));
+  const [levels, setLevels] = useState<ReadonlySet<Level>>(() => new Set<Level>(DEFAULT_LEVELS));
   const [area, setArea] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetShown = phone && sheetOpen;
+
+  // Outside the phone's layout the sheet closes, so it does not open again unasked on the way back.
+  useEffect(() => {
+    if (!phone) setSheetOpen(false);
+  }, [phone]);
   const m = model.current;
   const parsed = useMemo(() => parseRows(m.drawn), [m.drawn]);
   const areas = useMemo(() => [...new Set(parsed.map((row) => row.area).filter((one) => one !== ''))].sort(), [parsed]);
@@ -302,42 +322,123 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
     else next.add(level);
     return next;
   });
+  /** Shows another log, starting the view again. */
+  const choose = (next: Source): void => {
+    if (next === source) return;
+    wantEarlier.current = false;
+    anchor.current = null;
+    model.current = EMPTY;
+    setPaused(false);
+    setScrolledUp(false);
+    setError(null);
+    setCheckedAt(null);
+    setArea('');
+    setSource(next);
+  };
+  const sourceOptions = LOG_SOURCES.map((one) => <option value={one.value}>{one.label}</option>);
+  const levelChips = LEVELS.map(({ level, label }) => <button type="button" class={`server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>);
+  const areaOptions = [<option value="">All areas</option>, ...areas.map((one) => <option value={one}>{one}</option>)];
+  const errorsButton = errors === 0 ? null : <button type="button" class="server-log-errors" onClick={() => setLevels(new Set<Level>(['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>;
+  // The filters the sheet holds that differ from the default: the log, the levels as one, and the area.
+  const changed = (source === 'server' ? 0 : 1) + (levels.size === DEFAULT_LEVELS.length && DEFAULT_LEVELS.every((one) => levels.has(one)) ? 0 : 1) + (area === '' ? 0 : 1);
+  const reset = (): void => {
+    choose('server');
+    setLevels(new Set<Level>(DEFAULT_LEVELS));
+    setArea('');
+  };
+  const sync = sheetHost?.sync;
+
+  useLayoutEffect(() => sync?.(), [sheetShown, sync]);
+
+  // The phone's status names the newest line's time and the count alone, on one line that ellipsizes.
+  const phoneLive = error !== null
+    ? <span class="server-log-failing">Not updating — {error}; retrying</span>
+    : following
+      ? <span>● Live{time === null ? '' : ` · ${time}`}</span>
+      : <span>Paused{m.waiting === 0 ? '' : m.gap ? ' · new lines, some skipped' : ` · ${m.waiting.toLocaleString()} new line${m.waiting === 1 ? '' : 's'}`}</span>;
+  const phoneMatches = empty !== null ? empty : !selecting ? `${m.drawn.length.toLocaleString()} lines` : shown.length === 0 ? 'No lines match' : `${shown.length.toLocaleString()} of ${m.drawn.length.toLocaleString()} lines`;
+  const resume = m.waiting > 0 ? 'Jump to latest' : 'Resume';
+  const phoneBar = <>
+    <div class="server-log-bar">
+      <input class="dialog-input" type="search" aria-label="Filter log" placeholder="Filter log…" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />
+      <button type="button" class="dialog-button secondary filters-button" aria-haspopup="dialog" aria-expanded={sheetShown} aria-label={changed === 0 ? 'Filters' : `Filters, ${changed} changed`} onClick={() => setSheetOpen(true)}>
+        <span class="codicon codicon-filter" aria-hidden="true"></span>
+        <span>Filters</span>
+        {changed === 0 ? null : <span class="filters-count" aria-hidden="true">{changed}</span>}
+      </button>
+      {following
+        ? <button type="button" class="dialog-button secondary server-log-pause" title="Pause" aria-label="Pause" onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>
+        : <button type="button" class="dialog-button secondary server-log-pause" title={resume} aria-label={resume} onClick={toLatest}><span class="codicon codicon-play" aria-hidden="true"></span></button>}
+    </div>
+    <p class="server-log-note server-log-status" role="status">{phoneLive}{' · '}{phoneMatches}{copied === '' ? '' : ` · ${copied}`}</p>
+  </>;
+  const closeSheet = (): void => setSheetOpen(false);
+  const sheet = !sheetShown ? null : (
+    <ModalFrame
+      title="Log filters"
+      titleId="server-log-filters-title"
+      dismiss={closeSheet}
+      escape={closeSheet}
+      wide="server-log-sheet"
+      buttons={<>
+        <button type="button" class="dialog-button secondary" disabled={changed === 0} onClick={reset}>Reset</button>
+        <button type="button" class="dialog-button primary" onClick={closeSheet}>Done</button>
+      </>}
+    >
+      <div class="dialog-field">
+        <label class="dialog-label" for="server-log-sheet-source">Log</label>
+        <select id="server-log-sheet-source" class="dialog-select" value={source} onChange={(event) => choose(event.currentTarget.value as Source)}>
+          {sourceOptions}
+        </select>
+      </div>
+      <fieldset class="dialog-field">
+        <legend>Show lines</legend>
+        <div class="server-log-levels">{levelChips}</div>
+        {errorsButton}
+      </fieldset>
+      <div class="dialog-field">
+        <label class="dialog-label" for="server-log-sheet-area">Area</label>
+        <select id="server-log-sheet-area" class="dialog-select" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
+          {areaOptions}
+        </select>
+      </div>
+      <div class="dialog-field dialog-card">
+        <label class="dialog-choice"><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /><span class="dialog-choice-label">Wrap long lines</span></label>
+      </div>
+      <div class="dialog-buttons server-log-sheet-actions">
+        <button type="button" class="dialog-button secondary" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
+      </div>
+      {copied === '' ? null : <p class="dialog-note" role="status">{copied}</p>}
+    </ModalFrame>
+  );
+
   let day = '';
 
   return (
     <div class="server-log">
-      <div class="server-log-tools">
-        <select class="dialog-input server-log-source" aria-label="Log" value={source} onChange={(event) => {
-          wantEarlier.current = false;
-          anchor.current = null;
-          model.current = EMPTY;
-          setPaused(false);
-          setScrolledUp(false);
-          setError(null);
-          setCheckedAt(null);
-          setArea('');
-          setSource(event.currentTarget.value as Source);
-        }}>
-          {LOG_SOURCES.map((one) => <option value={one.value}>{one.label}</option>)}
-        </select>
-        <input class="dialog-input" type="search" aria-label="Filter log" placeholder="Filter log…" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />
-        <label><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /> Wrap</label>
-        <button type="button" class="dialog-button secondary" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
-      </div>
-      <div class="server-log-tools server-log-levels" role="group" aria-label="Show lines">
-        {LEVELS.map(({ level, label }) => <button type="button" class={`server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>)}
-        <select class="dialog-input server-log-area" aria-label="Area" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
-          <option value="">All areas</option>
-          {areas.map((one) => <option value={one}>{one}</option>)}
-        </select>
-        {errors === 0 ? null : <button type="button" class="server-log-errors" onClick={() => setLevels(new Set<Level>(['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>}
-      </div>
-      <div class="server-log-live">
-        <p class="server-log-note" role="status">{live}{' · '}{matches}{further}{copied === '' ? '' : ` · ${copied}`}</p>
-        {following
-          ? <button type="button" class="dialog-button secondary" onClick={() => setPaused(true)}>Pause</button>
-          : <button type="button" class="dialog-button secondary" onClick={toLatest}>{m.waiting > 0 ? 'Jump to latest' : 'Resume'}</button>}
-      </div>
+      {phone ? phoneBar : <>
+        <div class="server-log-tools">
+          <select class="dialog-input server-log-source" aria-label="Log" value={source} onChange={(event) => choose(event.currentTarget.value as Source)}>
+            {sourceOptions}
+          </select>
+          <input class="dialog-input" type="search" aria-label="Filter log" placeholder="Filter log…" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />
+          <label><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /> Wrap</label>
+          <button type="button" class="dialog-button secondary" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
+        </div>
+        <div class="server-log-tools server-log-levels" role="group" aria-label="Show lines">
+          {levelChips}
+          <select class="dialog-input server-log-area" aria-label="Area" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
+            {areaOptions}
+          </select>
+          {errorsButton}
+        </div>
+        <div class="server-log-live">
+          <p class="server-log-note" role="status">{live}{' · '}{matches}{further}{copied === '' ? '' : ` · ${copied}`}</p>
+          {following
+            ? <button type="button" class="dialog-button secondary" onClick={() => setPaused(true)}>Pause</button>
+            : <button type="button" class="dialog-button secondary" onClick={toLatest}>{m.waiting > 0 ? 'Jump to latest' : 'Resume'}</button>}
+        </div>
+      </>}
       {m.note === null ? null : <p class="dialog-detail">{m.note}</p>}
       {m.limited ? <p class="dialog-detail">Only the last 4 MiB is shown; earlier and very long lines are left out.</p> : null}
       <div class={`server-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Server log text" onScroll={(event) => {
@@ -373,6 +474,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
           );
         })}
       </div>
+      {sheetHost === undefined ? sheet : createPortal(sheet, sheetHost.host)}
     </div>
   );
 }

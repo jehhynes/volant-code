@@ -7,7 +7,7 @@ import type { HeldView } from '@volant/shared/routes/heldRoutes';
 import { HELD_LIST, HELD_STOP } from '@volant/shared/routes/heldRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
-import { LogViewer } from '../log/logViewer.js';
+import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
 
 /** A row of Task Manager, as the server lists it. */
@@ -270,7 +270,7 @@ export function renderTaskManagerHeader(onClose: () => void): VNode {
 }
 
 /** The Task Manager pane: a 2-tab view with held sessions (sortable table and Stop confirmation) and the server log. */
-export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: HeldSessions; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void }): VNode {
+export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
   const stopping = state.stopping;
   const refresh = useRef<HTMLButtonElement>(null);
@@ -334,7 +334,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: H
       </div>
       {state.tab === 'log' ? (
         <div id="tm-panel-log" class="task-manager-panel task-manager-log-panel" role="tabpanel" aria-labelledby="tm-tab-log">
-          <LogViewer fetch={read} />
+          <LogViewer fetch={read} phone={phone} sheet={sheet} />
         </div>
       ) : (
         <div id="tm-panel-sessions" class="task-manager-panel" role="tabpanel" aria-labelledby="tm-tab-sessions">

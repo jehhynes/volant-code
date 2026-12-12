@@ -395,3 +395,135 @@ describe('the server log sheet', () => {
     expect(lines()).toEqual(['older', 'recent']);
   });
 });
+
+describe('the server log on a phone', () => {
+  const text = [
+    '2026-11-26T10:00:01.000Z debug voice: now for session s1',
+    '2026-11-26T10:00:02.000Z warn  sessions: could not list running Codex sessions',
+    '2026-11-26T10:00:03.000Z error server: unexpected error: boom',
+    '2026-11-26T10:00:04.000Z info  server: listening',
+  ].join('\n') + '\n';
+  const filters = () => host.querySelector<HTMLButtonElement>('.server-log-bar .filters-button')!;
+  const sheet = () => document.querySelector<HTMLElement>('.dialog.server-log-sheet');
+  const foot = (label: string) => [...sheet()!.querySelectorAll<HTMLButtonElement>('.dialog-foot button')].find((one) => one.textContent === label)!;
+  const pick = async (select: HTMLSelectElement, value: string) => { await act(() => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }); };
+
+  it('keeps the filter, Filters with its count and Pause on one row, and the status on one line', async () => {
+    const read = vi.fn().mockResolvedValue(reply(text));
+    await act(() => render(<LogViewer fetch={read} phone />, host));
+    await flush();
+    expect([...host.querySelector('.server-log-bar')!.children].map((one) => one.getAttribute('aria-label'))).toEqual(['Filter log', 'Filters', 'Pause']);
+    expect(host.querySelector('select, .server-log-chip, input[type=checkbox]')).toBeNull();
+    expect(button('Copy shown lines')).toBeUndefined();
+    expect(filters().querySelector('.filters-count')).toBeNull();
+    const time = new Date('2026-11-26T10:00:04.000Z').toLocaleTimeString();
+    expect(status()).toBe(`● Live · ${time} · 3 of 4 lines`);
+    expect(host.querySelector('.server-log-status')).not.toBeNull();
+    const filter = host.querySelector<HTMLInputElement>('input[type=search]')!;
+    await act(() => { filter.value = 'server'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(status()).toBe(`● Live · ${time} · 2 of 4 lines`);
+    // Pause turns into Play, which resumes.
+    const pause = host.querySelector<HTMLButtonElement>('.server-log-pause')!;
+    expect(pause.querySelector('.codicon-debug-pause')).not.toBeNull();
+    await act(() => pause.click());
+    const play = host.querySelector<HTMLButtonElement>('.server-log-pause')!;
+    expect(play.getAttribute('aria-label')).toBe('Resume');
+    expect(play.querySelector('.codicon-play')).not.toBeNull();
+    expect(status()).toBe('Paused · 2 of 4 lines');
+    await act(() => play.click());
+    expect(host.querySelector('.server-log-pause')!.getAttribute('aria-label')).toBe('Pause');
+  });
+
+  it('opens the filters in a sheet that applies each change at once, counts the changed ones on Filters, and resets them', async () => {
+    const read = vi.fn().mockResolvedValue(reply(text));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    await act(() => render(<LogViewer fetch={read} phone />, host));
+    await flush();
+    expect(sheet()).toBeNull();
+    await act(() => filters().click());
+    expect(sheet()!.getAttribute('aria-modal')).toBe('true');
+    expect(sheet()!.querySelector('.dialog-title')!.textContent).toBe('Log filters');
+    expect([...sheet()!.querySelectorAll('.dialog-label, legend')].map((one) => one.textContent)).toEqual(['Log', 'Show lines', 'Area']);
+    expect(foot('Reset').disabled).toBe(true);
+    expect(filters().getAttribute('aria-expanded')).toBe('true');
+
+    // The levels count as one filter, the area as another.
+    await click('Details');
+    expect(lines()).toHaveLength(4);
+    await click('Warnings');
+    expect(filters().getAttribute('aria-label')).toBe('Filters, 1 changed');
+    await pick(sheet()!.querySelector<HTMLSelectElement>('#server-log-sheet-area')!, 'server');
+    expect(lines()).toEqual([expect.stringContaining('boom'), expect.stringContaining('listening')]);
+    expect(filters().getAttribute('aria-label')).toBe('Filters, 2 changed');
+    expect(filters().querySelector('.filters-count')!.textContent).toBe('2');
+
+    // Wrap is a choice row; Copy shown lines says it copied in the sheet.
+    const wrap = sheet()!.querySelector<HTMLLabelElement>('.dialog-card > label.dialog-choice')!;
+    expect(wrap.textContent).toBe('Wrap long lines');
+    await act(() => wrap.querySelector('input')!.click());
+    expect(output().classList.contains('wrap')).toBe(true);
+    await click('Copy shown lines');
+    expect(writeText).toHaveBeenCalledWith('2026-11-26T10:00:03.000Z error server: unexpected error: boom\n2026-11-26T10:00:04.000Z info  server: listening\n');
+    expect(sheet()!.querySelector('.dialog-note')!.textContent).toBe('Copied');
+
+    // Reset restores the log, the levels and the area, and leaves Wrap.
+    await act(() => foot('Reset').click());
+    expect(filters().getAttribute('aria-label')).toBe('Filters');
+    expect(lines()).toHaveLength(3);
+    expect(output().classList.contains('wrap')).toBe(true);
+
+    // Another log counts too and starts the view again; Done closes the sheet, as Escape and the backdrop do.
+    read.mockResolvedValue(reply('2026-11-26T10:00:05.000Z info  holder: ready\n', false, { file: 'h1' }));
+    await pick(sheet()!.querySelector<HTMLSelectElement>('#server-log-sheet-source')!, 'holder');
+    await flush();
+    expect(read).toHaveBeenLastCalledWith('/v1/page/server-log?lines=500&log=holder', expect.anything());
+    expect(filters().getAttribute('aria-label')).toBe('Filters, 1 changed');
+    await act(() => foot('Done').click());
+    expect(sheet()).toBeNull();
+    expect(filters().getAttribute('aria-expanded')).toBe('false');
+    await act(() => filters().click());
+    await act(() => { sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(sheet()).toBeNull();
+    await act(() => filters().click());
+    await act(() => document.querySelector<HTMLElement>('.dialog-backdrop')!.click());
+    expect(sheet()).toBeNull();
+  });
+
+  it('draws the sheet into its host and has the page take it in as it opens and closes', async () => {
+    const read = vi.fn().mockResolvedValue(reply(text));
+    const sheetHost = document.body.appendChild(document.createElement('div'));
+    const sync = vi.fn();
+    await act(() => render(<LogViewer fetch={read} phone sheet={{ host: sheetHost, sync }} />, host));
+    await flush();
+    sync.mockClear();
+    await act(() => filters().click());
+    expect(sheetHost.querySelector('.dialog.server-log-sheet')).not.toBeNull();
+    expect(host.querySelector('.dialog')).toBeNull();
+    expect(sync).toHaveBeenCalledTimes(1);
+    await act(() => foot('Done').click());
+    expect(sheetHost.querySelector('.dialog')).toBeNull();
+    expect(sync).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes the sheet outside the phone\'s layout, so it does not open again unasked on the way back', async () => {
+    const read = vi.fn().mockResolvedValue(reply(text));
+    await act(() => render(<LogViewer fetch={read} phone />, host));
+    await flush();
+    await act(() => filters().click());
+    expect(sheet()).not.toBeNull();
+    await act(() => render(<LogViewer fetch={read} phone={false} />, host));
+    expect(sheet()).toBeNull();
+    await act(() => render(<LogViewer fetch={read} phone />, host));
+    expect(sheet()).toBeNull();
+  });
+
+  it('keeps the desktop bars outside the phone\'s layout', async () => {
+    const read = vi.fn().mockResolvedValue(reply(text));
+    await act(() => render(<LogViewer fetch={read} />, host));
+    await flush();
+    expect(host.querySelector('.server-log-bar, .filters-button')).toBeNull();
+    expect(host.querySelector('select[aria-label=Log]')).not.toBeNull();
+    expect(button('Pause')).not.toBeUndefined();
+  });
+});

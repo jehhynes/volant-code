@@ -44,6 +44,20 @@
 .history-view button.hist-chips-toggle { display: none; align-items: center; gap: var(--vc-gap-icon); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 20 / 13); border: 1px solid var(--vc-raised-border); background: transparent; color: var(--vc-foreground); min-width: var(--vc-target-small, auto); min-height: var(--vc-target-small, auto);
   &.filtered { border-color: var(--vc-selected); background: var(--vc-selected-background); }
 }
+/* The phone's bar: the filter and Filters, which opens the filter sheet with the chips and Expand all and Collapse all. */
+.hist-phone-bar { flex: 1 1 100%; display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0;
+  & > .hist-filter-box { flex: 1 1 auto; min-width: 0; }
+  & > .filters-button { flex: none; }
+}
+.hist-filters-sheet {
+  & .hist-sheet-chips { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); }
+  & .hist-chip { box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-capsule); font: inherit; background: transparent; color: var(--vc-muted); cursor: pointer;
+    &.on { border-color: var(--vc-selected); color: var(--vc-foreground); background: var(--vc-selected-background); }
+  }
+  & .hist-sheet-all { justify-content: flex-start;
+    & > .dialog-button { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); }
+  }
+}
 .hist-find { flex: 1 1 100%; display: flex; align-items: center; gap: var(--vc-space); min-width: 0; }
 .hist-filter-box { flex: 1 1 auto; min-width: 90px; display: flex; align-items: center; gap: var(--vc-gap-inline); height: var(--vc-control-height-compact); padding: 0 var(--vc-field-padding-x); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-placeholder); min-height: var(--vc-target, auto);
   &:focus-within { border-color: var(--vc-focus); }

@@ -61,7 +61,7 @@ import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 
 /** The hosts the tree draws into through portals. */
-export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk'>;
+export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk' | 'statesDialog'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'toast'> & {
@@ -92,7 +92,7 @@ export interface PageTreeOwners {
   readonly history: Pick<HistoryFeature, 'open'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
   readonly links: Pick<Links, 'Place' | 'hostLaunch'>;
-  readonly layers: Pick<PageLayers, 'Sync'>;
+  readonly layers: Pick<PageLayers, 'Sync' | 'sync'>;
   readonly consoles: Pick<ConsoleFeature, 'Covered'>;
   readonly seen: Pick<SeenMarks, 'Check'>;
   readonly cards: Pick<CardLinks, 'Waiting' | 'Wanted'>;
@@ -144,6 +144,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const covered = (): boolean => layout.maximized() && shownNow().side;
   /** Reads the server log, one function for every draw, so a draw does not start the log's read again. */
   const readLog: typeof fetch = (...args) => ports.fetch(...args);
+  // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
+  const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
   /** The list's header and its dialogs for the server's latest header and list. */
   const listHeaderTree = (): ComponentChild[] => [
     createPortal(
@@ -277,7 +279,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
           ),
         ),
         null,
-        { id: 'task-manager', classes: ['task-manager-pane'], content: h(TaskManagerPane, { held: header.held, fetch: readLog, onOpenWorkItem: openWorkItem }) },
+        { id: 'task-manager', classes: ['task-manager-pane'], content: h(TaskManagerPane, { held: header.held, fetch: readLog, onOpenWorkItem: openWorkItem, phone: isPhone(), sheet: logSheet }) },
         null,
       );
     }

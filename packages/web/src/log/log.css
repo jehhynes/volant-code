@@ -31,3 +31,17 @@
   @media (max-width: 600px) { flex: none; }
 }
 .server-log-earlier { padding-bottom: calc(var(--vc-space) * 2); font-family: var(--vc-font, sans-serif); white-space: normal; }
+/* The phone's bar: the filter, Filters with its count and Pause or Play on one row, the status on one line, the rest in the Log filters sheet. */
+.server-log-bar { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); flex: none;
+  & > .dialog-input { flex: 1 1 auto; min-width: 0; width: auto; min-height: var(--vc-target, calc(var(--vc-space) * 8)); }
+  & > .dialog-button { flex: none; }
+}
+.server-log-pause { display: inline-flex; align-items: center; justify-content: center; min-width: var(--vc-target, var(--vc-control-height-large)); padding: 0; }
+.server-log-status { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-log-sheet {
+  & .server-log-levels { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); }
+  & .server-log-errors { align-self: flex-start; min-height: var(--vc-target, auto); }
+  & .dialog-card > .dialog-choice { min-height: 44px; }
+  & .dialog-choice > input { margin: 0; }
+  & .server-log-sheet-actions { justify-content: flex-start; }
+}

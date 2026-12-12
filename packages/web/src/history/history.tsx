@@ -33,7 +33,7 @@ export interface HistoryUi {
   readonly runs: readonly string[];
   /** The state the States dialog shows; null while it is closed. */
   readonly state: StateAt | null;
-  /** Whether a narrow pane shows the filter chips. */
+  /** Whether a narrow pane shows the filter chips, or a phone the filter sheet. */
   readonly chips: boolean;
 }
 
@@ -60,8 +60,10 @@ export type HistoryTarget =
 export interface HistoryActions {
   /** Hides a chip's category, or shows it again. */
   chip(category: string): void;
-  /** Shows or hides the filter chips on a narrow pane. */
+  /** Shows or hides the filter chips on a narrow pane, or the phone's filter sheet. */
   chips(): void;
+  /** Shows every chip's category again. */
+  resetChips(): void;
   /** Opens or closes a group. */
   section(key: string, open: boolean): void;
   /** Expand all opens the groups and the runs; Collapse all closes them. */
@@ -477,6 +479,72 @@ export function renderStatesDialog(open: HistoryOpen | null, state: StateView | 
   return at === null || states.length === 0 ? null : <StatesDialog states={states} id={at.id} now={now} />;
 }
 
+/**
+ * The phone's filter sheet while open (`ui.chips`): a chip for each type of entry, which shows or hides it at once, and Expand all and
+ * Collapse all, which close the sheet; Reset shows every type and Done closes the sheet.
+ */
+export function renderFiltersSheet(open: HistoryOpen | null, phone: boolean): VNode | null {
+  return !phone || open?.view == null || !open.ui.chips ? null : <FiltersSheet ui={open.ui} categories={open.categories} />;
+}
+
+function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly HistoryCategory[] }) {
+  const actions = HistoryActionsContext.use();
+  const close = (): void => actions.chips();
+  const all = (expand: boolean): void => {
+    actions.all(expand);
+    actions.chips();
+  };
+
+  return (
+    <ModalFrame
+      title="Timeline filters"
+      titleId="hist-filters-title"
+      dismiss={close}
+      escape={close}
+      wide="hist-filters-sheet"
+      buttons={
+        <>
+          <button type="button" class="dialog-button secondary" disabled={ui.hidden.length === 0} onClick={() => actions.resetChips()}>
+            Reset
+          </button>
+          <button type="button" class="dialog-button primary" onClick={close}>
+            Done
+          </button>
+        </>
+      }
+    >
+      <fieldset class="dialog-field">
+        <legend>Show</legend>
+        <div class="hist-sheet-chips">
+          {categories.map(({ key: category, label, icon }) => {
+            const on = !ui.hidden.includes(category);
+
+            return (
+              <button type="button" class={`hist-chip${on ? ' on' : ''}`} data-action="history-chip" data-category={category} aria-pressed={on} onClick={() => actions.chip(category)}>
+                <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <fieldset class="dialog-field">
+        <legend>Groups</legend>
+        <div class="dialog-buttons hist-sheet-all">
+          <button type="button" class="dialog-button secondary" data-action="history-all" data-all="open" onClick={() => all(true)}>
+            <span class="codicon codicon-expand-all" aria-hidden="true"></span>
+            <span>Expand all</span>
+          </button>
+          <button type="button" class="dialog-button secondary" data-action="history-all" data-all="close" onClick={() => all(false)}>
+            <span class="codicon codicon-collapse-all" aria-hidden="true"></span>
+            <span>Collapse all</span>
+          </button>
+        </div>
+      </fieldset>
+    </ModalFrame>
+  );
+}
+
 function Markdown({ text, class: name }: { text: string; class: string }) {
   return <MarkdownBody class={`${name} md-doc body`}>{trusted(renderMarkdown(stripQuestionMarkup(text)))}</MarkdownBody>;
 }
@@ -704,9 +772,62 @@ function GroupHead({ group }: { group: Group }) {
   );
 }
 
-/** The timeline's toolbar: the filter, Expand all and Collapse all, then the chips under them. */
-function Toolbar({ ui, categories }: { ui: HistoryUi; categories: readonly HistoryCategory[] }) {
+/** The timeline's filter box. */
+function FilterBox({ ui }: { ui: HistoryUi }) {
   const actions = HistoryActionsContext.use();
+
+  return (
+    <label class="hist-filter-box">
+      <span class="codicon codicon-search" aria-hidden="true"></span>
+      <input
+        type="search"
+        class="hist-filter"
+        placeholder="Filter"
+        aria-label="Filter the timeline"
+        value={ui.query}
+        autocomplete="off"
+        spellcheck={false}
+        onInput={(event) => actions.filter(event.currentTarget.value)}
+      />
+    </label>
+  );
+}
+
+/**
+ * The timeline's toolbar: the filter, Expand all and Collapse all, then the chips under them. On a phone (`phone`) the filter and Filters,
+ * with the count of types hidden, share one row, and Filters opens the filter sheet (`renderFiltersSheet`) with the chips and Expand all and
+ * Collapse all.
+ */
+function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonly HistoryCategory[]; phone: boolean }) {
+  const actions = HistoryActionsContext.use();
+
+  if (phone) {
+    const hidden = ui.hidden.length;
+
+    return (
+      <div class="hist-toolbar">
+        <h2 class="hist-tl-title">
+          Timeline <span class="hist-order">Newest first</span>
+        </h2>
+        <div class="hist-phone-bar">
+          <FilterBox ui={ui} />
+          <button
+            type="button"
+            class="dialog-button secondary filters-button"
+            data-action="history-chips"
+            aria-haspopup="dialog"
+            aria-expanded={ui.chips}
+            aria-label={hidden === 0 ? 'Filters' : `Filters, ${hidden} hidden`}
+            onClick={() => actions.chips()}
+          >
+            <span class="codicon codicon-filter" aria-hidden="true"></span>
+            <span>Filters</span>
+            {hidden === 0 ? null : <span class="filters-count" aria-hidden="true">{hidden}</span>}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div class="hist-toolbar">
@@ -715,21 +836,9 @@ function Toolbar({ ui, categories }: { ui: HistoryUi; categories: readonly Histo
       </h2>
       <div class={`hist-tools${ui.chips ? ' chips-open' : ''}`}>
         {/* The filter has a line of its own, and the chips wrap on the lines under it, so neither covers the other at any width (the operator's
-            decision, 2026-11-26). A narrow pane folds the chips behind Filters, so a phone's first screen still holds the pinned state. */}
+            decision, 2026-11-26). A narrow pane folds the chips behind Filters, so its first screen still holds the pinned state. */}
         <span class="hist-find">
-          <label class="hist-filter-box">
-            <span class="codicon codicon-search" aria-hidden="true"></span>
-            <input
-              type="search"
-              class="hist-filter"
-              placeholder="Filter"
-              aria-label="Filter the timeline"
-              value={ui.query}
-              autocomplete="off"
-              spellcheck={false}
-              onInput={(event) => actions.filter(event.currentTarget.value)}
-            />
-          </label>
+          <FilterBox ui={ui} />
           <button type="button" class="icon" data-action="history-all" data-all="open" title="Expand all" aria-label="Expand all" onClick={() => actions.all(true)}>
             <span class="codicon codicon-expand-all" aria-hidden="true"></span>
           </button>
@@ -770,7 +879,7 @@ function Toolbar({ ui, categories }: { ui: HistoryUi; categories: readonly Histo
  * page holds before History loads, after a failed read and for a row with no ticket History. A folder link opens VS Code only on this computer's
  * page (`local`).
  */
-export function renderHistory(open: HistoryOpen | null, state: StateView | null, now: number, head: HistoryHead, local = true): VNode {
+export function renderHistory(open: HistoryOpen | null, state: StateView | null, now: number, head: HistoryHead, local = true, phone = false): VNode {
   const view = open?.view ?? null;
   const ui = open?.ui ?? EMPTY_HISTORY_UI;
   const pinnedId = state?.id ?? null;
@@ -840,7 +949,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
         </>
       ) : (
         <>
-          <Toolbar ui={ui} categories={open!.categories} />
+          <Toolbar ui={ui} categories={open!.categories} phone={phone} />
           {own === undefined && pinned !== null ? <ol class="hist-timeline hist-pinned">{pinned}</ol> : null}
           {groups.map((group) => (
             <section class={`hist-group${group.own ? ' own' : ''}${group.open ? ' open' : ''}`} key={group.section.key} data-section={group.section.key}>

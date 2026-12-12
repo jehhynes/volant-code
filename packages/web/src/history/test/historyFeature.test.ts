@@ -50,8 +50,12 @@ describe('the History feature (historyFeature.ts)', () => {
     // In the page, as a pane host is.
     const pane = document.body.appendChild(document.createElement('div'));
     const tree = document.createElement('div');
+    const statesHost = document.body.appendChild(document.createElement('div'));
 
-    onTestFinished(() => pane.remove());
+    onTestFinished(() => {
+      pane.remove();
+      statesHost.remove();
+    });
     const noop = (): void => {};
     let shownTab: string | null = null;
     const session = sessionSlice(store);
@@ -60,7 +64,7 @@ describe('the History feature (historyFeature.ts)', () => {
     session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
     list.apply({ type: 'list', groups: [listGroup('working', [row])] });
     const feature = historyFeature(
-      { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0, statesHost: document.createElement('div') },
+      { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0, statesHost },
       { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop, showing: () => (shownTab === 'history' ? feature.kind : null) }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
     );
     /** A draw that shows History's tab (`history`), or none, with the History pane drawn as the page draws it. */
@@ -72,7 +76,7 @@ describe('the History feature (historyFeature.ts)', () => {
     // The page draws again on each change of History's reads and the operator's settings.
     for (const slice of feature.changes) slice.subscribe(() => follow(shownTab));
 
-    return { feature, follow, list, opened, page, posts, pane, session, tree };
+    return { feature, follow, list, opened, page, posts, pane, session, statesHost, tree };
   };
 
   it("reads its ticket's History by its route while it shows, never while hidden, and not after the page ends", async () => {
@@ -202,6 +206,8 @@ describe('the History feature (historyFeature.ts)', () => {
   });
 
   it('keeps a run the operator opened when drawn anew until Collapse all, and shows the chips on Filters', async () => {
+    // Outside the phone's layout, where a narrow pane folds the chips behind Filters in place.
+    window.innerWidth = 1024;
     const { follow, pane, tree } = build(() => ({ status: 200, body: { view: runView, categories: [{ key: 'session', label: 'Sessions', icon: 'terminal' }] }, failure: null }));
 
     follow('history');
@@ -224,5 +230,54 @@ describe('the History feature (historyFeature.ts)', () => {
     pane.querySelector<HTMLElement>('.hist-chips-toggle')!.click();
     expect(pane.querySelector('.hist-tools')?.classList.contains('chips-open')).toBe(true);
     expect(pane.querySelector('.hist-chips-toggle')?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it("puts the chips and Expand all and Collapse all in a filter sheet on a phone, with Filters counting the types hidden", async () => {
+    const categories = [{ key: 'session', label: 'Sessions', icon: 'terminal' }, { key: 'you', label: 'You', icon: 'account' }];
+    const { follow, pane, statesHost } = build(() => ({ status: 200, body: { view: runView, categories }, failure: null }));
+    const filters = () => pane.querySelector<HTMLElement>('[data-action="history-chips"]')!;
+    const sheet = () => statesHost.querySelector<HTMLElement>('.dialog.hist-filters-sheet');
+    const foot = (label: string) => [...sheet()!.querySelectorAll<HTMLButtonElement>('.dialog-foot button')].find((one) => one.textContent?.trim() === label)!;
+
+    follow('history');
+    await vi.waitFor(() => expect(pane.querySelector('details[data-run]')).not.toBeNull());
+    // One row: the filter and Filters; no chips, Expand all or Collapse all in the pane.
+    expect(pane.querySelector('.hist-phone-bar .hist-filter')).not.toBeNull();
+    expect(pane.querySelector('.hist-chip, [data-action="history-all"], .hist-chips-toggle')).toBeNull();
+    expect(filters().getAttribute('aria-label')).toBe('Filters');
+    expect(filters().querySelector('.filters-count')).toBeNull();
+    expect(sheet()).toBeNull();
+
+    // A chip applies at once and Filters counts it; Reset shows every type again.
+    filters().click();
+    expect(sheet()?.getAttribute('aria-modal')).toBe('true');
+    expect(sheet()!.querySelector('.dialog-title')?.textContent).toBe('Timeline filters');
+    expect(foot('Reset').disabled).toBe(true);
+    sheet()!.querySelector<HTMLElement>('.hist-chip[data-category="you"]')!.click();
+    sheet()!.querySelector<HTMLElement>('.hist-chip[data-category="session"]')!.click();
+    expect(pane.querySelector('details[data-run]')).toBeNull();
+    expect(filters().getAttribute('aria-label')).toBe('Filters, 2 hidden');
+    expect(filters().querySelector('.filters-count')?.textContent).toBe('2');
+    foot('Reset').click();
+    expect(filters().getAttribute('aria-label')).toBe('Filters');
+    expect(pane.querySelector('details[data-run]')).not.toBeNull();
+
+    // Done, Escape and the backdrop close it; Expand all and Collapse all act and close it.
+    foot('Done').click();
+    expect(sheet()).toBeNull();
+    filters().click();
+    sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(sheet()).toBeNull();
+    filters().click();
+    statesHost.querySelector<HTMLElement>('.dialog-backdrop')!.click();
+    expect(sheet()).toBeNull();
+    filters().click();
+    sheet()!.querySelector<HTMLElement>('[data-action="history-all"][data-all="open"]')!.click();
+    expect(sheet()).toBeNull();
+    expect(pane.querySelector<HTMLDetailsElement>('details[data-run]')?.open).toBe(true);
+    filters().click();
+    sheet()!.querySelector<HTMLElement>('[data-action="history-all"][data-all="close"]')!.click();
+    expect(sheet()).toBeNull();
+    expect(pane.querySelector('.hist-group-toggle')?.getAttribute('aria-expanded')).toBe('false');
   });
 });

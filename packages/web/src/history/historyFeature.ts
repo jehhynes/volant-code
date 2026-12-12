@@ -10,6 +10,7 @@ import type { Documents } from '../documents/documents.js';
 import type { List } from '../list/listFeature.js';
 import type { ListSlice } from '../list/listSlice.js';
 import { tabUrl } from '../tabs/linkTab.js';
+import { isPhone } from '../shell/layout.js';
 import { usePanePlace, useScrollPlace } from '../shell/panes.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
@@ -96,6 +97,7 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
   const actions: HistoryActions = {
     chip: history.chip,
     chips: history.chips,
+    resetChips: history.resetChips,
     section: history.section,
     all: (expand) => history.all(expand, head(), session.state()?.id ?? null, now()),
     filter: history.filter,
@@ -137,7 +139,7 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
       }
     },
   };
-  const drawn = (): HistoryDrawn => ({ open: history.shown(), head: head(), state: session.state(), now: now(), actions });
+  const drawn = (): HistoryDrawn => ({ open: history.shown(), head: head(), state: session.state(), now: now(), phone: isPhone(), actions });
 
   /**
    * The History tab's pane, which keeps its body's place: not while the ticket's History loads, as a body too short for the place would lose it;

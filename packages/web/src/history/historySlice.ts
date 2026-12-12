@@ -107,8 +107,10 @@ export function historySlice(store: Store) {
 
     /** Hides a chip's category, or shows it again. */
     chip: (category: string): void => change((now) => ({ ...now, hidden: now.hidden.includes(category) ? now.hidden.filter((one) => one !== category) : [...now.hidden, category] })),
-    /** Shows or hides the filter chips on a narrow pane. */
+    /** Shows or hides the filter chips on a narrow pane, or the phone's filter sheet. */
     chips: (): void => change((now) => ({ ...now, chips: !now.chips })),
+    /** Shows every chip's category again. */
+    resetChips: (): void => change((now) => ({ ...now, hidden: [] })),
     filter: (query: string): void => change((now) => ({ ...now, query })),
     /** Opens or closes a group, once the History is read. */
     section: (key: string, open: boolean): void => {
