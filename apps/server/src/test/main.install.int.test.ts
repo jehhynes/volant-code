@@ -314,7 +314,9 @@ describe('a fresh install', () => {
 
       // A dry run reads the login entries and changes none.
       const entries = await run([server, 'autostart', 'on', '--dry-run', `--home=${home}`], env);
-      const starts = entries.stdout.split('\n').filter((line) => line.includes(server));
+      // A launchd agent lists its arguments one to a line, so its lines are read as the command they make.
+      const agents = [...entries.stdout.matchAll(/<key>ProgramArguments<\/key>\s*<array>([\s\S]*?)<\/array>/g)].map((match) => [...match[1]!.matchAll(/<string>([^<]*)<\/string>/g)].map((one) => one[1]).join(' '));
+      const starts = [...entries.stdout.replace(/<key>ProgramArguments<\/key>\s*<array>[\s\S]*?<\/array>/g, '').split('\n'), ...agents].filter((line) => line.includes(server));
 
       expect(entries.code, entries.stderr).toBe(0);
       expect(starts.length, entries.stdout).toBeGreaterThan(0);

@@ -24,7 +24,7 @@ export interface SystemNotifier {
 /** How the notifier runs a helper program, writing `input` to its standard input: its exit code and output; rejects when it cannot start. */
 export type RunHelper = (file: string, args: string[], env: NodeJS.ProcessEnv, input?: string) => Promise<{ code: number | null; stdout: string; stderr: string }>;
 
-const runHelper: RunHelper = (file, args, env, input) =>
+export const runHelper: RunHelper = (file, args, env, input) =>
   new Promise((resolve, reject) => {
     const child = spawn(file, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env, shell: false });
     let stdout = '';

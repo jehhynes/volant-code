@@ -144,7 +144,7 @@ A minimal setup for one GitHub project:
 
 ## Get started
 
-You need Windows or Linux, Node.js 26 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude` or `codex`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md) or [docs/install-linux.md](docs/install-linux.md) for platform setup.
+You need Windows, Linux or macOS, Node.js 26 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude` or `codex`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md), [docs/install-linux.md](docs/install-linux.md) or [docs/install-macos.md](docs/install-macos.md) for platform setup.
 
 ```bash
 git clone https://github.com/jehhynes/volant-code.git

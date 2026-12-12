@@ -59,6 +59,10 @@ The launcher runs `google-chrome` from your PATH. Its window groups under the la
 
 Open the app once while connected to verify the server and warm its shell cache. Later offline starts and reloads may show that cached shell for the verified origin; it contains no work items or conversations. Website frames stay hidden until live origin, setting and sign-in checks pass again. An unknown origin or explicit refusal cannot use the offline fallback; a refusal forgets the earlier verification. When connectivity returns, the open app verifies again and reconnects. Desktop notification permission must still be granted from the ordinary page.
 
+### App shortcut on macOS
+
+The form makes no macOS shortcut. On a Mac, open the hosted app window from an ordinary Volant Code page with More actions › Open in the extension.
+
 ## Building and releasing from the repository
 
 For changes to `extensions/chrome` or `extensions/firefox`, run `npm run build` and `npm run lint --workspace @volant/firefox` (which must report no errors). Reload `extensions/chrome/dist` in `chrome://extensions` or load `extensions/firefox/dist/manifest.json` temporarily in `about:debugging`.

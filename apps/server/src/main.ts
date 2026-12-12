@@ -437,11 +437,12 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
   return 4;
 }
 
-/** Runs `server.js autostart` with the real registry or desktop entries. */
+/** Runs `server.js autostart` with the real registry, desktop entries or launchd agents. */
 async function autostart(home: string, rest: readonly string[]): Promise<number> {
   return runAutostart(rest, {
     system: autostartSystem(process.platform),
     os: process.platform,
+    uid: process.getuid?.(),
     osHome: homedir(),
     env: process.env,
     run: (command, args) =>
@@ -509,8 +510,8 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
     return 1;
   }
 
-  if (process.platform !== 'win32' && process.platform !== 'linux') {
-    process.stderr.write(`server.js supervise works on Windows and Linux, not ${process.platform}.\n`);
+  if (autostartSystem(process.platform) === null) {
+    process.stderr.write(`server.js supervise works on Windows, Linux and macOS, not ${process.platform}.\n`);
     return 1;
   }
 

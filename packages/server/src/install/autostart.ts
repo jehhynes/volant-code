@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, posix, win32 } from 'node:path';
+import { caseKey } from '@volant/domain/git/pathCase';
 
 /**
  * What the login start and the `volant:` link run: `<runtime> <bundle> start --no-wait --home=<home folder>`. They name no config folder, so `server.js start`
@@ -22,14 +23,17 @@ export interface AutostartDeps {
   supervisorRunning(address: string): Promise<boolean>;
   /** Asks the supervisor on the address to stop and waits until it has; false when none ran, and throws when it does not stop. */
   stopSupervisor(address: string): Promise<boolean>;
-  /** Writes and removes files; the real file system unless a test gives its own. */
-  files?: { write(path: string, data: string | Uint8Array): void; remove(path: string): void };
+  /** The user's ID, whose launchd domain `gui/<uid>` takes the macOS agents. */
+  uid?: number | undefined;
+  /** Writes, removes and moves files and folders; the real file system unless a test gives its own. */
+  files?: { write(path: string, data: string | Uint8Array): void; remove(path: string, folder?: boolean): void; move?(from: string, to: string): void };
 }
 
 export type Step =
-  | { kind: 'run'; command: string; args: string[] }
+  | { kind: 'run'; command: string; args: string[]; /** Exit codes besides 0 that count as done, such as launchctl's for a job that is not loaded. */ ok?: number[] }
   | { kind: 'write'; path: string; content: string; utf16?: boolean }
-  | { kind: 'remove'; path: string }
+  | { kind: 'remove'; path: string; /** Removes a folder and what it holds. */ folder?: boolean }
+  | { kind: 'move'; from: string; to: string; /** Done when nothing is at `from`. */ optional?: boolean }
   | { kind: 'stop-supervisor'; address: string };
 
 /** What is registered now: each entry's command, or null when there is none, and whether this Volant Code folder's supervisor runs. */
@@ -66,7 +70,7 @@ export const LINK_URL = 'volant:start';
 /** The hash that names another Volant Code folder's entries apart from the user's own; empty for the user's own. */
 export function nameSuffix(entry: StartEntry, osHome: string, platform: NodeJS.Platform): string {
   const resolve = platform === 'win32' ? win32.resolve : posix.resolve;
-  const same = platform === 'win32' ? resolve(entry.home).toLowerCase() === resolve(osHome).toLowerCase() : resolve(entry.home) === resolve(osHome);
+  const same = caseKey(resolve(entry.home), platform) === caseKey(resolve(osHome), platform);
 
   return same ? '' : createHash('sha256').update(resolve(entry.home)).digest('hex').slice(0, 8);
 }
@@ -80,12 +84,22 @@ export function superviseArguments(entry: StartEntry): string[] {
   return [entry.runtime, entry.bundle, 'supervise', `--home=${entry.home}`];
 }
 
-/** The supervisor's scheduled task, `Volant Code supervisor`, or its systemd user unit, `volant-supervisor.service`; another Volant Code folder's carry its hash. */
+/** The prefix of the macOS launchd agents' labels and the link app's bundle ID. */
+export const LAUNCHD_PREFIX = 'com.volantcode';
+
+/**
+ * The supervisor's scheduled task, `Volant Code supervisor`, its systemd user unit, `volant-supervisor.service`, or its launchd agent's label,
+ * `com.volantcode.supervisor`; another Volant Code folder's carry its hash.
+ */
 export function supervisorName(entry: StartEntry, osHome: string, platform: NodeJS.Platform): string {
   const hash = nameSuffix(entry, osHome, platform);
 
   if (platform === 'win32') {
     return hash === '' ? 'Volant Code supervisor' : `Volant Code supervisor ${hash}`;
+  }
+
+  if (platform === 'darwin') {
+    return hash === '' ? `${LAUNCHD_PREFIX}.supervisor` : `${LAUNCHD_PREFIX}.supervisor.${hash}`;
   }
 
   return hash === '' ? 'volant-supervisor.service' : `volant-supervisor-${hash}.service`;
@@ -99,12 +113,13 @@ export function supervisesBundle(command: string, entry: StartEntry, platform: N
   const shape = platform === 'win32' ? /^"[^"]*" \/\/B \/\/Nologo \/\/E:JScript "[^"]*" "[^"]*" "([^"]*)" "supervise"/ : /^"[^"]*" "([^"]*)" "supervise"/;
   const script = shape.exec(command)?.[1];
 
-  return script !== undefined && (platform === 'win32' ? script.toLowerCase() === entry.bundle.toLowerCase() : script === entry.bundle);
+  return script !== undefined && caseKey(script, platform) === caseKey(entry.bundle, platform);
 }
 
 /**
- * Why an entry cannot be written safely, or null. Windows expands `%` in a link's command and both platforms split at `"`; a desktop entry's
- * `Exec` also gives meaning to `\`, `$` and \`, which a quoted path would then need escaped twice, so those are refused instead.
+ * Why an entry cannot be written safely, or null. Windows expands `%` in a link's command and every platform splits at `"`; a desktop entry's
+ * `Exec` and the macOS link's shell command also give meaning to `\`, `$` and \`, which a quoted path would then need escaped twice, so those
+ * are refused instead.
  */
 export function unsafe(entry: StartEntry, platform: NodeJS.Platform): string | null {
   const refused = platform === 'win32' ? /["%\r\n]/ : /["%\r\n\\$`]/;
@@ -127,7 +142,7 @@ export function desktopExec(args: readonly string[]): string {
 export function namesBundle(command: string, entry: StartEntry, platform: NodeJS.Platform): boolean {
   const script = /^"[^"]*" "([^"]*)" "start"/.exec(command)?.[1];
 
-  return script !== undefined && (platform === 'win32' ? script.toLowerCase() === entry.bundle.toLowerCase() : script === entry.bundle);
+  return script !== undefined && caseKey(script, platform) === caseKey(entry.bundle, platform);
 }
 
 export function describeStep(step: Step): string {
@@ -138,6 +153,8 @@ export function describeStep(step: Step): string {
       return `write ${step.path}${step.utf16 === true ? ' (UTF-16)' : ''}:\n${step.content}`;
     case 'remove':
       return `remove ${step.path}`;
+    case 'move':
+      return `move ${step.from} to ${step.to}${step.optional === true ? ' if it is there' : ''}`;
     case 'stop-supervisor':
       return `stop the supervisor on ${step.address}`;
   }
@@ -150,7 +167,8 @@ export async function applySteps(steps: readonly Step[], deps: AutostartDeps): P
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, data);
     },
-    remove: (path: string) => rmSync(path, { force: true }),
+    remove: (path: string, folder?: boolean) => rmSync(path, { force: true, recursive: folder === true }),
+    move: (from: string, to: string) => renameSync(from, to),
   };
 
   for (const step of steps) {
@@ -159,13 +177,17 @@ export async function applySteps(steps: readonly Step[], deps: AutostartDeps): P
         // schtasks reads a task definition as UTF-16 with a byte order mark.
         files.write(step.path, step.utf16 === true ? Buffer.from(`\ufeff${step.content}`, 'utf16le') : step.content);
       } else if (step.kind === 'remove') {
-        files.remove(step.path);
+        files.remove(step.path, step.folder);
+      } else if (step.kind === 'move') {
+        if (!(step.optional === true && !existsSync(step.from))) {
+          (files.move ?? renameSync)(step.from, step.to);
+        }
       } else if (step.kind === 'stop-supervisor') {
         await deps.stopSupervisor(step.address);
       } else {
         const result = await deps.run(step.command, step.args);
 
-        if (result.code !== 0) {
+        if (result.code !== 0 && !(step.ok ?? []).includes(result.code)) {
           return `${describeStep(step)} failed with exit code ${result.code}: ${result.stdout.trim()}`;
         }
       }
@@ -216,7 +238,7 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
   const system = cli.system;
 
   if (system === null) {
-    cli.err(`server.js autostart works on Windows and Linux, not ${cli.os}.\n`);
+    cli.err(`server.js autostart works on Windows, Linux and macOS, not ${cli.os}.\n`);
     return 1;
   }
 

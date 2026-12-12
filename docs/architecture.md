@@ -113,7 +113,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 
 ## Server lifecycle and security boundaries
 
-- **Single instance and config folder:** One server runs per Volant Code folder (`~/.volant`), guarded by an OS lock (named pipe on Windows, socket on Linux) and described by `server.json`. `config.json` in the Volant Code folder points to the config folder holding `settings.json`, so settings can live in a separate git repo. `--home=<dir>` isolates the entire Volant Code folder for tests and acceptance runs.
+- **Single instance and config folder:** One server runs per Volant Code folder (`~/.volant`), guarded by an OS lock (named pipe on Windows, socket on Linux and macOS) and described by `server.json`. `config.json` in the Volant Code folder points to the config folder holding `settings.json`, so settings can live in a separate git repo. `--home=<dir>` isolates the entire Volant Code folder for tests and acceptance runs.
 - **Install and handover restart:** `npm run install-local` stages verified release files (checked by SHA-256) and installs the holder before the server bundle. A running server watches its bundle and hands over cleanly to the new build once quiet, without dropping open sessions. An optional supervisor (`server.js autostart on`) restarts crashed servers while respecting intentional stops.
 - **Three network surfaces:**
   - **Local control port (ephemeral loopback):** Authenticated with a bearer token from `server.json` (used by CLI commands, hooks, and session reports).

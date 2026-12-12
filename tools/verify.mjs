@@ -6,7 +6,7 @@
 // dependents, unless a file outside every workspace changed. `--force` checks
 // everything. `--full`, which GitHub Actions runs, builds, typechecks and runs
 // every workspace's tests, integration tests included, with coverage thresholds by
-// default, and the tools' tests (tools/test) without. `--without-coverage=server|rest` selects a Windows test group without
+// default, and the tools' tests (tools/test) without. `--without-coverage=server|rest` selects a Windows or macOS test group without
 // coverage; `rest` includes the tools' tests.
 //
 // Checks run without the caller's GIT_* variables and fail if they changed the

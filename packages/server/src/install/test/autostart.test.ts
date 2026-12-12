@@ -1,9 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AUTOSTART_USAGE, runAutostart, supervisesBundle, supervisorName, windowsCommandLine } from '../autostart.js';
 import { linuxAutostart, supervisorUnit } from '../autostart/linux.js';
+import { agentCommand, launchAgent, linkScript, LSREGISTER, macAutostart } from '../autostart/macos.js';
 import { HIDDEN_LAUNCHER, LINK_KEY, regValue, RUN_KEY, runValueName, supervisorTaskXml, taskCommand, windowsAutostart } from '../autostart/windows.js';
 import { supervisorAddress, supervisorOffPath } from '../../lifecycle/supervise.js';
 import type { AutostartCli } from '../autostart.js';
@@ -314,7 +315,7 @@ describe('server.js autostart on Windows', () => {
 
     const cases: Array<[Partial<AutostartCli>, string]> = [
       [{ electron: true }, `Run server.js autostart with Node.js, as node ${BUNDLE} autostart, so the server does not start with VS Code's runtime.\n`],
-      [{ system: null, os: 'darwin' }, 'server.js autostart works on Windows and Linux, not darwin.\n'],
+      [{ system: null, os: 'freebsd' }, 'server.js autostart works on Windows, Linux and macOS, not freebsd.\n'],
       [{ home: 'C:\\Users\\100%', bundle: 'C:\\Users\\100%\\.volant\\server.js' }, 'Refused: C:\\Users\\100%\\.volant\\server.js holds a character the login start cannot quote safely (" % or a line break).\n'],
       [{ env: { SystemRoot: 'C:\\Windows' } }, 'Refused: USERNAME is not set, so the supervisor task cannot name the user whose logon starts it.\n'],
       [{ exists: () => false }, `No server is installed in ${BUNDLE}; run <extension folder>/dist/server.js install first.\n`],
@@ -426,5 +427,171 @@ describe('server.js autostart on Linux', () => {
     expect(await runAutostart(['on'], cli)).toBe(1);
     expect(err.join('')).toContain('holds a character the login start cannot quote safely');
     expect(existsSync(join(xdg, 'config'))).toBe(false);
+  });
+});
+
+describe('server.js autostart on macOS', () => {
+  let osHome: string;
+
+  beforeEach(() => {
+    osHome = mkdtempSync(join(tmpdir(), 'volant-autostart-'));
+  });
+
+  afterEach(() => {
+    rmSync(osHome, { recursive: true, force: true });
+  });
+
+  const HOME = '/Users/me';
+  const NODE_MAC = '/opt/homebrew/bin/node';
+  const BUNDLE_MAC = '/Users/me/.volant/server.js';
+  const ENTRY = { runtime: NODE_MAC, bundle: BUNDLE_MAC, home: HOME };
+  const START = `"${NODE_MAC}" "${BUNDLE_MAC}" "start" "--no-wait" "--home=${HOME}"`;
+  const SUPERVISE_MAC = `"${NODE_MAC}" "${BUNDLE_MAC}" "supervise" "--home=${HOME}"`;
+
+  /** The agents and the link app are real files under a temporary OS home; this Volant Code folder is another, so its names carry a hash. */
+  const mac = (runs: string[][], overrides: Partial<AutostartCli> = {}): Fake => {
+    const made = fake({
+      system: macAutostart,
+      os: 'darwin',
+      osHome,
+      uid: 501,
+      env: { PATH: "/opt/homebrew/bin:/usr/bin:/bin:/Users/me/it's" },
+      home: HOME,
+      runtime: NODE_MAC,
+      bundle: BUNDLE_MAC,
+      configDir: async () => '/Users/me/.volant',
+      run: async (command, args) => {
+        runs.push([command, ...args]);
+
+        // osacompile makes the app folder that the steps after it write into.
+        if (command === '/usr/bin/osacompile') {
+          mkdirSync(join(args[1]!, 'Contents', 'Resources'), { recursive: true });
+        }
+
+        return command === '/bin/launchctl' && args[0] === 'bootout' ? { code: 3, stdout: 'Boot-out failed: 3: No such process' } : { code: 0, stdout: '' };
+      },
+      ...overrides,
+    });
+
+    delete (made.cli as { files?: unknown }).files;
+
+    return made;
+  };
+
+  it('writes the login agent, builds and registers the volant: link app, loads the supervisor agent, and removes all three', async () => {
+    const runs: string[][] = [];
+    const { cli, out, supervising } = mac(runs);
+    const label = supervisorName(ENTRY, osHome, 'darwin');
+    const hash = label.slice('com.volantcode.supervisor.'.length);
+    const agents = join(osHome, 'Library', 'LaunchAgents');
+    const login = join(agents, `com.volantcode.start.${hash}.plist`);
+    const unit = join(agents, `${label}.plist`);
+    const app = join(osHome, 'Applications', 'Volant Code Link.app');
+    const staged = join(osHome, 'Applications', '.volant-link-new.app');
+    const source = join(osHome, 'Applications', '.volant-link.applescript');
+    const info = join(staged, 'Contents', 'Info.plist');
+
+    expect(hash).toMatch(/^[0-9a-f]{8}$/);
+    expect(await runAutostart(['on'], cli)).toBe(0);
+    expect(agentCommand(readFileSync(login, 'utf8'))).toBe(START);
+    expect(agentCommand(readFileSync(unit, 'utf8'))).toBe(SUPERVISE_MAC);
+    expect(readFileSync(join(app, 'Contents', 'Resources', 'start-command'), 'utf8')).toBe(`${START}\n`);
+    // The app is built and signed beside its place, then moved there; the script osacompile read is removed once compiled.
+    expect([existsSync(source), existsSync(staged)]).toEqual([false, false]);
+    expect(runs).toEqual([
+      ['/usr/bin/osacompile', '-o', staged, source],
+      ['/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', 'com.volantcode.link', info],
+      ['/usr/bin/plutil', '-replace', 'CFBundleURLTypes', '-json', '[{"CFBundleURLName":"Volant Code link","CFBundleURLSchemes":["volant"],"CFBundleTypeRole":"Viewer"}]', info],
+      ['/usr/bin/plutil', '-replace', 'LSUIElement', '-bool', 'YES', info],
+      ['/usr/bin/codesign', '--force', '--sign', '-', staged],
+      [LSREGISTER, '-f', app],
+      // launchctl's answer for a job that is not loaded counts as done.
+      ['/bin/launchctl', 'bootout', `gui/501/${label}`],
+      ['/bin/launchctl', 'bootstrap', 'gui/501', unit],
+    ]);
+    expect(supervising.stops).toEqual([supervisorAddress(HOME, 'darwin')]);
+    expect(out.join('')).toContain(`A supervisor, the launchd agent ${label}, starts it again if it stops without server.js --stop.\n`);
+
+    out.length = 0;
+    supervising.now = true;
+    expect(await runAutostart([], cli)).toBe(0);
+    expect(out.join('')).toBe(`Login start: ${START}\nvolant: link: ${START}\nSupervisor: ${SUPERVISE_MAC} (running)\n`);
+
+    runs.length = 0;
+    expect(await runAutostart(['off'], cli)).toBe(0);
+    expect([existsSync(login), existsSync(app), existsSync(unit)]).toEqual([false, false, false]);
+    expect(runs).toEqual([
+      ['/bin/launchctl', 'bootout', `gui/501/com.volantcode.start.${hash}`],
+      [LSREGISTER, '-u', app],
+      ['/bin/launchctl', 'bootout', `gui/501/${label}`],
+    ]);
+    expect(supervising.stops).toEqual([supervisorAddress(HOME, 'darwin'), supervisorAddress(HOME, 'darwin')]);
+  });
+
+  it('names the agents without a hash for the user\'s own Volant Code folder, and fails on a launchctl error other than a job not loaded', async () => {
+    const runs: string[][] = [];
+    const own = { runtime: NODE_MAC, bundle: join(osHome, '.volant', 'server.js'), home: osHome };
+
+    expect(supervisorName(own, osHome, 'darwin')).toBe('com.volantcode.supervisor');
+    // macOS volumes ignore case, so another spelling of the home folder is the same folder.
+    expect(supervisorName({ ...own, home: osHome.toUpperCase() }, osHome, 'darwin')).toBe('com.volantcode.supervisor');
+
+    const { cli, err } = mac(runs, { run: async (command, args) => (runs.push([command, ...args]), command === '/bin/launchctl' && args[0] === 'bootstrap' ? { code: 5, stdout: 'Bootstrap failed: 5: Input/output error' } : { code: 0, stdout: '' }) });
+
+    expect(await runAutostart(['on'], cli)).toBe(3);
+    expect(err.join('')).toContain('"bootstrap" "gui/501"');
+    expect(err.join('')).toContain('failed with exit code 5: Bootstrap failed: 5: Input/output error');
+  });
+
+  it('leaves the link app in place when rebuilding it fails before the move', async () => {
+    const runs: string[][] = [];
+    const { cli } = mac(runs);
+    const app = join(osHome, 'Applications', 'Volant Code Link.app');
+
+    expect(await runAutostart(['on'], cli)).toBe(0);
+    cli.run = async (command, args) => (runs.push([command, ...args]), command === '/usr/bin/codesign' ? { code: 1, stdout: 'codesign failed' } : { code: 0, stdout: '' });
+    // A rebuild whose osacompile run makes nothing, and whose signing fails, stops before the old app is touched.
+    expect(await runAutostart(['on'], cli)).toBe(3);
+    expect(readFileSync(join(app, 'Contents', 'Resources', 'start-command'), 'utf8')).toBe(`${START}\n`);
+  });
+
+  it('defines the agents to run at load with the PATH autostart on ran with, unthrottled, leaving the server running, and keeps only the supervisor alive', () => {
+    const supervisor = launchAgent('com.volantcode.supervisor', ['/opt/homebrew/bin/node', '/Users/a&b/.volant/server.js', 'supervise'], '/opt/homebrew/bin:/usr/bin', '/Users/me/.volant/launchd.log', true);
+    const login = launchAgent('com.volantcode.start', ['/opt/homebrew/bin/node'], undefined, '/Users/me/.volant/launchd.log', false);
+
+    expect(supervisor.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist')).toBe(true);
+    for (const pair of ['<key>RunAtLoad</key>\n\t<true/>', '<key>KeepAlive</key>\n\t<true/>', '<key>ThrottleInterval</key>\n\t<integer>10</integer>', '<key>AbandonProcessGroup</key>\n\t<true/>', '<key>ProcessType</key>\n\t<string>Interactive</string>', '<key>PATH</key>\n\t\t<string>/opt/homebrew/bin:/usr/bin</string>', '<key>StandardErrorPath</key>\n\t<string>/Users/me/.volant/launchd.log</string>']) {
+      expect(supervisor).toContain(pair);
+    }
+    // Text is escaped for XML, and read back unescaped.
+    expect(supervisor).toContain('<string>/Users/a&amp;b/.volant/server.js</string>');
+    expect(agentCommand(supervisor)).toBe('"/opt/homebrew/bin/node" "/Users/a&b/.volant/server.js" "supervise"');
+    expect(login).not.toContain('KeepAlive');
+    expect(login).not.toContain('EnvironmentVariables');
+    expect(agentCommand('<plist><dict></dict></plist>')).toBeNull();
+  });
+
+  it("starts the server from the link app on a link and on launch, with the PATH quoted for the shell and the command for AppleScript", () => {
+    const script = linkScript(ENTRY, "/opt/homebrew/bin:/Users/me/it's");
+
+    expect(script).toContain('on open location linkText\n\tstartServer()\nend open location');
+    expect(script).toContain('on run\n\tstartServer()\nend run');
+    expect(script).toContain(`\tdo shell script "PATH='/opt/homebrew/bin:/Users/me/it'\\\\''s' \\"${NODE_MAC}\\" \\"${BUNDLE_MAC}\\" \\"start\\" \\"--no-wait\\" \\"--home=${HOME}\\" >/dev/null 2>&1"`);
+    expect(linkScript(ENTRY, undefined)).toContain(`do shell script "\\"${NODE_MAC}\\"`);
+  });
+
+  it('refuses a path the shell command would need escaped, and an unknown user ID, changing nothing', async () => {
+    for (const [overrides, message] of [
+      [{ home: '/Users/$me', bundle: '/Users/$me/.volant/server.js' }, 'holds a character the login start cannot quote safely'],
+      [{ uid: undefined }, 'Refused: the user ID is unknown, so the agents cannot be loaded into its launchd domain.\n'],
+    ] as const) {
+      const runs: string[][] = [];
+      const { cli, err } = mac(runs, overrides);
+
+      expect(await runAutostart(['on'], cli)).toBe(1);
+      expect(err.join('')).toContain(message);
+      expect(runs).toEqual([]);
+      expect(existsSync(join(osHome, 'Library'))).toBe(false);
+    }
   });
 });

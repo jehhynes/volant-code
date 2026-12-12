@@ -1,0 +1,118 @@
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { volantFolderOf } from '@volant/core/folders/paths';
+import { systemNotifier, runHelper } from '../../alerts/systemAlerts.js';
+import type { RunHelper } from '../../alerts/systemAlerts.js';
+import { applySteps, desktopExec, startArguments, superviseArguments, supervisorName } from '../autostart.js';
+import type { AutostartDeps, StartEntry } from '../autostart.js';
+import { LSREGISTER, macAutostart, NOT_LOADED } from '../autostart/macos.js';
+import { withinTest } from '../../../../../tools/vitest-wait.js';
+
+/** Runs a program as server.js autostart does: its exit code and output. */
+const run = (command: string, args: readonly string[]): Promise<{ code: number; stdout: string }> =>
+  new Promise((done) => execFile(command, args, { timeout: 30_000 }, (error, stdout, stderr) => done({ code: error === null ? 0 : typeof error.code === 'number' ? error.code : 1, stdout: `${stdout}${stderr}` })));
+
+/** A stand-in server.js: records each run by its command, and as `supervise` keeps running, as the supervisor does, until launchd ends it. */
+const BUNDLE = [
+  "const { writeFileSync } = require('node:fs');",
+  "const home = process.argv.find((arg) => arg.startsWith('--home='))?.slice('--home='.length);",
+  "writeFileSync(`${home}/.volant/ran-${process.argv[2]}`, String(process.pid));",
+  "if (process.argv[2] === 'supervise') setInterval(() => {}, 1_000);",
+  '',
+].join('\n');
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// These load real launchd agents into this user's GUI domain and register a `volant:` handler with Launch Services, so they run only where
+// tests.yml sets VOLANT_MACOS_RUNNER: on GitHub's macOS runner, the one Mac the project has, never on a developer's Mac.
+describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER'] === '1')('autostart against the real launchd and Launch Services', () => {
+  let osHome: string;
+  let entry: StartEntry;
+  let deps: AutostartDeps;
+
+  beforeEach(() => {
+    osHome = realpathSync(mkdtempSync(join(process.env['TMPDIR'] ?? '/tmp', 'volant-launchd-')));
+
+    const home = join(osHome, 'home');
+
+    mkdirSync(volantFolderOf(home), { recursive: true });
+    writeFileSync(join(volantFolderOf(home), 'server.js'), BUNDLE);
+    entry = { runtime: process.execPath, bundle: join(volantFolderOf(home), 'server.js'), home };
+    deps = { osHome, env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin' }, uid: process.getuid!(), run, supervisorRunning: async () => false, stopSupervisor: async () => false };
+  });
+
+  afterEach(async ({ task }) => {
+    const label = `gui/${String(deps.uid)}/${supervisorName(entry, osHome, 'darwin')}`;
+    const unloaded = await run('/bin/launchctl', ['bootout', label]);
+
+    // Whatever the test reached, nothing of it stays loaded or registered: a KeepAlive job left loaded would start the stub again.
+    expect([0, ...NOT_LOADED]).toContain(unloaded.code);
+    await expect.poll(async () => (await run('/bin/launchctl', ['print', label])).code, withinTest()).not.toBe(0);
+    await run(LSREGISTER, ['-u', join(osHome, 'Applications', 'Volant Code Link.app')]);
+
+    const supervisor = join(volantFolderOf(entry.home), 'ran-supervise');
+
+    if (existsSync(supervisor)) {
+      await expect.poll(() => alive(Number(readFileSync(supervisor, 'utf8'))), withinTest()).toBe(false);
+    }
+
+    const log = join(volantFolderOf(entry.home), 'launchd.log');
+
+    if (task.result?.state === 'fail' && existsSync(log)) {
+      console.error(`launchd.log:\n${readFileSync(log, 'utf8')}`);
+    }
+
+    rmSync(osHome, { recursive: true, force: true });
+  });
+
+  it('loads the supervisor agent, opens a volant: link through the link app, reads both back and unloads them', async () => {
+    const ran = (command: string) => join(volantFolderOf(entry.home), `ran-${command}`);
+    const label = supervisorName(entry, osHome, 'darwin');
+
+    expect(await applySteps(macAutostart.onSteps(entry, deps), deps)).toBeNull();
+
+    // launchd starts the supervisor at load, and the link app runs server.js start for a link.
+    await expect.poll(() => existsSync(ran('supervise')), withinTest()).toBe(true);
+    expect((await run('/bin/launchctl', ['print', `gui/${String(deps.uid)}/${label}`])).code).toBe(0);
+    expect((await run('/usr/bin/plutil', ['-lint', join(osHome, 'Library', 'LaunchAgents', `${label.replace('supervisor', 'start')}.plist`)])).code).toBe(0);
+    expect((await run('/usr/bin/open', ['volant:start'])).code).toBe(0);
+    await expect.poll(() => existsSync(ran('start')), withinTest()).toBe(true);
+
+    const state = await macAutostart.state(entry, deps);
+
+    expect(state).toMatchObject({ login: desktopExec(startArguments(entry)), link: desktopExec(startArguments(entry)), supervisor: desktopExec(superviseArguments(entry)) });
+
+    const supervisor = Number(readFileSync(ran('supervise'), 'utf8'));
+
+    expect(await applySteps(macAutostart.offSteps(entry, state, deps), deps)).toBeNull();
+    // bootout ends the supervisor, and a second finds no job, which launchctl answers with a code autostart counts as done.
+    await expect.poll(() => alive(supervisor), withinTest()).toBe(false);
+    expect(NOT_LOADED).toContain((await run('/bin/launchctl', ['bootout', `gui/${String(deps.uid)}/${label}`])).code);
+    expect(existsSync(join(osHome, 'Applications', 'Volant Code Link.app'))).toBe(false);
+  }, 120_000);
+
+  it('shows a notification with osascript, its script accepted', async () => {
+    const runs: Array<Promise<{ code: number | null; stderr: string }>> = [];
+    const logged: string[] = [];
+    const counted: RunHelper = (file, args, env, input) => {
+      const result = runHelper(file, args, env, input);
+
+      runs.push(result);
+      return result;
+    };
+
+    systemNotifier((line) => logged.push(line), counted, 'darwin').notify([{ workItemId: 7, title: 'CI check', reason: 'Review, then approve', url: 'http://127.0.0.1:1/' }], true);
+    expect(runs).toHaveLength(1);
+    expect(await runs[0]).toMatchObject({ code: 0 });
+    expect(logged).toEqual([]);
+  }, 60_000);
+});

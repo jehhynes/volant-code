@@ -4,7 +4,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 ## Scope
 
-- **One developer, local-first.** Volant Code runs on the operator's machine (Windows or Linux) with local state and no accounts, team views, or hosted service. Paired devices may reach the page over the operator's tailnet.
+- **One developer, local-first.** Volant Code runs on the operator's machine (Windows, Linux or macOS) with local state and no accounts, team views, or hosted service. Paired devices may reach the page over the operator's tailnet.
 - **Read-only toward sources and git.** Volant Code reads ticket sources and inspects git worktrees, but never writes to sources or changes git state. Only the skills that sessions run make external or repository changes.
 - **Control plane, not harness.** The provider CLIs (`claude`, `codex`) are the agent harnesses. Volant Code is the control plane that starts and observes sessions it creates, and never discovers or adopts sessions started elsewhere.
 - **Worktrees tracked, not managed.** Skills create worktrees and the operator removes them; Volant Code only links and reads them.
