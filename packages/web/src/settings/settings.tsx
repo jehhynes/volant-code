@@ -671,6 +671,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
   // The control that had the focus when the close question opened, which Keep editing gives it back.
   let askedFrom: HTMLElement | null = null;
+  /**
+   * Where the focus goes with no control of its own: standalone Settings' Close, else the Settings index's current entry, or on a phone's page,
+   * which hides the index, its Back to the index.
+   */
+  const homeControl = (): HTMLElement | null =>
+    queryRoot.querySelector<HTMLElement>('.settings-close') ??
+    (isPhone() && view.drill === 'page' ? queryRoot.querySelector<HTMLElement>('.settings-back') : (queryRoot.querySelector<HTMLElement>('.settings-nav-entry.current') ?? queryRoot.querySelector<HTMLElement>('.settings-nav-entry')));
 
   const isDirty = (): boolean => state?.dirty === true || saving !== null;
 
@@ -683,7 +690,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     // A save in flight can write an edit the draft no longer holds, such as a field changed back meanwhile.
     if (isDirty()) {
       pendingAfterClose = afterClose ?? null;
-      askedFrom = document.activeElement instanceof HTMLElement && queryRoot.contains(document.activeElement) ? document.activeElement : queryRoot.querySelector<HTMLElement>('.settings-close');
+      askedFrom = document.activeElement instanceof HTMLElement && queryRoot.contains(document.activeElement) ? document.activeElement : homeControl();
       view.ask = { kind: 'close' };
       draw();
       host.querySelector<HTMLElement>('.settings-ask .dialog-button.primary')?.focus();
@@ -857,7 +864,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       pendingAfterClose = null;
       draw();
-      (askedFrom?.isConnected === true ? askedFrom : queryRoot.querySelector<HTMLElement>('.settings-close'))?.focus();
+      (askedFrom?.isConnected === true ? askedFrom : homeControl())?.focus();
     },
   };
 
@@ -929,7 +936,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.error = null;
       deps.opened?.();
       redraw();
-      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-nav button.current, .settings-nav-entry, .settings-close'));
+      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-nav button.current, .settings-nav-entry') ?? homeControl());
       void load();
     },
     requestClose,

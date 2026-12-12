@@ -258,17 +258,14 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
 ];
 
 /**
- * The Task Manager header bar in the main column. On a phone (`held` given) Sessions' Refresh is an icon button at its end, as Worktrees'
- * is; elsewhere Refresh stays above the table.
+ * The Task Manager header bar in the main column. It has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
+ * On a phone (`held` given) Sessions' Refresh is an icon button at its end, as Worktrees' is; elsewhere Refresh stays above the table.
  */
-export function renderTaskManagerHeader(onClose: () => void, held: HeldSessions | null = null): VNode {
+export function renderTaskManagerHeader(held: HeldSessions | null = null): VNode {
   const state = held?.get() ?? null;
 
   return (
     <div class="header task-manager-header">
-      <button type="button" class="icon task-manager-back" data-action="task-manager-back" title="Back" aria-label="Back" onClick={onClose}>
-        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-      </button>
       <h2 class="task-manager-title">Task Manager</h2>
       {held === null || state === null || state.tab !== 'sessions' ? null : (
         <button type="button" class="icon task-manager-refresh" data-action="list-held-refresh" title="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>

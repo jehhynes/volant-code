@@ -25,12 +25,10 @@
 }
 #panel.settings-pane { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .settings-main { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--vc-content); color: var(--vc-foreground); }
-.settings-side-close { display: none !important; }
 /* Outside a phone, opening Settings shows .side as a column even while the work-item list is unpinned; leaving Settings restores the drawer. */
 :where(html:not(.phone)) #root.drawers.settings-open > .side { position: relative; top: auto; bottom: auto; left: auto; z-index: auto; padding-top: 0; visibility: visible; transform: none; box-shadow: none; }
 :where(html:not(.phone)) #root.drawers.settings-open > .side-sash { display: block; }
 .settings-head { flex: none; display: flex; align-items: center; gap: var(--vc-space); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome);
-  &.settings-main-head { padding-left: calc(var(--vc-space) * 1.5); }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
     & :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
@@ -225,10 +223,8 @@ textarea.settings-text { resize: vertical;
   /* Without the bar, the page and the navigation run to the bottom edge and end their content above the home indicator's inset. */
   &:not(:has(> .settings-bar)) :is(.settings-page, .settings-nav) { padding-bottom: calc(var(--vc-space) * 6 + env(safe-area-inset-bottom)); }
 }
-:where(html.phone) .settings-side-head { padding-left: calc(var(--vc-space) * 1.5); }
+:where(html.phone) :is(.settings-side-head:not([data-depth="0"]), .settings-main-head) { padding-left: calc(var(--vc-space) * 1.5); }
 :where(html.phone) .settings-side-head .settings-back, :where(html.phone) .settings-main-head .settings-back { display: inline-flex !important; }
-:where(html.phone) .settings-main-head .settings-close { display: none !important; }
-:where(html.phone) .settings-side-close { display: inline-flex !important; }
 :where(html.phone) .settings-nav-pane > .settings-nav { background: var(--vc-chrome); }
 :where(html.phone) .settings-nav { width: auto; flex: 1; border-right: none; }
 :where(html.phone) .settings-nav-entry .settings-drill { display: inline-block; }

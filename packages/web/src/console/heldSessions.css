@@ -1,6 +1,5 @@
 /* Task Manager pane and sortable table (heldSessions.tsx). */
-.task-manager-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 1.5); background: var(--vc-chrome); }
-.task-manager-back { flex: none; justify-content: center; }
+.task-manager-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); background: var(--vc-chrome); }
 .task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-manager-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 3); }
 .task-manager-refresh { flex: none; }

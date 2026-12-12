@@ -799,7 +799,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.settings-page-title h2')?.textContent).toBe('Embedded browser');
     expect(root.querySelector('[data-key="settings-extension"]')?.textContent).toContain('Get the browser extension');
     expect(root.querySelector('[data-key="settings-extension"] a[download]')?.getAttribute('href')).toBe('/page/volant-extension.zip');
-    await click('.settings-main-head .settings-close'); await flush();
+    await click('[data-action="icon-strip-settings"]'); await flush();
     await click(`#detail [data-action="iframe-open"][data-url="${issue}"]`); await flush();
     expect(selected()).toBe(issue);
     button('Open in a browser tab')!.click();

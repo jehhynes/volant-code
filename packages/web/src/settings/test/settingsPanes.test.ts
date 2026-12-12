@@ -28,6 +28,14 @@ describe('Settings in app panes', () => {
     await rendered();
   };
 
+  /** Escape from the Settings index, as the keyboard closes Settings. */
+  const escape = async () => {
+    await act(() => {
+      root.querySelector<HTMLElement>('.settings-nav-entry')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    await rendered();
+  };
+
   it('renders Settings nav in .side and page in .main, hides #detail, and toggles from the icon strip gear on local and paired devices', async () => {
     window.innerWidth = 1600;
     withSettings();
@@ -87,7 +95,10 @@ describe('Settings in app panes', () => {
       'Advanced',
     ]);
     expect(root.querySelector('.main .settings-page-title h2')?.textContent).toBe('Sessions');
-    expect(root.querySelector('.settings-main-head .settings-close .codicon-arrow-left')).not.toBeNull();
+    // No Back to the work items in either head: the icon strip leads back.
+    expect(root.querySelector('.settings-main-head > .settings-title')).not.toBeNull();
+    expect(root.querySelector('.settings-main-head .settings-close')).toBeNull();
+    expect(root.querySelector('.settings-side-head button')).toBeNull();
     expect(root.querySelector('.settings-main-head .codicon-close')).toBeNull();
     expect(root.querySelector('.settings-side-head .codicon-close')).toBeNull();
     // No modal inert state while editing in panes.
@@ -372,7 +383,9 @@ describe('Settings in app panes', () => {
       await click('[data-action="bottom-bar-settings"]');
       await flush();
       expect([root.classList.contains('settings-open'), inWorkItem()]).toEqual([true, false]);
-      await click('.settings-side-head .settings-close');
+      // The Settings index has no Back; the browser's back closes it.
+      expect(root.querySelector('.settings-side-head button')).toBeNull();
+      history.back();
       await vi.waitFor(() => expect(inWorkItem()).toBe(true));
       await click('[data-action="bottom-bar-task-manager"]');
       await flush();
@@ -400,11 +413,11 @@ describe('Settings in app panes', () => {
       expect(root.classList.contains('listing')).toBe(false);
       expect(conversationEntry(history.state)).toBe(true);
 
-      // Direct close with X from an open conversation pops SETTINGS_ENTRY so one history.back() reaches the list.
+      // Direct close with Escape from an open conversation pops SETTINGS_ENTRY so one history.back() reaches the list.
       await click('[data-action="bottom-bar-settings"]');
       await flush();
       expect(settingsEntry(history.state)).toBe(true);
-      await click('.settings-side-head .settings-close');
+      await escape();
       await vi.waitFor(() => expect(conversationEntry(history.state)).toBe(true));
       expect(root.classList.contains('settings-open')).toBe(false);
       expect(root.classList.contains('listing')).toBe(false);
@@ -414,7 +427,7 @@ describe('Settings in app panes', () => {
       await vi.waitFor(() => expect(root.classList.contains('listing')).toBe(true));
       expect(location.hash).toBe(LIST_HASH);
 
-      // Re-open the conversation, open Settings, edit, then drill back to root nav and close via Back -> Discard (deferred close) and verify one history.back() reaches the list.
+      // Re-open the conversation, open Settings, edit, then drill back to root nav and close via Escape -> Discard (deferred close) and verify one history.back() reaches the list.
       await click('.side [data-work-item="1"]');
       await flush();
       expect(root.classList.contains('listing')).toBe(false);
@@ -440,7 +453,7 @@ describe('Settings in app panes', () => {
       // On the phone's navigation too, the bar's height lifts Update ready (connection.css).
       expect(document.documentElement.style.getPropertyValue('--vc-settings-bar-height')).toBe('60px');
       offsetHeight.mockRestore();
-      await click('.settings-side-head .settings-side-close');
+      await escape();
       expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
       const discardButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Discard')!;
 

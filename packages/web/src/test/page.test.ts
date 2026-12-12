@@ -1140,7 +1140,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.icon-strip-button.active::before')).toEqual([]);
     expect(declarationsOf((selector) => selector === '.bottom-bar-button.active::before')).toEqual([]);
     expect(declarationsOf((selector) => selector === '.icon-strip-badge.review').join(' ')).toContain('background: var(--vc-badge); color: var(--vc-badge-foreground);');
-    expect(declarationsOf((selector) => selector === '.task-manager-header').join(' ')).toMatch(/min-height: var\(--vc-target, 35px\);.*padding: 0 4px 0 6px;.*background: var\(--vc-chrome\);/);
+    expect(declarationsOf((selector) => selector === '.task-manager-header').join(' ')).toMatch(/min-height: var\(--vc-target, 35px\);.*padding: 0 4px 0 12px;.*background: var\(--vc-chrome\);/);
     expect(declarationsOf((selector) => selector === '.settings-head').join(' ')).toMatch(/min-height: var\(--vc-target, 35px\);.*padding: 0 4px 0 12px;.*background: var\(--vc-chrome\);/);
     expect(declarationsOf((selector) => selector === '.task-manager-title').join(' ')).toMatch(/font-size: 16px; font-weight: 600;/);
     expect(declarationsOf((selector) => selector === '.settings-title').join(' ')).toMatch(/font-size: 16px;.*font-weight: 600;/);

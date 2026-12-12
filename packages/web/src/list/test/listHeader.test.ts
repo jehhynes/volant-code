@@ -751,7 +751,7 @@ describe('the list header', () => {
     await review();
     expect(root.querySelector('.notice-panel')).toBeNull();
     expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
-    await click('[data-action="task-manager-back"]');
+    await click('[data-action="bottom-bar-work"]');
     await click('.notice-bell');
     await click('[data-action="list-notice-action"][data-id="source:gh"]');
     await flush();

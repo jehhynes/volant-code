@@ -50,7 +50,7 @@ export function listDrawer(
   /** The visible control outside the drawer that takes focus back when the drawer closes or the list unpins. */
   const returnTarget = (): HTMLElement | null =>
     (opener?.isConnected === true ? opener : null) ??
-    head.querySelector<HTMLElement>('.task-manager-back') ??
+    root.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]') ??
     root.querySelector<HTMLElement>('.wt-tabs > .wt-back') ??
     root.querySelector<HTMLElement>('.icon-strip .icon-strip-button');
   /** Hides the drawer without moving the focus. */

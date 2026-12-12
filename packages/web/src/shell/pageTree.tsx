@@ -278,12 +278,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     if (taskManager) {
       return tree(
-        barFrame(
-          renderTaskManagerHeader(
-            () => (isPhone() ? browsing.back() : header.held.close(true)),
-            isPhone() ? header.held : null,
-          ),
-        ),
+        barFrame(renderTaskManagerHeader(isPhone() ? header.held : null)),
         null,
         { id: 'task-manager', classes: ['task-manager-pane'], content: h(TaskManagerPane, { held: header.held, fetch: readLog, onOpenWorkItem: openWorkItem, phone: isPhone(), sheet: logSheet }) },
         null,

@@ -147,7 +147,10 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
   );
 }
 
-/** Settings sidebar header in `.side-head`: phone Back/Close button on the left and title. */
+/**
+ * Settings sidebar header in `.side-head`: on a phone, inside a group, Back up its lists; then the title. The Settings index has no Back: the
+ * bottom bar's Work items, or the icon strip outside a phone, leads back.
+ */
 export function renderSettingsSideHead(view: View, on: Handlers): VNode {
   return (
     <div class="settings-head settings-side-head" data-drill={view.drill} data-depth={view.navPath.length}>
@@ -155,11 +158,7 @@ export function renderSettingsSideHead(view: View, on: Handlers): VNode {
         <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
-      ) : (
-        <button type="button" class="icon settings-close settings-side-close" aria-label="Back" title="Back" onClick={on.close}>
-          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-        </button>
-      )}
+      ) : null}
       <h1 id="settings-title" class="settings-title">
         Settings
       </h1>
@@ -179,16 +178,13 @@ export function renderSettingsSideNav(state: EditorState | null, view: View, on:
   );
 }
 
-/** Settings main pane header in `#head`: left-arrow Back button (phone drills up, desktop closes Settings) and page title. */
+/** Settings main pane header in `#head`: on a phone Back to the Settings index, then the page title; outside a phone the index shows beside it. */
 export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
   const page = state === null ? null : pageView(state);
 
   return (
     <div class="settings-head settings-main-head" data-drill={view.drill} data-depth={view.navPath.length}>
       <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
-        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="icon settings-close" aria-label="Back" title="Back" onClick={on.close}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <span class="settings-title">{page?.title ?? 'Settings'}</span>
