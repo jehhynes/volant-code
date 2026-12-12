@@ -132,6 +132,12 @@ The web UI's styles take every size and colour from `--vc-*` custom properties i
 - Not derived: layout widths, breakpoints, one-off geometry (a sash, a dot), the terminal's colours (consoleColors.ts reads literal `light-dark()` pairs) and the console's font size (xterm takes a number).
 - A variable that TypeScript reads as a number is registered with `@property` as a `<length>`, so `getComputedStyle` returns pixels rather than an unevaluated `calc()`.
 
+## Scrolling
+
+- The page itself never scrolls or bounces (`html, body { overflow: hidden; overscroll-behavior: none }`); each pane, list, menu and dialog scrolls itself.
+- A box that scrolls only up and down is listed in the shared rule in [shell.css](../packages/web/src/shell/shell.css), which sets `overflow: hidden auto`, `overscroll-behavior: contain` and `touch-action: pan-y pinch-zoom`, so a sideways drag neither scrolls it nor stretches it with elastic overscroll (Edge on Windows). Stylelint's `volant/scroll-axis` ([stylelint-scroll-axis.mjs](../packages/web/scripts/stylelint-scroll-axis.mjs)) refuses a rule that scrolls up and down without stating its sideways axis.
+- Code blocks, tables, diffs, the unwrapped server log and the terminal's key row scroll sideways too and keep `overflow: auto` or `overflow-x: auto`.
+
 ## Core contracts
 
 - **Flow and transitions:** External events (source polls, operator actions, session reports, provider observations, timers) enter the flow, execute pure domain transitions paired with atomic SQLite writes, record typed History facts, and trigger side effects (triage, session starts/stops, snapshot rebuilds). Deleting a work item cascades to all work-item-owned rows while preserving ticket links and worktrees.

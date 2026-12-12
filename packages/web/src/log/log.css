@@ -14,7 +14,7 @@
 .server-log-live { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); align-items: center; justify-content: space-between; flex: none; }
 .server-log-failing { color: var(--vc-warning); }
 .server-log-output { flex: 1; min-height: 60px; margin: 0; padding: calc(var(--vc-space) * 2.5); overflow: auto; overscroll-behavior: contain; white-space: pre; font: var(--vc-code-log)/1.6 var(--vc-code-font, monospace); background: var(--vc-content); color: var(--vc-code-foreground); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control);
-  &.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+  &.wrap { overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y pinch-zoom; }
 }
 .server-log-line { min-height: 1.6em;
   &.continued { padding-left: 2ch; color: var(--vc-muted); }

@@ -108,7 +108,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
    WebKit composites the headers (z-index 2) inside the scroll view, below its scroll indicator and over the rows; otherwise they belong to an
    outer stacking context, sit above the scroll view, cover the indicator, and show the scrolling rows through them. */
 #list, .wt-scroll { isolation: isolate; }
-#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--vc-pane-padding-narrow) + var(--vc-end)); touch-action: pan-y pinch-zoom;
+#list { flex: 1; padding-bottom: calc(var(--vc-pane-padding-narrow) + var(--vc-end));
   & > .empty { padding: 0 var(--vc-pane-padding); }
   &:has(.row-menu) { position: relative; z-index: var(--vc-z-bar-menu); }
 }
@@ -288,7 +288,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .icon-strip { display: none; }
 /* A hairline of padding at its left matches the border at its right, so its 46 px inside centres a 44 px button, a 32 px icon and a 24 px glyph on
    whole pixels; the 47 px left by the border alone put them on half pixels, blurred at 100% and 150%. */
-.icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)) var(--vc-hairline); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+.icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)) var(--vc-hairline); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); }
 /* The app's mark at the strip's top: its icon and name, then a short rule and extra space before the first button, so it reads as a title, not a
    button. */
 .icon-strip-brand { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); margin-bottom: calc(var(--vc-space) * 1.5); padding-top: calc(var(--vc-space) * 0.5); cursor: default; user-select: none;

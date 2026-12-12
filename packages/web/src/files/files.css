@@ -9,7 +9,7 @@
 }
 .file-tools { flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.5); }
 .file-viewer > .file-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
-  &:is([data-mode="image"], [data-mode="audio"], [data-mode="video"], [data-mode="note"]) { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+  &:is([data-mode="image"], [data-mode="audio"], [data-mode="video"], [data-mode="note"]) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 }
 .file-body > .diff-view.local-code { flex: 1; height: auto; min-height: 0; }
 .file-body > .empty { padding: 0 calc(var(--vc-space) * 3); }
@@ -38,7 +38,7 @@
   /* Text, data and code shown as they are, wrapped at the pane's width. */
   &.artifact-pdf { background: none; }
 }
-.artifact-doc { --vc-doc-width: 900px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; width: 100%; box-sizing: border-box; padding: calc(var(--vc-space) * 2) max(calc(var(--vc-space) * 5), calc((100% - var(--vc-doc-width)) / 2 + calc(var(--vc-space) * 5))) calc(calc(var(--vc-space) * 12) + var(--vc-end)); }
+.artifact-doc { --vc-doc-width: 900px; flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: calc(var(--vc-space) * 2) max(calc(var(--vc-space) * 5), calc((100% - var(--vc-doc-width)) / 2 + calc(var(--vc-space) * 5))) calc(calc(var(--vc-space) * 12) + var(--vc-end)); }
 /* A Markdown artifact opened in a window of its own. */
 body.artifact-window { display: flex; flex-direction: column; background: var(--vc-chrome);
   & > .artifact-view { height: 100%; }

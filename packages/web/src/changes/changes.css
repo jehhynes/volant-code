@@ -73,7 +73,7 @@
 /* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
    Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
 @media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; flex: 1 1 0; max-width: none; } .range-menu { left: 4px; width: calc(100% - 8px); } .range-menu .menu-option { min-height: 44px; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 calc(var(--vc-space) * 1.5); } } }
-.changes-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 0 var(--vc-end); list-style: none;
+.changes-rows { flex: 1; min-height: 0; margin: 0; padding: 0 0 var(--vc-end); list-style: none;
   & button.change-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
     &:focus-visible { background: var(--vc-hover); outline: none; }
     @media (hover: hover) { &:hover { background: var(--vc-hover); outline: none; } }
@@ -176,7 +176,7 @@
 .changes-tree-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
   & > .tree-head, & > .tree-search { flex: none; }
 }
-.tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--vc-end, calc(var(--vc-space) * 2)); }
+.tree-scroll { flex: 1 1 auto; min-height: 0; padding-bottom: var(--vc-end, calc(var(--vc-space) * 2)); }
 .changes-tree-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &.open { background: var(--vc-toolbar-hover); }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
@@ -208,7 +208,8 @@
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
-.tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-row-height); padding: 0 var(--vc-row-padding-x) 0 calc(var(--vc-row-padding-x) + var(--depth, 0) * var(--vc-space) * 3.5);
+/* A row's indent stops at half the tree's width, so a deep folder's chevron and name stay in view in a tree that does not scroll sideways. */
+.tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-row-height); padding: 0 var(--vc-row-padding-x) 0 calc(var(--vc-row-padding-x) + min(var(--depth, 0) * var(--vc-space) * 3.5, 50%));
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
   /* No focus outline: a row reached by the keyboard shows as hovered instead. */
   &:has(:focus-visible) { background: var(--vc-hover); }
@@ -290,7 +291,7 @@
     @media (hover: none), (pointer: coarse) { width: 20px; height: 20px; }
   }
 }
-.tree-note { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5) var(--vc-space) calc(var(--vc-space) * 2.5 + var(--depth, 0) * var(--vc-space) * 3.5); color: var(--vc-muted); font-size: var(--vc-text-secondary); white-space: normal;
+.tree-note { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5) var(--vc-space) calc(var(--vc-space) * 2.5 + min(var(--depth, 0) * var(--vc-space) * 3.5, 50%)); color: var(--vc-muted); font-size: var(--vc-text-secondary); white-space: normal;
   &.error { color: var(--vc-error); }
 }
 .compare-menu { gap: var(--vc-space); }
@@ -298,12 +299,12 @@
 .compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); font: inherit;
   &:focus { outline: none; }
 }
-.compare-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+.compare-list { flex: 1 1 auto; min-height: 0;
   & .menu-option:disabled { opacity: 0.5; cursor: default; }
 }
 .compare-sub { flex: none; color: var(--vc-muted); font-size: var(--vc-text-caption); }
 /* On a phone held sideways its rows pass its height, so it scrolls. */
-.changes-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); overflow-y: auto; overscroll-behavior: contain;
+.changes-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px));
   & .more-phone { display: none;
     @media (hover: none), (pointer: coarse) {
       @container (max-width: 479px) { display: flex; }

@@ -8,6 +8,14 @@
    sideways, and every box that clips its text, leaves overscroll-behavior at auto: Chrome and Edge give a pan to the innermost scroll container
    with contain even where it cannot scroll that way, so a contained table, code block or ellipsis box would keep a vertical pan from its pane. */
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+/* The boxes that scroll only up and down: panes, lists, menus, trees, the Settings index and page, and dialog bodies. A box with
+   overflow-y: auto alone also gets overflow-x: auto, which makes it scroll sideways to Chrome and Edge even when its content fits, and with
+   touch-action: auto a sideways drag pans it, so on a touch screen with elastic overscroll (Windows) it stretches sideways and springs back.
+   overflow-x: hidden takes the sideways axis away, and touch-action: pan-y leaves a sideways drag to the page's own gestures, such as swipe
+   back (swipeBack.ts); a code block or table inside that scrolls sideways is a scroller of its own, so it can still pan. A feature's rule
+   that sets overflow on one of these boxes, as a pane that hosts a terminal does, overrides this one, which has no specificity. Stylelint's
+   volant/scroll-axis (scripts/stylelint-scroll-axis.mjs) refuses a rule that scrolls up and down without these, so a new box is listed here. */
+:where(.scroll, .menu, .context-menu, .composer-menu, .folder-menu, .folder-browser, #list, .icon-strip, .dialog-body, .icon-grid.icon-matches, .artifact-doc, .hist-body, .settings-nav, .settings-page, .settings-bar-text, .changes-rows, .tree-scroll, .compare-list, .changes-more-menu, .wt-scroll) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 /* iOS enlarges the text of long blocks when the phone turns to landscape (text autosizing), so a long reply would draw bigger than a short
    one; every text keeps its set size. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -160,7 +168,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting, .qc-menu, .folder-menu { background: var(--glass-fill); } }
 /* --vc-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --vc-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
-.scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end) + var(--vc-update-space, 0px)); touch-action: pan-y pinch-zoom;
+.scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end) + var(--vc-update-space, 0px));
   /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
      so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
      everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. It sets nothing visible, so

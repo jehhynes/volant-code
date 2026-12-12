@@ -198,7 +198,8 @@ describe('the file viewer', () => {
     // Markdown preview scrolls in a full-width .artifact-doc (no max-width on the scroller) so its scrollbar sits at the pane edge.
     const docRule = filesCss.match(/\.artifact-doc \{[^}]*\}/)?.[0] ?? '';
 
-    expect(docRule).toContain('flex: 1; min-height: 0; overflow-y: auto;');
+    expect(docRule).toContain('flex: 1; min-height: 0;');
+    expect(readFileSync(join(here, '../../shell/shell.css'), 'utf8')).toMatch(/:where\([^()]*\.artifact-doc[,)][^{]*\{ overflow: hidden auto;/);
     expect(docRule).toContain('width: 100%;');
     expect(docRule).not.toContain('max-width:');
     expect(docRule).not.toContain('margin: 0 auto');
@@ -206,6 +207,6 @@ describe('the file viewer', () => {
 
     // Non-code file tabs keep the header pinned and scroll media and notes inside .file-body rather than .scroll.framed.
     expect(filesCss).toMatch(/\.scroll\.framed \{[^}]*overflow: hidden;/);
-    expect(filesCss).toMatch(/\.file-viewer > \.file-body:is\(\[data-mode="image"\], \[data-mode="audio"\], \[data-mode="video"\], \[data-mode="note"\]\) \{[^}]*overflow-y: auto;/);
+    expect(filesCss).toMatch(/\.file-viewer > \.file-body:is\(\[data-mode="image"\], \[data-mode="audio"\], \[data-mode="video"\], \[data-mode="note"\]\) \{[^}]*overflow: hidden auto;/);
   });
 });

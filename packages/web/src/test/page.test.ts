@@ -1085,7 +1085,7 @@ describe("the list's CSS", () => {
   });
 
   it("keeps the pinned group headers the list's full width, the list and the worktree browser's list stacking contexts so iOS draws its scroll indicator over them", () => {
-    expect(declarationsOf((selector) => selector === '#list').join(' ')).toMatch(/overflow-y: auto;/);
+    expect(declarationsOf((selector) => selector === '#list').join(' ')).toMatch(/overflow: hidden auto;/);
     // One rule for both scrollers of group headers.
     expect(css).toContain('#list, .wt-scroll { isolation: isolate; }');
     expect(declarationsOf((selector) => selector === '.group-head').join(' ')).toContain('width: 100%;');

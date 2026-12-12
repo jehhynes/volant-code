@@ -80,7 +80,7 @@
   &:disabled { opacity: 0.5; cursor: default; }
 }
 /* The context meter's menu scrolls inside itself where the viewport is short; on a phone it spans the composer, which places it. */
-.context-menu { max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; }
+.context-menu { max-height: calc(100dvh - 120px); }
 :where(html.phone) .context-meter { position: static; }
 :where(html.phone) .context-menu { left: 8px; right: 8px; width: auto; max-width: none; }
 @media (hover: none), (pointer: coarse) { .context-action { padding: 0 var(--vc-button-padding-x); } }
@@ -140,7 +140,7 @@
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .attach-input { display: none; }
-.composer-menu { position: absolute; z-index: var(--vc-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: calc(var(--vc-space) * 2); max-height: min(300px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
+.composer-menu { position: absolute; z-index: var(--vc-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: calc(var(--vc-space) * 2); max-height: min(300px, 50vh); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
   &[hidden] { display: none; }
 }
 .menu-item { display: flex; align-items: center; gap: var(--vc-gap-inline); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border-radius: var(--vc-radius-control); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;

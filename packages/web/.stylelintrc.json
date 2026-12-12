@@ -1,7 +1,8 @@
 {
-  "plugins": ["./scripts/stylelint-hover-media.mjs"],
+  "plugins": ["./scripts/stylelint-hover-media.mjs", "./scripts/stylelint-scroll-axis.mjs"],
   "rules": {
     "volant/hover-in-hover-media": true,
+    "volant/scroll-axis": true,
     "custom-property-pattern": ["^(?!vc-(space|radius|text|font-size)-\\d)", { "message": "Name a size variable for its role, not a step on a scale (tokens.css)" }],
     "color-no-hex": true,
     "color-named": "never",
