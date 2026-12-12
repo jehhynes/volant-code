@@ -120,7 +120,7 @@ export function ModelPicker(props: ModelPickerProps) {
   return (
     <Menu
       as="span"
-      class={`menu-anchor mp-anchor mp-${variant}`}
+      class={`menu-anchor mp-anchor mp-as-${variant}`}
       rows={ROWS}
       button={(open, toggle) => (
         <button type="button" id={props.id} class={`${buttonClass}${open ? ' open' : ''}`} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={disabled} data-action="model-picker" onClick={(event) => toggle(event)}>
