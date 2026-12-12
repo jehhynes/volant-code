@@ -99,7 +99,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 | Sign-ins, paired devices, page keys, and scope generations | Server page-access layer |
 | This environment's ID, with a hash of the machine ID it was created on and the ID it had before a copy to another computer | `environment` table, written once at server start ([identity.ts](../packages/server/src/environment/identity.ts)) |
 | Per-work-item UI state (viewed ticks, kept per worktree; closed artifacts; shared tab; the picked worktree, the worktree state last seen and each worktree's base override, `worktreeViews`) | Feature tables owned by the work item (`ON DELETE CASCADE`) |
-| Settings and playbooks, including the list header's auto-start switch (`sessions.autoStart`) | `settings.json` in the config folder (read/written only by the server) |
+| Settings, projects and playbooks, including the list header's auto-start switch (`sessions.autoStart`) | `settings.json` in the config folder (read/written only by the server) |
 | Drafts, local tab sets, scroll positions, layout, seen artifact versions | Browser device storage |
 
 ## Server lifecycle and security boundaries

@@ -6,6 +6,7 @@ import { DEVICES } from './pages/devices.js';
 import { DISPLAY } from './pages/display.js';
 import { EMBEDDED_BROWSER } from './pages/embeddedBrowser.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
+import { PROJECTS } from './pages/projects.js';
 import { REPOS } from './pages/repos.js';
 import { SCHEDULES } from './pages/schedules.js';
 import { SESSIONS, SESSIONS_PAGE } from './pages/sessions.js';
@@ -15,6 +16,7 @@ import { type NamePart, type NavCategory, type PageView, type SettingsPage, page
 
 /** The settings pages, in the navigation's order. */
 const SETTINGS_PAGES: readonly SettingsPage[] = [
+  PROJECTS,
   REPOS,
   SESSIONS,
   TRIAGE,
@@ -29,7 +31,7 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
 ];
 
 /** Pages hidden on linked/paired devices (`!local`). */
-const LOCAL_ONLY_PAGES: ReadonlySet<string> = new Set(['devices', 'advanced']);
+const LOCAL_ONLY_PAGES: ReadonlySet<string> = new Set(['projects', 'devices', 'advanced']);
 
 export class EditorState {
   readonly local: boolean;
@@ -73,6 +75,15 @@ export class EditorState {
     const entries = this.value?.[section];
 
     return isObject(entries) ? Object.keys(entries) : [];
+  }
+
+  /** The key typed on the New project page, and whether Create was pressed, so an empty key shows its error. */
+  newProject = { name: '', touched: false };
+
+  /** The project keys in the settings being edited, in file order. */
+  get projectKeys(): string[] {
+    // A key the file holds in another form is fixed in the file, as its error says, and has no page.
+    return this.names('projects').filter((key) => SEGMENT.test(key));
   }
 
   /** The schedule names in the settings being edited, in file order. */

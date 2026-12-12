@@ -59,6 +59,20 @@ export interface ScheduleSettings {
   at: number | null;
 }
 
+/** The environment that manages a project: its ID, and the page address where it was last seen, which only hints where to reach it. */
+export interface ManagedBy {
+  id: string;
+  address: string | null;
+}
+
+/** A project: the sources, repositories, playbooks and schedules whose work shows together. One project holds them all for now. */
+export interface ProjectSettings {
+  /** What the page shows; a label only. */
+  name: string;
+  /** Null while left out, when the environment that loads the project manages it. */
+  managedBy: ManagedBy | null;
+}
+
 export interface AlertSettings {
   surface: AlertSurface;
   /** The web page and system notifications play a short sound when a work item starts needing the operator. */
@@ -156,6 +170,8 @@ export interface Settings {
   /** The configured sources, without the built-in ones. */
   sources: Record<string, SourceSettings>;
   schedules: Record<string, ScheduleSettings>;
+  /** The projects, by key. */
+  projects: Record<string, ProjectSettings>;
   alerts: AlertSettings;
   web: WebSettings;
 }
@@ -430,7 +446,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'triage', 'repos', 'sources', 'schedules', 'alerts', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'sessions', 'triage', 'repos', 'sources', 'schedules', 'projects', 'alerts', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
@@ -441,10 +457,11 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   const names = new Set(repos.map((entry) => entry.name));
   const sources = parseSources(read, read.section(root, 'sources', 'sources'), names);
   const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'), names);
+  const projects = parseProjects(read, read.section(root, 'projects', 'projects'));
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, sources, schedules, alerts, web }, warnings: read.warnings };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, sources, schedules, projects, alerts, web }, warnings: read.warnings };
 }
 
 /** `repos`: entries with a valid, distinct name and a distinct absolute folder. */
@@ -678,6 +695,71 @@ function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<stri
   }
 
   return schedules;
+}
+
+/** An environment ID: a UUID as its server creates it, in lowercase. */
+export const ENVIRONMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A project's name's longest length. */
+export const PROJECT_NAME_MAX = 80;
+
+/** An environment's page address, `https://` and a host name with nothing after it but `/`, in the form compared: lowercase, without the `/`; null for another value. */
+export function environmentAddress(text: string): string | null {
+  const match = /^https:\/\/([^/:?#@\s]+)\/?$/i.exec(text.trim());
+  const host = match?.[1]?.toLowerCase() ?? '';
+
+  return REMOTE_HOST.test(host) ? `https://${host}` : null;
+}
+
+/** `projects`: each project's name and the environment that manages it. */
+function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSettings> {
+  const projects: Record<string, ProjectSettings> = {};
+
+  for (const key of Object.keys(projectsIn)) {
+    const path = `projects.${key}`;
+    const entry = read.section(projectsIn, key, path);
+
+    if (!NAME.test(key)) {
+      read.fail(path, `${path}: a project's key must be lowercase letters, digits and hyphens.`);
+      continue;
+    }
+
+    read.unknown(entry, ['name', 'managedBy'], path);
+
+    const name = read.string(entry, 'name', path, '').trim();
+
+    if (name === '' || name.length > PROJECT_NAME_MAX) {
+      read.fail(`${path}.name`, `${path}.name must be a name of 1 to ${PROJECT_NAME_MAX} characters.`);
+    }
+
+    const managedBy = entry['managedBy'];
+
+    if (managedBy !== undefined && !isObject(managedBy)) {
+      read.fail(`${path}.managedBy`, `${path}.managedBy must be an object.`);
+    }
+
+    projects[key] = { name, managedBy: isObject(managedBy) ? parseManagedBy(read, managedBy, `${path}.managedBy`) : null };
+  }
+
+  return projects;
+}
+
+function parseManagedBy(read: Reader, entry: Json, path: string): ManagedBy {
+  read.unknown(entry, ['id', 'address'], path);
+
+  const id = read.string(entry, 'id', path, '');
+  const given = entry['address'] === undefined ? null : read.string(entry, 'address', path, '');
+  const address = given === null ? null : environmentAddress(given);
+
+  if (!ENVIRONMENT_ID.test(id)) {
+    read.fail(`${path}.id`, `${path}.id must be an environment's ID, as Settings › Projects shows it.`);
+  }
+
+  if (given !== null && address === null) {
+    read.fail(`${path}.address`, `${path}.address must be an environment's page address, such as https://pc.tailnet.ts.net, with no port or path.`);
+  }
+
+  return { id, address };
 }
 
 function parseAlerts(read: Reader, alertsIn: Json): AlertSettings {

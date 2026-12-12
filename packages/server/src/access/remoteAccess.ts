@@ -37,6 +37,11 @@ export class RemoteAccessReader {
     return this.allowed;
   }
 
+  /** This environment's page address on the tailnet, `https://<machine name>`, once Tailscale named it with web.tailscale on; null otherwise. */
+  ownAddress(): string | null {
+    return this.tailscale === null ? null : `https://${this.tailscale.host}`;
+  }
+
   /** Has `changed` told of each change, as the HTTP server ends the streams it no longer allows. */
   onChange(changed: () => void): void {
     this.changed = changed;

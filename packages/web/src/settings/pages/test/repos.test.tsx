@@ -79,10 +79,10 @@ describe('Settings › Repositories', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  it('comes first under Work and lists each repository with its name and folder to edit, add and remove', async () => {
+  it('comes after Projects under Work and lists each repository with its name and folder to edit, add and remove', async () => {
     await open();
 
-    expect(texts('.settings-nav-entry .settings-nav-label')[0]).toBe('Repositories');
+    expect(texts('.settings-nav-entry .settings-nav-label').slice(0, 2)).toEqual(['Projects', 'Repositories']);
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Repositories');
     expect(inputs().map((box) => box.value)).toEqual(['acme/app', 'D:/git/app', '', 'notes', 'D:/notes', '']);
 

@@ -46,6 +46,7 @@ describe('parseSettings', () => {
         repos: [],
         sources: {},
         schedules: {},
+        projects: {},
         alerts: { surface: 'auto', needsYouSound: true },
         web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
       },
@@ -95,6 +96,7 @@ describe('parseSettings', () => {
             options: { repo: 'acme/widgets', logins: ['work-login'] },
           },
         },
+        projects: {},
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
@@ -372,6 +374,43 @@ describe('parseSettings', () => {
 
   it('accepts playbooks without reading them, so an invalid playbook does not reject the file', () => {
     expect(parseSettings('{"playbooks":{"dev:x":{"reports":"done"}}}', PROVIDERS)).toEqual(parseSettings('{}', PROVIDERS));
+  });
+
+  describe('projects', () => {
+    const ID = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
+    const projects = (entries: unknown) => parseSettings(JSON.stringify({ projects: entries }), PROVIDERS);
+
+    it("reads a project's name, trimmed, and the environment that manages it, its address in the form compared", () => {
+      expect(projects({ 'acme-storefront': { name: ' ACME Storefront ', managedBy: { id: ID, address: 'HTTPS://Desktop.Example.ts.net/' } }, 'home-lab': { name: 'Home lab', managedBy: { id: ID } } })).toEqual({
+        settings: expect.objectContaining({
+          projects: {
+            'acme-storefront': { name: 'ACME Storefront', managedBy: { id: ID, address: 'https://desktop.example.ts.net' } },
+            'home-lab': { name: 'Home lab', managedBy: { id: ID, address: null } },
+          },
+        }),
+        warnings: [],
+      });
+    });
+
+    it('takes a project without managedBy as managed by no environment named', () => {
+      expect(projects({ 'acme-storefront': { name: 'ACME Storefront' } })).toMatchObject({ settings: { projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: null } } } });
+    });
+
+    it.each<[string, unknown, string]>([
+      ['a key that is not lowercase letters, digits and hyphens', { 'ACME store': { name: 'ACME' } }, "projects.ACME store: a project's key must be lowercase letters, digits and hyphens."],
+      ['an empty name', { acme: { name: '  ' } }, 'projects.acme.name must be a name of 1 to 80 characters.'],
+      ['no name', { acme: {} }, 'projects.acme.name must be a name of 1 to 80 characters.'],
+      ['a name of 81 characters', { acme: { name: 'a'.repeat(81) } }, 'projects.acme.name must be a name of 1 to 80 characters.'],
+      ['a key it does not know', { acme: { name: 'ACME', sources: [] } }, 'projects.acme.sources is not a setting.'],
+      ['managedBy that is not an object', { acme: { name: 'ACME', managedBy: 'https://pc.example.ts.net' } }, 'projects.acme.managedBy must be an object.'],
+      ['an ID that is not a UUID', { acme: { name: 'ACME', managedBy: { id: 'desktop' } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Projects shows it."],
+      ['an ID in capitals', { acme: { name: 'ACME', managedBy: { id: ID.toUpperCase() } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Projects shows it."],
+      ...['', 'http://pc.example.ts.net', 'https://100.64.0.1', 'https://pc.example.ts.net:8443', 'https://pc.example.ts.net/page/', 'https://pc.example.ts.net?x=1', 'https://user@pc.example.ts.net', 'https://pc'].map(
+        (address): [string, unknown, string] => [`the address ${address}`, { acme: { name: 'ACME', managedBy: { id: ID, address } } }, "projects.acme.managedBy.address must be an environment's page address, such as https://pc.tailnet.ts.net, with no port or path."],
+      ),
+    ])('refuses %s', (_case, entries, message) => {
+      expect(projects(entries)).toEqual({ errors: [message] });
+    });
   });
 
   describe('schedules', () => {

@@ -48,6 +48,20 @@ describe('RemoteAccessReader', () => {
     expect(r.changed).toHaveBeenCalledTimes(3);
   });
 
+  it("gives this environment's address once Tailscale names the machine, and none with web.tailscale off", async () => {
+    vi.useFakeTimers();
+    const r = rig(['NoState', 'Running']);
+
+    r.reader.read(web);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.reader.ownAddress()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.reader.ownAddress()).toBe('https://pc.tail1234.ts.net');
+
+    r.reader.read({ ...web, tailscale: false, allowedHosts: ['other.tail1234.ts.net'] });
+    expect(r.reader.ownAddress()).toBeNull();
+  });
+
   it('drops an answer that comes after the settings changed or the reader stopped, and asks no more', async () => {
     vi.useFakeTimers();
 

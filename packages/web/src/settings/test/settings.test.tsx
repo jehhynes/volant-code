@@ -101,8 +101,8 @@ describe('Settings on the web page', () => {
 
     expect(named('page-settings-read')).toHaveLength(1);
     expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
-    expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Projects', 'Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Projects', 'Sources', 'Playbooks', 'Schedules']);
     expect(host.querySelector('.settings-nav-entry.current')?.textContent).toContain('Sessions');
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     expect(host.querySelector('.settings-lede')?.textContent).toBe('How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.');
@@ -759,7 +759,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
     // The navigation stays, as the server's answer names the file and the config folder.
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Projects', 'Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
   });
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {

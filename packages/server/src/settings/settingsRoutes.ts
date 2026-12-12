@@ -1,5 +1,5 @@
 import { clone, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
-import type { Json } from '@volant/shared/routes/settingsRoutes';
+import type { EnvironmentInfo, Json } from '@volant/shared/routes/settingsRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { TEMPLATE_VARIABLES } from '@volant/domain/settings/template';
 import type { ProviderDeclarations } from '@volant/domain/contract/provider';
@@ -23,6 +23,8 @@ export interface SettingsRoutesDeps {
   /** The default repository each source's tickets record, which the file may not change. */
   recorded(): Readonly<Record<string, string>>;
   snapshot(): Snapshot;
+  /** This environment's ID, address and the ID it was copied from, which Settings › Projects shows. */
+  environment(): EnvironmentInfo;
   /** The git the repositories' bases are read with; tests replace it. */
   git?: Git;
 }
@@ -33,7 +35,7 @@ const LOCAL_ONLY_REPLY = {
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, providers, plugins, config, enabled, recorded, snapshot, git }: SettingsRoutesDeps): RouteHandler[] {
+export function settingsRoutes({ configDir, providers, plugins, config, enabled, recorded, snapshot, environment, git }: SettingsRoutesDeps): RouteHandler[] {
   const remoteAllow = buildRemoteAllowTree(providers);
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
@@ -61,7 +63,7 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
           enabled: Object.fromEntries(Object.keys(config().settings.sources).map((name) => [name, enabled().has(name)])),
           repos: listedRepos(file.value),
           // The Base field's suggestions, for the page on this computer, which alone edits the repositories.
-          ...(context.remote ? {} : { repoBranches: await repoBranches(listedRepos(file.value), git) }),
+          ...(context.remote ? {} : { repoBranches: await repoBranches(listedRepos(file.value), git), environment: environment() }),
           namesRepository: Object.fromEntries(Object.entries(config().settings.sources).map(([name, source]) => [name, (source.identity?.defaultRepository ?? null) !== null])),
         },
       };

@@ -12,6 +12,7 @@ import { type Field, getAt, isObject, readField, setAt } from './fields.js';
 import { NO_BACKGROUND } from './pages/background.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
+import { managedHere } from './pages/projects.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
@@ -529,6 +530,19 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       case 'remove-schedule':
         // Its work items stay, and Discard restores it.
         change(setAt(value, `schedules.${pressed.argument!}`, undefined), SESSIONS_PAGE);
+        break;
+      case 'remove-project': {
+        const rest = setAt(value, `projects.${pressed.argument!}`, undefined);
+        const saved = isObject(state?.config.settings.value) ? state.config.settings.value : {};
+
+        // Removing the last project the file did not hold leaves the file as it was.
+        change(isObject(rest['projects']) && Object.keys(rest['projects']).length === 0 && !Object.hasOwn(saved, 'projects') ? setAt(rest, 'projects', undefined) : rest, SESSIONS_PAGE);
+        break;
+      }
+      case 'manage-here':
+        if (state !== null && state.config.environment !== undefined) {
+          change(setAt(value, `projects.${pressed.argument!}.managedBy`, managedHere(state.config.environment)), `project:${pressed.argument!}`);
+        }
         break;
       case 'remove-source':
         // Its work items stay, and Discard restores it.

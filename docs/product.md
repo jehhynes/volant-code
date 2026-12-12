@@ -43,6 +43,9 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 | Term | Meaning |
 |---|---|
+| Project | A group of sources, repositories, playbooks and schedules whose work shows together, keyed in settings by a name the operator chooses, such as `acme-storefront`, and shown by its name. One project holds them all for now. |
+| Environment | One install of Volant Code: its server, its Volant Code folder and the ID its server gives it when it first opens its store. |
+| Managing environment | The environment a project's settings name by its ID (`managedBy`) to poll the project's sources, triage and start its work. For now every environment that loads the project does this, whatever `managedBy` names. |
 | Source | A ticket provider: GitHub, Zoho Desk, external source plugins, ad-hoc prompts, or schedules. |
 | Ticket | Volant Code's local record of a source item. |
 | Assigned state | A source-defined condition meaning the ticket is the operator's to work. |
@@ -60,6 +63,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 ## How it works
 
+- **Projects:** Settings › Projects, on this computer's page only, creates the one project by its key, which is fixed once created, names it, and shows this environment's ID and tailnet address. Create, or Use this environment, records this environment's ID and address as the managing one in `managedBy`, and the page offers Use this environment while `managedBy` is left out or names another ID or address. A Volant Code folder copied to another computer takes its own ID there, and the page says which it was copied from.
 - **Sources and pools:** Enabled sources poll on an interval. Tickets entering the assigned state create work items; pool tickets are triaged and wait to be picked. Ad-hoc prompts and calendar schedules create work items without an external ticket.
 - **Triage and playbooks:** A one-shot classifier reads the ticket context and chooses a playbook. Playbooks either auto-start or wait in Not started, subject to concurrency limits and open blockers. While the auto-start switch is off, work from triage or a schedule waits in Not started with that reason; work already queued stays queued.
 - **Sessions and providers:** Each playbook picks an agent provider and model. If a playbook requires a worktree and none is linked, a worktree setup session runs first. Sessions report progress, artifacts, links, questions, and approval requests back to Volant Code. An approval's draft, the text Approve publishes, is an artifact of the work item, in its artifact folder or a file elsewhere that the approval lists as one, and the row's Open report opens it in its artifact tab. A work item shows one current session, which drives its status, group, approvals and concurrency slot; its earlier sessions stay in the header's menu. A reply in an earlier task session makes it the current session and resumes it, beside the replaced session if that one is still in its turn, which is never stopped and is released when its turn ends; the earlier session's note warns what the reply does before it is sent. Viewing an earlier session changes nothing, setup sessions and sessions that cannot resume stay read-only, and no reply is taken while the work item is triaging, queued or setting up a worktree. A replaced session still in its turn is stopped from its own note, and while it waits on a prompt the work item shows in Blocked on you, and its questions mark opens it.

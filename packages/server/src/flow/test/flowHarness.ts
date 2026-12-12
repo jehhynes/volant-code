@@ -68,6 +68,7 @@ export function settings(patch: { sessions?: Partial<Settings['sessions']>; tria
       zoho: { kind: 'zoho', pollIntervalSeconds: 300, repository: 'support', triagePlaybook: 'triage:zoho', setupPrompt: '', namespace: 'support', options: {} },
     },
     schedules: patch.schedules ?? {},
+    projects: {},
     alerts: DEFAULT_SETTINGS.alerts,
     web: DEFAULT_SETTINGS.web,
   };

@@ -7,6 +7,8 @@ import { pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
 import { settingsRoutes } from '../settingsRoutes.js';
 
+const ENVIRONMENT = { id: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://pc.tail.ts.net', copiedFrom: null };
+
 describe('settingsRoutes remote allowlist and plugin isolation', () => {
   const dirs: string[] = [];
 
@@ -32,6 +34,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       enabled: () => new Set(),
       recorded: () => ({}),
       snapshot: () => ({ workItems: [] } as never),
+      environment: () => ENVIRONMENT,
     });
 
     const route = (path: string) => routes.find((one) => one.route.path === path)!;
@@ -81,6 +84,25 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(saved).toMatchObject({ status: 200, body: { saved: true } });
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledWith(['/local/approved-plugin.mjs']);
+  });
+
+  it("gives this environment and the projects to this computer's page alone, and saves a project from it", async () => {
+    const project = { 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: ENVIRONMENT.id, address: ENVIRONMENT.address } } };
+    const { configDir, read, save } = setup({ projects: project });
+
+    const local = await read.answer({}, { key: 'p1', remote: false });
+    const remote = await read.answer({}, { key: 'p2', remote: true });
+
+    expect(SETTINGS_READ.response.parse(local.body)).toMatchObject({ value: { environment: ENVIRONMENT, settings: { value: { projects: project } } } });
+    expect(SETTINGS_READ.response.parse(remote.body)).not.toHaveProperty('value.environment');
+    expect(SETTINGS_READ.response.parse(remote.body)).not.toHaveProperty('value.settings.value.projects');
+
+    const version = (local.body as { settings: { version: string } }).settings.version;
+    const renamed = { 'acme-storefront': { ...project['acme-storefront'], name: 'Storefront' } };
+
+    expect(await save.answer({ value: { projects: renamed }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
+    expect(await save.answer({ value: { projects: renamed }, version }, { key: 'p1', remote: false })).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({ projects: renamed });
   });
 
   it('preserves local-only keys on remote save while filtering them from remote read', async () => {

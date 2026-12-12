@@ -20,6 +20,13 @@ export interface SettingsFile {
   error: string | null;
 }
 
+/** This environment as Settings › Projects shows it: its ID, its tailnet page address or null, and the ID this folder had before a copy to another computer. */
+export interface EnvironmentInfo {
+  id: string;
+  address: string | null;
+  copiedFrom: string | null;
+}
+
 /** What `page-settings-read` answers. */
 export interface EditorConfig {
   settings: SettingsFile;
@@ -41,6 +48,8 @@ export interface EditorConfig {
   repoBranches?: Readonly<Record<string, readonly string[]>>;
   /** Whether each loaded source's tickets name their repository, so the source takes no `repository`. */
   namesRepository?: Readonly<Record<string, boolean>>;
+  /** This environment, for the page on the server's computer only, which alone edits the projects. */
+  environment?: EnvironmentInfo;
 }
 
 /** Every error and warning of a draft, each at its settings path. */
@@ -92,6 +101,13 @@ function providerSettings(value: unknown): ProviderSettings {
   };
 }
 
+/** `environment` as the server sent it, or null without a valid one. */
+function environmentInfo(value: unknown): { environment: EnvironmentInfo } | null {
+  return isObject(value) && typeof value['id'] === 'string'
+    ? { environment: { id: value['id'], address: text(value['address']), copiedFrom: text(value['copiedFrom']) } }
+    : null;
+}
+
 /** Reads the server's answer to `page-settings-read`, taking a missing or mistyped part as empty. */
 export function parseConfig(body: Record<string, unknown>): EditorConfig {
   const settings = isObject(body['settings']) ? body['settings'] : {};
@@ -116,6 +132,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
       : [],
     repoBranches: record(body['repoBranches'], strings),
     namesRepository: record(body['namesRepository'], (entry) => entry === true),
+    ...(environmentInfo(body['environment']) ?? {}),
   };
 }
 

@@ -404,7 +404,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const now = options.deps?.now ?? Date.now;
   const exec = options.deps?.exec ?? spawnExec;
   const windows = windowsDir(options.home);
-  environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
+  const environment = environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
   let services: Services;
 
   if (options.idleReleaseMs !== undefined) {
@@ -663,7 +663,16 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
-    ...settingsRoutes({ configDir, providers, plugins, config: () => config.current(), enabled: () => sources.enabled(), recorded, snapshot: () => services.snapshot() }),
+    ...settingsRoutes({
+      configDir,
+      providers,
+      plugins,
+      config: () => config.current(),
+      enabled: () => sources.enabled(),
+      recorded,
+      snapshot: () => services.snapshot(),
+      environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom }),
+    }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, providers, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     providerListRoute(registered, () => config.current()),
     ...newSessionRoutes({

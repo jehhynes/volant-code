@@ -90,9 +90,12 @@ export function settingsPaths(state: EditorState): Array<{ path: string; page: s
  */
 export function errorField(issue: Issue, paths: readonly string[]): string | null {
   const parts = issue.path.split('.');
-  const entry = (parts[0] === 'sources' || parts[0] === 'schedules') && parts.length >= 2;
+  const entry = (parts[0] === 'sources' || parts[0] === 'schedules' || parts[0] === 'projects') && parts.length >= 2;
 
-  return paths.find((path) => path === issue.path || (entry && path.startsWith(`${issue.path}.`))) ?? null;
+  // A project's issue on a key no field edits, such as managedBy, shows on its page's first field.
+  const project = parts[0] === 'projects' && parts.length >= 2 ? paths.find((path) => path.startsWith(`projects.${parts[1]}.`)) : undefined;
+
+  return paths.find((path) => path === issue.path || (entry && path.startsWith(`${issue.path}.`))) ?? project ?? null;
 }
 
 /** The page that holds each error's field; an error with no field, or whose page the navigation does not offer, maps to null and shows on every page. */
