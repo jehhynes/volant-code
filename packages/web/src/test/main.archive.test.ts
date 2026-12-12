@@ -51,7 +51,20 @@ describe('the archived artifacts on the page', () => {
     await click('.actions-menu [data-action="row-history"]');
   };
 
-  it('gives tabs to the newest ten and every unread artifact, keeps the rest under More\'s Archived row, and brings one back when chosen', async () => {
+  it('moves a chosen artifact tab to the front of the strip, keeping its focus, so the arrows go on from it', async () => {
+    await start(twelve, Object.fromEntries(twelve.map((one) => [one.path, one.updatedAt])));
+    const tab = () => root.querySelector<HTMLElement>('#detail .artifact-tab[data-path="@6/a5.md"] [role="tab"]')!;
+
+    tab().focus();
+    await click('#detail .artifact-tab[data-path="@6/a5.md"] [role="tab"]');
+    expect(tabPaths()[0]).toBe('@6/a5.md');
+    expect(document.activeElement).toBe(tab());
+    act(() => void tab().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+    await rendered();
+    expect((document.activeElement as HTMLElement).closest<HTMLElement>('.artifact-tab')!.dataset['path']).toBe('@12/a11.md');
+  });
+
+  it('gives tabs to the newest ten and every unread artifact, keeps the rest under More\'s Show more row, and brings one back when chosen', async () => {
     // a11 is unread, a0 too; a1 was read under the name it had in the artifact folder.
     const moved = { ...twelve[1]!, was: 'chat/a1.md' };
     const seen = { ...Object.fromEntries(twelve.slice(2, 11).map((one) => [one.path, one.updatedAt])), 'chat/a1.md': moved.updatedAt };
@@ -70,8 +83,9 @@ describe('the archived artifacts on the page', () => {
     expect(tabPaths()).toContain('@2/a1.md');
     expect(JSON.parse(localStorage.getItem(ARTIFACTS_OPENED)!)).toEqual({ [String(scope.workItemId)]: { '@2/a1.md': NOW } });
 
-    // Opened now, it is among the newest ten once another tab shows; a2, now eleventh and read, goes in its place, and a0 stays while unread.
+    // Opened now, it is among the newest ten once another tab shows, its tab by its opening after a11's, opened as it; a2, now eleventh and read,
+    // is archived, and a0 stays while unread.
     await click('#detail [data-action="artifact"][data-path="@12/a11.md"]');
-    expect(tabPaths()).toEqual(['@12/a11.md', '@11/a10.md', '@10/a9.md', '@9/a8.md', '@8/a7.md', '@7/a6.md', '@6/a5.md', '@5/a4.md', '@4/a3.md', '@2/a1.md', '@1/a0.md']);
+    expect(tabPaths()).toEqual(['@12/a11.md', '@2/a1.md', '@11/a10.md', '@10/a9.md', '@9/a8.md', '@8/a7.md', '@7/a6.md', '@6/a5.md', '@5/a4.md', '@4/a3.md', '@1/a0.md']);
   });
 });

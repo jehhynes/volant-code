@@ -154,19 +154,20 @@ describe('the documents (documents.ts)', () => {
     expect(posts).toEqual([{ name: 'page-tabs', body: { workItemId: 1, close: { path: 'chat/a.md', updatedAt: 1_000 }, opId: 'op1' } }]);
     expect(shownArtifact()).toBeNull();
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
-    expect(feature.artifactsKind.more!({ shown: now.shown.id, layout: 'wide', pick: () => {} })).toHaveLength(1);
+    expect(feature.artifactsKind.more!({ shown: now.shown.id, layout: 'wide', pick: () => {} }).filter((row) => row.tab === undefined)).toHaveLength(1);
 
     // Another device's event sent before the close leaves it closed; the close's own echo is the server's word from then on.
     server('tabs', 1, []);
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
     server('tabs', 1, [{ path: 'chat/a.md', updatedAt: 1_000 }], 'op1');
     server('tabs', 1, []);
-    expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md', 'chat/a.md']);
+    // Opened on this device since its last change, it is the latest artifact.
+    expect(tabs().map((tab) => tab.subject)).toEqual(['chat/a.md', 'chat/b.md']);
 
     // A newer version opens it again; another work item's closed tabs close nothing here.
     server('tabs', 1, [{ path: 'chat/b.md', updatedAt: 2_000 }]);
     artifacts([artifact('chat/a.md', 1_000), artifact('chat/b.md', 3_000)]);
-    expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md', 'chat/a.md']);
+    expect(tabs().map((tab) => tab.subject)).toEqual(['chat/a.md', 'chat/b.md']);
     server('hello', 2, [{ path: 'chat/a.md', updatedAt: 1_000 }]);
     expect(tabs()).toHaveLength(2);
   });
@@ -190,9 +191,10 @@ describe('the documents (documents.ts)', () => {
     expect(shownArtifact()).toBe('chat/a.md');
     expect(now.saves).toBe(1);
 
-    // The server refused it: the reopen still shows until the server's next closed tabs, which stand, so the artifact shown gives way.
+    // The server refused it: the reopen still shows, first as opened now, until the server's next closed tabs, which stand, so the artifact shown
+    // gives way.
     await settle();
-    expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md', 'chat/a.md']);
+    expect(tabs().map((tab) => tab.subject)).toEqual(['chat/a.md', 'chat/b.md']);
     server('tabs', 1, [{ path: 'chat/a.md', updatedAt: 1_000 }]);
     expect(shownArtifact()).toBeNull();
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);

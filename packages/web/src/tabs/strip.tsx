@@ -1,7 +1,7 @@
 // A strip's tabs: each tab and More as the conversation's strip and the side column's draw them, from the
 // tabs the kinds give (each kind in its feature's folder).
 import { cloneElement } from 'preact';
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, VNode } from 'preact';
 import { Menu } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
@@ -76,7 +76,7 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
 }
 
 /**
- * More's Archived row, which shows or hides the archived rows under it, and how many there are; it is no row to choose, so the menu stays open.
+ * More's Show more row, which shows or hides the archived rows under it, and how many there are; it is no row to choose, so the menu stays open.
  */
 function ArchivedRow({ count, shown, toggle }: { count: number; shown: boolean; toggle: () => void }) {
   const label = shown ? 'Show less' : 'Show more';
@@ -95,16 +95,19 @@ function ArchivedRow({ count, shown, toggle }: { count: number; shown: boolean; 
   );
 }
 
-/** More's open menu: drawn anew each time it opens, so its archived rows start hidden. */
-function MoreRows({ hidden, closed, archived, close }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; archived: ReadonlyArray<MoreRow>; close: () => void }) {
+/**
+ * More's open menu, drawn anew each time it opens, so its archived rows start hidden: the other tabs the strip does not show, then the kinds' rows
+ * (`rows`), as the artifacts by latest activity, then the Show more row over the archived ones.
+ */
+function MoreRows({ others, rows, archived, close }: { others: TabView[]; rows: ReadonlyArray<MoreRow>; archived: ReadonlyArray<MoreRow>; close: () => void }) {
   const [archiveShown, setArchiveShown] = useState(false);
 
   return (
     <div class="menu glass tab-menu" role="menu" aria-label="More tabs" onClickCapture={(event) => (event.target as Element).closest('.menu-row:not(.archived-toggle)') !== null && close()}>
-      {hidden.map((tab) => tab.row())}
-      {hidden.length > 0 && closed.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
-      {closed.map((one) => one.row())}
-      {archived.length > 0 && hidden.length + closed.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
+      {others.map((tab) => tab.row())}
+      {others.length > 0 && rows.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
+      {rows.map((one) => one.row())}
+      {archived.length > 0 && others.length + rows.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
       {archived.length > 0 ? <ArchivedRow count={archived.length} shown={archiveShown} toggle={() => setArchiveShown(!archiveShown)} /> : null}
       {archiveShown ? archived.map((one) => one.row()) : null}
     </div>
@@ -114,16 +117,16 @@ function MoreRows({ hidden, closed, archived, close }: { hidden: TabView[]; clos
 /**
  * More, at the strip's end while some tabs do not fit or a kind has rows of its own for it (`StripKind.more`), as the closed artifacts: its icon,
  * with the unread dot on its corner while a row is unread, as a tab's, and how many rows it holds in its name and tooltip. Its menu lists each tab
- * the strip does not show, in strip order, then the kinds' own rows, then the Archived row, under which the archived rows show once it is pressed;
- * a row does what its tab does. The menu closes as a row is chosen, when another tab or another row's tabs show, and with More, so a More shown
- * later starts closed, its archived rows hidden.
+ * the strip does not show that no kind's row stands for (`others`), in strip order, then the kinds' rows (`rows`) in their own order, a hidden
+ * tab's among them, then the Show more row, under which the archived rows show once it is pressed; a row does what its tab does. The menu closes
+ * as a row is chosen, when another tab or another row's tabs show, and with More, so a More shown later starts closed, its archived rows hidden.
  */
-function MoreMenu({ hidden, closed: rows, closeOn }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; closeOn: string }) {
-  const closed = rows.filter((one) => one.archived !== true);
-  const archived = rows.filter((one) => one.archived === true);
-  const count = hidden.length + closed.length;
+function MoreMenu({ others, rows: given, closeOn }: { others: TabView[]; rows: ReadonlyArray<MoreRow>; closeOn: string }) {
+  const rows = given.filter((one) => one.archived !== true);
+  const archived = given.filter((one) => one.archived === true);
+  const count = others.length + rows.length;
   const title = `${count} more ${count === 1 ? 'tab' : 'tabs'}${archived.length > 0 ? `, ${archived.length} archived` : ''}`;
-  const unreadCount = [...hidden, ...rows].filter((one) => one.unread).length;
+  const unreadCount = [...others, ...given].filter((one) => one.unread).length;
 
   return (
     <Menu
@@ -137,7 +140,7 @@ function MoreMenu({ hidden, closed: rows, closeOn }: { hidden: TabView[]; closed
         </button>
       )}
     >
-      {(close) => <MoreRows hidden={hidden} closed={closed} archived={archived} close={close} />}
+      {(close) => <MoreRows others={others} rows={rows} archived={archived} close={close} />}
     </Menu>
   );
 }
@@ -146,21 +149,37 @@ function MoreMenu({ hidden, closed: rows, closeOn }: { hidden: TabView[]; closed
 const fixedFit = (fit: TabFit): Readable<TabFit> => ({ get: () => fit, subscribe: () => () => {} });
 
 /**
- * A strip's tabs, in `stripTabs`' order for its layout: those that fit (`fitTabs`), and More at the end with the rest and the kinds' own rows.
+ * A strip's tabs, in `stripTabs`' order for its layout: those that fit (`fitTabs`), and More at the end with the rest and the kinds' own rows,
+ * a kind's row standing for its hidden tab.
  * It follows the strip's measured room (`fitting` in tabs.ts), so a new measure draws it again.
  */
 function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOptions }) {
   const given = strip.fit ?? UNMEASURED;
   const fit = useSlice('get' in given ? given : fixedFit(given));
   const tabs = stripTabs(context, strip.kinds);
-  const shut = strip.kinds.flatMap((kind) => kind.more?.(context) ?? []);
-  const { shown: fitted, hidden } = fitTabs(tabs, fit, shut.length > 0);
+  // A chosen artifact moves to the front (`byActivity`); a browser without `moveBefore` drops the focus of a tab moved, so it goes back to it.
+  const focused = useRef<Element | null>(null);
+
+  focused.current = document.activeElement?.getAttribute('role') === 'tab' ? document.activeElement : null;
+  useLayoutEffect(() => {
+    const was = focused.current;
+
+    if (was instanceof HTMLElement && was.isConnected && (document.activeElement === null || document.activeElement === document.body)) {
+      was.focus();
+    }
+  });
+  const kindRows = strip.kinds.flatMap((kind) => kind.more?.(context) ?? []);
+  const { shown: fitted, hidden } = fitTabs(tabs, fit, kindRows.some((one) => one.tab === undefined));
+  const out = new Set(hidden.map((tab) => tab.id));
+  const owned = new Set(kindRows.flatMap((one) => (one.tab === undefined ? [] : [one.tab])));
+  const others = hidden.filter((tab) => !owned.has(tab.id));
+  const rows = kindRows.filter((one) => one.tab === undefined || out.has(one.tab));
 
   // Each drawn tab names its id (`data-id`), by which the page measures it (`fitting`).
   return (
     <>
       {fitted.map((tab) => cloneElement(tab.tab(), { key: tab.id, 'data-id': tab.id }))}
-      {hidden.length + shut.length > 0 ? <MoreMenu hidden={hidden} closed={shut} closeOn={`${strip.row} ${tabs.find((tab) => tab.selected)?.id ?? ''}`} /> : null}
+      {others.length + rows.length > 0 ? <MoreMenu others={others} rows={rows} closeOn={`${strip.row} ${tabs.find((tab) => tab.selected)?.id ?? ''}`} /> : null}
     </>
   );
 }

@@ -182,7 +182,7 @@ export function artifactsSlice(
         return;
       }
 
-      const next = openedArtifact(readOpened(), keyOf(workItemId), path, now());
+      const next = openedArtifact(readOpened(), keyOf(workItemId), path, now(), new Set(list().map((one) => one.path)));
 
       storage.writeJson(ARTIFACTS_OPENED, next);
       change({ opened: next });

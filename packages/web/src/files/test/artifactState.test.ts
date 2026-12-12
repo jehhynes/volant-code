@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCHIVE_KEEP, OPENED_KEPT, archivedArtifacts, closedArtifacts, openArtifactsSeen, openedArtifact, parseArtifactsSeen, unreadArtifacts } from '../artifactState.js';
+import { ARCHIVE_KEEP, archivedArtifacts, byActivity, closedArtifacts, openArtifactsSeen, openedArtifact, parseArtifactsSeen, unreadArtifacts } from '../artifactState.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
@@ -71,15 +71,27 @@ describe('the archived artifacts', () => {
   });
 });
 
-describe("the artifacts this device opened", () => {
-  it(`records an opening at its time, keeping the newest ${OPENED_KEPT} of a work item and the other work items as they were`, () => {
-    const many = Object.fromEntries(Array.from({ length: OPENED_KEPT }, (_, index) => [`chat/a${index}.md`, 100 + index]));
-    const next = openedArtifact({ '1': many, '2': { 'chat/b.md': 5 } }, '1', 'chat/new.md', 1_000);
+describe('the artifacts by activity', () => {
+  it('orders them by the latest of their change, their announcement and their opening on this device, then by name', () => {
+    const list = [0, 1, 2, 3, 4].map((index): ArtifactView => ({ ...artifact(index), updatedAt: 100 + index }));
+    const announced = list.map((one) => (one.path === 'chat/a1.md' ? { ...one, announcedAt: 500 } : one));
 
-    expect(Object.keys(next['1']!)).toHaveLength(OPENED_KEPT);
+    expect(byActivity(announced, { 'chat/a0.md': 600, 'chat/a2.md': 104 }).map((one) => one.path)).toEqual(['chat/a0.md', 'chat/a1.md', 'chat/a2.md', 'chat/a4.md', 'chat/a3.md']);
+    expect(byActivity(list, undefined).map((one) => one.path)).toEqual(['chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+  });
+});
+
+describe("the artifacts this device opened", () => {
+  it("records an opening at its time, keeping every opening of the work item's artifacts, however many, and the other work items as they were", () => {
+    const many = Object.fromEntries(Array.from({ length: 80 }, (_, index) => [`chat/a${index}.md`, 100 + index]));
+    const current = new Set([...Object.keys(many), 'chat/new.md']);
+    const next = openedArtifact({ '1': { ...many, 'chat/gone.md': 5_000 }, '2': { 'chat/b.md': 5 } }, '1', 'chat/new.md', 1_000, current);
+
+    expect(Object.keys(next['1']!)).toHaveLength(81);
     expect(next['1']!['chat/new.md']).toBe(1_000);
-    expect(next['1']!['chat/a0.md']).toBeUndefined();
+    expect(next['1']!['chat/a0.md']).toBe(100);
+    expect(next['1']!['chat/gone.md']).toBeUndefined();
     expect(next['2']).toEqual({ 'chat/b.md': 5 });
-    expect(openedArtifact({}, '3', 'chat/a.md', 7)).toEqual({ '3': { 'chat/a.md': 7 } });
+    expect(openedArtifact({}, '3', 'chat/a.md', 7, new Set())).toEqual({ '3': { 'chat/a.md': 7 } });
   });
 });

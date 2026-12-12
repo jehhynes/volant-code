@@ -38,17 +38,22 @@ export interface TabView {
 /** The fit of a tab no strip keeps ahead of the others (`TabView.fit`). */
 export const FIT_REST = Number.POSITIVE_INFINITY;
 
-/** A row More lists after the tabs the strip does not show, as a closed artifact; an archived one lists under More's Archived row, collapsed. */
+/**
+ * A row a kind gives More, as an artifact's: More lists its kind's rows in the kind's order, after the other tabs the strip does not show; an
+ * archived one under More's Show more row, collapsed.
+ */
 export interface MoreRow {
   readonly unread: boolean;
   readonly archived?: boolean;
+  /** The id of the strip tab it stands for (`TabView.id`): More lists it only while that tab does not fit. */
+  readonly tab?: string;
   row(): VNode;
 }
 
 /** A kind of tab as a strip draws it: the tabs it has, from the strip's context and its own inputs. */
 export interface StripKind {
   tabs(context: PaneContext): readonly TabView[];
-  /** Rows More lists for this kind beyond its tabs, as the closed artifacts; only a kind with such rows has one. */
+  /** Rows More lists for this kind in its own order, its hidden tabs' among them, as the artifacts'; only a kind with such rows has one. */
   more?(context: PaneContext): readonly MoreRow[];
 }
 
@@ -135,7 +140,7 @@ export const closable = (tab: TabView): boolean => tab.closable;
 
 /**
  * Which of a strip's tabs show and which go in More, each list in strip order. Every tab shows while all fit at their least widths, with More
- * beside them when `menu` (closed artifacts for it to list). Else More takes its room and the tabs are kept in this order while they fit: the
+ * beside them when `menu` (rows such as closed artifacts for it to list). Else More takes its room and the tabs are kept in this order while they fit: the
  * selected tab, then the others by their `fit`, lowest first (Chat, Changes, History), then the rest in strip order, stopping at the first that
  * does not fit; so a very narrow strip drops History first, then Changes, then Chat, and keeps the selected tab whatever its width, every tab
  * reachable through More. An unmeasured strip shows them all.

@@ -613,7 +613,8 @@ describe('the page in use', () => {
       expect(paths()).not.toContain('chat/a1.md');
       expect(kept().slice(before)).toEqual([expect.objectContaining({ workItemId: 1, close: { path: 'chat/a1.md', updatedAt: 10_001 } })]);
       await click('#detail [data-action="tab-menu"]');
-      expect(root.querySelector('#detail .tab-menu .menu-separator + [data-path="chat/a1.md"]')).not.toBeNull();
+      // The hidden Console leads More; the closed a1 lists among the hidden artifact tabs by latest activity.
+      expect([...root.querySelectorAll<HTMLElement>('#detail .tab-menu > *')].map((row) => row.dataset['path'] ?? row.dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', 'chat/a3.md', 'chat/a1.md', 'chat/a0.md', 'chat/p.html', 'chat/plan.md']);
       // Choosing it opens its tab again.
       await click('#detail .tab-menu [data-path="chat/a1.md"]');
       expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
@@ -944,9 +945,9 @@ describe('the page in use', () => {
     expect(root.querySelector('.artifact-doc .picture.broken .picture-missing')!.textContent).toBe('Picture not shown: up');
     expect(root.querySelectorAll('.artifact-doc img')).toHaveLength(1);
     expect(root.querySelector('#head .tab.selected')!.getAttribute('data-path')).toBe('chat/plan.md');
-    // Closing its tab shows the tab after it, with none before it, and the closed tab goes.
+    // Opened, it is the latest artifact, first among them; closing its tab shows the tab before it, History, and the closed tab goes.
     await click('#head .artifact-tab.selected .tab-close');
-    expect(root.querySelector('#head .tab.selected')!.getAttribute('data-path')).toBe('chat/p.html');
+    expect(root.querySelector('#head [data-tab="history"]')!.getAttribute('aria-selected')).toBe('true');
     expect(root.querySelectorAll('#head .artifact-tab[data-path]')).toHaveLength(1);
     await click('#head .artifact-tab[data-path="chat/p.html"]');
     expect(root.querySelector('iframe')!.getAttribute('sandbox')).toBe('allow-scripts');

@@ -61,20 +61,18 @@ export function unreadArtifacts(artifacts: readonly ArtifactView[], item: string
 
 /**
  * When this device last opened each artifact, kept in local storage under {@link ARTIFACTS_OPENED}: by work item's key (`itemKey`), each
- * artifact's name and the device's time, the newest {@link OPENED_KEPT} of a work item. Read with `parseArtifactsSeen`, which reads the same shape.
+ * artifact's name and the device's time, for each artifact the work item still has. Read with `parseArtifactsSeen`, which reads the same shape.
  */
 export type ArtifactsOpened = ArtifactsSeen;
 
 export const ARTIFACTS_OPENED = 'volant.artifactsOpened';
 
-/** How many openings a work item keeps: more than an archive ever keeps out ({@link ARCHIVE_KEEP}). */
-export const OPENED_KEPT = 50;
-
-/** `opened` with the artifact opened now for the work item of key `item`, keeping the newest {@link OPENED_KEPT} of its openings. */
-export function openedArtifact(opened: ArtifactsOpened, item: string, path: string, at: number): ArtifactsOpened {
-  const kept = Object.entries({ ...opened[item], [path]: at })
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, OPENED_KEPT);
+/**
+ * `opened` with the artifact opened now for the work item of key `item`, keeping the last opening of each artifact in `current`, the work item's
+ * artifacts, since each orders its artifact (`byActivity`); openings of artifacts it no longer has go.
+ */
+export function openedArtifact(opened: ArtifactsOpened, item: string, path: string, at: number, current: ReadonlySet<string>): ArtifactsOpened {
+  const kept = Object.entries({ ...opened[item], [path]: at }).filter(([one]) => one === path || current.has(one));
 
   return { ...opened, [item]: Object.fromEntries(kept) };
 }
@@ -88,9 +86,17 @@ export const ARCHIVE_KEEP = 10;
  * announcement and this device's last opening of it (`opened`), so a new version, a new tag or an opening brings it back.
  */
 export function archivedArtifacts(artifacts: readonly ArtifactView[], unread: ReadonlySet<string>, shown: string | null, opened: Readonly<Record<string, number>> | undefined, keep = ARCHIVE_KEEP): Set<string> {
-  const ranked = artifacts.map((artifact) => ({ path: artifact.path, at: activityOf(artifact, opened) })).sort((a, b) => b.at - a.at || a.path.localeCompare(b.path));
+  return new Set(byActivity(artifacts, opened).filter((one, rank) => rank >= keep && !unread.has(one.path) && one.path !== shown).map((one) => one.path));
+}
 
-  return new Set(ranked.filter((one, rank) => rank >= keep && !unread.has(one.path) && one.path !== shown).map((one) => one.path));
+/**
+ * The artifacts by their latest activity (`activityOf`), the latest first, then by name: the one order of the archive, the artifact tabs and
+ * More's artifact rows.
+ */
+export function byActivity<A extends ArtifactView>(artifacts: readonly A[], opened: Readonly<Record<string, number>> | undefined): A[] {
+  const at = new Map(artifacts.map((artifact) => [artifact.path, activityOf(artifact, opened)]));
+
+  return [...artifacts].sort((a, b) => at.get(b.path)! - at.get(a.path)! || a.path.localeCompare(b.path));
 }
 
 /** An artifact's latest activity: the latest of its last change, its latest announcement and this device's last opening of it. */
