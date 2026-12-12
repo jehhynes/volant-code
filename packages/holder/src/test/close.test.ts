@@ -49,6 +49,19 @@ describe('closePseudoTerminal', () => {
     expect(calls).toEqual([pty]);
   });
 
+  it("hangs up the program's whole process group on macOS, where node-pty signals the program alone, and leaves it to the terminal on Linux", () => {
+    const hungUp: number[] = [];
+    const pty = { pid: 4321, destroy: () => undefined };
+
+    expect(closePseudoTerminal(pty, 'darwin', (pid) => hungUp.push(pid))).toBe(true);
+    expect(closePseudoTerminal(pty, 'linux', (pid) => hungUp.push(pid))).toBe(true);
+    expect(hungUp).toEqual([4321]);
+    // A group that has already ended is no failure.
+    expect(closePseudoTerminal(pty, 'darwin', () => {
+      throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+    })).toBe(true);
+  });
+
   it('refuses a Unix terminal without destroy, or none at all', () => {
     expect(closePseudoTerminal({ _agent: {} }, 'linux')).toBe(false);
     expect(closePseudoTerminal(undefined, 'linux')).toBe(false);

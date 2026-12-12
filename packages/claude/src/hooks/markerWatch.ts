@@ -1,6 +1,7 @@
 import { mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, join } from 'node:path';
+import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 import { pruneMarkers } from './install.js';
 import { prunePermissionLogs } from '../terminal/permissions.js';
 
@@ -27,6 +28,8 @@ export interface MarkerWatchPorts {
   active(): boolean;
   /** How often the prune runs after the start; `MARKER_PRUNE_MS` by default, shorter in tests. */
   pruneMs?: number;
+  /** Whether the watch misses what changes as it starts (`watchStartsLate`); this computer's by default. */
+  watchStartsLate?: boolean;
   log(line: string, level?: 'warn'): void;
 }
 
@@ -131,6 +134,17 @@ export class MarkerWatch {
       watcher.on('error', (error) => watcher === this.#watcher && rearm(error.message));
       this.#watcher = watcher;
       this.#failed = false;
+
+      // A marker written while the watch started is read once its stream surely runs.
+      if (this.ports.watchStartsLate ?? watchStartsLate()) {
+        this.#read ??= setTimeout(() => {
+          this.#read = null;
+
+          if (this.ports.active()) {
+            this.ports.read();
+          }
+        }, LATE_WATCH_MS);
+      }
     } catch (error) {
       rearm((error as Error).message);
     }

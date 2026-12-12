@@ -4,7 +4,7 @@
  * The Windows close uses node-pty's private agent, checked here because a node-pty upgrade can change it (package.json pins the version).
  * Returns false when this pseudo-terminal offers no close, so the caller ends the process tree instead.
  */
-export function closePseudoTerminal(pty: unknown, platform: NodeJS.Platform = process.platform): boolean {
+export function closePseudoTerminal(pty: unknown, platform: NodeJS.Platform = process.platform, hangUpGroup: (pid: number) => void = (pid) => process.kill(-pid, 'SIGHUP')): boolean {
   if (platform === 'win32') {
     const agent = (pty as { _agent?: { _useConpty?: unknown; _useConptyDll?: unknown; _pty?: unknown; _ptyNative?: { kill?: unknown } } } | null)?._agent;
 
@@ -20,7 +20,7 @@ export function closePseudoTerminal(pty: unknown, platform: NodeJS.Platform = pr
     return true;
   }
 
-  const unix = pty as { destroy?: unknown } | null;
+  const unix = pty as { destroy?: unknown; pid?: unknown } | null;
 
   if (typeof unix?.destroy !== 'function') {
     return false;
@@ -28,6 +28,16 @@ export function closePseudoTerminal(pty: unknown, platform: NodeJS.Platform = pr
 
   // Closes the master side, which hangs up the terminal, and sends the program SIGHUP.
   (unix.destroy as () => void).call(unix);
+
+  // On Linux the hang-up reaches the terminal's whole process group, the program's children included. On macOS only the program gets SIGHUP,
+  // from node-pty, so the group, which the program leads, is hung up as Linux does it.
+  if (platform === 'darwin' && typeof unix.pid === 'number' && unix.pid > 0) {
+    try {
+      hangUpGroup(unix.pid);
+    } catch {
+      // The group has already ended.
+    }
+  }
 
   return true;
 }

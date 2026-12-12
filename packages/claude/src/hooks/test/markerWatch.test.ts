@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../../tools/vitest-wait.js';
+import { LATE_WATCH_MS } from '@volant/core/watchRules';
 import { PERMISSION_LOG_KEEP_MS } from '../../terminal/permissions.js';
 import { MARKER_KEEP_MS } from '../install.js';
 import { MARKER_MS, MARKER_SETTLE_MS, MARKER_WATCH_RETRY_MS, MarkerWatch } from '../markerWatch.js';
@@ -62,7 +63,7 @@ function marker(id: string, ageMs = 0): void {
 }
 
 /** A watch over `dir` whose store knows `known` and whose active sessions run `launches`, opened. */
-function opened(options: { pruneMs?: number } = {}, known = new Set<string>(), launches = new Set<string>()) {
+function opened(options: { pruneMs?: number; watchStartsLate?: boolean } = {}, known = new Set<string>(), launches = new Set<string>()) {
   const ports = { volantFolder: dir, nativeSessionIds: () => known, launches: () => launches, read: vi.fn<() => void>(), active: () => true, log: vi.fn<MarkerWatchPorts['log']>(), ...options };
 
   watch = new MarkerWatch(ports);
@@ -78,6 +79,19 @@ describe("the watch over the hooks' activity markers", () => {
 
     marker('native-1');
     await eventually(() => expect(ports.read).toHaveBeenCalled());
+  });
+
+  it('reads once after a watch that starts late has started, which catches a marker written as it started, and not after one that starts live', () => {
+    const late = opened({ watchStartsLate: true });
+
+    advance(LATE_WATCH_MS);
+    expect(late.read).toHaveBeenCalledTimes(1);
+    watch?.close();
+
+    const live = opened({ watchStartsLate: false });
+
+    advance(LATE_WATCH_MS);
+    expect(live.read).not.toHaveBeenCalled();
   });
 
   it("deletes week-old markers of sessions the store does not hold at its start and on its timer, logging how many", async () => {
