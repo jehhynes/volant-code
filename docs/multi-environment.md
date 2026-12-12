@@ -19,6 +19,10 @@ Separating projects is for order, not security: one environment and one store ma
 - **The second environment is a Linux machine on the operator's tailnet** (2026-12-11).
 - **At first, one project** (2026-12-11): today's sources, repositories and playbooks form one project, which the operator names in Settings.
 - **One session in a turn per ticket and moving rows within Ready for review are withdrawn** (2026-12-02); see [Requirements this changes](#requirements-this-changes).
+- **A work item's own earlier session still holds its next one** (2026-12-12): a queued work item waits while its own earlier session is in a turn, because both work in one worktree in one environment.
+- **The page on this computer opens at its tailnet name** (2026-12-12), as on every other device, so one sign-in works for every environment; the local `127.0.0.1` page reaches only its own environment.
+- **One environment per computer** (2026-12-12). Two Volant Code folders on one computer are out of scope for now.
+- **A tagged device is identified by its machine name** (2026-12-12), through Tailscale, together with its paired token, since a tagged device carries no Tailscale login.
 
 ## Terms
 
@@ -108,16 +112,16 @@ Servers exchange only what the design cannot do without. Today that is one messa
 - **A record, not a command.** No environment starts, stops or changes anything in another through the link.
 - **Not a lock.** The sender starts its work without waiting for the notice to arrive. While the managing environment is unreachable, the sender keeps the notice and sends it again.
 - **Pairing.** Each environment pairs once with each managing environment it reports to, as a device pairs: the operator takes a code for an environment from the managing environment's own page and enters it on the other environment's own page, whose server exchanges it for a token and keeps it in its store. Both steps need the operator at that computer. The managing environment lists the sign-in beside its devices and revokes it the same way.
-- **What the sign-in allows.** It is bound to the sending environment and to the projects named when pairing, and is accepted for the notice alone: it reads nothing and reaches no other route. The request still passes the checks of any remote request, an allowed host and an allowed Tailscale login. The sender uses the token only for the address it paired with, so a changed `managedBy` needs a new pairing and never sends the token to a new address.
+- **What the sign-in allows.** It is bound to the sending environment and to the projects named when pairing, and is accepted for the notice alone: it reads nothing and reaches no other route. The request still passes the checks of any remote request, an allowed host and an allowed Tailscale login, or for a tagged device its machine name. The sender uses the token only for the address it paired with, so a changed `managedBy` needs a new pairing and never sends the token to a new address.
 - **An environment not yet paired** with a project's managing environment shows that on its page and still runs the work the operator starts there; its notices wait for the pairing.
 
 A later need is added here only as another record that an environment writes or reads, never as an instruction from one server to another.
 
 ### The page and its environments
 
-- **The device holds the list of environments.** The operator adds an environment on the page by its address and a pairing code from that environment. The page stores the address and the token it receives. No server holds a list of the environments a device uses.
+- **The device holds the list of environments.** The operator adds an environment on the page by its address and a pairing code from that environment. The page stores the address, and the environment keeps the device's sign-in in its own cookie. No server holds a list of the environments a device uses.
 - **Each device pairs with each environment,** as it pairs with one today. Pairing still starts only on the environment's own computer and still needs an allowed host and Tailscale login. An environment's Devices list shows and revokes the sign-in as any other.
-- **A token for another environment's page is bound to the origin that paired for it.** The server accepts a cross-origin request only with such a token, from that origin. The page's own cookie stays `SameSite=Strict` and is never sent to another environment.
+- **A sign-in for another environment's page is bound to the origin that paired for it.** Each environment keeps its own `SameSite=Strict` cookie, which the browser sends because every tailnet name is same-site ([Loading another environment's content](#loading-another-environments-content)); the server accepts a cross-origin request only from the origin the sign-in was paired for.
 - **A work item opens in the current page** (operator decision). Everything about a work item — its conversation, artifacts and approval drafts, files, changes, console, History and commands — goes directly to the environment that holds it. The page keeps one connection per environment and never switches to another environment's page to show a work item.
 - **The list is the one merged view.** The page merges the rows of every added environment that names the open project. An environment that is unreachable or not paired shows as such, and its rows are absent.
 - **Alerts cover every project.** The page announces a work item that becomes the operator's turn in any project of any added environment, whichever project it shows, and the message names the project. The existing rules hold for each environment's connection: its first list announces nothing, so adding an environment or reaching one again repeats no alert, and each event is announced once. A work item lives in one environment, so no two environments announce the same one.
@@ -167,7 +171,7 @@ The conversation, artifact, Changes, Files, History and Console tabs do not chan
 
 ## Requirements this changes
 
-- **One session in a turn per ticket is withdrawn** (operator decision 2026-12-02). A ticket may have more than one session in a turn, so no environment needs to know what another runs for a ticket. Today the scheduler holds a queued work item while another session of its ticket is in a turn, and its row shows that session as a wait reason (`queueWaits` in [starts.ts](../packages/domain/src/transitions/starts.ts)); it drops that rule and that wait reason. The rule's reason was that a ticket's work items share one worktree: two sessions in different environments work in different checkouts, and two in one environment's worktree are the operator's to keep apart.
+- **One session in a turn per ticket is withdrawn** (operator decision 2026-12-02). A ticket may have more than one session in a turn, so no environment needs to know what another runs for a ticket. Today the scheduler holds a queued work item while another session of its ticket is in a turn, and its row shows that session as a wait reason (`queueWaits` in [starts.ts](../packages/domain/src/transitions/starts.ts)); it drops that rule and that wait reason. The rule's reason was that a ticket's work items share one worktree: two sessions in different environments work in different checkouts, and two in one environment's worktree are the operator's to keep apart. The wait on the queued work item's own earlier session stays (operator decision 2026-12-12): both sessions are in one environment and one worktree, which can always see both.
 - **Moving a row within Ready for review is withdrawn** (operator decision 2026-12-02), because an order the operator sets would be kept per environment, and two environments' orders cannot be merged. This is already built: the group is ordered by when each work item became ready, and History still shows the moves an earlier server recorded.
 - [product.md](product.md)'s opening, Scope and Non-goals change as this document's first paragraph says, and its Terms gain the terms above.
 
@@ -180,18 +184,17 @@ The domain's transitions, providers and their session modes, the terminal host w
 - **Triage in a new environment does not know what was already handled.** Triage acts only on activity newer than the ticket's earlier work item. A returning ticket started in an environment other than the one that worked it before is triaged there without the earlier work item's time and playbook, so old activity can read as new. Starting it where it was last worked, the default, avoids this.
 - **A claim a session reports is not passed on.** When a session in an environment that does not manage the project claims another ticket's assignment, the managing environment does not learn it.
 - **A ticket two sources list** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
-- **An environment on a tagged device cannot send a notice,** because a tagged device carries no Tailscale login and is refused as today.
 - **The browser extension asks one server,** so its status pills and hidden snoozed cards on GitHub boards reflect that environment alone, and Open in the extension opens that environment's page.
-- **A token for another environment is readable by the page's script,** where the page's own cookie is not. The page runs no third-party code and artifacts are sandboxed apart, which limits what can read it.
 - **No retry elsewhere.** A work item whose environment is off waits for it.
 
 ## Loading another environment's content
 
-Decided (operator decision 2026-12-11): the page stays in place and loads each environment's content directly from that environment, as [The page and its environments](#the-page-and-its-environments) says. How it authorizes and loads each kind of content is pending a spike: a script can add a token to a request it makes, but the browser adds none to a stream, an image or a frame it loads, and the page's content security policy allows only its own origin. This may be the largest cost of keeping the page in place across environments.
+Decided (operator decision 2026-12-11): the page stays in place and loads each environment's content directly from that environment, as [The page and its environments](#the-page-and-its-environments) says. A spike (2026-12-11) measured how in Chromium, Firefox and WebKit:
 
-## Open questions
-
-- Whether Tailscale alone can tell a server which computer a request came from. If it can, an environment needs no token for its notice. Not verified.
+- **Every tailnet machine name is same-site with every other,** because `ts.net` is on the Public Suffix List. A page served from a tailnet name therefore sends each environment's own `HttpOnly; SameSite=Strict` cookie with its requests, its live update stream, its pictures, artifact frames and downloads, once the environment answers CORS for the page's origin and the page's content security policy lists the environment. No token is readable by the page's script.
+- **The local page, `http://127.0.0.1:<port>`, is cross-site** with every tailnet environment, so no environment's cookie reaches it. On this computer the multi-environment page opens at its tailnet name instead (operator decision 2026-12-12), and a serve request from this computer's own tailnet address still counts as local.
+- **Two environments on one computer** differ only by port, and cookies ignore ports, so they would sign each other out; that case is out of scope (operator decision 2026-12-12).
+- **Tailscale names the calling machine.** Serve replaces any client-sent `X-Forwarded-For` and `Tailscale-User-*` header, so `tailscale whois` on `X-Forwarded-For` names the requesting machine, its owner or its tags, and cannot be spoofed through serve. A tagged machine sends no login and is identified by its machine name and its paired token (operator decision 2026-12-12).
 
 ## Later: delegation
 
@@ -210,7 +213,7 @@ The managing environment may later hand work to other environments without the o
 | An environment that does not manage a project runs the ordinary poll and keeps only its own tickets | Every environment would read the whole board at each interval on the operator's one source sign-in, and each thing a poll does, from arrivals to the pool, would need its own filter. |
 | A marker on the ticket in its source | Volant Code never writes to sources, and each source would need its own marker. |
 | The managing state kept in each environment's store | Nothing then prevents two managing environments or none, and no environment knows where the managing one is. |
-| A master that holds the list of environments a device uses | The device must hold a token per environment anyway, so a second list could only disagree with it. |
+| A master that holds the list of environments a device uses | The device must hold a sign-in per environment anyway, so a second list could only disagree with it. |
 | A master that merges the list or relays requests | The page already reaches every environment directly; merging on a server adds traffic and trust between servers for one view. |
 | Every environment polls every source for new work | Each ticket is triaged once per environment, and its not-started copies and their snoozes and comments diverge. |
 
