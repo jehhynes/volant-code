@@ -7,6 +7,7 @@ import type { Route } from '@volant/shared/routes/route';
 import type { Called } from '../connection/call.js';
 import { MicGroup } from './dictation.js';
 import type { DictationEnd } from './dictation.js';
+import type { IosSpeech } from './iosDictation.js';
 
 export type MicName = DictationEndLine['mic'];
 
@@ -33,6 +34,8 @@ export interface PageVoicePorts {
   now(): number;
   readonly browser: VoiceBrowser;
   readonly document: Pick<Document, 'visibilityState' | 'hasFocus'>;
+  /** On iOS, the page's recognitions (iosDictation.ts). */
+  readonly ios?: IosSpeech | undefined;
 }
 
 /** The browser's brand and version, as `Google Chrome 131 mobile`, or its user agent where it gives no brands, as Safari and Firefox. */
@@ -61,14 +64,16 @@ export interface PressEnd {
 /** The mics' group and the log of their ends. */
 export interface PageVoice {
   readonly mics: MicGroup;
+  /** On iOS, the page's recognitions, which every mic's dictation shares; undefined elsewhere. */
+  readonly ios?: IosSpeech | undefined;
   /** Logs a mic's dictation end, with the hold-to-talk press that ended it, if one did. */
   report(mic: MicName, end: DictationEnd, press?: PressEnd): void;
 }
 
 /** A group with no log, for a composer built alone. */
-export const quietVoice = (): PageVoice => ({ mics: new MicGroup(), report: () => {} });
+export const quietVoice = (): PageVoice => ({ mics: new MicGroup(), ios: undefined, report: () => {} });
 
-export function pageVoice({ callRoute, connection, installed, now, browser, document }: PageVoicePorts, signal: AbortSignal): PageVoice {
+export function pageVoice({ callRoute, connection, installed, now, browser, document, ios }: PageVoicePorts, signal: AbortSignal): PageVoice {
   const waiting: Array<{ line: Omit<DictationEndLine, 'lateMs'>; at: number }> = [];
   let sending = false;
 
@@ -98,6 +103,7 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
 
   return {
     mics: new MicGroup(),
+    ios,
     report(mic, end, press) {
       const clamp = (ms: number): number => Math.min(Math.max(0, Math.round(ms)), MAX_LATE_MS);
       const pixels = (px: number): number => Math.min(Math.max(0, Math.round(px)), MAX_PX);
@@ -117,6 +123,14 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
           audioStartMs: end.audioStartMs === null ? null : clamp(end.audioStartMs),
           soundStartMs: end.soundStartMs === null ? null : clamp(end.soundStartMs),
           noResultMs: end.noResultMs === null ? null : clamp(end.noResultMs),
+          ...(end.ios === undefined
+            ? {}
+            : {
+                prime: codeOf(end.ios.prime),
+                primeMs: end.ios.primeMs === null ? null : clamp(end.ios.primeMs),
+                waitedMs: end.ios.waitedMs === null ? null : clamp(end.ios.waitedMs),
+                sinceCutMs: end.ios.sinceCutMs === null ? null : clamp(end.ios.sinceCutMs),
+              }),
           ...(press === undefined ? {} : { pressMs: clamp(press.ms), movedPx: pixels(press.movedPx), offPx: pixels(press.offPx) }),
           browser: browserName(browser),
           online: browser.onLine,

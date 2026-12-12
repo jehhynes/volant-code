@@ -1,6 +1,7 @@
 // Dictation with the browser's own speech recognition: Chrome, Edge and Safari have it, Firefox does not. What
 // you say with the composer's mic goes into its box, where you edit it and press Send; nothing is sent by itself. A question card's mic
 // (cardDictation.ts) puts it into the card's Comment field. The hold-to-talk button (holdToTalk.tsx) sends what you say on its release.
+import type { IosSpeech, IosStart } from './iosDictation.js';
 import type { MicState } from './voiceControls.js';
 
 /** The part of the Web Speech API's `SpeechRecognition` the page uses. */
@@ -97,6 +98,12 @@ export const MAX_RESUMES = 2;
 /** Said, without stopping, when dictation goes on in a new recognition after the speech service dropped the last one. */
 export const RESUMED = 'Dictation reconnected after the speech service dropped.';
 
+/** Said when a recognition on iOS, which takes one phrase ({@link IosSpeech}), ended on its own after words. */
+export const IOS_PHRASE_END = 'Dictation stopped after a pause: on iPhone and iPad, dictation takes one phrase at a time.';
+
+/** Said on iOS when an earlier recognition did not end on its own in time for a new one to start ({@link IosSpeech}). */
+export const IOS_BUSY = 'Dictation did not start: the last dictation is still listening. Wait a few seconds, or tap the mic again to cut it off.';
+
 /**
  * Where the page starts a new recognition for a dictation that goes on: `rollover` at a pause after {@link ROLLOVER_MS}, and `resume` after a
  * dropped service (a `network` error, or an end the browser chose mid-speech).
@@ -137,6 +144,8 @@ export interface DictationEnd {
   readonly audioStartMs: number | null;
   readonly soundStartMs: number | null;
   readonly noResultMs: number | null;
+  /** On iOS, what the page did before the recognition started; absent elsewhere. */
+  readonly ios?: IosStart;
 }
 
 /**
@@ -181,6 +190,8 @@ export interface DictationDeps {
   continued?(end: DictationEnd): void;
   /** Where the dictation goes on in a new recognition; none by default. */
   readonly restarts?: Restarts;
+  /** On iOS, the page's recognitions, which each start after a silent utterance and end on their own. */
+  readonly ios?: IosSpeech | undefined;
   /** The clock, in epoch milliseconds. */
   now?(): number;
 }
@@ -209,6 +220,9 @@ export class Dictation {
   /** When the browser said it started, opened the mic and heard sound, and the page said no words came yet; null until then. */
   #events: { start: number | null; audio: number | null; sound: number | null; noResult: number | null } = { start: null, audio: null, sound: null, noResult: null };
   #noResultTimer: ReturnType<typeof setTimeout> | undefined;
+  /** On iOS, the start that waits for its utterance, until its recognition starts, and what it did before then. */
+  #preparing: { cancel(): void } | null = null;
+  #iosStart: IosStart | null = null;
 
   constructor(
     private readonly Class: RecognitionClass | null,
@@ -220,9 +234,9 @@ export class Dictation {
     return this.Class !== null;
   }
 
-  /** Whether a recognition has not ended yet, including one stopped and still giving its last words. */
+  /** Whether a recognition has not ended yet, including one stopped and still giving its last words, and one about to start on iOS. */
   get running(): boolean {
-    return this.#recognition !== null;
+    return this.#recognition !== null || this.#preparing !== null;
   }
 
   start(): void {
@@ -236,7 +250,49 @@ export class Dictation {
     this.#resumes = 0;
     this.#failing = 0;
     this.#heard = false;
-    this.#listen(this.Class, null);
+    this.#iosStart = null;
+
+    const ios = this.deps.ios;
+
+    if (ios === undefined) {
+      this.#listen(this.Class, null);
+      return;
+    }
+
+    const Class = this.Class;
+
+    this.#startedAt = this.#now();
+    this.#lastResultAt = null;
+    this.#results = 0;
+    this.#finals = 0;
+    this.#events = { start: null, audio: null, sound: null, noResult: null };
+    let cancel: (() => void) | null = null;
+    const preparing = { cancel: (): void => cancel?.() };
+
+    // Set first, since a subscriber that hears the mic start may end it.
+    this.#preparing = preparing;
+    this.deps.set('starting');
+
+    if (this.#preparing !== preparing) {
+      return;
+    }
+
+    cancel = ios.prepare(
+      (start) => {
+        if (this.#preparing === preparing) {
+          this.#preparing = null;
+          this.#iosStart = start;
+          this.#listen(Class, null);
+        }
+      },
+      (start) => {
+        if (this.#preparing === preparing) {
+          this.#preparing = null;
+          this.#iosStart = start;
+          this.#end(false, 'busy', IOS_BUSY);
+        }
+      },
+    );
   }
 
   /**
@@ -263,7 +319,8 @@ export class Dictation {
     this.#results = 0;
     this.#finals = 0;
     this.#events = { start: null, audio: null, sound: null, noResult: null };
-    recognition.continuous = true;
+    // iOS takes one phrase a recognition: the recipe that hears again after the first (IosSpeech) has continuous off.
+    recognition.continuous = this.deps.ios === undefined;
     recognition.interimResults = true;
     recognition.lang = this.deps.lang();
     recognition.onstart = () => {
@@ -327,6 +384,8 @@ export class Dictation {
       }
     };
     recognition.onend = () => {
+      this.deps.ios?.ended(recognition);
+
       if (!current()) {
         return;
       }
@@ -336,7 +395,7 @@ export class Dictation {
       } else {
         const now = this.#now();
         const sinceHeard = now - (this.#lastResultAt ?? this.#startedAt);
-        const said = browserEnd(now - this.#startedAt, sinceHeard);
+        const said = this.deps.ios !== undefined && this.#results > 0 ? IOS_PHRASE_END : browserEnd(now - this.#startedAt, sinceHeard);
 
         // Only an end mid-speech is a dropped service; one after a pause, or before any words, is the browser's choice to stop listening.
         if (this.#lastResultAt === null || sinceHeard >= PAUSE_MS || !this.#resume(Class, 'browser-end', said)) {
@@ -357,6 +416,8 @@ export class Dictation {
 
       return;
     }
+
+    this.deps.ios?.started(recognition);
 
     if (current() && !shown) {
       shown = true;
@@ -386,7 +447,10 @@ export class Dictation {
   stop(): void {
     const recognition = this.#recognition;
 
-    if (recognition !== null) {
+    // On iOS the recognition is left to end on its own and the words heard so far are taken now, since it still listens.
+    if (this.#preparing !== null || (recognition !== null && this.deps.ios !== undefined)) {
+      this.#close(true, 'stop');
+    } else if (recognition !== null) {
       this.#stopped = true;
       this.deps.set('off');
       recognition.stop();
@@ -478,6 +542,7 @@ export class Dictation {
       audioStartMs: this.#events.audio,
       soundStartMs: this.#events.sound,
       noResultMs: this.#events.noResult,
+      ...(this.#iosStart === null ? {} : { ios: this.#iosStart }),
     };
   }
 
@@ -485,12 +550,18 @@ export class Dictation {
     return this.deps.now?.() ?? Date.now();
   }
 
+  /** Ends the current recognition, or the start that waits for its utterance on iOS, where the recognition is left to end on its own. */
   #close(keep: boolean, cause: string, said: string | null = null): void {
     const recognition = this.#recognition;
 
-    if (recognition !== null) {
+    if (this.#preparing !== null) {
+      this.#preparing.cancel();
+      this.#preparing = null;
+      this.#iosStart = { prime: 'cancelled', primeMs: null, waitedMs: null, sinceCutMs: this.deps.ios?.sinceCut() ?? null };
       this.#end(keep, cause, said);
-      recognition.abort();
+    } else if (recognition !== null) {
+      this.#end(keep, cause, said);
+      if (this.deps.ios === undefined) recognition.abort();
     }
   }
 

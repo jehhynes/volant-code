@@ -61,6 +61,13 @@ describe("the page's dictation log", () => {
     ]);
   });
 
+  it("adds what the page did on iOS before the recognition started, in whole milliseconds", () => {
+    const { voice, sent } = start();
+
+    voice.report('composer', { cause: 'stop', ms: 900, sinceResultMs: null, results: 0, ...NO_EVENTS, ios: { prime: 'spoke', primeMs: 811.6, waitedMs: null, sinceCutMs: 4_000.2 } });
+    expect(sent.map((one) => [one.line.prime, one.line.primeMs, one.line.waitedMs, one.line.sinceCutMs])).toEqual([['spoke', 812, null, 4_000]]);
+  });
+
   it('adds the hold-to-talk press that ended a dictation, in whole milliseconds and pixels', () => {
     const { voice, sent } = start();
 
