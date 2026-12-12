@@ -5,8 +5,7 @@ import type { TicketLookup } from '@volant/domain/contract/source';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Ticket } from '@volant/domain/model';
 import { pageClosed } from '../access/pageScopes.js';
-import { OPERATION_REUSED, operationKey, record } from '../routes/operations.js';
-import type { OperationKey } from '../routes/operations.js';
+import { operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
@@ -33,26 +32,6 @@ export interface StartTicketDeps {
 
 const refused = (error: string): RouteReply<TicketStarted> => ({ status: 409, body: { error } });
 
-/**
- * The answer kept for a request ID: a start's work item, or a refusal of the ticket as its lookup found it, so a repeat after a lost answer never
- * starts a later assignment; null for none. Other input under the same request ID is refused.
- */
-function kept(operations: Operations, key: OperationKey): RouteReply<TicketStarted> | null {
-  const earlier = operations.find(key.actor, key.command, key.opId);
-
-  if (earlier === null) {
-    return null;
-  }
-
-  if (earlier.input !== key.input) {
-    return refused(OPERATION_REUSED);
-  }
-
-  const result = JSON.parse(earlier.result) as TicketStarted | { refused: string };
-
-  return 'refused' in result ? refused(result.refused) : { status: 200, body: result };
-}
-
 /** The `start-ticket` route. */
 export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
   return [
@@ -63,16 +42,12 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         return pageClosed();
       }
 
-      // A success is kept by sign-in and request ID in the transaction that made the work item; a refusal is not kept, so a retry runs again.
+      // A success is kept by sign-in and request ID in the transaction that made the work item, so a repeat answers it; a refusal is not kept.
       const operation = operationKey(actor, 'start-ticket', input.opId, [input.project, input.source, input.kind, input.sourceKey, input.url, input.shown, input.playbook, input.guidance]);
-      const earlier = kept(deps.operations, operation);
+      const earlier = repeated<TicketStarted>(deps.operations, operation);
 
       if (earlier !== null) {
         return earlier;
-      }
-
-      if (input.check === true) {
-        return { status: 404, body: { error: 'This environment has no record of that start. Look for its work item there before you dismiss it.' } };
       }
 
       const settings = deps.settings();
@@ -91,20 +66,18 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         return refused(`This environment has no ${input.kind} source named ${input.source}.`);
       }
 
-      // A refusal of the ticket as the lookup found it is kept, so a repeat answers it; a failed lookup is not.
-      const final = (error: string): RouteReply<TicketStarted> => (record(deps.operations, operation, { refused: error }, deps.now()), refused(error));
       const looked = await deps.withLookup(input.source, input.url, (lookup): RouteReply<TicketStarted> => {
-        if ('missing' in lookup) return final(`${input.url} was not found.`);
+        if ('missing' in lookup) return refused(`${input.url} was not found.`);
 
         const { ticket } = lookup;
 
-        if (ticket.sourceKey !== input.sourceKey) return final(`The lookup answered for ${ticket.ref}, not ${input.sourceKey}.`);
-        if (!ticket.assigned) return final(`${ticket.ref} is not assigned to you, so it cannot start.`);
-        if (lookup.assignmentKey === null) return final(`The ${input.source} source gives ${ticket.ref} no assignment key, so it can start only in its managing environment.`);
+        if (ticket.sourceKey !== input.sourceKey) return refused(`The lookup answered for ${ticket.ref}, not ${input.sourceKey}.`);
+        if (!ticket.assigned) return refused(`${ticket.ref} is not assigned to you, so it cannot start.`);
+        if (lookup.assignmentKey === null) return refused(`The ${input.source} source gives ${ticket.ref} no assignment key, so it can start only in its managing environment.`);
 
         const owner = deps.ticketByUrl(ticket.url);
 
-        if (owner !== null && owner.source !== input.source) return final(`${ticket.ref} belongs to the ${owner.source} source here.`);
+        if (owner !== null && owner.source !== input.source) return refused(`${ticket.ref} belongs to the ${owner.source} source here.`);
 
         let made: number | null = null;
         const result = deps.send({ type: 'start-ticket', source: input.source, ticket, playbook: input.playbook, shown: input.shown, guidance: input.guidance }, (done) => {
@@ -116,11 +89,11 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
           }
         });
 
-        return result.refused !== null ? final(result.refused) : made === null ? refused('The ticket was not started.') : { status: 200, body: { workItemId: made } };
-      }, () => kept(deps.operations, operation));
+        return result.refused !== null ? refused(result.refused) : made === null ? refused('The ticket was not started.') : { status: 200, body: { workItemId: made } };
+      }, (): RouteReply<TicketStarted> | null => repeated<TicketStarted>(deps.operations, operation));
 
       if ('error' in looked) {
-        return looked.retry ? { status: 503, body: { error: `The ticket could not be looked up, so nothing started: ${looked.error}` } } : refused(looked.error);
+        return refused(looked.retry ? `The ticket could not be looked up, so nothing started: ${looked.error}` : looked.error);
       }
 
       if (looked.value.status === 200) {

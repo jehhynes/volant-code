@@ -64,8 +64,6 @@ import type { WorkItemTabs } from './workItemTabs.js';
 import { createPortal, Fragment, h } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
-import { PendingStartNotices } from '../list/startNotices.js';
-import type { PendingStarts } from '../list/pendingStarts.js';
 import { EnvironmentNotices } from '../list/environmentsDialog.js';
 import type { EnvironmentsDialog } from '../list/environmentsDialog.js';
 import type { PageEnvironments } from '../connection/environments.js';
@@ -78,8 +76,6 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly dialogs: HeaderDialog;
   readonly environmentsDialog: EnvironmentsDialog;
   readonly environments: PageEnvironments;
-  /** The starts sent to other environments, whose lost answers the list's notices name. */
-  readonly starts: Pick<PendingStarts, 'unknown' | 'check' | 'dismiss'>;
   readonly post: Post;
   /** The connection of the environment whose header the list shows, on which its toggles and the bell act. */
   headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;
@@ -214,9 +210,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       // Each added environment that is not live, under the list header (environmentsDialog.tsx).
       h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open }),
       // The project switcher and the open project's warnings (projectBar.tsx).
-      h(ProjectBar, { list: { projects: listed.projects, project: listed.project, managedTwice: listed.managedTwice, managing: listed.managing, managerLeftOut: listed.managerLeftOut, openProject: header.openProject } }),
-      // Each start sent to another environment whose answer was lost (pendingStarts.ts).
-      h(PendingStartNotices, { starts: header.starts, project: listed.project() })),
+      h(ProjectBar, { list: { projects: listed.projects, project: listed.project, managedTwice: listed.managedTwice, managing: listed.managing, managerLeftOut: listed.managerLeftOut, openProject: header.openProject } })),
       hosts.sideHead,
     ),
     createPortal(headerDialogs(), hosts.listDialog),

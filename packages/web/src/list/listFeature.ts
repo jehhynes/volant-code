@@ -38,7 +38,7 @@ import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
 import { ITEM_NUMBERS_KEY, ListShownContext, rowKey, rowLink } from './listState.js';
 import { rowActions } from './rowActions.js';
-import type { PendingStarts } from './pendingStarts.js';
+import type { RemoteStarts } from './remoteStarts.js';
 import type { RowActionPorts } from './rowActions.js';
 import type { RowControlSlice } from './rowControl.js';
 import type { ListSlice } from './listSlice.js';
@@ -58,7 +58,7 @@ export interface ListOwners {
   /** The list's groups, rows and header. */
   list: ListSlice;
   /** The starts sent to other environments, which Start and Start with guidance… add to. */
-  starts?: Pick<PendingStarts, 'start'>;
+  starts?: Pick<RemoteStarts, 'start'>;
   /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
   session: Pick<SessionSlice, 'scope'>;
   /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */

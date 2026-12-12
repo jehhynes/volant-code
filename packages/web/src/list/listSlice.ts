@@ -13,7 +13,7 @@ import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
 import type { ListRow } from './listState.js';
 import { startTargets, withStarts } from './startTargets.js';
-import type { PendingStart } from './pendingStarts.js';
+import type { RemoteStart } from './remoteStarts.js';
 
 const NO_HARNESSES: readonly HarnessDescriptor[] = [];
 
@@ -50,9 +50,9 @@ export interface ListEnvironment {
   readonly link: { local(): boolean; connected(): boolean; id(): string | null; capabilities?(): readonly string[] };
 }
 
-/** The starts sent to other environments that no answer settled yet (pendingStarts.ts), which withhold Start from their tickets' rows. */
+/** The starts out to other environments (remoteStarts.ts), which withhold Start from their tickets' rows. */
 export interface ListStarts {
-  of(project: string, url: string): Pick<PendingStart, 'machine' | 'state' | 'destination'> | null;
+  of(project: string, url: string): Pick<RemoteStart, 'machine' | 'destination'> | null;
   get(): unknown;
   subscribe(listener: () => void): () => void;
 }
@@ -209,7 +209,7 @@ export function listSlice(
   };
   /**
    * The merged groups with where each managing environment's row may start its ticket (startTargets.ts), and Start withheld from a row whose
-   * ticket has a start pending.
+   * ticket has a start out.
    */
   const withStartChoices = (groups: readonly ListGroup[], shownNow: ReturnType<typeof ofProject>): ListGroup[] => {
     const places = shownNow.map((one) => ({ address: one.environment.address, id: one.link.id(), name: environmentName(one.environment), connected: one.link.connected(), capabilities: one.link.capabilities?.() ?? [], header: one.list.header }));
@@ -221,10 +221,10 @@ export function listSlice(
       rows: group.rows.map((row) => {
         const at = row.environmentId ?? ownId;
         // By the ticket's URL, so a row that stopped offering a start elsewhere, as once snoozed, still withholds Start; the destination's own row keeps its controls.
-        const pending = row.workItemId === null || row.url === '' ? null : (starts?.of(project, row.url) ?? null);
+        const out = row.workItemId === null || row.url === '' ? null : (starts?.of(project, row.url) ?? null);
 
-        if (pending !== null && pending.destination !== at) {
-          return withStarts(row, null, { machine: pending.machine, unknown: pending.state === 'unknown' });
+        if (out !== null && out.destination !== at) {
+          return withStarts(row, null, out.machine);
         }
 
         return row.startElsewhere === undefined ? row : withStarts(row, startTargets(row, at, places), null);
@@ -248,7 +248,7 @@ export function listSlice(
     return id === null ? null : (rows().find((one) => one.workItemId === id && inShown(one)) ?? null);
   };
 
-  // A connection that goes or comes back hides or shows its environment's rows, and a start sent or settled changes its ticket's row.
+  // A connection that goes or comes back hides or shows its environment's rows, and a start sent or answered changes its ticket's row.
   environments.subscribe(() => merge());
   starts?.subscribe(() => merge());
 

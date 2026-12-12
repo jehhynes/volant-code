@@ -45,7 +45,7 @@ import { headerDialog } from '../list/headerDialog.js';
 import { restartHolder } from '../list/holderRestart.js';
 import { listFeature } from '../list/listFeature.js';
 import type { List } from '../list/listFeature.js';
-import { PENDING_STARTS_KEY, pendingStarts } from '../list/pendingStarts.js';
+import { remoteStarts } from '../list/remoteStarts.js';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { listSlice } from '../list/listSlice.js';
 import { newSession } from '../list/newSession.js';
@@ -240,23 +240,15 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   );
   // What the page shows of the work item it selected (sessionSlice.ts), the list (listSlice.ts) and the web settings (webSettings.ts), from its stream.
   const session = sessionSlice(store);
-  // Each Start sent to another environment until an answer settles it (pendingStarts.ts), kept on the device and asked again after a lost answer.
-  const starts = pendingStarts(store, {
-    environments: {
-      all: () => environments.all(),
-      subscribe: environments.subscribe,
-      send: (id, input) => environments.byId(id)?.callRoute(START_TICKET, input) ?? null,
-    },
-    storage: device,
-    storageChanged: (listener) => {
-      const changed = (event: StorageEvent): void => void (event.key === PENDING_STARTS_KEY && listener());
-
-      window.addEventListener('storage', changed);
-      return () => window.removeEventListener('storage', changed);
-    },
+  // Each Start sent to another environment while its answer is out (remoteStarts.ts).
+  const starts = remoteStarts(store, {
+    send: (id, input) => environments.byId(id)?.callRoute(START_TICKET, input) ?? null,
     toast: { show: (text, tone) => toastBox.show(text, tone) },
-    open: (workItemId, address) => void selecting.select(workItemId, null, false, address),
-    signal,
+    open: (workItemId, id) => {
+      const reached = environments.byId(id);
+
+      if (reached !== null) void selecting.select(workItemId, null, false, reached.environment.own ? null : reached.environment.address);
+    },
   });
   const listed = listSlice(store, environments, session, () => selection.wantedEnvironment(), device, () => deps.now(), starts);
   const settingsShown = webSettings(store);
@@ -848,7 +840,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           history.replaceState(history.state, '', '#');
         }
       },
-      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, starts, newSession: sessionForm, held, restart: holderRestart, post: headerPost, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, post: headerPost, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
     documents,
     list: listView,
     interactions: asked,

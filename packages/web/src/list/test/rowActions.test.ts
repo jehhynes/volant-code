@@ -8,7 +8,7 @@ import { Store } from '../../shell/store.js';
 import { listRow, mainText, pageForm, scope } from '../../test/pageFixtures.js';
 import { formSent } from '../../dialogs/dialogModel.js';
 import { withStarts } from '../startTargets.js';
-import type { PendingStart } from '../pendingStarts.js';
+import type { RemoteStart } from '../remoteStarts.js';
 
 const comment: PageAction = { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes', form: pageForm('Add a comment', 'Add comment', { fields: [mainText()] }) };
 const done: PageAction = { id: 'done', label: 'Mark done', icon: 'check', group: 'state', form: null };
@@ -158,7 +158,7 @@ describe("a row's controls (rowActions.ts)", () => {
     const elsewhere = { source: 'board', kind: 'github', sourceKey: '7', url: 'https://github.com/acme/app/issues/7', shown: 'dev:build' };
     /** Row 1, waiting for Start, whose ticket starts on the laptop or on this computer by default; `move` changes where. */
     const choose = (place: 'laptop' | 'desk') => {
-      const started: Array<Omit<PendingStart, 'state'>> = [];
+      const started: RemoteStart[] = [];
       const shown: string[] = [];
       const at = (one: 'laptop' | 'desk') => withStarts(listRow(1, { ref: '#7', title: 'Fix the cache', actions: [start, guided], startElsewhere: elsewhere }), { project: 'acme', default: one === 'laptop' ? laptop : desk }, null);
       let row = at(place);
@@ -170,7 +170,7 @@ describe("a row's controls (rowActions.ts)", () => {
 
       return { actions, started, calls, shown, go, move };
     };
-    const sent = (patch: Record<string, unknown>) => ({ destination: 'env-b', address: laptop.address, machine: 'laptop', ref: '#7', title: 'Fix the cache', input: { opId: 'op', project: 'acme', ...elsewhere, playbook: null, guidance: null, ...patch } });
+    const sent = (patch: Record<string, unknown>) => ({ destination: 'env-b', machine: 'laptop', ref: '#7', input: { opId: 'op', project: 'acme', ...elsewhere, playbook: null, guidance: null, ...patch } });
 
     it('sends Start where it starts by default, and Start with guidance… with the playbook left to triage there or chosen', () => {
       const { actions, started, calls, go } = choose('laptop');

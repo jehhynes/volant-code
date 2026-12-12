@@ -70,11 +70,10 @@ describe('where a row of the managing environment may start its ticket', () => {
     expect(atDesk.startTitle).toBe('Starts in desk');
   });
 
-  it('withholds every Start of a ticket whose start is pending, and says where it went', () => {
+  it('withholds every Start of a ticket whose start is out, and says where it went', () => {
     const choice = startTargets(row(), 'desk', [desk, laptop]);
-    const pending = withStarts(row({ actions: [start, guided, { id: 'snooze', label: 'Snooze…', icon: 'bell', group: 'state', form: null }], main: 'start' }), choice, { machine: 'laptop', unknown: true });
+    const out = withStarts(row({ actions: [start, guided, { id: 'snooze', label: 'Snooze…', icon: 'bell', group: 'state', form: null }], main: 'start' }), choice, 'laptop');
 
-    expect([pending.actions.map((one) => one.id), pending.main, pending.details.map((one) => [one.text, one.tone])]).toEqual([['snooze'], null, [['Start in laptop: outcome unknown. Check or Dismiss it above the list.', 'warning']]]);
-    expect(withStarts(row({ actions: [start] }), null, { machine: 'laptop', unknown: false }).details.map((one) => one.text)).toEqual(['Starting in laptop…']);
+    expect([out.actions.map((one) => one.id), out.main, out.details.map((one) => [one.text, one.tone])]).toEqual([['snooze'], null, [['Starting in laptop…', 'dim']]]);
   });
 });

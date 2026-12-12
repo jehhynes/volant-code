@@ -103,26 +103,17 @@ export function startForm(place: StartPlace, guided: PageForm | null, shown: str
   };
 }
 
-/** What a pending start of the row's ticket shows on it: where it goes and whether its answer was lost. */
-export interface PendingOnRow {
-  readonly machine: string;
-  readonly unknown: boolean;
-}
-
-/** The pending start's line on its row. */
-export const pendingText = (machine: string, unknown: boolean): string => (unknown ? `Start in ${machine}: outcome unknown. Check or Dismiss it above the list.` : `Starting in ${machine}…`);
-
-/** The row's controls that start its ticket, which a pending start of it withholds. */
+/** The row's controls that start its ticket, which a start out for it withholds. */
 const starts = (action: PageAction): boolean => action.id === 'start' || action.id === 'start-with-guidance' || action.id.startsWith(START_IN);
 
 /**
- * The managing environment's row with where its ticket starts: while a start of its ticket is pending, no control starts it and its third
- * line says first where the start went; otherwise, with a choice, Start's tooltip names its place and Start with guidance… goes there too. No
+ * The managing environment's row with where its ticket starts: while a start of its ticket is out to `starting`, no control starts it and its
+ * third line says first where the start went; otherwise, with a choice, Start's tooltip names its place and Start with guidance… goes there too. No
  * control offers the other places (operator decision 2026-12-12 in docs/multi-environment.md).
  */
-export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, pending: PendingOnRow | null): R & { startIn?: StartChoice; startTitle?: string } {
-  if (pending !== null) {
-    return { ...row, main: row.main === 'start' ? null : row.main, actions: row.actions.filter((action) => !starts(action)), details: [{ text: pendingText(pending.machine, pending.unknown), title: null, tone: pending.unknown ? 'warning' : 'dim' }, ...row.details] };
+export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, starting: string | null): R & { startIn?: StartChoice; startTitle?: string } {
+  if (starting !== null) {
+    return { ...row, main: row.main === 'start' ? null : row.main, actions: row.actions.filter((action) => !starts(action)), details: [{ text: `Starting in ${starting}…`, title: null, tone: 'dim' }, ...row.details] };
   }
 
   if (choice === null) {

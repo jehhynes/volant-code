@@ -215,8 +215,11 @@ describe('a page that reaches two environments', () => {
       return [...root.querySelectorAll('.actions-menu [data-action="row-action"]')].map((one) => [one.getAttribute('data-id'), one.querySelector('.title')?.textContent]);
     };
 
-    it('starts it where it was last worked, offers no other environment in the menu, and asks again after a lost answer, also from a reloaded page', async () => {
-      answer = (url) => (url.endsWith('/start-ticket') ? Promise.resolve({ status: 503, body: { error: 'The ticket could not be looked up.' } }) : undefined);
+    it('starts it where it was last worked, offers no other environment in the menu, and sends it once, saying why when it did not start', async () => {
+      /** Each `start-ticket` answer, which waits for the test. */
+      const answers: Array<(answered: { status: number; body: unknown } | Error) => void> = [];
+
+      answer = (url) => (url.endsWith('/start-ticket') ? new Promise((resolve, reject) => answers.push((answered) => (answered instanceof Error ? reject(answered) : resolve(answered)))) : undefined);
 
       const { page, own, laptop } = await start();
 
@@ -238,33 +241,30 @@ describe('a page that reaches two environments', () => {
 
       expect(sent.url).toBe(`${LAPTOP}/v1/conversation/start-ticket`);
       expect(sent.body).toEqual({ pageKey: 'k', opId: expect.any(String), project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build', playbook: null, guidance: null });
-      // The answer was lost: the row offers no Start and says so, as the list's notice does.
-      await vi.waitFor(() => expect(root.querySelector('.start-notice')?.textContent).toBe('Start of #7 in laptop: outcome unknown. Check Dismiss'));
-      expect(root.querySelector('#list .row[data-row="item:1"]')?.textContent).toContain('Start in laptop: outcome unknown. Check or Dismiss it above the list.');
-      expect(root.querySelector('.row-main')).toBeNull();
-      // Snoozed meanwhile, the row no longer offers a start elsewhere, and still offers no Start while the outcome is unknown.
+      // While the answer is out the row offers no Start and says where it went, also once snoozed, when it no longer offers a start elsewhere.
+      expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Starting in laptop…')]);
+
       const { startElsewhere: _gone, ...snoozed } = waiting;
 
       act(() => own.emit('list', { groups: [listGroup('snoozed', [snoozed])] }));
       await rendered();
-      expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Start in laptop: outcome unknown. Check or Dismiss it above the list.')]);
+      expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Starting in laptop…')]);
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [waiting])] }));
+      await rendered();
+
+      // A refusal shows its reason, and Start comes back.
+      answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so it cannot start.' } });
+      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start #7: #7 is not assigned to you, so it cannot start.'));
+      expect(root.querySelector('.row-main')?.textContent).toBe('Start');
+
+      // No answer says where to look, and Start comes back; nothing is sent again by itself.
+      await click('.row-main');
+      await vi.waitFor(() => expect(starts()).toHaveLength(2));
+      expect(starts()[1]!.body['opId']).not.toBe(sent.body['opId']);
+      answers[1]!(new Error('offline'));
+      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
+      expect([root.querySelector('.row-main')?.textContent, starts()]).toEqual(['Start', [expect.anything(), expect.anything()]]);
       page.close();
-
-      // A reloaded page sends nothing by itself; Check asks the laptop for the outcome of the same request ID, and the answer settles it.
-      answer = (url) => (url.endsWith('/start-ticket') ? Promise.resolve({ status: 200, body: { workItemId: 5 } }) : undefined);
-      posts = [];
-      Streams.all = [];
-
-      const again = await start();
-
-      await both(again.own, again.laptop);
-      await vi.waitFor(() => expect(root.querySelector('.start-notice')).not.toBeNull());
-      expect(starts()).toEqual([]);
-      await click('.start-notice [data-action="start-check"]');
-      await vi.waitFor(() => expect(starts().map((one) => one.body)).toEqual([{ ...sent.body, check: true }]));
-      await vi.waitFor(() => expect(root.querySelector('.start-notice')).toBeNull());
-      expect(localStorage.getItem('volant.pendingStarts')).toBe('[]');
-      again.page.close();
     });
 
     it("asks for managedBy, and offers no other environment, while this computer's definition leaves it out", async () => {

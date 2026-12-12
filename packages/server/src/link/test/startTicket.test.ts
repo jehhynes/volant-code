@@ -65,16 +65,6 @@ describe('start-ticket on an environment that does not manage the project', () =
     expect(await r.answer({ guidance: 'other' })).toMatchObject({ status: 409 });
   });
 
-  it('answers a check with the recorded outcome only, and 404 with no record, starting nothing', async () => {
-    const r = setup();
-
-    expect(await r.answer({ check: true })).toEqual({ status: 404, body: { error: 'This environment has no record of that start. Look for its work item there before you dismiss it.' } });
-    expect(r.events).toEqual([]);
-    expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(await r.answer({ check: true })).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(r.events).toHaveLength(1);
-  });
-
   it('refuses a project managed here or left without managedBy, another source kind, and a ticket not assigned, keyless, missing or owned by another source', async () => {
     const refused = async (over: Parameters<typeof setup>[0], body: Record<string, unknown> = {}) => {
       const r = setup(over);
@@ -94,20 +84,20 @@ describe('start-ticket on an environment that does not manage the project', () =
     expect(await refused({ refuse: 'The ticket already has work in this environment.' })).toEqual({ status: 409, body: { error: 'The ticket already has work in this environment.' } });
   });
 
-  it('keeps a refusal of the ticket as the lookup found it, so a repeat never starts a later assignment', async () => {
+  it('keeps no refusal, so a repeat of the request looks the ticket up again', async () => {
     const r = setup({ lookup: { ...ASSIGNED, ticket: { ...ASSIGNED.ticket, assigned: false } } });
 
     expect(await r.answer()).toMatchObject({ status: 409 });
     r.current.lookup = ASSIGNED;
-    expect(await r.answer({}, 'k2')).toEqual({ status: 409, body: { error: '#4 is not assigned to you, so it cannot start.' } });
-    expect(r.events).toEqual([]);
+    expect(await r.answer({}, 'k2')).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(r.events).toHaveLength(1);
   });
 
-  it('answers 503 for a failed lookup and keeps nothing, so the same request runs again', async () => {
+  it('refuses with the reason when the lookup failed, and keeps nothing, so the same request runs again', async () => {
     const r = setup({ lookup: { error: 'GitHub is not reachable.', retry: true } });
 
-    expect(await r.answer()).toEqual({ status: 503, body: { error: 'The ticket could not be looked up, so nothing started: GitHub is not reachable.' } });
-    expect(await r.answer()).toMatchObject({ status: 503 });
+    expect(await r.answer()).toEqual({ status: 409, body: { error: 'The ticket could not be looked up, so nothing started: GitHub is not reachable.' } });
+    expect(await r.answer()).toMatchObject({ status: 409 });
     expect(r.notices).toEqual([]);
   });
 });

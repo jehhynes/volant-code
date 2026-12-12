@@ -2,7 +2,7 @@
 // a ticket of the managing environment's row, which that environment looks up, starts and tells the managing environment of.
 import type { Route } from './route.js';
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
-import { absentOr, expecting, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
+import { expecting, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo } from './schema.js';
 import { MAX_INPUT_CHARS } from './workItemActionRoutes.js';
 
 export type StartTicket = {
@@ -19,8 +19,6 @@ export type StartTicket = {
   /** The operator's choice; null to triage first, whose success starts the work item. */
   playbook: string | null;
   guidance: string | null;
-  /** Only answers the outcome recorded for `opId`, starting nothing: 404 when this environment holds no record of it for this sign-in. */
-  check?: true;
 };
 
 export interface TicketStarted {
@@ -29,8 +27,8 @@ export interface TicketStarted {
 
 /**
  * Looks the ticket up through the source and, while it is assigned, starts it in this environment and queues the notice to the managing
- * environment. 409 with the reason for a refusal, which changes nothing; 503 when the lookup failed, which may be sent again. A repeated `opId`
- * of the same sign-in answers the first start, also after a restart, and 409 with other fields; `check` asks only for that answer.
+ * environment. 409 with the reason for a refusal or a failed lookup, which changes nothing. A repeated `opId`
+ * of the same sign-in answers the first start, also after a restart, and 409 with other fields.
  */
 export const START_TICKET: Route<StartTicket, TicketStarted> = {
   method: 'POST',
@@ -47,7 +45,6 @@ export const START_TICKET: Route<StartTicket, TicketStarted> = {
       shown: nullOr(stringSchema),
       playbook: nullOr(stringSchema),
       guidance: nullOr(textUpTo(MAX_INPUT_CHARS)),
-      check: absentOr(trueSchema),
     }),
   ),
   response: objectOf<TicketStarted>({ workItemId: numberSchema }),

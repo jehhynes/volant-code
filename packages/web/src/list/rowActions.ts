@@ -18,7 +18,7 @@ import type { ListRow } from './listState.js';
 import type { ListSlice } from './listSlice.js';
 import { byTriage, placeOf, START_IN } from './startTargets.js';
 import type { StartPlace } from './startTargets.js';
-import type { PendingStarts } from './pendingStarts.js';
+import type { RemoteStarts } from './remoteStarts.js';
 
 export interface RowAction {
   /** The dialog over the page that asks before a control or picks a snooze, with what is entered in it; null with none. */
@@ -44,7 +44,7 @@ export interface RowActionPorts {
  * Adds the slice to the store and gives its selectors and commands. `list` gives the rows and the selected work item's, `session` the scope a
  * control names, and `toast` shows why a control failed.
  */
-export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListSlice, 'row' | 'rowByKey'>, session: Pick<SessionSlice, 'scope'>, toast: Pick<Toast, 'show' | 'clear'>, starts: Pick<PendingStarts, 'start'> | null = null) {
+export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListSlice, 'row' | 'rowByKey'>, session: Pick<SessionSlice, 'scope'>, toast: Pick<Toast, 'show' | 'clear'>, starts: Pick<RemoteStarts, 'start'> | null = null) {
   const slice = store.own<'rowAction', RowAction>('rowAction', { dialog: null, acting: false });
   /** The commands of the environment that holds a row: a row menu's control goes there, the selected work item's once it shows. */
   const clientOf = (row: ListRow): Pick<RowActionPorts, 'callRoute' | 'newOp'> => ports.clientOf?.(row.environment ?? null) ?? ports;
@@ -79,7 +79,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
   };
   /**
    * Starts the row's ticket in another environment (`start-ticket`): the playbook chosen, else none, which leaves it to triage there, and the
-   * guidance given; pending until an answer settles it (pendingStarts.ts).
+   * guidance given, sent once (remoteStarts.ts).
    */
   const startIn = (row: ListRow, place: StartPlace, sent: RowControl): void => {
     const elsewhere = row.startElsewhere;
@@ -92,10 +92,8 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
 
     starts.start({
       destination: place.id,
-      address: place.address,
       machine: place.name,
       ref: row.ref ?? row.ticket,
-      title: row.title,
       input: { opId: ports.newOp(), project: row.startIn.project, source: elsewhere.source, kind: elsewhere.kind, sourceKey: elsewhere.sourceKey, url: elsewhere.url, shown: elsewhere.shown, playbook: choice === null || choice === byTriage(place.name) ? null : choice, guidance: sent.text?.trim() || null },
     });
     slice.set({ dialog: null, acting: false });
