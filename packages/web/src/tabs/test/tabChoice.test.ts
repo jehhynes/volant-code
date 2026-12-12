@@ -14,7 +14,7 @@ const kind = (id: string, rules: Partial<TabKind> & { showing?: () => boolean } 
   ...rules,
 });
 
-/** Chat, History, Changes, Browser (a choice in both layouts) and Console, on a wide page unless `layout.wide` is false. */
+/** Agent, History, Changes, Browser (a choice in both layouts) and Console, on a wide page unless `layout.wide` is false. */
 const setup = (layout = { wide: true }, opens: { browser?: boolean; history?: boolean; console?: boolean } = {}) => {
   const chat = kind('conversation');
   const history = kind('history', { showing: () => opens.history !== false });
@@ -38,14 +38,14 @@ describe('the choice of tabs', () => {
     expect(choice.by).toBe('operator');
     choice.choose(chat);
     expect(shown(choice)).toEqual(['conversation', 'changes']);
-    // Narrow, the conversation's pane shows Chat, the tab chosen here, and Changes chosen here is the column's choice too.
+    // Narrow, the conversation's pane shows Agent, the tab chosen here, and Changes chosen here is the column's choice too.
     layout.wide = false;
     expect(choice.homeShown()).toBe(true);
     choice.choose(changes);
     expect(shown(choice)).toEqual(['changes', 'changes']);
     choice.choose(chat);
     expect(shown(choice)).toEqual(['conversation', 'changes']);
-    // Browser is one choice in both layouts; Chat chosen after it gives the column its fallback.
+    // Browser is one choice in both layouts; Agent chosen after it gives the column its fallback.
     choice.choose(browser);
     expect(shown(choice)).toEqual(['browser', 'browser']);
     choice.choose(chat);
@@ -71,7 +71,7 @@ describe('the choice of tabs', () => {
     expect(told).toBe(2);
   });
 
-  it('opens a work item on the tab the server keeps, else the kind that opens, else the column fallback, and on Chat or the folded kind where narrow', () => {
+  it('opens a work item on the tab the server keeps, else the kind that opens, else the column fallback, and on Agent or the folded kind where narrow', () => {
     const narrow = setup({ wide: false }, { browser: true });
 
     narrow.choice.open('console');
@@ -108,7 +108,7 @@ describe('the choice of tabs', () => {
     expect(choice.kept().tab).toBe('console');
   });
 
-  it('puts back a kept set, never the conversation in the column, and folds to Chat where narrow', () => {
+  it('puts back a kept set, never the conversation in the column, and folds to Agent where narrow', () => {
     const { choice, layout } = setup();
 
     choice.restore({ side: 'conversation', tab: 'browser' });

@@ -191,7 +191,7 @@ describe('fitTabs', () => {
   // Every tab 100 px, a closable one 120 px, More 60 px.
   const fit = (width: number, measured: Record<string, number> = {}): TabFit => ({ width, more: 60, plain: 100, closable: 120, measured });
   const all = ['conversation', ...ORDER];
-  // 4 plain tabs (Chat, Changes, Files, Console) and 8 closable ones (History, two links, three artifacts, two files).
+  // 4 plain tabs (Agent, Changes, Files, Console) and 8 closable ones (History, two links, three artifacts, two files).
   const total = 4 * 100 + 8 * 120;
 
   it('shows every tab when unmeasured or when there is room for all', () => {
@@ -203,7 +203,7 @@ describe('fitTabs', () => {
   });
 
   it('keeps the selected tab, Conversation, Changes and History in a narrow strip, then the rest in strip order', () => {
-    // 60 for More, 120 for the selected artifact, 100 each for Chat and Changes, 120 for History, then Files at 100 and the first link at 120: 720.
+    // 60 for More, 120 for the selected artifact, 100 each for Agent and Changes, 120 for History, then Files at 100 and the first link at 120: 720.
     const [shown, hidden] = ids2(fitTabs(tabs, fit(720)));
 
     expect(shown).toEqual(['conversation', 'changes', 'files', 'history', `link:${links[0]!.url}`, 'artifact:chat/a2.md']);

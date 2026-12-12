@@ -499,7 +499,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("opens every work item on the Chat tab in the phone's layout, whatever tab it kept or the column would show, and keeps a tab chosen until another work item opens", async () => {
+  it("opens every work item on the Agent tab in the phone's layout, whatever tab it kept or the column would show, and keeps a tab chosen until another work item opens", async () => {
     window.innerWidth = 375;
     history.replaceState(null, '', '#');
     onTestFinished(() => {
@@ -831,7 +831,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('opens a work item without a session on Browser and one with a session on Chat where the column folds', async () => {
+  it('opens a work item without a session on Browser and one with a session on Agent where the column folds', async () => {
     vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
     window.innerWidth = 1000;
     const page = startPage(root, {
@@ -845,17 +845,17 @@ describe('the page in use', () => {
     const shown = (): string | null | undefined => root.querySelector('.bar-frame + .tabs [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
     const chat = (): string | null | undefined => root.querySelector('.tabs [data-tab="conversation"]')?.getAttribute('aria-selected');
 
-    // An unstarted work item has no session, so its Chat tab is empty: it opens on its ticket.
+    // An unstarted work item has no session, so its Agent tab is empty: it opens on its ticket.
     await hello(source, { settings: { iframeBrowser: true }, groups, sessions: [], items: [], state: null, artifacts: [] }); await flush();
     expect(root.classList.contains('wide')).toBe(false);
     expect(shown()).toBe('https://github.com/o/r/issues/1');
     expect(chat()).toBe('false');
-    // Its row chosen again shows the ticket again, not the empty Chat tab.
+    // Its row chosen again shows the ticket again, not the empty Agent tab.
     await click('.tabs [data-tab="conversation"]');
     expect(chat()).toBe('true');
     await click('#list [data-work-item="1"]'); await flush();
     expect(shown()).toBe('https://github.com/o/r/issues/1');
-    // A work item with a session opens on Chat, as does one with no session and no link.
+    // A work item with a session opens on Agent, as does one with no session and no link.
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
     expect(chat()).toBe('true');
     expect(shown()).toBeUndefined();

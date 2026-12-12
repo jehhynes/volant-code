@@ -1,7 +1,7 @@
 import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // New session in this work item…: an empty draft in the shown work item whose composer types the new session's first
 // message, in a harness chosen from those installed and a model of its own, kept over a reload; nothing starts until that message is sent. The `newDraft` slice holds
-// the draft; only this module writes it, and the page's header and Chat tab read it through `drafting`.
+// the draft; only this module writes it, and the page's header and Agent tab read it through `drafting`.
 import { ITEM_SESSION_STOP_MS, PAGE_SESSION, HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { chosenModel, harnessChoice, modelReady, NO_HARNESS, OTHER_MODEL, withMode } from '../list/newSession.js';

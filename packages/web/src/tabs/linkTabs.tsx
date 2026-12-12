@@ -89,7 +89,7 @@ export interface LinksTabInput extends LinksStripInput {
   useful(): boolean;
   /** Whether a work item opens on Browser while it is useful, not only before any choice (`first`): one with no state yet, or with History closed. */
   ahead(): boolean;
-  /** Whether a work item opens on Browser before any choice, in the column and in place of Chat: a useful one with no session yet, whose Chat is empty. */
+  /** Whether a work item opens on Browser before any choice, in the column and in place of Agent: a useful one with no session yet, whose Agent is empty. */
   first(): boolean;
 }
 

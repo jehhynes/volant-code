@@ -723,7 +723,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
   const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });
 
-  // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Chat tab and note;
+  // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Agent tab and note;
   // the conversation stays at its end as the live words change the box's height, and comes to its end for a send.
   signal.addEventListener(
     'abort',
@@ -761,7 +761,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer, (sessionId) => shown.keyOf(sessionId));
   // The question cards' mic (cardDictation.ts), which shares the page's one recognition with the composer's.
   const cardMic = cardDictation({ store, Recognition: dictationRecognition(voice.microphone, window), signal }, { session, layout: shownLayout, selection, asked, composer });
-  // What the Chat tab's timeline draws, and its folds (timelineView.ts).
+  // What the Agent tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
     { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: () => consoleKind.shows?.() === true, open: () => tabs.choose(consoleKind) }, composer, cards, earlier, documents, dictation: cardMic },

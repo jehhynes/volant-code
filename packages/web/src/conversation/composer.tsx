@@ -166,7 +166,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
       <QuestionsChip {...view.chip} />
       <div class="composer-sent" role="status" hidden={!view.sent}>
         <span class="codicon codicon-check" aria-hidden="true"></span>
-        <span>Sent. Its reply shows on the Chat tab.</span>
+        <span>Sent. Its reply shows on the Agent tab.</span>
       </div>
       <div class="composer">
         <div class="glass composer-menu" id="composer-list" role="listbox" hidden={menu === null} aria-label={menu === null ? undefined : menu.list.kind === 'files' ? 'Files' : 'Slash commands'}>

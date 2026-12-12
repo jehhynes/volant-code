@@ -58,7 +58,7 @@ describe('the page', () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
   };
-  /** Keeps work item 1's History tab open, on the Chat tab, so it is there to switch to. */
+  /** Keeps work item 1's History tab open, on the Agent tab, so it is there to switch to. */
   const keepHistoryOpen = () =>
     localStorage.setItem('volant.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null }, history: { history: true } } } }));
 
@@ -176,7 +176,7 @@ describe('the page', () => {
     page.close();
   });
 
-  it('keeps the composer\'s box across tabs, says Sent in the toast after a send that ends off the Chat tab, shows it for files dropped there, and shows an ended session\'s reason above the composer', async () => {
+  it('keeps the composer\'s box across tabs, says Sent in the toast after a send that ends off the Agent tab, shows it for files dropped there, and shows an ended session\'s reason above the composer', async () => {
     // The route opens the History tab, which shows only on request.
     history.replaceState(null, '', '#w=1&t=history');
     const { page, source } = start();
@@ -199,11 +199,11 @@ describe('the page', () => {
     await flush();
     expect(posts.some((post) => post.url.endsWith('/send') && post.body['text'] === 'From the status')).toBe(true);
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe('history');
-    // The folded tabs hide the composer off the Chat tab, so the toast says it went.
+    // The folded tabs hide the composer off the Agent tab, so the toast says it went.
     expect(root.classList.contains('off-conversation')).toBe(true);
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Sent. Its reply shows on the Chat tab.');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Sent. Its reply shows on the Agent tab.');
 
-    // Files dropped on another tab show the Chat tab, where the composer shows their chips.
+    // Files dropped on another tab show the Agent tab, where the composer shows their chips.
     const dropped = new Event('drop', { bubbles: true, cancelable: true });
     Object.defineProperty(dropped, 'dataTransfer', { value: { types: ['Files'], files: [new File(['d'], 'report.pdf', { type: 'application/pdf' })] } });
     root.querySelector('#panel')!.dispatchEvent(dropped);
@@ -371,7 +371,7 @@ describe('the page', () => {
     expect(FakeRecognition.last!.aborted).toBe(true);
   });
 
-  it("brings the card the questions chip goes to into view once the Chat tab it shows is drawn, from another tab where dictation keeps the composer", async () => {
+  it("brings the card the questions chip goes to into view once the Agent tab it shows is drawn, from another tab where dictation keeps the composer", async () => {
     speech();
     window.innerWidth = 700;
     keepHistoryOpen();

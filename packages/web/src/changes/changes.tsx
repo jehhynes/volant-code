@@ -56,7 +56,7 @@ function totals(list: ChangesList): { viewed: number; additions: number; deletio
 export const changesUnviewed = (changes: ChangesView): boolean => changes.list?.rows.some((row) => row.viewed !== true) === true;
 
 /**
- * The Changes tab, the strip's one Changes item, first after Chat (tabs.ts): once the list was read, the unread dot on its icon's corner while a
+ * The Changes tab, the strip's one Changes item, first after Agent (tabs.ts): once the list was read, the unread dot on its icon's corner while a
  * changed file is not ticked viewed, and how many are in its name and tooltip. Choosing it opens the diffs; it has no close mark, as the other fixed tabs have none.
  */
 export function changesTab(changes: ChangesView, shown: boolean, open: () => void): VNode {

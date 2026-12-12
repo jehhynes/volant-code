@@ -799,14 +799,14 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     expect(root.classList.contains('off-conversation')).toBe(true);
     root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
     await rendered();
-    // It opens on the Chat tab, so the composer keeps its place meanwhile.
+    // It opens on the Agent tab, so the composer keeps its place meanwhile.
     expect(root.classList.contains('off-conversation')).toBe(false);
-    expect(labels('#head .opening-tabs .tab')).toEqual(['Chat', 'Changes', 'Console']);
+    expect(labels('#head .opening-tabs .tab')).toEqual(['Agent', 'Changes', 'Console']);
     await flush();
     await flush();
     expect(root.querySelector('#panel .opening-failed')).not.toBeNull();
     expect(root.classList.contains('wide')).toBe(false);
-    expect(labels('#head .opening-tabs .tab')).toEqual(['Chat', 'Changes', 'Console']);
+    expect(labels('#head .opening-tabs .tab')).toEqual(['Agent', 'Changes', 'Console']);
     resizeTo(1440);
     await rendered();
     expect(root.classList.contains('wide')).toBe(true);

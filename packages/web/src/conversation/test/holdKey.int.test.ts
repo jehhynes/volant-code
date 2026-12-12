@@ -105,7 +105,7 @@ describe('the hold-to-talk key in a real browser', () => {
     const page = await open();
 
     await box(page).fill('draft');
-    // Off the Chat tab, where the tabs fold into the conversation's, the composer hides.
+    // Off the Agent tab, where the tabs fold into the conversation's, the composer hides.
     await page.getByRole('tab', { name: 'Changes' }).click();
     await page.waitForFunction(() => document.querySelector<HTMLElement>('#composer')!.hidden || document.querySelector('#composer .composer') === null || document.querySelector<HTMLElement>('#composer .composer')!.offsetParent === null);
     await hold(page);

@@ -763,7 +763,7 @@ describe("the composer's sends", () => {
     close();
   });
 
-  it('says Sent in the toast after a send that ends off the Chat tab, and shows the Chat tab for files dropped there', async () => {
+  it('says Sent in the toast after a send that ends off the Agent tab, and shows the Agent tab for files dropped there', async () => {
     const showHome = vi.fn();
     const { fetch, waiting } = heldFetch();
     // The tabs fold, and another tab shows.
@@ -773,12 +773,12 @@ describe("the composer's sends", () => {
     key('Enter');
     await flush();
     expect(sends().map((one) => one['text'])).toEqual(['From the status']);
-    // The folded tabs hide the composer off the Chat tab, so the toast says it went, not the composer's own line.
+    // The folded tabs hide the composer off the Agent tab, so the toast says it went, not the composer's own line.
     expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
-    expect(said()).toBe('Sent. Its reply shows on the Chat tab.');
+    expect(said()).toBe('Sent. Its reply shows on the Agent tab.');
     expect(SENT_NOTE_MS).toBe(4_000);
 
-    // Files dropped on another tab show the Chat tab, where the composer shows their chips.
+    // Files dropped on another tab show the Agent tab, where the composer shows their chips.
     const dropped = new Event('drop', { bubbles: true, cancelable: true });
 
     Object.defineProperty(dropped, 'dataTransfer', { value: { types: ['Files'], files: [new File(['d'], 'report.pdf', { type: 'application/pdf' })] } });
@@ -792,7 +792,7 @@ describe("the composer's sends", () => {
   it('says Sent in the toast under a maximized column, which covers the composer, and leaves the tab for files dropped there', async () => {
     const showHome = vi.fn();
     const { fetch } = heldFetch();
-    // The column covers the Chat tab, which stays the one chosen.
+    // The column covers the Agent tab, which stays the one chosen.
     const { host, type, key, sends, said, close } = start({}, { fetch, hold: null, page: { showHome, homeShown: () => false, homeChosen: () => true } });
 
     type('Over the diff');
@@ -800,7 +800,7 @@ describe("the composer's sends", () => {
     await flush();
     expect(sends().map((one) => one['text'])).toEqual(['Over the diff']);
     expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
-    expect(said()).toBe('Sent. Its reply shows on the Chat tab.');
+    expect(said()).toBe('Sent. Its reply shows on the Agent tab.');
 
     const dropped = new Event('drop', { bubbles: true, cancelable: true });
 

@@ -127,7 +127,7 @@ export interface TimelineUi {
   place: ReplyPlace | null;
 }
 export const timelineUi = (): TimelineUi => ({ open: new Set(), owner: null, cards: new Map(), requestValues: new Map(), prompt: null, dictation: null, place: null });
-/** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
+/** The Agent tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
 export const timelineOf = (state: Shown, ui: TimelineUi, now = Date.now()) =>
   h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline({ ...state, ...ui, asker: askerOf(state.header, state.session), drafting: false, now }, timelineHandlers(), cardHandlers()));
 /** Timeline handlers that do nothing. */

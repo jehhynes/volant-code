@@ -222,7 +222,7 @@ describe('the page in use', () => {
     expect(location.hash).toBe('#w=1&t=history');
     await hello(source);
     expect(root.classList.contains('listing')).toBe(false);
-    // Where the column folds into the conversation's strip, the opening shows the Chat tab, and the address follows it.
+    // Where the column folds into the conversation's strip, the opening shows the Agent tab, and the address follows it.
     expect(root.querySelector<HTMLElement>('#head .tab.selected')?.dataset['tab']).toBe('conversation');
     expect(location.hash).toBe('#w=1');
     if (root.querySelector('#head [data-action="artifact"][data-path="chat/plan.md"]') === null) {
@@ -326,7 +326,7 @@ describe('the page in use', () => {
       await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
       await flush();
 
-      // Where the column folds into the conversation's strip, the opening shows Chat and the route's tab waits for the column.
+      // Where the column folds into the conversation's strip, the opening shows Agent and the route's tab waits for the column.
       if (width < 1000) {
         expect(root.querySelector<HTMLElement>('#head .tabs [role="tab"][aria-selected="true"]')?.dataset['tab']).toBe('conversation');
         expect(location.hash).toBe('#w=1');
@@ -486,7 +486,7 @@ describe('the page in use', () => {
     window.innerWidth = 1024;
   });
 
-  it("applies a phone's conversation entry's route on the browser's forward, showing the Chat tab with the route's tab kept for the column", async () => {
+  it("applies a phone's conversation entry's route on the browser's forward, showing the Agent tab with the route's tab kept for the column", async () => {
     window.innerWidth = 375;
     history.replaceState(null, '', '#list');
     history.pushState({ volantConversation: true }, '', '#w=2&t=history');
@@ -577,7 +577,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('keeps the Chat tab chosen where an artifact shown closed on another device, after another artifact is chosen on a wider page and the page narrows again', async () => {
+  it('keeps the Agent tab chosen where an artifact shown closed on another device, after another artifact is chosen on a wider page and the page narrows again', async () => {
     window.innerWidth = 1000;
 
     const { page, source } = start();

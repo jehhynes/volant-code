@@ -33,7 +33,7 @@ export interface WorkItemTabs {
   /**
    * Shows the tab the route waiting names for the work item shown, through the first kind that opens it (`TabKind.open`), as no choice of the
    * operator's: an artifact gone or closed on every device gives way to History. Where the column folds into the conversation's strip, the
-   * route's tab waits in the column's choice and the page shows the Chat tab, as every opening does there.
+   * route's tab waits in the column's choice and the page shows the Agent tab, as every opening does there.
    */
   routeTab(): void;
 }

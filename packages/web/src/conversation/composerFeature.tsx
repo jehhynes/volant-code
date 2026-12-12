@@ -46,7 +46,7 @@ import type { MicHold, MicState } from './voiceControls.js';
 export const HOLD_OFFLINE = 'Hold to talk sent nothing: the page is offline. What you said stays in the box.';
 /** How long the composer says a message sent from the History or Artifacts tab went. */
 export const SENT_NOTE_MS = 4_000;
-const SENT = 'Sent. Its reply shows on the Chat tab.';
+const SENT = 'Sent. Its reply shows on the Agent tab.';
 
 /** A message's text given back while a send was on its way, put back once it answered. */
 interface Held {
@@ -349,7 +349,7 @@ export function composerFeature(
   };
   /**
    * Whether no conversation shows, so neither does the composer: a pool ticket, or, while dictation is off, another tab where the tabs fold
-   * into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Chat tab there, so its
+   * into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Agent tab there, so its
    * composer keeps its place meanwhile.
    */
   const hidden = (): boolean =>
@@ -358,7 +358,7 @@ export function composerFeature(
   const confirmSent = (): void => {
     clearTimeout(sentTimer);
 
-    // Where the composer hides, off the Chat tab where the tabs fold into the conversation's or under the maximized column, the toast says it.
+    // Where the composer hides, off the Agent tab where the tabs fold into the conversation's or under the maximized column, the toast says it.
     if (hidden()) {
       set({ sent: false });
       showToast(SENT, 'info');
@@ -935,8 +935,8 @@ export function composerFeature(
   fileDrop(
     host,
     canAttach,
-    // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show; under the maximized
-    // column the Chat tab is chosen already, and the column keeps its tab.
+    // Files dropped on another tab, where the tabs fold and the composer hides, show the Agent tab, so their chips show; under the maximized
+    // column the Agent tab is chosen already, and the column keeps its tab.
     (picked) => {
       if (hidden() && !tabs.homeChosen() && canAttach()) {
         tabs.showHome();
@@ -971,7 +971,7 @@ export function composerFeature(
     /** The composer's state and its changes: the conversation follows the live words and the sends, and the page shows the composer on every tab while dictation is on. */
     get: (): ComposerState => slice.get(),
     subscribe: slice.subscribe,
-    /** New session in this work item…'s draft, which the page's header and Chat tab show in place of the current session. */
+    /** New session in this work item…'s draft, which the page's header and Agent tab show in place of the current session. */
     newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
     /** Whether the mic is held, its release sending the box, so the hold-to-talk button and key wait for it. */
     micHeld: (): boolean => slice.get().micHold !== null,

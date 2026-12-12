@@ -1,4 +1,4 @@
-// What the Chat tab's timeline draws (timeline.tsx), read from the slices of its owners, and the folds of its replies the operator opened, held in
+// What the Agent tab's timeline draws (timeline.tsx), read from the slices of its owners, and the folds of its replies the operator opened, held in
 // the `folds` slice, which only this module writes.
 import type { VNode } from 'preact';
 import type { Documents } from '../documents/documents.js';

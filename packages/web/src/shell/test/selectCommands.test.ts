@@ -88,7 +88,7 @@ describe('the selection commands', () => {
     expect(other.entries).toEqual([{ how: 'replace', state: null, url: '#w=2' }]);
   });
 
-  it('show the shown work item under its own head, on its Chat tab again where the tabs fold', async () => {
+  it('show the shown work item under its own head, on its Agent tab again where the tabs fold', async () => {
     const same = setup({ wanted: 3 });
 
     await same.commands.select(1);

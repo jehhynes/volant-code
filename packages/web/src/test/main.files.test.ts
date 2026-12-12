@@ -457,7 +457,7 @@ describe('the page in use', () => {
     await click('#note .approval-note [data-action="row-report"]');
     await flush();
     expect(root.querySelector<HTMLElement>('.artifact-tab.selected')?.dataset['path']).toBe('@1/reply.md');
-    // The report's tab hides the note, so Approve is a step back to Chat.
+    // The report's tab hides the note, so Approve is a step back to Agent.
     expect(root.classList.contains('off-conversation')).toBe(true);
     await click('#head [data-tab="conversation"]');
     expect(root.classList.contains('off-conversation')).toBe(false);
@@ -622,7 +622,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     expect(kept()).toBe(before);
     page.close();
 
-    // A file tab restored on a narrow page waits for the column while Chat shows; read as an artifact, the artifact waits there instead.
+    // A file tab restored on a narrow page waits for the column while Agent shows; read as an artifact, the artifact waits there instead.
     window.innerWidth = 1000;
     localStorage.setItem('volant.tabs', JSON.stringify({ w1: { side: 'file', tab: 'conversation', parts: { documents: { artifact: null, files: [{ target: plan, line: null }], file: 0 }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
     answers['local-file'] = artifactRead;

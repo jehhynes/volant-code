@@ -4,7 +4,7 @@
 import type { Store } from './store.js';
 
 /**
- * The open work item, its tab `t`, null for its Chat tab, and what the tab shows (`with`), each as the tab's kind names them, writing them
+ * The open work item, its tab `t`, null for its Agent tab, and what the tab shows (`with`), each as the tab's kind names them, writing them
  * (`TabKind.route`) and reading them (`TabKind.open`). `list` is the phone's list (`#list`), which names no work item.
  */
 export interface Route {

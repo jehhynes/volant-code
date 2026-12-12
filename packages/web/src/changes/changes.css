@@ -1,4 +1,4 @@
-/* The Changes tab: its tab first in the strip after Chat, its bar above the diffs, and its Go to menu under the bar, as
+/* The Changes tab: its tab first in the strip after Agent, its bar above the diffs, and its Go to menu under the bar, as
    wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
 /* The bar above the diffs, on the pane's surface, one row at every width: the worktree chip, which shows and hides the tree, Go to, the
    range, then View options at its end; a failed read's note wraps under them. */

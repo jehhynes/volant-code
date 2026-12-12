@@ -86,7 +86,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    */
   &.listing > .main, &:not(.listing) > .side { display: none; }
   /* Where the tabs fold into the conversation's, as on a phone, the other tabs get the whole height while dictation is off: the composer and the
-     ended session's note above it show only on the Chat tab (#root.off-conversation, set by pageTree.tsx), hidden rather than removed so the
+     ended session's note above it show only on the Agent tab (#root.off-conversation, set by pageTree.tsx), hidden rather than removed so the
      draft, attachments and live words stay. While dictation is on pageTree.tsx leaves the class off, so the composer shows
      under every tab, which ends above it, as dictation's sign. A wide layout always shows the conversation here. */
   &.off-conversation #note, &.off-conversation #composer { display: none; }
@@ -186,10 +186,10 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 @media (hover: none), (pointer: coarse) {
   input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: var(--vc-text-field-touch) !important; }
 }
-/* Where the composer hides off the Chat tab (below), the other tabs' scrollers keep the home indicator's inset. */
+/* Where the composer hides off the Agent tab (below), the other tabs' scrollers keep the home indicator's inset. */
 #root.off-conversation > .main { --vc-end: env(safe-area-inset-bottom); }
 /* On a phone the sticky bottom navigation bar (.bottom-bar) sits below .side and .main and holds the home indicator's inset. Inside a work
-   item the bar hides (list.css), so the composer holds the inset on the Chat tab, and the other tabs' scrollers keep it, as the console's keys. */
+   item the bar hides (list.css), so the composer holds the inset on the Agent tab, and the other tabs' scrollers keep it, as the console's keys. */
 :where(html.phone) #root { flex-direction: column; --vc-end: 0px;
   & > :is(.side, .main) { flex: 1; min-height: 0;
     & > * { --vc-end: 0px; }

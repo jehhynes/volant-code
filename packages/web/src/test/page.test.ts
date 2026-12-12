@@ -1160,11 +1160,11 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.settings-page:has(> .settings-page-inner > .settings-bar)').join(' ')).toMatch(/padding-bottom: 0;.*scroll-padding-bottom: var\(--settings-bar-height, 68px\);/);
   });
 
-  it('shows the composer and the note above it only on the Chat tab, at every height', () => {
+  it('shows the composer and the note above it only on the Agent tab, at every height', () => {
     // A refusal shows in the toast, on every tab.
     const rule = '#root.off-conversation';
 
-    // No media condition: a tall phone hides them off the Chat tab as a short screen does.
+    // No media condition: a tall phone hides them off the Agent tab as a short screen does.
     expect(css).toContain(`\n${rule} #note, ${rule} #composer { display: none; }\n`);
     expect(css).not.toMatch(/off-conversation:not\(:has\(#composer:focus-within\)\)/);
     // The class's other uses give the other tabs' scrollers back the home indicator's inset at their end, which a shown composer takes away;

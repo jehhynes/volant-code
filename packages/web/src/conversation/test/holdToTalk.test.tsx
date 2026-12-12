@@ -40,7 +40,7 @@ interface Options {
   recognition?: boolean;
   /** A send's answer: taken unless it names a failure, or held until the test gives it. */
   send?: { fail: [status: number, error: string] } | 'held' | null;
-  /** Whether the Chat tab is chosen, whose composer shows; otherwise another tab folds it away. */
+  /** Whether the Agent tab is chosen, whose composer shows; otherwise another tab folds it away. */
   composerShown?: boolean;
   /** Whether the page has the phone's layout; otherwise a wider one. */
   phone?: boolean;
@@ -186,7 +186,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     takeUndrawn: (next: SessionView | null): void => {
       undrawn = next;
     },
-    /** The Chat tab, whose composer shows, or another tab is chosen. */
+    /** The Agent tab, whose composer shows, or another tab is chosen. */
     chatTab: (value: boolean): void => {
       chat = value;
       draw();
@@ -872,10 +872,10 @@ describe('the hold-to-talk button', () => {
     }
   });
 
-  it('ends a hold when the composer comes to show, as on switching to the Chat tab or restoring the maximized column, its words below the draft', async () => {
+  it('ends a hold when the composer comes to show, as on switching to the Agent tab or restoring the maximized column, its words below the draft', async () => {
     for (const phone of [true, false]) {
       for (const [how, hide, reveal] of [
-        ['the Chat tab', (one: ReturnType<typeof start>) => one.chatTab(false), (one: ReturnType<typeof start>) => one.chatTab(true)],
+        ['the Agent tab', (one: ReturnType<typeof start>) => one.chatTab(false), (one: ReturnType<typeof start>) => one.chatTab(true)],
         ['the maximized column restored', (one: ReturnType<typeof start>) => one.maximize(true), (one: ReturnType<typeof start>) => one.maximize(false)],
       ] as const) {
         const one = start({}, { composerShown: true, phone });

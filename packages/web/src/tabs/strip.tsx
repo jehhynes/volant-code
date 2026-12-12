@@ -240,7 +240,7 @@ export function renderPoolTabs(strip: TabStripOptions): VNode {
   );
 }
 
-/** The conversation's tab strip on a narrower screen: Chat, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
+/** The conversation's tab strip on a narrower screen: Agent, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
 export function renderTabs(shown: string, strip: TabStripOptions): VNode {
   return (
     <nav class="tabs" role="tablist" onKeyDown={tabKeys}>

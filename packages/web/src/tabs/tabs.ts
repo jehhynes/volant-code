@@ -4,7 +4,7 @@ import type { ComponentType, VNode } from 'preact';
 import type { Route } from '../shell/route.js';
 import type { Readable, Store } from '../shell/store.js';
 
-/** Which strip: the side column's on a wide page, or the conversation's on a narrower one, which adds Chat. */
+/** Which strip: the side column's on a wide page, or the conversation's on a narrower one, which adds Agent. */
 export type StripLayout = 'wide' | 'narrow';
 
 /** What every kind of tab reads to give its tabs: which kind's pane shows under the strip, and which strip. Each kind reads its own inputs besides. */
@@ -106,7 +106,7 @@ export interface TabKind extends StripKind {
    * one.
    */
   opens?(): boolean;
-  /** Whether a work item opens on it in place of Chat where the column folds into the conversation's strip; only such a kind has one. */
+  /** Whether a work item opens on it in place of Agent where the column folds into the conversation's strip; only such a kind has one. */
   opensFolded?(): boolean;
   /** The kind whose pane the conversation's pane shows in place of this one's while it has nothing to show and that one has; only a kind with one has it. */
   fallback?(): TabKind;
@@ -141,8 +141,8 @@ export const closable = (tab: TabView): boolean => tab.closable;
 /**
  * Which of a strip's tabs show and which go in More, each list in strip order. Every tab shows while all fit at their least widths, with More
  * beside them when `menu` (rows such as artifacts for it to list). Else More takes its room and the tabs are kept in this order while they fit: the
- * selected tab, then the others by their `fit`, lowest first (Chat, Changes, History), then the rest in strip order, stopping at the first that
- * does not fit; so a very narrow strip drops History first, then Changes, then Chat, and keeps the selected tab whatever its width, every tab
+ * selected tab, then the others by their `fit`, lowest first (Agent, Changes, History), then the rest in strip order, stopping at the first that
+ * does not fit; so a very narrow strip drops History first, then Changes, then Agent, and keeps the selected tab whatever its width, every tab
  * reachable through More. An unmeasured strip shows them all.
  */
 export function fitTabs<T extends TabView>(tabs: readonly T[], fit: TabFit, menu = false): { shown: T[]; hidden: T[] } {

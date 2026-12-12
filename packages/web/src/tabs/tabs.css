@@ -21,7 +21,7 @@
   /* An artifact's tab has its kind's icon, its title cut with an ellipsis, and a close mark. */
   &:has(> .tab-close) { min-width: calc(var(--vc-tab-pad) + 23px + var(--vc-tab-label-least) + var(--vc-tab-close-room)); }
   & .tab-label { min-width: var(--vc-tab-label-least); max-width: var(--vc-tab-label-max); overflow: hidden; text-overflow: ellipsis; }
-  /* A fixed tab (Chat, Changes, History, Browser, Console) keeps its whole label at every width, so it never shrinks; only a link's, an artifact's
+  /* A fixed tab (Agent, Changes, History, Browser, Console) keeps its whole label at every width, so it never shrinks; only a link's, an artifact's
      or a file's tab, whose label sits in its open button, is cut. */
   &:not(.tab-more-button):has(> .tab-label) { flex: none; }
   &:not(.tab-more-button, .changes-tab):has(> .tab-label) { min-width: 0; }

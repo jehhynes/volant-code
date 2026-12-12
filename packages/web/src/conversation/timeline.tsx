@@ -1,4 +1,4 @@
-// The Chat tab: the cards of questions carried past retention, our messages, the replies with their primary
+// The Agent tab: the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
 import { Component } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
@@ -337,7 +337,7 @@ function cardOf(key: string, questions: PageQuestions, data: TimelineData, canAn
 }
 
 /**
- * What the Chat tab draws: the session slice's scope, session, items, whether earlier ones remain and its questions; the artifacts; whether the page
+ * What the Agent tab draws: the session slice's scope, session, items, whether earlier ones remain and its questions; the artifacts; whether the page
  * is connected; the web settings Fold reply details and Show message times and notes; who asks in the session's terminal (`askerOf`); whether New
  * session in this work item…'s draft shows; what the interactions draw (interactions.ts); the folds open; where the replies' pictures are read; and the time now.
  */
@@ -389,7 +389,7 @@ function startOfDay(at: number): number {
 }
 
 /**
- * The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner; with `drafting`, New session in
+ * The Agent tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner; with `drafting`, New session in
  * this work item…'s draft shows in the shown work item instead.
  */
 export function renderTimeline(data: TimelineData, actions: TimelineActions, cards: CardActions): VNode {

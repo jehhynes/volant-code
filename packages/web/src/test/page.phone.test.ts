@@ -66,11 +66,11 @@ describe('the page on a phone', () => {
     expect(css).toMatch(/\.scroll\.console-pane \{[^}]*padding: 0 0 var\(--vc-end\);/);
     // A framed HTML or PDF artifact scrolls inside its frame, so the frame ends above the inset.
     expect(css).toContain('.scroll.framed { display: flex; flex-direction: column; overflow: hidden; padding: 0 0 var(--vc-end); }');
-    // Where the composer hides off the Chat tab, by the same condition, the other tabs keep the inset.
+    // Where the composer hides off the Agent tab, by the same condition, the other tabs keep the inset.
     expect(css).toContain('#root.off-conversation #note, #root.off-conversation #composer { display: none; }');
     expect(css).toContain('\n#root.off-conversation > .main { --vc-end: env(safe-area-inset-bottom); }\n');
     // On a phone, the sticky bottom navigation bar holds the home indicator's inset outside a work item, and Settings' bar sits directly above it;
-    // inside a work item it hides, and the tabs off the Chat tab keep the inset.
+    // inside a work item it hides, and the tabs off the Agent tab keep the inset.
     expect(css).toContain('#root.work-item-open.off-conversation > .main > * { --vc-end: env(safe-area-inset-bottom); }');
     expect(css).toContain('#root:not(.work-item-open) > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: 4px; position: relative; z-index: var(--vc-z-bar); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }');
     expect(css).toContain('.settings-bar { min-height: 52px; padding: 2px 12px; }');

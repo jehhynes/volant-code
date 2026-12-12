@@ -138,7 +138,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
         history.replaceState(history.state, '', hash);
       }
 
-      // Where the column folds into the conversation's tabs, the work item already open shows its Chat tab again; another opens on it
+      // Where the column folds into the conversation's tabs, the work item already open shows its Agent tab again; another opens on it
       // with its hello (`openTabs`), so a refused select leaves the open work item's tab as it was.
       if (same && !layout.wide()) {
         tabs.fold();
