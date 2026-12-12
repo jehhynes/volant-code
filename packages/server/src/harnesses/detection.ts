@@ -1,4 +1,4 @@
-import { findProgram } from '@volant/core/program';
+import { findProgram, programResolver } from '@volant/core/program';
 import type { ProgramLookup } from '@volant/core/program';
 import type { Exec, HarnessDeclaration, Launch } from '@volant/domain/contract/harness';
 import type { HarnessValues } from '@volant/domain/contract/harness';
@@ -67,7 +67,14 @@ export class HarnessDetection {
   /** The harnesses whose run has its result and reads its model list; they show Checking until it settles. */
   readonly #listing = new Set<string>();
 
-  constructor(private readonly deps: DetectionDeps) {}
+  /** The program lookup, with this OS's resolver picked once (`programResolver`), or a test's. */
+  readonly #find: NonNullable<DetectionDeps['find']>;
+
+  constructor(private readonly deps: DetectionDeps) {
+    const resolver = programResolver();
+
+    this.#find = deps.find ?? ((query, env) => findProgram(query, env, resolver));
+  }
 
   /** Detects every harness; resolves once each run ends. */
   all(): Promise<void> {
@@ -318,7 +325,7 @@ export class HarnessDetection {
     let result: DetectionResult;
 
     try {
-      const lookup = await (this.deps.find ?? ((one, env) => findProgram(one, env)))(query, this.deps.env);
+      const lookup = await this.#find(query, this.deps.env);
 
       if ('missing' in lookup) {
         result = { at: this.deps.now(), missing: lookup.missing, ...(lookup.path === undefined ? {} : { path: lookup.path }) };

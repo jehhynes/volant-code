@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { Exec, ExecResult } from '@volant/domain/contract/harness';
-import { findProgram, runLaunch, shimScript, versionFailure } from '../program.js';
+import { findProgram as findWith, programResolver, runLaunch, versionFailure } from '../program.js';
 import type { ProgramFiles, ProgramLookup, ProgramQuery } from '../program.js';
+import { shimScript } from '../program/windows.js';
 
 /** The npm shim npm 11 wrote for `@openai/codex` on Windows, as recorded. */
 const NPM_SHIM = readFileSync(join(import.meta.dirname, 'fixtures', 'npm-shim.cmd'), 'utf8');
@@ -33,6 +34,9 @@ const query = (override = '', candidates: readonly string[] = []): ProgramQuery 
 
 const WIN_ENV = { PATH: 'C:\\first;C:\\second', PATHEXT: '.COM;.EXE;.BAT;.CMD;.VBS;.JS' };
 const LINUX_ENV = { PATH: '/first:/second' };
+
+/** `findProgram` with the resolver `platform` picks, over `fs`. */
+const findProgram = (query: ProgramQuery, env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform, fs: ProgramFiles): Promise<ProgramLookup> => findWith(query, env, programResolver(platform, fs));
 
 /** Every text a lookup shows a paired device: its `missing` or `error`. */
 function shownText(lookup: ProgramLookup): string {
@@ -148,6 +152,14 @@ describe('findProgram', () => {
     const lookup = await findProgram(query(), { Path: 'C:\\tools', PATHEXT: '.EXE;.CMD' }, 'win32', files(['C:\\tools\\codex.exe']));
 
     expect(lookup).toMatchObject({ found: 'path', path: 'C:\\tools\\codex.exe' });
+  });
+
+  it('runs a .cmd file as itself outside Windows, reading no shim and trying no PATHEXT extension', async () => {
+    const fs = files(['/opt/tools/codex.cmd', '/first/codex']);
+
+    expect(await findProgram(query('/opt/tools/codex.cmd'), LINUX_ENV, 'darwin', fs)).toEqual({ found: 'override', path: '/opt/tools/codex.cmd', launch: { file: '/opt/tools/codex.cmd', args: [], program: '/opt/tools/codex.cmd' } });
+    expect(await findProgram(query(), { ...LINUX_ENV, PATHEXT: '.EXE' }, 'linux', fs)).toMatchObject({ path: '/first/codex' });
+    expect(fs.runnable.mock.calls.map(([path]) => path)).toEqual(['/opt/tools/codex.cmd', '/first/codex']);
   });
 
   it('prefers a native .exe in a later PATH folder over an earlier .cmd on win32', async () => {

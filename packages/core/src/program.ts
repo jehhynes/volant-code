@@ -1,27 +1,10 @@
-import { constants } from 'node:fs';
-import { access, readFile, stat } from 'node:fs/promises';
-import { posix, win32 } from 'node:path';
 import type { Exec, ExecResult, Launch, ProgramFound } from '@volant/domain/contract/harness';
 import { executableDirOnPath } from './exec.js';
+import { posixResolver } from './program/posix.js';
+import type { ProgramFiles, ProgramResolver } from './program/resolver.js';
+import { windowsResolver } from './program/windows.js';
 
-/** What a lookup reads of the file system; a test gives its own. */
-export interface ProgramFiles {
-  /** Whether `path` is a file the server may run: any file on Windows, an executable one elsewhere. */
-  runnable(path: string, platform: NodeJS.Platform): Promise<boolean>;
-  read(path: string): Promise<string>;
-}
-
-export const programFiles: ProgramFiles = {
-  runnable: async (path, platform) => {
-    try {
-      await access(path, platform === 'win32' ? constants.F_OK : constants.X_OK);
-      return (await stat(path)).isFile();
-    } catch {
-      return false;
-    }
-  },
-  read: (path) => readFile(path, 'utf8'),
-};
+export type { ProgramFiles, ProgramResolver } from './program/resolver.js';
 
 /** Where a harness's program is looked for: the operator's path, else its command on PATH, else its known install locations. */
 export interface ProgramQuery {
@@ -38,74 +21,52 @@ export interface ProgramQuery {
  */
 export type ProgramLookup = ProgramFound | { missing: string; path?: string } | { error: string; path: string };
 
-const SHIMS = ['.cmd', '.bat'];
-const NATIVE = ['.exe', '.com'];
+/** How `platform` finds and runs a program (`ProgramResolver`): Windows' executables and npm shims, else POSIX executables; `files` for a test. */
+export function programResolver(platform: NodeJS.Platform = process.platform, files?: ProgramFiles): ProgramResolver {
+  return platform === 'win32' ? windowsResolver(files) : posixResolver(platform, files);
+}
 
 /**
- * Finds a harness's program and resolves how to run it without a shell, as absolute paths, so a session's working folder cannot change what
- * runs. An override that names a missing file is missing, with no fallback; one that is a relative path is refused. Relative PATH entries are
- * skipped. On Windows a native `.exe` wins over a `.cmd` or `.bat` on PATH; an npm shim runs as Node.js and the script it wraps, and any other
- * command script is an error. Every path found is fully qualified: other overrides are refused, and other PATH entries and candidates skipped.
+ * Finds a harness's program with `resolver`, picked once for the OS, and resolves how to run it without a shell, as absolute paths, so a
+ * session's working folder cannot change what runs. An override that names a missing file is missing, with no fallback; one that is a relative
+ * path is refused. Relative PATH entries are skipped. Every path found is fully qualified: other overrides are refused, and other PATH entries
+ * and candidates skipped.
  */
-export async function findProgram(query: ProgramQuery, env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform = process.platform, files: ProgramFiles = programFiles): Promise<ProgramLookup> {
-  const path = platform === 'win32' ? win32 : posix;
+export async function findProgram(query: ProgramQuery, env: Readonly<Record<string, string | undefined>>, resolver: ProgramResolver): Promise<ProgramLookup> {
+  const { path } = resolver;
   const override = query.override.trim();
-  const pathDirs = (pathValue(env) ?? '').split(path.delimiter).filter((dir) => qualified(dir, platform));
-  const extensions = platform === 'win32' ? (env['PATHEXT'] ?? '.COM;.EXE;.BAT;.CMD').split(';').map((one) => one.toLowerCase()).filter((one) => [...NATIVE, ...SHIMS].includes(one)) : [''];
-
-  // The files a name stands for in one folder, native ones first.
-  const named = (full: string): string[] => {
-    if (platform !== 'win32' || /\.[A-Za-z0-9]+$/.test(path.basename(full))) return [full];
-
-    return [...extensions.filter((one) => NATIVE.includes(one)), ...extensions.filter((one) => SHIMS.includes(one))].map((extension) => full + extension);
-  };
+  const pathDirs = (pathValue(env) ?? '').split(path.delimiter).filter((dir) => resolver.qualified(dir));
   const first = async (candidates: readonly string[]): Promise<string | null> => {
     for (const candidate of candidates) {
-      if (await files.runnable(candidate, platform)) return candidate;
+      if (await resolver.runnable(candidate)) return candidate;
     }
 
     return null;
   };
-  const onPathFirst = async (name: string): Promise<string | null> => {
-    const all = pathDirs.flatMap((dir) => named(path.join(dir, name)));
-
-    return (await first(all.filter((one) => !isShim(one)))) ?? first(all.filter(isShim));
-  };
+  const onPath = (name: string): Promise<string | null> => first(resolver.order(pathDirs.flatMap((dir) => resolver.named(path.join(dir, name), env))));
   const resolve = async (found: string, how: ProgramFound['found']): Promise<ProgramLookup> => {
-    if (platform !== 'win32' || !isShim(found)) return { found: how, path: found, launch: { file: found, args: [], program: found } };
+    const run = await resolver.launch(found, query.command, onPath);
 
-    const dir = path.dirname(found);
-    const relative = shimScript(await files.read(found).catch(() => ''));
-    const script = relative === null ? null : path.join(dir, relative);
-
-    if (script === null || !inside(path, dir, script) || !(await files.runnable(script, platform))) {
-      return { error: `${query.command}'s command script cannot be run without a shell. Set the path of its .exe instead.`, path: found };
-    }
-
-    const node = (await first([path.join(dir, 'node.exe')])) ?? (await onPathFirst('node'));
-
-    return node === null || isShim(node)
-      ? { error: `${query.command}'s command script runs Node.js, which is not on Volant Code's PATH.`, path: found }
-      : { found: how, path: found, launch: { file: node, args: [script], program: found } };
+    return 'error' in run ? { error: run.error, path: found } : { found: how, path: found, launch: run.launch };
   };
 
   if (override !== '' && override !== query.command) {
     const bare = !/[\\/]/.test(override);
 
-    if (!bare && !qualified(override, platform)) {
+    if (!bare && !resolver.qualified(override)) {
       return { missing: `The path set for ${query.command} is not a full path.`, path: override };
     }
 
-    const found = bare ? await onPathFirst(override) : await first(named(override));
+    const found = bare ? await onPath(override) : await first(resolver.named(override, env));
 
     return found === null ? { missing: bare ? `The command set for ${query.command} is not on Volant Code's PATH.` : `Nothing runnable is at the path set for ${query.command}.`, path: override } : resolve(found, 'override');
   }
 
-  const onPath = await onPathFirst(query.command);
+  const onPathFound = await onPath(query.command);
 
-  if (onPath !== null) return resolve(onPath, 'path');
+  if (onPathFound !== null) return resolve(onPathFound, 'path');
 
-  const located = await first(query.candidates(platform).filter((candidate) => qualified(candidate, platform)));
+  const located = await first(query.candidates(resolver.platform).filter((candidate) => resolver.qualified(candidate)));
 
   return located === null ? { missing: `${query.command} is not on Volant Code's PATH or in a known location.` } : resolve(located, 'location');
 }
@@ -129,40 +90,9 @@ export function versionFailure(name: string, result: ExecResult): string {
   return `${name} did not answer --version.`;
 }
 
-/**
- * Whether `file` names one file wherever the server runs: on Windows a drive path (`C:\` or `C:/`) or a UNC path, as `\tools\x.exe` and `C:x.exe`
- * depend on the current drive or folder; elsewhere a path from `/`.
- */
-function qualified(file: string, platform: NodeJS.Platform): boolean {
-  return platform === 'win32' ? /^[A-Za-z]:[\\/]/.test(file) || /^[\\/]{2}[^\\/]+[\\/][^\\/]+/.test(file) : file.startsWith('/');
-}
-
-/** Whether `file`, a normalized path, is within `dir`. */
-function inside(path: typeof posix, dir: string, file: string): boolean {
-  const relative = path.relative(dir, file);
-
-  return relative !== '' && !path.isAbsolute(relative) && relative.split(/[\\/]/)[0] !== '..';
-}
-
-function isShim(file: string): boolean {
-  return SHIMS.some((extension) => file.toLowerCase().endsWith(extension));
-}
-
 /** PATH under the environment's own spelling, such as Windows' `Path`. */
 function pathValue(env: Readonly<Record<string, string | undefined>>): string | undefined {
   const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
 
   return key === undefined ? undefined : env[key];
-}
-
-/**
- * The script an npm command shim (cmd-shim) runs with Node.js, relative to the shim's folder: its last line runs `"%_prog%"` with
- * `"%dp0%\<script>.js" %*`, where `_prog` is the folder's node.exe or `node`. Null for any other command script.
- */
-export function shimScript(text: string): string | null {
-  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const prog = lines.some((line) => /^SET "_prog=%dp0%\\node\.exe"$/i.test(line)) && lines.some((line) => /^SET "_prog=node"$/i.test(line));
-  const run = /^endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & "%_prog%" +"%dp0%\\([^"%&|<>^]+\.(?:c|m)?js)" %\*$/i.exec(lines.at(-1) ?? '');
-
-  return prog && run !== null && !run[1]!.split(/[\\/]/).includes('..') ? run[1]! : null;
 }
