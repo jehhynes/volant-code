@@ -57,7 +57,7 @@ export interface ListPorts extends DrawerHosts, RowActionPorts {
 export interface ListOwners {
   /** The list's groups, rows and header. */
   list: ListSlice;
-  /** The starts sent to other environments, which Start and Start in <machine>… add to. */
+  /** The starts sent to other environments, which Start and Start with guidance… add to. */
   starts?: Pick<PendingStarts, 'start'>;
   /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
   session: Pick<SessionSlice, 'scope'>;

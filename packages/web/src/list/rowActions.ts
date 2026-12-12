@@ -101,23 +101,16 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
     slice.set({ dialog: null, acting: false });
     showError(null);
   };
-  /**
-   * Start in <machine>… on the managing environment's own row: its Start with guidance…, or Start when nothing is given; another place's
-   * entry starts the ticket there.
-   */
+  /** Start with guidance… whose form starts the ticket in another environment, Start's default, while the row still starts it there. */
   const startEntry = (key: string, dialog: FormDialog, sent: RowControl): void => {
     const row = list.rowByKey(key);
     const place = row === null ? null : placeOf(row.startIn, dialog.action.id);
 
-    if (row === null || place === null) {
+    if (row === null || place === null || place.managing) {
       slice.set({ dialog: null, acting: false });
       showError('This ticket can no longer start there.');
-    } else if (!place.managing) {
-      startIn(row, place, sent);
-    } else if ((sent.text ?? '').trim() === '' && (sent.choice ?? null) === null) {
-      void run(key, { id: 'start', label: 'Start' }, {});
     } else {
-      void run(key, { id: 'start-with-guidance', label: 'Start with guidance…' }, sent);
+      startIn(row, place, sent);
     }
   };
   /**

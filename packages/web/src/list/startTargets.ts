@@ -1,12 +1,12 @@
 // Where the page may start a ticket of the managing environment's row (docs/multi-environment.md § Starting a ticket in another environment):
-// one rule for Start, Start with guidance… and the row menu's Start in <machine>… entries, and the row as the list draws it with them.
+// one rule for Start and Start with guidance…, and the row as the list draws it with them.
 import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { FormField, PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
 
 /** The capability an environment names when it starts another environment's ticket (`start-ticket`). */
 export const START_ELSEWHERE = 'start-elsewhere';
 
-/** The row menu's entry that starts the ticket in one place: `start-in:<environment ID>`. */
+/** The ID of Start with guidance… where it starts the ticket in another environment: `start-in:<environment ID>`. */
 export const START_IN = 'start-in:';
 
 /** An environment the ticket may start in, by its address, ID and machine name; `managing` for the managing environment, whose row it is. */
@@ -17,11 +17,10 @@ export interface StartPlace {
   readonly managing: boolean;
 }
 
-/** Where a row's ticket may start: the place Start uses, the others its menu offers, and the project the ticket is of. */
+/** Where a row's ticket starts: the place Start uses, and the project the ticket is of. */
 export interface StartChoice {
   readonly project: string;
   readonly default: StartPlace;
-  readonly others: readonly StartPlace[];
 }
 
 /** One environment of the open project as the rule reads it. */
@@ -46,7 +45,7 @@ function looksUp(header: PageHeader | null, source: { source: string; kind: stri
  * `startElsewhere`, which only the managing environment gives, and every environment of the project must name that environment as its manager
  * explicitly. The places are the managing environment and each other connected environment of the project that names `start-elsewhere` and
  * looks up the row's source. Start defaults to where the ticket was last worked (`workedIn`) when that is a place, else to the managing
- * environment; the menu offers the others, the managing environment among them when another is the default.
+ * environment.
  */
 export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' | 'workedIn'>, rowEnvironment: string | null, environments: readonly ProjectEnvironment[]): StartChoice | null {
   const elsewhere = row.startElsewhere;
@@ -68,36 +67,27 @@ export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' 
   const places = [place(managing), ...peers.map(place)];
   const chosen = places.find((one) => !one.managing && one.id === row.workedIn) ?? places[0]!;
 
-  return { project, default: chosen, others: places.filter((one) => one !== chosen) };
+  return { project, default: chosen };
 }
 
-/** The place a row control starts the ticket in: Start's and Start with guidance…'s default, or the menu entry's; null for one that stays with the row. */
+/** The place Start and Start with guidance… start the ticket in, the default; null without a choice, or for another control or place. */
 export function placeOf(choice: StartChoice | undefined, id: string): StartPlace | null {
   if (choice === undefined) {
     return null;
   }
 
-  if (id === 'start' || id === 'start-with-guidance') {
-    return choice.default;
-  }
-
-  return id.startsWith(START_IN) ? ([choice.default, ...choice.others].find((one) => one.id === id.slice(START_IN.length)) ?? null) : null;
+  return id === 'start' || id === 'start-with-guidance' || id === `${START_IN}${choice.default.id}` ? choice.default : null;
 }
 
 /** The playbook choice's first value, which leaves the playbook to triage in the environment that starts the ticket. */
 export const byTriage = (name: string): string => `Chosen by triage in ${name}`;
 
 /**
- * The form that starts the ticket in `place`: in another environment, the playbook, left to that environment's triage unless the operator
- * chooses one of the row's, and guidance; in the managing environment, its own Start with guidance… form, which goes ahead blank as Start.
+ * Start with guidance…'s form where it starts the ticket in another environment, `place`: the playbook, left to that environment's triage unless
+ * the operator chooses one of the row's, and guidance.
  */
 export function startForm(place: StartPlace, guided: PageForm | null, shown: string | null): PageForm {
   const text: FormField = guided?.fields.find((field) => field.kind === 'text') ?? { kind: 'text', key: 'text', text: null };
-
-  if (place.managing) {
-    return { question: `Start in ${place.name}`, subtitle: null, detail: guided?.detail ?? null, action: 'Start', danger: false, clear: null, fields: guided?.fields ?? [text] };
-  }
-
   const offered = guided?.fields.find((field) => field.kind === 'choice');
   const playbooks = offered?.kind === 'choice' ? offered.values : shown === null ? [] : [shown];
   const choice: FormField[] = playbooks.length === 0 ? [] : [{ kind: 'choice', key: 'choice', label: 'Playbook', value: byTriage(place.name), values: [byTriage(place.name), ...playbooks] }];
@@ -128,8 +118,8 @@ const starts = (action: PageAction): boolean => action.id === 'start' || action.
 
 /**
  * The managing environment's row with where its ticket starts: while a start of its ticket is pending, no control starts it and its third
- * line says first where the start went; otherwise, with a choice, Start's tooltip names its place, Start with guidance… goes there too, and a Start
- * in <machine>… entry follows for each other place.
+ * line says first where the start went; otherwise, with a choice, Start's tooltip names its place and Start with guidance… goes there too. No
+ * control offers the other places (operator decision 2026-12-12 in docs/multi-environment.md).
  */
 export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, pending: PendingOnRow | null): R & { startIn?: StartChoice; startTitle?: string } {
   if (pending !== null) {
@@ -140,17 +130,8 @@ export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null
     return row;
   }
 
-  const guided = row.actions.find((action) => action.id === 'start-with-guidance') ?? null;
-  const shown = row.startElsewhere?.shown ?? null;
-  const entry = (place: StartPlace): PageAction => ({ id: `${START_IN}${place.id}`, label: `Start in ${place.name}…`, icon: 'remote', group: 'work', form: startForm(place, guided?.form ?? null, shown) });
-  const actions = row.actions.flatMap((action): PageAction[] => {
-    if (action.id !== 'start-with-guidance') {
-      return [action];
-    }
+  // Start with guidance… takes another place's form when that is not the row's own environment.
+  const actions = choice.default.managing ? row.actions : row.actions.map((action): PageAction => (action.id === 'start-with-guidance' ? { ...action, id: `${START_IN}${choice.default.id}`, form: startForm(choice.default, action.form, row.startElsewhere?.shown ?? null) } : action));
 
-    // Start with guidance… goes where Start goes; another place's form when that is not the row's own environment.
-    return [choice.default.managing ? action : { ...action, id: `${START_IN}${choice.default.id}`, form: startForm(choice.default, action.form, shown) }, ...choice.others.map(entry)];
-  });
-
-  return { ...row, actions: guided === null ? [...actions, ...choice.others.map(entry)] : actions, startIn: choice, startTitle: `Starts in ${choice.default.name}` };
+  return { ...row, actions, startIn: choice, startTitle: `Starts in ${choice.default.name}` };
 }

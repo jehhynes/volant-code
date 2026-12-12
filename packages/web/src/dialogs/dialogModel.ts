@@ -134,7 +134,7 @@ export function formReady(dialog: FormDialog): boolean {
     return fields.some((field, index) => changed(field, dialog.values[index]!));
   }
 
-  // Start in <machine>… goes ahead blank, as Start there.
+  // Start with guidance… in another environment goes ahead blank, as Start there.
   if (dialog.action.id.startsWith('start-in:')) {
     return true;
   }

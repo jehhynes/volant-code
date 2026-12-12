@@ -17,24 +17,12 @@ describe('where a row of the managing environment may start its ticket', () => {
   const desk = environment('desk');
   const laptop = environment('laptop');
 
-  it('defaults to the managing environment and offers each connected environment that can start it there', () => {
+  it('defaults to the managing environment, and to any connected environment that can start it where the ticket was last worked', () => {
     const tower = environment('tower');
 
-    expect(startTargets(row(), 'desk', [desk, laptop, tower])).toEqual({
-      project: 'acme',
-      default: { address: desk.address, id: 'desk', name: 'desk', managing: true },
-      others: [
-        { address: laptop.address, id: 'laptop', name: 'laptop', managing: false },
-        { address: tower.address, id: 'tower', name: 'tower', managing: false },
-      ],
-    });
-  });
-
-  it('defaults to where the ticket was last worked, and then offers the managing environment in the menu', () => {
-    const choice = startTargets(row({ workedIn: 'laptop' }), 'desk', [desk, laptop]);
-
-    expect(choice?.default.id).toBe('laptop');
-    expect(choice?.others.map((one) => [one.id, one.managing])).toEqual([['desk', true]]);
+    expect(startTargets(row(), 'desk', [desk, laptop, tower])).toEqual({ project: 'acme', default: { address: desk.address, id: 'desk', name: 'desk', managing: true } });
+    expect(startTargets(row({ workedIn: 'tower' }), 'desk', [desk, laptop, tower])?.default).toEqual({ address: tower.address, id: 'tower', name: 'tower', managing: false });
+    expect(startTargets(row({ workedIn: 'laptop' }), 'desk', [desk, laptop])?.default.id).toBe('laptop');
     // Last worked in an environment that cannot take it now: the managing environment.
     expect(startTargets(row({ workedIn: 'laptop' }), 'desk', [desk, environment('laptop', { connected: false }), environment('tower')])?.default.id).toBe('desk');
     expect(startTargets(row({ workedIn: 'gone' }), 'desk', [desk, laptop])?.default.id).toBe('desk');
@@ -61,7 +49,7 @@ describe('where a row of the managing environment may start its ticket', () => {
     expect(startTargets(row({ workItemId: null }), 'desk', [desk, laptop])).toBeNull();
   });
 
-  it("names Start's place in its tooltip, sends Start with guidance… there, and adds Start in <machine>… for each other place", () => {
+  it("names Start's place in its tooltip, sends Start with guidance… there, and adds no control for another place", () => {
     const actions = [start, guided];
     const shown = withStarts(row({ actions, workedIn: 'laptop' }), startTargets(row({ workedIn: 'laptop' }), 'desk', [desk, laptop]), null);
 
@@ -69,18 +57,16 @@ describe('where a row of the managing environment may start its ticket', () => {
     expect(shown.actions.map((one) => [one.id, one.label])).toEqual([
       ['start', 'Start'],
       ['start-in:laptop', 'Start with guidance…'],
-      ['start-in:desk', 'Start in desk…'],
     ]);
-    // Another environment's form leaves the playbook to its triage unless one is chosen; the managing environment's is its own.
+    // Another environment's form leaves the playbook to its triage unless one is chosen.
     expect(shown.actions[1]!.form?.fields[0]).toEqual({ kind: 'choice', key: 'choice', label: 'Playbook', value: 'Chosen by triage in laptop', values: ['Chosen by triage in laptop', 'dev:build', 'dev:fix'] });
-    expect(shown.actions[2]!.form?.fields).toEqual(guided.form!.fields);
     expect(placeOf(shown.startIn, 'start')?.id).toBe('laptop');
-    expect(placeOf(shown.startIn, 'start-in:desk')?.managing).toBe(true);
-    expect(placeOf(shown.startIn, 'start-in:tower')).toBeNull();
+    expect(placeOf(shown.startIn, 'start-in:laptop')?.id).toBe('laptop');
+    expect(placeOf(shown.startIn, 'start-in:desk')).toBeNull();
 
     const atDesk = withStarts(row({ actions }), startTargets(row(), 'desk', [desk, laptop]), null);
 
-    expect(atDesk.actions.map((one) => one.id)).toEqual(['start', 'start-with-guidance', 'start-in:laptop']);
+    expect(atDesk.actions).toEqual(actions);
     expect(atDesk.startTitle).toBe('Starts in desk');
   });
 

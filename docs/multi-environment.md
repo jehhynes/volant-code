@@ -28,6 +28,7 @@ Separating projects is for order, not security: one environment and one store ma
 - **`managedBy` is optional while one environment runs a project** (2026-12-12); left out, the environment that loads it manages it.
 - **The Projects settings page is this computer's alone** (2026-12-12), as Devices and Advanced are, and **a project's key is fixed once created**, as a schedule's name is.
 - **An unreachable environment's rows are hidden** (2026-12-12), with a notice naming the environment, for simplicity.
+- **No control per environment** (2026-12-12): "I don't want to have a separate menu item for each environment, 'Start in laptop', etc. That's not a scalable design. Environment should be a selection on actions that require it." The row's menu dropped Start in <machine>…; a choice of environment on Start is to come.
 - **The rule that decides the assigned state does not change how a ticket behaves** (2026-12-12): a GitHub issue assigned by its board status alone, with Require assignee off, shows in Not started, takes claims and notices, and starts in another environment as one assigned through an operator assignee does, because its source keys its assignment by that status.
 
 ## Terms
@@ -146,17 +147,17 @@ A later need is added here only as another record that an environment writes or 
 
 ### Where a work item runs
 
-A work item runs in one environment. The operator chooses that environment at the work item's first start, and every session of it then runs there, so one environment holds its status, sessions, conversations and History, and no two environments' statuses need reconciling. A started work item is not moved.
+A work item runs in one environment. The operator's Start chooses that environment at the work item's first start, and every session of it then runs there, so one environment holds its status, sessions, conversations and History, and no two environments' statuses need reconciling. A started work item is not moved.
 
-The choice defaults to the environment where the ticket was last worked, because its worktree and earlier conversations are there, and to the managing environment for a ticket never worked. It is a default: for each new work item, such as when a ticket returns to the operator, they may choose any environment that runs the project.
+Start uses the environment where the ticket was last worked when that environment can start it, because its worktree and earlier conversations are there, and otherwise the managing environment. Choosing any other environment that runs the project, for each new work item, such as when a ticket returns to the operator, is planned for Start's split button and not yet offered.
 
-The choice and its default exist only for a work item the operator starts. A work item that starts by `autoStart` always runs in the managing environment, the only one that starts work by itself, until [delegation](#later-delegation) exists.
+This choice exists only for a work item the operator starts. A work item that starts by `autoStart` always runs in the managing environment, the only one that starts work by itself, until [delegation](#later-delegation) exists.
 
 One case is held back. When a ticket returns, its playbook has `autoStart`, and the ticket was last worked in another environment, the managing environment does not start the new work item. It stays not started, and its row names that environment and says the work would have started automatically and waits only for the operator's Start, which defaults to that environment.
 
 ### Starting a ticket in another environment
 
-Only a ticket in the assigned state can be started in another environment, and only while it is not snoozed. The page offers the choice on such a row alone; the chosen environment cannot see a snooze, which the managing environment holds.
+Only a ticket in the assigned state can be started in another environment, and only while it is not snoozed. The page starts such a row alone in another environment; the chosen environment cannot see a snooze, which the managing environment holds.
 
 1. The page sends the chosen environment a request ID it creates, the project's key, the source, the ticket's identity and what the operator's Start carried: the playbook they chose, if any, and their guidance or prompt. The environment records the request ID with its answer and answers a repeat with that answer, so a Start sent again makes one work item.
 2. That environment looks the ticket up through that source. When the lookup says it is assigned, it arrives there as any ticket does: a work item, a triage unless the operator chose the playbook, then the start under the usual checks, blockers included. When the lookup fails or says otherwise, the environment refuses the start with the reason and keeps nothing.
@@ -177,7 +178,7 @@ With one environment and one project, the page is as it is today: nothing below 
 | List header | A project switcher, shown with more than one project, which marks the projects that have work waiting on the operator. A filter by environment in a menu. The source toggles and the auto-start switch (`sessions.autoStart`) act on the managing environment. An Environments dialog, outside Settings so that a paired device reaches it, to add an environment by its address and pairing code, see each one's state and remove it. |
 | List | A notice for each environment that is unreachable, not paired or incompatible, naming the environment, saying its work items are not shown, and what fixes it, such as which machine to update. Only the page's own environment takes over the page when it cannot be reached. |
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
-| Start | Start keeps one press and uses the default environment, named in its tooltip ("Starts in laptop"); Start with guidance… goes there too. The row's menu adds Start in <machine>… for each other environment, the managing one included when another is the default, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. Another environment's form leaves the playbook to its triage unless the operator chooses one. |
+| Start | Start keeps one press and uses the default environment, named in its tooltip ("Starts in laptop"), on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows; Start with guidance… goes there too. Another environment's form leaves the playbook to its triage unless the operator chooses one. No control names each environment ([Operator decisions](#operator-decisions)): a choice of environment on Start is to come, and until then the other environments are not offered. |
 | New session | An environment and a project. The folders, recent folders, harnesses and models the form offers are those of the chosen environment. |
 | Pinned group and icon strip | The open project's pinned work items from every environment. |
 | Dialogs of one environment | Open sessions, the server log, the worktree browser, the terminal host's notice and the update card each belong to one environment, and each has an environment switcher. |

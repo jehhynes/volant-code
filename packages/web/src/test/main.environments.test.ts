@@ -215,7 +215,7 @@ describe('a page that reaches two environments', () => {
       return [...root.querySelectorAll('.actions-menu [data-action="row-action"]')].map((one) => [one.getAttribute('data-id'), one.querySelector('.title')?.textContent]);
     };
 
-    it('starts it where it was last worked, offers this computer in the menu, and asks again after a lost answer, also from a reloaded page', async () => {
+    it('starts it where it was last worked, offers no other environment in the menu, and asks again after a lost answer, also from a reloaded page', async () => {
       answer = (url) => (url.endsWith('/start-ticket') ? Promise.resolve({ status: 503, body: { error: 'The ticket could not be looked up.' } }) : undefined);
 
       const { page, own, laptop } = await start();
@@ -230,7 +230,6 @@ describe('a page that reaches two environments', () => {
       expect(await menu()).toEqual([
         ['start', 'Start'],
         ['start-in:env-b', 'Start with guidance…'],
-        ['start-in:env-a', 'Start in This computer…'],
       ]);
       await click('.actions-menu [data-id="start"]');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
