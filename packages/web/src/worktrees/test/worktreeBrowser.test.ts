@@ -308,6 +308,96 @@ describe('the worktree browser', () => {
     await rendered();
     expect(fixture.root.querySelector('.wt-list')).toBeNull();
   });
+  it("opens the drawer on the list from the worktree's strip where the work items list is unpinned, and closes it on a worktree chosen there", async () => {
+    // A tablet's width outside the phone's layout, the list unpinned into the drawer.
+    localStorage.setItem('volant.listUnpinned', '1');
+    await open(912);
+
+    const root = fixture.root;
+    const back = () => fixture.root.querySelector<HTMLElement>('.wt-tabs > [data-action="worktree-back"]:first-child');
+
+    // With no worktree shown the list is the page's column, with no way back to it.
+    expect(root.classList.contains('drawers')).toBe(true);
+    expect(root.classList.contains('listing')).toBe(true);
+    act(() => items()[1]!.click());
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(false);
+    expect(root.classList.contains('drawer-open')).toBe(false);
+
+    // The strip's Back opens the drawer on the worktree list, the worktree shown focused there once the drawer shows, and leaves the worktree shown.
+    let shownAtFocus = false;
+
+    items()[1]!.addEventListener('focus', () => (shownAtFocus = root.classList.contains('drawer-open')), { once: true });
+    act(() => back()!.click());
+    await rendered();
+    expect(root.classList.contains('drawer-open')).toBe(true);
+    expect(fixture.root.querySelector('.side .wt-list')).not.toBeNull();
+    expect(document.activeElement).toBe(items()[1]);
+    expect(shownAtFocus).toBe(true);
+    expect(fixture.root.querySelector('.wt-tabs')).not.toBeNull();
+
+    // Another worktree chosen in the drawer shows, and the drawer closes.
+    act(() => items()[2]!.click());
+    await rendered();
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    expect(items()[2]!.getAttribute('aria-current')).toBe('true');
+
+    // The list's Back in the drawer closes the browser, and the drawer with it.
+    act(() => back()!.click());
+    await rendered();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-back"]')!.click());
+    await rendered();
+    expect(fixture.root.querySelector('.wt-list')).toBeNull();
+    expect(root.classList.contains('drawer-open')).toBe(false);
+  });
+
+  it('keeps the way back to the unpinned list while the worktree shown is no longer listed, focuses the filter in a drawer with no row, and gives Back the focus when the drawer goes for a phone', async () => {
+    localStorage.setItem('volant.listUnpinned', '1');
+    await open(912);
+
+    const root = fixture.root;
+    const back = () => fixture.root.querySelector<HTMLElement>('.wt-tabs > [data-action="worktree-back"]');
+
+    act(() => items()[1]!.click());
+    await rendered();
+
+    // A refresh that no longer lists the worktree shown keeps Back, which still opens the drawer on the list.
+    fixture.browseRepos = { repos: [{ ...REPOS.repos[0]!, worktrees: [REPOS.repos[0]!.worktrees[0]!] }], errors: [] };
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-refresh"]')!.click());
+    await vi.waitFor(() => expect(items()).toHaveLength(1));
+    expect(fixture.root.querySelector('.wt-view.empty')).not.toBeNull();
+    act(() => back()!.click());
+    await rendered();
+    expect(root.classList.contains('drawer-open')).toBe(true);
+
+    // With no row under the filter, the drawer opened again focuses the filter.
+    await typeFilter('nothing-matches');
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await rendered();
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    act(() => back()!.click());
+    await rendered();
+    expect(document.activeElement).toBe(fixture.root.querySelector('[data-action="worktrees-filter"]'));
+
+    // Narrowed to a phone, which hides the list (list.css), the drawer goes and the focus leaves it for the strip's Back.
+    const side = root.querySelector('.side')!;
+
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => ({ display: element === side ? 'none' : 'block' }) as CSSStyleDeclaration);
+    window.innerWidth = 390;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    await rendered();
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    expect(document.activeElement).toBe(back());
+  });
+
+  it('keeps the list a column beside the worktree, with no way back in its strip, where the list is pinned at a tablet width', async () => {
+    await open(912);
+    act(() => items()[1]!.click());
+    await rendered();
+    expect(fixture.root.classList.contains('drawers')).toBe(false);
+    expect(fixture.root.querySelector('[data-action="worktree-back"]')).toBeNull();
+  });
+
   describe('and the address', () => {
     const BILLING = 'D:/src/orbit.worktrees/billing-export';
     const BILLING_HASH = `#worktrees&p=${encodeURIComponent(BILLING)}`;

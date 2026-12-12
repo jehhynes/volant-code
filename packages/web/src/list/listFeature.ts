@@ -83,7 +83,7 @@ export interface ListOwners {
   /** Task Manager, which the left icon strip toggles and opening a pool ticket closes. */
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'toggle' | 'close'>;
   /** The worktree browser, which the strip's Worktrees button opens and its group buttons close. */
-  worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'toggle' | 'close'>;
+  worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'toggle' | 'close' | 'get'>;
 }
 
 /** The list as the page composes it, with what the page runs of it. */
@@ -94,7 +94,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
   const rowAction = rowActions(store, ports, listed, session, toast);
-  const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen());
+  // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
+  const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `all` counts what closed every row's menu, `rows` what closed one row's. */
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });

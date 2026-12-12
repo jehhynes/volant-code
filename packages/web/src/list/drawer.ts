@@ -51,6 +51,7 @@ export function listDrawer(
   const returnTarget = (): HTMLElement | null =>
     (opener?.isConnected === true ? opener : null) ??
     head.querySelector<HTMLElement>('.task-manager-back') ??
+    root.querySelector<HTMLElement>('.wt-tabs > .wt-back') ??
     root.querySelector<HTMLElement>('.icon-strip .icon-strip-button');
   /** Hides the drawer without moving the focus. */
   const dropDrawer = (): void => {
@@ -78,8 +79,9 @@ export function listDrawer(
     opener = document.activeElement instanceof HTMLElement && document.activeElement.closest('.icon-strip') !== null ? document.activeElement : null;
     slice.set(how);
 
-    // Opened, the drawer takes the focus on the open work item's row once it shows.
-    focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected') ?? list.querySelector<HTMLElement>('.row'));
+    // Opened, the drawer takes the focus on the open work item's row, or the worktree browser's shown worktree, once it shows; with no row
+    // listed, as under a filter that matches none, the worktree browser's filter.
+    focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected, .wt-item.selected') ?? list.querySelector<HTMLElement>('.row, .wt-item, .wt-filter input'));
   };
 
   // A press outside the drawer, the icon strip, and its dialogs hides it; strip icons handle their own clicks.
@@ -146,7 +148,7 @@ export function listDrawer(
       root.classList.toggle('drawer-open', slice.get() !== null);
 
       if (dropped && drawer.contains(document.activeElement) && getComputedStyle(drawer).display === 'none') {
-        head.querySelector<HTMLElement>('.back-toggle')?.focus();
+        (head.querySelector<HTMLElement>('.back-toggle') ?? root.querySelector<HTMLElement>('.wt-tabs > .wt-back'))?.focus();
       }
     },
   };

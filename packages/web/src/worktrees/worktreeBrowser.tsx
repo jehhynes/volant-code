@@ -1,7 +1,7 @@
 // The worktree browser: every worktree of the repositories in Settings, grouped by repository, each with the work item that used it last and
 // its uncommitted files, and the chosen one's Changes and Files, read-only. On a wide page the list takes the work items list's column and the
-// worktree the conversation's place; on a phone the list is a view of its own, and a worktree drills into its own view. Only this module
-// writes its slice.
+// worktree the conversation's place, the list in the drawer while the work items list is unpinned; on a phone the list is a view of its own, and
+// a worktree drills into its own view. Only this module writes its slice.
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { call, read as readRoute } from '../connection/call.js';
@@ -51,6 +51,8 @@ export interface WorktreeBrowserPorts {
   goTo(workItemId: number, path: string): void;
   /** The browser opened: Task Manager and Settings close. */
   opened(): void;
+  /** A worktree was chosen from the list: a drawer showing the list closes. */
+  chose(): void;
   showToast(text: string): void;
   /** How often the Files tab's file on disk is read again while it shows. */
   pollMs: number;
@@ -366,9 +368,13 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
   function WorktreeItem({ worktree, selected, changed, upstream }: { worktree: BrowsedWorktree; selected: boolean; changed: number | null | undefined; upstream: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'> | undefined }): VNode {
     const icon = worktree.main ? 'home' : worktree.branch === null ? 'git-commit' : 'git-branch';
+    const choose = (): void => {
+      select(worktree.path);
+      ports.chose();
+    };
 
     return (
-      <button class={`wt-item${selected ? ' selected' : ''}`} type="button" data-action="worktree-open" data-path={worktree.path} aria-current={selected ? 'true' : undefined} title={worktree.path} onClick={() => select(worktree.path)}>
+      <button class={`wt-item${selected ? ' selected' : ''}`} type="button" data-action="worktree-open" data-path={worktree.path} aria-current={selected ? 'true' : undefined} title={worktree.path} onClick={choose}>
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
         <span class="wt-name">{worktree.name}</span>
         <span class="wt-end">
@@ -431,8 +437,11 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     );
   };
 
-  /** The worktree's Changes and Files, in their own strip with its actions, drawn again on their own store's changes; on a phone the strip starts with the way back to the list. */
-  const MainBody = ({ phone }: { phone: boolean }): VNode => {
+  /**
+   * The worktree's Changes and Files, in their own strip with its actions, drawn again on their own store's changes. Where the list does not show
+   * beside it, the strip starts with the way back to the list: on a phone Back, and where the list is a drawer (`openList`) the drawer showing it.
+   */
+  const MainBody = ({ phone, openList }: { phone: boolean; openList?: (() => void) | undefined }): VNode => {
     const view = useSlice(slice);
 
     useSlice(tabs.changed);
@@ -446,10 +455,27 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       }
     }, [shown?.worktree.path, view.tab]);
 
+    const back =
+      phone || openList !== undefined ? (
+        <button class="wt-back" type="button" data-action="worktree-back" title="Back to the worktrees" aria-label="Back to the worktrees" onClick={phone ? commands.back : openList}>
+          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+        </button>
+      ) : null;
+
     if (shown === null) {
-      return (
-        <div class="wt-view empty">
-          {view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">Choose a worktree to see its changes and files.</p>}
+      const empty = <div class="wt-view empty">{view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">Choose a worktree to see its changes and files.</p>}</div>;
+
+      // A worktree asked for but not listed, as one a refresh no longer lists or a failed read of its address, hides the list too: the strip keeps Back.
+      return view.selected === null || back === null ? (
+        empty
+      ) : (
+        <div class="wt-view">
+          <div class="bar-frame">
+            <div class="wt-tabs" aria-label="Worktree">
+              {back}
+            </div>
+          </div>
+          {empty}
         </div>
       );
     }
@@ -468,11 +494,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
         {/* The strip is the view's top bar, alone in its box so its sticky position has no room to move (shell.css). */}
         <div class="bar-frame">
           <div class="wt-tabs" role="tablist" aria-label="Worktree">
-            {phone ? (
-              <button class="wt-back" type="button" data-action="worktree-back" title="Back to the worktrees" aria-label="Back to the worktrees" onClick={commands.back}>
-                <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-              </button>
-            ) : null}
+            {back}
             {tab('changes', 'Changes', 'diff-multiple')}
             {tab('files', 'Files', 'files')}
             <Actions phone={phone} worktree={shown.worktree} />

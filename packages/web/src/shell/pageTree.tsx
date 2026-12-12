@@ -271,7 +271,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         createPortal(null, hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
-        panesTree({ id: 'worktrees', classes: ['worktrees-pane'], content: h(header.worktrees.MainBody, { phone: isPhone() }) }, null),
+        // Where the list is a drawer, the worktree's strip opens it, as the icon strip's group buttons do over a work item.
+        panesTree({ id: 'worktrees', classes: ['worktrees-pane'], content: h(header.worktrees.MainBody, { phone: isPhone(), openList: !isPhone() && list.drawer.mode() ? () => list.drawer.open() : undefined }) }, null),
       ];
     }
 
@@ -422,13 +423,21 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       },
     });
   };
+  /**
+   * The worktree browser's list in the list's column, then the drawer's classes, as the work items' rows set them: before the page's focus slot,
+   * so a drawer opened on the list shows before the focus goes into it.
+   */
+  const WorktreeList = (): ComponentChild => {
+    useLayoutEffect(() => list.drawer.draw());
+    return h(header.worktrees.List, null);
+  };
   /** The page's tree: each region drawn into its host, drawn again after each change of the state it draws. */
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
     const settingsOpen = header.settings.isOpen();
     return [
       h(RootClasses, null),
-      createPortal(settingsOpen ? header.settings.SideNav() : shownNow().worktrees ? h(header.worktrees.List, null) : h(list.Rows, null), hosts.list),
+      createPortal(settingsOpen ? header.settings.SideNav() : shownNow().worktrees ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
       createPortal(h(list.IconStrip, { covered: covered() }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),

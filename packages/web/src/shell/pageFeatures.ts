@@ -486,6 +486,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       held.close();
       listView.drawer.close();
     },
+    chose: () => listView.drawer.close(),
     showToast: (text) => toastBox.show(text),
     pollMs: filePollMs,
   });
@@ -494,6 +495,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   link.subscribe(() => worktreeView.keyed());
   // Task Manager or Settings opening closes the browser.
   held.subscribe((next, before) => next.open && !before.open && worktreeView.close());
+  // The browser closing, as by its list's Back in the drawer, takes the drawer showing that list with it.
+  worktreeView.subscribe((next, before) => !next.open && before.open && listView.drawer.drop());
 
   // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
   // After the composer, whose quote the file viewer's Quote fills.
