@@ -96,7 +96,7 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
 
         if (ticket.sourceKey !== input.sourceKey) return final(`The lookup answered for ${ticket.ref}, not ${input.sourceKey}.`);
         if (!ticket.assigned) return final(`${ticket.ref} is not assigned to you, so it cannot start.`);
-        if (lookup.assignmentKey === null) return final(`${ticket.ref} is assigned by its board status alone, so it can start only in its managing environment.`);
+        if (lookup.assignmentKey === null) return final(`The ${input.source} source gives ${ticket.ref} no assignment key, so it can start only in its managing environment.`);
 
         const owner = deps.ticketByUrl(ticket.url);
 

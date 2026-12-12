@@ -239,7 +239,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
   const manages = own === undefined || managesHere(settings.projects, own);
   const lookups = new Set(inputs.lookups ?? []);
   /**
-   * Only the managing environment's work item that never had a session, waiting for Start, of a ticket assigned by an operator assignee and not
+   * Only the managing environment's work item that never had a session, waiting for Start, of a ticket assigned with an assignment key and not
    * snoozed, whose source looks up one ticket, can start in another environment (docs/multi-environment.md § Starting a ticket in another environment).
    */
   const startElsewhere = (item: WorkItem, ticket: Ticket, sessionCount: number): StartElsewhere | null =>

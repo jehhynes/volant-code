@@ -12,7 +12,7 @@ query($q:String!, $status:String!, $after:String){
     nodes{ ... on Issue{
       number title url repository{ nameWithOwner }
       projectItems(first:20){ nodes{
-        project{ number owner{ ... on Organization{ login } ... on User{ login } } }
+        id project{ number owner{ ... on Organization{ login } ... on User{ login } } }
         fieldValueByName(name:$status){ ... on ProjectV2ItemFieldSingleSelectValue{ name updatedAt } }
       }}
       assignees(first:10){ nodes{ login } }

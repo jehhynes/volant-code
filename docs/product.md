@@ -50,7 +50,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 | Managing environment | The environment a project's settings name by its ID (`managedBy`) to poll the project's sources, triage and start its work. For now every environment that loads the project does this, whatever `managedBy` names. |
 | Source | Where tickets come from: GitHub, Zoho Desk, external source plugins, ad-hoc prompts, or schedules. |
 | Ticket | Volant Code's local record of a source item. |
-| Assigned state | A source-defined condition meaning the ticket is the operator's to work. |
+| Assigned state | A source-defined condition meaning the ticket is the operator's to work. Whatever condition decides it, such as GitHub's Require assignee on or off, an assigned ticket behaves the same in Not started, claims and starting in another environment (operator decision 2026-12-12). |
 | Work item | One pass of work on a ticket; the unit Volant Code schedules and displays. |
 | Pool | Unclaimed tickets in a source that are triaged in advance for the operator to pick. |
 | Playbook | A named prompt template and execution rules (harness, auto-start, worktree requirement, allowed reports). |

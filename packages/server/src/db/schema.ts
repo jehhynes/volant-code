@@ -164,7 +164,7 @@ export const MIGRATIONS: readonly string[] = [
     environment TEXT NOT NULL,
     at INTEGER NOT NULL
   );`,
-  // 125: whether a read showed the ticket's assignment through an operator assignee, so it has a key a notice can name; an operator's Start
+  // 125: whether a read showed the ticket's current assignment with a key a notice can name; an operator's Start
   // that a work item's triage carries out.
   `ALTER TABLE tickets ADD COLUMN keyed INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE workItems ADD COLUMN startRequested INTEGER NOT NULL DEFAULT 0;`,

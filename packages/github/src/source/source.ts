@@ -7,7 +7,7 @@ import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
 import { CONTEXT_QUERY, FIELD_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from './queries.js';
 import type { Roles, RolesResult } from './roles.js';
-import { openBlockers, readAssigned, readAssignment, readLookup } from './assignment.js';
+import { openBlockers, readAssigned, readAssignment, readLookup, statusAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
 import { boardItem, isProject } from './board.js';
 import type { ProjectItem, ProjectRef } from './board.js';
@@ -255,7 +255,7 @@ export class GithubSource implements Source {
   }
 
   /**
-   * The operator's assignment of the issue at an issue URL in any repository: null for another URL, or, unless `anyBoard`, for an issue that
+   * The current assignment of the issue at an issue URL in any repository, keyed as `readAssignment` says: null for another URL, or, unless `anyBoard`, for an issue that
    * is not on the source's board, so another source can answer.
    */
   async assignmentAt(target: string, anyBoard = false) {
@@ -477,7 +477,9 @@ export class GithubSource implements Source {
         const issue = node as unknown as IssueNode;
         const item = boardItem(issue.projectItems, (project) => this.onProject(project));
 
-        checkSearchIssue(node, refOf(defaultRepository, node.repository.nameWithOwner.toLowerCase(), node.number));
+        const ref = refOf(defaultRepository, node.repository.nameWithOwner.toLowerCase(), node.number);
+
+        checkSearchIssue(node, ref);
 
         const field = item?.fieldValueByName;
         // An issue on more projects than the query reads has no item for the board, and is not assigned.
@@ -493,7 +495,7 @@ export class GithubSource implements Source {
 
         tickets.push({
           sourceKey: keyOf(defaultRepository, repo, issue.number),
-          ref: refOf(defaultRepository, repo, issue.number),
+          ref,
           number: String(issue.number),
           repo,
           sourceId: null,
@@ -505,8 +507,8 @@ export class GithubSource implements Source {
           // Scope then starts at a status change, which the timeline no longer logs, so core keeps the time it first saw the issue.
           enteredAt: requireAssignee ? this.assignedSince(issue) : null,
           blockers: this.blockers(issue),
-          // Only an operator among the returned assignees gives the assignment a key; with `requireAssignee` off an assigned issue may have none.
-          keyed: (issue.assignees?.nodes ?? []).some((actor) => logins.some((login) => login.toLowerCase() === actor.login.toLowerCase())),
+          // With `requireAssignee` on, an operator among the returned assignees gives the assignment a key; with it off, the assigned status does.
+          keyed: requireAssignee ? (issue.assignees?.nodes ?? []).some((actor) => logins.some((login) => login.toLowerCase() === actor.login.toLowerCase())) : statusAssignment(this.config, item, ref) !== null,
         });
       }
 

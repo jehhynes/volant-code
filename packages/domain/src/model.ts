@@ -66,7 +66,7 @@ export interface Ticket {
   adhocKey: string | null;
   /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it. */
   blockers: TicketBlocker[];
-  /** A read showed the operator's assignment through an operator assignee, so it has a key a notice can name; false until one did. */
+  /** A read showed a current assignment with a key, which a claim or notice can name; false until one did. */
   keyed?: boolean;
 }
 

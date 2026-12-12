@@ -13,7 +13,7 @@ const malformed = (...nodes: unknown[]) => nodes as ReturnType<typeof event>[];
 function issue(events = [event('a1')], logins = ['work-login']) {
   return { id: 'I1', number: 7, title: 'Issue 7', url: 'https://github.com/acme/widgets/issues/7', state: 'OPEN', updatedAt: '2026-10-19T12:00:00Z',
     assignees: { nodes: logins.map((login) => ({ login })), pageInfo: { hasNextPage: false } },
-    projectItems: { pageInfo: { hasNextPage: false }, nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: 'Dev' } }] },
+    projectItems: { pageInfo: { hasNextPage: false }, nodes: [{ id: 'item-1', project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: 'Dev', updatedAt: '2026-10-18T09:00:00Z' } as { name: string; updatedAt?: string } }] },
     timelineItems: { pageInfo: { hasPreviousPage: false, startCursor: 'cursor' }, nodes: events } };
 }
 const WIDGETS_7 = { repo: 'acme/widgets', number: 7 };
@@ -61,10 +61,65 @@ describe('operator assignment identity', () => {
     expect(gh.mock.calls[1]?.[1]['before']).toBe('cursor');
   });
 
-  it('reports actual unassignment and respects requireAssignee=false eligibility without inventing an identity', async () => {
+  it('reports actual unassignment', async () => {
     const gh = vi.fn<Gh>().mockResolvedValue(response(issue([], ['another-user'])));
     expect(await readAssignment(config, gh, WIDGETS_7)).toMatchObject({ assignmentKey: null, assigned: false });
-    expect(await readAssignment({ ...config, requireAssignee: false }, gh, WIDGETS_7)).toMatchObject({ assignmentKey: null, assigned: true });
+  });
+
+  describe('with requireAssignee off', () => {
+    const statusOnly = { ...config, requireAssignee: false };
+
+    it('reads the recorded and scrubbed response of an issue assigned by its status alone', async () => {
+      const json: unknown = JSON.parse(readFileSync(new URL('./fixtures/status-assignment.json', import.meta.url), 'utf8'));
+      expect(await readAssignment(statusOnly, vi.fn<Gh>().mockResolvedValue({ json }), WIDGETS_7)).toMatchObject({ assignmentKey: 'I_kwDODwFebM8AAAABnN2eLA:PVTI_lADNJr_NE13OFBPLMg:2026-12-10T17:48:52Z', assigned: true });
+    });
+
+    it('keys an assignment by its board item and when its status last changed, whoever is assigned, without walking the events', async () => {
+      const data = issue([event('a1')], ['another-user']);
+      data.timelineItems.pageInfo.hasPreviousPage = true;
+      const gh = vi.fn<Gh>().mockResolvedValue(response(data));
+      const source = new GithubSource(statusOnly, gh);
+      expect(await source.assignmentAt(data.url)).toMatchObject({ assignmentKey: 'I1:item-1:2026-10-18T09:00:00Z', assigned: true });
+      // A later read of an issue that stayed put gives the same key.
+      expect(await source.assignmentAt(data.url)).toMatchObject({ assignmentKey: 'I1:item-1:2026-10-18T09:00:00Z' });
+      expect(gh).toHaveBeenCalledTimes(2);
+      // Another status has no assignment, and coming back to an assigned status starts a new one.
+      data.projectItems.nodes[0]!.fieldValueByName = { name: 'Backlog', updatedAt: '2026-10-19T09:00:00Z' };
+      expect(await source.assignmentAt(data.url)).toMatchObject({ assignmentKey: null, assigned: false });
+      data.projectItems.nodes[0]!.fieldValueByName = { name: 'Dev', updatedAt: '2026-10-20T09:00:00Z' };
+      expect(await source.assignmentAt(data.url)).toMatchObject({ assignmentKey: 'I1:item-1:2026-10-20T09:00:00Z', assigned: true });
+      // Off the board, read as a claimed ticket is, it has none.
+      data.projectItems.nodes = [];
+      expect(await source.assignmentAt(data.url, true)).toMatchObject({ assignmentKey: null, assigned: false });
+    });
+
+    it('keys an issue by its board item alone while no status is configured, so a new item is a new assignment', async () => {
+      const data = issue([], []);
+      data.projectItems.nodes[0]!.fieldValueByName = null as unknown as { name: string };
+      const gh = vi.fn<Gh>().mockResolvedValue(response(data));
+      const anyStatus = { ...statusOnly, assignedStatuses: [] };
+      expect(await readAssignment(anyStatus, gh, WIDGETS_7)).toMatchObject({ assignmentKey: 'I1:item-1', assigned: true });
+      data.projectItems.nodes[0]!.fieldValueByName = { name: 'Backlog', updatedAt: '2026-10-19T09:00:00Z' };
+      expect(await readAssignment(anyStatus, gh, WIDGETS_7)).toMatchObject({ assignmentKey: 'I1:item-1' });
+      data.projectItems.nodes[0]!.id = 'item-2';
+      expect(await readAssignment(anyStatus, gh, WIDGETS_7)).toMatchObject({ assignmentKey: 'I1:item-2' });
+    });
+
+    it('keeps the key of a closed issue, which is not open, as with an assignee', async () => {
+      const gh = vi.fn<Gh>().mockResolvedValue(response({ ...issue(), state: 'CLOSED' }));
+      expect(await readAssignment(statusOnly, gh, WIDGETS_7)).toMatchObject({ assignmentKey: 'I1:item-1:2026-10-18T09:00:00Z', assigned: false, ticket: { open: false } });
+    });
+
+    it('fails a read whose board item lacks its ID, or whose assigned status lacks when it changed', async () => {
+      const noId = issue();
+      delete (noId.projectItems.nodes[0] as { id?: string }).id;
+      expect(await readAssignment(statusOnly, vi.fn<Gh>().mockResolvedValue(response(noId)), WIDGETS_7)).toEqual({ error: 'GitHub returned the board item of #7 without its ID.' });
+      const noTime = issue();
+      noTime.projectItems.nodes[0]!.fieldValueByName = { name: 'Dev' };
+      expect(await readAssignment(statusOnly, vi.fn<Gh>().mockResolvedValue(response(noTime)), WIDGETS_7)).toEqual({ error: 'GitHub returned the status of #7 without when it changed.' });
+      // With an assignee required, neither is read.
+      expect(await readAssignment(config, vi.fn<Gh>().mockResolvedValue(response(noId)), WIDGETS_7)).toMatchObject({ assignmentKey: 'I1:a1' });
+    });
   });
 
   it('reads an issue in any status, or none, as assigned while no status is configured, but not one off the board', async () => {
@@ -163,8 +218,11 @@ describe('the ticket lookup', () => {
     expect(await lookup(config, { error: 'gh: Could not resolve to an Issue with the number of 7.' }).source.lookup(URL_7)).toEqual({ missing: true });
   });
 
-  it('with requireAssignee off, an issue in an assigned status with no operator assignee is assigned without a key', async () => {
-    expect(await lookup({ ...config, requireAssignee: false }, response(withBlockers(issue([], ['someone'])))).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: true, keyed: false }, assignmentKey: null });
+  it('with requireAssignee off, an issue in an assigned status with no operator assignee is assigned, keyed by its status', async () => {
+    expect(await lookup({ ...config, requireAssignee: false }, response(withBlockers(issue([], ['someone'])))).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: true, keyed: true }, assignmentKey: 'I1:item-1:2026-10-18T09:00:00Z' });
+    const other = withBlockers(issue([], ['someone']));
+    other.projectItems.nodes[0]!.fieldValueByName = { name: 'Backlog', updatedAt: '2026-10-19T09:00:00Z' };
+    expect(await lookup({ ...config, requireAssignee: false }, response(other)).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: false, keyed: false }, assignmentKey: null });
   });
 
   it('fails on a status field the project lacks, a failed or malformed read, and is null for another URL', async () => {

@@ -6,6 +6,8 @@ export interface ProjectRef {
 }
 
 export interface ProjectItem {
+  /** Read only where an assignment by status alone needs its key. */
+  id?: string;
   /** Null for a project the token cannot see. */
   project: ProjectRef | null;
   fieldValueByName: { name: string; updatedAt?: string } | null;

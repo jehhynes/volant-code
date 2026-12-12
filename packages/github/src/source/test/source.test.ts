@@ -149,7 +149,7 @@ describe('GithubSource.poll', () => {
       title: `Issue ${number}`,
       url: `u${number}`,
       repository: { nameWithOwner: 'acme/widgets' },
-      projectItems: { nodes: [{ project: { number: project, owner: { login: 'acme' } }, fieldValueByName: { name: status, updatedAt: '2026-10-04T00:00:00Z' } }] },
+      projectItems: { nodes: [{ id: `item-${number}`, project: { number: project, owner: { login: 'acme' } }, fieldValueByName: { name: status, updatedAt: '2026-10-04T00:00:00Z' } as { name: string; updatedAt?: string } }] },
       assignees: { nodes: assignee === null ? [] : [{ login: assignee }] },
       timelineItems: { nodes: assignee === null ? [] : [{ __typename: 'AssignedEvent', createdAt: '2026-10-01T00:00:00Z', assignee: { login: assignee } }] },
     });
@@ -167,15 +167,21 @@ describe('GithubSource.poll', () => {
     const listed = (number: number) => ({ sourceKey: String(number), ref: `#${number}`, number: String(number), repo: 'acme/widgets', sourceId: null, title: `Issue ${number}`, url: `u${number}`, assigned: true, pool: false, sortAt: Date.parse('2026-10-04T00:00:00Z'), enteredAt: null, blockers: [] });
 
     expect(gh).toHaveBeenCalledWith(ISSUES_QUERY, { q: 'is:issue is:open project:acme/3', status: 'Status' });
-    // Only an issue with an operator assignee has an assignment key a notice could name.
-    expect(result).toEqual({ tickets: [{ ...listed(1), keyed: true }, { ...listed(2), keyed: false }, { ...listed(3), keyed: false }] });
+    // Its assigned status keys each listed issue's assignment, whoever is assigned.
+    expect(result).toEqual({ tickets: [{ ...listed(1), keyed: true }, { ...listed(2), keyed: true }, { ...listed(3), keyed: true }] });
 
     // With no status configured, any status or none is in scope, but an issue with no item for the board is not.
-    const noStatus = { ...node(6, 3, '', null), projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: null }] } };
+    const noStatus = { ...node(6, 3, '', null), projectItems: { nodes: [{ id: 'item-6', project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: null }] } };
     (json.data.search.nodes as unknown[]).push(noStatus);
     const all = await new GithubSource(config({ requireAssignee: false, assignedStatuses: [] }), fakeGh(SINGLE_SELECT, { json })).poll();
 
-    expect(all).toEqual({ tickets: [{ ...listed(1), keyed: true }, { ...listed(2), keyed: false }, { ...listed(3), keyed: false }, { ...listed(4), keyed: true }, { ...listed(6), sortAt: null, keyed: false }] });
+    expect(all).toEqual({ tickets: [{ ...listed(1), keyed: true }, { ...listed(2), keyed: true }, { ...listed(3), keyed: true }, { ...listed(4), keyed: true }, { ...listed(6), sortAt: null, keyed: true }] });
+
+    // An assigned status that the confirming read and the lookup could not key fails the poll, as they fail.
+    const unkeyed = node(1, 3, '⚒️ Dev', null);
+    delete unkeyed.projectItems.nodes[0]!.fieldValueByName.updatedAt;
+    const broken = { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [unkeyed] } } };
+    expect(await new GithubSource(config({ requireAssignee: false }), fakeGh(SINGLE_SELECT, { json: broken })).poll()).toEqual({ error: 'GitHub returned the status of #1 without when it changed.' });
   });
 
   it('with waitForBlockers, lists the open issues blocking each issue, by number in the configured repository and by full name in another', async () => {
@@ -288,7 +294,7 @@ describe('GithubSource.poll', () => {
             issue: {
               id: `I${number}`, number, title: `Issue ${number}`, url: `https://github.com/acme/widgets/issues/${number}`, state, updatedAt: '2026-10-22T15:39:00Z',
               assignees: { nodes: logins.map((login) => ({ login })), pageInfo: { hasNextPage: false } },
-              projectItems: { pageInfo: { hasNextPage: false }, nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: status } }] },
+              projectItems: { pageInfo: { hasNextPage: false }, nodes: [{ id: `item-${number}`, project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: status, updatedAt: '2026-10-20T00:00:00Z' } }] },
               timelineItems: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [] },
             },
           },
@@ -372,8 +378,8 @@ describe('GithubSource.poll', () => {
 
     it('without requireAssignee, keeps an issue in a configured status whoever is assigned', async () => {
       const gh = fakeGh(SINGLE_SELECT, search(), issue(1, '⚒️ Dev', ['someone']));
-      // Assigned by its status alone, it has no assignment key a notice could name.
-      expect(await new GithubSource(config({ requireAssignee: false }), gh).poll([stored(1)])).toEqual({ tickets: [{ ...kept(1), keyed: false }] });
+      // Assigned by its status alone, the status keys its assignment.
+      expect(await new GithubSource(config({ requireAssignee: false }), gh).poll([stored(1)])).toEqual({ tickets: [kept(1)] });
     });
   });
 

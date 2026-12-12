@@ -78,7 +78,7 @@ describe('start-ticket on an environment that does not manage the project', () =
     expect(await refused({ project: { name: 'Acme', managedBy: { id: HERE, address: null } } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('manages Acme') } });
     expect(await refused({}, { kind: 'zoho' })).toMatchObject({ status: 409 });
     expect(await refused({ lookup: { ...ASSIGNED, ticket: { ...ASSIGNED.ticket, assigned: false } } })).toMatchObject({ status: 409, body: { error: '#4 is not assigned to you, so it cannot start.' } });
-    expect(await refused({ lookup: { ...ASSIGNED, assignmentKey: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('board status alone') } });
+    expect(await refused({ lookup: { ...ASSIGNED, assignmentKey: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('no assignment key') } });
     expect(await refused({ lookup: { missing: true } })).toMatchObject({ status: 409 });
     expect(await refused({ owner: 'other' })).toMatchObject({ status: 409, body: { error: '#4 belongs to the other source here.' } });
     expect(await refused({ refuse: 'The ticket already has work in this environment.' })).toEqual({ status: 409, body: { error: 'The ticket already has work in this environment.' } });

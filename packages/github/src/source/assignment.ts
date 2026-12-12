@@ -15,8 +15,8 @@ export const ASSIGNMENT_QUERY = `query($owner:String!, $name:String!, $number:In
     assignees(first:100){nodes{login} pageInfo{hasNextPage}}
     blockedBy(first:50){nodes{number title url state repository{nameWithOwner}}}
     projectItems(first:100){pageInfo{hasNextPage} nodes{
-      project{number owner{... on Organization{login} ... on User{login}}}
-      fieldValueByName(name:$status){... on ProjectV2ItemFieldSingleSelectValue{name}}
+      id project{number owner{... on Organization{login} ... on User{login}}}
+      fieldValueByName(name:$status){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
     }}
     timelineItems(last:100,before:$before,itemTypes:[ASSIGNED_EVENT,UNASSIGNED_EVENT]){
       pageInfo{hasPreviousPage startCursor}
@@ -76,11 +76,11 @@ export function isBlockerList(value: unknown): value is { nodes: (BlockerNode | 
 /** gh's stderr for an issue number the repository does not have, or that is a pull request. */
 const NO_ISSUE = /Could not resolve to an Issue/;
 
-type IssueRead = { issue: AssignmentIssue | null; names: string[]; assigned: boolean; onBoard: boolean } | { error: string };
+type IssueRead = { issue: AssignmentIssue | null; names: string[]; assigned: boolean; onBoard: boolean; statusKey: string | null } | { error: string };
 
 /**
- * One read of the issue in its own repository: its assignees, whether it is on the source's board, and whether it is in the assigned state;
- * `issue` is null when GitHub has no such issue.
+ * One read of the issue in its own repository: its assignees, whether it is on the source's board, whether it is in the assigned state, and,
+ * with `requireAssignee` off, its status assignment's key (`statusAssignment`); `issue` is null when GitHub has no such issue.
  */
 async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId, before: string | null): Promise<IssueRead> {
   const { owner, name } = ownerName(repo);
@@ -88,7 +88,7 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
   const result = await gh(ASSIGNMENT_QUERY, { owner, name, number, status: config.project.statusField, ...(before === null ? {} : { before }) });
   if ('error' in result) return result;
   const issue = (result.json as { data: { repository: { issue: AssignmentIssue | null } } }).data.repository.issue;
-  if (issue === null) return { issue, names: [], assigned: false, onBoard: false };
+  if (issue === null) return { issue, names: [], assigned: false, onBoard: false, statusKey: null };
   const ref = refOf(config.repo, repo, number);
   for (const [list, name] of [['assignees', 'the assignees'], ['projectItems', 'the project items'], ['timelineItems', 'the assignment events']] as const) {
     if (!isRecord(issue[list]) || !isRecord(issue[list].pageInfo)) throw new ResponseError(`GitHub returned ${name} of ${ref} without their page state.`);
@@ -111,7 +111,28 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
   });
   const status = item?.fieldValueByName?.name;
   const assigned = (issue.state === 'OPEN' || config.includeClosed) && item !== undefined && inAssignedStatus(config, status) && (!config.requireAssignee || names.some((login) => own.has(login)));
-  return { issue, names, assigned, onBoard: item !== undefined };
+  return { issue, names, assigned, onBoard: item !== undefined, statusKey: config.requireAssignee ? null : keyOfStatus(issue.id, statusAssignment(config, item, ref)) };
+}
+
+/**
+ * The key of an assignment by board status alone, without the issue's ID: null unless the board item is in an assigned status. The item's ID
+ * names the issue's place on the board, which GitHub is expected to replace when the issue is removed and added back; the status value's
+ * `updatedAt` changes when the status does, so leaving an assigned status and coming back gives a new key, as does a move between two assigned
+ * statuses. The status-change timeline event would key only moves into the assigned statuses, but GitHub has not logged it reliably since about
+ * 2026-09-25. With no status configured, any status is assigned, so the item alone keys it. The poll's search, the confirming read and the
+ * lookup all apply it, so they agree on whether an assignment has a key.
+ */
+export function statusAssignment(config: GithubConfig, item: ProjectItem | undefined, ref: string): string | null {
+  if (item === undefined || !inAssignedStatus(config, item.fieldValueByName?.name)) return null;
+  if (typeof item.id !== 'string' || item.id === '') throw new ResponseError(`GitHub returned the board item of ${ref} without its ID.`);
+  if (config.assignedStatuses.length === 0) return item.id;
+  const updatedAt = item.fieldValueByName?.updatedAt;
+  if (typeof updatedAt !== 'string' || updatedAt === '') throw new ResponseError(`GitHub returned the status of ${ref} without when it changed.`);
+  return `${item.id}:${updatedAt}`;
+}
+
+function keyOfStatus(issueId: string, assignment: string | null): string | null {
+  return assignment === null ? null : `${issueId}:${assignment}`;
 }
 
 /** Whether the issue is in the assigned state, read from the issue itself rather than issue search; a missing issue is not. */
@@ -123,13 +144,13 @@ export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): P
       const lines = read.error.split('\n').filter((line) => line.trim() !== '');
       return lines.length > 0 && lines.every((line) => NO_ISSUE.test(line)) ? { assigned: false, keyed: false } : read;
     }
-    return { assigned: read.assigned, keyed: hasOperator(config, read.names) };
+    return { assigned: read.assigned, keyed: config.requireAssignee ? hasOperator(config, read.names) : read.statusKey !== null };
   } catch (error) {
     return { error: error instanceof ResponseError ? error.message : 'GitHub returned unexpected assignment data.' };
   }
 }
 
-/** Whether one of the operator's logins is among the issue's assignees, so its assignment has a key. */
+/** Whether one of the operator's logins is among the issue's assignees, so its assignment has a key while `requireAssignee` is on. */
 function hasOperator(config: Pick<GithubConfig, 'logins'>, names: readonly string[]): boolean {
   const own = new Set(config.logins.map((login) => login.toLowerCase()));
 
@@ -138,7 +159,7 @@ function hasOperator(config: Pick<GithubConfig, 'logins'>, names: readonly strin
 
 /**
  * The ticket lookup's read of one issue: whether it is in the assigned state, by `readIssue`, the poll's one-issue rule, its open blockers by the
- * poll's rule, and the key of the operator's current assignment; `missing` for an issue GitHub does not have. The caller checks the status field.
+ * poll's rule, and the key of the current assignment; `missing` for an issue GitHub does not have. The caller checks the status field.
  */
 export async function readLookup(config: GithubConfig, gh: Gh, id: IssueId): Promise<TicketLookup> {
   const walked = await walkAssignment(config, gh, id, false);
@@ -166,7 +187,8 @@ export async function readLookup(config: GithubConfig, gh: Gh, id: IssueId): Pro
 }
 
 /**
- * Walks assignment events backwards to the beginning of the current continuous operator assignment. With `onBoard`, an issue that is not on
+ * The current assignment and its key. With `requireAssignee` on, walks assignment events backwards to the beginning of the current continuous
+ * operator assignment, whose AssignedEvent keys it; with it off, the board status keys it (`statusAssignment`). With `onBoard`, an issue that is not on
  * the source's board is null, so another source can answer for it; a claimed ticket is read without it, so leaving the board
  * does not fail its source's poll.
  */
@@ -201,11 +223,12 @@ async function walkAssignment(config: GithubConfig, gh: Gh, id: IssueId, onBoard
       const { issue, names, assigned } = read;
       if (issue === null) return { missing: true };
       if (onBoard && !read.onBoard) return null;
+      const ticket = { sourceKey: keyOf(config.repo, repo, number), ref, number: String(number), repo, title: issue.title, url: issue.url, open: issue.state === 'OPEN' || config.includeClosed };
+      if (!config.requireAssignee) return { lookup: { ticket, assignmentKey: read.statusKey, assigned }, issue };
       const current = JSON.stringify([issue.updatedAt, names]);
       if (snapshot !== null && snapshot !== current) return { error: `Assignment changed while reading ${ref}; retry.` };
       snapshot = current;
       held ??= new Set(names.filter((login) => own.has(login)));
-      const ticket = { sourceKey: keyOf(config.repo, repo, number), ref, number: String(number), repo, title: issue.title, url: issue.url, open: issue.state === 'OPEN' || config.includeClosed };
       if (held.size === 0) return { lookup: { ticket, assignmentKey: null, assigned }, issue };
 
       const info: Record<string, unknown> = issue.timelineItems.pageInfo;

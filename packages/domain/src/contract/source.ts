@@ -23,7 +23,7 @@ export interface PolledTicket {
   enteredAt: number | null;
   /** The open issues blocking the ticket; a source that does not read them omits it. */
   blockers?: TicketBlocker[];
-  /** The read showed the operator's assignment through an operator assignee, so it has a key a notice can name; left out when it did not. */
+  /** The read showed a current assignment with a key, which a claim or notice can name; left out when it did not. */
   keyed?: boolean;
 }
 
@@ -55,13 +55,13 @@ export type ContextResult = { context: string; links?: SourceLink[]; anchors?: A
 /** A reported link checked against its ticket: refused with the reason, or not; an error leaves it unchecked. */
 export type LinkCheck = { refused: string | null } | { error: string };
 
-/** The ticket at a URL a claim report names, its actual operator assignment, or why the read failed. */
+/** The ticket at a URL a claim report names, its current assignment's key (null for none) and assigned state, or why the read failed. */
 export type AssignmentLookup =
   | { ticket: { sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; open: boolean }; assignmentKey: string | null; assigned: boolean }
   | { error: string };
 
 /**
- * The ticket lookup: one ticket read as a poll would read it (multi-environment.md § Managing a project), with the key of its current operator
+ * The ticket lookup: one ticket read as a poll would read it (multi-environment.md § Managing a project), with the key of its current
  * assignment, null when it has none; `missing` when the source has no such ticket, which is not in the assigned state.
  */
 export type TicketLookup = { ticket: PolledTicket; assignmentKey: string | null } | { missing: true } | { error: string };
@@ -82,7 +82,7 @@ export interface Source {
   /** Checks a link a session reports for the ticket; a source without it accepts every link. */
   checkLink?(ticket: Ticket, target: string): Promise<LinkCheck>;
   /**
-   * Actual operator assignment, independent of status; null for another source's URL, or, unless `anyBoard`, for an issue outside the
+   * The current assignment by the source's own rule, such as an operator assignee whatever the status; null for another source's URL, or, unless `anyBoard`, for an issue outside the
    * source's board. A claimed ticket is read with `anyBoard`, so leaving the board does not fail the poll.
    */
   assignmentAt?(url: string, anyBoard?: boolean): Promise<AssignmentLookup | null>;

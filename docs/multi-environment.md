@@ -28,6 +28,7 @@ Separating projects is for order, not security: one environment and one store ma
 - **`managedBy` is optional while one environment runs a project** (2026-12-12); left out, the environment that loads it manages it.
 - **The Projects settings page is this computer's alone** (2026-12-12), as Devices and Advanced are, and **a project's key is fixed once created**, as a schedule's name is.
 - **An unreachable environment's rows are hidden** (2026-12-12), with a notice naming the environment, for simplicity.
+- **The rule that decides the assigned state does not change how a ticket behaves** (2026-12-12): a GitHub issue assigned by its board status alone, with Require assignee off, shows in Not started, takes claims and notices, and starts in another environment as one assigned through an operator assignee does, because its source keys its assignment by that status.
 
 ## Terms
 
@@ -165,7 +166,7 @@ When the page loses the answer (the connection drops or the request times out), 
 
 The merged list shows one row per work item, from the environment that runs it. The managing environment's own work item for the ticket, never started, is removed by the notice. Until the notice arrives the page shows both, and where the managing environment refused the notice it keeps showing both.
 
-This needs the chosen environment to have the project's source configured and signed in, and the source to have the ticket lookup.
+This needs the chosen environment to have the project's source configured and signed in, and the source to have the ticket lookup and to give the ticket's current assignment a key, which the notice names. The GitHub source keys every assigned issue: by the operator's assignment while Require assignee is on, and by its board status while it is off.
 
 ## The web UI
 

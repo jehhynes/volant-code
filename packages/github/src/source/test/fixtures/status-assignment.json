@@ -1,0 +1,50 @@
+{
+  "data": {
+    "repository": {
+      "issue": {
+        "id": "I_kwDODwFebM8AAAABnN2eLA",
+        "number": 7,
+        "title": "Issue 7",
+        "url": "https://github.com/acme/widgets/issues/7",
+        "state": "OPEN",
+        "updatedAt": "2026-12-10T17:48:53Z",
+        "assignees": {
+          "nodes": [],
+          "pageInfo": {
+            "hasNextPage": false
+          }
+        },
+        "blockedBy": {
+          "nodes": []
+        },
+        "projectItems": {
+          "pageInfo": {
+            "hasNextPage": false
+          },
+          "nodes": [
+            {
+              "id": "PVTI_lADNJr_NE13OFBPLMg",
+              "project": {
+                "number": 3,
+                "owner": {
+                  "login": "acme"
+                }
+              },
+              "fieldValueByName": {
+                "name": "Dev",
+                "updatedAt": "2026-12-10T17:48:52Z"
+              }
+            }
+          ]
+        },
+        "timelineItems": {
+          "pageInfo": {
+            "hasPreviousPage": false,
+            "startCursor": null
+          },
+          "nodes": []
+        }
+      }
+    }
+  }
+}
