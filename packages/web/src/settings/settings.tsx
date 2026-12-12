@@ -85,6 +85,8 @@ export interface Settings {
   state(): EditorState | null;
   /** Reads settings.json again, as when the page comes back into view. */
   reload(): Promise<void>;
+  /** A device paired, by its ID: Devices lists it, and once its pairing dialog was open, closes it and moves to the device's name field. */
+  paired(id: string): void;
   /** Sidebar header for pane mode. */
   SideHead(): VNode;
   /** Sidebar navigation for pane mode. */
@@ -146,10 +148,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
    * Devices' paired devices: lists them, with `pair` a new pairing link first, or after `act`, a device command whose refusal shows, else
    * `failed`; through the page's device commands, which the server refuses from a paired device.
    */
-  const devices = async (action: { pair?: true; act?: () => Promise<Called<unknown>>; failed?: string } = {}): Promise<void> => {
+  const devices = async (action: { pair?: true; act?: () => Promise<Called<unknown>>; failed?: string; paired?: string } = {}): Promise<void> => {
     const remote = view.remote;
 
-    if (remote.busy && action.pair === undefined && action.act === undefined) {
+    if (remote.busy && action.pair === undefined && action.act === undefined && action.paired === undefined) {
       return;
     }
 
@@ -186,7 +188,16 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       remote.copied = null;
     }
 
+    // The device just paired: its row stands out, and its name field takes the focus, which scrolls it into view.
+    remote.highlight = action.paired !== undefined && remote.devices.some((one) => one.id === action.paired) ? action.paired : null;
+    remote.naming = remote.highlight === null ? remote.naming : { id: remote.highlight, text: '' };
     draw();
+
+    if (remote.highlight !== null) {
+      const id = remote.highlight;
+
+      focusLater(() => document.querySelector<HTMLInputElement>(`[data-key="device-${id}"] .device-name-input`));
+    }
   };
 
   /**
@@ -346,7 +357,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       // While a question is open, the editor behind it takes no focus or clicks.
       for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
-        part.toggleAttribute('inert', view.ask !== null);
+        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null);
       }
     }
 
@@ -1066,6 +1077,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     },
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
     pair: () => void devices({ pair: true }),
+    closePairing: () => {
+      view.remote.pairing = null;
+      view.remote.copied = null;
+      draw();
+      focusLater(() => document.querySelector<HTMLButtonElement>('.settings-devices .device-pair'));
+    },
     pairEnvironment: () => void links(() => call(deps.post, LINK_CODE, {}), true),
     revokeEnvironment: (environment) => void links(() => call(deps.post, LINK_REVOKE, { environment })),
     typeLinkCode: (project, text) => {
@@ -1262,6 +1279,18 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     subscribe: (listener) => slice?.subscribe(listener) ?? (() => {}),
     state: () => state,
     reload,
+    paired: (id) => {
+      // Only a Devices page that listed the devices shows one more.
+      if (!view.open || view.remote.devices === null) {
+        return;
+      }
+
+      const watching = view.remote.pairing !== null;
+
+      view.remote.pairing = null;
+      view.remote.copied = null;
+      void devices(watching ? { paired: id } : {});
+    },
     SideHead: () => renderSettingsSideHead(view, handlers),
     SideNav: () => renderSettingsSideNav(state, view, handlers, isPhone() && view.drill === 'nav'),
     MainHead: () => renderSettingsMainHead(state, view, handlers),

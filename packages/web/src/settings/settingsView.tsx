@@ -12,7 +12,7 @@ import { BackgroundBlock, type BackgroundView } from './pages/background.js';
 import { BrowserBlock } from './pages/browser.js';
 import { HARNESSES_PAGE, HarnessCard, HarnessHead } from './pages/harnesses.js';
 import { isPhone } from '../shell/layout.js';
-import { DevicesBlock, type RemoteView } from './pages/devices.js';
+import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
 import { LinksBlock, ProjectLinkBlock, type LinkState } from './pages/links.js';
 import { ReposBlock } from './pages/repos.js';
 import { Table } from './pages/playbooks.js';
@@ -68,6 +68,8 @@ export interface Handlers {
   /** A `repos` entry's name or folder as typed. */
   editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
   pair(): void;
+  /** Closes the pairing dialog. */
+  closePairing(): void;
   signOut(id: string): void;
   /** Shows a device's name field, by its ID. */
   renameDevice(id: string): void;
@@ -252,7 +254,7 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
 
 /** Settings confirmation modal (`AskDialog`) rendered into `#settings` above the panes. */
 export function renderSettingsAsk(view: View, on: Handlers): VNode | null {
-  return view.ask === null ? null : <AskDialog ask={view.ask} on={on} />;
+  return view.ask !== null ? <AskDialog ask={view.ask} on={on} /> : view.remote.pairing !== null ? <PairDialog remote={view.remote} on={on} /> : null;
 }
 
 /** Settings standalone dialog (used by unit tests without the page shell): header, navigation and page side by side, and bar under both. */
@@ -286,7 +288,7 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
           </div>
         </div>
         {state === null || !shown.shown ? null : <SettingsBar state={state} on={on} />}
-        {view.ask === null ? null : <AskDialog ask={view.ask} on={on} />}
+        {renderSettingsAsk(view, on)}
       </div>
     </div>
   );

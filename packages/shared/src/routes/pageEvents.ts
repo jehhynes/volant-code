@@ -162,6 +162,9 @@ export const NEEDS: StreamEvent<'needs', { items: NeedsItem[]; sound?: boolean }
 /** A one-time notice, which the page shows as a toast. */
 export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'notice', payload: objectOf({ notice: objectOf<InfoNotice>({ id: stringSchema, text: stringSchema, at: numberSchema }) }) };
 
+/** A device paired through a pairing link or code, by its ID in the device list; sent to this environment's own pages; Devices lists it on this computer's. */
+export const DEVICE_PAIRED: StreamEvent<'device-paired', { id: string }> = { name: 'device-paired', payload: objectOf({ id: stringSchema }) };
+
 /** settings.json changed on disk. */
 export const SETTINGS_RELOADED: StreamEvent<'settings-reloaded', Record<string, never>> = { name: 'settings-reloaded', payload: objectOf({}) };
 
@@ -206,7 +209,7 @@ export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opI
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, DEVICE_PAIRED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`; `installed=1` for a page

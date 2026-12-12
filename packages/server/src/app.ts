@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { DEVICE_PAIRED } from '@volant/shared/routes/pageEvents';
 import type { Store } from './db/store.js';
 import { PageAccess } from './access/pageAccess.js';
 import type { PageAddress } from './access/pageAddress.js';
@@ -22,11 +23,11 @@ export interface PageAppDeps {
   now(): number;
   remote: Pick<RemoteAccessReader, 'current' | 'onChange'>;
   address: Pick<PageAddress, 'attach'>;
-  scopes: Pick<PageScopes, 'openPage' | 'isPage' | 'close' | 'scope' | 'storedSession'>;
+  scopes: Pick<PageScopes, 'openPage' | 'isPage' | 'close' | 'scope' | 'storedSession' | 'signInOf'>;
   pageTargets: Pick<PageTargets, 'opened' | 'closed'>;
   notices: Pick<Notices, 'pageOpened'>;
   /** The page's events, which a page's own stream opens on. */
-  pageEvents: Pick<PageEvents, 'open'>;
+  pageEvents: Pick<PageEvents, 'open' | 'pages' | 'notify'>;
   conversation: Pick<ConversationService, 'windowClosed'>;
   pageConsole: Pick<PageConsole, 'open'>;
   /** A file of the page itself, by its name under `/page/`. */
@@ -52,7 +53,17 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
     },
     conversation: (key, write) => deps.pageEvents.open(key, write),
     page: {
-      access: new PageAccess(deps.access, deps.now),
+      // Only this environment's own pages hear of a new device; Devices lists it only where it lists devices, on this computer.
+      access: new PageAccess(deps.access, deps.now, (id) => {
+        for (const key of deps.pageEvents.pages()) {
+          const signIn = scopes.signInOf(key);
+          const session = signIn === null ? null : deps.access.pageSession(signIn);
+
+          if (session !== null && session.pageOrigin === null) {
+            deps.pageEvents.notify(key, DEVICE_PAIRED, { id });
+          }
+        }
+      }),
       ...(deps.environment === undefined ? {} : { environment: deps.environment }),
       remote: () => deps.remote.current(),
       asset: deps.asset,

@@ -51,7 +51,7 @@ export interface StreamOwners {
   readonly seen: Pick<SeenMarks, 'unreadAgain' | 'report'>;
   /** The page's own environment named its ID: what the device kept by bare IDs becomes that environment's (keptKeys.ts). */
   ownId(id: string): void;
-  readonly settings: Pick<Settings, 'reload'>;
+  readonly settings: Pick<Settings, 'reload' | 'paired'>;
   readonly toast: Pick<Toast, 'show'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
   readonly answers: Pick<SelectAnswers, 'gone'>;
@@ -142,6 +142,11 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning.
       if (type === 'settings-reloaded') {
         void settings.reload();
+      }
+
+      // A device paired: Devices closes its pairing dialog and shows the device.
+      if (data.type === 'device-paired') {
+        settings.paired(data.id);
       }
     }
 

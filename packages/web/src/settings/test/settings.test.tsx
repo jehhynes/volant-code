@@ -509,41 +509,110 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-devices .pair')).toBeNull();
 
     const url = 'https://pc.tail.ts.net/page?t=' + 'a'.repeat(64);
+    const dialog = () => host.querySelector<HTMLElement>('.dialog[aria-labelledby="settings-pair-title"]');
 
     answers['page-pair'] = { status: 200, body: { url, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
     button('Pair a device…').click();
     await settle();
     expect(host.querySelector('.settings-devices .settings-error')).toBeNull();
+    // The code shows in a dialog over Settings, not on the page.
+    expect(dialog()?.querySelector('.dialog-title')?.textContent).toBe('Pair a device');
+    expect(host.querySelector('.settings-devices .pair')).toBeNull();
     // The QR code holds the pairing link, sign-in token included.
-    expect(encodes(host.querySelector<SVGElement>('.settings-devices .pair-qr')!, url)).toBe(true);
-    expect(host.querySelector('.settings-devices .pair-code')?.textContent).toBe('ABCD-EFGH');
-    expect(host.querySelector('.settings-devices .pair-address .pair-url')?.textContent).toBe('https://pc.tail.ts.net/');
-    expect(host.querySelector('.settings-devices .pair-address button')?.textContent).toBe('Copy');
+    expect(encodes(dialog()!.querySelector<SVGElement>('.pair-qr')!, url)).toBe(true);
+    expect(dialog()!.querySelector('.pair-code')?.textContent).toBe('ABCD-EFGH');
+    expect(dialog()!.querySelector('.pair-address .pair-url')?.textContent).toBe('https://pc.tail.ts.net/');
+    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
+    expect(texts('.dialog .pair .settings-help')[1]).toBe('It works once, for 5 more minutes.');
+    // What is behind the dialog takes no focus or clicks.
+    expect(host.querySelector('.settings > .settings-body')?.hasAttribute('inert')).toBe(true);
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
 
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    buttonIn('.settings-devices .pair-address', 'Copy').click();
+    buttonIn('.dialog .pair-address', 'Copy').click();
     await settle();
     expect(writeText).toHaveBeenCalledWith('https://pc.tail.ts.net/');
-    expect(host.querySelector('.settings-devices .pair-address button')?.textContent).toBe('Copied');
+    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copied');
     // A clipboard the browser refuses says so.
-    buttonIn('.settings-devices .pair-address', 'Copied').click();
+    buttonIn('.dialog .pair-address', 'Copied').click();
     await settle();
     Reflect.deleteProperty(navigator, 'clipboard');
-    expect(host.querySelector('.settings-devices .pair .dialog-error')?.textContent).toBe('The browser did not allow the clipboard. Select the address and copy it.');
-    expect(host.querySelector('.settings-devices .pair-address button')?.textContent).toBe('Copy');
-    expect(button('New code')).toBeDefined();
+    expect(dialog()!.querySelector('.pair .dialog-error')?.textContent).toBe('The browser did not allow the clipboard. Select the address and copy it.');
+    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
+    // New code gives another link in the same dialog.
+    answers['page-pair'] = { status: 200, body: { url, code: 'JKLM-NPQR', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
+    buttonIn('.dialog', 'New code').click();
+    await settle();
+    expect(dialog()!.querySelector('.pair-code')?.textContent).toBe('JKLM-NPQR');
     // Pairing changes nothing in settings.json.
     expect(host.querySelector('.settings-bar')).toBeNull();
 
+    // Close and Escape close the dialog, the focus back on Pair a device….
+    buttonIn('.dialog', 'Close').click();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(button('Pair a device…'));
+    expect(host.querySelector('.settings > .settings-body')?.hasAttribute('inert')).toBe(false);
+    button('Pair a device…').click();
+    await settle();
+    dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(dialog()).toBeNull();
+    // Settings stays open.
+    expect(host.querySelector('.settings')).not.toBeNull();
+
     // Closing drops the code; opening Devices again lists the devices again.
+    button('Pair a device…').click();
+    await settle();
+    const listed = named('page-devices').length;
+
     pane.requestClose();
     pane.open();
     await settle();
-    expect(named('page-devices')).toHaveLength(4);
+    expect(named('page-devices')).toHaveLength(listed);
     await go('devices');
-    expect(named('page-devices')).toHaveLength(5);
-    expect(host.querySelector('.settings-devices .pair')).toBeNull();
+    expect(named('page-devices')).toHaveLength(listed + 1);
+    expect(dialog()).toBeNull();
+  });
+
+  it('closes the pairing dialog once a device pairs, showing the device with its name field focused, and only lists it when no dialog was open', async () => {
+    const now = Date.now();
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: now, usedAt: now, current: false, name: null, enabled: true };
+    const tablet = { ...phone, id: '4567cdef', label: 'iPad · Safari' };
+
+    answers['page-devices'] = { status: 200, body: { devices: [own] } };
+    answers['page-pair'] = { status: 200, body: { url: 'https://pc.tail.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
+
+    const { pane } = await opened();
+
+    // Before Devices listed the devices, a pairing reads nothing.
+    pane.paired('0123abcd');
+    await settle();
+    expect(named('page-devices')).toHaveLength(0);
+    await go('devices');
+    button('Pair a device…').click();
+    await settle();
+    expect(host.querySelector('.dialog .pair-code')).not.toBeNull();
+
+    answers['page-devices'] = { status: 200, body: { devices: [phone, own] } };
+    pane.paired('0123abcd');
+    await settle();
+    expect(host.querySelector('.dialog .pair-code')).toBeNull();
+    expect(texts('.settings-devices .device-name, .settings-devices .device-name-input')).toEqual(['', 'Windows · Edge (this browser)']);
+    expect(host.querySelector('[data-key="device-0123abcd"]')?.classList.contains('paired')).toBe(true);
+    expect(document.activeElement).toBe(host.querySelector('[data-key="device-0123abcd"] .device-name-input'));
+    expect(host.querySelector<HTMLInputElement>('.device-name-input')?.placeholder).toBe('Android · Chrome');
+
+    // With no dialog open, the device's row just shows.
+    buttonIn('[data-key="device-0123abcd"]', 'Cancel').click();
+    await settle();
+    answers['page-devices'] = { status: 200, body: { devices: [tablet, phone, own] } };
+    pane.paired('4567cdef');
+    await settle();
+    expect(texts('.settings-devices .device-name')).toEqual(['iPad · Safari', 'Android · Chrome', 'Windows · Edge (this browser)']);
+    expect(host.querySelector('.device.paired')).toBeNull();
+    expect(host.querySelector('.device-name-input')).toBeNull();
   });
 
   it('lists the paired environments on Devices, revokes one, and gives a link code for the projects this environment manages', async () => {

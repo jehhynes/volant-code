@@ -705,6 +705,41 @@ describe('the list header', () => {
     page.close();
   });
 
+  it("closes Devices' pairing dialog on the server's device-paired event and shows the device with its name field focused", async () => {
+    const { page, source } = start();
+    const now = Date.now();
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
+    const phone = { ...own, id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', current: false };
+
+    answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
+    answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: {}, error: null }, harnesses: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };
+    answers['/page-devices'] = { status: 200, body: { devices: [own] } };
+    answers['/links'] = { status: 200, body: { grants: [], peers: [] } };
+    answers['/page-pair'] = { status: 200, body: { url: 'https://pc.tail.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
+    await hello(source);
+    await click('[data-action="icon-strip-settings"]');
+    await flush();
+    await flush();
+    root.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="devices"]')!.click();
+    await rendered();
+    await flush();
+    [...root.querySelectorAll<HTMLButtonElement>('.settings-devices button')].find((one) => one.textContent === 'Pair a device…')!.click();
+    await flush();
+    await rendered();
+    expect(root.querySelector('#settings .dialog .pair-code')?.textContent).toBe('ABCD-EFGH');
+
+    answers['/page-devices'] = { status: 200, body: { devices: [phone, own] } };
+    source.emit('device-paired', { id: '0123abcd' });
+    await flush();
+    await rendered();
+    await flush();
+    await rendered();
+    expect(root.querySelector('#settings .dialog')).toBeNull();
+    expect(root.querySelector('[data-key="device-0123abcd"]')?.classList.contains('paired')).toBe(true);
+    expect(document.activeElement).toBe(root.querySelector('[data-key="device-0123abcd"] .device-name-input'));
+    page.close();
+  });
+
   it("shows the last work item that started needing the operator in the toast, neutral, opens it on a click, and hides it after 10 s off the pointer", async () => {
     vi.useFakeTimers();
     const { source } = start();

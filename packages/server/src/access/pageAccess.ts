@@ -216,6 +216,8 @@ export class PageAccess {
   constructor(
     private readonly sessions: PageSessions,
     private readonly now: () => number = Date.now,
+    /** A device paired through a pairing link or code, by its ID. */
+    private readonly paired: (id: string) => void = () => {},
   ) {}
 
   #prune(): void {
@@ -287,6 +289,11 @@ export class PageAccess {
 
     this.sessions.savePageSession(hashOf(cookie), this.now(), { label, host: origin.host, login: origin.login, pageOrigin });
     this.sessions.trimPageSessions(this.now() - PAGE_SESSION_MS, PAGE_SESSIONS_KEPT);
+
+    if (entry.host !== null) {
+      this.paired(deviceId(hashOf(cookie)));
+    }
+
     return cookie;
   }
 

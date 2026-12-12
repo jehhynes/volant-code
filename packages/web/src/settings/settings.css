@@ -11,6 +11,10 @@
 /* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
 .device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
 .device-detail, .device-own { color: var(--vc-muted); overflow-wrap: break-word; }
+/* A device that just paired stands out for a moment. */
+.device.paired { animation: device-paired 2.4s ease-out; }
+@keyframes device-paired { from { background: color-mix(in srgb, var(--vc-focus) 22%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .device.paired { animation: none; outline: 1px solid var(--vc-focus); } }
 /* A device turned off: its name dimmed beside its switch. */
 .device.off .device-name { color: var(--vc-muted); }
 .device-naming { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin-bottom: calc(var(--vc-space) * 0.5);
@@ -210,7 +214,6 @@ textarea.settings-text { resize: vertical;
 /* The Devices page's paired devices and Pair a device. */
 .settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x);
   & .device-list { align-self: stretch; margin-bottom: var(--vc-space); }
-  & .pair { align-self: stretch; margin-top: calc(var(--vc-space) * 2); }
 }
 /* Devices' paired environments and Pair an environment, and a project's pairing with its managing environment. */
 .settings-links { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x);

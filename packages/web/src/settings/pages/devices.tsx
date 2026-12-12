@@ -5,6 +5,7 @@ import { WEB_FIELDS } from '@volant/domain/settings/sections';
 import { timeAt } from '@volant/shared/time';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
+import { ModalFrame } from '../../dialogs/modalFrame.js';
 import type { Handlers } from '../settingsView.js';
 
 /** The Devices page: the paired devices, which Settings draws, then remote access. */
@@ -29,9 +30,11 @@ export interface RemoteView {
   error: string | null;
   /** The device whose name field shows, with the name typed; null while none does. */
   naming: { id: string; text: string } | null;
+  /** The device that paired while its pairing dialog was open, whose row stands out; null for none. */
+  highlight: string | null;
 }
 
-export const NO_REMOTE = (): RemoteView => ({ devices: null, pairing: null, copied: null, busy: false, error: null, naming: null });
+export const NO_REMOTE = (): RemoteView => ({ devices: null, pairing: null, copied: null, busy: false, error: null, naming: null, highlight: null });
 
 /** Why the device in use has its switch off limits. */
 const OWN_DEVICE = 'The device you are using cannot turn itself off.';
@@ -147,13 +150,58 @@ function PairAddress({ host, copied, copy }: { host: string; copied: boolean | n
 }
 
 /**
+ * Pair a device…'s dialog: a new link's QR code, its address with Copy, its code and how long both work, with New code and Close. It closes by
+ * itself once a device pairs.
+ */
+export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers }) {
+  const pairing = remote.pairing;
+
+  if (pairing === null) {
+    return null;
+  }
+
+  const minutes = Math.max(0, Math.ceil((pairing.expiresAt - Date.now()) / 60_000));
+
+  return (
+    <ModalFrame
+      title="Pair a device"
+      titleId="settings-pair-title"
+      dismiss={on.closePairing}
+      escape={on.closePairing}
+      backdrop="settings-ask"
+      close
+      buttons={
+        <>
+          <button type="button" class="dialog-button secondary" title="Show a new one-time link and code" disabled={remote.busy} onClick={on.pair}>
+            New code
+          </button>
+          <button type="button" class="dialog-button primary" data-dismiss onClick={on.closePairing}>
+            Close
+          </button>
+        </>
+      }
+    >
+      <div class="pair" data-key="pair">
+        <QrCode text={pairing.url} />
+        <p class="settings-help">Scan this with the device's camera, or open this address on it and type the code below:</p>
+        <PairAddress host={pairing.host} copied={remote.copied} copy={on.copyAddress} />
+        <p class="pair-code">{pairing.code}</p>
+        <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
+        {remote.error === null ? null : (
+          <p class="dialog-error" role="alert">
+            {remote.error}
+          </p>
+        )}
+      </div>
+    </ModalFrame>
+  );
+}
+
+/**
  * The Devices page's paired devices: each with its name and Rename, where it signs in from, when it was last used, its On switch and Sign
- * out; then Pair a device…, which shows a new link's QR code and code.
+ * out; then Pair a device…, whose dialog shows a new link's QR code and code.
  */
 export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {
-  const pairing = remote.pairing;
-  const minutes = pairing === null ? 0 : Math.max(0, Math.ceil((pairing.expiresAt - Date.now()) / 60_000));
-
   return (
     <div class="settings-devices" data-key="settings-devices">
       {remote.devices === null ? (
@@ -163,7 +211,7 @@ export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers 
       ) : (
         <ul class="device-list">
           {remote.devices.map((one) => (
-            <li class={`device${one.enabled ? '' : ' off'}`} data-key={`device-${one.id}`}>
+            <li class={`device${one.enabled ? '' : ' off'}${remote.highlight === one.id ? ' paired' : ''}`} data-key={`device-${one.id}`}>
               <span class="device-text">
                 {remote.naming?.id === one.id ? (
                   <DeviceNameField device={one} text={remote.naming.text} on={on} />
@@ -197,22 +245,13 @@ export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers 
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button secondary" title="Show a one-time link and code to sign in a device to Volant Code." disabled={remote.busy} onClick={on.pair}>
-        {pairing === null ? 'Pair a device…' : 'New code'}
+      <button type="button" class="dialog-button secondary device-pair" title="Show a one-time link and code to sign in a device to Volant Code." disabled={remote.busy} onClick={on.pair}>
+        Pair a device…
       </button>
-      {remote.error === null ? null : (
+      {remote.error === null || remote.pairing !== null ? null : (
         <p class="settings-error" role="alert">
           {remote.error}
         </p>
-      )}
-      {pairing === null ? null : (
-        <div class="pair" data-key="pair">
-          <QrCode text={pairing.url} />
-          <p class="settings-help">Scan this with the device's camera, or open this address on it and type the code below:</p>
-          <PairAddress host={pairing.host} copied={remote.copied} copy={on.copyAddress} />
-          <p class="pair-code">{pairing.code}</p>
-          <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
-        </div>
       )}
     </div>
   );
