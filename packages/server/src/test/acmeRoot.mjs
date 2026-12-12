@@ -12,15 +12,15 @@ export const ACME = {
   label: 'Acme',
   icon: 'M4 4h16v16H4z',
   color: { light: '#aa3300', dark: '#ff8844' },
-  program: { name: 'Acme', setting: 'acmePath' },
+  program: { name: 'Acme', setting: 'path' },
   settings: {
     fields: [
-      { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
-      { key: 'acme.model', label: 'Model', type: 'text', default: '', hint: "Acme's default" },
-      { key: 'acme.permissionMode', label: 'Permission mode', type: 'select', default: 'careful', options: ['careful', 'free'] },
+      { key: 'path', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
+      { key: 'model', label: 'Model', type: 'text', default: '', hint: "Acme's default" },
+      { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'careful', options: ['careful', 'free'] },
     ],
     permissionModes: ['careful', 'free'],
-    launch: { permissionMode: 'acme.permissionMode', model: 'acme.model' },
+    launch: { permissionMode: 'permissionMode', model: 'model' },
   },
   ownsModel: (model) => model.startsWith('acme-'),
   view: (session) => ({
