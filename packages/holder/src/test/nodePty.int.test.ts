@@ -4,7 +4,9 @@ import { HolderClient } from '../client.js';
 import { closePseudoTerminal, releasePseudoTerminal } from '../close.js';
 import { Host } from '../host.js';
 import { loadNodePty } from '../nodePty.js';
-import { killTree } from '../processes.js';
+import { processSystem } from '../processes.js';
+
+const killTree = (pid: number) => processSystem(process.platform).killTree(pid);
 
 const TOKEN = 'b'.repeat(64);
 let host: Host | null = null;

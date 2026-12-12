@@ -5,7 +5,7 @@ import { win32 } from 'node:path';
  * The bash that runs source commands. On Windows, `bash` on PATH is usually WSL (System32), where the operator's runner
  * scripts and tools are missing, so Git Bash is found from `CLAUDE_CODE_GIT_BASH_PATH` or from git.exe on PATH, as Claude Code does.
  */
-export function findBash(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, exists: (path: string) => boolean = existsSync): string {
+export function findBash(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, exists: (path: string) => boolean = existsSync): string {
   if (platform !== 'win32') {
     return 'bash';
   }

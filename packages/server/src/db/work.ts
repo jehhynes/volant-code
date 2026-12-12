@@ -2,7 +2,6 @@ import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import type { Approval, ApprovalState, Comment, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree, SessionMode } from '@volant/domain/model';
 import type { DoneReason } from '@volant/shared/list/marks';
 import type { NewTicket, NewTriage, NewWorkItem } from '@volant/domain/transitions/domain';
-import { pathKey } from '@volant/domain/git/repo';
 import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '@volant/domain/sources/builtInSources';
 import { TILE_COLORS } from '@volant/shared/list/workLook';
 import type { TileColor } from '@volant/shared/list/workLook';
@@ -21,14 +20,9 @@ export interface WorktreeUse {
   at: number;
 }
 
-/**
- * How two worktree paths are compared: on Windows git names a worktree C:/..., which a stored path may spell with backslashes or another case
- * (`pathKey`); elsewhere paths differ by case and a backslash is a file name character, so only a trailing separator is ignored. macOS
- * counts case too, though its volumes usually ignore it: a case-sensitive volume holds both spellings, and these keys decide what a paired device may open.
- */
-export function pathKeyOn(platform: NodeJS.Platform): (path: string) => string {
-  return platform === 'win32' ? pathKey : (one: string) => one.replace(/\/+$/, '');
-}
+import { pathKeyOn } from '../files/pathRules.js';
+
+export { pathKeyOn };
 
 /** What the list's rows read of some work items and tickets (`WorkQueries.listRecords`), each in the order its single-row read gives. */
 export interface ListRecords {
@@ -665,7 +659,7 @@ export class WorkQueries {
    * The newest use of each worktree of `paths`, by its path: the newest of its link to a ticket, which counts for that ticket's newest work
    * item, and a session's start in it, which counts for that session's work item; a path with no use is left out.
    */
-  workItemsAtWorktrees(paths: readonly string[], platform: NodeJS.Platform = process.platform): Map<string, WorktreeUse> {
+  workItemsAtWorktrees(paths: readonly string[], platform?: NodeJS.Platform): Map<string, WorktreeUse> {
     const key = pathKeyOn(platform);
     const wanted = new Map(paths.map((path) => [key(path), path]));
     const found = new Map<string, WorktreeUse>();
@@ -692,7 +686,7 @@ export class WorkQueries {
    * Links a worktree to the ticket: a path the ticket has not listed is added, and one it has, by `pathKey` on Windows, moves to the top with
    * the path as given now.
    */
-  linkWorktree(worktree: NewWorktree, platform: NodeJS.Platform = process.platform): void {
+  linkWorktree(worktree: NewWorktree, platform?: NodeJS.Platform): void {
     const key = pathKeyOn(platform);
     const listed = this.worktreesFor(worktree.ticketId);
     const before = listed.find((one) => key(one.path) === key(worktree.path)) ?? null;

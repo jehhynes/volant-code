@@ -6,6 +6,7 @@ import type { Session } from '@volant/domain/model';
 import { MAX_UPLOAD_BYTES, UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
 
 import type { SessionScope } from '../access/pageScopes.js';
+import { sharedTempOwner } from '../files/pathRules.js';
 import { handleUpload } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 
@@ -13,7 +14,7 @@ import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
  * Where the files a web page attaches are written, so a message can mention them. Outside Windows the temporary
  * folder is shared by every user, so the folder name carries the user ID.
  */
-export const UPLOAD_DIR = join(tmpdir(), process.platform === 'win32' || process.getuid === undefined ? 'volant-pasted' : `volant-pasted-${process.getuid()}`);
+export const UPLOAD_DIR = join(tmpdir(), `volant-pasted${sharedTempOwner() === undefined ? '' : `-${String(sharedTempOwner())}`}`);
 const UPLOAD_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 /** The longest name an attached file keeps after its time and random part. */
 const NAME_CHARS = 80;
@@ -65,7 +66,7 @@ export function safeName(name: string): string {
  * empty file, one larger than 10 MB, one with a picture extension but no supported image signature, and a folder that is a link or junction, which could
  * point the cleanup elsewhere. Deletes the files it and the Conversation view wrote there that are older than a week, and only those.
  */
-export function writeUpload(name: string, bytes: Uint8Array, now: number, dir = UPLOAD_DIR, uid: number | undefined = process.platform === 'win32' ? undefined : process.getuid?.()): { path: string; image: boolean } | { error: string } {
+export function writeUpload(name: string, bytes: Uint8Array, now: number, dir = UPLOAD_DIR, uid: number | undefined = sharedTempOwner()): { path: string; image: boolean } | { error: string } {
   const shown = name.trim() === '' ? 'The file' : name;
 
   if (bytes.length === 0) {

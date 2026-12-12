@@ -2,7 +2,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AUTOSTART_USAGE, HIDDEN_LAUNCHER, LINK_KEY, RUN_KEY, regValue, runAutostart, runValueName, supervisesBundle, supervisorName, supervisorTaskXml, supervisorUnit, taskCommand, windowsCommandLine } from '../autostart.js';
+import { AUTOSTART_USAGE, runAutostart, supervisesBundle, supervisorName, windowsCommandLine } from '../autostart.js';
+import { linuxAutostart, supervisorUnit } from '../autostart/linux.js';
+import { HIDDEN_LAUNCHER, LINK_KEY, regValue, RUN_KEY, runValueName, supervisorTaskXml, taskCommand, windowsAutostart } from '../autostart/windows.js';
 import { supervisorAddress, supervisorOffPath } from '../../lifecycle/supervise.js';
 import type { AutostartCli } from '../autostart.js';
 
@@ -45,7 +47,8 @@ function fake(overrides: Partial<AutostartCli> = {}): Fake {
   const supervising = { now: false, stops: [] as string[] };
   const missing = { code: 1, stdout: 'ERROR: The system cannot find the file specified.' };
   const cli: AutostartCli = {
-    platform: 'win32',
+    system: windowsAutostart,
+    os: 'win32',
     osHome: 'C:\\Users\\me',
     env: { SystemRoot: 'C:\\Windows', USERDOMAIN: 'PC', USERNAME: 'me' },
     supervisorRunning: async () => supervising.now,
@@ -311,7 +314,7 @@ describe('server.js autostart on Windows', () => {
 
     const cases: Array<[Partial<AutostartCli>, string]> = [
       [{ electron: true }, `Run server.js autostart with Node.js, as node ${BUNDLE} autostart, so the server does not start with VS Code's runtime.\n`],
-      [{ platform: 'darwin' }, 'server.js autostart works on Windows and Linux, not darwin.\n'],
+      [{ system: null, os: 'darwin' }, 'server.js autostart works on Windows and Linux, not darwin.\n'],
       [{ home: 'C:\\Users\\100%', bundle: 'C:\\Users\\100%\\.volant\\server.js' }, 'Refused: C:\\Users\\100%\\.volant\\server.js holds a character the login start cannot quote safely (" % or a line break).\n'],
       [{ env: { SystemRoot: 'C:\\Windows' } }, 'Refused: USERNAME is not set, so the supervisor task cannot name the user whose logon starts it.\n'],
       [{ exists: () => false }, `No server is installed in ${BUNDLE}; run <extension folder>/dist/server.js install first.\n`],
@@ -361,7 +364,7 @@ describe('server.js autostart on Linux', () => {
   });
 
   const linux = (overrides: Partial<AutostartCli> = {}): Fake => {
-    const made = fake({ platform: 'linux', osHome: '/home/me', env: { XDG_CONFIG_HOME: join(xdg, 'config'), XDG_DATA_HOME: join(xdg, 'data') }, home: '/home/me', runtime: '/usr/bin/node', bundle: '/home/me/.volant/server.js', configDir: async () => '/home/me/.volant', run: async (command, args) => ({ code: 0, stdout: [command, ...args].join(' ') }), ...overrides });
+    const made = fake({ system: linuxAutostart, os: 'linux', osHome: '/home/me', env: { XDG_CONFIG_HOME: join(xdg, 'config'), XDG_DATA_HOME: join(xdg, 'data') }, home: '/home/me', runtime: '/usr/bin/node', bundle: '/home/me/.volant/server.js', configDir: async () => '/home/me/.volant', run: async (command, args) => ({ code: 0, stdout: [command, ...args].join(' ') }), ...overrides });
 
     // The Linux entries are real files under the test's XDG folders.
     delete (made.cli as { files?: unknown }).files;

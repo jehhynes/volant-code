@@ -51,7 +51,7 @@ export class Repositories {
   constructor(private readonly deps: RepositoriesDeps) {}
 
   #key(path: string): string {
-    return pathKeyOn(this.deps.platform ?? process.platform)(path);
+    return pathKeyOn(this.deps.platform)(path);
   }
 
   get #git(): Git {

@@ -386,7 +386,7 @@ export class PageScopes implements ScopeSource {
       return null;
     }
 
-    const same = pathKeyOn(this.deps.platform ?? process.platform);
+    const same = pathKeyOn(this.deps.platform);
     const exists = this.deps.isFolder ?? isFolder;
     const live = page.stored.filter((path) => exists(path));
     const cwd = page.cwd;

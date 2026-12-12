@@ -7,7 +7,8 @@ import { executableDirOnPath, executableFile } from '@volant/core/exec';
 import { PERMISSION_MODES } from '../settings.js';
 import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@volant/domain/contract/provider';
 import type { PermissionMode, Session } from '@volant/domain/model';
-import { HolderError, killTree, processTable } from '@volant/holder';
+import { HolderError, processSystem } from '@volant/holder';
+import type { ProcessSystem } from '@volant/holder';
 import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@volant/holder';
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
@@ -245,9 +246,9 @@ export interface CodeModeRunnerDeps {
   platform?: NodeJS.Platform;
   /** The idle limit; `CODE_MODE_IDLE_MS` by default, shorter for tests and live acceptance. */
   idleMs?: number;
-  /** The process table, which the resume guard reads; `processTable` by default. */
+  /** The process table, which the resume guard reads; this platform's (`processSystem`) by default. */
   processes?(): Promise<ProcessRow[] | { error: string }>;
-  /** Ends a process and its descendants; `killTree` by default. */
+  /** Ends a process and its descendants; this platform's (`processSystem`) by default. */
   killTree?(pid: number): Promise<{ error: string } | null>;
   /**
    * Decides a terminal launch's state from its permission requests, given its marker and the state the marker shows
@@ -355,7 +356,12 @@ export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInput
 
 /** Claude sessions held in the terminal holder, with or without Code Mode. */
 export class CodeModeRunner implements SessionRunner {
-  constructor(private readonly deps: CodeModeRunnerDeps) {}
+  /** This computer's process table and tree kill, picked once. */
+  readonly #processes: ProcessSystem;
+
+  constructor(private readonly deps: CodeModeRunnerDeps) {
+    this.#processes = processSystem(deps.platform);
+  }
 
   private newId(): string {
     return this.deps.newId?.() ?? randomUUID();
@@ -756,7 +762,7 @@ export class CodeModeRunner implements SessionRunner {
       return [];
     }
 
-    const rows = await (this.deps.processes ?? processTable)();
+    const rows = await (this.deps.processes ?? (() => this.#processes.table()))();
 
     if (!Array.isArray(rows)) {
       return { error: `The process table could not be read: ${rows.error}` };
@@ -824,7 +830,7 @@ export class CodeModeRunner implements SessionRunner {
     // Each round reads the table and ends one member still running, with its tree, so every kill follows a read that checked its pid; a kill
     // can take long enough for another member to exit and its pid to be reused.
     for (let round = 0; round <= tree.length; round++) {
-      const rows = await (this.deps.processes ?? processTable)();
+      const rows = await (this.deps.processes ?? (() => this.#processes.table()))();
 
       if (!Array.isArray(rows)) {
         return failed(`The process table could not be read: ${rows.error}`);
@@ -839,7 +845,7 @@ export class CodeModeRunner implements SessionRunner {
 
       tried.add(member.pid);
 
-      const failure = await (this.deps.killTree ?? ((pid: number) => killTree(pid, this.deps.platform)))(member.pid);
+      const failure = await (this.deps.killTree ?? ((pid: number) => this.#processes.killTree(pid)))(member.pid);
 
       if (failure !== null) {
         failures.push({ pid: member.pid, error: failure.error });

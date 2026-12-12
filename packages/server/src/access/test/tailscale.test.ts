@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exec, ExecResult } from '@volant/domain/contract/provider';
-import { tailscaleIdentity } from '../tailscale.js';
+import { tailscaleCli, tailscaleIdentity } from '../tailscale.js';
 
 /** `tailscale status --json` as Tailscale 1.98 prints it, cut to the fields read, with another user's peer whose UserID comes later. */
 const STATUS = `{
@@ -29,7 +29,7 @@ describe('tailscaleIdentity', () => {
   it("reads this machine's name and its owner's login, a user ID beyond a JavaScript number included", async () => {
     const calls: string[][] = [];
 
-    expect(await tailscaleIdentity(fakeExec({ tailscale: result({ stdout: STATUS }) }, calls), 'linux')).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
+    expect(await tailscaleIdentity(fakeExec({ tailscale: result({ stdout: STATUS }) }, calls), tailscaleCli('linux'))).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
     expect(calls).toEqual([['tailscale', 'status', '--json']]);
   });
 
@@ -42,19 +42,19 @@ describe('tailscaleIdentity', () => {
       const calls: string[][] = [];
       const envs: Array<Record<string, string> | undefined> = [];
 
-      expect(await tailscaleIdentity(fakeExec({ [installed]: result({ stdout: STATUS }) }, calls, envs), platform)).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
+      expect(await tailscaleIdentity(fakeExec({ [installed]: result({ stdout: STATUS }) }, calls, envs), tailscaleCli(platform))).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
       expect(calls.map((call) => call[0])).toEqual(['tailscale', installed]);
       expect(envs).toEqual([undefined, env]);
     }
 
     const calls: string[][] = [];
 
-    expect(await tailscaleIdentity(fakeExec({ [windows]: result({ stdout: STATUS }), [mac]: result({ stdout: STATUS }) }, calls), 'linux')).toEqual({ error: 'the tailscale command was not found' });
+    expect(await tailscaleIdentity(fakeExec({ [windows]: result({ stdout: STATUS }), [mac]: result({ stdout: STATUS }) }, calls), tailscaleCli('linux'))).toEqual({ error: 'the tailscale command was not found' });
     expect(calls.map((call) => call[0])).toEqual(['tailscale']);
   });
 
   it('says why when tailscale fails, is stopped, has no MagicDNS name, names no owner, or prints no JSON', async () => {
-    const answer = async (over: Partial<ExecResult>) => tailscaleIdentity(fakeExec({ tailscale: result(over) }, []), 'linux');
+    const answer = async (over: Partial<ExecResult>) => tailscaleIdentity(fakeExec({ tailscale: result(over) }, []), tailscaleCli('linux'));
 
     expect(await answer({ code: 1, stderr: 'failed to connect to local tailscaled\n' })).toEqual({ error: 'tailscale status failed: failed to connect to local tailscaled' });
     expect(await answer({ stdout: STATUS.replace('"Running"', '"Stopped"') })).toEqual({ error: 'Tailscale is not running (Stopped)' });

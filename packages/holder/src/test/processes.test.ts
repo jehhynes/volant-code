@@ -2,8 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MemorySampler, killTree, procTable, psTable, treeOf, windowsTable } from '../processes.js';
+import { MemorySampler, processSystem, treeOf } from '../processes.js';
 import type { ProcessRow, RunFile } from '../processes.js';
+import { linuxProcesses, procTable } from '../processes/linux.js';
+import { macProcesses, psTable } from '../processes/macos.js';
+import { windowsProcesses, windowsTable } from '../processes/windows.js';
 import { until } from './hostFixtures.js';
 
 const temps: string[] = [];
@@ -110,9 +113,21 @@ describe('psTable', () => {
   });
 
   it.runIf(process.platform === 'darwin')('lists this process under its parent on macOS', async () => {
-    const rows = await psTable();
+    const rows = await processSystem('darwin').table();
 
     expect(Array.isArray(rows) && rows.find((one) => one.pid === process.pid)).toMatchObject({ ppid: process.ppid, memoryBytes: expect.any(Number) as unknown });
+  });
+});
+
+describe('processSystem', () => {
+  it("picks each platform's table: Windows' CIM query, macOS's ps and elsewhere /proc", async () => {
+    const calls: Array<[string, string[]]> = [];
+
+    expect(await processSystem('win32', fakeRun({ code: 0 }, 'taskkill', calls)).killTree(42)).toBeNull();
+    expect(await processSystem('darwin', fakeRun({ code: 0, stdout: '' }, '/usr/bin/env', calls)).table()).toEqual([]);
+    expect(calls.map(([file]) => file)).toEqual(['taskkill', '/usr/bin/env']);
+    expect(await processSystem('linux', fakeRun({ code: 0 }, 'none', calls)).killTree(2 ** 30)).toEqual(process.platform === 'linux' ? null : { error: expect.stringContaining('could not be read') as unknown });
+    expect(calls).toHaveLength(2);
   });
 });
 
@@ -120,10 +135,10 @@ describe('killTree', () => {
   it('runs taskkill on the tree on Windows and counts a process that is gone as ended', async () => {
     const calls: Array<[string, string[]]> = [];
 
-    expect(await killTree(42, 'win32', fakeRun({ code: 0 }, 'taskkill', calls))).toBeNull();
+    expect(await windowsProcesses(fakeRun({ code: 0 }, 'taskkill', calls)).killTree(42)).toBeNull();
     expect(calls).toEqual([['taskkill', ['/pid', '42', '/T', '/F']]]);
-    expect(await killTree(42, 'win32', fakeRun({ code: 128 }, 'taskkill'))).toBeNull();
-    expect(await killTree(42, 'win32', fakeRun({ code: 1, stderr: 'Access is denied.' }, 'taskkill'))).toEqual({ error: 'Access is denied.' });
+    expect(await windowsProcesses(fakeRun({ code: 128 }, 'taskkill')).killTree(42)).toBeNull();
+    expect(await windowsProcesses(fakeRun({ code: 1, stderr: 'Access is denied.' }, 'taskkill')).killTree(42)).toEqual({ error: 'Access is denied.' });
   });
 
   it('signals each member of the tree elsewhere, skipping a member whose pid another process took since the scan', async () => {
@@ -153,7 +168,7 @@ describe('killTree', () => {
       }
     };
 
-    expect(await killTree(10, 'linux', fakeRun({ code: 0 }, 'none'), signal, proc)).toBeNull();
+    expect(await linuxProcesses(signal, proc).killTree(10)).toBeNull();
     expect(signalled).toEqual([10, 12]);
   });
 
@@ -170,13 +185,13 @@ describe('killTree', () => {
     };
     const signalled: number[] = [];
 
-    expect(await killTree(610, 'darwin', run, (pid) => void signalled.push(pid))).toBeNull();
+    expect(await macProcesses(run, (pid) => void signalled.push(pid)).killTree(610)).toBeNull();
     expect(signalled).toEqual([610]);
     expect(calls).toEqual([
       ['/usr/bin/env', 'LC_ALL=C', 'TZ=UTC', '/bin/ps', '-ax', '-o', 'pid=,ppid=,rss=,stat=,lstart='],
       ...['610', '611', '613'].map((pid) => ['/usr/bin/env', 'LC_ALL=C', 'TZ=UTC', '/bin/ps', '-p', pid, '-o', 'pid=,ppid=,rss=,stat=,lstart=']),
     ]);
-    expect(await killTree(610, 'darwin', fakeRun({ code: 1, stderr: 'ps: denied' }, '/usr/bin/env'), () => signalled.push(-1))).toEqual({ error: 'ps: denied' });
+    expect(await macProcesses(fakeRun({ code: 1, stderr: 'ps: denied' }, '/usr/bin/env'), () => signalled.push(-1)).killTree(610)).toEqual({ error: 'ps: denied' });
     expect(signalled).toEqual([610]);
   });
 
@@ -192,9 +207,9 @@ describe('killTree', () => {
       throw Object.assign(new Error(code), { code });
     };
 
-    expect(await killTree(10, 'linux', fakeRun({ code: 0 }, 'none'), failing('ESRCH'), proc)).toBeNull();
-    expect(await killTree(10, 'linux', fakeRun({ code: 0 }, 'none'), failing('EPERM'), proc)).toEqual({ error: 'Process 10 could not be ended: EPERM' });
-    expect(await killTree(10, 'linux', fakeRun({ code: 0 }, 'none'), failing('EPERM'), join(proc, 'missing'))).toMatchObject({ error: expect.stringContaining('could not be read') as unknown });
+    expect(await linuxProcesses(failing('ESRCH'), proc).killTree(10)).toBeNull();
+    expect(await linuxProcesses(failing('EPERM'), proc).killTree(10)).toEqual({ error: 'Process 10 could not be ended: EPERM' });
+    expect(await linuxProcesses(failing('EPERM'), join(proc, 'missing')).killTree(10)).toMatchObject({ error: expect.stringContaining('could not be read') as unknown });
   });
 });
 

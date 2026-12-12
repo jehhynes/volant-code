@@ -38,14 +38,14 @@ export interface TabsTarget {
 }
 
 /** The entry of `scope.worktrees` that `wt` names, compared as the store compares worktree paths; undefined for none. */
-export function listedWorktree(scope: Pick<PageScope, 'worktrees'>, wt: string, platform: NodeJS.Platform = process.platform): string | undefined {
+export function listedWorktree(scope: Pick<PageScope, 'worktrees'>, wt: string, platform?: NodeJS.Platform): string | undefined {
   const key = pathKeyOn(platform);
 
   return scope.worktrees.find((path) => key(path) === key(wt));
 }
 
 /** The target of a work item's read of `wt`: 409 while the work item has no folder, or when `wt` is not one of its worktrees. */
-export function itemTarget(scope: WorkItemScope, wt: string, platform: NodeJS.Platform = process.platform): ScopeRefusal | TabsTarget {
+export function itemTarget(scope: WorkItemScope, wt: string, platform?: NodeJS.Platform): ScopeRefusal | TabsTarget {
   if (scope.worktrees.length === 0) {
     return { status: 409, body: { error: NO_FOLDER } };
   }
@@ -97,7 +97,7 @@ export function outsideBrowser(): ScopeRefusal {
  * The target of a browser read of `folder`, a worktree of a repository in Settings, for the page `key`; `still` says why it no longer holds:
  * the page closed or the folder left the bound, as after a change of Settings.
  */
-export function browseTarget(key: string, folder: string, still: () => ScopeRefusal | null, platform: NodeJS.Platform = process.platform): TabsTarget {
+export function browseTarget(key: string, folder: string, still: () => ScopeRefusal | null, platform?: NodeJS.Platform): TabsTarget {
   const target: TabsTarget = {
     kind: 'browse',
     key,

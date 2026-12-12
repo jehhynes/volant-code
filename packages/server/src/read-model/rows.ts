@@ -1,5 +1,6 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitingInBackground, waitsOnQuestion } from '@volant/domain/list/group';
 import type { FlowEvent } from '../flow/flow.js';
+import { pathSeparators } from '../files/pathRules.js';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import type { TicketBlocker } from '@volant/domain/model';
 import type { LinkContext } from '@volant/domain/contract/linkKind';
@@ -302,8 +303,7 @@ export function rowRepo(entry: WorkItemView | PoolView, snapshot: Pick<Snapshot,
   }
 
   if ('folder' in repository) {
-    // Only Windows reads a backslash as a separator; a POSIX folder name may hold one.
-    const separators = process.platform === 'win32' ? /[\\/]+/ : /\/+/;
+    const separators = pathSeparators();
 
     return { text: repository.folder.split(separators).filter((one) => one !== '').at(-1) ?? repository.folder, title: repository.folder };
   }

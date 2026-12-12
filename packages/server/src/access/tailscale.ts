@@ -1,24 +1,24 @@
 import { REMOTE_HOST } from '@volant/domain/settings/settings';
 import type { Exec } from '@volant/domain/contract/provider';
+import type { TailscaleCli } from './tailscale/cli.js';
+import { linuxTailscale } from './tailscale/linux.js';
+import { macTailscale } from './tailscale/macos.js';
+import { windowsTailscale } from './tailscale/windows.js';
 
-/**
- * The Tailscale CLI's usual place on Windows and in the macOS app, tried when `tailscale` is not on PATH. The macOS app's executable acts as the
- * CLI only when told to, since a server started by launchd has no terminal it could tell from.
- */
-const INSTALLED_CLI: Partial<Record<NodeJS.Platform, { file: string; env?: Record<string, string> }>> = {
-  win32: { file: 'C:\\Program Files\\Tailscale\\tailscale.exe' },
-  darwin: { file: '/Applications/Tailscale.app/Contents/MacOS/Tailscale', env: { TAILSCALE_BE_CLI: '1' } },
-};
+/** This platform's Tailscale CLI: Windows' and macOS's install places, and on Linux PATH alone. */
+export function tailscaleCli(platform: NodeJS.Platform = process.platform): TailscaleCli {
+  return platform === 'win32' ? windowsTailscale : platform === 'darwin' ? macTailscale : linuxTailscale;
+}
 
 /**
  * This machine's Tailscale name and its owner's login from `tailscale status --json`: `Self.DNSName` without its
  * final dot, and the `LoginName` of `Self.UserID` in `User`, both lowercased; or why not.
  */
-export async function tailscaleIdentity(exec: Exec, platform: NodeJS.Platform = process.platform): Promise<{ host: string; login: string } | { error: string }> {
+export async function tailscaleIdentity(exec: Exec, cli: TailscaleCli): Promise<{ host: string; login: string } | { error: string }> {
   let result = await exec('tailscale', ['status', '--json'], { timeoutMs: 10_000 });
-  const installed = INSTALLED_CLI[platform];
+  const installed = cli.installed;
 
-  if (result.missing && installed !== undefined) {
+  if (result.missing && installed !== null) {
     result = await exec(installed.file, ['status', '--json'], { timeoutMs: 10_000, ...(installed.env === undefined ? {} : { env: installed.env }) });
   }
 

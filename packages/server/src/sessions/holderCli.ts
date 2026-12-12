@@ -77,7 +77,7 @@ export async function connectHolder(volantFolder: string): Promise<HolderControl
 }
 
 export { idleText } from './held.js';
-export { killTree as killProcessTree } from '@volant/holder';
+export { processSystem } from '@volant/holder';
 
 /**
  * Whether a holder is from an older build: its build is not the installed one, `installed`, null when none is

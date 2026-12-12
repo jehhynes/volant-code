@@ -3,43 +3,22 @@ import { readFile } from 'node:fs/promises';
 import type { Exec } from '@volant/domain/contract/provider';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { EnvironmentQueries, EnvironmentRecord } from '../db/environment.js';
+import { linuxMachineId } from './machine/linux.js';
+import type { MachineIdReader } from './machine/machineId.js';
+import { macMachineId } from './machine/macos.js';
+import { windowsMachineId } from './machine/windows.js';
 
-/** The files that hold a Linux computer's machine ID, in the order tried. */
-const LINUX_MACHINE_ID = ['/etc/machine-id', '/var/lib/dbus/machine-id'];
+export { machineGuid } from './machine/windows.js';
+export { platformUuid } from './machine/macos.js';
 
-/** `reg query`'s answer for `MachineGuid`, or null when it holds no GUID. */
-export function machineGuid(stdout: string): string | null {
-  return /^\s*MachineGuid\s+REG_SZ\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*$/im.exec(stdout)?.[1] ?? null;
+/** This platform's machine ID reader: Windows' `MachineGuid`, macOS's `IOPlatformUUID`, and elsewhere Linux's machine-id file. */
+export function machineIdReader(platform: NodeJS.Platform = process.platform): MachineIdReader {
+  return platform === 'win32' ? windowsMachineId : platform === 'darwin' ? macMachineId : linuxMachineId;
 }
 
-/** A Linux machine ID: 32 hexadecimal digits; a file that holds `uninitialized` or anything else holds none. */
-const LINUX_ID = /^[0-9a-f]{32}$/i;
-
-/** This computer's machine ID: `MachineGuid` on Windows, the machine-id file on Linux; null when it cannot be read. */
+/** This computer's machine ID (`machineIdReader`); null when it cannot be read. */
 export async function readMachineId(exec: Exec, platform: NodeJS.Platform = process.platform, read: (path: string) => Promise<string> = (path) => readFile(path, 'utf8')): Promise<string | null> {
-  if (platform === 'win32') {
-    try {
-      const result = await exec('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], { timeoutMs: 10_000 });
-
-      return result.code === 0 ? machineGuid(result.stdout) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  for (const path of LINUX_MACHINE_ID) {
-    try {
-      const id = (await read(path)).trim();
-
-      if (LINUX_ID.test(id)) {
-        return id;
-      }
-    } catch {
-      // The next file, else none.
-    }
-  }
-
-  return null;
+  return machineIdReader(platform)(exec, read);
 }
 
 /** A machine ID as the store keeps it: hashed, so the raw ID never leaves the computer's own records. */

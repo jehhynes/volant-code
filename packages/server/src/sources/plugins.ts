@@ -11,7 +11,7 @@ import { linksIn } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { findBash } from './bash.js';
 
-const BASH = findBash(process.platform, process.env);
+const BASH = findBash();
 
 const KIND = /^[a-z0-9][a-z0-9-]*$/;
 

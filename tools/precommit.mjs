@@ -17,6 +17,7 @@ import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { checkTestDependencies } from './test-dependencies.mjs';
 import { checkBoundaries } from './boundaries.mjs';
+import { checkPlatformReads } from './platform-reads.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 
@@ -72,6 +73,11 @@ if (full || outside.length > 0) {
 // The full verify above checks the boundary rule itself.
 const testDependencies = checkTestDependencies(root);
 const boundaries = checkBoundaries(root);
+const platformReads = checkPlatformReads(root);
+if (platformReads.length > 0) {
+  console.error(`pre-commit: code that reads the platform outside the wiring and the rule tables (docs/architecture.md § Platforms, tools/platform-reads.mjs):\n${platformReads.join('\n')}`);
+  process.exit(1);
+}
 if (boundaries.length > 0) {
   console.error(`pre-commit: code that breaks the boundary rule (docs/architecture.md § Boundaries, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
   process.exit(1);

@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { sessionFolderKey, isSessionFolder } from '@volant/domain/conversation/conversation';
 import { SKIPPED } from '../files/filePicker.js';
+import { computerPlaces } from '../files/pathRules.js';
 import { folderRefusal } from '../sessions/sessionStarts.js';
 import { isFolder } from '../git/worktrees.js';
 
@@ -111,7 +112,7 @@ export function rootList(roots: FolderRoots): string[] {
  * The form's starting places: the listed repositories whose folders exist, then the recent folders and worktrees that are still folders, each
  * once in its first group, and on this computer's page (`local`) the home folder and the drives.
  */
-export async function folderPlaces(roots: FolderRoots, local: boolean, platform: NodeJS.Platform = process.platform): Promise<FolderPlaces> {
+export async function folderPlaces(roots: FolderRoots, local: boolean, platform?: NodeJS.Platform): Promise<FolderPlaces> {
   const seen = new Set<string>();
   const group = (folders: readonly string[]): string[] =>
     folders.filter((folder) => {
@@ -128,23 +129,7 @@ export async function folderPlaces(roots: FolderRoots, local: boolean, platform:
   const recent = group(roots.recent);
   const worktrees = group(roots.worktrees);
 
-  return { recent, repos, worktrees, computer: local ? [homedir(), ...(await drives(platform))] : [] };
-}
-
-/** The drives that answer, C: to Z:, on Windows; the file system's root elsewhere, and on macOS /Volumes, which holds each mounted volume. */
-async function drives(platform: NodeJS.Platform): Promise<string[]> {
-  if (platform === 'darwin') {
-    return ['/', ...((await stat('/Volumes').then((info) => info.isDirectory(), () => false)) ? ['/Volumes'] : [])];
-  }
-
-  if (platform !== 'win32') {
-    return ['/'];
-  }
-
-  const letters = [...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `${letter}:\\`);
-  const found = await Promise.all(letters.map((drive) => stat(drive).then((info) => info.isDirectory(), () => false)));
-
-  return letters.filter((_, index) => found[index]);
+  return { recent, repos, worktrees, computer: local ? [homedir(), ...(await computerPlaces(platform))] : [] };
 }
 
 /**

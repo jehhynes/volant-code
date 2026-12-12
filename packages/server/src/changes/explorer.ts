@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, sep } from 'node:path';
 import { artifactsDir } from '@volant/core/folders/paths';
-import { caseKey } from '@volant/domain/git/pathCase';
+import { volumeCaseKey } from '../files/pathRules.js';
 import type { PageStateQueries } from '../db/pageState.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Settings } from '@volant/domain/settings/settings';
@@ -25,7 +25,7 @@ export function hiddenPath(path: string): boolean {
   return path.split('/').some((part) => part !== '' && HIDDEN_NAMES.has(part.toLowerCase()));
 }
 
-const fold = (path: string): string => caseKey(path, process.platform);
+const fold = (path: string): string => volumeCaseKey(path);
 
 /** Whether a path is one of `folders` or inside one. */
 export function insideFolders(folders: readonly string[], path: string): boolean {

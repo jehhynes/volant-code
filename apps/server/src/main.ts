@@ -17,7 +17,7 @@ import { linkKindRegistry } from '@volant/domain/links/linkKinds';
 import { githubLinkKinds } from '@volant/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { autostartSystem, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 
@@ -154,7 +154,7 @@ function holder(home: string, argv: readonly string[]): Promise<number> {
         return (error as NodeJS.ErrnoException).code === 'EPERM';
       }
     },
-    killTree: (pid) => killProcessTree(pid),
+    killTree: (pid) => processSystem(process.platform).killTree(pid),
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
@@ -440,7 +440,8 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
 /** Runs `server.js autostart` with the real registry or desktop entries. */
 async function autostart(home: string, rest: readonly string[]): Promise<number> {
   return runAutostart(rest, {
-    platform: process.platform,
+    system: autostartSystem(process.platform),
+    os: process.platform,
     osHome: homedir(),
     env: process.env,
     run: (command, args) =>

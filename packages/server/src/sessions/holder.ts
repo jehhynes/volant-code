@@ -4,7 +4,7 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@volant/holder';
+import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, parseHolderRecord, processSystem, recordPath } from '@volant/holder';
 import type { ConnectOptions, HolderRecord, PipeTail, SessionEntry, SpawnRequest, TailOptions } from '@volant/holder';
 import { currentHolderBuild, reserveHolderBuild } from '../install/holderInstall.js';
 
@@ -93,7 +93,14 @@ export class HolderLink {
   /** Told each time a lookup finds no holder holding the lock, before a start replaces it, so the sessions it held end. */
   readonly #gone = new Set<() => void>();
 
-  constructor(private readonly deps: HolderLinkDeps) {}
+  /** Ends a process tree on this computer, picked once. */
+  readonly #killTree: (pid: number) => Promise<{ error: string } | null>;
+
+  constructor(private readonly deps: HolderLinkDeps) {
+    const processes = processSystem();
+
+    this.#killTree = deps.killTree ?? ((pid) => processes.killTree(pid));
+  }
 
   /** Calls `listener` each time a lookup finds no holder holding the lock. */
   onGone(listener: () => void): void {
@@ -242,7 +249,7 @@ export class HolderLink {
       return null;
     }
 
-    const failed = await (this.deps.killTree ?? killTree)(old.welcome.pid);
+    const failed = await this.#killTree(old.welcome.pid);
 
     if (failed !== null) {
       return { error: `The terminal host (pid ${old.welcome.pid}) did not exit and could not be ended: ${failed.error}` };

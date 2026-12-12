@@ -1,8 +1,11 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { posix, win32 } from 'node:path';
 import { writeWorkspaceFile } from './access/workspaces.js';
 import type { CodeWindow } from './access/workspaces.js';
+import { linuxOpener } from './launch/linux.js';
+import { macOpener } from './launch/macos.js';
+import type { Opener } from './launch/opener.js';
+import { windowsOpener } from './launch/windows.js';
 
 /** What the server starts on this computer for the web page; each throws when it cannot start. */
 export interface Launcher {
@@ -41,16 +44,14 @@ const start: Start = (file, args, env) => {
   child.unref();
 };
 
-/**
- * The command that opens a URL in the default browser: `url.dll`'s handler on Windows, which takes the URL as one argument and runs no shell
- * (`start` would read `&` in a query), `open` on macOS and `xdg-open` elsewhere.
- */
-export function browserCommand(url: string, platform: NodeJS.Platform = process.platform): { file: string; args: string[] } {
-  if (platform === 'win32') {
-    return { file: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', url] };
-  }
+/** This platform's opener: Windows', macOS's, and elsewhere Linux's. */
+export function opener(platform: NodeJS.Platform = process.platform): Opener {
+  return platform === 'win32' ? windowsOpener : platform === 'darwin' ? macOpener : linuxOpener;
+}
 
-  return { file: platform === 'darwin' ? 'open' : 'xdg-open', args: [url] };
+/** The command that opens a URL in the default browser (`Opener.browserCommand`). */
+export function browserCommand(url: string, platform: NodeJS.Platform = process.platform): { file: string; args: string[] } {
+  return opener(platform).browserCommand(url);
 }
 
 /** The environment a launched program gets: the server's, without the Electron and VS Code variables that would make VS Code run as Node. */
@@ -58,43 +59,16 @@ export function launchEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !/^(ELECTRON_|VSCODE_)/i.test(name)));
 }
 
-/** Where VS Code's app keeps its `code` command on macOS, which a server started at login finds when launchd's PATH lacks it. */
-const MAC_CODE = 'Visual Studio Code.app/Contents/Resources/app/bin/code';
-
-/**
- * The VS Code that Open in VS Code starts: on Windows `Code.exe` beside the `bin\code.cmd` found on PATH, else in the per-user install
- * folder; elsewhere `code` on PATH, and on macOS else the app's own `code` in /Applications or ~/Applications. Throws when there is none.
- */
+/** The VS Code that Open in VS Code starts (`Opener.codeExecutable`). Throws when there is none. */
 export function codeExecutable(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, exists: (path: string) => boolean = existsSync): string {
-  const path = platform === 'win32' ? win32 : posix;
-  const folders = (env['PATH'] ?? env['Path'] ?? '').split(platform === 'win32' ? ';' : ':').filter((folder) => folder !== '');
-
-  if (platform !== 'win32') {
-    const apps = platform === 'darwin' ? ['/Applications', ...(env['HOME'] ? [path.join(env['HOME'], 'Applications')] : [])].map((folder) => path.join(folder, MAC_CODE)) : [];
-    const found = [...folders.map((folder) => path.join(folder, 'code')), ...apps].find(exists);
-
-    if (found === undefined) {
-      throw new Error(platform === 'darwin' ? 'code was not found on PATH or in Visual Studio Code.app.' : 'code was not found on PATH.');
-    }
-
-    return found;
-  }
-
-  const onPath = folders.map((folder) => path.join(folder, 'code.cmd')).find(exists);
-  const candidates = [onPath === undefined ? null : path.resolve(path.dirname(onPath), '..', 'Code.exe'), env['LOCALAPPDATA'] === undefined ? null : path.join(env['LOCALAPPDATA'], 'Programs', 'Microsoft VS Code', 'Code.exe')];
-  const found = candidates.find((candidate): candidate is string => candidate !== null && exists(candidate));
-
-  if (found === undefined) {
-    throw new Error('Code.exe was not found beside code on PATH.');
-  }
-
-  return found;
+  return opener(platform).codeExecutable(env, exists);
 }
 
 /** The launcher that starts real programs; `run` replaces how in tests. */
 export function launcher(run: Start = start, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, exists: (path: string) => boolean = existsSync): Launcher {
   // What each window's workspace file holds, so it is written only when it changed.
   const written = new Map<string, string>();
+  const os = opener(platform);
 
   return {
     async openCode(window) {
@@ -105,7 +79,7 @@ export function launcher(run: Start = start, platform: NodeJS.Platform = process
       }
 
       const target = window.file ?? window.folders[0]!;
-      const executable = codeExecutable(platform, env, exists);
+      const executable = os.codeExecutable(env, exists);
 
       // A Code.exe that is found but cannot run fails only after spawn returns, so the real launcher waits for it to start.
       if (run === start) await startAndWait(executable, [target], launchEnvironment(env));
@@ -116,7 +90,7 @@ export function launcher(run: Start = start, platform: NodeJS.Platform = process
         throw new Error('Only an http or https URL opens.');
       }
 
-      const { file, args } = browserCommand(url, platform);
+      const { file, args } = os.browserCommand(url);
 
       run(file, args, launchEnvironment(env));
     },

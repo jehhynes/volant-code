@@ -10,6 +10,7 @@ export * from './routes/routeHandler.js';
 export * from './lifecycle/processEnvironment.js';
 export * from './lifecycle/start.js';
 export * from './install/autostart.js';
+export { autostartSystem } from './install/autostart/systems.js';
 export * from './settings/configFolder.js';
 export * from './app.js';
 export * from './settings/config.js';

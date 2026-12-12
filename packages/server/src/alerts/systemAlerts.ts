@@ -1,7 +1,12 @@
 import type { LogLevel } from '@volant/domain/contract/log';
 import { spawn } from 'node:child_process';
-import { win32 } from 'node:path';
-import { browserCommand, launchEnvironment } from '../launch.js';
+import { launchEnvironment } from '../launch.js';
+import { linuxAlerts } from './notifiers/linux.js';
+import { macAlerts } from './notifiers/macos.js';
+import { windowsAlerts } from './notifiers/windows.js';
+
+export { NOTIFY_SCRIPT } from './notifiers/linux.js';
+export { TOAST_APP_ID, TOAST_APP_NAME, TOAST_SCRIPT, toastInput, toastXml } from './notifiers/windows.js';
 
 /** A needs-you alert shown as a system notification: the ticket's title, why it needs the operator, and the page URL a click opens. */
 export interface SystemAlert {
@@ -44,61 +49,24 @@ export const detachHelper: DetachHelper = (file, args, env, failed) => {
   child.unref();
 };
 
-/**
- * The shell script a Linux notification runs, detached from the server so that a click on a notification the message tray kept still opens its
- * URL after the server restarts. Its arguments: the program that opens the URL, the URL, then notify-send's arguments. A notify-send older than
- * libnotify 0.7.9 has no --action and fails, so the notification is shown again without one.
- */
-export const NOTIFY_SCRIPT = [
-  'open=$1; target=$2; shift 2',
-  'if choice=$(notify-send --action=default=Open --wait "$@"); then',
-  '  if [ "$choice" = default ]; then exec "$open" "$target"; fi',
-  '  exit 0',
-  'fi',
-  'exec notify-send "$@"',
-].join('\n');
-
-/** The app ID the Windows toasts show as, registered under HKCU so Windows shows them as Volant Code's without a Start menu shortcut. */
-export const TOAST_APP_ID = 'VolantCode';
-/** The name Windows shows on the toasts; an app ID cannot hold a space. */
-export const TOAST_APP_NAME = 'Volant Code';
-
-const xml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-
-/** A Windows toast: the title, then the reason; a click opens the URL with its protocol's handler, the default browser, with no process to answer it. */
-export function toastXml(alert: SystemAlert, sound: boolean): string {
-  return (
-    `<toast activationType="protocol" launch="${xml(alert.url)}"><visual><binding template="ToastGeneric"><text>${xml(alert.title)}</text><text>${xml(alert.reason)}</text></binding></visual>` +
-    `${sound ? '' : '<audio silent="true"/>'}</toast>`
-  );
+/** What a platform's notifier uses to show alerts: its helper runners, the environment helpers get, and how a failing helper is logged. */
+export interface NotifyTools {
+  run: RunHelper;
+  detach: DetachHelper;
+  /** The server's environment, as given. */
+  env: NodeJS.ProcessEnv;
+  /** The environment a helper gets (`launchEnvironment`). */
+  clean: NodeJS.ProcessEnv;
+  /** Logs a helper's failing exit, or why it could not start, for the helper named `what`. */
+  failed(what: string): (result: unknown) => void;
 }
 
-/**
- * The Windows PowerShell script that shows toasts through WinRT's ToastNotificationManager, which PowerShell 7 cannot load. It holds no alert
- * text: it reads the toasts from standard input as base64 UTF-8 JSON (`toastInput`), so no title is ever parsed as PowerShell, and no number of
- * alerts reaches the command line's length limit. Each toast is tagged by its work item, so a later alert for it replaces the one still shown.
- */
-export const TOAST_SCRIPT = [
-  "$ErrorActionPreference = 'Stop'",
-  `$key = 'HKCU:\\Software\\Classes\\AppUserModelId\\${TOAST_APP_ID}'`,
-  `if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null; Set-ItemProperty -Path $key -Name DisplayName -Value '${TOAST_APP_NAME}' }`,
-  '$toasts = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())) | ConvertFrom-Json',
-  '[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]',
-  '[void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]',
-  `$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('${TOAST_APP_ID}')`,
-  'foreach ($one in @($toasts)) {',
-  '  $document = New-Object Windows.Data.Xml.Dom.XmlDocument',
-  '  $document.LoadXml([string]$one.xml)',
-  '  $toast = New-Object Windows.UI.Notifications.ToastNotification $document',
-  '  $toast.Tag = [string]$one.tag',
-  "  $toast.Group = 'needs'",
-  '  $notifier.Show($toast)',
-  '}',
-].join('\n');
+/** Shows alerts as one platform's system notifications; one implementation per OS. */
+export type ShowAlerts = (alerts: readonly SystemAlert[], sound: boolean, tools: NotifyTools) => void;
 
-/** The toasts `TOAST_SCRIPT` reads: each one's XML and tag, as base64 UTF-8 JSON, which survives any console code page. */
-export function toastInput(alerts: readonly SystemAlert[], sound: boolean): string {
-  return Buffer.from(JSON.stringify(alerts.map((alert) => ({ xml: toastXml(alert, sound), tag: `w${alert.workItemId}` }))), 'utf8').toString('base64');
+/** This platform's notifications: Windows' toasts, Linux's notify-send and macOS's osascript; null where there are none. */
+export function showAlerts(platform: NodeJS.Platform = process.platform): ShowAlerts | null {
+  return platform === 'win32' ? windowsAlerts : platform === 'linux' ? linuxAlerts : platform === 'darwin' ? macAlerts : null;
 }
 
 /**
@@ -122,45 +90,21 @@ export function systemNotifier(
     log(`system notification not shown (${what}): ${detail}`, 'warn');
   };
 
+  const show = showAlerts(platform);
+  const tools: NotifyTools = { run, detach, env, clean, failed };
+
   return {
     notify(alerts, sound) {
       if (alerts.length === 0) {
         return;
       }
 
-      if (platform === 'win32') {
-        const powershell = win32.join(env['SystemRoot'] ?? env['SYSTEMROOT'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-        const encoded = Buffer.from(TOAST_SCRIPT, 'utf16le').toString('base64');
-
-        void run(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], clean, toastInput(alerts, sound)).then((result) => result.code === 0 || failed('toast')(result), failed('toast'));
+      if (show === null) {
+        log(`system notification not shown: none on ${platform}`, 'warn');
         return;
       }
 
-      if (platform === 'linux') {
-        for (const alert of alerts) {
-          const { file, args } = browserCommand(alert.url, platform);
-          const notify = ['--app-name=Volant Code', ...(sound ? [] : ['--hint=boolean:suppress-sound:true']), '--', alert.title, alert.reason];
-
-          // Its exit is not seen, since the helper outlives the server; only a shell that cannot start is logged.
-          detach('sh', ['-c', NOTIFY_SCRIPT, 'volant-notify', file, ...args, ...notify], clean, failed('notify-send'));
-        }
-
-        return;
-      }
-
-      if (platform === 'darwin') {
-        for (const alert of alerts) {
-          // The title and reason arrive as arguments, so no AppleScript string is built from them. The sound names a file in
-          // /System/Library/Sounds; a name with no file there plays nothing.
-          const script = `on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)${sound ? ' sound name "Glass"' : ''}\nend run`;
-
-          void run('osascript', ['-e', script, alert.title, alert.reason], clean).then((result) => result.code === 0 || failed('osascript')(result), failed('osascript'));
-        }
-
-        return;
-      }
-
-      log(`system notification not shown: none on ${platform}`, 'warn');
+      show(alerts, sound, tools);
     },
   };
 }

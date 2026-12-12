@@ -89,7 +89,7 @@ export class WorktreeStatus {
   constructor(private readonly deps: WorktreeStatusDeps) {}
 
   #key(path: string): string {
-    return pathKeyOn(this.deps.platform ?? process.platform)(path);
+    return pathKeyOn(this.deps.platform)(path);
   }
 
   /** What was last read of the worktree, however old; null when it was never read. */

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { lockAddress } from '@volant/core/folders/hookFolders';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { lockAddress as folderLockAddress, takeLock } from './processLock.js';
+import { lockAddress as folderLockAddress, namedLock, takeLock } from './processLock.js';
 
 /** How often the supervisor checks the server lock. */
 export const SUPERVISE_CHECK_MS = 2_000;
@@ -119,16 +119,17 @@ function listenSupervisor(address: string, token: string, onStop: () => void): P
  * it, which the system releases with its process, so only one supervisor at a time removes a stale socket and listens; closing the socket
  * releases the flock.
  */
-export async function holdSupervisorLock(home: string, onStop: () => void): Promise<Server | null> {
+export async function holdSupervisorLock(home: string, onStop: () => void, platform: NodeJS.Platform = process.platform): Promise<Server | null> {
   const token = randomBytes(24).toString('hex');
   const folder = volantFolderOf(home);
-  const address = supervisorAddress(home);
+  const address = supervisorAddress(home, platform);
 
   mkdirSync(folder, { recursive: true });
 
-  const guard = process.platform === 'win32' || process.platform === 'linux' ? null : await takeLock(folder, 'supervisor', 0);
+  const named = namedLock(platform);
+  const guard = named ? null : await takeLock(folder, 'supervisor', 0, platform);
 
-  if (guard === null && process.platform !== 'win32' && process.platform !== 'linux') {
+  if (guard === null && !named) {
     return null;
   }
 

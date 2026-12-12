@@ -1,4 +1,6 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { answers } from '@volant/core/folders/answers';
+import { lockAddress } from '@volant/core/folders/hookFolders';
 import { volantFolderOf } from '@volant/core/folders/paths';
 import { describe, expect, it } from 'vitest';
 import { holdServerLock, releaseServerLock } from '../serverLock.js';
@@ -49,6 +51,23 @@ describe('holdServerLock', () => {
     } finally {
       one.remove();
       two.remove();
+    }
+  });
+
+  it.runIf(process.platform !== 'win32' && process.platform !== 'linux')('takes the lock over the socket file a crashed server left, and leaves a held one in place, under the flock beside it', async () => {
+    const { home, remove } = tempHome();
+
+    try {
+      writeFileSync(lockAddress(home), '');
+
+      const first = await holdServerLock(home);
+
+      expect(first).not.toBeNull();
+      expect(await holdServerLock(home)).toBeNull();
+      expect(await answers(lockAddress(home))).toBe(true);
+      await releaseServerLock(first!);
+    } finally {
+      remove();
     }
   });
 });

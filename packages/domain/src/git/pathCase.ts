@@ -10,3 +10,8 @@ export function foldsPathCase(platform: string | undefined): boolean {
 export function caseKey(path: string, platform: string | undefined): string {
   return foldsPathCase(platform) ? path.toLowerCase() : path;
 }
+
+/** The platform the code runs on: Node's, or none in a browser, where paths are compared as given. */
+export function hostPlatform(): string | undefined {
+  return (globalThis as { process?: { platform?: string } }).process?.platform;
+}

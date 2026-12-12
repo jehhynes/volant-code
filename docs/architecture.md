@@ -44,6 +44,15 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 - **Composition roots:** Only `apps/server` imports full modules. `packages/web/src/entry.ts` and the extensions' `entry.ts` may import only a module's browser-safe `links` subpath (such as `@volant/github/links`).
 - **No implementation names:** Shared production code outside modules and composition roots cannot compare against, union, or pass literal implementation names (`'claude'`, `'codex'`, `'github'`, `'zoho'`, `'adhoc'`, `'schedule'`, `'app-server'`) or provider-specific flags.
 
+### Platforms
+
+Volant Code runs on Windows, Linux and macOS. Business logic never asks which OS it runs on; what differs is kept in two kinds of code:
+
+- **Rule tables:** small pure functions of a `platform` argument that read a per-OS table, such as path comparison and case ([pathRules.ts](../packages/server/src/files/pathRules.ts), [pathCase.ts](../packages/domain/src/git/pathCase.ts), [hookFolders.ts](../packages/core/src/folders/hookFolders.ts)), lock addresses and kinds ([processLock.ts](../packages/server/src/lifecycle/processLock.ts), [supervise.ts](../packages/server/src/lifecycle/supervise.ts)), and temporary-folder quirks ([scratchpad.ts](../packages/claude/src/sessions/scratchpad.ts)). The argument defaults to `process.platform`; a test names another platform to check its rule on any host.
+- **OS integrations:** one small interface per concern, with one file per OS (`windows.ts`, `linux.ts`, `macos.ts`) in the concern's folder and a selector that takes a platform: autostart and supervision registration ([install/autostart/](../packages/server/src/install/autostart/): Task Scheduler, systemd, launchd), opening a URL and VS Code ([launch/](../packages/server/src/launch/)), system notifications ([alerts/notifiers/](../packages/server/src/alerts/notifiers/)), the Tailscale CLI ([access/tailscale/](../packages/server/src/access/tailscale/)), the machine ID ([environment/machine/](../packages/server/src/environment/machine/)), and process tables and tree kills ([holder processes/](../packages/holder/src/processes/)). The startup wiring (`apps/server/src/main.ts`, the holder's `main.ts`) picks each from `process.platform` and passes it in; there is no single platform object.
+
+[tools/platform-reads.mjs](../tools/platform-reads.mjs) enforces this on `npm run verify` and pre-commit: production code reads `process.platform`, or takes `platform` from process or os, only in the wiring, in the domain's `hostPlatform` (Node's platform or a browser's none), and as a parameter's default in the rule tables and selectors it lists. A class that uses an integration picks it once, when it is made.
+
 ## Extension points and plugin architecture
 
 Extension points use two patterns: **interfaces** declared in `packages/domain/src/contract/` (types only, referencing no store, flow, or route types) and **`Registry<T>`** ([packages/shared/src/registry.ts](../packages/shared/src/registry.ts)), which registers entries in display order and rejects duplicate IDs.

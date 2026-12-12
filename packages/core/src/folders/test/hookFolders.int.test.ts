@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answers } from '../answers.js';
 import { lockAddress } from '../hookFolders.js';
 
+/** On macOS a listener holds the flock beside its socket, which a full socket's refusals leave the only sign of it; the hung fixture takes it too. */
+const HUNG_FLOCK = process.platform === 'darwin' ? "const fs = require('node:fs'); fs.openSync(process.env.ADDRESS.replace(/\\.sock$/, '.lock'), fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_NONBLOCK | 0x20, 0o600); " : '';
+
 describe('a busy server lock', () => {
   let profile: string;
 
@@ -23,7 +26,7 @@ describe('a busy server lock', () => {
     const address = lockAddress(profile);
     // A server whose event loop is blocked: the OS accepts the first few connections for it (four pipe instances on Windows, the backlog on
     // Linux), and the next one waits on Windows and is refused with EAGAIN on Linux.
-    const hung = spawn(process.execPath, ['-e', "require('node:net').createServer().listen({ path: process.env.ADDRESS, backlog: 1 }, () => process.send('ready', () => { for (;;); }))"], {
+    const hung = spawn(process.execPath, ['-e', `${HUNG_FLOCK}require('node:net').createServer().listen({ path: process.env.ADDRESS, backlog: 1 }, () => process.send('ready', () => { for (;;); }))`], {
       env: { ...process.env, ADDRESS: address },
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     });

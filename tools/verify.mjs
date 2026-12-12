@@ -20,6 +20,7 @@ import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkTestDependencies } from './test-dependencies.mjs';
 import { checkBoundaries } from './boundaries.mjs';
+import { checkPlatformReads } from './platform-reads.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
@@ -59,6 +60,11 @@ if (blocked.length > 0) {
 
 const testDependencies = checkTestDependencies(root);
 const boundaries = checkBoundaries(root);
+const platformReads = checkPlatformReads(root);
+if (platformReads.length > 0) {
+  console.error(`verify: code that reads the platform outside the wiring and the rule tables (docs/architecture.md § Platforms, tools/platform-reads.mjs):\n${platformReads.join('\n')}`);
+  process.exit(1);
+}
 if (boundaries.length > 0) {
   console.error(`verify: code that breaks the boundary rule (docs/architecture.md § Boundaries, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
   process.exit(1);

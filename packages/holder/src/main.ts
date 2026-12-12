@@ -1,17 +1,21 @@
 import { createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { constants, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { createConnection } from 'node:net';
 import { answers } from '@volant/core/folders/answers';
 import { Host } from './host.js';
 import { closePseudoTerminal, releasePseudoTerminal } from './close.js';
 import { loadNodePty } from './nodePty.js';
 import { spawnPipe } from './pipeChild.js';
-import { MemorySampler, killTree } from './processes.js';
+import { MemorySampler, processSystem } from './processes.js';
 import { PROTOCOL } from './protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from './record.js';
 import { removeRecord, writeRecord } from './writeRecord.js';
+
+/** The macOS flock this holder holds, once taken. */
+let flock: number | null = null;
 
 /** How long the holder stays up while it holds no live session. */
 const IDLE_EXIT_MS = 10 * 60_000;
@@ -36,9 +40,40 @@ function listen(address: string): Promise<Server | null> {
   });
 }
 
+/** macOS's open(2) flag for an exclusive flock(2) lock, which Node's fs.constants lacks. */
+const O_EXLOCK = 0x20;
+
+/**
+ * On macOS, whose busy socket can refuse a connection as if nothing listened, the flock `holder.lock` beside the socket, which the system
+ * releases with this process: null while another holder has it.
+ */
+function holdFlock(volantFolder: string): number | null {
+  try {
+    return openSync(join(volantFolder, 'holder.lock'), constants.O_RDWR | constants.O_CREAT | constants.O_NONBLOCK | O_EXLOCK, 0o600);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EAGAIN' || (error as NodeJS.ErrnoException).code === 'EWOULDBLOCK') {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
 /** Holds the single-instance lock, or null when another live holder holds it. */
 async function holdLock(volantFolder: string): Promise<Server | null> {
   const address = holderLockAddress(volantFolder);
+
+  if (process.platform !== 'win32' && process.platform !== 'linux') {
+    // The flock stays held until this process ends; only its holder replaces the socket file.
+    if (flock === null && (flock = holdFlock(volantFolder)) === null) {
+      return null;
+    }
+
+    rmSync(address, { force: true });
+
+    return listen(address);
+  }
+
   const held = await listen(address);
 
   if (held !== null || process.platform === 'win32') {
@@ -105,7 +140,8 @@ async function main(): Promise<void> {
   const idleExitMs = Number(option('idle-exit-ms') ?? IDLE_EXIT_MS);
   let idleTimer: NodeJS.Timeout | null = null;
   let host: Host | null = null;
-  const sampler = new MemorySampler(() => host?.list().filter((entry) => entry.exitedAt === null).map((entry) => entry.pid) ?? [], undefined, 30_000, (error) => log(`Process memory could not be read: ${error}`));
+  const processes = processSystem(process.platform);
+  const sampler = new MemorySampler(() => host?.list().filter((entry) => entry.exitedAt === null).map((entry) => entry.pid) ?? [], () => processes.table(), 30_000, (error) => log(`Process memory could not be read: ${error}`));
 
   let exiting = false;
   const exit = async (reason: string): Promise<void> => {
@@ -144,7 +180,7 @@ async function main(): Promise<void> {
     build,
     spawnPty: await loadNodePty(),
     spawnPipe: (file, args, options) => spawnPipe(file, args, options),
-    killTree: (pid) => killTree(pid),
+    killTree: (pid) => processes.killTree(pid),
     closePty: (pty) => closePseudoTerminal(pty),
     closeAfterOutput: process.platform === 'win32',
     releasePty: (pty) => void releasePseudoTerminal(pty),

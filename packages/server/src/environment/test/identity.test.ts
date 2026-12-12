@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExecResult } from '@volant/domain/contract/provider';
 import { Store } from '../../db/store.js';
 import { migrated } from '../../db/test/migrated.js';
-import { environmentIdentity, machineGuid, machineHash, readMachineId } from '../identity.js';
+import { environmentIdentity, machineGuid, machineHash, platformUuid, readMachineId } from '../identity.js';
 
 const ids = (...values: string[]) => () => values.shift()!;
 const quiet = () => {};
@@ -103,5 +103,28 @@ describe('the machine ID', () => {
     // A machine ID not yet written at boot is none, so the folder is not taken for a copy.
     await expect(readMachineId(exec, 'linux', files({ '/etc/machine-id': 'uninitialized\n', '/var/lib/dbus/machine-id': 'f9e8d7c6b5a4938271605f4e3d2c1b0a\n' }))).resolves.toBe('f9e8d7c6b5a4938271605f4e3d2c1b0a');
     await expect(readMachineId(exec, 'linux', files({ '/etc/machine-id': 'uninitialized\n' }))).resolves.toBeNull();
+  });
+
+  it("reads IOPlatformUUID from ioreg's answer on macOS", async () => {
+    const stdout = [
+      '+-o Mac15,3  <class IOPlatformExpertDevice, id 0x100000202, registered, matched, active, busy 0 (178 ms), retain 39>',
+      '    {',
+      '      "IOPlatformSerialNumber" = "A1B2C3D4E5"',
+      '      "IOPlatformUUID" = "6B6F2C5B-1A2B-5C3D-9E8F-0123456789AB"',
+      '      "model" = <"Mac15,3">',
+      '    }',
+      '',
+    ].join('\n');
+    const calls: string[][] = [];
+    const read = async (): Promise<string> => {
+      throw new Error('macOS reads no file');
+    };
+
+    await expect(readMachineId(async (file, args) => (calls.push([file, ...args]), answer(stdout)), 'darwin', read)).resolves.toBe('6B6F2C5B-1A2B-5C3D-9E8F-0123456789AB');
+    expect(calls).toEqual([['/usr/sbin/ioreg', '-rd1', '-c', 'IOPlatformExpertDevice']]);
+    await expect(readMachineId(async () => answer('', 1), 'darwin', read)).resolves.toBeNull();
+    await expect(readMachineId(async () => answer('"IOPlatformUUID" = "not-a-uuid"'), 'darwin', read)).resolves.toBeNull();
+    await expect(readMachineId(async () => Promise.reject(new Error('no runner')), 'darwin', read)).resolves.toBeNull();
+    expect(platformUuid('"IOPlatformSerialNumber" = "A1B2C3D4E5"')).toBeNull();
   });
 });

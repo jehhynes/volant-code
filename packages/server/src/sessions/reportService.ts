@@ -187,7 +187,7 @@ export class ReportService {
   private worktreeLinked(sessionId: string, path: string): boolean {
     const session = this.deps.sessions.session(sessionId);
     const item = session === null ? null : this.deps.work.workItem(session.workItemId);
-    const key = pathKeyOn(process.platform);
+    const key = pathKeyOn();
 
     return item !== null && this.deps.work.worktreesFor(item.ticketId).some((worktree) => key(worktree.path) === key(path));
   }

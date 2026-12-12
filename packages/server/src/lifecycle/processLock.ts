@@ -24,6 +24,11 @@ export function lockAddress(dir: string, name: string, platform: NodeJS.Platform
   return join(resolve(dir), `${name}.lock`);
 }
 
+/** Whether the platform's locks are names the system frees with their process (`lockAddress`), rather than files held open with a flock. */
+export function namedLock(platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' || platform === 'linux';
+}
+
 /** The real path of a folder, or its resolved path while it does not exist. */
 function realFolder(dir: string): string {
   try {
@@ -87,10 +92,10 @@ async function poll(take: () => Promise<Held | null> | Held | null, deadline: nu
  * Takes the lock `name` of `dir`, waiting up to `waitMs` while another holder has it. Answers the held lock, or null when it is still taken;
  * throws when the lock cannot be taken for another reason. A lock is taken once, even by the process that holds it.
  */
-export async function takeLock(dir: string, name: string, waitMs: number): Promise<Lock | null> {
+export async function takeLock(dir: string, name: string, waitMs: number, platform: NodeJS.Platform = process.platform): Promise<Lock | null> {
   const deadline = Date.now() + waitMs;
-  const address = lockAddress(dir, name);
-  const lock = await poll(() => (process.platform === 'win32' || process.platform === 'linux' ? listen(address) : lockFile(address)), deadline);
+  const address = lockAddress(dir, name, platform);
+  const lock = await poll(() => (namedLock(platform) ? listen(address) : lockFile(address)), deadline);
 
   return lock === null ? null : { release: () => release(lock) };
 }

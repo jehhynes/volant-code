@@ -1,7 +1,8 @@
 import type { Exec } from '@volant/domain/contract/provider';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { RemoteAccess } from './pageAccess.js';
-import { tailscaleIdentity } from './tailscale.js';
+import { tailscaleCli, tailscaleIdentity } from './tailscale.js';
+import type { TailscaleCli } from './tailscale/cli.js';
 
 /** How long after Tailscale fails to answer that it is asked again, as after a boot, where Tailscale connects after the server starts. */
 export const TAILSCALE_RETRY_MS = 30_000;
@@ -30,7 +31,12 @@ export class RemoteAccessReader {
   private changed: () => void = () => {};
   private retry: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly deps: { exec: Exec; log(line: string, level?: LogLevel): void; retryMs?: number }) {}
+  /** This computer's Tailscale CLI, picked once. */
+  readonly #cli: TailscaleCli;
+
+  constructor(private readonly deps: { exec: Exec; log(line: string, level?: LogLevel): void; retryMs?: number; tailscale?: TailscaleCli }) {
+    this.#cli = deps.tailscale ?? tailscaleCli();
+  }
 
   /** Who is let in now. */
   current(): RemoteAccess {
@@ -88,7 +94,7 @@ export class RemoteAccessReader {
 
   /** Asks Tailscale for this machine's name and owner, and asks again later while it does not answer; `retrying` logs only a change. */
   #askTailscale(web: RemoteSettings, mine: number, retrying: boolean): void {
-    void tailscaleIdentity(this.deps.exec).then((found) => {
+    void tailscaleIdentity(this.deps.exec, this.#cli).then((found) => {
       if (mine !== this.reads) {
         return;
       }

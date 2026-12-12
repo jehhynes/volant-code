@@ -27,7 +27,7 @@ const NO_SOURCES: BaseSources = { stored: () => new Map(), repository: async () 
 
 /** The bases of a work item's read: its view's stored override, never one a request names, and its repository's. */
 async function itemBases(sources: BaseSources, target: TabsTarget): Promise<Bases> {
-  const key = pathKeyOn(process.platform);
+  const key = pathKeyOn();
   const stored = target.workItemId === null ? undefined : [...sources.stored(target.workItemId)].find(([path]) => key(path) === key(target.folder))?.[1];
 
   return { view: stored ?? null, repository: await sources.repository(target.folder) };

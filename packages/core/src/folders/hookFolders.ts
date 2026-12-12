@@ -45,11 +45,9 @@ export function serverRunning(volantFolder: string): Promise<boolean> {
   return answers(lockAddress(dirname(volantFolder)));
 }
 
-const sameFolder = (a: string, b: string) => caseKey(resolve(a), process.platform) === caseKey(resolve(b), process.platform);
-
 /** Whether a Volant Code folder is the user's own, `~/.volant`, whose hook entries a server never removes, even its own when it stops. */
-export function isProfileFolder(volantFolder: string, home: string = homedir()): boolean {
-  return sameFolder(volantFolder, volantFolderOf(home));
+export function isProfileFolder(volantFolder: string, home: string = homedir(), platform: NodeJS.Platform = process.platform): boolean {
+  return caseKey(resolve(volantFolder), platform) === caseKey(resolve(volantFolderOf(home)), platform);
 }
 
 /** Whether nothing is at a path; a path that cannot be checked, such as one in a folder this user may not read, counts as there. */

@@ -9,8 +9,10 @@ import type { PipeTail } from '../client.js';
 import { Host } from '../host.js';
 import type { HostOptions } from '../host.js';
 import { spawnPipe } from '../pipeChild.js';
-import { killTree } from '../processes.js';
+import { processSystem } from '../processes.js';
 import type { SpawnRequest } from '../protocol.js';
+
+const killTree = (pid: number) => processSystem(process.platform).killTree(pid);
 
 const TOKEN = 'b'.repeat(64);
 const hosts: Host[] = [];
