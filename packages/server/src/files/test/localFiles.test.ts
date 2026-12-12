@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +9,7 @@ import { mediaOf } from '../../changes/changes.js';
 import { allowedPath, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, rawMime } from '../localFiles.js';
 import { claudeTempName, scratchpadRoots } from '@volant/claude';
 import type { LocalRoots } from '../localFiles.js';
+import { UPLOADED_NAME } from '../../conversation/uploads.js';
 
 let dir: string;
 let work: string;
@@ -135,6 +136,47 @@ describe('allowedPath', () => {
     expect(await allowedPath({ ...roots, files: [join(dir, 'outside')] }, join(dir, 'outside'))).toBeNull();
     symlinkSync(join(dir, 'outside'), join(dir, 'to-outside'), 'junction');
     expect(await allowedPath({ ...roots, files: [join(dir, 'to-outside')] }, join(dir, 'to-outside'))).toBeNull();
+  });
+
+  it('takes a file a page attached, directly in the upload folder under a name Volant Code gives, and nothing else there or beside it', async () => {
+    const folder = join(dir, 'volant-pasted');
+    const uploads = { folder, names: UPLOADED_NAME };
+    const picture = join(folder, 'pasted-20261212-101500-0a1b2c.png');
+    const attached = join(folder, 'attached-20261212-101500-0a1b2c-notes.txt');
+
+    mkdirSync(join(folder, 'pasted-20261212-101500-ffffff.png'), { recursive: true });
+    writeFileSync(picture, 'png');
+    writeFileSync(attached, 'notes');
+    writeFileSync(join(folder, 'shot.png'), 'png');
+    writeFileSync(join(folder, 'pasted-20261212-101500-ffffff.png', 'pasted-20261212-101500-000000.png'), 'png');
+    symlinkSync(join(dir, 'outside'), join(folder, 'attached-20261212-101500-0a1b2c-out'), 'junction');
+
+    // Without the upload folder, an attached file lies in no root.
+    expect(await allowedPath(roots, picture)).toBeNull();
+    expect(await allowedPath({ ...roots, uploads }, picture)).toBe(await realpath(picture));
+    expect(await allowedPath({ ...roots, uploads }, pathToFileURL(attached).href)).toBe(await realpath(attached));
+    // Another name, a folder with an attached file's name, a file in it, and a junction out are refused.
+    expect(await allowedPath({ ...roots, uploads }, join(folder, 'shot.png'))).toBeNull();
+    expect(await allowedPath({ ...roots, uploads }, join(folder, 'pasted-20261212-101500-ffffff.png'))).toBeNull();
+    expect(await allowedPath({ ...roots, uploads }, join(folder, 'pasted-20261212-101500-ffffff.png', 'pasted-20261212-101500-000000.png'))).toBeNull();
+    expect(await allowedPath({ ...roots, uploads }, join(folder, 'attached-20261212-101500-0a1b2c-out', 'secret.txt'))).toBeNull();
+    expect(await allowedPath({ ...roots, uploads }, folder)).toBeNull();
+    // A paired device's roots read it too.
+    expect(await allowedPath({ ...localRoots({ folder: work, cwd: work }, [], null, true), uploads }, picture)).toBe(await realpath(picture));
+    // A never folder that does not resolve refuses it, as it does a single file.
+    expect(await allowedPath({ ...roots, uploads, never: [join(dir, 'missing')] }, picture)).toBeNull();
+    // A folder of another owner, as another user could make one first in a shared temporary folder, is refused.
+    expect(await allowedPath({ ...roots, uploads: { ...uploads, owner: lstatSync(folder).uid + 1 } }, picture)).toBeNull();
+  });
+
+  it('refuses an upload folder that is itself a link or junction, whatever its target holds', async () => {
+    const target = join(dir, 'outside');
+    const picture = join(target, 'pasted-20261212-101500-0a1b2c.png');
+
+    writeFileSync(picture, 'png');
+    symlinkSync(target, join(dir, 'volant-pasted'), 'junction');
+    expect(await allowedPath({ ...roots, uploads: { folder: join(dir, 'volant-pasted'), names: UPLOADED_NAME } }, join(dir, 'volant-pasted', 'pasted-20261212-101500-0a1b2c.png'))).toBeNull();
+    expect(await allowedPath({ ...roots, uploads: { folder: join(dir, 'volant-pasted'), names: UPLOADED_NAME } }, picture)).toBeNull();
   });
 
   it('never takes a single file inside a never folder, such as the Volant Code folder, by any spelling or link', async () => {

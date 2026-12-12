@@ -1,4 +1,4 @@
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { looksBinary, rawMime } from '../changes/changes.js';
 import { readLimited } from './byteLimit.js';
 import type { LocalFileView } from '@volant/shared/routes/fileRoutes';
 import { openFile } from './openFile.js';
-import { realPath, under } from './realPath.js';
+import { realPath, sameReal, under } from './realPath.js';
 
 /** The most bytes of a text, code or Markdown file the page is sent. */
 export const LOCAL_TEXT_MAX_BYTES = 4 * 1024 * 1024;
@@ -16,7 +16,7 @@ export const LOCAL_RAW_MAX_BYTES = 32 * 1024 * 1024;
 /** The most entries a folder's listing holds. */
 export const LOCAL_DIR_MAX = 500;
 /** Why a paired device gets no folder and no file outside its session's working folder and work item's checkouts. */
-export const LOCAL_FILES_PAIRED_ONLY = 'On a paired device, only files in the session’s working folder and its work item’s worktree and repository open, not folders or files elsewhere.';
+export const LOCAL_FILES_PAIRED_ONLY = 'On a paired device, only files in the session’s working folder, its work item’s worktree and repository, its artifacts and files attached from the composer open, not folders or files elsewhere.';
 
 const MARKDOWN = new Set(['md', 'markdown']);
 
@@ -29,6 +29,12 @@ export interface LocalRoots {
   harnessRoots?: () => Promise<readonly string[]>;
   /** Single files that may be read wherever they are, by real path, such as the selected work item's artifacts, except inside `never`. */
   files?: string[];
+  /**
+   * The folder the page's attached files are written to, and the names Volant Code gives them there: such a file, directly in the folder, may
+   * be read, so an attached picture's preview and a reply's or state's picture of it show. Outside Windows, `owner` is the user ID the folder
+   * must belong to.
+   */
+  uploads?: { folder: string; names: RegExp; owner?: number };
   /** Folders nothing is read from, through `files` or any root, such as the Volant Code folder, which holds the server's keys and sign-ins. */
   never?: string[];
   /** Whether a folder's entries may be listed; false for a paired device. */
@@ -166,6 +172,29 @@ async function singleFile(roots: LocalRoots, real: string): Promise<boolean> {
 }
 
 /**
+ * Whether `real`, a real path, is a file Volant Code wrote for the page in the upload folder: a regular file directly in it, by its real path,
+ * with one of the names it gives such files. The folder must be a plain folder, not a link or junction, and outside Windows its `owner`'s, as
+ * the upload's writer requires; and every `never` folder must resolve, as for a single file. A folder or link with such a name is none.
+ */
+async function uploadedFile(roots: LocalRoots, uploads: NonNullable<LocalRoots['uploads']>, real: string): Promise<boolean> {
+  const folder = await lstat(uploads.folder).catch(() => null);
+
+  if (folder === null || folder.isSymbolicLink() || !folder.isDirectory() || (uploads.owner !== undefined && folder.uid !== uploads.owner)) {
+    return false;
+  }
+
+  for (const never of roots.never ?? []) {
+    if ((await realPath(never)) === null) {
+      return false;
+    }
+  }
+
+  const top = await realPath(uploads.folder);
+
+  return top !== null && sameReal(top, dirname(real)) && uploads.names.test(basename(real)) && (await stat(real).catch(() => null))?.isFile() === true;
+}
+
+/**
  * The real path of a link's target when it lies in one of the roots, or null: resolved by real path, so a link or junction out of a root is
  * refused, a `.git` folder is never read, and a root that is a drive or filesystem root is no root.
  */
@@ -188,6 +217,10 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
   }
 
   if ((roots.files ?? []).length > 0 && (await singleFile(roots, real))) {
+    return real;
+  }
+
+  if (roots.uploads !== undefined && (await uploadedFile(roots, roots.uploads, real))) {
     return real;
   }
 

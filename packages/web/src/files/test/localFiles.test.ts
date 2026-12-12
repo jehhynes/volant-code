@@ -677,7 +677,7 @@ describe('local file tabs', () => {
   });
 
   it("opens a link on a paired device's page too, and shows why the server refuses a folder or a file outside the working folder", async () => {
-    const refusal = { status: 404, body: { error: 'On a paired device, only files in the session’s working folder and its work item’s worktree and repository open, not folders or files elsewhere.' } };
+    const refusal = { status: 404, body: { error: 'On a paired device, only files in the session’s working folder, its work item’s worktree and repository, its artifacts and files attached from the composer open, not folders or files elsewhere.' } };
 
     answers['D:/w/.wip/shots/'] = refusal;
     answers['../secret.txt'] = refusal;

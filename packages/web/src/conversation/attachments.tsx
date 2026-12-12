@@ -1,7 +1,9 @@
 // Files attached to a message from the composer: each work item's files in the attachments slice, which only this
 // module writes, kept over a reload; each one's upload to the server; and their chips above the box.
+import { useState } from 'preact/hooks';
+import { LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
 import { UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
-import { upload as post } from '../connection/call.js';
+import { routeUrl, upload as post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { RequestDeps } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';
@@ -24,9 +26,17 @@ export interface Attached {
   readonly abort: AbortController | null;
   /**
    * A picture's preview, an address of its bytes in this page, made once the server took it as a picture and released when its chip goes; null
-   * for any other file and for a picture kept from before a reload, whose bytes the page no longer has.
+   * for any other file and for a picture kept from before a reload, whose bytes the page no longer has (`kept`).
    */
   readonly preview: string | null;
+}
+
+/**
+ * The files as their chips draw them: a picture kept from before a reload, which has no preview of its own, reads its preview from the server,
+ * by the path the server wrote it to, through the page key `key`'s local file route; with no key, it has none.
+ */
+export function previewed(files: readonly Attached[], key: PageKey | null): readonly Attached[] {
+  return key === null ? files : files.map((one) => (one.image && one.path !== null && one.preview === null ? { ...one, preview: routeUrl(LOCAL_FILE_RAW, key, { path: one.path }) } : one));
 }
 
 type Kept = Record<string, Array<{ name: string; path: string; image: boolean }>>;
@@ -210,15 +220,17 @@ export type Attachments = ReturnType<typeof attachments>;
 
 /**
  * One attached file: a spinner while the server takes it, then a picture's preview, which opens it in the picture viewer (`view-picture`,
- * pageFeatures.ts), or a file or picture icon; its name; and a button that removes it.
+ * pageFeatures.ts), or a file or picture icon, as for a preview that did not load, such as one the server deleted after a week; its name; and a
+ * button that removes it.
  */
 function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }) {
   const icon = file.path === null ? 'loading codicon-modifier-spin' : file.image ? 'file-media' : 'file';
+  const [failed, setFailed] = useState<string | null>(null);
 
   return (
     <span class="attachment" role="listitem" data-attachment={file.id} title={file.path === null ? `Attaching ${file.name}…` : file.name}>
-      {file.path !== null && file.preview !== null ? (
-        <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} title={`Open ${file.name} in the picture viewer`} data-action="view-picture" draggable={false} />
+      {file.path !== null && file.preview !== null && failed !== file.preview ? (
+        <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} title={`Open ${file.name} in the picture viewer`} data-action="view-picture" draggable={false} onError={() => setFailed(file.preview)} />
       ) : (
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
       )}

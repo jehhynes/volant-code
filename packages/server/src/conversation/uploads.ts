@@ -19,7 +19,9 @@ const UPLOAD_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 /** The longest name an attached file keeps after its time and random part. */
 const NAME_CHARS = 80;
 /** The names Volant Code gives attached files and pasted images; cleanup deletes only these. */
-const UPLOADED_NAME = /^(pasted-\d{8}-\d{6}-[0-9a-f]{6}\.(png|jpg|gif|webp)|attached-\d{8}-\d{6}-[0-9a-f]{6}-[A-Za-z0-9._-]+)$/;
+export const UPLOADED_NAME = /^(pasted-\d{8}-\d{6}-[0-9a-f]{6}\.(png|jpg|gif|webp)|attached-\d{8}-\d{6}-[0-9a-f]{6}-[A-Za-z0-9._-]+)$/;
+/** The upload folder as the local file routes read it back: its files with these names, the folder this user's outside Windows. */
+export const UPLOADS = { folder: UPLOAD_DIR, names: UPLOADED_NAME, ...(sharedTempOwner() === undefined ? {} : { owner: sharedTempOwner()! }) };
 /** File extensions that require a supported image signature. */
 const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp)$/i;
 

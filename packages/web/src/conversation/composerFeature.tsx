@@ -16,7 +16,7 @@ import type { Store } from '../shell/store.js';
 import { clearToast, showToast } from '../shell/toast.js';
 import type { Pool } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
-import { attachments } from './attachments.js';
+import { attachments, previewed } from './attachments.js';
 import type { Attached } from './attachments.js';
 import type { CardLinks } from './cardLinks.js';
 import { Composer, DraftNote } from './composer.js';
@@ -278,7 +278,7 @@ export function composerFeature(
           chip: cards.chip(),
           sent,
           menu: list.shown(),
-          files: shownFiles(),
+          files: previewed(shownFiles(), connection.key()),
           text: typed,
           live,
           placeholder: placeholder(full),

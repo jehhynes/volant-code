@@ -56,7 +56,7 @@ import { ConversationService } from './conversation/conversation.js';
 import { conversationRoutes } from './conversation/conversationRoutes.js';
 import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
-import { pageUploadRoute } from './conversation/uploads.js';
+import { pageUploadRoute, UPLOADS } from './conversation/uploads.js';
 import { pageResumeRoute, pageSessionStopRoute } from './sessions/pageResume.js';
 import { interruptRoute, ModeSwitch, switchModeRoute } from './sessions/modeSwitch.js';
 import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
@@ -820,7 +820,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       repository: (folder) => repositories.repoBase(folder),
     }),
     ...worktreeRoutes(pageWorktrees),
-    ...localFileRoutes(pageLocalFiles({ store, settings, harnessRoots: (session) => harnessRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
+    ...localFileRoutes(pageLocalFiles({ store, settings, harnessRoots: (session) => harnessRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real), uploads: UPLOADS })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
     ...dictationLogRoutes((line) => log(line), now),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, harnesses: registered }),

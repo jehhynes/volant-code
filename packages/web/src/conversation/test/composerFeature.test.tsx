@@ -1346,6 +1346,31 @@ describe('attaching files from the composer', () => {
     second.close();
   });
 
+  it("previews a picture kept over a reload from the file the server wrote, and a file's icon once that preview does not load", async () => {
+    const { fetch, waiting: uploads } = heldFetch();
+    const first = start({}, { fetch });
+
+    pick(first.host, [new File([new Uint8Array([0x89, 0x50])], 'shot.png', { type: 'image/png' }), new File(['n'], 'notes.txt', { type: 'text/plain' })]);
+    uploads[0]!.answer(200, { path: 'C:\\Temp\\volant-pasted\\pasted-1.png', image: true });
+    uploads[1]!.answer(200, { path: 'C:\\Temp\\volant-pasted\\attached-1-notes.txt', image: false });
+    await flush();
+    first.close();
+
+    // The page no longer has the picture's bytes: its preview is read from the server's local file route by the path the server wrote it to.
+    const second = start({}, { fetch });
+    const preview = second.host.querySelector<HTMLImageElement>('img.attachment-preview')!;
+
+    expect(chipNames(second.host)).toEqual([['shot.png', 'attachment-preview'], ['notes.txt', 'codicon codicon-file']]);
+    expect(preview.getAttribute('src')).toBe(`/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('C:\\Temp\\volant-pasted\\pasted-1.png')}`);
+    expect([preview.alt, preview.dataset['action']]).toEqual(['shot.png', 'view-picture']);
+
+    // A file the server deleted, or will not send, leaves the picture's icon.
+    preview.dispatchEvent(new Event('error'));
+    await flush();
+    expect(chipNames(second.host)).toEqual([['shot.png', 'codicon codicon-file-media'], ['notes.txt', 'codicon codicon-file']]);
+    second.close();
+  });
+
   it('attaches files pasted without text and dropped from the computer, and none for a session the page cannot talk to', async () => {
     const { fetch, waiting: uploads } = heldFetch();
     const { host: composer, box: input, page, composer: feature, close } = start({}, { fetch });

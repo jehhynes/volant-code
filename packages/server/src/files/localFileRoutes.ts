@@ -28,15 +28,17 @@ export interface PageLocalFilesDeps {
   volantFolder: string;
   /** The artifact the page's work item has at a real path, which opens as that artifact's tab; null for none. */
   artifactAt(scope: WorkItemScope, real: string): string | null;
+  /** The folder the page's attached files are written to and the names they get there, which any page of the work item may read back. */
+  uploads?: { folder: string; names: RegExp; owner?: number };
 }
 
 /**
  * Opens what a link in the page's selected conversation names, inside the conversation's folders: its own, each of its work item's sessions'
  * working folder and scratchpad, and its ticket's worktree and repository root; for a paired device, only the current
- * session's working folder and those checkouts. A file that is one of the work item's artifacts opens as that artifact, and an external
- * artifact's file, such as an approval's draft, opens wherever it is.
+ * session's working folder and those checkouts. A file that is one of the work item's artifacts opens as that artifact, an external
+ * artifact's file, such as an approval's draft, opens wherever it is, and so does a file a page attached (`uploads`), on any device.
  */
-export function pageLocalFiles({ store, settings, harnessRoots, volantFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
+export function pageLocalFiles({ store, settings, harnessRoots, volantFolder, artifactAt, uploads }: PageLocalFilesDeps): OpenLocal {
   return async (scope, target, paired) => {
     const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
     const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
@@ -47,7 +49,7 @@ export function pageLocalFiles({ store, settings, harnessRoots, volantFolder, ar
     // Each by its kept real path, so one a link has since replaced, or a folder of which, leads elsewhere and is no artifact (`singleFile`).
     const files = store.conversations.artifacts(scope.workItemId).map((entry) => entry.path);
 
-    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, harnessRoots), files, never: [volantFolder] }, target, (real) => artifactAt(scope, real));
+    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, harnessRoots), files, never: [volantFolder], ...(uploads === undefined ? {} : { uploads }) }, target, (real) => artifactAt(scope, real));
   };
 }
 
