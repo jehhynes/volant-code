@@ -160,7 +160,6 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     closed: artifacts.closed,
     unread: artifacts.unread,
     archived: artifacts.archived,
-    opened: artifacts.opened,
     now: () => ports.now(),
     show: (path) => openArtifactTab(path),
     // Closing an artifact's tab hides it for the work item on every device, until a newer version; the More menu still lists it.

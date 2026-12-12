@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCHIVE_KEEP, archivedArtifacts, byActivity, closedArtifacts, openArtifactsSeen, openedArtifact, parseArtifactsSeen, unreadArtifacts } from '../artifactState.js';
+import { ARCHIVE_KEEP, archivedArtifacts, byActivity, byChange, closedArtifacts, openArtifactsSeen, openedArtifact, parseArtifactsSeen, unreadArtifacts } from '../artifactState.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
@@ -72,12 +72,20 @@ describe('the archived artifacts', () => {
 });
 
 describe('the artifacts by activity', () => {
-  it('orders them by the latest of their change, their announcement and their opening on this device, then by name', () => {
+  it('ranks them for the archive by the latest of their change, their announcement and their opening on this device, then by name', () => {
     const list = [0, 1, 2, 3, 4].map((index): ArtifactView => ({ ...artifact(index), updatedAt: 100 + index }));
     const announced = list.map((one) => (one.path === 'chat/a1.md' ? { ...one, announcedAt: 500 } : one));
 
     expect(byActivity(announced, { 'chat/a0.md': 600, 'chat/a2.md': 104 }).map((one) => one.path)).toEqual(['chat/a0.md', 'chat/a1.md', 'chat/a2.md', 'chat/a4.md', 'chat/a3.md']);
     expect(byActivity(list, undefined).map((one) => one.path)).toEqual(['chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+  });
+
+  it('orders them for the strip, More and the Artifacts tab by the later of their change and their announcement alone, then by name', () => {
+    const list = [0, 1, 2, 3, 4].map((index): ArtifactView => ({ ...artifact(index), updatedAt: 100 + index }));
+    const announced = list.map((one) => (one.path === 'chat/a1.md' ? { ...one, announcedAt: 500 } : one));
+
+    expect(byChange(announced).map((one) => one.path)).toEqual(['chat/a1.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a0.md']);
+    expect(byChange([...list, { ...artifact(9), path: 'chat/b.md', updatedAt: 104 }]).map((one) => one.path)).toEqual(['chat/a4.md', 'chat/b.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
   });
 });
 

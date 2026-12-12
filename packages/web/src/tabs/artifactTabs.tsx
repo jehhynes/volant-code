@@ -1,8 +1,8 @@
-// The artifacts' kind of tab: a tab per artifact neither closed nor archived, latest activity first, and More's row for each artifact.
+// The artifacts' kind of tab: a tab per artifact neither closed nor archived, latest change first, and More's row for each artifact.
 import type { VNode } from 'preact';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { artifactType } from '../files/artifactIcon.js';
-import { activityOf, byActivity } from '../files/artifactState.js';
+import { byChange, changedAt } from '../files/artifactState.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';
 import { timeAgo as ago } from '@volant/shared/time';
@@ -31,15 +31,14 @@ function ArtifactTab({ artifact, selected, unread, now, input }: { artifact: Art
   });
 }
 
-/** The row of More for an artifact whose tab is hidden, closed or archived, aged by its latest activity (`activityOf`), the order More lists it in. */
-function artifactRow(artifact: ArtifactView, unread: boolean, at: number, now: number, input: ArtifactsStripInput): VNode {
-  return <MenuRow attrs={{ 'data-action': 'artifact', 'data-path': artifact.path }} onClick={() => input.show(artifact.path)} icon={<FileIcon path={artifact.path} />} label={artifact.title} type={artifactType(artifact).name} note={ago(at, now)} unread={unread} title={artifact.file ?? artifact.path} />;
+/** The row of More for an artifact, aged by its last change or announcement (`changedAt`), the order More lists it in; marked while its tab is selected. */
+function artifactRow(artifact: ArtifactView, unread: boolean, selected: boolean, now: number, input: ArtifactsStripInput): VNode {
+  return <MenuRow attrs={{ 'data-action': 'artifact', 'data-path': artifact.path }} onClick={() => input.show(artifact.path)} icon={<FileIcon path={artifact.path} />} label={artifact.title} type={artifactType(artifact).name} note={ago(changedAt(artifact), now)} unread={unread} selected={selected} title={artifact.file ?? artifact.path} />;
 }
 
 /**
  * What the artifact tabs read: the work item's artifacts, the one the Artifacts pane shows, those whose tabs are closed (`closedArtifacts`),
- * those this device has not shown at their version (`unreadArtifacts`), those archived on it (`archivedArtifacts`) with when it last opened
- * each, and the time for their ages.
+ * those this device has not shown at their version (`unreadArtifacts`), those archived on it (`archivedArtifacts`), and the time for their ages.
  */
 export interface ArtifactsStripInput {
   artifacts(): readonly ArtifactView[];
@@ -47,7 +46,6 @@ export interface ArtifactsStripInput {
   closed(): ReadonlySet<string>;
   unread(): ReadonlySet<string>;
   archived(): ReadonlySet<string>;
-  opened(): Readonly<Record<string, number>>;
   now(): number;
   /** An artifact's tab or More row chosen: opens its tab. */
   show(path: string): void;
@@ -56,47 +54,49 @@ export interface ArtifactsStripInput {
 }
 
 /**
- * The artifacts in one order, the latest activity first (`byActivity`), each with a close mark, but those closed or archived unless shown; the
- * unread dot while this device has not shown its version. More lists, in the same order, each artifact whose tab does not show, closed ones in
- * their places, then the archived ones under its Show more row; choosing one opens its tab again.
+ * The artifacts in one order, the latest change or announcement first (`byChange`), so choosing one moves none; each tab with a close mark, but
+ * those closed or archived unless shown, and the unread dot while this device has not shown its version. More lists every artifact in the same
+ * order, those with a tab in the strip too, so its list is the same at any width, the selected one marked; the archived ones under its Show more
+ * row. Choosing a row opens its tab.
  */
 export function artifactsStrip(input: ArtifactsStripInput): StripKind {
-  /**
-   * The artifacts by latest activity, each with that activity, whether its tab shows in the strip (neither closed nor archived, or the one
-   * shown), whether it is archived and whether it is unread.
-   */
-  const artifacts = (context: PaneContext): Array<{ artifact: ArtifactView; at: number; tabbed: boolean; archived: boolean; unread: boolean }> => {
+  /** The artifacts in order, each with whether its tab shows in the strip (neither closed nor archived, or the one shown), whether it is selected, archived and unread. */
+  const artifacts = (context: PaneContext): Array<{ artifact: ArtifactView; tabbed: boolean; selected: boolean; archived: boolean; unread: boolean }> => {
     const closed = input.closed();
     const unread = input.unread();
     const archived = input.archived();
     const open = input.open();
-    const opened = input.opened();
 
-    return byActivity(input.artifacts(), opened).map((artifact) => {
-      const tabbed = (!closed.has(artifact.path) && !archived.has(artifact.path)) || (context.shown === 'artifacts' && artifact.path === open);
+    return byChange(input.artifacts()).map((artifact) => {
+      const selected = context.shown === 'artifacts' && artifact.path === open;
+      const tabbed = (!closed.has(artifact.path) && !archived.has(artifact.path)) || selected;
 
-      return { artifact, at: activityOf(artifact, opened), tabbed, archived: !tabbed && archived.has(artifact.path), unread: unread.has(artifact.path) };
+      return { artifact, tabbed, selected, archived: !tabbed && archived.has(artifact.path), unread: unread.has(artifact.path) };
     });
   };
 
   return {
     tabs: (context) => {
       const now = input.now();
-      const open = input.open();
 
       return artifacts(context)
         .filter((one) => one.tabbed)
-        .map(({ artifact, at, unread }): TabView => {
-          const selected = context.shown === 'artifacts' && artifact.path === open;
-
-          return { id: `artifact:${artifact.path}`, fit: FIT_REST, selected, unread, closable: true, subject: artifact.path, tab: () => ArtifactTab({ artifact, selected, unread, now, input }), row: () => artifactRow(artifact, unread, at, now, input) };
-        });
+        .map(({ artifact, selected, unread }): TabView => ({
+          id: `artifact:${artifact.path}`,
+          fit: FIT_REST,
+          selected,
+          unread,
+          closable: true,
+          subject: artifact.path,
+          tab: () => ArtifactTab({ artifact, selected, unread, now, input }),
+          row: () => artifactRow(artifact, unread, selected, now, input),
+        }));
     },
-    // Every artifact, so More lists a hidden tab's row among the closed ones in one order.
+    // Every artifact, a tabbed one's row standing for its tab.
     more: (context) => {
       const now = input.now();
 
-      return artifacts(context).map(({ artifact, at, tabbed, archived, unread }) => ({ unread, archived, ...(tabbed ? { tab: `artifact:${artifact.path}` } : {}), row: () => artifactRow(artifact, unread, at, now, input) }));
+      return artifacts(context).map(({ artifact, tabbed, selected, archived, unread }) => ({ unread, archived, ...(tabbed ? { tab: `artifact:${artifact.path}` } : {}), row: () => artifactRow(artifact, unread, selected, now, input) }));
     },
   };
 }

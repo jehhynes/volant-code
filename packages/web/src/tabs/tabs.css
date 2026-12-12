@@ -64,7 +64,7 @@
   @media (hover: hover) { &:hover { background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 15 / 14), transparent); } }
   @media (hover: none), (pointer: coarse) { margin-right: calc(-1 * var(--vc-tab-pad)); border-radius: 0; }
 }
-/* More, its icon alone, at the strip's end after its tabs, while some tabs do not fit or some artifacts are closed, opening a menu of them. It and
+/* More, its icon alone, at the strip's end after its tabs, while some tabs do not fit or the work item has artifacts, opening a menu of them. It and
    the maximize button have no border of their own, so the last tab's border is the only line between them, whether or not they touch. */
 .tab-more { position: relative; display: flex; flex: none; margin-left: auto;
   & > .tab { --vc-tab-pad: calc(var(--vc-space) * 3); flex: none; min-width: 0; max-width: none; border-right: none;
@@ -84,6 +84,10 @@
   & .title { display: flex; align-items: center; gap: var(--vc-gap-inline); padding-block: 0; }
   & .title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & .menu-gutter { margin-right: var(--vc-gap-inline); }
+  /* The row of the selected tab, as an artifact's that More repeats; focused or hovered, it shows as any row does. */
+  & .menu-row.selected:not(:focus) { background: var(--vc-selected-background);
+    @media (hover: hover) { &:hover { background: var(--vc-menu-selection); } }
+  }
 }
 .tab.panel-max { flex: none; min-width: var(--vc-target, 0); max-width: none; justify-content: center; margin-left: auto; padding: 0 var(--vc-button-padding-x-compact); border-right: none; cursor: pointer; }
 /* The maximize button is no tab: it keeps the strip's background when focused or pressed, so it never looks chosen, shows the focus outline

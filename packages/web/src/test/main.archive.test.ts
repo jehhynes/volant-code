@@ -49,14 +49,30 @@ describe('the archived artifacts on the page', () => {
     await rendered();
     await click('[data-action="actions"]');
     await click('.actions-menu [data-action="row-history"]');
+    return { source: FakeSource.last! };
   };
 
-  it('moves a chosen artifact tab to the front of the strip, keeping its focus, so the arrows go on from it', async () => {
+  it('keeps a chosen artifact tab in its place, with its focus, so the arrows go on from it', async () => {
     await start(twelve, Object.fromEntries(twelve.map((one) => [one.path, one.updatedAt])));
+    const before = tabPaths();
     const tab = () => root.querySelector<HTMLElement>('#detail .artifact-tab[data-path="@6/a5.md"] [role="tab"]')!;
 
     tab().focus();
     await click('#detail .artifact-tab[data-path="@6/a5.md"] [role="tab"]');
+    expect(tabPaths()).toEqual(before);
+    expect(document.activeElement).toBe(tab());
+    act(() => void tab().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+    await rendered();
+    expect((document.activeElement as HTMLElement).closest<HTMLElement>('.artifact-tab')!.dataset['path']).toBe('@5/a4.md');
+  });
+
+  it('keeps the focus on an artifact tab that a new announcement moves to the front, so the arrows go on from it', async () => {
+    const { source } = await start(twelve, Object.fromEntries(twelve.map((one) => [one.path, one.updatedAt])));
+    const tab = () => root.querySelector<HTMLElement>('#detail .artifact-tab[data-path="@6/a5.md"] [role="tab"]')!;
+
+    tab().focus();
+    act(() => source.emit('artifact', { artifact: { ...twelve[5]!, announcedAt: NOW } }));
+    await rendered();
     expect(tabPaths()[0]).toBe('@6/a5.md');
     expect(document.activeElement).toBe(tab());
     act(() => void tab().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
@@ -72,20 +88,25 @@ describe('the archived artifacts on the page', () => {
     await start([twelve[0]!, moved, ...twelve.slice(2)], seen);
     expect(tabPaths()).toEqual(['@12/a11.md', '@11/a10.md', '@10/a9.md', '@9/a8.md', '@8/a7.md', '@7/a6.md', '@6/a5.md', '@5/a4.md', '@4/a3.md', '@3/a2.md', '@1/a0.md']);
 
+    // More repeats every artifact kept, those with tabs too.
     await click('#detail [data-action="tab-menu"]');
-    expect(menuRows()).toEqual(['archived-artifacts']);
+    expect(menuRows()).toEqual([...tabPaths(), 'archived-artifacts']);
     // Showing the archived rows keeps the menu open.
     await click('#detail .tab-menu [data-action="archived-artifacts"]');
-    expect(menuRows()).toEqual(['archived-artifacts', '@2/a1.md']);
+    expect(menuRows()).toEqual([...tabPaths(), 'archived-artifacts', '@2/a1.md']);
 
     await click('#detail .tab-menu [data-path="@2/a1.md"]');
     expect(root.querySelector('#detail .tab-menu')).toBeNull();
     expect(tabPaths()).toContain('@2/a1.md');
     expect(JSON.parse(localStorage.getItem(ARTIFACTS_OPENED)!)).toEqual({ [String(scope.workItemId)]: { '@2/a1.md': NOW } });
 
-    // Opened now, it is among the newest ten once another tab shows, its tab by its opening after a11's, opened as it; a2, now eleventh and read,
-    // is archived, and a0 stays while unread.
+    // Opened now, it is among the ten with the latest activity once another tab shows, yet its tab keeps its place by its change; a2, now
+    // eleventh and read, is archived, and a0 stays while unread.
     await click('#detail [data-action="artifact"][data-path="@12/a11.md"]');
-    expect(tabPaths()).toEqual(['@12/a11.md', '@2/a1.md', '@11/a10.md', '@10/a9.md', '@9/a8.md', '@8/a7.md', '@7/a6.md', '@6/a5.md', '@5/a4.md', '@4/a3.md', '@1/a0.md']);
+    expect(tabPaths()).toEqual(['@12/a11.md', '@11/a10.md', '@10/a9.md', '@9/a8.md', '@8/a7.md', '@7/a6.md', '@6/a5.md', '@5/a4.md', '@4/a3.md', '@2/a1.md', '@1/a0.md']);
+    // More lists the same, the chosen a11 marked, and a2 under Show more.
+    await click('#detail [data-action="tab-menu"]');
+    expect(menuRows()).toEqual([...tabPaths(), 'archived-artifacts']);
+    expect([...root.querySelectorAll<HTMLElement>('#detail .tab-menu .menu-row.selected')].map((row) => row.dataset['path'])).toEqual(['@12/a11.md']);
   });
 });

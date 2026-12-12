@@ -33,9 +33,10 @@ describe('the artifact tabs', () => {
     const strip = (side: 'browser' | 'artifacts' | 'history', link?: string, open: string | null = null) => html(drawSideSwitch(side, { ...state, artifacts: eight.slice(0, 2) }, true, { links, history: true, ...(link === undefined ? {} : { link }), openArtifactPath: open, now: 2_000 }, false));
 
     // The chosen link's tab and close mark, the other link's neither; the artifacts' close marks are out of the order too; History's close mark is in the order with its tab, as the chosen tab's.
-    expect(stops(strip('browser', 'https://x/2'))).toEqual(['https://x/2', 'Close Link 2']);
-    expect(stops(strip('artifacts', undefined, 'chat/a1.md'))).toEqual(['Note 1', 'Close Note 1']);
-    expect(stops(strip('history'))).toEqual(['History', 'Close History']);
+    // More, which lists the artifacts, follows.
+    expect(stops(strip('browser', 'https://x/2'))).toEqual(['https://x/2', 'Close Link 2', 'More']);
+    expect(stops(strip('artifacts', undefined, 'chat/a1.md'))).toEqual(['Note 1', 'Close Note 1', 'More']);
+    expect(stops(strip('history'))).toEqual(['History', 'Close History', 'More']);
   });
 
   it('follow Status and Browser in the column, the open one chosen with a close mark, and More with the rest, Console among them', () => {
@@ -56,18 +57,18 @@ describe('the artifact tabs', () => {
     expect(markup).not.toContain('tab-menu" role="menu"');
   });
 
-  it('list in the open More menu the other tabs the strip does not show first, Console too, then the hidden artifact tabs', () => {
-    // Console follows the artifact tabs in the strip, yet its row leads More, apart from the artifacts'.
+  it('list in the open More menu the other tabs the strip does not show first, Console too, then every artifact', () => {
+    // Console follows the artifact tabs in the strip, yet its row leads More, apart from the artifacts'; a7 and a6 have tabs, and rows too.
     const menu = parse(html(drawSideSwitch('history', state, false, { history: true, openArtifactPath: 'chat/a2.md', fit: room(3), now: 2_000 }), '.tab-more-button')).querySelector('.tab-menu')!;
 
-    expect([...menu.children].map((row) => (row as HTMLElement).dataset['path'] ?? (row as HTMLElement).dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+    expect([...menu.children].map((row) => (row as HTMLElement).dataset['path'] ?? (row as HTMLElement).dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', 'chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
     // Console's row is drawn as its tab, by its icon and label, and chooses it as the tab does.
     expect(menu.querySelector('[data-side="console"] .codicon-terminal')).not.toBeNull();
     expect(menu.querySelector('[data-side="console"]')!.getAttribute('aria-label')).toBe('Console');
     // With only artifact tabs hidden, no separator.
     const artifactsOnly = parse(html(drawSideSwitch('history', state, false, { history: true, openArtifactPath: null, fit: room(3), now: 2_000 }, false), '.tab-more-button')).querySelector('.tab-menu')!;
 
-    expect([...artifactsOnly.children].map((row) => (row as HTMLElement).dataset['path'] ?? row.className)).toEqual(['chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+    expect([...artifactsOnly.children].map((row) => (row as HTMLElement).dataset['path'] ?? row.className)).toEqual(eight.map((one) => one.path).reverse());
   });
 
   it('shows an artifact\'s title, type and age instead of its kind in its menu row and tab', () => {
@@ -113,42 +114,68 @@ describe('the artifact tabs', () => {
     expect(hidden.querySelector('[data-path="@3/summary.md"]')!.getAttribute('title')).toBe('D:/git/research/topic/summary.md');
   });
 
-  it('leave out the closed artifacts but the open one, and list them among the hidden tabs by latest activity', () => {
+  it('leave out the closed artifacts but the open one, and list them among the other artifacts by latest change', () => {
     const closed = new Set(['chat/a7.md', 'chat/a5.md', 'chat/a3.md']);
     const markup = html(drawSideSwitch('artifacts', state, false, { history: true, openArtifactPath: 'chat/a5.md', fit: room(4), now: 2_000, closedArtifactPaths: closed }), '.tab-more-button');
     const menu = parse(markup).querySelector('.tab-menu')!;
 
     // The open one keeps its tab; the tabs stay newest first.
     expect(tabPaths(markup)).toEqual(['chat/a6.md', 'chat/a5.md', 'chat/a4.md']);
-    expect([...menu.children].map((row) => (row as HTMLElement).dataset['path'] ?? (row as HTMLElement).dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', 'chat/a7.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+    expect([...menu.children].map((row) => (row as HTMLElement).dataset['path'] ?? (row as HTMLElement).dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', ...eight.map((one) => one.path).reverse()]);
     expect(menu.querySelector('[data-path="chat/a7.md"] .menu-note')!.textContent).toBe('just now');
-    // With every tab in the strip, More stays for the closed ones, with no separator.
+    // With every tab in the strip, More counts only the closed one, with no separator.
     const all = parse(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(6) }, false, { history: true, openArtifactPath: null, now: 2_000, closedArtifactPaths: closed }), '.tab-more-button'));
 
-    expect([...all.querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'])).toEqual(['chat/a7.md']);
+    expect([...all.querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'])).toEqual(['chat/a7.md', 'chat/a6.md']);
     expect(all.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab');
   });
 
-  it('order the tabs and More by latest activity, an opening or announcement too, closed and archived artifacts in their places', () => {
+  it('order the tabs and More by latest change or announcement, never by an opening, closed and archived artifacts in their places', () => {
     const MIN = 60_000;
     const announced = eight.map((one) => (one.path === 'chat/a3.md' ? { ...one, announcedAt: 1_007 + 15 * MIN } : one));
-    const options = { history: true, openArtifactPath: null, now: 1_007 + 21 * MIN, closedArtifactPaths: new Set(['chat/a6.md']), archivedArtifactPaths: new Set(['chat/a0.md', 'chat/a2.md']), openedArtifacts: { 'chat/a1.md': 1_007 + 20 * MIN, 'chat/a4.md': 1_007 + 10 * MIN } };
+    const options = { history: true, openArtifactPath: null, now: 1_007 + 21 * MIN, closedArtifactPaths: new Set(['chat/a6.md']), archivedArtifactPaths: new Set(['chat/a0.md', 'chat/a2.md']) };
     const rows = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'] ?? row.dataset['side'] ?? row.className);
 
-    // Unmeasured, every tab shows, by latest activity: opened a1, announced a3, opened a4, then by change.
-    expect(tabPaths(html(drawSideSwitch('history', { ...state, artifacts: announced }, false, options)))).toEqual(['chat/a1.md', 'chat/a3.md', 'chat/a4.md', 'chat/a7.md', 'chat/a5.md']);
+    // Unmeasured, every tab shows: the announced a3, then by change.
+    expect(tabPaths(html(drawSideSwitch('history', { ...state, artifacts: announced }, false, options)))).toEqual(['chat/a3.md', 'chat/a7.md', 'chat/a5.md', 'chat/a4.md', 'chat/a1.md']);
     const markup = html(drawSideSwitch('history', { ...state, artifacts: announced }, false, { ...options, fit: room(3) }), ['.tab-more-button', '[data-action="archived-artifacts"]']);
     const menu = parse(markup);
 
-    expect(tabPaths(markup)).toEqual(['chat/a1.md', 'chat/a3.md']);
+    expect(tabPaths(markup)).toEqual(['chat/a3.md', 'chat/a7.md']);
     // The closed a6 lists in its place; the archived ones follow Show more in the same order.
-    expect(rows(menu)).toEqual(['console', 'menu-separator', 'chat/a4.md', 'chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'menu-separator', 'archived-toggle', 'chat/a2.md', 'chat/a0.md'].map((one) => (one === 'archived-toggle' ? 'menu-row archived-toggle' : one)));
-    // Each row's age is its latest activity's, so the ages run down the list.
-    expect([...menu.querySelectorAll('.tab-menu [data-path] .menu-note')].map((note) => note.textContent)).toEqual(['11 min ago', '21 min ago', '21 min ago', '21 min ago', '21 min ago', '21 min ago']);
+    expect(rows(menu)).toEqual(['console', 'menu-separator', 'chat/a3.md', 'chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a1.md', 'menu-separator', 'menu-row archived-toggle', 'chat/a2.md', 'chat/a0.md']);
+    // Each row's age is its last change or announcement, so the ages run down the list.
+    expect([...menu.querySelectorAll('.tab-menu [data-path] .menu-note')].map((note) => note.textContent)).toEqual(['6 min ago', ...Array<string>(7).fill('21 min ago')]);
     expect(menu.querySelector('.tab-more-button')!.getAttribute('title')).toBe('5 more tabs, 2 archived');
   });
 
-  it(`list above Show more the ${ARCHIVE_KEEP} most recent artifacts and every unread one, less those with a tab in the strip, closed ones in their places`, () => {
+  it('list every artifact not archived in More, those with a tab too, the same at any width, the selected one marked', () => {
+    const options = { history: true, openArtifactPath: 'chat/a5.md', now: 2_000, closedArtifactPaths: new Set(['chat/a6.md']), archivedArtifactPaths: new Set(['chat/a1.md', 'chat/a0.md']) };
+    const menu = (fit: TabFit) => parse(html(drawSideSwitch('artifacts', state, false, { ...options, fit }, false), '.tab-more-button'));
+    const rows = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'] ?? row.className);
+    const wide = menu(room(8));
+    const narrow = menu(room(2));
+
+    // Wide, every artifact tab shows; narrow, beside History, only the selected a5.
+    expect(tabPaths(html(drawSideSwitch('artifacts', state, false, { ...options, fit: room(8) }, false)))).toEqual(['chat/a7.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md']);
+    expect(tabPaths(html(drawSideSwitch('artifacts', state, false, { ...options, fit: room(2) }, false)))).toEqual(['chat/a5.md']);
+    expect(rows(wide)).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'menu-separator', 'menu-row archived-toggle']);
+    expect(rows(narrow)).toEqual(rows(wide));
+    // Only the selected artifact's row is marked; a row with a tab in the strip looks like any other.
+    for (const doc of [wide, narrow]) {
+      expect([...doc.querySelectorAll<HTMLElement>('.tab-menu .menu-row.selected')].map((row) => row.dataset['path'])).toEqual(['chat/a5.md']);
+      expect(doc.querySelector('[data-path="chat/a5.md"].menu-row')!.getAttribute('aria-current')).toBe('true');
+      expect(doc.querySelector('[data-path="chat/a7.md"].menu-row')!.hasAttribute('aria-current')).toBe(false);
+    }
+    // More counts only the rows without a tab in the strip.
+    expect(wide.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab, 2 archived');
+    expect(narrow.querySelector('.tab-more-button')!.getAttribute('title')).toBe('5 more tabs, 2 archived');
+    // Focused or hovered, the selected row shows as any row does, so the keyboard's place stays visible.
+    expect(css).toContain('.tab-menu .menu-row.selected:not(:focus) { background: var(--vc-selected-background); }');
+    expect(css).toContain('@media (hover: hover) { .tab-menu .menu-row.selected:not(:focus):hover { background: var(--vc-menu-selection); } }');
+  });
+
+  it(`list above Show more the ${ARCHIVE_KEEP} most recent artifacts and every unread one, those with a tab in the strip too, closed ones in their places`, () => {
     // Twenty artifacts, a19 the newest; a17 and a16 closed, a2 unread; three artifact tabs fit beside History and More.
     const twenty = Array.from({ length: 20 }, (_, index) => artifact(index));
     const unread = new Set(['chat/a2.md']);
@@ -157,18 +184,18 @@ describe('the artifact tabs', () => {
     const rows = [...parse(markup).querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'] ?? row.className);
 
     expect(tabPaths(markup)).toEqual(['chat/a19.md', 'chat/a18.md', 'chat/a15.md']);
-    expect(rows).toEqual(['chat/a17.md', 'chat/a16.md', 'chat/a14.md', 'chat/a13.md', 'chat/a12.md', 'chat/a11.md', 'chat/a10.md', 'chat/a2.md', 'menu-separator', 'menu-row archived-toggle']);
+    expect(rows).toEqual(['chat/a19.md', 'chat/a18.md', 'chat/a17.md', 'chat/a16.md', 'chat/a15.md', 'chat/a14.md', 'chat/a13.md', 'chat/a12.md', 'chat/a11.md', 'chat/a10.md', 'chat/a2.md', 'menu-separator', 'menu-row archived-toggle']);
     expect(parse(markup).querySelector('.tab-more-button')!.getAttribute('title')).toBe('8 more tabs, 9 archived');
   });
 
-  it('mark unread rows with the dot after the title, named in the row, and More with the dot while any row is unread', () => {
+  it('mark unread rows with the dot after the title, named in the row, and More with the dot while a row without a tab in the strip is unread', () => {
     const unread = new Set(['chat/a7.md', 'chat/a0.md']);
     const markup = html(drawSideSwitch('history', state, false, { history: true, openArtifactPath: null, fit: room(2), now: 1_001 + 3 * 60_000, unreadArtifactPaths: unread }), '.tab-more-button');
     const menu = parse(markup).querySelector('.tab-menu')!;
     const row = menu.querySelector('[data-path="chat/a0.md"]')!;
 
-    // a7 has its tab, so only a0's row in the menu is marked; More holds the six other artifacts and Console.
-    expect([...menu.querySelectorAll('.unread-dot')].map((dot) => dot.closest<HTMLElement>('.menu-row')!.dataset['path'])).toEqual(['chat/a0.md']);
+    // Both unread rows are marked, a7's though it has its tab; More counts only a0, among the seven other artifacts and Console.
+    expect([...menu.querySelectorAll('.unread-dot')].map((dot) => dot.closest<HTMLElement>('.menu-row')!.dataset['path'])).toEqual(['chat/a7.md', 'chat/a0.md']);
     expect([...row.querySelector('.title')!.children].map((cell) => cell.className)).toEqual(['title-text', 'unread-dot']);
     expect(row.getAttribute('aria-label')).toBe('Note 0, unread, Markdown document, 3 min ago');
     expect(menu.querySelector('[data-path="chat/a1.md"]')!.getAttribute('aria-label')).toBe('Note 1, Markdown document, 3 min ago');
@@ -196,36 +223,40 @@ describe('the artifact tabs', () => {
 
     // Unmeasured, every tab but the closed and archived ones shows; a1 is shown, so it keeps its tab.
     expect(tabPaths(html(drawSideSwitch('artifacts', state, false, options)))).toEqual(['chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a1.md']);
-    expect(rows(collapsed)).toEqual(['chat/a7.md', 'menu-separator', 'archived-artifacts']);
+    expect(rows(collapsed)).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a1.md', 'menu-separator', 'archived-artifacts']);
     expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-expanded')).toBe('false');
     expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-label')).toBe('Show more, 2');
     expect(collapsed.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab, 2 archived');
+    // With every kept artifact's tab in the strip, More is More alone, its archived rows counted under Show more.
+    expect(parse(html(drawSideSwitch('artifacts', state, false, { ...options, closedArtifactPaths: new Set() }))).querySelector('.tab-more-button')!.getAttribute('title')).toBe('More');
 
     // Pressed, it stays in the open menu and shows the archived rows under it.
     const expanded = parse(html(drawSideSwitch('artifacts', state, false, options), ['.tab-more-button', '[data-action="archived-artifacts"]']));
 
-    expect(rows(expanded)).toEqual(['chat/a7.md', 'menu-separator', 'archived-artifacts', 'chat/a2.md', 'chat/a0.md']);
+    expect(rows(expanded)).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a1.md', 'menu-separator', 'archived-artifacts', 'chat/a2.md', 'chat/a0.md']);
     expect(expanded.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-expanded')).toBe('true');
     expect(expanded.querySelector('[data-action="archived-artifacts"] .title-text')!.textContent).toBe('Show less');
   });
 
-  it('show no More when every tab fits and none is closed, and no artifact tab without artifacts', () => {
-    expect(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(0, 2) }, false, { openArtifactPath: null, fit: room(5), now: 0 }))).not.toContain('tab-more');
+  it('show More while the work item has artifacts, even with every tab in the strip, and no More or artifact tab without artifacts', () => {
+    expect(parse(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(0, 2) }, false, { openArtifactPath: null, fit: room(5), now: 0 }))).querySelector('.tab-more-button')!.getAttribute('title')).toBe('More');
+    expect(html(drawSideSwitch('history', NOTHING, false, { openArtifactPath: null, fit: room(5), now: 0 }))).not.toContain('tab-more');
     // Unmeasured, every tab shows.
     expect(tabPaths(html(drawSideSwitch('history', state, false, { openArtifactPath: null, now: 0 })))).toHaveLength(8);
     expect(html(drawSideSwitch('history', NOTHING))).not.toContain('artifact-tab');
   });
 
-  it('take no room for More while every tab fits and no row needs it, and room for it beside a closed artifact, listing the tab it displaces once', () => {
+  it('take room for More beside the artifacts, listing each artifact once, the tab it displaces and a closed one too', () => {
     const exact: TabFit = { width: 300, more: 50, plain: 100, closable: 100, measured: {} };
-    const fits = html(drawSideSwitch('history', { ...state, artifacts: eight.slice(1, 3) }, false, { history: true, openArtifactPath: null, fit: exact, now: 0 }, false));
+    const rows = (markup: string) => [...parse(markup).querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'] ?? row.className);
+    const two = html(drawSideSwitch('history', { ...state, artifacts: eight.slice(1, 3) }, false, { history: true, openArtifactPath: null, fit: exact, now: 0 }, false), '.tab-more-button');
 
-    expect(tabPaths(fits)).toEqual(['chat/a2.md', 'chat/a1.md']);
-    expect(fits).not.toContain('tab-more');
+    expect(tabPaths(two)).toEqual(['chat/a2.md']);
+    expect(rows(two)).toEqual(['chat/a2.md', 'chat/a1.md']);
     const closed = html(drawSideSwitch('history', { ...state, artifacts: eight.slice(0, 3) }, false, { history: true, openArtifactPath: null, fit: exact, now: 0, closedArtifactPaths: new Set(['chat/a0.md']) }, false), '.tab-more-button');
 
     expect(tabPaths(closed)).toEqual(['chat/a2.md']);
-    expect([...parse(closed).querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'])).toEqual(['chat/a1.md', 'chat/a0.md']);
+    expect(rows(closed)).toEqual(['chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
   });
 
   it('end the conversation tab strip on a narrower screen the same way', () => {

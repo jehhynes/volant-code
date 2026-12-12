@@ -291,7 +291,8 @@ describe('a kind of tab the strip does not know', () => {
     const host = document.createElement('div');
 
     mount(host, drawSideSwitch('history', state, true, { ...strip, fit: { get: writer.get, subscribe: writer.subscribe } }, true));
-    expect(host.querySelector('.tab-more')).toBeNull();
+    // Unmeasured, every tab shows; More stays for the artifacts, with no tab of its own to count.
+    expect(host.querySelector('.tab-more-button')!.getAttribute('title')).toBe('More');
     writer.set({ width: 350, more: 50, plain: 100, closable: 100, measured: {} });
     await Promise.resolve();
     expect([...host.querySelectorAll<HTMLElement>('nav > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(['changes', 'history', 'acme:one']);
@@ -308,7 +309,8 @@ describe('a kind of tab the strip does not know', () => {
     openMore(host);
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['x']);
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('1 more tab, 1 unread');
-    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false }, () => {}), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), archived: () => new Set(), opened: () => ({}), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
-    expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['chat/a9.md', 'x']);
+    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false }, () => {}), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), archived: () => new Set(), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
+    // The artifact kind lists every artifact, those with tabs too, before the parked kind's row.
+    expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['chat/a9.md', 'chat/a5.md', 'chat/a2.md', 'x']);
   });
 });

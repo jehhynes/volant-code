@@ -155,12 +155,6 @@ export function artifactsSlice(
 
       return archivedArtifacts(list(), unreadArtifacts(list(), item, seen), chosen, item === null ? undefined : opened[item], archiveKeep);
     },
-    /** When this device last opened each of the work item's artifacts. */
-    opened: (): Readonly<Record<string, number>> => {
-      const workItemId = workItem();
-
-      return (workItemId === null ? undefined : slice.get().opened[keyOf(workItemId)]) ?? {};
-    },
     /** Whether this device has seen the open work item before: its artifacts count as shown from its first sight. */
     seenItem: (): boolean => {
       const workItemId = workItem();

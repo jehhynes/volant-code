@@ -69,7 +69,7 @@ export const ARTIFACTS_OPENED = 'volant.artifactsOpened';
 
 /**
  * `opened` with the artifact opened now for the work item of key `item`, keeping the last opening of each artifact in `current`, the work item's
- * artifacts, since each orders its artifact (`byActivity`); openings of artifacts it no longer has go.
+ * artifacts, since each ranks its artifact for the archive (`byActivity`); openings of artifacts it no longer has go.
  */
 export function openedArtifact(opened: ArtifactsOpened, item: string, path: string, at: number, current: ReadonlySet<string>): ArtifactsOpened {
   const kept = Object.entries({ ...opened[item], [path]: at }).filter(([one]) => one === path || current.has(one));
@@ -81,27 +81,42 @@ export function openedArtifact(opened: ArtifactsOpened, item: string, path: stri
 export const ARCHIVE_KEEP = 10;
 
 /**
- * The artifacts archived on this device: past the `keep` ({@link ARCHIVE_KEEP}) with the latest activity, read at their version, and not the one
- * shown. So the newest ten and every unread artifact always show. An artifact's activity is the latest of its last change, its latest
- * announcement and this device's last opening of it (`opened`), so a new version, a new tag or an opening brings it back.
+ * The artifacts archived on this device: past the `keep` ({@link ARCHIVE_KEEP}) with the latest activity (`byActivity`), read at their version,
+ * and not the one shown. So the ten with the latest activity and every unread artifact always show; a new version, a new tag or an opening on
+ * this device brings one back.
  */
 export function archivedArtifacts(artifacts: readonly ArtifactView[], unread: ReadonlySet<string>, shown: string | null, opened: Readonly<Record<string, number>> | undefined, keep = ARCHIVE_KEEP): Set<string> {
   return new Set(byActivity(artifacts, opened).filter((one, rank) => rank >= keep && !unread.has(one.path) && one.path !== shown).map((one) => one.path));
 }
 
-/**
- * The artifacts by their latest activity (`activityOf`), the latest first, then by name: the one order of the archive, the artifact tabs and
- * More's artifact rows.
- */
-export function byActivity<A extends ArtifactView>(artifacts: readonly A[], opened: Readonly<Record<string, number>> | undefined): A[] {
-  const at = new Map(artifacts.map((artifact) => [artifact.path, activityOf(artifact, opened)]));
+/** The artifacts by `at`, the latest first, then by name. */
+const latestFirst = <A extends ArtifactView>(artifacts: readonly A[], at: (artifact: A) => number): A[] => {
+  const times = new Map(artifacts.map((artifact) => [artifact.path, at(artifact)]));
 
-  return [...artifacts].sort((a, b) => at.get(b.path)! - at.get(a.path)! || a.path.localeCompare(b.path));
+  return [...artifacts].sort((a, b) => times.get(b.path)! - times.get(a.path)! || a.path.localeCompare(b.path));
+};
+
+/** The artifacts by their latest activity (`activityOf`), the latest first, then by name: the ranking that picks those archived. */
+export function byActivity<A extends ArtifactView>(artifacts: readonly A[], opened: Readonly<Record<string, number>> | undefined): A[] {
+  return latestFirst(artifacts, (artifact) => activityOf(artifact, opened));
+}
+
+/**
+ * The artifacts by their last change or announcement (`changedAt`), the latest first, then by name: the one order of the artifact tabs, More's
+ * artifact rows and the Artifacts tab's list. An opening does not move one (operator decision 2026-12-12).
+ */
+export function byChange<A extends ArtifactView>(artifacts: readonly A[]): A[] {
+  return latestFirst(artifacts, changedAt);
+}
+
+/** When an artifact last changed or was announced, the later of the two. */
+export function changedAt(artifact: ArtifactView): number {
+  return Math.max(artifact.updatedAt, artifact.announcedAt ?? 0);
 }
 
 /** An artifact's latest activity: the latest of its last change, its latest announcement and this device's last opening of it. */
 export function activityOf(artifact: ArtifactView, opened: Readonly<Record<string, number>> | undefined): number {
-  return Math.max(artifact.updatedAt, artifact.announcedAt ?? 0, opened?.[artifact.path] ?? 0);
+  return Math.max(changedAt(artifact), opened?.[artifact.path] ?? 0);
 }
 
 /**

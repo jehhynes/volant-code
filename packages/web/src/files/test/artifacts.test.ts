@@ -42,6 +42,16 @@ describe('artifacts', () => {
     expect(root.querySelector('.artifact-kind')).toBeNull();
   });
 
+  it("lists the artifacts in More's order, the latest change or announcement first, the archived ones under Show more in the same order", () => {
+    const MIN = 60_000;
+    const list = [artifact('@1/a.md', 'markdown', { updatedAt: 1_000 }), artifact('@2/b.md', 'markdown', { updatedAt: 1_000 + MIN }), artifact('@3/c.md', 'markdown', { updatedAt: 1_000, announcedAt: 1_000 + 2 * MIN }), artifact('@4/d.md', 'markdown', { updatedAt: 500 }), artifact('@5/e.md', 'markdown', { updatedAt: 900 })];
+    const root = parse(html(renderArtifacts(list, 1_000 + 5 * MIN, () => {}, new Set(['@4/d.md', '@5/e.md'])), '[data-action="archived-artifacts"]'));
+
+    expect([...root.querySelectorAll<HTMLElement>('.artifact-list button')].map((one) => one.dataset['path'] ?? one.getAttribute('aria-label'))).toEqual(['@3/c.md', '@2/b.md', '@1/a.md', 'Show less, 2', '@5/e.md', '@4/d.md']);
+    // The announced c is aged by its announcement.
+    expect(root.querySelector('[data-path="@3/c.md"] .artifact-age')!.textContent).toBe('3 min ago');
+  });
+
   it('lists the archived artifacts under a collapsed Archived row, which shows them once pressed', () => {
     const list = [artifact('@1/new.md', 'markdown'), artifact('@2/old.md', 'markdown'), artifact('@3/older.md', 'markdown')];
     const rows = (markup: string) => [...parse(markup).querySelectorAll<HTMLElement>('.artifact-list button')].map((one) => one.dataset['path'] ?? one.getAttribute('aria-label'));

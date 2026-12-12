@@ -152,7 +152,8 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
 
     now.key = null;
     show(artifact('chat/plan.md'));
-    expect([...host.querySelectorAll('.artifact-list .artifact-title')].map((one) => one.textContent)).toEqual(['chat/plan.md', 'chat/other.md']);
+    // Changed at the same time, they list by name.
+    expect([...host.querySelectorAll('.artifact-list .artifact-title')].map((one) => one.textContent)).toEqual(['chat/other.md', 'chat/plan.md']);
     mount(tree, null);
     host.remove();
   });

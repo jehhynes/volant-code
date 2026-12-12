@@ -45,8 +45,6 @@ export interface StripInputs {
   unread?: ReadonlySet<string> | undefined;
   /** The artifacts archived on this device; none by default. */
   archived?: ReadonlySet<string> | undefined;
-  /** When this device last opened each artifact; none by default. */
-  opened?: Readonly<Record<string, number>> | undefined;
   now?: number;
 }
 
@@ -60,7 +58,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
     ...(inputs.changes ? [changesStrip(() => inputs.changesView ?? newChanges(), noop), filesStrip] : []),
     historyStrip({ open: () => inputs.history === true, unread: () => inputs.stateUnread }, noop),
     linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {}, open: noop, close: noop }),
-    artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), opened: () => inputs.opened ?? {}, now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
+    artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
     fileStrip(() => inputs.files, { open: noop, close: noop }),
     consoleStrip(() => inputs.console),
   ];
@@ -85,7 +83,6 @@ export interface DrawnStrip {
   closedArtifactPaths?: ReadonlySet<string>;
   unreadArtifactPaths?: ReadonlySet<string>;
   archivedArtifactPaths?: ReadonlySet<string>;
-  openedArtifacts?: Readonly<Record<string, number>>;
   files?: Pick<LocalFilesView, 'tabs' | 'open'>;
   changes?: ChangesView;
   history?: boolean;
@@ -112,7 +109,6 @@ export function drawnKinds(state: Shown, browser: boolean, strip: DrawnStrip, co
     changesView: strip.changes,
     unread: strip.unreadArtifactPaths,
     archived: strip.archivedArtifactPaths,
-    opened: strip.openedArtifacts,
     now: strip.now,
     console,
   });

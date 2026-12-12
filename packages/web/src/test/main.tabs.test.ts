@@ -485,9 +485,9 @@ describe('the page in use', () => {
 
       await hello(started.source, { artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html'), ...Array.from({ length: 8 }, (_, index) => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown' as const, updatedAt: 10_000 + index }))] });
       await openHistory();
-      // Unmeasured, the strip shows every tab and no More.
+      // Unmeasured, the strip shows every tab, and More, which lists the artifacts, has none of its own to count.
       expect(paths()).toHaveLength(10);
-      expect(root.querySelector('#detail .tab-more')).toBeNull();
+      expect(root.querySelector('#detail .tab-more-button')!.getAttribute('title')).toBe('More');
 
       const narrow = vi.spyOn(root.querySelector('#detail .tabs')!, 'getBoundingClientRect').mockReturnValue({ width: 417 } as DOMRect);
 
@@ -500,7 +500,7 @@ describe('the page in use', () => {
       await click('#detail .tab-menu [data-path="chat/a1.md"]');
     };
 
-    it('lists the rest in More in strip order, the older artifacts; picking one chooses it, closes the menu, and gives it a tab in place of Console', async () => {
+    it('lists every artifact in More, the older ones after those with tabs; picking one chooses it, closes the menu, and gives it a tab in place of Console', async () => {
       await fitted();
       expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md']);
       expect(root.querySelector('#detail .side-switch > .changes-tab')).not.toBeNull();
@@ -508,9 +508,9 @@ describe('the page in use', () => {
       expect(root.querySelector('#detail .tab-more-button')!.getAttribute('title')).toBe('6 more tabs');
 
       await click('#detail [data-action="tab-menu"]');
-      expect(menuRows().slice(0, 4).map((row) => row.dataset['path'])).toEqual(['chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+      expect(menuRows().slice(0, 8).map((row) => row.dataset['path'])).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
       expect(root.querySelector('#detail .tab-menu [data-action="diff-tab"]')).toBeNull();
-      expect(menuRows()).toHaveLength(6);
+      expect(menuRows()).toHaveLength(10);
       await click('#detail .tab-menu [data-path="chat/a1.md"]');
       expect(root.querySelector('#detail .tab-menu')).toBeNull();
       expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a1.md']);
@@ -613,8 +613,8 @@ describe('the page in use', () => {
       expect(paths()).not.toContain('chat/a1.md');
       expect(kept().slice(before)).toEqual([expect.objectContaining({ workItemId: 1, close: { path: 'chat/a1.md', updatedAt: 10_001 } })]);
       await click('#detail [data-action="tab-menu"]');
-      // The hidden Console leads More; the closed a1 lists among the hidden artifact tabs by latest activity.
-      expect([...root.querySelectorAll<HTMLElement>('#detail .tab-menu > *')].map((row) => row.dataset['path'] ?? row.dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', 'chat/a3.md', 'chat/a1.md', 'chat/a0.md', 'chat/p.html', 'chat/plan.md']);
+      // The hidden Console leads More; the closed a1 lists in its place among every artifact.
+      expect([...root.querySelectorAll<HTMLElement>('#detail .tab-menu > *')].map((row) => row.dataset['path'] ?? row.dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', 'chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md', 'chat/p.html', 'chat/plan.md']);
       // Choosing it opens its tab again.
       await click('#detail .tab-menu [data-path="chat/a1.md"]');
       expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
@@ -790,18 +790,19 @@ describe('the page in use', () => {
       expect(root.querySelector('#detail .tab-more')).not.toBeNull();
     });
 
-    it('for a strip with room for every tab, which draws no More, so More starts closed when it shows again', async () => {
+    it('for a strip with room for every tab and no artifact, which draws no More, so More starts closed when it shows again', async () => {
       const { source } = await open();
 
       await openMore();
-      // A redraw for the stream, as an artifact's new version, measures the strip again.
+      // With room for every tab, More stays while it lists artifacts, and goes with them.
       strip = 4_000;
       source.emit('artifact', { artifact: { ...artifacts[0]!, updatedAt: 20_000 } });
       await rendered();
+      expect(root.querySelector('#detail .tab-more')).not.toBeNull();
+      await hello(source, { artifacts: [] });
       expect(root.querySelector('#detail .tab-more')).toBeNull();
       strip = 400;
-      source.emit('artifact', { artifact: { ...artifacts[0]!, updatedAt: 20_001 } });
-      await rendered();
+      await hello(source, { artifacts });
       expect(root.querySelector('#detail .tab-more')).not.toBeNull();
       expect(menu()).toBeNull();
     });
@@ -945,9 +946,9 @@ describe('the page in use', () => {
     expect(root.querySelector('.artifact-doc .picture.broken .picture-missing')!.textContent).toBe('Picture not shown: up');
     expect(root.querySelectorAll('.artifact-doc img')).toHaveLength(1);
     expect(root.querySelector('#head .tab.selected')!.getAttribute('data-path')).toBe('chat/plan.md');
-    // Opened, it is the latest artifact, first among them; closing its tab shows the tab before it, History, and the closed tab goes.
+    // Closing its tab shows the tab after it, with none before it, and the closed tab goes.
     await click('#head .artifact-tab.selected .tab-close');
-    expect(root.querySelector('#head [data-tab="history"]')!.getAttribute('aria-selected')).toBe('true');
+    expect(root.querySelector('#head .tab.selected')!.getAttribute('data-path')).toBe('chat/p.html');
     expect(root.querySelectorAll('#head .artifact-tab[data-path]')).toHaveLength(1);
     await click('#head .artifact-tab[data-path="chat/p.html"]');
     expect(root.querySelector('iframe')!.getAttribute('sandbox')).toBe('allow-scripts');
