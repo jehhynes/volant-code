@@ -68,12 +68,17 @@ async function open(width: number, height: number, mobile = false): Promise<Page
 }
 
 /**
- * The page with the button shown, where the composer is hidden: beside the History and Artifacts column, with the column maximized over the
- * conversation; otherwise, on the Changes tab.
+ * The page with the button shown, where the composer is hidden: beside the History and Artifacts column (`wide`), with the column maximized
+ * over the conversation; otherwise, on the Changes tab.
  */
-async function hideComposer(page: Page): Promise<void> {
-  const wide = await page.evaluate(() => document.getElementById('root')!.classList.contains('wide'));
-
+async function hideComposer(page: Page, wide: boolean): Promise<void> {
+  // The composer draws itself a frame or more before the page's tree gives the root its `wide` class and the column its Maximize button, so
+  // the layout is awaited, not read: read too early, a wide page would look narrow and the click would wait on a tab it never shows.
+  await page
+    .waitForFunction((expected) => document.getElementById('root')!.classList.contains('wide') === expected, wide, { timeout: 15_000 })
+    .catch(() => {
+      throw new Error(`The page did not lay out ${wide ? 'with' : 'without'} the column beside the conversation.`);
+    });
   await (wide ? page.getByRole('button', { name: 'Maximize panel' }) : page.getByRole('tab', { name: 'Changes' })).click();
   await page.waitForSelector('#hold-talk .hold-talk');
 }
@@ -114,7 +119,7 @@ describe('the hold-to-talk zone in a real browser', () => {
 
       // The composer is in the page before it is laid out, which a slower runner shows a frame later.
       await expect.poll(() => measure(page)).toMatchObject({ zone: null, composer: expect.anything(), wide });
-      await hideComposer(page);
+      await hideComposer(page, wide);
 
       const { zone, disc, composer } = await measure(page);
 
@@ -131,15 +136,15 @@ describe('the hold-to-talk zone in a real browser', () => {
     });
   }
 
-  for (const [name, width, height, mobile] of [
-    ['a desktop', 1920, 1080, false],
-    ["a Surface's portrait", 912, 1368, false],
-    ['a phone', 390, 844, true],
+  for (const [name, width, height, wide, mobile] of [
+    ['a desktop', 1920, 1080, true, false],
+    ["a Surface's portrait", 912, 1368, false, false],
+    ['a phone', 390, 844, false, true],
   ] as const) {
     it(`keeps Update ready above the zone, so a press in the zone never lands on it, on ${name}'s screen`, async () => {
       const page = await open(width, height, mobile);
 
-      await hideComposer(page);
+      await hideComposer(page, wide);
       // Update ready as connection.css places it, as wide as the screen allows.
       const update = await page.evaluate(() => {
         const notice = document.createElement('div');
@@ -161,7 +166,7 @@ describe('the hold-to-talk zone in a real browser', () => {
     it(`stays above the console's keys bar on ${name}'s screen`, async () => {
       const page = await open(width, height, mobile);
 
-      await hideComposer(page);
+      await hideComposer(page, wide);
       // The console's keys bar, 120 px tall, as console.ts says where its top is.
       await page.evaluate(() => {
         const keys = document.createElement('div');
