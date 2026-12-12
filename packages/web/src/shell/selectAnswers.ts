@@ -20,11 +20,15 @@ export interface SelectAnswerOwners {
   readonly toast: Pick<Toast, 'refuse'>;
   /** Back to the list on a phone (browserHistory.ts). */
   back(): void;
+  /** The work item shown was deleted (browserHistory.ts). */
+  deleted(workItemId: number): void;
 }
 
 export interface SelectAnswers {
   /** After a select's answer has changed the selection. */
   answered(asked: number, outcome: Answered, error: string): void;
+  /** The work item shown was deleted, on this device or another: the page shows none, and a phone goes back to the list. */
+  gone(workItemId: number): void;
   /** A failed open's controls: Try again asks for the open once more; Back leaves it. */
   readonly opening: OpeningActions;
 }
@@ -61,6 +65,18 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
         history.replaceState(history.state, '', isPhone() && layout.listChosen() ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
         toast.refuse(error);
       }
+    },
+    gone: (workItemId) => {
+      selection.leave();
+      list.focusRow(null);
+      rowControl.take();
+
+      // The list shows nothing selected, and the address names no work item, as at the start; a phone's list keeps its own address.
+      if (!isPhone()) {
+        history.replaceState(history.state, '', '#');
+      }
+
+      owners.deleted(workItemId);
     },
     opening: {
       retry: () => {

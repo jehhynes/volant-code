@@ -45,6 +45,8 @@ export interface BrowserHistory {
   back(): void;
   /** Switches to the work items list on a phone (from the bottom bar), closing Task Manager and reconciling history entries. */
   showList(): void;
+  /** The work item shown was deleted: a phone shows the list, as after Back, and neither Forward nor an installed app started again opens it. */
+  deleted(workItemId: number): void;
   /** In the page's tree: puts the route of what it drew in the address and keeps it on this device, once the work item asked for shows. */
   Route(): null;
 }
@@ -183,6 +185,41 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       history.back();
     }
   };
+  /** Steps back from the conversation's entry, which no longer names a work item, so Forward lands on the list. */
+  const dropConversationEntry = (): void => {
+    history.replaceState(null, '', LIST_HASH);
+    backPending = true;
+    history.back();
+  };
+  /** The work items deleted while this page showed them, whose conversation entries open nothing. */
+  const gone = new Set<number>();
+  /** Whether a history entry is a conversation's entry for a deleted work item. */
+  const goneEntry = (state: unknown): boolean => conversationEntry(state) && gone.has(parseRoute(location.hash).w ?? 0);
+  /** A work item deleted under Settings or Task Manager left the list showing over its conversation's entry, which goes once they close. */
+  const afterOverlay = (state: unknown): void => {
+    if (goneEntry(state) && !backPending) {
+      dropConversationEntry();
+    }
+  };
+  const deleted = (workItemId: number): void => {
+    gone.add(workItemId);
+
+    if (parseRoute(device.read(ROUTE_KEY) ?? '').w === workItemId) {
+      device.remove(ROUTE_KEY);
+    }
+
+    if (!isPhone()) {
+      return;
+    }
+
+    layout.chooseList(true);
+    owners.focusAfterDraw(() => hosts.list.querySelector<HTMLElement>('.row.selected'));
+
+    // Under Settings or Task Manager the entry is theirs; the conversation's goes once they close (afterOverlay).
+    if (conversationEntry(history.state) && !backPending) {
+      dropConversationEntry();
+    }
+  };
   /** Whether Back's `history.back()` has not landed yet. */
   let backPending = false;
   /** Whether `showList()` is popping an overlay entry and should also pop a conversation entry beneath it. */
@@ -290,6 +327,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       }
 
       if (leftTaskManager || leftSettings) {
+        afterOverlay(event.state);
         return;
       }
 
@@ -302,6 +340,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
 
         if (!settings.requestClose()) {
           history.pushState({ [SETTINGS_ENTRY]: true }, '', location.hash || LIST_HASH);
+        } else {
+          afterOverlay(event.state);
         }
 
         return;
@@ -309,6 +349,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
 
       if (held.isOpen() && !taskManagerEntry(event.state)) {
         held.close(true);
+        afterOverlay(event.state);
         return;
       }
 
@@ -325,6 +366,12 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
           keepRoute();
         }
 
+        return;
+      }
+
+      // Forward to a deleted work item's conversation stays on the list.
+      if (goneEntry(event.state)) {
+        history.replaceState(null, '', LIST_HASH);
         return;
       }
 
@@ -361,6 +408,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   return {
     back,
     showList,
+    deleted,
     Route: () => {
       const hash = routeNow();
 

@@ -17,6 +17,7 @@ import type { TabCommands } from '../tabs/tabCommands.js';
 import type { OpenedSlice } from '../tabs/tabs.js';
 import type { Announced, StreamEvent } from './moments.js';
 import type { RoutingSlice } from './route.js';
+import type { SelectAnswers } from './selectAnswers.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
@@ -39,6 +40,7 @@ export interface StreamOwners {
   readonly settings: Pick<Settings, 'reload'>;
   readonly toast: Pick<Toast, 'show'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
+  readonly answers: Pick<SelectAnswers, 'gone'>;
   readonly interactions: Pick<Interactions, 'notSent'>;
   readonly composer: Pick<ComposerFeature, 'notSent'>;
   readonly opened: Pick<OpenedSlice, 'open'>;
@@ -93,6 +95,8 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     // A pending choice ends with a scope that comes while no select is outstanding, its own or one the server showed itself; a late scope of an
     // earlier choice, a reconnect's hello with none, or any other event leaves it.
     if (scope != null && scope !== scopeBefore) selection.scoped();
+    // The server shows nothing once the work item shown is deleted, here or on another device: the page leaves it, as Back to the list does.
+    if (scopeBefore?.workItemId != null && scopeBefore.workItemId === wanted() && (scope?.workItemId ?? null) === null && link.key() === keyBefore) owners.answers.gone(scopeBefore.workItemId);
     if (link.key() !== keyBefore) rowControl.take();
     const waitingRow = `item:${wanted()}`;
     if (scope?.workItemId === wanted() && rowControl.waitsFor(waitingRow)) {

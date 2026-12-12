@@ -5,7 +5,7 @@ import { collapsedGroups } from '../list/listState.js';
 import { startPage } from '../main.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 import { rendered } from './rendered.js';
-import { reply, session, scope, listRow, listGroup, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
+import { reply, session, scope, listRow, listGroup, pageForm, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -509,6 +509,160 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     await vi.waitFor(() => expect(root.classList.contains('listing')).toBe(true));
     expect(FakeRecognition.last!.aborted).toBe(true);
     expect(FakeRecognition.made.filter((one) => one.aborted)).toHaveLength(FakeRecognition.made.length);
+    page.close();
+  });
+
+  it('goes back to the list on a phone when the work item shown is deleted, from its menu or on another device, and selects none on a wider page', async () => {
+    history.replaceState(null, '', '#');
+
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+
+      return { status: 200, ok: true, json: async () => (url.endsWith('/row-action') ? { done: true } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
+    });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const source = FakeSource.last!;
+    const deleteAction = { id: 'delete' as const, label: 'Delete', icon: 'trash', group: 'asking' as const, form: pageForm('Delete gh 1?', 'Delete', { danger: true }) };
+    const rows = [listRow(1, { title: 'Fix it', actions: [deleteAction] }), listRow(2), listRow(3)];
+    const popped = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    // Resolves on the `count`th popstate from now.
+    const poppedTimes = (count: number) =>
+      new Promise<void>((resolve) => {
+        let seen = 0;
+        const counted = () => {
+          seen++;
+
+          if (seen === count) {
+            window.removeEventListener('popstate', counted);
+            resolve();
+          }
+        };
+
+        window.addEventListener('popstate', counted);
+      });
+    const shown = (workItemId: number) => ({ ...scope, workItemId, workItem: { ...scope.workItem, workItemId } });
+    // What the server sends a page whose work item was deleted: no scope, and the list without it.
+    const deleted = (...left: number[]) => {
+      source.emit('scope', { scope: null });
+      source.emit('hello', { key: 'pk', groups: [listGroup('progress', rows.filter((row) => left.includes(row.workItemId!)))], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    };
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', rows)], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
+    await rendered();
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', rows)], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
+    await rendered();
+    expect(history.state).toEqual({ volantConversation: true });
+
+    // Delete from the work item's menu: once the server shows nothing, the list shows, and its entry goes as Back's does.
+    act(() => root.querySelector<HTMLElement>('button.actions')!.click());
+    await rendered();
+    act(() => root.querySelector<HTMLElement>('.actions-menu [data-id="delete"]')!.click());
+    await rendered();
+    act(() => root.querySelector<HTMLElement>('.dialog [data-action="dialog-go"]')!.click());
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'delete', workItemId: 1 });
+
+    expect(localStorage.getItem('volant.route')).toMatch(/^#w=1/);
+
+    let pop = popped();
+
+    deleted(2, 3);
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(true);
+    await pop;
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(true);
+    expect(history.state).toBeNull();
+    expect(location.hash).toBe('#list');
+    // An installed app started again does not open it.
+    expect(localStorage.getItem('volant.route')).toBeNull();
+
+    // Forward stays on the list, opening nothing.
+    const selects = () => posts.filter((post) => post.url.endsWith('/select')).length;
+    const asked = selects();
+
+    pop = popped();
+    history.forward();
+    await pop;
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(true);
+    expect(location.hash).toBe('#list');
+    expect(selects()).toBe(asked);
+
+    // Deleted on another device while it shows under Task Manager: the list shows once Task Manager closes, its conversation's entry gone.
+    root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
+    await rendered();
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', rows.slice(1))], scope: shown(2), sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(false);
+    act(() => root.querySelector<HTMLElement>('[data-action="bottom-bar-task-manager"]')!.click());
+    await flush();
+    expect(history.state).toEqual({ volantTaskManager: true });
+    deleted(3);
+    await flush();
+    expect(root.querySelector('.task-manager')).not.toBeNull();
+    // Back closes Task Manager onto the conversation's entry, which steps back again to the list's.
+    const twice = poppedTimes(2);
+
+    history.back();
+    await twice;
+    await rendered();
+    expect(root.querySelector('.task-manager')).toBeNull();
+    expect(root.classList.contains('listing')).toBe(true);
+    expect(history.state).toBeNull();
+    expect(location.hash).toBe('#list');
+    const askedThen = selects();
+
+    pop = popped();
+    history.forward();
+    await pop;
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(true);
+    expect(selects()).toBe(askedThen);
+
+    // Deleted on another device after Back: Forward to its conversation stays on the list too.
+    history.back();
+    await new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    root.querySelector<HTMLElement>('[data-work-item="3"]')!.click();
+    await rendered();
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [rows[2]!])], scope: shown(3), sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+    pop = popped();
+    root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
+    await pop;
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(true);
+    deleted();
+    await flush();
+    const askedBefore = selects();
+
+    pop = popped();
+    history.forward();
+    await pop;
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(true);
+    expect(history.state).toBeNull();
+    expect(location.hash).toBe('#list');
+    expect(selects()).toBe(askedBefore);
+
+    // A wider page shows the list's empty state with no row selected and an address that names no work item, as at the start.
+    resizeTo(1440);
+    await rendered();
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(4)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+    root.querySelector<HTMLElement>('[data-work-item="4"]')!.click();
+    await rendered();
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(4)])], scope: shown(4), sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+    expect(location.hash).toMatch(/^#w=4/);
+    deleted();
+    await flush();
+    await rendered();
+    expect(root.querySelector('#panel .empty')?.textContent).toBe('No work item open. Choose one in the list to see its conversation.');
+    expect(root.querySelector('#list .row.selected')).toBeNull();
+    expect(location.hash).toBe('');
     page.close();
   });
 
