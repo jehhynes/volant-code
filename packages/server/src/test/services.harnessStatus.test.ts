@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import { useServicesHome, T0, config, fakeRunner, heldStatuses, setup } from './servicesFixtures.js';
 
 useServicesHome();

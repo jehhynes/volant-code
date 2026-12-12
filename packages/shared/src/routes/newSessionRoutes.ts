@@ -1,8 +1,8 @@
 import { acceptingOlderHarness } from './olderNames.js';
 import { modelProviderSchema, shownModelSchema } from '../models.js';
 import type { ModelProvider, ShownModel } from '../models.js';
-import { HARNESS_STATUSES } from './harnessRoutes.js';
-import type { HarnessStatus } from './harnessRoutes.js';
+import { HARNESS_STATUSES } from '../harnessStatus.js';
+import type { HarnessStatus } from '../harnessStatus.js';
 // The New session form's routes: the harnesses a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';

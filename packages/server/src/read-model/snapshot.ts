@@ -1,6 +1,6 @@
 import type { LinkPeerView } from '@volant/shared/routes/linkRoutes';
 import type { HarnessDeclarations, HarnessSessionView } from '@volant/domain/contract/harness';
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { Approval, Comment, Link, Harness, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
 import type { Playbook } from '@volant/domain/settings/playbook';

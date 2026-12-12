@@ -9,7 +9,8 @@ import { detectionInputs, harnessEnabled, pathOverride } from '@volant/domain/ha
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import type { Generations, HarnessModels } from '@volant/shared/models';
 import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
-import type { HarnessState, HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 

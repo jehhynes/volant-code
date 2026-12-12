@@ -1,6 +1,6 @@
 import { harnessDescriptor } from '@volant/domain/harnesses/harness';
 import type { HarnessKind } from '@volant/domain/contract/harness';
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { Registry } from '@volant/shared/registry';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { canonicalFolder } from '../new-session/folders.js';

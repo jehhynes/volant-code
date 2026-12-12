@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { registry } from '@volant/shared/registry';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessList } from '@volant/shared/routes/newSessionRoutes';
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { HarnessModel, HarnessModels } from '@volant/shared/models';
 import type { Config } from '../../settings/config.js';

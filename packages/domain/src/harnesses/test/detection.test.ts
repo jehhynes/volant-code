@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { Detection, ProgramFound } from '../../contract/harness.js';
 import { queueWaits } from '../../transitions/starts.js';
 import type { QueuedItem } from '../../transitions/starts.js';

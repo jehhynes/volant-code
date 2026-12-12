@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import type { HarnessState, HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import { MODELS_DEFAULT_FIELDS, MODELS_FIELDS } from '@volant/domain/settings/sections';
 import { EFFORT_KEY, ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY, SPEED_KEY } from '@volant/domain/harnesses/harness';
 import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';

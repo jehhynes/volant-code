@@ -1,4 +1,4 @@
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { Detection, ProgramFound } from '../contract/harness.js';
 
 /** What the last detection of a harness found on this computer, and when. */

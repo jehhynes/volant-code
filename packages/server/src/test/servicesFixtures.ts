@@ -37,7 +37,7 @@ import { composeServices } from '../root.js';
 import type { ServiceParts, Services } from '../root.js';
 import type { HarnessDetection } from '../harnesses/detection.js';
 import { statusReason } from '@volant/domain/harnesses/detection';
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { ConfigService } from '../settings/configService.js';
 import { PluginRegistry } from '../sources/plugins.js';

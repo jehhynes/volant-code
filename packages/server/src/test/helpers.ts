@@ -3,7 +3,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SessionRunner } from '@volant/domain/contract/harness';
-import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
+import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { Activity } from '../activity.js';
 
 /** The built-in harnesses as the server registers them, with a stub mark. */

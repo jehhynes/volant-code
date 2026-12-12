@@ -4,13 +4,9 @@ import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
 import { modelProviderSchema, shownModelSchema } from '../models.js';
 import type { ModelProvider, ShownModel } from '../models.js';
+import { HARNESS_STATUSES } from '../harnessStatus.js';
+import type { HarnessStatus } from '../harnessStatus.js';
 
-/**
- * What detection last found for a harness: Ready, Not found, Outdated (older than the oldest version its module supports), Signed out, Off (the
- * operator's switch), Checking (no result yet) or Error (its program did not answer its version).
- */
-export const HARNESS_STATUSES = ['checking', 'ready', 'not-found', 'outdated', 'signed-out', 'off', 'error'] as const;
-export type HarnessStatus = (typeof HARNESS_STATUSES)[number];
 
 /** One harness as detection last found it on the environment's computer. */
 export interface HarnessState {
