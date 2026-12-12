@@ -20,7 +20,18 @@ export interface MessageView {
   text: string;
   delivery: 'open' | 'sent' | 'uncertain' | 'unconfirmed' | 'not-sent' | 'refused' | null;
   error: string | null;
+  /** Why an open message has not been written to its session yet; absent while it is not held. */
+  hold?: MessageHold;
 }
+
+/** Why a message the page sent has not been written to its session yet. */
+export type MessageHold =
+  /** A permission request is open, or an answer to one has not settled; the message goes once neither is. */
+  | { on: 'permission'; requestId: string }
+  /** An earlier message of the session waits, and this one goes after it. */
+  | { on: 'queue' }
+  /** The provider's own guard holds it, with its words, such as "a menu is open in the terminal". */
+  | { on: 'session'; reason: string };
 
 export interface ReplyView {
   type: 'reply';

@@ -200,9 +200,16 @@ export class ConversationLog implements ConversationSink, SessionLog {
     }
   }
 
-  /** A note of Volant Code's own in the conversation, such as a change it found in the session's settings. */
-  note(text: string, transcriptUuid: string | null = null): string {
-    const id = `r-${this.deps.newId()}`;
+  /**
+   * A note of Volant Code's own in the conversation, such as a change it found in the session's settings. With `key`, its ID comes from the key,
+   * and a note already written under it is not written again.
+   */
+  note(text: string, transcriptUuid: string | null = null, key?: string): string {
+    const id = `r-${key ?? this.deps.newId()}`;
+
+    if (key !== undefined && this.deps.store.reply(id) !== null) {
+      return id;
+    }
 
     // A note that waits for its line sorts with the items not in the transcript yet, so it never shows above a reply still being written.
     if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid })) {

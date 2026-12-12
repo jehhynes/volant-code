@@ -10,6 +10,7 @@ import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
 import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { SESSION_RELAUNCHED } from './heldSessions.js';
+import { RELOAD_TO_ANSWER } from '../conversation/conversation.js';
 
 export interface PagePromptsDeps {
   session(id: string): Session | null;
@@ -145,6 +146,11 @@ export class PagePrompts {
 
       if (found.prompt === null || found.prompt.id !== id) {
         return { status: 409, body: { error: 'The terminal shows something else now. Answer there, or try again here.' } };
+      }
+
+      // A page of an older build presses keys on a permission prompt, which this build answers only through its card.
+      if (found.prompts.isPermission?.(found.session, found.prompt) === true) {
+        return { status: 409, body: { error: RELOAD_TO_ANSWER } };
       }
 
       const allowed = key === 'escape' || (key === 'next' ? found.prompt.next : found.prompt.options.some((option) => option.key === key));

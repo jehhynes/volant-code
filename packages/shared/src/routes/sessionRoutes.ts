@@ -36,6 +36,11 @@ export interface SessionView {
   readonly provider?: string;
   /** What the session waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal. */
   readonly interactions: readonly Interaction[];
+  /**
+   * The tool calls the session's agents wait on the operator to allow, oldest first, answered with `permission-answer`; absent for none. A field
+   * of its own, so a page of an older build, which parses `interactions` strictly by shape, reads the view still.
+   */
+  readonly permissions?: readonly PermissionCard[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a provider's rate limit rather than a usage limit. */
   readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
@@ -89,6 +94,41 @@ export interface TerminalPrompt {
   shape: 'terminal-prompt';
   /** The card's heading, such as "Claude asks for permission". */
   title: string;
+}
+
+/** What an answer does to one tool call. Never a change of the session's permission mode. */
+export type DecisionKind = 'allow-once' | 'allow-always' | 'deny';
+
+/** An answer a permission request offers, as its button shows it. */
+export interface PermissionDecision {
+  /** Opaque, unique within the request; the provider keeps what it maps to. */
+  id: string;
+  kind: DecisionKind;
+  /** The button, from the provider: "Allow once", "Allow `node *` in this project", "Deny", "Deny and stop". */
+  label: string;
+  /** For a deny that takes the operator's words: the field's placeholder. */
+  reason?: { placeholder: string };
+}
+
+/** A tool call an agent waits on the operator to allow (design §3), as the page draws it. */
+export interface PermissionCard {
+  id: string;
+  tool: string;
+  /** One line for the card: the command, a file's path, a URL. */
+  summary: string;
+  /** The whole input, such as an edit's diff or a plan; the screen's lines for a prompt the page cannot answer; null when the summary says it all. */
+  detail: string | null;
+  asker: { kind: 'main' } | { kind: 'agent'; label: string };
+  /** Why the agent asked, when its provider says. */
+  why: string | null;
+  since: number;
+  /** When the agent blocks it itself, by the deadline its provider shows; null when it shows none. */
+  expires: number | null;
+  decisions: PermissionDecision[];
+  /** The prompt has choices the card leaves out, such as a change of permission mode, for the "More choices in the Console" note. */
+  more: boolean;
+  /** Null while the page can answer it; else why not, such as that the terminal shows another prompt first. */
+  notNow: string | null;
 }
 
 /** Something a session waits on the operator to answer. */

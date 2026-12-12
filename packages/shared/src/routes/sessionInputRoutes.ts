@@ -31,6 +31,36 @@ export const ANSWER: Route<RequestAnswer, { answered: true }> = {
 /** How long Interrupt and a switch may take: a switch waits for the old process to end and the new one to start. */
 export const SWITCH_MS = 150_000;
 
+/** The most characters of the words a Deny takes. */
+export const PERMISSION_REASON_CHARS = 2_000;
+
+/** An answer to a permission card: the decision's ID and, for a deny that takes them, the operator's words, under the launch the page showed. */
+export type PermissionAnswer = { scopeGen: number; opId: string; sessionId: string; launch: string | null; requestId: string; decision: string; reason?: string };
+
+/**
+ * Answers a permission card of the page's session (design §4.3): its provider writes the answer, or the server presses its keys under its screen
+ * checks. 409 with why not, such as "Already answered" or that the session runs another launch. A repeated `opId` answers the first result.
+ */
+export const PERMISSION_ANSWER: Route<PermissionAnswer, { answered: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}permission-answer`,
+  input: expecting(
+    `Expected {pageKey, scopeGen, opId, sessionId, launch, requestId, decision, reason?} with reason at most ${PERMISSION_REASON_CHARS} characters.`,
+    objectOf<PermissionAnswer>({
+      scopeGen: numberSchema,
+      opId: opIdSchema,
+      sessionId: stringSchema,
+      launch: nullOr(stringSchema),
+      requestId: stringSchema,
+      decision: stringSchema,
+      reason: absentOr({ parse: (value) => (typeof value === 'string' && value.length <= PERMISSION_REASON_CHARS ? { value } : { error: 'Expected a reason of at most the allowed length.' }) }),
+    }),
+  ),
+  response: objectOf<{ answered: true }>({ answered: trueSchema }),
+  access: { localOnly: false, scope: 'session' },
+  timeoutMs: SWITCH_MS,
+};
+
 export type Interrupt = { scopeGen: number; opId: string; sessionId: string };
 
 /**

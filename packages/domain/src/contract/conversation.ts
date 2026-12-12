@@ -3,6 +3,7 @@ import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { LogLevel } from './log.js';
+import type { AnswerOut, AnswerScreen, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
 
 /** The lines of a reply read from one API message, which Claude Code writes one per content block. */
 export type ReplyBlock = { uuid: string | null; text: string };
@@ -177,6 +178,8 @@ export interface TerminalPrompts {
   keys(rows: readonly string[], key: PromptKey): { keys: string[]; confirm: boolean };
   /** Whether two reads show the same prompt, wherever its cursor is. */
   same(one: ScreenPrompt, other: ScreenPrompt): boolean;
+  /** Whether the prompt is a permission dialog the session's permission cards answer, which the prompt keys must not; absent where none is. */
+  isPermission?(session: Session, prompt: ScreenPrompt): boolean;
 }
 
 /** Provider mechanics only. The service owns scope checks, storage delivery, streams, unread and artifacts. */
@@ -214,6 +217,25 @@ export interface ConversationAdapter {
   joinMessages?(texts: readonly string[]): string;
   /** The prompts its sessions show in their terminal, for a provider whose sessions ask there. */
   prompts?: TerminalPrompts;
+  /** The tool calls its sessions' agents wait on the operator to allow, for a provider whose sessions ask for permission. */
+  permissions?: PermissionRequests;
+}
+
+/** A provider's permission requests and answers (design §4.2), for a provider whose sessions ask the operator to allow tool calls. */
+export interface PermissionRequests {
+  /** The session's open requests, oldest first. */
+  open(session: Session): PermissionRequest[];
+  /** What keeps the session's messages back now: the oldest open request, or one this server answered whose effect has not settled; null for none. */
+  blocker(session: Session): { requestId: string } | null;
+  /**
+   * Answers one under the server's `answer` reservation: checks it is still open, answerable, not claimed by another answer, and the decision is
+   * offered; claims it, then writes it or returns the steps. A claimed request stays open, keeps its holds and refuses other answers; it becomes
+   * answered once the reply is written or the steps are confirmed, and returns to open when nothing was written. `from` names the device that
+   * answered, for the end's note. Throws with why not. Never called but for the operator's answer.
+   */
+  answer(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<AnswerOut>;
+  /** Reads the session's screen for a staged answer's steps; absent for a provider that answers by protocol. */
+  screen?(session: Session): Promise<AnswerScreen | null>;
 }
 
 /** What the server gives a provider's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
@@ -240,6 +262,8 @@ export interface ConversationPorts {
   providerTitle(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** What the page shows of a session from its adapter changed: its native requests or its activity. */
   viewChanged(): void;
+  /** A permission request of the session ended (design §3.3): the server releases the messages it held and notes the end in the conversation. */
+  permissionEnded(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
   /**
    * A message the provider counted as sent was dropped before its agent took it, as a queued message cancelled by a Stop: it leaves the
    * conversation, its answers reopen and its text goes back to the composers showing the session, as for a message not sent.

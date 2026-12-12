@@ -10,6 +10,8 @@ import { plainError, RepeatedLog } from '@volant/core/log';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { activeModes, runsIn, SESSION_ENDED } from '@volant/domain/providers/provider';
 import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
+import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
+import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
 import { waitsOnLimit } from '@volant/domain/transitions/limit';
@@ -60,6 +62,8 @@ export const CONVERSATION_POLL_MS = 300;
 
 /** Items a window's `hello` and each `history` page carry. */
 export const PAGE_ITEMS = 100;
+/** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
+export const RELOAD_TO_ANSWER = 'Reload the page to answer this prompt.';
 
 /** How a session shows in a window's Conversation view. */
 export interface SessionView {
@@ -76,6 +80,8 @@ export interface SessionView {
   reason: string | null;
   /** What it waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal while the page can read it. */
   interactions: (NativeRequest | TerminalPrompt)[];
+  /** The tool calls its agents wait on the operator to allow; absent for none. */
+  permissions?: PermissionRequest[];
   /**
    * While the session waits for a usage or rate limit to reset: when it resumes, and `retry` when that is the server's
    * next attempt rather than the reset.
@@ -368,6 +374,8 @@ export class ConversationService {
   readonly #polling = new Set<ConversationAdapter>();
   /** The polls running, which `stop` waits for, as they read and write the store after their provider reads. */
   readonly #polls = new Set<Promise<void>>();
+  /** A session's conversation log, for the notes the service writes itself. */
+  readonly #noteLog: (session: Session) => ConversationLog;
   /** The name each CLI gives a session, which the page's dropdown shows. */
   readonly #titles: SessionTitles;
   /** `SessionTitles.version` as the page's dropdowns were last sent it. */
@@ -377,8 +385,8 @@ export class ConversationService {
   constructor(private readonly deps: ConversationServiceDeps) {
     this.#titles = new SessionTitles({ readers: deps.titles });
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
-    const log = (session: Session): ConversationLog =>
-      new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });
+    const log = (this.#noteLog = (session: Session): ConversationLog =>
+      new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) }));
     this.#adapters = deps.adapters?.(changed, log, log) ?? new Map();
 
     for (const message of deps.conversations.openMessages()) {
@@ -566,6 +574,11 @@ export class ConversationService {
     return session === null || adapter?.pending?.(session) !== true || read === undefined ? null : this.deps.activity.run(CONVERSATION_READ, () => read(session)).catch(ignorePaused);
   }
 
+  /** The adapter of the session's provider, for answering its permission requests; none for a session its provider takes no messages for. */
+  adapter(session: Session): ConversationAdapter | undefined {
+    return this.#adapter(session);
+  }
+
   /** The adapter of the session's provider; none for a session its provider takes no messages for, as one it does not hold or one of a provider not registered. */
   #adapter(session: Session): ConversationAdapter | undefined { return this.deps.providerView(session).noMessages === null ? this.#adapters.get(session.provider) : undefined; }
 
@@ -576,8 +589,9 @@ export class ConversationService {
     const requests = runsIn(shown, 'structured') ? adapter?.requests : undefined;
     const prompts = runsIn(shown, 'terminal') && adapter?.prompts !== undefined ? shown.pending : [];
     const interactions = [...(requests?.call(adapter, session) ?? []), ...prompts];
+    const permissions = adapter?.permissions?.open(session) ?? [];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
-    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions, ...(activity === null ? {} : { activity }) };
+    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -603,6 +617,8 @@ export class ConversationService {
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     if (session === null || session.state === 'ended' || adapter?.answer === undefined || !runsIn(this.deps.providerView(session), 'structured')) return { status: 409, body: { error: 'This session has no pending request.' } };
+    // A page of an older build answers a permission prompt as a request; this build answers it only through its card.
+    if (adapter.permissions?.open(session).some((one) => one.id === requestId) === true) return { status: 409, body: { error: RELOAD_TO_ANSWER } };
     // The answer takes the session's lane, after a Stop or resume admitted before it, and under the launch the page answered.
     const reservation = await this.deps.input.reserve(sessionId, session.launchId ?? null, 'answer');
     if ('refused' in reservation) return { status: 409, body: { error: reservation.refused } };
@@ -642,6 +658,18 @@ export class ConversationService {
    * A message its provider counted as sent that its agent dropped before taking it (`ConversationPorts.undelivered`): it leaves the conversation
    * as a message not sent does, and goes back to the composers showing its session.
    */
+  /**
+   * A permission request of the session ended (design §3.3): notes the end once in its conversation, under a key of the session and request, so
+   * the same end found again after a restart is not noted twice, and shows the session's view again.
+   */
+  permissionEnded(sessionId: string, request: PermissionRequest, end: PermissionEnd): void {
+    const session = this.deps.sessions.session(sessionId);
+
+    if (session === null || this.#closed) return;
+    this.#noteLog(session).note(endNote(request, end), null, endNoteKey(sessionId, request.id));
+    this.sessionsChanged();
+  }
+
   undelivered(id: string, error: string): void {
     const message = this.deps.conversations.message(id);
 
@@ -1181,13 +1209,14 @@ export class ConversationService {
     }
 
     if (session.kind === 'setup' || view.conversation !== 'full') {
-      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason: session.kind === 'setup' ? null : view.reason, interactions: [], earlier: 'read-only' };
+      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason: session.kind === 'setup' ? null : view.reason, interactions: [], permissions: [], earlier: 'read-only' };
     }
 
     const current = this.deps.sessions.sessionsFor(session.workItemId).at(-1);
     const earlier = TURN_IN_PROGRESS.includes(session.state) ? 'running' : current !== undefined && current.id !== session.id && TURN_IN_PROGRESS.includes(current.state) && current.cwd === session.cwd ? 'beside' : 'resumes';
 
-    return { ...view, earlier };
+    // An earlier session's permission prompts are answered once it is the work item's session again, or in its console.
+    return { ...view, permissions: [], earlier };
   }
 
   /** Sends each window its current session when its view differs from the one it was last sent. */

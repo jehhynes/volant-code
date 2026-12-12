@@ -51,6 +51,7 @@ import { pageUploadRoute } from './conversation/uploads.js';
 import { pageResumeRoute, pageSessionStopRoute } from './sessions/pageResume.js';
 import { interruptRoute, ModeSwitch, switchModeRoute } from './sessions/modeSwitch.js';
 import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
+import { PermissionAnswers, permissionAnswerRoutes } from './conversation/permissions.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
 import { FlowRunner } from './flow/flowRunner.js';
 import { waitingInBackground } from '@volant/domain/list/group';
@@ -582,7 +583,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       new Map(
         registered.all().map(([id, kind]) => [
           id,
-          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, viewChanged: () => conversation.sessionsChanged(), undelivered: (id, error) => conversation.undelivered(id, error), log }),
+          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, viewChanged: () => conversation.sessionsChanged(), permissionEnded: (sessionId, request, end) => conversation.permissionEnded(sessionId, request, end), undelivered: (id, error) => conversation.undelivered(id, error), log }),
         ]),
       ),
     conversations: store.conversations,
@@ -717,6 +718,22 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         log,
       }),
       { operations: store.operations, actor: (key) => scopes.signInOf(key), now },
+    ),
+    ...permissionAnswerRoutes(
+      new PermissionAnswers({
+        session: (id) => store.sessions.session(id),
+        adapter: (session) => conversation.adapter(session),
+        input,
+        // A page with no sign-in is one on this computer.
+        device: (key) => {
+          const signIn = scopes.signInOf(key);
+
+          return (signIn === null ? undefined : store.access.pageSessions().find((one) => one.hash === signIn)?.label) ?? 'this computer';
+        },
+        changed: () => conversation.sessionsChanged(),
+        now,
+        log,
+      }),
     ),
     ...pagePromptRoutes(
       new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => conversation.prompts(session), input, now, log }),
