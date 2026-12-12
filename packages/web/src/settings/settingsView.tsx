@@ -58,7 +58,7 @@ export interface Handlers {
   answer(choice: 'save' | 'discard' | 'keep' | 'delete'): void;
   editCell(name: string, path: string, checked: boolean): void;
   /** A `repos` entry's name or folder as typed. */
-  editRepo(index: number, key: 'name' | 'folder', text: string): void;
+  editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
   pair(): void;
   signOut(id: string): void;
   /** Copies the pairing address. */

@@ -6,7 +6,7 @@ import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { RepositorySlice } from '../files/repository.js';
 import type { ChangeRow, ChangesList, DiffData } from '@volant/shared/routes/changeRoutes';
-import { errorOf, onlyRange } from '../files/repositoryModel.js';
+import { errorOf, rangeQuery } from '../files/repositoryModel.js';
 import type { RowContent } from '../diff/types.js';
 import { listeners } from '../shell/listeners.js';
 
@@ -34,9 +34,12 @@ export function diffNote(entry: DiffEntry | undefined, local = true): string | n
   return entry.data.tooLarge === 'patch' || entry.data.patch === null ? `This change is too large to show here.${local ? ' Open it in VS Code.' : ''}` : null;
 }
 
-/** The commit a list's rows compare from, or HEAD by its ID: a new commit changes what a list from HEAD shows. */
+/**
+ * The commit a list's rows compare from (`start`), with HEAD's ID for a list from HEAD, since a new commit changes what it shows; a push that
+ * moves where Outgoing starts changes it too.
+ */
 function fromRef(list: ChangesList): string {
-  return list.from === 'base' ? (list.base ?? `HEAD ${list.head}`) : list.from === 'HEAD' ? `HEAD ${list.head}` : list.from;
+  return list.from === 'HEAD' || (list.from === 'base' && list.base === null) ? `HEAD ${list.head}` : list.start;
 }
 
 /** What a file's diff is read against, for the key a cached diff is kept by: the range's start, and its end when that is a commit. */
@@ -75,8 +78,8 @@ export type DiffAnswer = { readonly path: string; readonly content: RowContent }
 export class DiffScheduler {
   /** Each cached file's diff, by path. */
   readonly #cached = new Map<string, CachedDiff>();
-  /** The reads on their way, by path, with the key each was asked for. */
-  readonly #inFlight = new Map<string, string>();
+  /** The reads on their way, by path, each with the key it was asked for; a read frees its own entry however it ends. */
+  readonly #inFlight = new Map<string, { key: string }>();
   /** The keys a read failed for, retried once the list is read again. */
   readonly #failed = new Set<string>();
   readonly #answered = listeners<[answer: DiffAnswer]>();
@@ -188,19 +191,20 @@ export class DiffScheduler {
     }
 
     const cached = this.#cached.get(row.path);
-
-    this.#inFlight.set(row.path, key);
-
-    let next: CachedDiff | null = null;
-    let failed = false;
-
     const wt = model.get().wt;
 
     if (wt === null) {
       return;
     }
 
-    const answered = await readRoute(this.deps.requests, model.routes.diff, pageKey, { wt, path: row.path, sides: '0', ...onlyRange(model.get().range), ...this.#ws() }, cached?.etag ?? null);
+    const token = { key };
+
+    this.#inFlight.set(row.path, token);
+
+    let next: CachedDiff | null = null;
+    let failed = false;
+
+    const answered = await readRoute(this.deps.requests, model.routes.diff, pageKey, { wt, path: row.path, sides: '0', ...rangeQuery(model.get().range, model.get().base), ...this.#ws() }, cached?.etag ?? null);
 
     if ('unchanged' in answered) {
       // Only a cached diff's ETag is sent, so an unchanged answer keeps it.
@@ -212,6 +216,7 @@ export class DiffScheduler {
       next = { key, etag: answered.etag, content: note === null ? { data } : { note }, chars: data.patch?.length ?? 0, hydrated: false };
     } else {
       if (model.staleBack(answered.failed.body, generation)) {
+        this.#release(row.path, token);
         return;
       }
 
@@ -219,11 +224,13 @@ export class DiffScheduler {
       failed = true;
     }
 
-    if (generation !== model.get().rangeGen || this.#inFlight.get(row.path) !== key) {
+    const mine = this.#release(row.path, token);
+
+    // The range moved meanwhile (a push can move an automatic one) or another read took this path's place.
+    if (generation !== model.get().rangeGen || !mine) {
+      this.#announce(null);
       return;
     }
-
-    this.#inFlight.delete(row.path);
 
     const now = model.get().list?.rows.find((one) => one.path === row.path);
 
@@ -246,6 +253,16 @@ export class DiffScheduler {
     this.#announce(current === undefined || next.content !== current.content ? { path: row.path, content: next.content } : null);
   }
 
+  /** Frees a read's slot unless another read took the path since; true when the slot was this read's. */
+  #release(path: string, token: { key: string }): boolean {
+    if (this.#inFlight.get(path) !== token) {
+      return false;
+    }
+
+    this.#inFlight.delete(path);
+    return true;
+  }
+
   /** Reads a file's diff with both sides, for a region of its patch-only diff expanded; null when it cannot be read. */
   async loadSides(path: string): Promise<DiffData | null> {
     const key = this.deps.key();
@@ -258,7 +275,7 @@ export class DiffScheduler {
       return null;
     }
 
-    const answered = await readRoute(this.deps.requests, model.routes.diff, key, { wt, path, ...onlyRange(model.get().range), ...this.#ws() });
+    const answered = await readRoute(this.deps.requests, model.routes.diff, key, { wt, path, ...rangeQuery(model.get().range, model.get().base), ...this.#ws() });
 
     if (!('value' in answered)) {
       if ('failed' in answered) {

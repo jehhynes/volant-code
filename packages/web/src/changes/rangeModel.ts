@@ -20,12 +20,15 @@ export function tickRange(list: ChangesList): string {
   return list.to === 'worktree' ? '' : `${list.from === 'base' ? (list.base ?? list.head) : list.from}..${list.to === 'HEAD' ? list.head : list.to}`;
 }
 
-/** Which of the range menu's choices a range is: every change since the base, the uncommitted ones, one commit's own, or two points compared. */
-export type RangeKind = 'all' | 'uncommitted' | 'commit' | 'compare';
+/**
+ * Which of the range menu's choices a range is: every change since the base, what is not on the upstream, the uncommitted ones, one commit's
+ * own, or two points compared.
+ */
+export type RangeKind = 'all' | 'outgoing' | 'uncommitted' | 'commit' | 'compare';
 
 export function rangeKind(range: ChangeRange, commits: readonly CommitInfo[], base: string | null = null): RangeKind {
   if (range.to === 'worktree') {
-    return range.from === 'base' ? 'all' : range.from === 'HEAD' ? 'uncommitted' : 'compare';
+    return range.from === 'base' ? 'all' : range.from === 'upstream' ? 'outgoing' : range.from === 'HEAD' ? 'uncommitted' : 'compare';
   }
 
   const commit = commits.find((one) => one.sha === range.to);
@@ -36,7 +39,7 @@ export function rangeKind(range: ChangeRange, commits: readonly CommitInfo[], ba
 
 /** A point of a range by name: the base, the working tree, HEAD, or a commit by its short ID. */
 export function pointLabel(point: string, base: string | null): string {
-  return point === 'base' || point === base ? 'Base' : point === 'worktree' ? 'Working tree' : point === 'HEAD' ? 'HEAD' : short(point);
+  return point === 'base' || point === base ? 'Base' : point === 'upstream' ? 'Upstream' : point === 'worktree' ? 'Working tree' : point === 'HEAD' ? 'HEAD' : short(point);
 }
 
 /** What the range button says: the range in a few words. */
@@ -44,15 +47,45 @@ export function rangeLabel(range: ChangeRange, commits: readonly CommitInfo[], b
   const kind = rangeKind(range, commits, base);
   const commit = commits.find((one) => one.sha === range.to);
 
-  return kind === 'all' ? 'All changes' : kind === 'uncommitted' ? 'Uncommitted' : kind === 'commit' ? `${short(commit!.sha)} ${commit!.subject}` : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}`;
+  return kind === 'all' ? 'All changes' : kind === 'outgoing' ? 'Outgoing' : kind === 'uncommitted' ? 'Uncommitted' : kind === 'commit' ? `${short(commit!.sha)} ${commit!.subject}` : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}`;
 }
 
-/** The range in full, for the range button's tooltip and the bar note's. */
-export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
+/** What a count of commits says: `1 commit`, `3 commits`, `200+ commits`. */
+export const commitCount = (count: number, more = false): string => `${count}${more ? '+' : ''} ${count === 1 && !more ? 'commit' : 'commits'}`;
+
+/** The branch a ref names, without its remote: `origin/main` is `main`, a local `release/2.4` is itself. */
+export const branchName = (ref: string, local: readonly string[] = []): string => (local.includes(ref) ? ref : ref.slice(ref.indexOf('/') + 1));
+
+/**
+ * What Outgoing compares, in full: the changes not on the upstream, how many commits and the working tree, and what the upstream has that
+ * this branch lacks; for a branch with no upstream yet, that everything since the base is outgoing.
+ */
+export function outgoingTitle(stack: StackData | null): string {
+  const upstream = stack?.upstream ?? null;
+  const base = stack?.main.ref == null ? 'the base' : branchName(stack.main.ref, stack.refs.local);
+
+  if (upstream === null || upstream.state === 'gone') {
+    return 'Changes not on the upstream';
+  }
+
+  if (upstream.state === 'none' || upstream.state === 'base') {
+    return `Not pushed yet: every change since ${base} is outgoing`;
+  }
+
+  const ahead = upstream.ahead === null ? 'its commits' : commitCount(upstream.ahead);
+  const behind = upstream.behind === null || upstream.behind === 0 ? '' : `. ${upstream.ref} has ${commitCount(upstream.behind)} this branch lacks`;
+
+  return `Changes not on ${upstream.ref}: ${ahead} and the working tree${behind}`;
+}
+
+/** The range in full, for the range button's tooltip and the bar note's; `stack` names the upstream for Outgoing. */
+export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], base: string | null, stack: StackData | null = null): string {
   const kind = rangeKind(range, commits, base);
   const commit = commits.find((one) => one.sha === range.to);
 
-  return kind === 'all'
+  return kind === 'outgoing'
+    ? outgoingTitle(stack)
+    : kind === 'all'
     ? base === null
       ? 'Uncommitted changes only, no merge base'
       : `All changes since the base, ${short(base)}`
@@ -133,7 +166,7 @@ export function comparePoints(list: ChangesList | null, stack: StackData | null,
 
   const main = stack?.main.ref;
 
-  add({ point: 'base', kind: 'branch', label: main == null ? 'Default branch' : main.slice(main.indexOf('/') + 1), sub: 'default branch' });
+  add({ point: 'base', kind: 'branch', label: main == null ? 'Default branch' : branchName(main, stack?.refs.local ?? []), sub: 'base' });
 
   const chosen = all.find((one) => one.point === point);
 

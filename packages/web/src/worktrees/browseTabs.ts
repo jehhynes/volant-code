@@ -64,6 +64,16 @@ export function browseTabs(store: Store, ports: BrowseTabsPorts) {
       ports.show('files');
       files.openDiskFile(path, line);
     },
+    // The browser keeps the view's base in the page alone, until another worktree shows.
+    setBase: (base) => {
+      repo.rebased(base);
+
+      if (changes.get().open) {
+        void changes.refresh();
+      } else if (files.get().open) {
+        void repo.readTree();
+      }
+    },
   });
   // No ticks: the browser's rows carry none, and its routes take none.
   const ticks = viewedTicks({
@@ -88,7 +98,7 @@ export function browseTabs(store: Store, ports: BrowseTabsPorts) {
       files.refreshFile(false);
     },
   });
-  const panePorts: PanePorts = { key, loadDiff, place: () => ({ key: key() ?? '', wt: repo.get().wt ?? '', route: BROWSE_ROUTES.fileRaw }), worktrees: () => null };
+  const panePorts: PanePorts = { key, loadDiff, place: () => ({ key: key() ?? '', wt: repo.get().wt ?? '', route: BROWSE_ROUTES.fileRaw, base: repo.get().base }), worktrees: () => null };
   const changesTab: TabKind = changesKind(changes, ticks, () => undefined, () => changes.openChanges(null), panePorts);
   const filesTab: TabKind = filesKind(files, () => undefined, panePorts);
 

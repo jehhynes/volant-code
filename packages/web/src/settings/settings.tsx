@@ -348,8 +348,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     return Array.isArray(repos) ? repos.map((entry) => (isObject(entry) ? clone(entry) : {})) : [];
   };
 
-  /** A `repos` entry's name or folder as typed. */
-  const editRepo = (index: number, key: 'name' | 'folder', text: string): void => {
+  /** A `repos` entry's name, folder or base as typed; an empty base is left out, for the remote's default branch. */
+  const editRepo = (index: number, key: 'name' | 'folder' | 'base', text: string): void => {
     const value = state?.value ?? null;
 
     if (state === null || value === null) {
@@ -358,7 +358,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     const rows = repoEntries(value);
 
-    rows[index] = { ...rows[index], [key]: text };
+    const { [key]: _was, ...rest } = rows[index] ?? {};
+
+    rows[index] = key === 'base' && text === '' ? rest : { ...rest, [key]: text };
     state.setDraft(withRepos(value, rows));
     edited();
   };
@@ -534,7 +536,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         break;
       case 'add-repo':
         change(withRepos(value, [...repoEntries(value), { name: '', folder: '' }]), 'repos');
-        focusLater(() => [...queryRoot.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].at(-2) ?? null);
+        focusLater(() => [...queryRoot.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].at(-3) ?? null);
         break;
       case 'remove-repo':
         change(withRepos(value, repoEntries(value).filter((_entry, index) => String(index) !== pressed.argument)), 'repos');

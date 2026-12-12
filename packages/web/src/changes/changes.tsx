@@ -3,15 +3,16 @@
 // loads on first use, which reads only the files near the view, under a bar with the list's counts, its toggles, a Go to menu to go to a file
 // and a range menu that picks what the list compares: every change since the base, the uncommitted changes, one commit, or two points.
 import type { ComponentChildren, VNode } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { validBaseName } from '@volant/domain/git/baseName';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
-import { ALL_CHANGES, rangeOf, sameRange } from '../files/repositoryModel.js';
-import { rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
+import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf, sameRange } from '../files/repositoryModel.js';
+import { branchName, commitCount, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
 import type { ComparePoint, RangeKind } from './rangeModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
-import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData } from '@volant/shared/routes/changeRoutes';
+import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData, StackData } from '@volant/shared/routes/changeRoutes';
 
 
 /** What the Changes tab's strip and bar draw: the list as last read, a read on its way or why one failed, and the tab. */
@@ -110,6 +111,11 @@ export interface ChangesBarHandlers {
   compareClose(): void;
   compareFilter(query: string): void;
   comparePick(point: string): void;
+  /** A range chosen in the range menu, and Compare… there, which opens the Compare picker from HEAD. */
+  chooseRange(range: ChangeRange): void;
+  compareFromHead(): void;
+  /** The view's base chosen in the range menu, by its full ref or as typed; null for the repository's. */
+  setBase(base: string | null): void;
 }
 
 export const ChangesBarHandlersContext = handlersContext<ChangesBarHandlers>("The Changes tab's bar");
@@ -229,7 +235,145 @@ function GoToMenu({ changes, close }: { changes: ChangesView; close: () => void 
 /** The bar's menus hang under the bar, where its CSS puts them. */
 const inBar = (): void => undefined;
 
-const RANGE_ICONS: Record<RangeKind, string> = { all: 'diff-multiple', uncommitted: 'diff-modified', commit: 'git-commit', compare: 'git-compare' };
+const RANGE_ICONS: Record<RangeKind, string> = { all: 'diff-multiple', outgoing: 'cloud-upload', uncommitted: 'diff-modified', commit: 'git-commit', compare: 'git-compare' };
+
+/** Where a base came from, as the range menu says it. */
+const SOURCE_NAMES = { view: 'this view', repository: 'repository base', default: 'repository default' } as const;
+
+/** A branch the Change base list offers: its full ref, which the view's base is set to, its name, and what it is to this branch. */
+interface BaseChoice {
+  full: string;
+  name: string;
+  sub: string;
+}
+
+/** The branches Change base offers: remote ones, then local ones, each with what it is to this branch. */
+export function baseChoices(stack: StackData | null): BaseChoice[] {
+  if (stack === null) {
+    return [];
+  }
+
+  const stacked = new Set(stack.links.filter((link) => link.relation === 'below').map((link) => link.name));
+  const sub = (name: string, local: boolean): string =>
+    [name === stack.main.repository ? 'repository base' : null, stacked.has(branchName(name, local ? [name] : [])) ? 'stacked under this branch' : null, local ? 'local branch' : null].filter((one) => one !== null).join(' · ');
+
+  return [...stack.refs.remote.map((name) => ({ full: `refs/remotes/${name}`, name, sub: sub(name, false) })), ...stack.refs.local.map((name) => ({ full: `refs/heads/${name}`, name, sub: sub(name, true) }))];
+}
+
+/** The most branches Change base lists at once; the filter finds the rest, and a name typed whole can be used as it is. */
+const BASE_ROWS = 200;
+
+/**
+ * The range menu under the range button: All changes, Outgoing while the branch has an upstream or none yet, Uncommitted and Compare…, then
+ * the base with where it came from and Change base for this view…, which replaces the list in place with a filter and the branches.
+ */
+function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTree; close: () => void }): VNode {
+  const [step, setStep] = useState<'ranges' | 'base'>('ranges');
+  const [query, setQuery] = useState('');
+  const filter = useRef<HTMLInputElement>(null);
+  const handlers = ChangesBarHandlersContext.use();
+  const list = changes.list;
+  const stack = tree.stack ?? null;
+  const upstream = stack?.upstream ?? null;
+  const baseRef = stack?.main.ref ?? list?.baseRef.ref ?? null;
+  const local = stack?.refs.local ?? [];
+  const base = baseRef === null ? 'the base' : branchName(baseRef, local);
+  const commits = list?.commits.length ?? null;
+  const then = (act: () => void) => () => {
+    close();
+    act();
+  };
+
+  useLayoutEffect(() => {
+    if (step === 'base') filter.current?.focus();
+  }, [step]);
+
+  if (step === 'base') {
+    const needle = query.trim().toLowerCase();
+    const all = baseChoices(stack);
+    const shown = (needle === '' ? all : all.filter((one) => `${one.name} ${one.sub}`.toLowerCase().includes(needle))).slice(0, BASE_ROWS);
+    const typed = query.trim();
+    const typedNew = typed !== '' && validBaseName(typed) && !all.some((one) => one.name === typed);
+    const view = list?.baseRef.source === 'view' || stack?.main.source === 'view';
+
+    return (
+      <div class="glass changes-menu range-menu base-step" role="menu" aria-label="Base for this view">
+        <button type="button" class="menu-option back-row" role="menuitem" data-action="range-base-back" onClick={() => setStep('ranges')}>
+          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+          <span class="menu-option-text">Base for this view</span>
+        </button>
+        <input class="compare-filter" type="text" data-base-filter value={query} placeholder="Filter branches" aria-label="Filter branches" spellcheck={false} ref={filter} onInput={(event) => setQuery(event.currentTarget.value)} />
+        <div class="compare-list">
+          <button type="button" class="menu-option" role="menuitemradio" aria-checked={!view} data-action="range-base-repository" onClick={then(() => handlers.setBase(null))}>
+            <span class="codicon codicon-discard" aria-hidden="true"></span>
+            <span class="menu-option-text">Use the repository's base</span>
+            <span class="compare-sub">{stack?.main.repository ?? list?.baseRef.repository ?? 'none'}</span>
+          </button>
+          {typedNew ? (
+            <button type="button" class="menu-option" role="menuitem" data-action="range-base-typed" onClick={then(() => handlers.setBase(typed))}>
+              <span class="codicon codicon-git-branch" aria-hidden="true"></span>
+              <span class="menu-option-text">Use {typed}</span>
+              <span class="compare-sub">as typed</span>
+            </button>
+          ) : null}
+          {shown.length === 0 && !typedNew ? <p class="changes-empty">Nothing matches.</p> : null}
+          {shown.map((one) => {
+            const current = view && stack?.main.ref === one.name;
+
+            return (
+              <button type="button" class="menu-option" role="menuitemradio" aria-checked={current} data-action="range-base-pick" data-ref={one.full} onClick={then(() => handlers.setBase(one.full))}>
+                <span class="codicon codicon-git-branch" aria-hidden="true"></span>
+                <span class="menu-option-text">{one.name}</span>
+                <span class="compare-sub">{one.sub}</span>
+                {current ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const kind = rangeKind(changes.range, list?.commits ?? [], list?.base ?? null);
+  const option = (action: string, range: ChangeRange, icon: string, label: string, sub: string, checked: boolean) => (
+    <button type="button" class="menu-option" role="menuitemradio" aria-checked={checked} data-action={action} onClick={then(() => handlers.chooseRange(range))}>
+      <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+      <span class="menu-option-text">{label}</span>
+      <span class="compare-sub">{sub}</span>
+      {checked ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}
+    </button>
+  );
+  const outgoing = upstream === null || upstream.state === 'gone' ? null : upstream.state === 'none' || upstream.state === 'base' ? `since ${base}${commits === null ? '' : ` · ${commitCount(commits, list?.commitsMore === true)}`}` : `since ${upstream.ref}${upstream.ahead === null ? '' : ` · ${commitCount(upstream.ahead)}`}`;
+  const uncommitted = tree.uncommitted ?? null;
+  const [branch, remote] = baseRef === null ? ['none', ''] : local.includes(baseRef) || !baseRef.includes('/') ? [baseRef, ''] : [baseRef.slice(baseRef.indexOf('/') + 1), baseRef.slice(0, baseRef.indexOf('/'))];
+  const source = stack?.main ?? list?.baseRef ?? null;
+
+  return (
+    <div class="glass changes-menu range-menu" role="menu" aria-label="What the diffs compare">
+      {option('range-all', ALL_CHANGES, RANGE_ICONS.all, 'All changes', `since ${base}${commits === null ? '' : ` · ${commitCount(commits, list?.commitsMore === true)}`}`, kind === 'all')}
+      {outgoing === null ? null : option('range-outgoing', OUTGOING, RANGE_ICONS.outgoing, 'Outgoing', outgoing, kind === 'outgoing')}
+      {option('range-uncommitted', UNCOMMITTED, RANGE_ICONS.uncommitted, 'Uncommitted', uncommitted === null ? '' : `${uncommitted.total} ${uncommitted.total === 1 ? 'file' : 'files'}`, kind === 'uncommitted')}
+      <div class="menu-separator" role="separator"></div>
+      <button type="button" class="menu-option" role="menuitem" data-action="range-compare" onClick={then(handlers.compareFromHead)}>
+        <span class="codicon codicon-git-compare" aria-hidden="true"></span>
+        <span class="menu-option-text">Compare…</span>
+        <span class="compare-sub">two commits or branches</span>
+      </button>
+      <div class="menu-label">Base</div>
+      <div class="menu-option base-row" title={source?.missing === undefined ? undefined : `${source.missing} is not in this clone or shares no history with this branch, so ${baseRef ?? 'no base'} is used.`}>
+        <span class="codicon codicon-git-branch" aria-hidden="true"></span>
+        <span class="menu-option-text">
+          <b>{branch}</b> {remote}
+        </span>
+        <span class={`compare-sub${source?.missing === undefined ? '' : ' warn'}`}>{source?.missing === undefined ? SOURCE_NAMES[source?.source ?? 'default'] : `${source.missing} not found`}</span>
+      </div>
+      <button type="button" class="menu-option" role="menuitem" data-action="range-change-base" onClick={() => setStep('base')}>
+        <span class="codicon codicon-edit" aria-hidden="true"></span>
+        <span class="menu-option-text">Change base for this view…</span>
+      </button>
+    </div>
+  );
+}
 
 /** What the bar shows beside the list: the tree's button while the tree is not pinned, the file shown over the diffs, the Compare picker's points while it is open, and this device's choices. */
 export interface BarTree {
@@ -240,6 +384,9 @@ export interface BarTree {
   /** The file shown, after the way back: the file viewer's head (`FileHead`). */
   file?: ComponentChildren;
   compare: { label: string; points: ComparePoint[] } | null;
+  /** The stack read, which names the upstream and the base, and the uncommitted changes, which the range menu counts. */
+  stack?: StackData | null;
+  uncommitted?: ChangesList | null;
   layout: 'auto' | 'split' | 'stacked';
   /** Commits show their committer dates rather than their author dates. */
   useCommitterDate?: boolean;
@@ -363,7 +510,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   const empty = list === null || list.rows.length === 0;
   const commits = list?.commits ?? [];
   const base = list?.base ?? null;
-  const title = rangeTitle(changes.range, commits, base);
+  const title = rangeTitle(changes.range, commits, base, tree.stack ?? null);
   const treeButton = tree.treeButton;
   const handlers = ChangesBarHandlersContext.use();
   const goTo = useRef<HTMLButtonElement>(null);
@@ -401,11 +548,16 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
       {(close) => <GoToMenu changes={changes} close={close} />}
     </Menu>,
     changes.compare !== null && tree.compare !== null ? <CompareMenu query={changes.compare.query} label={tree.compare.label} points={tree.compare.points} goTo={goTo} /> : null,
-    // What the diffs compare, which the tree chooses.
-    <span class="changes-range" title={`Comparing: ${title}`}>
-      <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
-      <span class="changes-range-label">{rangeLabel(changes.range, commits, base)}</span>
-    </span>,
+    // What the diffs compare, which the tree and this menu choose.
+    <Menu as="span" class="changes-range-anchor" place={inBar} rows=".range-menu .menu-option[role], .range-menu input" closeOn={changes.for ?? ''} button={(open, toggle) => (
+      <button class={`changes-range as-button${open ? ' open' : ''}`} type="button" data-action="changes-range" aria-expanded={open} aria-haspopup="menu" title={`Comparing: ${title}`} onClick={toggle}>
+        <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
+        <span class="changes-range-label">{rangeLabel(changes.range, commits, base)}</span>
+        <span class="codicon codicon-chevron-down chev" aria-hidden="true"></span>
+      </button>
+    )}>
+      {(close) => <RangeMenu changes={changes} tree={tree} close={close} />}
+    </Menu>,
     <span class={`changes-note${changes.error !== null && list !== null ? ' error' : ''}`} title={list === null ? undefined : listBase(list)}>
       {changes.error !== null && list !== null ? changes.error : list === null ? 'Changes' : listNote(list)}
     </span>,

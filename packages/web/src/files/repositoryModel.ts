@@ -52,8 +52,8 @@ export const newTree = (): TreeState & { ignored: Map<string, readonly string[] 
 export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 export const dirName = (path: string): string => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
-/** Whether a tree row starts open: FILES, COMMITS and this branch do; a base, a commit and a folder do not. */
-const startsOpen = (key: string): boolean => key === 'repos' || key === 'files' || key === 'commits' || key === 'branch';
+/** Whether a tree row starts open: FILES, COMMITS, this branch and its Not pushed and Pushed groups do; a base, a commit and a folder do not. */
+const startsOpen = (key: string): boolean => key === 'repos' || key === 'files' || key === 'commits' || key === 'branch' || key === 'push:out' || key === 'push:in';
 
 export function isOpen(state: TreeChoices, key: string): boolean {
   return startsOpen(key) ? !state.closed.has(key) : state.open.has(key);
@@ -158,6 +158,10 @@ export interface ChangeRange {
 
 export const ALL_CHANGES: ChangeRange = { from: 'base', to: 'worktree' };
 export const UNCOMMITTED: ChangeRange = { from: 'HEAD', to: 'worktree' };
+/** What is not on the branch's upstream: its commits since it parted from the upstream, and the working tree. */
+export const OUTGOING: ChangeRange = { from: 'upstream', to: 'worktree' };
+/** What the list asks for until the operator chooses: Outgoing while the branch has commits its upstream lacks, else All changes. */
+export const AUTO: ChangeRange = { from: 'auto', to: 'worktree' };
 /** Whether this device pins the Changes tree beside the diffs, and how wide it keeps it. */
 export const TREE_PIN_KEY = 'volant.changesTreePinned';
 export const TREE_WIDTH_KEY = 'volant.changesTreeWidth';
@@ -221,7 +225,17 @@ export function fileAt(list: ChangesList | null, side: 'disk' | 'base'): string 
 
   const point = side === 'base' ? list.from : list.to;
 
-  return point === 'worktree' ? null : point === 'base' && list.base === null ? ' at HEAD' : point === 'base' || point === list.base ? ' at the base' : point === 'HEAD' ? ' at HEAD' : ` at ${short(point)}`;
+  return point === 'worktree'
+    ? null
+    : point === 'base' && list.base === null
+      ? ' at HEAD'
+      : point === 'base' || point === list.base
+        ? ' at the base'
+        : point === 'HEAD'
+          ? ' at HEAD'
+          : point === 'upstream'
+            ? ` at ${short(list.start)}, where it parted from ${list.upstream?.ref ?? 'the upstream'}`
+            : ` at ${short(point)}`;
 }
 
 /** What the file view says in place of the file: a read on its way, why it failed, a binary file or one too large; a picture, PDF, recording or video shows. */
@@ -249,9 +263,19 @@ export const sameRange = (a: ChangeRange, b: ChangeRange): boolean => a.from ===
 export const rangeOf = (list: ChangesList): ChangeRange => ({ from: list.from, to: list.to });
 export const short = (sha: string): string => sha.slice(0, 7);
 
-/** A point of a range as a quote names it: on disk, the base, HEAD or a commit, by short ID. */
+/** A point of a range as a quote names it: on disk, the base, HEAD, the upstream or a commit, by short ID. */
 export function pointName(point: string, list: ChangesList | null): string {
-  return point === 'worktree' ? 'on disk' : point === 'base' ? (list?.base == null ? 'HEAD' : `base ${short(list.base)}`) : point === 'HEAD' ? `HEAD ${short(list?.head ?? '')}` : short(point);
+  return point === 'worktree'
+    ? 'on disk'
+    : point === 'base'
+      ? list?.base == null
+        ? 'HEAD'
+        : `base ${short(list.base)}`
+      : point === 'HEAD'
+        ? `HEAD ${short(list?.head ?? '')}`
+        : point === 'upstream'
+          ? `${list?.upstream?.ref ?? 'upstream'} ${short(list?.start ?? '')}`
+          : short(point);
 }
 
 /** Why a read gave no value: the server's sentence, or `read`'s own. */
@@ -261,3 +285,6 @@ export function errorOf(answer: ReadAnswer<unknown>): string {
 
 /** The change routes' query for a range: nothing for every change since the base. */
 export const onlyRange = (range: ChangeRange): Range => (sameRange(range, ALL_CHANGES) ? {} : { from: range.from, to: range.to });
+
+/** A read's query for a range in a repository slice: the range, and the browser's own base when it chose one (`Repository.base`). */
+export const rangeQuery = (range: ChangeRange, base: string | null): Range & { base?: string } => ({ ...onlyRange(range), ...(base === null ? {} : { base }) });

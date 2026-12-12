@@ -1,5 +1,5 @@
 // A worktree as the Changes tree's REPOSITORIES section and the tabs' worktree chips list it: its folder name, the new-changes dot, its
-// branch, and its uncommitted files as a badge, or `session` for the session's own folder; the path in the tooltip.
+// branch with how far it is ahead of and behind its upstream, and its uncommitted files as a badge, or `session` for the session's own folder; the path in the tooltip.
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { VNode } from 'preact';
@@ -25,6 +25,54 @@ export function useWorktreeChoice(): WorktreeChoice | null {
 
 /** What a row's second part names: its branch, or HEAD's commit when detached. */
 export const branchOf = (row: Pick<WorktreeRow, 'branch' | 'head'>): string => row.branch ?? (row.head === null ? 'detached' : `detached at ${row.head.slice(0, 7)}`);
+
+/** {@link AheadBehind} as text: `↑2 ↓1`, `no upstream`, or empty. */
+export function aheadBehind(row: { branch: string | null; upstream: string | null; ahead: number | null; behind: number | null }): string {
+  if (row.branch === null) {
+    return '';
+  }
+
+  if (row.upstream === null) {
+    return 'no upstream';
+  }
+
+  return [(row.ahead ?? 0) > 0 ? `↑${row.ahead}` : null, (row.behind ?? 0) > 0 ? `↓${row.behind}` : null].filter((one) => one !== null).join(' ');
+}
+
+/**
+ * How far a branch is ahead of (`↑2`) and behind (`↓1`) its upstream as of the last fetch or push, or `no upstream` for a branch that has none;
+ * nothing for a detached HEAD or a branch level with its upstream.
+ */
+export function AheadBehind({ row }: { row: { branch: string | null; upstream: string | null; ahead: number | null; behind: number | null } }): VNode | null {
+  if (row.branch === null) {
+    return null;
+  }
+
+  if (row.upstream === null) {
+    return (
+      <span class="ab" title="This branch has no upstream">
+        no upstream
+      </span>
+    );
+  }
+
+  const ahead = row.ahead ?? 0;
+  const behind = row.behind ?? 0;
+
+  if (ahead === 0 && behind === 0) {
+    return null;
+  }
+
+  const title = [ahead > 0 ? `${ahead} ${ahead === 1 ? 'commit' : 'commits'} not pushed to ${row.upstream}` : null, behind > 0 ? `${behind} ${behind === 1 ? 'commit' : 'commits'} on ${row.upstream} not here` : null].filter((one) => one !== null).join('\n');
+
+  return (
+    <span class="ab" title={`${title}\nAs of the last fetch`}>
+      {ahead > 0 ? <span class="up">↑{ahead}</span> : null}
+      {ahead > 0 && behind > 0 ? ' ' : null}
+      {behind > 0 ? <span class="down">↓{behind}</span> : null}
+    </span>
+  );
+}
 
 /** Whether any row but the one shown has changes the operator has not seen, which the chips' dot says. */
 export const freshElsewhere = (choice: WorktreeChoice): boolean => choice.rows.some((row) => row.fresh && row.path !== choice.selected);
@@ -52,6 +100,7 @@ export function WorktreeRowView({ row, selected, depth, onChoose }: { row: Workt
       }
       onClick={() => onChoose(row.path)}
     >
+      <AheadBehind row={row} />
       {row.session ? (
         <span class="worktree-tag" title="The session's folder">
           session

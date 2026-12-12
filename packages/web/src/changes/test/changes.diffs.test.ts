@@ -45,6 +45,9 @@ const LIST: ChangesList = {
   head: HEAD,
   from: 'base',
   to: 'worktree',
+  start: BASE,
+  baseRef: { ref: 'origin/main', source: 'default', repository: 'origin/main' },
+  upstream: null,
   commits: COMMITS,
   commitsMore: false,
   rows: [
@@ -333,7 +336,7 @@ describe('the Changes list', () => {
     expect([...root.querySelector('.diff-view')!.children].map((one) => one.className)).toEqual(['changes-tree', 'tree-splitter', 'changes-bar', 'diff-host']);
     expect(root.querySelector('.diff-view')!.classList.contains('tree-pinned')).toBe(false);
     expect(root.querySelector('.changes-bar .changes-note')!.textContent).toBe('3 files · +3 −1');
-    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['tree-flyout', 'changes-menu', 'changes-hide-viewed', 'changes-collapse-all', 'changes-expand-all', 'changes-wrap', 'changes-refresh', 'changes-more']);
+    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['tree-flyout', 'changes-menu', 'changes-range', 'changes-hide-viewed', 'changes-collapse-all', 'changes-expand-all', 'changes-wrap', 'changes-refresh', 'changes-more']);
     expect(root.querySelector('.diff-head')).toBeNull();
     expect([...root.querySelectorAll<HTMLInputElement>('.diff-host .diff-viewed input')].map((box) => [box.dataset['path'], box.checked])).toEqual([
       ['docs/a.md', false],
@@ -440,6 +443,42 @@ describe('the Changes list', () => {
     }
 
     expect(diffGets().map((one) => /path=([^&]*)/.exec(one)![1])).toEqual(['f0.ts', 'f1.ts', 'f2.ts', 'f9.ts', 'f10.ts', 'f11.ts']);
+  });
+
+  it('frees the three read slots when a push moves the automatic range while they are on their way', async () => {
+    const many: ChangesList = { ...LIST, rows: Array.from({ length: 12 }, (_, index) => ({ ...LIST.rows[0]!, path: `f${index}.ts`, hash: `h${index}` })), shown: 12, total: 12 };
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+
+    answers.push({ status: 200, body: { ...many, from: 'upstream', start: FIRST } });
+    for (let index = 0; index < 12; index++) {
+      diffAnswers[`f${index}.ts`] = { status: 200, body: { path: `f${index}.ts`, status: 'M', patch: 'diff --git a/x b/x', old: null, new: null, binary: false, tooLarge: null, partial: true }, wait: held } as never;
+    }
+
+    const { source } = await start();
+    visible = { first: 0, last: 2 };
+    await openRow(0);
+    await flush();
+    expect(diffGets()).toHaveLength(3);
+
+    // Pushed: the automatic list now answers All changes while the three reads are held.
+    answers.push({ status: 200, body: many }, { status: 200, body: many });
+    source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
+    source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
+    for (let index = 0; index < 4; index++) {
+      await flush();
+    }
+
+    release();
+    for (let index = 0; index < 8; index++) {
+      await flush();
+    }
+
+    // The answers for the old range are dropped and their slots freed, so the new range's diffs are read.
+    expect(diffGets().length).toBeGreaterThan(3);
+    expect(diffGets().slice(3).some((one) => !one.includes('from='))).toBe(true);
   });
 
   it('reads nothing up front for 142 files, then only the visible files and the next', async () => {

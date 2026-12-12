@@ -48,6 +48,9 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
       compareClose: changes.compareClose,
       compareFilter: changes.compareFilter,
       comparePick: (point) => changes.comparePick(point, pinnedIn(pane)),
+      chooseRange: (range) => changes.chooseRange(range, pinnedIn(pane)),
+      compareFromHead: () => changes.compareFromHead(pinnedIn(pane)),
+      setBase: changes.setBase,
     };
     const file = view.file;
 
@@ -73,6 +76,8 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
                 />
               ),
             compare: view.compare === null ? null : changes.comparePoints(view.compare.point),
+            stack: repository.reads.stack,
+            uncommitted: repository.reads.uncommitted,
             layout: storedLayout() ?? 'auto',
             useCommitterDate: usesCommitterDate(),
           }}

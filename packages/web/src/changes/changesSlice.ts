@@ -54,6 +54,11 @@ export interface ChangesDeps extends TabDeps {
   openDiskFile(path: string, line: number | null): void;
   /** Whether the page is this computer's, which can open VS Code; a paired device's notes do not offer it. */
   local(): boolean;
+  /**
+   * Sets the base the view of the worktree shown compares against, a branch's full ref or a name as typed, or with null returns it to the
+   * repository's: a work item's on the server, for every device, the browser's in the page; the lists and trees are read again.
+   */
+  setBase(base: string | null): void;
 }
 
 /** Adds the Changes tab's slice to the store and gives its selectors and commands. */
@@ -361,11 +366,36 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       setCollapsed(path, !collapsed().has(path));
     },
 
+    /** A range chosen in the range menu: the operator's choice from now on, even the range shown already. */
+    chooseRange(range: ChangeRange, pinned: boolean): void {
+      repository.keepRange(range);
+      closeFlyout(pinned);
+      update({ focusPath: null });
+      setRange(range);
+      openChanges(null);
+    },
+
+    /** Compare…, in the range menu: the Compare picker from HEAD. */
+    compareFromHead(pinned: boolean): void {
+      update({ compare: { point: 'HEAD', query: '' }, file: null, selection: null });
+      closeFlyout(pinned);
+    },
+
+    /** The view's base chosen in the range menu. */
+    setBase(base: string | null): void {
+      diffs.clear();
+      update({ selection: null, file: null, jump: null, tickedTop: null });
+      deps.setBase(base);
+    },
+
     /** A tree row's link: shows a range's diffs. */
     treeRange(range: ChangeRange, pinned: boolean): void {
       closeFlyout(pinned);
       update({ focusPath: null });
-      setRange(sameRange(range, UNCOMMITTED) ? UNCOMMITTED : sameRange(range, ALL_CHANGES) ? ALL_CHANGES : range);
+      const chosen = sameRange(range, UNCOMMITTED) ? UNCOMMITTED : sameRange(range, ALL_CHANGES) ? ALL_CHANGES : range;
+
+      repository.keepRange(chosen);
+      setRange(chosen);
       openChanges(null);
     },
 

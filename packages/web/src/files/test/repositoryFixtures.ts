@@ -52,6 +52,9 @@ export const LIST: ChangesList = {
   head: C3,
   from: 'base',
   to: 'worktree',
+  start: BASE,
+  baseRef: { ref: 'origin/main', source: 'default', repository: 'origin/main' },
+  upstream: null,
   commits: COMMITS,
   commitsMore: false,
   rows: [{ path: 'src/match/pool.ts', status: 'M', stages: ['committed', 'working'], additions: 4, deletions: 1, binary: false, hash: 'h-pool', viewed: false }],
@@ -77,7 +80,9 @@ export const STACK: StackData = {
   incomplete: false,
   pending: false, notice: null,
   links: [link({ name: '200-match-table', labels: [], pr: { number: 200, state: 'open', url: 'https://github.com/o/r/pull/200' } }), link({ name: '202-ui', relation: 'above', tip: sha('9'), forkPoint: null, behind: null, lacks: 1, commitIds: [], actions: { expand: false, diffSince: false }, labels: [], pr: { number: 202, state: 'open', url: 'https://github.com/o/r/pull/202' } })],
-  main: { ref: 'origin/main', behind: 15, fetchedAt: NOW * 1000 - 2 * 3600_000 },
+  main: { ref: 'origin/main', source: 'default', repository: 'origin/main', behind: 15, fetchedAt: NOW * 1000 - 2 * 3600_000 },
+  upstream: null,
+  refs: { remote: ['origin/main'], local: [] },
 };
 export const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'], switchTo: null, switchRefusal: null } };
 export const scope = () => ({ kind: 'page', key: 'pk', folder: '/wt', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: '/wt', worktrees: ['/wt'], sessionFolder: '/wt', sessionId: 's' });
@@ -92,6 +97,8 @@ export function repositoryFixtures() {
   /** Refusals the browser's repositories read answers before `browseRepos`, by their `error`, as 500s. */
   let browseRefusals: string[] = [];
   let browseCounts: Record<string, number | null> = {};
+  /** Each browsed worktree's upstream and counts; one not named is level with `origin/<its folder>`. */
+  let browseUpstreams: Record<string, { upstream: string | null; ahead: number | null; behind: number | null }> = {};
   /** The `worktrees` route's answers in turn, then the worktrees of the scope last sent, as the server answers them. */
   let worktreeAnswers: unknown[] = [];
   let lastWorktrees: unknown = null;
@@ -152,6 +159,7 @@ export function repositoryFixtures() {
     browseRepos = { repos: [], errors: [] };
     browseRefusals = [];
     browseCounts = {};
+    browseUpstreams = {};
     ignoredTop = [];
     folderAnswers = new Map();
     folderGates = new Map();
@@ -187,7 +195,7 @@ export function repositoryFixtures() {
       if (address.startsWith('/v1/conversation/browse/status')) {
         const paths = (new URLSearchParams(address.slice(address.indexOf('?'))).get('paths') ?? '').split('\n');
 
-        return json({ rows: paths.map((path) => ({ path, changed: browseCounts[path] ?? 0 })) });
+        return json({ rows: paths.map((path) => ({ path, changed: browseCounts[path] ?? 0, ...(browseUpstreams[path] ?? { upstream: `origin/${path.split('/').at(-1)!}`, ahead: 0, behind: 0 }) })) });
       }
 
       if (address === '/v1/conversation/browse/open-code') {
@@ -250,7 +258,8 @@ export function repositoryFixtures() {
 
       if (url.startsWith('/v1/conversation/changes')) {
         const params = new URLSearchParams(url.slice(url.indexOf('?')));
-        const from = params.get('from') ?? 'base';
+        // As the server answers `auto` for a branch with nothing outgoing: every change since the base.
+        const from = params.get('from') === 'auto' ? 'base' : (params.get('from') ?? 'base');
         const to = params.get('to') ?? 'worktree';
         const answer = changesAnswers.shift();
 
@@ -262,6 +271,13 @@ export function repositoryFixtures() {
         }
 
         return json(ticksOf(answer ?? (from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] })));
+      }
+
+      if (url === '/v1/conversation/worktree-base') {
+        const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+        posts.push({ route: 'worktree-base', ...sent });
+        return json({ path: sent['path'], base: sent['base'] });
       }
 
       if (url === '/v1/conversation/viewed') {
@@ -351,6 +367,7 @@ export function repositoryFixtures() {
     set browseRepos(value: unknown) { browseRepos = value; },
     get browseRefusals() { return browseRefusals; },
     set browseCounts(value: Record<string, number | null>) { browseCounts = value; },
+    set browseUpstreams(value: typeof browseUpstreams) { browseUpstreams = value; },
     get ignoredTop() { return ignoredTop; }, set ignoredTop(value: typeof ignoredTop) { ignoredTop = value; },
     get folderAnswers() { return folderAnswers; }, set folderAnswers(value: typeof folderAnswers) { folderAnswers = value; },
     get folderGates() { return folderGates; }, set folderGates(value: typeof folderGates) { folderGates = value; },

@@ -6,7 +6,7 @@ import type { RequestDeps } from '../connection/request.js';
 import { nextReadVersion } from './readVersion.js';
 import { quoteText } from './fileView.js';
 import { keepWrap } from './wrapPreference.js';
-import { errorOf, newChoices, onDisk, onlyRange, pointName, withRow } from './repositoryModel.js';
+import { errorOf, newChoices, onDisk, pointName, rangeQuery, withRow } from './repositoryModel.js';
 import type { FileEntry, FileOpen, TreeChoices, TreeOption } from './repositoryModel.js';
 import type { FileSelection } from './repositoryFileView.js';
 import type { RepositorySlice } from './repository.js';
@@ -94,7 +94,7 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
     fileReading = open.id;
 
     try {
-      const answered = await readRoute(deps.requests, deps.repository.routes.file, key, { wt, path: open.path, side: open.side, ...onlyRange(open.range) }, etag);
+      const answered = await readRoute(deps.requests, deps.repository.routes.file, key, { wt, path: open.path, side: open.side, ...rangeQuery(open.range, deps.repository.get().base) }, etag);
 
       // A file read again keeps what it shows when the server could not answer, and goes only when it is gone or refused.
       if ('unchanged' in answered || ('failed' in answered && again && answered.failed.status !== 404 && answered.failed.status !== 403)) {

@@ -10,7 +10,7 @@ import { rendererOf } from './fileRenderers.js';
 import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
-import { fileKind, fileAt, fileNote, onlyRange } from './repositoryModel.js';
+import { fileKind, fileAt, fileNote, rangeQuery } from './repositoryModel.js';
 import type { FileOpen } from './repositoryModel.js';
 
 /** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
@@ -53,11 +53,13 @@ export interface RawPlace {
   readonly key: string;
   readonly wt: string;
   readonly route: typeof FILE_RAW;
+  /** The browser's own base, which its reads name (`Repository.base`); null in a work item. */
+  readonly base?: string | null;
 }
 
 /** `file-raw`'s address for a path of the file view's revision. */
 function rawUrl(place: RawPlace, file: FileOpen, path: string): string {
-  return routeUrl(place.route, place.key, { wt: place.wt, path, side: file.side, ...onlyRange(file.range) });
+  return routeUrl(place.route, place.key, { wt: place.wt, path, side: file.side, ...rangeQuery(file.range, place.base ?? null) });
 }
 
 /** What a file view's head does: Quote the selected lines, switch a Markdown file between its source and its preview, and Wrap. */

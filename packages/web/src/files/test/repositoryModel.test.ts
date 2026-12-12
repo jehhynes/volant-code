@@ -1,8 +1,16 @@
 import { rendered } from '../../test/rendered.js';
 import { describe, it, expect, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
+import type { ChangesList } from '@volant/shared/routes/changeRoutes';
+import { fileAt, folderEntries, ignoredSet, isIgnored, newTree, pointName } from '../repositoryModel.js';
 describe('repository helpers', () => {
+  it("names Outgoing's start by the commit where the branch parted from its upstream", () => {
+    const list = { base: 'b'.repeat(40), head: 'h'.repeat(40), from: 'upstream', to: 'worktree', start: 'a1b2c3d4'.padEnd(40, '0'), upstream: { ref: 'origin/work', state: 'tracking' } } as unknown as ChangesList;
+
+    expect(fileAt(list, 'base')).toBe(' at a1b2c3d, where it parted from origin/work');
+    expect(pointName('upstream', list)).toBe('origin/work a1b2c3d');
+  });
+
   it('lists a folder’s folders and files, each sorted', () => {
     expect(folderEntries(['b.ts', 'src/a.ts', 'src/z/y.ts', 'a.md', 'docs/x.md'], '')).toEqual({ dirs: ['docs', 'src'], files: ['a.md', 'b.ts'] });
     expect(folderEntries(['src/a.ts', 'src/z/y.ts'], 'src')).toEqual({ dirs: ['src/z'], files: ['src/a.ts'] });

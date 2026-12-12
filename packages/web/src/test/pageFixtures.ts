@@ -219,7 +219,9 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'changes': {
       const query = new URLSearchParams(url.split('?')[1] ?? '');
 
-      return { scopeGen: scope.scopeGen, base: null, head: 'c'.repeat(40), from: query.get('from') ?? 'base', to: query.get('to') ?? 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 };
+      const from = query.get('from') === 'auto' ? 'base' : (query.get('from') ?? 'base');
+
+      return { scopeGen: scope.scopeGen, base: null, head: 'c'.repeat(40), from, to: query.get('to') ?? 'worktree', start: 'c'.repeat(40), baseRef: { ref: null, source: 'default', repository: null }, upstream: null, commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 };
     }
     case 'file': {
       const query = new URLSearchParams(url.split('?')[1] ?? '');
@@ -229,7 +231,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'tree':
       return { scopeGen: scope.scopeGen, paths: [], ignored: [], more: false };
     case 'worktrees':
-      return { scopeGen: scope.scopeGen, pick: shownPick, rows: shownWorktrees.map((path, index) => ({ path, name: path.split('/').at(-1) ?? path, repo: 'w', branch: null, head: 'c'.repeat(40), changed: 0, fresh: false, session: index === shownWorktrees.length - 1, stamp: 's0' })) };
+      return { scopeGen: scope.scopeGen, pick: shownPick, rows: shownWorktrees.map((path, index) => ({ path, name: path.split('/').at(-1) ?? path, repo: 'w', branch: null, head: 'c'.repeat(40), upstream: null, ahead: null, behind: null, changed: 0, fresh: false, session: index === shownWorktrees.length - 1, stamp: 's0' })) };
     case 'worktree-pick':
       return { path: sent['path'] ?? null };
     case 'worktree-seen':
@@ -257,7 +259,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'page-device-revoke':
       return { revoked: 1 };
     case 'stack':
-      return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, pending: false, notice: null, links: [], main: { ref: null, behind: null, fetchedAt: null } };
+      return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, pending: false, notice: null, links: [], main: { ref: null, source: 'default', repository: null, behind: null, fetchedAt: null }, upstream: null, refs: { remote: [], local: [] } };
     default:
       return other;
   }

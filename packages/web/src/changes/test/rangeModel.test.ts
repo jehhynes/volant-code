@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangesList, CommitInfo, StackData, StackLink } from '@volant/shared/routes/changeRoutes';
-import { branchCommits, comparePoints, compareRange } from '../rangeModel.js';
+import { branchCommits, branchName, comparePoints, compareRange, outgoingTitle, rangeKind, rangeLabel, tickRange } from '../rangeModel.js';
 
 const BASE = '0123456789abcdef0123456789abcdef01234567';
 const FIRST = '1111111111111111111111111111111111111111';
@@ -14,7 +14,7 @@ const COMMITS: CommitInfo[] = [
   { sha: HEAD, parent: FIRST, subject: 'Second change', authored: (NOW - 7_200_000) / 1000, committed: (NOW - 3_600_000) / 1000 },
   { sha: FIRST, parent: BASE, subject: 'First change', authored: (NOW - 3 * 86_400_000) / 1000, committed: (NOW - 3 * 86_400_000) / 1000 },
 ];
-const LIST: ChangesList = { scopeGen: 1, base: BASE, head: HEAD, from: 'base', to: 'worktree', commits: COMMITS, commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 };
+const LIST: ChangesList = { scopeGen: 1, base: BASE, head: HEAD, from: 'base', to: 'worktree', start: BASE, baseRef: { ref: 'origin/main', source: 'default', repository: 'origin/main' }, upstream: null, commits: COMMITS, commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 };
 const link = (patch: Partial<StackLink>): StackLink => ({ name: 'feature/base', relation: 'below', labels: [], tip: null, forkPoint: FORK, behind: null, upstreamMissing: false, branchDeleted: false, notInClone: false, localDiffers: false, commitIds: [BELOW], more: false, actions: { expand: false, diffSince: false }, ...patch });
 const STACK: StackData = {
   scopeGen: 1,
@@ -29,7 +29,9 @@ const STACK: StackData = {
   pending: false,
   notice: null,
   links: [link({}), link({ name: 'feature/next', relation: 'above', forkPoint: null, commitIds: ['4444444444444444444444444444444444444444'] })],
-  main: { ref: 'origin/main', behind: null, fetchedAt: null },
+  main: { ref: 'origin/main', source: 'default', repository: 'origin/main', behind: null, fetchedAt: null },
+  upstream: null,
+  refs: { remote: ['origin/main'], local: [] },
 };
 
 describe('the range and compare model', () => {
@@ -50,7 +52,7 @@ describe('the range and compare model', () => {
       ['commit', 'Second change', 'fedcba9 · 2 h ago', true],
       ['branch', 'feature/base', '3333333', false],
       ['commit', 'Base change', '2222222 · 10 min ago', true],
-      ['branch', 'main', 'default branch', true],
+      ['branch', 'main', 'base', true],
     ]);
     // Committer dates where the device shows them.
     expect(comparePoints(LIST, STACK, FIRST, NOW, true).points[0]!.sub).toBe('fedcba9 · 1 h ago');
@@ -79,5 +81,20 @@ describe('the range and compare model', () => {
     expect(compareRange('base', HEAD, COMMITS, BASE)).toEqual({ from: 'base', to: HEAD });
     expect(compareRange(HEAD, HEAD, COMMITS, BASE)).toBeNull();
     expect(compareRange(FIRST, '9999999999999999999999999999999999999999', COMMITS, BASE)).toBeNull();
+  });
+
+  it('names Outgoing by the upstream: what this branch has that it lacks and the working tree, and what it has that this branch lacks', () => {
+    const upstream = (patch: Partial<NonNullable<StackData['upstream']>>): StackData => ({ ...STACK, upstream: { ref: 'origin/feature/top', state: 'tracking', ahead: 2, behind: 0, unpushed: [HEAD, FIRST], fetchedAt: null, ...patch } });
+    const outgoing = { from: 'upstream', to: 'worktree' };
+
+    expect([rangeKind(outgoing, COMMITS), rangeLabel(outgoing, COMMITS, BASE), tickRange({ ...LIST, ...outgoing })]).toEqual(['outgoing', 'Outgoing', '']);
+    expect(outgoingTitle(upstream({}))).toBe('Changes not on origin/feature/top: 2 commits and the working tree');
+    expect(outgoingTitle(upstream({ ahead: 1, behind: 3 }))).toBe('Changes not on origin/feature/top: 1 commit and the working tree. origin/feature/top has 3 commits this branch lacks');
+    expect(outgoingTitle(upstream({ state: 'none' }))).toBe('Not pushed yet: every change since main is outgoing');
+    expect(outgoingTitle(upstream({ state: 'gone' }))).toBe('Changes not on the upstream');
+  });
+
+  it("names a remote branch without its remote and a local one whole, as a / in a local branch's name is its own", () => {
+    expect([branchName('origin/main'), branchName('upstream/release/2.4'), branchName('release/2.4', ['release/2.4'])]).toEqual(['main', 'release/2.4', 'release/2.4']);
   });
 });

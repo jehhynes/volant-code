@@ -4,7 +4,7 @@ import { rendered } from '../../test/rendered.js';
 import { FakeSource, repositoryFixtures, scope, session, STACK } from './repositoryFixtures.js';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
 
-const row = (path: string, change: Partial<WorktreeRow> = {}): WorktreeRow => ({ path, name: path.split('/').at(-1)!, repo: 'orbit', branch: path.split('/').at(-1)!, head: 'c'.repeat(40), changed: 2, fresh: false, session: false, stamp: `stamp ${path}`, ...change });
+const row = (path: string, change: Partial<WorktreeRow> = {}): WorktreeRow => ({ path, name: path.split('/').at(-1)!, repo: 'orbit', branch: path.split('/').at(-1)!, head: 'c'.repeat(40), upstream: null, ahead: null, behind: null, changed: 2, fresh: false, session: false, stamp: `stamp ${path}`, ...change });
 /** A work item with two worktrees its session reported, newest first, then the session's folder. */
 const listed = { ...scope(), worktrees: ['/wt/web', '/wt/auth', '/wt'] };
 const answer = (rows: WorktreeRow[], pick: string | null = null) => ({ scopeGen: 3, pick, rows });

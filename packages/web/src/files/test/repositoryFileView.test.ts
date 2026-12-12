@@ -40,6 +40,9 @@ const LIST: ChangesList = {
   head: HEAD,
   from: 'base',
   to: 'worktree',
+  start: BASE,
+  baseRef: { ref: 'origin/main', source: 'default', repository: 'origin/main' },
+  upstream: null,
   commits: [{ sha: HEAD, parent: BASE, subject: 'Change', authored: 1, committed: 1 }],
   commitsMore: false,
   rows: [

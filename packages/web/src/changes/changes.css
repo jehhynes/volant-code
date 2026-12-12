@@ -43,9 +43,25 @@
 .changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
-.changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 calc(var(--vc-space) * 0.5) 0 calc(var(--vc-space) * 1.5); color: var(--vc-foreground);
+/* The range button opens the range menu under it; on a narrow touch bar the menu takes the bar's width. */
+.changes-range-anchor { position: relative; flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; }
+.changes-range { flex: 0 1 auto; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 calc(var(--vc-space) * 0.5) 0 calc(var(--vc-space) * 1.5); color: var(--vc-foreground);
   & .codicon { flex: none; font-size: var(--vc-icon); }
+  &.as-button { border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); background: transparent; font: inherit; cursor: pointer; }
+  &.as-button.open { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &.as-button:hover { background: var(--vc-toolbar-hover); } }
+  & .chev { font-size: var(--vc-icon-small); color: var(--vc-muted); }
 }
+.range-menu { left: 0; width: min(400px, calc(100cqw - 8px));
+  & .menu-option[aria-checked="true"] { background: var(--vc-selected-background, var(--vc-hover)); }
+  & .menu-option .codicon-check { color: var(--vc-foreground); }
+  & .base-row { cursor: default; }
+  @media (hover: hover) { & .base-row:hover { background: transparent; } }
+  & .base-row b { font-weight: var(--vc-weight-strong); }
+  & .compare-sub.warn { color: var(--vc-warning); }
+  & .compare-list { max-height: min(50vh, 420px); }
+}
+.range-menu .menu-label { flex: none; padding: calc(var(--vc-space) * 2) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-size: var(--vc-text-caption); text-transform: uppercase; letter-spacing: 0.04em; }
 .changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
   &:focus-visible { background: var(--vc-hover); outline: none; }
@@ -56,7 +72,7 @@
 .menu-heading { flex: none; margin-top: var(--vc-space); padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 6); border-top: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); text-transform: uppercase; }
 /* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
    Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
-@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 calc(var(--vc-space) * 1.5); } } }
+@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; flex: 1 1 0; max-width: none; } .range-menu { left: 4px; width: calc(100% - 8px); } .range-menu .menu-option { min-height: 44px; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 calc(var(--vc-space) * 1.5); } } }
 .changes-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 0 var(--vc-end); list-style: none;
   & button.change-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
     &:focus-visible { background: var(--vc-hover); outline: none; }
@@ -339,6 +355,22 @@
 .worktree-dot { flex: none; width: calc(var(--vc-space) * 2); height: calc(var(--vc-space) * 2); border-radius: 50%; background: var(--vc-attention-badge); }
 .worktree-tag { flex: none; padding: 0 var(--vc-space); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-small); font-size: var(--vc-text-caption); line-height: calc(var(--vc-space) * 3.5); color: var(--vc-muted); }
 .tree-item.worktree-row.selected .worktree-tag { color: inherit; }
+/* Ahead and behind beside a worktree's branch (REPOSITORIES and the browser): unpushed in the accent, behind in the warning colour. */
+.ab { flex: none; align-self: center; margin-right: var(--vc-space); font-size: var(--vc-text-caption); color: var(--vc-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ab .up { color: var(--vc-accent); }
+.ab .down { color: var(--vc-warning); }
+/* COMMITS: the Not pushed and Pushed groups, each a toggle row with a count badge; Not pushed's icon and badge take the accent. */
+.tree-item.push-group .tree-label { font-weight: var(--vc-weight-strong); }
+.tree-item.push-group .codicon.group-icon { flex: none; margin-right: calc(var(--vc-space) * 0.5); color: var(--vc-muted); }
+.tree-item.push-group.out .codicon.group-icon { color: var(--vc-accent); }
+.tree-item.push-group > .push-count { align-self: center; margin-right: calc(var(--vc-space) * 1.5); }
+.push-count { flex: none; box-sizing: border-box; min-width: calc(var(--vc-space) * 4.5); height: calc(var(--vc-space) * 4); padding: 0 calc(var(--vc-space) * 1.25); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-space) * 4); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge);
+  &.out { color: var(--vc-on-accent); background: var(--vc-accent); }
+}
+/* The upstream's row: its ref, then ahead and behind as of the last fetch; behind takes the warning colour. */
+.tree-item.upstream .codicon.up-icon { flex: none; margin-right: var(--vc-space); color: var(--vc-muted); }
+.tree-item.upstream .tree-sub .warn { color: var(--vc-warning); }
+.tree-note.outgoing-note { color: var(--vc-muted); }
 
 /* The worktree chip in the Changes bar (tree not pinned) and the Files bar (always, with two or more worktrees). */
 .worktree-chip { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height-compact); padding: 0 var(--vc-gap-inline); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-secondary); white-space: nowrap; cursor: pointer;

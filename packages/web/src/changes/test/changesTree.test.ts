@@ -897,4 +897,141 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
     expect(back()).toBeNull();
   });
+
+  it("splits this branch's commits into Not pushed and Pushed, then its upstream's counts as of the last fetch, whose diff shows Outgoing", async () => {
+    const fetchedAt = NOW * 1000 - 2 * 3600_000;
+
+    fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 1, unpushed: [C3], fetchedAt } }];
+    await fixture.start();
+    await fixture.openTab();
+
+    expect(fixture.rows().slice(4)).toEqual([
+      ['Not pushed', ''],
+      ['query the match pool by exact distance', '3 h ago'],
+      ['Pushed', ''],
+      ['drop HNSW rebuild job', '4 h ago'],
+      ['origin/201-exact-scan', 'ahead 1 · behind 1 · last fetch here 2 h ago'],
+    ]);
+    expect([...fixture.tree().querySelectorAll('.push-count')].map((one) => [one.textContent, one.classList.contains('out')])).toEqual([['1', true], ['1', false]]);
+    expect(fixture.row('origin/201-exact-scan').querySelector('.tree-sub .warn')!.textContent).toBe('behind 1');
+    // The upstream's own commit shows only as its count, with a note.
+    expect(fixture.tree().querySelector('.outgoing-note')!.textContent).toBe("origin/201-exact-scan has 1 commit this branch lacks, as of the last fetch. Outgoing shows this side's changes since they parted.");
+
+    fixture.row('origin/201-exact-scan').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(fixture.listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=upstream&to=worktree');
+    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
+  });
+
+  it('puts every commit of a branch never pushed in Not pushed and says so, ending at the base, and lists a gone or detached branch flat', async () => {
+    fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'none', ahead: 2, behind: null, unpushed: [C3, C2], fetchedAt: null } }];
+    await fixture.start();
+    await fixture.openTab();
+
+    expect(fixture.rows().slice(4)).toEqual([
+      ['Not pushed', 'no upstream'],
+      ['query the match pool by exact distance', '3 h ago'],
+      ['drop HNSW rebuild job', '4 h ago'],
+      ['main', 'behind 15 · last fetch here 2 h ago'],
+    ]);
+    expect(fixture.tree().querySelector('.outgoing-note')!.textContent).toBe('Not pushed yet: every commit since main is outgoing.');
+  });
+
+  it('lists a branch whose upstream is gone flat, saying so', async () => {
+    fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'gone', ahead: null, behind: null, unpushed: [], fetchedAt: null } }];
+    await fixture.start();
+    await fixture.openTab();
+
+    expect(fixture.rows().slice(4).map(([label]) => label)).toEqual(['query the match pool by exact distance', 'drop HNSW rebuild job']);
+    expect(fixture.tree().textContent).toContain('origin/201-exact-scan is gone: it was deleted from the remote, as of the last fetch.');
+  });
+
+  it('shows the own commits ungrouped beside the upstream when git could not tell which are pushed', async () => {
+    fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 0, unpushed: null, fetchedAt: null } }];
+    await fixture.start();
+    await fixture.openTab();
+
+    expect(fixture.rows().slice(4)).toEqual([
+      ['query the match pool by exact distance', '3 h ago'],
+      ['drop HNSW rebuild job', '4 h ago'],
+      ['origin/201-exact-scan', 'ahead 1 · never fetched here'],
+    ]);
+  });
+
+  it('keeps Outgoing when it is chosen while an automatic read that would switch to All changes is on its way', async () => {
+    let release: () => void = () => {};
+
+    const stack: StackData = { ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 0, unpushed: [C3], fetchedAt: null } };
+
+    fixture.stackAnswers = [stack, stack, stack];
+    fixture.changesAnswers.push({ ...LIST, from: 'upstream' });
+    await fixture.start();
+    await fixture.openTab();
+    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
+
+    // Pushed: the next automatic read answers All changes, held until Outgoing is chosen again.
+    fixture.changesAnswers.push({ ...LIST, from: 'base' });
+    fixture.changesGates.push(new Promise<void>((resolve) => (release = resolve)));
+    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    await rendered();
+    fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click();
+    await rendered();
+    fixture.root.querySelector<HTMLElement>('[data-action="range-outgoing"]')!.click();
+    await rendered();
+    release();
+    await fixture.flush();
+    await fixture.flush();
+
+    expect(fixture.listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=upstream&to=worktree');
+    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
+  });
+
+  it("offers All changes, Outgoing, Uncommitted and Compare in the range menu with the base, and sets the view's base for every device", async () => {
+    fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 0, unpushed: [C3], fetchedAt: null }, refs: { remote: ['origin/develop', 'origin/main'], local: ['201-exact-scan'] } }];
+    await fixture.start();
+    await fixture.openTab();
+
+    const open = async () => {
+      fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click();
+      await rendered();
+    };
+    const options = () => [...fixture.root.querySelectorAll<HTMLElement>('.range-menu .menu-option')].map((one) => [one.querySelector('.menu-option-text')!.textContent, one.querySelector('.compare-sub')?.textContent ?? '', one.getAttribute('aria-checked')]);
+
+    await open();
+    expect(options()).toEqual([
+      ['All changes', 'since main · 3 commits', 'true'],
+      ['Outgoing', 'since origin/201-exact-scan · 1 commit', 'false'],
+      ['Uncommitted', `${UNCOMMITTED.total} ${UNCOMMITTED.total === 1 ? 'file' : 'files'}`, 'false'],
+      ['Compare…', 'two commits or branches', null],
+      ['main origin', 'repository default', null],
+      ['Change base for this view…', '', null],
+    ]);
+
+    fixture.root.querySelector<HTMLElement>('[data-action="range-outgoing"]')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(fixture.listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=upstream&to=worktree');
+
+    await open();
+    fixture.root.querySelector<HTMLElement>('[data-action="range-change-base"]')!.click();
+    await rendered();
+    expect(options().map(([label, sub]) => [label, sub])).toEqual([
+      ['Base for this view', ''],
+      ["Use the repository's base", 'origin/main'],
+      ['origin/develop', ''],
+      ['origin/main', 'repository base'],
+      ['201-exact-scan', 'local branch'],
+    ]);
+
+    const before = fixture.listGets().length;
+
+    fixture.root.querySelector<HTMLElement>('[data-action="range-base-pick"][data-ref="refs/remotes/origin/develop"]')!.click();
+    await rendered();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.posts.at(-1)).toMatchObject({ route: 'worktree-base', path: '/wt', base: 'refs/remotes/origin/develop' });
+    // The list and the tree are read again against the new base, and the range stays.
+    expect(fixture.listGets().slice(before)).toContain('/v1/conversation/changes?pageKey=pk&from=upstream&to=worktree');
+  });
 });

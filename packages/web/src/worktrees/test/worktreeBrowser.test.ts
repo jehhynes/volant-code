@@ -50,6 +50,7 @@ describe('the worktree browser', () => {
   const open = async (width = 1440) => {
     fixture.browseRepos = REPOS;
     fixture.browseCounts = { 'D:/src/orbit.worktrees/billing-export': 2, 'D:/src/orbit.worktrees/spike-cache': 1 };
+    fixture.browseUpstreams = { 'D:/src/orbit.worktrees/billing-export': { upstream: 'origin/billing-export', ahead: 2, behind: 1 }, 'D:/src/lantern-docs': { upstream: null, ahead: null, behind: null } };
 
     const started = await fixture.start(width);
     const button = fixture.root.querySelector<HTMLElement>(width > 600 ? '[data-action="icon-strip-worktrees"]' : '[data-action="bottom-bar-worktrees"]')!;
@@ -72,7 +73,7 @@ describe('the worktree browser', () => {
   const reads = (path: string) => fixture.addresses.filter((one) => one.url.startsWith(path)).map((one) => one.url);
   const wtOf = (url: string): string | null => new URLSearchParams(url.slice(url.indexOf('?'))).get('wt');
 
-  it("lists Settings' repositories, each worktree with its icon, branch, work item and count, the counts read in batches", async () => {
+  it("lists Settings' repositories, each worktree with its icon, branch, how far it is ahead of and behind its upstream, work item and count, the counts read in batches", async () => {
     await open();
 
     expect(heads().map((one) => [one.querySelector('.group-title')!.textContent, one.querySelector('.group-count')!.textContent, one.title, one.getAttribute('aria-expanded')])).toEqual([
@@ -81,9 +82,9 @@ describe('the worktree browser', () => {
     ]);
     expect(items().map((one) => [one.querySelector('.codicon')!.className.replace('codicon codicon-', ''), one.querySelector('.wt-name')!.textContent, one.querySelector('.wt-sub')!.textContent, one.querySelector('.worktree-count')?.textContent ?? '', one.querySelector('.codicon-lock') !== null])).toEqual([
       ['home', 'orbit', 'main · main worktree', '', false],
-      ['git-branch', 'billing-export', 'billing-export · Export invoices as CSV', '2', false],
+      ['git-branch', 'billing-export', 'billing-export · ↑2 ↓1 · Export invoices as CSV', '2', false],
       ['git-commit', 'spike-cache', 'detached at 4be19d2 · no work item', '1', true],
-      ['home', 'lantern-docs', 'main · main worktree', '', false],
+      ['home', 'lantern-docs', 'main · no upstream · main worktree', '', false],
     ]);
     expect(reads('/v1/conversation/browse/status').map((url) => new URLSearchParams(url.slice(url.indexOf('?'))).get('paths')!.split('\n').length)).toEqual([4]);
     expect(fixture.root.querySelector('[data-action="icon-strip-worktrees"]')!.getAttribute('aria-pressed')).toBe('true');

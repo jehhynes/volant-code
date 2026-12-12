@@ -2,6 +2,7 @@
 // component, kept following the page's work item and read again when the worktree may have changed. It builds the three slices in the page's
 // store, which it hands to their owners and keeps no further.
 import { MARK_VIEWED } from '@volant/shared/routes/changeRoutes';
+import { WORKTREE_BASE } from '@volant/shared/routes/worktreeRoutes';
 import { changesSlice } from '../changes/changesSlice.js';
 import { changesKind } from '../changes/changesTabs.js';
 import { viewedTicks } from '../changes/viewedTicks.js';
@@ -157,7 +158,35 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       owners.tabs.show(changesTab);
     },
     openDiskFile: (path, line) => files.openDiskFile(path, line),
+    // The work item's server keeps the view's base for every device, which the other pages read again on its event.
+    setBase: (base) => {
+      const scope = session.scope();
+      const wt = repo.get().wt;
+
+      if (scope === null || scope.workItemId === null || wt === null) {
+        return;
+      }
+
+      void call(ports.post, WORKTREE_BASE, { scopeGen: scope.scopeGen, opId: ports.newOp(), workItemId: scope.workItemId, path: wt, base }).then((answered) => {
+        if ('failed' in answered) {
+          repo.fail(String(answered.failed.body['error'] ?? 'Volant Code could not change the base. Try again.'));
+          return;
+        }
+
+        rebase();
+      });
+    },
   });
+  /** The view's base changed: the lists and trees read against the base before are read again. */
+  const rebase = (): void => {
+    repo.rebased(null);
+
+    if (changes.get().open) {
+      void changes.refresh();
+    } else if (files.get().open) {
+      void repo.readTree();
+    }
+  };
   const ticks = viewedTicks({
     repository: repo,
     changes,
@@ -340,6 +369,11 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     // Another device picked a worktree, or showed one.
     if (data.type === 'worktree-pick') {
       list.chosenEvent(data);
+
+      // Another device changed the base of the worktree shown.
+      if (data.base !== undefined && data.workItemId === session.scope()?.workItemId && data.base.path === repo.get().wt) {
+        rebase();
+      }
     }
   });
 

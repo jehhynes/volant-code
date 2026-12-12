@@ -115,7 +115,10 @@
   & .settings-text { width: 100%; }
   &.heading { padding-bottom: 0; }
 }
-:where(html.phone) .settings-row.repo { grid-template-columns: minmax(0, 1fr); }
+.settings-row.repo.with-base { grid-template-columns: minmax(7em, 1fr) minmax(11em, 1.6fr) minmax(9em, 1fr) auto; }
+/* A base this clone lacks: a warning under its row, which never refuses a save. */
+.settings-row.repo .field-warning { grid-column: 1 / -1; display: flex; gap: calc(var(--vc-space) * 1.5); align-items: center; color: var(--vc-warning); font-size: var(--vc-text-secondary); }
+:where(html.phone) .settings-row.repo, :where(html.phone) .settings-row.repo.with-base { grid-template-columns: minmax(0, 1fr); }
 .settings-caption { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); min-width: 0; overflow-wrap: anywhere; font-size: var(--vc-text-body); }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--vc-space); min-width: 0; }
 .settings-help { margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);

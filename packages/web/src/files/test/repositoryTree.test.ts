@@ -590,12 +590,12 @@ describe('the repository tree', () => {
 
     await fixture.openTab();
 
-    const before = fixture.listGets().filter((url) => url === '/v1/conversation/changes?pageKey=pk').length;
+    const before = fixture.listGets().filter((url) => url === '/v1/conversation/changes?pageKey=pk&from=auto&to=worktree').length;
 
     source.emit('scope', { scope: { ...scope(), scopeGen: 4, workItemId: 2, workItem: { ...scope().workItem!, workItemId: 2 } } });
     await rendered();
-    await fixture.handled((url) => url === '/v1/conversation/changes?pageKey=pk', before + 1);
-    expect(fixture.listGets().filter((url) => url === '/v1/conversation/changes?pageKey=pk')).toHaveLength(before + 1);
+    await fixture.handled((url) => url === '/v1/conversation/changes?pageKey=pk&from=auto&to=worktree', before + 1);
+    expect(fixture.listGets().filter((url) => url === '/v1/conversation/changes?pageKey=pk&from=auto&to=worktree')).toHaveLength(before + 1);
     expect(fixture.root.querySelector('.diff-view .changes-bar')).not.toBeNull();
   });
 

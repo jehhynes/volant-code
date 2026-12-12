@@ -10,7 +10,8 @@ import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js
 // links choose what the diffs compare. Pinned beside the view or
 // opened as a flyout from the bar. Read-only: nothing here writes to git or GitHub.
 import type { ComponentChildren, VNode } from 'preact';
-import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLink, TreeData } from '@volant/shared/routes/changeRoutes';
+import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLink, StackUpstream, TreeData } from '@volant/shared/routes/changeRoutes';
+import { branchName, commitCount } from './rangeModel.js';
 import { commitDates, commitTime } from './commitDate.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { useWorktreeChoice, WorktreeRowView } from '../files/worktreeRow.js';
@@ -256,13 +257,20 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
             <UpperRow link={link} />
           ))}
           {!stacked ? null : <ToggleRow depth={1} rowKey="branch" open={isOpen(state, 'branch')} label={stack?.branch ?? (stack === null ? 'This branch' : 'Detached HEAD')} sub={`this branch · ${own.length}${stack?.more === true ? '+' : ''} ${own.length === 1 ? 'commit' : 'commits'}${stack?.pr === undefined ? '' : ` · #${stack.pr.number} ${stack.pr.state}`}`} className="branch current" before={<BranchIcon />} />}
-          {stacked && !isOpen(state, 'branch') ? null : own.length === 0 ? (
+          {stacked && !isOpen(state, 'branch') ? null : own.length === 0 && (stack?.upstream == null || stack.upstream.state === 'gone') ? (
             <p class="tree-note" style={`--depth: ${ownDepth}`}>
               No commits on this branch yet. They appear here when the session commits.
             </p>
-          ) : (
+          ) : stack?.upstream == null || stack.upstream.state === 'gone' ? (
             own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={ownDepth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />)
+          ) : (
+            <PushGroups stack={stack} own={own} depth={ownDepth} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           )}
+          {stack?.upstream?.state === 'gone' ? (
+            <p class="tree-note" style={`--depth: ${ownDepth}`}>
+              {stack.upstream.ref} is gone: it was deleted from the remote, as of the last fetch.
+            </p>
+          ) : null}
           {below.map((link) => (
             <LinkRows link={link} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           ))}
@@ -272,13 +280,98 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
               {stack.notice.at === null ? stack.notice.text : `${stack.notice.text} ${ago(stack.notice.at, now)}.`}
             </p>
           ) : null}
-          {!stacked || stack?.main.ref == null ? null : (
-            <TreeRow depth={1} action="tree-noop" label={stack.main.ref.slice(stack.main.ref.indexOf('/') + 1)} sub={[stack.main.behind === null ? null : `behind ${stack.main.behind}`, stack.main.fetchedAt === null ? 'never fetched here' : `last fetch here ${ago(stack.main.fetchedAt, now)}`].filter((one) => one !== null).join(' · ')} className="branch default-branch" before={<BranchIcon />}>
+          {!(stacked || stack?.upstream?.state === 'none' || stack?.upstream?.state === 'base') || stack?.main.ref == null ? null : (
+            <TreeRow depth={1} action="tree-noop" label={branchName(stack.main.ref, stack.refs.local)} sub={[stack.main.behind === null ? null : `behind ${stack.main.behind}`, stack.main.fetchedAt === null ? 'never fetched here' : `last fetch here ${ago(stack.main.fetchedAt, now)}`].filter((one) => one !== null).join(' · ')} className="branch default-branch" before={<BranchIcon />}>
               <RangeLink range={{ from: 'base', to: 'worktree' }} title="Show every change since the default branch" />
             </TreeRow>
           )}
         </div>
       )}
+    </>
+  );
+}
+
+/**
+ * The branch's own commits split by its upstream: Not pushed, the commits the upstream lacks, then Pushed, each a group that folds and is left
+ * out when empty, then the upstream's row with its counts as of the last fetch and the way to Outgoing; a branch never pushed, or one that tracks
+ * the base, has every commit in Not pushed and says so.
+ */
+function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commits, useCommitterDate }: { stack: StackData; own: readonly string[]; depth: number; state: TreeState; now: number; shown: TreeRange; selectedPath: string | null; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
+  const upstream = stack.upstream!;
+  const unpushed = new Set(upstream.unpushed ?? []);
+  const out = own.filter((sha) => unpushed.has(sha));
+  const pushed = own.filter((sha) => !unpushed.has(sha));
+  const never = upstream.state === 'none' || upstream.state === 'base';
+  const base = stack.main.ref === null ? 'the base' : branchName(stack.main.ref, stack.refs.local);
+  const group = (key: string, label: string, ids: readonly string[], icon: string, sub: string | undefined) => {
+    const open = isOpen(state, key);
+    const outgoing = key === 'push:out';
+
+    return ids.length === 0 ? null : (
+      <>
+        <ToggleRow depth={depth} rowKey={key} open={open} label={label} sub={sub} title={`${label}: ${commitCount(ids.length)}`} className={`push-group${outgoing ? ' out' : ''}`} before={<span class={`codicon codicon-${icon} group-icon`} aria-hidden="true"></span>}>
+          <span class={`push-count${outgoing ? ' out' : ''}`} aria-label={commitCount(ids.length)}>
+            {ids.length}
+          </span>
+        </ToggleRow>
+        {open ? ids.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={depth + 1} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />) : null}
+      </>
+    );
+  };
+
+  return (
+    <>
+      {/* Which commits are pushed could not be read: they show ungrouped. */}
+      {upstream.unpushed === null ? own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={depth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />) : null}
+      {upstream.unpushed === null ? null : group('push:out', 'Not pushed', out, 'cloud-upload', upstream.state === 'none' ? 'no upstream' : upstream.state === 'base' ? `tracks ${upstream.ref}` : undefined)}
+      {upstream.unpushed === null ? null : group('push:in', 'Pushed', pushed, 'cloud', undefined)}
+      {never ? (
+        <p class="tree-note outgoing-note" style={`--depth: ${depth}`}>
+          {own.length === 0 ? `Nothing to push: no commits since ${base}.` : `Not pushed yet: every commit since ${base} is outgoing.`}
+        </p>
+      ) : (
+        <UpstreamRow upstream={upstream} depth={depth} now={now} />
+      )}
+    </>
+  );
+}
+
+/** What the upstream's row says after its name: not tracked, up to date or ahead and behind (behind in the warning colour), and the fetch age. */
+export function upstreamInfo(upstream: StackUpstream, now: number): VNode {
+  const ahead = upstream.ahead ?? 0;
+  const behind = upstream.behind ?? 0;
+  const counts = upstream.ahead === null ? 'not measured' : ahead === 0 && behind === 0 ? 'up to date' : null;
+
+  return (
+    <>
+      {upstream.state === 'untracked' ? 'not tracked · ' : null}
+      {counts ?? (
+        <>
+          {ahead > 0 ? `ahead ${ahead}` : null}
+          {ahead > 0 && behind > 0 ? ' · ' : null}
+          {behind > 0 ? <span class="warn">behind {behind}</span> : null}
+        </>
+      )}
+      {` · ${upstream.fetchedAt === null ? 'never fetched here' : `last fetch here ${ago(upstream.fetchedAt, now)}`}`}
+    </>
+  );
+}
+
+/** The upstream's row, with the way to Outgoing; a diverged upstream's own commits show only as its count, with a note. */
+function UpstreamRow({ upstream, depth, now }: { upstream: StackUpstream; depth: number; now: number }): VNode {
+  const behind = upstream.behind ?? 0;
+  const title = `${upstream.ref}${upstream.state === 'untracked' ? ', not tracked: pushed without setting it as the upstream' : ''}\nCounts are as of the last fetch or push; nothing is fetched here.`;
+
+  return (
+    <>
+      <TreeRow depth={depth} action="tree-noop" label={upstream.ref} sub={upstreamInfo(upstream, now)} title={title} className="upstream" before={<span class="codicon codicon-cloud up-icon" aria-hidden="true"></span>}>
+        <RangeLink range={{ from: 'upstream', to: 'worktree' }} title={`Show the changes not on ${upstream.ref}`} />
+      </TreeRow>
+      {behind > 0 && (upstream.ahead ?? 0) > 0 ? (
+        <p class="tree-note outgoing-note" style={`--depth: ${depth + 1}`}>
+          {upstream.ref} has {commitCount(behind)} this branch lacks, as of the last fetch. Outgoing shows this side's changes since they parted.
+        </p>
+      ) : null}
     </>
   );
 }

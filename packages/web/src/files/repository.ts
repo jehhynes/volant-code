@@ -6,7 +6,7 @@ import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { ChangesList, SearchData } from '@volant/shared/routes/changeRoutes';
 import type { Store } from '../shell/store.js';
-import { ALL_CHANGES, UNCOMMITTED, PEEKS_KEPT, errorOf, newReads, onlyRange, rangeOf, sameRange } from './repositoryModel.js';
+import { ALL_CHANGES, AUTO, UNCOMMITTED, PEEKS_KEPT, errorOf, newReads, rangeOf, rangeQuery, sameRange } from './repositoryModel.js';
 import type { ChangeRange, TreeChoices, TreeReads } from './repositoryModel.js';
 import { ownerKey, targetKey } from './repoTarget.js';
 import type { RepoRoutes, RepoTarget } from './repoTarget.js';
@@ -18,8 +18,14 @@ export interface Repository {
   readonly wt: string | null;
   /** Bumped when the page leaves the conversation or the range changes, so a diff or file read for another range is dropped. */
   readonly rangeGen: number;
-  /** What the list compares, every change since the base until the Changes tab picks another; it lasts until the page leaves the conversation. */
+  /**
+   * What the list compares: while `auto`, the range the server chose for the list (Outgoing while the branch has commits its upstream lacks,
+   * else every change since the base), until the Changes tab picks another, which lasts until the page leaves the conversation.
+   */
   readonly range: ChangeRange;
+  readonly auto: boolean;
+  /** The base the browser's view compares against in place of the repository's, kept in the page alone; null for the repository's, and always in a work item, whose server keeps it. */
+  readonly base: string | null;
   /** The list as last read, whether a read is on its way, and why the last one failed. */
   readonly list: ChangesList | null;
   readonly loading: boolean;
@@ -81,7 +87,9 @@ export type SearchAnswer = { readonly found: SearchData } | { readonly error: st
 
 /** Adds the repository slice to the store and gives its selector and the reads that fill it. */
 export function repository(store: Store, deps: RepositoryDeps) {
-  const slice = store.own<'repository', Repository>('repository', { for: null, wt: null, rangeGen: 0, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads(), switching: null });
+  const slice = store.own<'repository', Repository>('repository', { for: null, wt: null, rangeGen: 0, range: ALL_CHANGES, auto: true, base: null, list: null, loading: false, error: null, reads: newReads(), switching: null });
+  /** The browser's base, as each read sends it; nothing in a work item. */
+  const based = (): { base?: string } => (slice.get().base === null ? {} : { base: slice.get().base! });
   const { routes } = deps;
   /** The page key and the worktree a read names, or null when there is no read to make. */
   const where = (): { key: string; wt: string } | null => {
@@ -123,7 +131,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     update({ loading: true });
 
-    const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, ...onlyRange(slice.get().range) });
+    const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, ...rangeQuery(slice.get().auto ? AUTO : slice.get().range, slice.get().base) });
 
     if (reading !== listReads) {
       return;
@@ -143,8 +151,10 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     if ('value' in answered) {
       const list = answered.value;
+      // An automatic list shows the range the server chose for it, which a push or a commit can change.
+      const moved = slice.get().auto && !sameRange(rangeOf(list), slice.get().range) ? { range: rangeOf(list), rangeGen: slice.get().rangeGen + 1 } : {};
 
-      update({ error: null, list, ...(sameRange(rangeOf(list), UNCOMMITTED) ? { reads: { ...slice.get().reads, uncommitted: list } } : {}) });
+      update({ error: null, list, ...moved, ...(sameRange(rangeOf(list), UNCOMMITTED) ? { reads: { ...slice.get().reads, uncommitted: list } } : {}) });
       deps.listRead();
     } else {
       update({ error: errorOf(answered) });
@@ -219,7 +229,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
       key === null
         ? [null, null, null, null]
         : await Promise.all([
-            wants.list ? readRoute(deps.requests, routes.changes, key, { wt, ...onlyRange(ALL_CHANGES) }) : null,
+            wants.list ? readRoute(deps.requests, routes.changes, key, { wt, ...rangeQuery(AUTO, null) }) : null,
             wants.tree ? readRoute(deps.requests, routes.stack, key, { wt }) : null,
             wants.tree ? readRoute(deps.requests, routes.tree, key, { wt }) : null,
             wants.tree ? readRoute(deps.requests, routes.changes, key, { wt, from: UNCOMMITTED.from, to: UNCOMMITTED.to }) : null,
@@ -240,7 +250,9 @@ export function repository(store: Store, deps: RepositoryDeps) {
       for: id,
       wt,
       rangeGen: slice.get().rangeGen + 1,
-      range: ALL_CHANGES,
+      range: listed === null ? ALL_CHANGES : rangeOf(listed),
+      auto: true,
+      base: null,
       list: listed,
       loading: false,
       error: list === null || 'value' in list ? null : errorOf(list),
@@ -299,7 +311,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
     const shown = slice.get().list;
     const uncommittedShown = shown !== null && sameRange(rangeOf(shown), UNCOMMITTED);
     const [stack, tree, uncommitted] = await Promise.all([
-      readRoute(deps.requests, routes.stack, key, force ? { wt, refresh: '1' } : { wt }),
+      readRoute(deps.requests, routes.stack, key, { wt, ...(force ? { refresh: '1' } : {}), ...based() }),
       retry ? null : readRoute(deps.requests, routes.tree, key, { wt }),
       retry || uncommittedShown ? null : readRoute(deps.requests, routes.changes, key, { wt, from: UNCOMMITTED.from, to: UNCOMMITTED.to }),
     ]);
@@ -404,14 +416,39 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
       stopSwitch();
       dropReads();
-      slice.set({ for: id, wt: target?.wt ?? null, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, list: null, loading: false, error: null, reads: newReads(), switching: null });
+      slice.set({ for: id, wt: target?.wt ?? null, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, auto: true, base: null, list: null, loading: false, error: null, reads: newReads(), switching: null });
       return moved;
     },
 
-    /** Compares another range: the list read for the one before is dropped, and so are the diff and file reads on their way. */
+    /** Compares another range, the operator's choice from now on: the list read for the one before is dropped, and so are the diff and file reads on their way. */
     setRange(range: ChangeRange): void {
       listReads++;
-      update({ range, rangeGen: slice.get().rangeGen + 1, list: null, error: null });
+      update({ range, auto: false, rangeGen: slice.get().rangeGen + 1, list: null, error: null });
+    },
+
+    /**
+     * The operator chose `range`: it stays when the server would choose another. When it is the range shown, an automatic list read on its
+     * way is dropped and the range read instead, since its answer could be another range; another range is read as it is set.
+     */
+    keepRange(range: ChangeRange): void {
+      if (!slice.get().auto) {
+        return;
+      }
+
+      update({ auto: false });
+
+      if (slice.get().loading && sameRange(range, slice.get().range)) {
+        void readList();
+      }
+    },
+
+    /**
+     * The view's base changed (the browser's, `base`, which only the page keeps; a work item's, null, which the server keeps): the lists and
+     * the trees' reads made against the base before are dropped and read again, the range kept.
+     */
+    rebased(base: string | null): void {
+      dropReads();
+      update({ base, rangeGen: slice.get().rangeGen + 1, list: null, error: null, reads: newReads() });
     },
 
     /** Says why something the tabs asked of the server failed, where the list's error shows. */
@@ -471,7 +508,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
       reads({ peeks });
 
-      const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, from: parent, to: sha });
+      const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, from: parent, to: sha, ...based() });
       const answer: ChangesList | { error: string } = 'value' in answered ? answered.value : { error: errorOf(answered) };
 
       if (gen === generation && slice.get().reads.peeks.has(sha)) {

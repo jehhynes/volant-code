@@ -84,9 +84,9 @@ describe('Settings › Repositories', () => {
 
     expect(texts('.settings-nav-entry .settings-nav-label')[0]).toBe('Repositories');
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Repositories');
-    expect(inputs().map((box) => box.value)).toEqual(['acme/app', 'D:/git/app', 'notes', 'D:/notes']);
+    expect(inputs().map((box) => box.value)).toEqual(['acme/app', 'D:/git/app', '', 'notes', 'D:/notes', '']);
 
-    type(inputs()[3]!, 'E:/notes');
+    type(inputs()[4]!, 'E:/notes');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().repos).toEqual([REPOS[0], { name: 'notes', folder: 'E:/notes' }]);
     expect(host.querySelector('.settings-nav-entry[data-page="repos"] .settings-dirty')).not.toBeNull();
@@ -131,9 +131,48 @@ describe('Settings › Repositories', () => {
     await open({ local: false, value: { schedules: file.schedules } });
 
     expect(inputs()).toEqual([]);
-    expect(texts('.settings-row.repo:not(.heading) > span')).toEqual(['acme/app', 'D:/git/app', 'notes', 'D:/notes']);
+    expect(texts('.settings-row.repo:not(.heading) > span')).toEqual(['acme/app', 'D:/git/app', 'origin default', 'notes', 'D:/notes', 'origin default']);
     expect(texts('.settings-note')).toEqual([]);
     expect(texts('.settings-buttons button')).toEqual([]);
+  });
+
+  it("edits each repository's Base with its remote branches suggested, leaves an empty one out, and warns of one this clone lacks under its row", async () => {
+    const warning = 'upstream/release is not in this clone yet; changes are compared against origin/main until a fetch brings it.';
+    const pane = settings(host, {
+      signal: new AbortController().signal,
+      local: () => true,
+      post: async (name, body) => {
+        posts.push({ name, body });
+
+        return name === 'page-settings-read'
+          ? { status: 200, body: config(file, { repoBranches: { 'D:/git/app': ['origin/develop', 'origin/main'] } }) }
+          : name === 'page-settings-check'
+            ? { status: 200, body: { issues: (body['settings'] as { repos: Array<{ base?: string }> }).repos[0]?.base === 'upstream/release' ? [{ path: 'repos[0].base', message: warning, scope: 'warning' }] : [] } }
+            : { status: 404, body: {} };
+      },
+    });
+
+    pane.open();
+    await vi.advanceTimersByTimeAsync(0);
+    host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="repos"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const base = inputs()[2]!;
+
+    expect([base.placeholder, [...host.querySelectorAll(`#${base.getAttribute('list')!} option`)].map((one) => (one as HTMLOptionElement).value)]).toEqual(['origin default', ['origin/develop', 'origin/main']]);
+    expect(inputs()[5]!.getAttribute('list')).toBeNull();
+
+    type(base, 'upstream/release');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().repos).toEqual([{ ...REPOS[0], base: 'upstream/release' }, REPOS[1]]);
+    expect(texts('.settings-row.repo[data-path="repos[0]"] .field-warning')).toEqual([warning]);
+    // Once, under its row: not again among the bar's warnings.
+    expect(texts('.settings-warning')).not.toContain(warning);
+
+    type(inputs()[2]!, '');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().repos).toEqual(REPOS);
+    expect(texts('.field-warning')).toEqual([]);
   });
 
   it("offers the listed repositories as a schedule's required Repository", async () => {

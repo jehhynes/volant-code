@@ -106,9 +106,9 @@ export class EditorState {
     return this.issues.filter((issue) => issue.scope !== 'warning');
   }
 
-  /** The last check's warnings, one for each retired setting the draft still holds. */
+  /** The last check's warnings, one for each retired setting the draft still holds; a repository's base warning shows under its row instead. */
   get warnings(): string[] {
-    return this.issues.filter((issue) => issue.scope === 'warning').map((issue) => issue.message);
+    return this.issues.filter((issue) => issue.scope === 'warning' && !/^repos\[\d+\]\.base$/.test(issue.path)).map((issue) => issue.message);
   }
 
   /** The check errors that belong to no playbook in the draft, which the settings pages place. */

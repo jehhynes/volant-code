@@ -49,6 +49,9 @@ const LIST: ChangesList = {
   head: HEAD,
   from: 'base',
   to: 'worktree',
+  start: BASE,
+  baseRef: { ref: 'origin/main', source: 'default', repository: 'origin/main' },
+  upstream: null,
   commits: COMMITS,
   commitsMore: false,
   rows: [
@@ -307,7 +310,7 @@ describe('the Changes list', () => {
     answer();
     await flush();
 
-    expect(listGets()).toEqual(['/v1/conversation/changes?pageKey=pk']);
+    expect(listGets()).toEqual(['/v1/conversation/changes?pageKey=pk&from=auto&to=worktree']);
     // One Changes item in the strip, ever.
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
     expect(root.querySelector('.changes-button, .tab-close[data-action="diff-close"]')).toBeNull();
@@ -383,8 +386,8 @@ describe('the Changes list', () => {
     await openList();
     expect(rangeButton().textContent).toBe('All changes');
     expect(rangeButton().title).toBe('Comparing: All changes since the base, 0123456');
-    // The tree chooses the range; the bar has no menu of its own for it, and no way back while it shows every change.
-    expect(root.querySelector('[data-action="changes-range"], .changes-range-menu, [data-action="changes-back"]')).toBeNull();
+    // The tree and the range button's menu choose the range; the bar has no way back while it shows every change.
+    expect(root.querySelector('.range-menu, [data-action="changes-back"]')).toBeNull();
 
     await pick('Second change');
     expect(rangeButton().textContent).toBe('fedcba9 Second change');
@@ -435,7 +438,7 @@ describe('the Changes list', () => {
     button().click();
     await rendered();
     await flush();
-    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk');
+    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=auto&to=worktree');
     expect(rangeButton().textContent).toBe('All changes');
   });
 
@@ -593,7 +596,7 @@ describe('the Changes list', () => {
     await rendered();
     await flush();
     expect(listGets()).toHaveLength(2);
-    expect(addresses().filter((one) => one.startsWith('/v1/conversation/changes?') && !one.includes('from=')).map((one) => new URLSearchParams(one.slice(one.indexOf('?'))).get('wt'))).toEqual(['D:/checkout', 'D:/worktrees/case-fix']);
+    expect(addresses().filter((one) => one.startsWith('/v1/conversation/changes?') && one.includes('from=auto')).map((one) => new URLSearchParams(one.slice(one.indexOf('?'))).get('wt'))).toEqual(['D:/checkout', 'D:/worktrees/case-fix']);
   });
 
   const openRow = async (index: number) => {
@@ -634,7 +637,7 @@ describe('the Changes list', () => {
     await flush();
     await flush();
     // logo.png is among the files read ahead, so its diff may be read too.
-    expect(gets.slice(before).filter((one) => !one.startsWith('/v1/conversation/diff?'))).toEqual(['VIEWED logo.png h-logo true 3', '/v1/conversation/changes?pageKey=pk']);
+    expect(gets.slice(before).filter((one) => !one.startsWith('/v1/conversation/diff?'))).toEqual(['VIEWED logo.png h-logo true 3', '/v1/conversation/changes?pageKey=pk&from=auto&to=worktree']);
   });
 
   it('sends a file\'s ticks one at a time, ending on the last click', async () => {
@@ -881,7 +884,9 @@ describe('the Changes list text', () => {
     expect(listRef(null)).toBeNull();
     // From HEAD, a new commit changes the key; a range to a commit is keyed by both ends.
     expect(listRef({ ...LIST, from: 'HEAD' })).toBe(`HEAD ${HEAD}`);
-    expect(listRef({ ...LIST, from: FIRST, to: HEAD })).toBe(`${FIRST}..${HEAD}`);
+    expect(listRef({ ...LIST, from: FIRST, start: FIRST, to: HEAD })).toBe(`${FIRST}..${HEAD}`);
+    // Outgoing is keyed by where it starts, so a push that moves it reads each diff again.
+    expect(listRef({ ...LIST, from: 'upstream', start: FIRST })).toBe(FIRST);
   });
 
   it('names each range\'s choice, label, tick scope and file side', () => {

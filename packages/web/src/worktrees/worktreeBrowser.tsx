@@ -9,13 +9,14 @@ import type { Post } from '../connection/call.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
 import type { DiffModule } from '../diff/types.js';
 import { errorOf } from '../files/repositoryModel.js';
+import { aheadBehind } from '../files/worktreeRow.js';
 import { GroupHead } from '../list/groupHead.js';
 import { device } from '../shell/deviceStorage.js';
 import { Menu } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } from '@volant/shared/routes/worktreeRoutes';
-import type { BrowsedRepository, BrowsedWorktree } from '@volant/shared/routes/worktreeRoutes';
+import type { BrowsedRepository, BrowsedWorktree, BrowseStatusRow } from '@volant/shared/routes/worktreeRoutes';
 import { MenuRow } from '../tabs/strip.js';
 import { browseTabs } from './browseTabs.js';
 
@@ -32,6 +33,8 @@ export interface WorktreeBrowserView {
   readonly tab: 'changes' | 'files';
   /** Each worktree's uncommitted files as last read; null when git did not answer in time. */
   readonly counts: ReadonlyMap<string, number | null>;
+  /** Each worktree's upstream with its ahead and behind counts as last read (`browse/status`). */
+  readonly upstreams: ReadonlyMap<string, Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'>>;
   /** The repositories whose groups are collapsed, by root; kept on this device. */
   readonly collapsed: ReadonlySet<string>;
 }
@@ -63,7 +66,7 @@ const keptGroups = (): Record<string, unknown> => {
   return read !== null && typeof read === 'object' && !Array.isArray(read) ? (read as Record<string, unknown>) : {};
 };
 
-const closed = (collapsed: ReadonlySet<string>): WorktreeBrowserView => ({ open: false, repos: null, errors: [], loading: false, error: null, filter: '', selected: null, tab: 'changes', counts: new Map(), collapsed });
+const closed = (collapsed: ReadonlySet<string>): WorktreeBrowserView => ({ open: false, repos: null, errors: [], loading: false, error: null, filter: '', selected: null, tab: 'changes', counts: new Map(), upstreams: new Map(), collapsed });
 
 /** Whether a worktree shows under the filter: by its folder, branch, HEAD or work item. */
 export const shownBy = (filter: string, worktree: BrowsedWorktree): boolean => {
@@ -72,9 +75,12 @@ export const shownBy = (filter: string, worktree: BrowsedWorktree): boolean => {
   return query === '' || [worktree.name, worktree.branch ?? '', worktree.head ?? '', worktree.workItem?.title ?? '', worktree.path].some((text) => text.toLowerCase().includes(query));
 };
 
-/** A row's second line: its branch, or the detached HEAD, then its work item, or that it is the main worktree or has none. */
-export const secondLine = (worktree: BrowsedWorktree): string =>
-  `${worktree.branch ?? `detached at ${(worktree.head ?? '').slice(0, 7)}`} · ${worktree.workItem?.title ?? (worktree.main ? 'main worktree' : 'no work item')}`;
+/** A row's second line: its branch, or the detached HEAD, how far it is ahead of and behind its upstream (`aheadBehind`), then its work item, or that it is the main worktree or has none. */
+export const secondLine = (worktree: BrowsedWorktree, upstream?: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'>): string => {
+  const counts = upstream === undefined ? '' : aheadBehind({ branch: worktree.branch, ...upstream });
+
+  return `${worktree.branch ?? `detached at ${(worktree.head ?? '').slice(0, 7)}`}${counts === '' ? '' : ` · ${counts}`} · ${worktree.workItem?.title ?? (worktree.main ? 'main worktree' : 'no work item')}`;
+};
 
 /** Adds the browser's slice to the page's store, and its tabs' slices to `tabsStore`, a store of their own, and gives its commands and components. */
 export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeBrowserPorts) {
@@ -107,12 +113,14 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
       if ('value' in answered) {
         const counts = new Map(slice.get().counts);
+        const upstreams = new Map(slice.get().upstreams);
 
         for (const row of answered.value.rows) {
           counts.set(row.path, row.changed);
+          upstreams.set(row.path, row);
         }
 
-        update({ counts });
+        update({ counts, upstreams });
       }
     }
   };
@@ -341,7 +349,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
               <section class="group" data-group={repo.root} key={repo.root} aria-label={repo.name}>
                 <GroupHead group={repo.root} action="worktrees-group" open={open} icon={{ name: 'repo' }} title={repo.name} count={shown.length} countLabel={`${shown.length} ${shown.length === 1 ? 'worktree' : 'worktrees'}`} tooltip={repo.root} toggle={() => commands.toggleGroup(repo.root)} />
                 {(open ? shown : shown.filter((one) => one.path === view.selected)).map((worktree) => (
-                  <WorktreeItem key={worktree.path} worktree={worktree} selected={worktree.path === view.selected} changed={view.counts.get(worktree.path)} />
+                  <WorktreeItem key={worktree.path} worktree={worktree} selected={worktree.path === view.selected} changed={view.counts.get(worktree.path)} upstream={view.upstreams.get(worktree.path)} />
                 ))}
               </section>
             );
@@ -356,7 +364,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     );
   };
 
-  function WorktreeItem({ worktree, selected, changed }: { worktree: BrowsedWorktree; selected: boolean; changed: number | null | undefined }): VNode {
+  function WorktreeItem({ worktree, selected, changed, upstream }: { worktree: BrowsedWorktree; selected: boolean; changed: number | null | undefined; upstream: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'> | undefined }): VNode {
     const icon = worktree.main ? 'home' : worktree.branch === null ? 'git-commit' : 'git-branch';
 
     return (
@@ -371,7 +379,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
             </span>
           ) : null}
         </span>
-        <span class="wt-sub">{secondLine(worktree)}</span>
+        <span class="wt-sub">{secondLine(worktree, upstream)}</span>
       </button>
     );
   }
