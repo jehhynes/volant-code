@@ -282,4 +282,105 @@ describe('the page in use', () => {
     page.close();
     expect(changes.size).toBe(0);
   });
+
+  it('shows the colour scheme Appearance chose over the system\'s, with its background image and theme-color, keeps it for the next load, and follows the system live under System', async () => {
+    const changes = new Set<() => void>();
+    const scheme = {
+      matches: true,
+      addEventListener: (_type: string, run: () => void, options?: { signal?: AbortSignal }) => {
+        changes.add(run);
+        options?.signal?.addEventListener('abort', () => changes.delete(run));
+      },
+      removeEventListener: (_type: string, run: () => void) => changes.delete(run),
+    };
+
+    vi.stubGlobal('matchMedia', (query: string) => (query === '(prefers-color-scheme: light)' ? scheme : { matches: false, addEventListener: () => {} }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const meta = document.createElement('meta');
+
+    meta.setAttribute('name', 'theme-color');
+    meta.setAttribute('media', '(prefers-color-scheme: light)');
+    document.head.append(meta);
+    onTestFinished(() => meta.remove());
+
+    const html = document.documentElement;
+    const layer = () => root.querySelector<HTMLElement>('#page-background')!;
+    const shown = () => [html.getAttribute('data-scheme'), layer().querySelector('img')?.getAttribute('src') ?? null, meta.getAttribute('media'), localStorage.getItem('volant.scheme')];
+    const background = { light: { dim: 60, blur: 24, image: 'l1' }, dark: { dim: 60, blur: 24, image: 'd1' } };
+    const setScheme = async (choice: string) => {
+      source.emit('settings', { settings: { scheme: choice, background } });
+      await rendered();
+    };
+    const switchSystem = async (light: boolean) => {
+      scheme.matches = light;
+      changes.forEach((run) => run());
+      await rendered();
+    };
+
+    // The scheme boot.js set from this device's last stays until the server names one.
+    html.setAttribute('data-scheme', 'dark');
+
+    const { page, source } = start();
+
+    expect(html.getAttribute('data-scheme')).toBe('dark');
+
+    // Dark while the system is light: dark's image, the theme-color for dark, and dark kept for boot.js.
+    await hello(source, { settings: { scheme: 'dark', background } });
+    expect(shown()).toEqual(['dark', '/v1/conversation/background?scheme=dark&v=d1', 'not all', 'dark']);
+    // The system's changes do not show while a scheme is chosen.
+    await switchSystem(false);
+    await switchSystem(true);
+    expect(shown()).toEqual(['dark', '/v1/conversation/background?scheme=dark&v=d1', 'not all', 'dark']);
+
+    await setScheme('light');
+    await switchSystem(false);
+    expect(shown()).toEqual(['light', '/v1/conversation/background?scheme=light&v=l1', 'all', 'light']);
+
+    // System follows the system's setting, live, and keeps nothing for boot.js.
+    await setScheme('system');
+    expect(shown()).toEqual([null, '/v1/conversation/background?scheme=dark&v=d1', '(prefers-color-scheme: light)', null]);
+    await switchSystem(true);
+    expect(shown()).toEqual([null, '/v1/conversation/background?scheme=light&v=l1', '(prefers-color-scheme: light)', null]);
+
+    page.close();
+    expect(changes.size).toBe(0);
+  });
+
+  it("shows the colour scheme Settings' Appearance drafts while Settings is open, and the saved one again when the draft is discarded", async () => {
+    window.innerWidth = 1440;
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-color-scheme: light)', addEventListener: () => {}, removeEventListener: () => {} }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    answers['page-settings-read'] = { status: 200, body: { ...(serverAnswer('/v1/conversation/page-settings-read') as object), settings: { path: 'C:/cfg/settings.json', version: 'v1', value: { web: { appearance: { scheme: 'dark' } } }, error: null } } };
+
+    const html = document.documentElement;
+    const button = (label: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent?.trim() === label)!;
+    const { page, source } = start();
+
+    await hello(source, { settings: { scheme: 'dark' } });
+    await click('.icon-strip [data-action="icon-strip-settings"]');
+    await flush();
+    await click('.settings-nav-entry[data-key="appearance"]');
+    await flush();
+
+    const select = root.querySelector<HTMLSelectElement>('[data-path="web.appearance.scheme"] select')!;
+
+    // Opening Settings changes nothing.
+    expect([select.value, html.getAttribute('data-scheme')]).toEqual(['dark', 'dark']);
+    select.value = 'system';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await rendered();
+    // System while the system is light, before Save, and nothing kept for boot.js until it is saved.
+    expect([html.getAttribute('data-scheme'), localStorage.getItem('volant.scheme')]).toEqual([null, 'dark']);
+
+    button('Discard').click();
+    await rendered();
+    await flush();
+    expect([html.getAttribute('data-scheme'), localStorage.getItem('volant.scheme')]).toEqual(['dark', 'dark']);
+    page.close();
+  });
 });

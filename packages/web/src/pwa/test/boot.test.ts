@@ -1,15 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
 
 /**
  * The built page, with its boot script running, in a frame of its own. jsdom loads no file, so each failure is the error event a browser fires
  * on the element.
  */
-function page() {
+function page(scheme?: string) {
   const frame = document.createElement('iframe');
 
   document.body.append(frame);
   const doc = frame.contentDocument!;
+
+  if (scheme === undefined) {
+    frame.contentWindow!.localStorage.removeItem('volant.scheme');
+  } else {
+    frame.contentWindow!.localStorage.setItem('volant.scheme', scheme);
+  }
 
   doc.open();
   doc.write(PAGE_ASSETS['index.html']!.body);
@@ -63,5 +69,29 @@ describe('a stylesheet that fails to load', () => {
     fail(doc.querySelector('script[src]')!);
 
     expect(doc.getElementById('boot')!.className).toBe('failed');
+  });
+});
+
+describe('the colour scheme Appearance chose', () => {
+  afterEach(() => localStorage.clear());
+
+  it('is set on html before the page loads, with the theme-color for it, as this device last kept it', () => {
+    const bars = (doc: Document) => doc.querySelector('meta[name="theme-color"][media]')!.getAttribute('media');
+
+    for (const [kept, scheme, media] of [
+      ['light', 'light', 'all'],
+      ['dark', 'dark', 'not all'],
+    ] as const) {
+      const { doc } = page(kept);
+
+      expect([doc.documentElement.getAttribute('data-scheme'), bars(doc)]).toEqual([scheme, media]);
+    }
+
+    // None kept, or anything else, leaves the system's.
+    for (const kept of [undefined, 'system', 'sepia']) {
+      const { doc } = page(kept);
+
+      expect([doc.documentElement.hasAttribute('data-scheme'), bars(doc)]).toEqual([false, '(prefers-color-scheme: light)']);
+    }
   });
 });

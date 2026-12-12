@@ -4,7 +4,7 @@
  * concept have one value), read from VS Code's theme-defaults 2026-dark.json and 2026-light.json and, for the colours those leave out, the
  * themes they include: dark_modern.json and dark_vs.json, and light_modern.json, light_plus.json and light_vs.json; the colours all of those
  * leave to VS Code's built-in defaults are VS Code's dark or light defaults. A colour is light-dark(<light>, <dark>), or one value where the two
- * are the same; color-scheme: light dark makes the page follow the operating system's light or dark setting, live. 2026's input placeholders (#555555 dark, #999999 light) are under 4.5:1 on its inputs, so the dark copy
+ * are the same; color-scheme: light dark makes the page follow the operating system's light or dark setting, live, unless Settings' Appearance chooses one (html's data-scheme, shell/scheme.ts). 2026's input placeholders (#555555 dark, #999999 light) are under 4.5:1 on its inputs, so the dark copy
  * takes 2026 Dark's description colour and the light copy Light Modern's #767676. Where Light Modern's own colour for text or a mark is under 4.5:1 on the
  * side bar (--vc-error, --vc-warning, --vc-success), the light copy takes VS Code's Light High Contrast value. The terminal
  * colours are VS Code's terminal defaults on the editor's background, with Light Modern's terminal foreground and cursor, for the console. 2026
@@ -132,6 +132,8 @@
   --vc-danger-foreground: #FFFFFF;
   color-scheme: light dark;
 }
+:root[data-scheme="light"] { color-scheme: light; }
+:root[data-scheme="dark"] { color-scheme: dark; }
 
 /*
  * The page's own colours, which VS Code's themes have none for.

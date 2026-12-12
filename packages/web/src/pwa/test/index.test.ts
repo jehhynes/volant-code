@@ -151,13 +151,16 @@ describe('the installable page', () => {
     expect(PAGE_ASSETS['offline.html']).toBeUndefined();
   });
 
-  it("paints the boot screen in the system's scheme before any file loads, then the page's stylesheets and script by their hashed names", () => {
+  it("paints the boot screen in the system's scheme, or the one Appearance chose, before any file loads, then the page's stylesheets and script by their hashed names", () => {
     const html = PAGE_ASSETS['index.html']!.body;
     const style = /<style>([\s\S]*?)<\/style>/.exec(html)![1]!;
 
-    // Inline, so the first paint has the right background in dark and light, with nothing loaded.
-    expect(style).toContain(`html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; background: ${bars}; }`);
-    expect(style).toMatch(new RegExp(`@media \\(prefers-color-scheme: light\\) \\{\\n  html \\{ color-scheme: light; background: ${lightBars}; \\}`));
+    // Inline, so the first paint has the right background in dark and light, with nothing loaded: dark, light under the system's light setting
+    // unless dark is chosen (boot.js sets data-scheme), and light when chosen; the colours follow html's scheme.
+    expect(style).toContain(`html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; background: light-dark(${lightBars}, ${bars}); }`);
+    expect(style).toContain('@media (prefers-color-scheme: light) {\n  html:not([data-scheme="dark"]) { color-scheme: light; }\n}');
+    expect(style).toContain('html[data-scheme="light"] { color-scheme: light; }');
+    expect(style).toMatch(new RegExp(`#boot \\{[^}]*background: light-dark\\(${lightBars}, ${bars}\\);`));
     expect(html.indexOf('<div id="boot"')).toBeLessThan(html.indexOf('<link rel="stylesheet"'));
     expect(html).toContain("<h2>The server is not reachable</h2>");
     // The boot script comes first, so it sees page.js or a stylesheet fail.

@@ -26,6 +26,7 @@ import { hostMessage } from '@volant/shared/routes/embedding';
 import { frameLinks, frameUrl, isLinkSet } from './linkTab.js';
 import type { LinkSet } from './linkTab.js';
 import { linksSlice } from './linksSlice.js';
+import { lightScheme } from '../shell/scheme.js';
 import { linksKind, linksStrip } from './linkTabs.js';
 import { BrowserPane } from './browserPane.js';
 import type { StripKind, TabKind } from './tabs.js';
@@ -430,6 +431,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     }
   }, { signal });
   window.addEventListener('resize', () => reportFrames(), { signal });
+  // The host's frames take the page's colour scheme (scheme.ts).
+  lightScheme().addEventListener('change', () => reportFrames(), { signal });
   // A move to a monitor of another scale changes devicePixelRatio without a resize of the column in CSS pixels.
   const watchScale = (): void => {
     if (typeof window.matchMedia === 'function') {

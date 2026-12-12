@@ -10,6 +10,8 @@ export interface HostControllerDeps {
   reconcile(workItemId: number | null, urls: string[]): void;
   leave(): void;
   viewport(): { width: number; height: number };
+  /** The colour scheme the page shows, which the host's frames take; null for a page that names none. */
+  scheme?(value: 'light' | 'dark' | null): void;
 }
 /** Only the authenticated Volant Code child can control the sibling frame. */
 export class IframeHostController {
@@ -61,6 +63,7 @@ export class IframeHostController {
     this.deps.reconcile(workItemId as number | null, tabs as string[]);
     this.#reported = this.deps.now();
     if (typeof data['title'] === 'string' && data['title'].length <= FRAME_TITLE_MAX) this.deps.title(data['title']);
+    this.deps.scheme?.(data['scheme'] === 'light' || data['scheme'] === 'dark' ? data['scheme'] : null);
     this.deps.show(placement);
     return true;
   }

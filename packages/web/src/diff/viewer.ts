@@ -19,7 +19,9 @@ const THEME = { dark: 'vc-dark-2026', light: 'vc-light-2026' } as const;
  * schemes, in place of the theme's own, so the viewer matches the page around it; Pierre's `unsafe` layer comes after the theme's.
  */
 const BACKGROUND_CSS =
-  ':host { --diffs-light-bg: var(--vc-content); --diffs-dark-bg: var(--vc-content); }' +
+  // Pierre gives its host color-scheme: light dark, which would follow the device's setting over a scheme chosen in Appearance
+  // (shell/scheme.ts); inherited, its light-dark() colours take the page's scheme.
+  ':host { color-scheme: inherit; --diffs-light-bg: var(--vc-content); --diffs-dark-bg: var(--vc-content); }' +
   // VS Code's diff editor tints a changed line and its line number with diffEditor.insertedLineBackground or removedLineBackground over the
   // editor: #347d3926 and #c93c3726 (15%) in 2026 Dark, VS Code's defaults #9bb95533 and #ff000033 (20%) in 2026 Light. Pierre mixes a solid
   // colour into the line's background, 12 to 20 percent of it, so each scheme takes its solid colour at its own share.
@@ -122,6 +124,8 @@ function metricsKey(metrics: { lineHeight: number; diffHeaderHeight: number; spa
 function options(host: HTMLElement, layout: 'split' | 'stacked', wrap: boolean, itemMetrics = hostMetrics(host)): CodeViewOptions<undefined, undefined> {
   return {
     theme: THEME,
+    // Pierre's colours are light-dark() pairs, which follow the page's scheme (BACKGROUND_CSS); the two themes' font styles, which Pierre
+    // picks by prefers-color-scheme, are the same.
     themeType: 'system',
     diffStyle: layout === 'split' ? 'split' : 'unified',
     lineDiffType: 'word-alt',

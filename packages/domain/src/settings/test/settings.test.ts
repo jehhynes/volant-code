@@ -47,7 +47,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
       },
       warnings: [],
     });
@@ -74,7 +74,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       }), PROVIDERS
     );
 
@@ -97,7 +97,7 @@ describe('parseSettings', () => {
         },
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       },
       warnings: [],
     });
@@ -135,6 +135,25 @@ describe('parseSettings', () => {
     expect(errors({ background: { dim: 40 } })).toEqual(['web.background.dim is not a setting.']);
     expect(errors({ background: { dark: { dim: 91, blur: -1, fit: 'cover' } } })).toEqual(['web.background.dark.fit is not a setting.', expect.stringMatching(/^web\.background\.dark\.dim must be a whole number from 0 to 90\./), expect.stringMatching(/^web\.background\.dark\.blur must be a whole number from 0 to 48\./)]);
     expect(errors({ background: { light: { dim: 90, blur: 48 }, dark: { dim: 0, blur: 0 } } })).toEqual([]);
+  });
+
+  it('reads the colour scheme as system, light or dark, system when unset, and refuses any other value or appearance key', () => {
+    const read = (web: unknown) => {
+      const result = parseSettings(JSON.stringify({ web }), PROVIDERS);
+
+      return 'settings' in result ? result.settings.web.appearance : result.errors;
+    };
+
+    expect(read({})).toEqual({ scheme: 'system' });
+
+    for (const scheme of ['system', 'light', 'dark']) {
+      expect(read({ appearance: { scheme } })).toEqual({ scheme });
+    }
+
+    expect(read({ appearance: 'dark' })).toEqual(['web.appearance must be an object.']);
+    expect(read({ appearance: { scheme: 'Dark' } })).toEqual(['web.appearance.scheme must be one of system, light, dark.']);
+    expect(read({ appearance: { scheme: true } })).toEqual(['web.appearance.scheme must be a string.']);
+    expect(read({ appearance: { accent: '#f00' } })).toEqual(['web.appearance.accent is not a setting.']);
   });
 
   it("reads each scheme's Dim and Blur on its own, an unset scheme at the defaults", () => {

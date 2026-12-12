@@ -121,13 +121,12 @@ export function iconOf(map: FileIconMap, path: string): number {
   return icon ?? map.file;
 }
 
-/** The style sheet that draws each icon: the Seti font, and each icon's character in its dark colour, and in its light one while the system is light. */
+/** The style sheet that draws each icon: the Seti font, and each icon's character in its light and dark colours, for the scheme the page shows. */
 export function iconStyles(map: FileIconMap, font: string): string {
   const escape = (char: string): string => `\\${char.codePointAt(0)!.toString(16)}`;
-  const dark = map.icons.map(([char, color], at) => `.seti-${at}::before{content:'${escape(char)}';color:${color}}`);
-  const light = map.icons.map(([, , color], at) => `.seti-${at}::before{color:${color}}`);
+  const icons = map.icons.map(([char, dark, light], at) => `.seti-${at}::before{content:'${escape(char)}';color:light-dark(${light},${dark})}`);
 
-  return `@font-face{font-family:seti;src:url('${font}') format('woff');font-display:block}${dark.join('')}@media (prefers-color-scheme: light){${light.join('')}}`;
+  return `@font-face{font-family:seti;src:url('${font}') format('woff');font-display:block}${icons.join('')}`;
 }
 
 interface Loader {

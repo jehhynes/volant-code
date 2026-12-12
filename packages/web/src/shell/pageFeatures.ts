@@ -7,7 +7,6 @@ import { connectionSlice } from '../connection/connectionSlice.js';
 import { upload } from '../connection/call.js';
 import { pageCommands } from '../connection/pageCommands.js';
 import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
-import { LIGHT_SCHEME } from '../console/console.js';
 import { consoleFeature } from '../console/consoleFeature.js';
 import type { ConsoleModule } from '../console/consoleFeature.js';
 import { heldSessions } from '../console/heldSessions.js';
@@ -53,6 +52,9 @@ import { webSettings } from '../settings/webSettings.js';
 import { backgroundAddress, backgroundValues } from '../settings/pages/background.js';
 import { BACKGROUND_REMOVE, BACKGROUND_UPLOAD } from '@volant/shared/routes/backgroundRoutes';
 import { pageBackground } from './pageBackground.js';
+import { applyScheme, isSchemeChoice, lightScheme, SCHEME_KEY } from './scheme.js';
+import { getAt, isObject } from '../settings/fields.js';
+import type { Json } from '@volant/shared/routes/settingsRoutes';
 import { linksFeature } from '../tabs/linksFeature.js';
 import { closeTabShortcut } from '../tabs/closeTabShortcut.js';
 import { tabCommands } from '../tabs/tabCommands.js';
@@ -377,15 +379,45 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     store,
   );
 
+  // The colour scheme the page shows (scheme.ts): the saved one, which this device keeps for boot.js, or while Settings is open a draft that
+  // changes the file's, before it is saved. Until the server names one, the page keeps the scheme boot.js set.
+  let keptScheme: string | null = null;
+  const showScheme = (): void => {
+    const saved = settingsShown.scheme();
+    const editor = settingsPane.isOpen() ? settingsPane.state() : null;
+    // An unset key is the default, System.
+    const schemeIn = (value: Json | undefined): Json | undefined => (isObject(value) ? (getAt(value, 'web.appearance.scheme') ?? 'system') : undefined);
+    const drafted = editor?.draft === null || editor?.draft === undefined ? undefined : schemeIn(editor.draft);
+    const shown = isSchemeChoice(drafted) && drafted !== schemeIn(editor?.config.settings.value) ? drafted : saved;
+
+    if (saved !== null && saved !== keptScheme) {
+      keptScheme = saved;
+
+      if (saved === 'system') {
+        device.remove(SCHEME_KEY);
+      } else {
+        device.write(SCHEME_KEY, saved);
+      }
+    }
+
+    if (shown !== null) {
+      applyScheme(shown);
+    }
+  };
+
+  signal.addEventListener('abort', settingsShown.subscribe(showScheme));
+  signal.addEventListener('abort', settingsPane.subscribe(showScheme));
+  signal.addEventListener('abort', () => applyScheme('system'));
+  showScheme();
+
   // The background image behind the page for the colour scheme it shows (pageBackground.tsx), none while that scheme has none, with Settings' Dim
   // and Blur for it while Settings is open, before they are saved; it follows a change of scheme at once.
-  const lightScheme = typeof window.matchMedia === 'function' ? window.matchMedia(LIGHT_SCHEME) : null;
+  const schemeShown = lightScheme();
 
   pageBackground(
     shell.pageBackground,
     () => {
-      // With no way to ask, the page shows the light scheme, as the browser does without a preference.
-      const scheme = lightScheme === null || lightScheme.matches ? 'light' : 'dark';
+      const scheme = schemeShown.matches ? 'light' : 'dark';
       const shown = settingsShown.background()?.[scheme] ?? null;
 
       if (shown === null || shown.image === null) {
@@ -403,7 +435,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       (run) => {
         const listening = new AbortController();
 
-        lightScheme?.addEventListener?.('change', run, { signal: listening.signal });
+        schemeShown.addEventListener('change', run, { signal: listening.signal });
         return () => listening.abort();
       },
     ],

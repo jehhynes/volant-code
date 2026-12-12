@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
-import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, CONSOLE_MIN_ROWS, FLING_DECAY, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../console.js';
+import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, CONSOLE_MIN_ROWS, FLING_DECAY, fittedFont, fittedSize, keptModes, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../console.js';
+import { applyScheme, LIGHT_SCHEME } from '../../shell/scheme.js';
 import type { ConsoleOptions, ConsoleTerm, MountedConsole, TermOptions } from '../console.js';
 import { startPage } from '../../main.js';
 import { loadConsole } from '../consoleFeature.js';
@@ -228,6 +229,7 @@ const LIGHT_DRAWN = '\u001b[48;2;240;240;240m\u001b[38;2;0;0;0mhi\u001b[m \u001b
 
 describe("the console's colours", () => {
   afterEach(() => {
+    applyScheme('system');
     vi.unstubAllGlobals();
     document.documentElement.removeAttribute('style');
   });
@@ -331,6 +333,49 @@ describe("the console's colours", () => {
     expect(term.options.minimumContrastRatio).toBe(1);
     expect(host.querySelector('style')!.textContent).toBe('');
     expect(FakeSource.all).toHaveLength(3);
+
+    console.dispose();
+    expect(scheme.listeners).toHaveLength(0);
+  });
+
+  it("takes the scheme Appearance chose over the system's, and follows a change of choice live", async () => {
+    const scheme = systemScheme(false);
+
+    scheme.set(false);
+
+    const { term, source, console } = mounted();
+    const first = source();
+
+    applyScheme('light');
+    // As at a change of the system's scheme, the stream is drawn again from a new replay in light colours.
+    expect(first.closed).toBe(true);
+    expect(term.options.minimumContrastRatio).toBe(4.5);
+    source().emit('terminal', TERMINAL);
+    await rendered();
+    source().emit('data', { data: DARK_DRAWN });
+    await rendered();
+    expect(term.written.at(-1)).toBe(LIGHT_DRAWN);
+
+    // The system turning light and back changes nothing while a scheme is chosen.
+    let stream = source();
+
+    scheme.set(true);
+    scheme.set(false);
+    expect(source()).toBe(stream);
+    expect(term.options.minimumContrastRatio).toBe(4.5);
+
+    // Choosing dark while the system is light, then System, each draws again; choosing the scheme already shown does not.
+    scheme.set(true);
+    applyScheme('dark');
+    expect(term.options.minimumContrastRatio).toBe(1);
+    expect(source()).not.toBe(stream);
+    stream = source();
+    applyScheme('system');
+    expect(term.options.minimumContrastRatio).toBe(4.5);
+    expect(source()).not.toBe(stream);
+    stream = source();
+    applyScheme('light');
+    expect(source()).toBe(stream);
 
     console.dispose();
     expect(scheme.listeners).toHaveLength(0);

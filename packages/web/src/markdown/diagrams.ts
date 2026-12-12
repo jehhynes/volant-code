@@ -1,8 +1,8 @@
 // Mermaid diagrams in Markdown output: each element that holds Markdown output (`MarkdownBody`) has the
-// page's diagrams draw the `pre.mermaid` blocks in it after each of its draws, loading Mermaid the first time one shows; when the operating
-// system's scheme changes, the diagrams shown are drawn again from their sources in the new scheme's theme.
+// page's diagrams draw the `pre.mermaid` blocks in it after each of its draws, loading Mermaid the first time one shows; when the page's
+// scheme changes (shell/scheme.ts), the diagrams shown are drawn again from their sources in the new scheme's theme.
 import { createContext } from 'preact';
-import { LIGHT_SCHEME } from '../console/console.js';
+import { lightScheme } from '../shell/scheme.js';
 
 /** Mermaid as its script defines it once loaded. */
 interface Mermaid {
@@ -19,9 +19,9 @@ export interface Diagrams {
 /** The page's diagrams, which Markdown output draws its own with; none where no provider gives them, as in a page without Mermaid. */
 export const DiagramsContext = createContext<Diagrams | null>(null);
 
-/** Mermaid's options: strict, drawn on demand, in its `default` theme while the operating system is light and its `dark` one otherwise. */
+/** Mermaid's options: strict, drawn on demand, in its `default` theme while the page shows the light scheme and its `dark` one otherwise. */
 export function mermaidOptions(): { startOnLoad: false; securityLevel: 'strict'; theme: 'default' | 'dark' } {
-  const light = typeof matchMedia === 'function' && matchMedia(LIGHT_SCHEME).matches;
+  const light = lightScheme().matches;
 
   return { startOnLoad: false, securityLevel: 'strict', theme: light ? 'default' : 'dark' };
 }
@@ -30,7 +30,7 @@ const mermaid = (): Mermaid | undefined => (globalThis as { mermaid?: Mermaid })
 
 /**
  * The page's diagrams: `load` loads Mermaid's script on first use, resolving false when the server has none; the diagrams under `root` follow the
- * operating system's scheme until `signal` ends.
+ * page's scheme until `signal` ends.
  */
 export function diagrams(load: () => Promise<boolean>, root: HTMLElement, signal: AbortSignal): Diagrams {
   let loading: Promise<boolean> | null = null;
@@ -53,10 +53,8 @@ export function diagrams(load: () => Promise<boolean>, root: HTMLElement, signal
   };
   /** Each diagram's source, kept from before Mermaid replaced it with its drawing, so a change of scheme can draw it again. */
   const sources = new WeakMap<HTMLElement, string>();
-  const scheme = typeof window.matchMedia === 'function' ? window.matchMedia(LIGHT_SCHEME) : null;
-
   // Mermaid bakes its theme's colours into each drawing.
-  scheme?.addEventListener?.(
+  lightScheme().addEventListener(
     'change',
     () =>
       loading !== null &&

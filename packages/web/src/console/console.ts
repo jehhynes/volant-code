@@ -8,6 +8,7 @@
  */
 
 import { dimCss, LightColors, readLightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
+import { lightScheme } from '../shell/scheme.js';
 import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 
 /** The part of xterm.js's `Terminal` the console uses, so tests can pass a fake. */
@@ -93,8 +94,6 @@ export const FLING_DECAY = 0.995;
 export const FLING_STOP = 0.05;
 /** The fonts the console draws with: VS Code's editor font. */
 const FONT_FAMILY = 'Consolas, "Courier New", monospace';
-/** The media query under which the page draws Light Modern (theme.css), and the console its light colours. */
-export const LIGHT_SCHEME = '(prefers-color-scheme: light)';
 
 /** The modes of a DECSET the console lets through: all but the report modes. */
 export function keptModes(params: ReadonlyArray<number | number[]>): number[] {
@@ -226,13 +225,13 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   const dimStyle = element('style', '');
 
   host.replaceChildren(screen, keysBar, foot, dimStyle);
-  const scheme = typeof matchMedia === 'function' ? matchMedia(LIGHT_SCHEME) : null;
-  const contrast = (): number => (scheme?.matches === true ? MINIMUM_CONTRAST : 1);
+  const scheme = lightScheme();
+  const contrast = (): number => (scheme.matches ? MINIMUM_CONTRAST : 1);
   /** The page's terminal colours for the scheme now, with the light scheme's dim colours. */
   const colourTheme = (): Record<string, string> => {
-    const theme = terminalTheme(getComputedStyle(host), scheme?.matches === true);
+    const theme = terminalTheme(getComputedStyle(host), scheme.matches);
 
-    dimStyle.textContent = scheme?.matches === true ? dimCss(theme) : '';
+    dimStyle.textContent = scheme.matches ? dimCss(theme) : '';
     return theme;
   };
   const term = createTerm({ fontSize: CONSOLE_FONT_PX, fontFamily: FONT_FAMILY, scrollback: 10_000, cursorBlink: false, theme: colourTheme(), minimumContrastRatio: contrast() });
@@ -892,7 +891,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       term.reset();
     }
 
-    colours = scheme?.matches === true ? new LightColors() : null;
+    colours = scheme.matches ? new LightColors() : null;
     const own = new options.EventSource(options.url);
 
     source = own;
@@ -913,7 +912,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
         return;
       }
 
-      colours = scheme?.matches === true ? new LightColors(map) : null;
+      colours = scheme.matches ? new LightColors(map) : null;
     });
     on('size', (data) => {
       const cols = Number(data['cols']);
@@ -948,7 +947,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   };
 
   /**
-   * Follows the operating system's scheme, live: xterm.js takes the page's terminal colours for it, and a console still streaming draws the session
+   * Follows the page's scheme (shell/scheme.ts), live: xterm.js takes the page's terminal colours for it, and a console still streaming draws the session
    * again from a new replay, since the colours the program drew were rewritten, or not, as they arrived. An ended console keeps what it drew.
    */
   const schemeChanged = (): void => {
@@ -962,7 +961,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     }
   };
 
-  scheme?.addEventListener('change', schemeChanged);
+  scheme.addEventListener('change', schemeChanged);
   reconnect.addEventListener('click', () => connect());
   connect();
 
@@ -971,7 +970,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       disposed = true;
       stopFling();
       source?.close();
-      scheme?.removeEventListener('change', schemeChanged);
+      scheme.removeEventListener('change', schemeChanged);
       viewport?.removeEventListener('resize', placeKeys);
       viewport?.removeEventListener('scroll', placeKeys);
       resized?.disconnect();

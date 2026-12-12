@@ -4,13 +4,14 @@
 import { decodeEvent } from './event.js';
 import type { Decoded, StreamEvent } from './event.js';
 import type { StreamRoute } from './route.js';
-import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
 import type { Result } from './schema.js';
 import { itemSchema, messageSchema, replySchema, stateSchema } from './conversationRoutes.js';
 import type { ItemView, MessageView, ReplyView, StateView } from './conversationRoutes.js';
 import { artifactSchema } from './fileRoutes.js';
 import type { ArtifactView } from './fileRoutes.js';
-import type { BackgroundScheme } from '../settings/backgroundScheme.js';
+import { SCHEME_CHOICES } from '../settings/backgroundScheme.js';
+import type { BackgroundScheme, SchemeChoice } from '../settings/backgroundScheme.js';
 import { pageGroupSchema, pageHeaderSchema } from './listHeaderRoutes.js';
 import type { InfoNotice, PageGroup, PageHeader } from './listHeaderRoutes.js';
 import { questionsSchema } from './questionRoutes.js';
@@ -43,6 +44,8 @@ export interface PageSettings {
   messageTimes?: boolean;
   iframeBrowser?: boolean;
   holdToTalk?: boolean;
+  /** The colour scheme the page shows (`web.appearance.scheme`). */
+  scheme?: SchemeChoice;
   background?: PageBackgrounds;
 }
 
@@ -51,6 +54,7 @@ const settings = objectOf<PageSettings>({
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
   holdToTalk: absentOr(booleanSchema),
+  scheme: absentOr(oneOf<SchemeChoice>(...SCHEME_CHOICES)),
   background: absentOr(objectOf<PageBackgrounds>({ light: pageBackground, dark: pageBackground })),
 });
 

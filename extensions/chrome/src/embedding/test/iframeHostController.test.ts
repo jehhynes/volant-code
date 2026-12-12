@@ -4,6 +4,15 @@ const placement = { type: 'volant-iframe', url: 'https://github.com/o/r', left: 
 import { IframeHostController } from '../iframeHostController.js';
 
 describe('extension host messages', () => {
+  it("passes on the colour scheme the page reports, and none for a page that reports none or another value", () => {
+    const app = {};
+    const scheme = vi.fn();
+    const controller = new IframeHostController({ origin: 'http://localhost:4000', appWindow: () => app, now: () => 0, show: vi.fn(), reconcile: vi.fn(), title: vi.fn(), leave: vi.fn(), scheme, viewport: () => ({ width: 900, height: 700 }) });
+    controller.allow();
+    const data = { type: 'volant-iframe', epoch: 'first', item: 1, tabs: [], title: 'Volant Code' };
+    [{ scheme: 'dark' }, { scheme: 'light' }, {}, { scheme: 'sepia' }].forEach((extra, at) => controller.message({ source: app, origin: 'http://localhost:4000', data: { ...data, seq: at + 1, ...extra } }));
+    expect(scheme.mock.calls).toEqual([['dark'], ['light'], [null], [null]]);
+  });
   it('does not renew the page heartbeat when live authority is checked again', () => {
     let now = 0;
     const show = vi.fn();

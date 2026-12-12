@@ -1,4 +1,13 @@
 (function () {
+  // The colour scheme Appearance chose, as this device last saw it (shell/scheme.ts), so the boot screen and the page start in it.
+  try {
+    var scheme = localStorage.getItem('volant.scheme');
+    if (scheme === 'light' || scheme === 'dark') {
+      document.documentElement.setAttribute('data-scheme', scheme);
+      var bars = document.querySelector('meta[name="theme-color"][media]');
+      if (bars !== null) bars.setAttribute('media', scheme === 'light' ? 'all' : 'not all');
+    }
+  } catch (error) {}
   var boot = document.getElementById('boot');
   var timer = setTimeout(fail, 8000);
   function fail() {

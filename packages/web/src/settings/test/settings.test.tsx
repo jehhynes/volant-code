@@ -137,8 +137,12 @@ describe('Settings on the web page', () => {
     expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Embedded browser tabs'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
-    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Dim', 'Blur', 'Dim', 'Blur'] });
-    expect(host.querySelector('.settings-lede')?.textContent).toBe('The background image behind the pages for each colour scheme, on every device.');
+    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Colour scheme', 'Dim', 'Blur', 'Dim', 'Blur'] });
+    expect(host.querySelector('.settings-lede')?.textContent).toBe('The colour scheme every device shows, and the background image behind the pages for each scheme.');
+    // The scheme comes first, above the Light and Dark blocks, System selected while settings.json leaves it unset.
+    expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
+    expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
+    expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
@@ -1046,5 +1050,22 @@ describe('Settings on the web page', () => {
     field<HTMLInputElement>('web.background.light.dim').dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
     expect(texts('.settings-nav-entry:has(.settings-dirty) .settings-nav-label')).toEqual(['Appearance']);
+  });
+
+  it('saves the colour scheme chosen on Appearance, and shows an error that names it under its field', async () => {
+    answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.appearance.scheme', 'web.appearance.scheme must be one of system, light, dark.')] } };
+    await opened();
+    await go('appearance');
+    expect(texts('[data-path="web.appearance.scheme"] .settings-field-error')).toEqual(['web.appearance.scheme must be one of system, light, dark.']);
+
+    answers['page-settings-check'] = { status: 200, body: { issues: [] } };
+    field<HTMLSelectElement>('web.appearance.scheme').value = 'dark';
+    field<HTMLSelectElement>('web.appearance.scheme').dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(texts('.settings-nav-entry:has(.settings-dirty) .settings-nav-label')).toEqual(['Appearance']);
+    answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
+    button('Save').click();
+    await settle();
+    expect(named('page-settings-save').map((one) => (one.body['value'] as { web?: unknown }).web)).toEqual([{ appearance: { scheme: 'dark' } }]);
   });
 });

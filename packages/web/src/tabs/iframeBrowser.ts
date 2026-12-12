@@ -5,6 +5,7 @@ import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@volant/s
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
+import { lightScheme } from '../shell/scheme.js';
 
 /** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
@@ -185,7 +186,7 @@ export class IframeBrowser {
     this.#discardFrame();
   }
   #discardFrame(): void {
-    if (this.#hosted) postToHost({ type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [] });
+    if (this.#hosted) postToHost({ type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [], scheme: lightScheme().matches ? 'light' : 'dark' });
   }
   requireReload(): void {
     this.configure(false);
@@ -225,7 +226,7 @@ export class IframeBrowser {
   place(cover: FrameCover | null): void {
     if (!this.#hosted) return;
     const rect = cover !== null && !cover.hide && this.ready && this.#slot?.isConnected === true ? this.#slot.getBoundingClientRect() : null;
-    const tabs: FrameReport = { type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url) };
+    const tabs: FrameReport = { type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url), scheme: lightScheme().matches ? 'light' : 'dark' };
     postToHost(rect === null || cover === null ? tabs : { ...tabs, url: this.selected, left: rect.left, top: rect.top, width: rect.width, height: rect.height, holes: cover.holes, dim: cover.dim, modal: cover.modal });
   }
   dispose(): void {

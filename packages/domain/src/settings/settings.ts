@@ -1,11 +1,11 @@
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
-import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
+import type { BackgroundScheme, SchemeChoice } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { ProviderDeclarations } from '../contract/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
-import { ALERTS_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
+import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 import type { Provider } from '../model.js';
 import type { SourceIdentity } from '../contract/source.js';
@@ -73,6 +73,8 @@ export interface ViewSettings {
   messageTimes: boolean;
   /** Hold to talk (`web.holdToTalk`). */
   holdToTalk: boolean;
+  /** The colour scheme the page shows (`web.appearance.scheme`). */
+  scheme: SchemeChoice;
   /** Each colour scheme's background image: its Dim and Blur (`web.background.<scheme>`), and its version, or null with none. */
   background: Record<BackgroundScheme, BackgroundLook & { image: string | null }>;
 }
@@ -81,6 +83,11 @@ export interface ViewSettings {
 export interface BackgroundLook {
   dim: number;
   blur: number;
+}
+
+/** `web.appearance`: `scheme` the colour scheme the page shows, `system` following the device's light or dark setting. */
+export interface AppearanceSettings {
+  scheme: SchemeChoice;
 }
 
 /** `web.background`: each colour scheme's Dim and Blur. */
@@ -110,6 +117,8 @@ export interface WebSettings {
   foldReplyDetails: boolean;
   /** The experimental hold-to-talk mic button on a touch screen; off by default. */
   holdToTalk: boolean;
+  /** The colour scheme every device shows. */
+  appearance: AppearanceSettings;
   /** How each colour scheme's background image, when one is set, shows behind the page on every device. */
   background: BackgroundSettings;
 }
@@ -674,7 +683,7 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
   }
 
   const all = currentWebKeys(webIn);
-  const { background: _background, ...web } = all;
+  const { appearance: _appearance, background: _background, ...web } = all;
   const fields = readFields(
     read,
     web,
@@ -692,7 +701,9 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
 
   const background = Object.fromEntries(BACKGROUND_SCHEMES.map((scheme) => [scheme, readFields(read, read.section(backgroundIn, scheme, `web.background.${scheme}`), `web.background.${scheme}`, BACKGROUND_FIELDS)]));
 
-  return { ...fields, background } as unknown as WebSettings;
+  const appearance = readFields(read, read.section(all, 'appearance', 'web.appearance'), 'web.appearance', APPEARANCE_FIELDS);
+
+  return { ...fields, appearance, background } as unknown as WebSettings;
 }
 
 /** A source's `explorerFolders`: distinct plain relative folder paths; a trailing slash is dropped. */

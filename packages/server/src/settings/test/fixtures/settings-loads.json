@@ -45,6 +45,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -131,6 +134,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -200,6 +206,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -272,6 +281,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -356,6 +368,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -440,6 +455,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -511,6 +529,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -584,6 +605,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -656,6 +680,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -728,6 +755,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -802,6 +832,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -876,6 +909,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -1003,6 +1039,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -1194,6 +1233,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,
@@ -1317,6 +1359,9 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "appearance": {
+            "scheme": "system"
+          },
           "background": {
             "light": {
               "dim": 60,

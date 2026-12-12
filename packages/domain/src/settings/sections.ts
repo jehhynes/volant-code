@@ -1,5 +1,6 @@
 // The settings.json sections the server owns: one declaration of each key, which the server's parse and the web page's Settings
 // both read. Sources' and providers' own keys come from their declarations (`SourcePlugin.settings.fields`, `ProviderSettings.fields`).
+import { SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
 
 /**
@@ -96,6 +97,19 @@ export const WEB_FIELDS: readonly Field[] = [
     type: 'boolean',
     help: "On a touch screen, a round mic button always in the bottom right corner of the screen. Hold it and speak, release to send what you said to the open work item's session; slide away from it to cancel. While the message box shows, your words go into it: release sends the box, and sliding away leaves them there unsent.",
     default: false,
+  },
+];
+
+/** `web.appearance`: the colour scheme every device shows. */
+export const APPEARANCE_FIELDS: readonly Field[] = [
+  {
+    key: 'scheme',
+    label: 'Colour scheme',
+    type: 'select',
+    help: "System follows each device's light or dark setting, live.",
+    default: 'system',
+    options: SCHEME_CHOICES,
+    optionLabels: { system: 'System', light: 'Light', dark: 'Dark' },
   },
 ];
 

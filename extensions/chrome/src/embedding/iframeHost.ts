@@ -21,6 +21,10 @@ const controller = new IframeHostController({
     document.title = value;
   },
   leave: () => void hostAccess?.leave(),
+  scheme: (value) => {
+    if (value === null) document.documentElement.removeAttribute('data-scheme');
+    else document.documentElement.setAttribute('data-scheme', value);
+  },
   show: (view) => frames.show(view),
   reconcile: (workItemId, urls) => frames.reconcile(workItemId, urls),
 });

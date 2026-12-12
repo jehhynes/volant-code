@@ -64,6 +64,8 @@ describe("the diff viewer's file header", () => {
     expect(view.options.map((options) => options['diffStyle'])).toEqual(['split', 'unified']);
     // The page's editor background, in both schemes, over the theme's.
     expect(view.options.every((options) => String(options['unsafeCSS']).includes('--diffs-dark-bg: var(--vc-content)') && String(options['unsafeCSS']).includes('--diffs-light-bg: var(--vc-content)'))).toBe(true);
+    // The host takes the page's scheme, a scheme chosen in Appearance too, in place of Pierre's light dark, which follows the device's setting.
+    expect(view.options.every((options) => /:host \{ color-scheme: inherit;/.test(String(options['unsafeCSS'])))).toBe(true);
     // A stuck file header paints its fill a hairline above itself, as every stuck box does (shell.css), so no diff shows above it at 125%.
     expect(view.options.every((options) => String(options['unsafeCSS']).includes('[data-diffs-header][data-sticky]::before { content: ""; position: absolute; inset: auto 0 100% 0; height: 1px; background: inherit;'))).toBe(true);
   });

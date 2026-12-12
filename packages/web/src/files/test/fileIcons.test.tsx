@@ -52,14 +52,15 @@ describe("VS Code's Seti file icons", () => {
     expect(new Set([MAP.file, MAP.languageIds['typescript'], MAP.languageIds['json'], MAP.languageIds['dockerfile'], MAP.languageIds['ignore']]).size).toBe(5);
   });
 
-  it("draws each icon in its dark colour, and its light one while the system is light, as the theme's two sections give them", () => {
+  it("draws each icon in its light or dark colour by the scheme the page shows, as the theme's two sections give them", () => {
     const ts = MAP.icons[MAP.languageIds['typescript']!]!;
     const css = iconStyles(MAP, '/page/seti.woff');
 
     expect(ts[1]).not.toBe(ts[2]);
     expect(css).toContain("@font-face{font-family:seti;src:url('/page/seti.woff') format('woff');font-display:block}");
-    expect(css).toContain(`.seti-${MAP.languageIds['typescript']}::before{content:'\\${ts[0].codePointAt(0)!.toString(16)}';color:${ts[1]}}`);
-    expect(css.slice(css.indexOf('@media (prefers-color-scheme: light)'))).toContain(`.seti-${MAP.languageIds['typescript']}::before{color:${ts[2]}}`);
+    // light-dark() follows the page's color-scheme, which a scheme chosen in Appearance sets, where a prefers-color-scheme query would not.
+    expect(css).toContain(`.seti-${MAP.languageIds['typescript']}::before{content:'\\${ts[0].codePointAt(0)!.toString(16)}';color:light-dark(${ts[2]},${ts[1]})}`);
+    expect(css).not.toContain('prefers-color-scheme');
   });
 });
 
