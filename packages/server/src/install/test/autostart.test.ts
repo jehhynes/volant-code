@@ -501,6 +501,7 @@ describe('server.js autostart on macOS', () => {
     expect(runs).toEqual([
       ['/usr/bin/osacompile', '-o', staged, source],
       ['/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', 'com.volantcode.link', info],
+      ['/usr/bin/plutil', '-replace', 'CFBundleName', '-string', 'Volant Code Link', info],
       ['/usr/bin/plutil', '-replace', 'CFBundleURLTypes', '-json', '[{"CFBundleURLName":"Volant Code link","CFBundleURLSchemes":["volant"],"CFBundleTypeRole":"Viewer"}]', info],
       ['/usr/bin/plutil', '-replace', 'LSUIElement', '-bool', 'YES', info],
       ['/usr/bin/codesign', '--force', '--sign', '-', staged],

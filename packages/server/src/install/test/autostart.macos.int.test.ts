@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { volantFolderOf } from '@volant/core/folders/paths';
@@ -32,17 +33,30 @@ const alive = (pid: number): boolean => {
   }
 };
 
-// These load real launchd agents into this user's GUI domain and register a `volant:` handler with Launch Services, so they run only where
-// tests.yml sets VOLANT_MACOS_RUNNER: on GitHub's macOS runner, the one Mac the project has, never on a developer's Mac.
+// These load real launchd agents into this user's GUI domain and write them, and the `volant:` link app, in the user's own home folder,
+// where Launch Services binds a scheme to an app (it binds none to an app in a temporary folder). So they run only where tests.yml sets
+// VOLANT_MACOS_RUNNER: on GitHub's macOS runner, the one Mac the project has, never on a developer's Mac. The Volant Code folder is
+// a temporary one, so every name carries its hash.
 describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER'] === '1')('autostart against the real launchd and Launch Services', () => {
-  let osHome: string;
+  const osHome = homedir();
+  let temp: string;
   let entry: StartEntry;
   let deps: AutostartDeps;
 
-  beforeEach(() => {
-    osHome = realpathSync(mkdtempSync(join(process.env['TMPDIR'] ?? '/tmp', 'volant-launchd-')));
+  /** What the steps write in the home folder, which the teardown removes. */
+  const written = (): string[] => [
+    join(osHome, 'Library', 'LaunchAgents', `${supervisorName(entry, osHome, 'darwin')}.plist`),
+    join(osHome, 'Library', 'LaunchAgents', `${supervisorName(entry, osHome, 'darwin').replace('supervisor', 'start')}.plist`),
+    join(osHome, 'Applications', 'Volant Code Link.app'),
+    join(osHome, 'Applications', '.volant-link-new.app'),
+    join(osHome, 'Applications', '.volant-link-old.app'),
+    join(osHome, 'Applications', '.volant-link.applescript'),
+  ];
 
-    const home = join(osHome, 'home');
+  beforeEach(() => {
+    temp = realpathSync(mkdtempSync(join(process.env['TMPDIR'] ?? '/tmp', 'volant-launchd-')));
+
+    const home = join(temp, 'home');
 
     mkdirSync(volantFolderOf(home), { recursive: true });
     writeFileSync(join(volantFolderOf(home), 'server.js'), BUNDLE);
@@ -71,7 +85,11 @@ describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER
       console.error(`launchd.log:\n${readFileSync(log, 'utf8')}`);
     }
 
-    rmSync(osHome, { recursive: true, force: true });
+    for (const path of written()) {
+      rmSync(path, { recursive: true, force: true });
+    }
+
+    rmSync(temp, { recursive: true, force: true });
   });
 
   it('loads the supervisor agent, opens a volant: link through the link app, reads both back and unloads them', async () => {

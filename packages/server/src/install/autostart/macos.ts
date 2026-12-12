@@ -16,7 +16,8 @@ export const NOT_LOADED = [3, 113];
 
 /** The `volant:` link app's bundle ID; one per user, as Linux's link entry is. */
 export const LINK_BUNDLE_ID = `${LAUNCHD_PREFIX}.link`;
-export const LINK_APP = 'Volant Code Link.app';
+export const LINK_NAME = 'Volant Code Link';
+export const LINK_APP = `${LINK_NAME}.app`;
 /** The `volant:` scheme, which the app opens as a viewer; Launch Services takes a URL type with no role as one the app does not handle. */
 export const LINK_URL_TYPES = '[{"CFBundleURLName":"Volant Code link","CFBundleURLSchemes":["volant"],"CFBundleTypeRole":"Viewer"}]';
 
@@ -163,6 +164,8 @@ export const macAutostart: AutostartSystem = {
       { kind: 'remove', path: paths.source },
       { kind: 'write', path: join(paths.staged, LINK_COMMAND), content: `${desktopExec(startArguments(entry))}\n` },
       { kind: 'run', command: PLUTIL, args: ['-replace', 'CFBundleIdentifier', '-string', LINK_BUNDLE_ID, info] },
+      // osacompile names the app after the folder it was built in.
+      { kind: 'run', command: PLUTIL, args: ['-replace', 'CFBundleName', '-string', LINK_NAME, info] },
       { kind: 'run', command: PLUTIL, args: ['-replace', 'CFBundleURLTypes', '-json', LINK_URL_TYPES, info] },
       { kind: 'run', command: PLUTIL, args: ['-replace', 'LSUIElement', '-bool', 'YES', info] },
       // The edits break osacompile's signature, which Apple silicon needs whole; an ad hoc one replaces it.
