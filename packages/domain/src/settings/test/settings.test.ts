@@ -255,6 +255,18 @@ describe('parseSettings', () => {
       expect(repos({ app: 'D:/git/app' })).toEqual({ errors: [{ path: 'repos', message: 'repos must be a list of repositories, each with a name and a folder.', scope: 'file' }] });
     });
 
+    it('reads a base each entry compares its changes against, empty or left out for the default, and refuses one that is no branch name', () => {
+      expect(repos([{ name: 'acme/app', folder: 'D:/git/app', base: 'origin/develop' }, { name: 'notes', folder: 'D:/notes', base: '' }, { name: 'site', folder: 'D:/site' }])).toMatchObject({
+        settings: { repos: [{ name: 'acme/app', folder: 'D:/git/app', base: 'origin/develop' }, { name: 'notes', folder: 'D:/notes' }, { name: 'site', folder: 'D:/site' }] },
+      });
+
+      const message = (index: number) => `repos[${index}].base must be a branch as git names it, such as origin/develop, or empty for the remote's default branch.`;
+
+      expect(repos([{ name: 'a', folder: 'D:/a', base: '--upload-pack=x' }, { name: 'b', folder: 'D:/b', base: 'main..x' }, { name: 'c', folder: 'D:/c', base: 5 }])).toEqual({
+        errors: [0, 1, 2].map((index) => ({ path: `repos[${index}].base`, message: message(index), scope: 'file' })),
+      });
+    });
+
     it("refuses a source's repository or a schedule's repo that names no entry", () => {
       expect(repos([{ name: 'acme/app', folder: 'D:/git/app' }], { sources: { desk: { repository: 'notes' } }, schedules: { nightly: { playbook: 'ops:x', repo: 'acme/site' } } })).toEqual({
         errors: [

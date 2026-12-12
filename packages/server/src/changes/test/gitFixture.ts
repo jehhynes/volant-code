@@ -170,3 +170,11 @@ export function twoCommits(): { repo: Repo; base: string; first: string; second:
 
   return { repo, ...twoCommitIds! };
 }
+
+/**
+ * Names `origin` as the repository's remote, at an address no test reads (git never fetches here), so its `refs/remotes/origin/*` are remote
+ * branches a branch can track; `update-ref` stands in for a fetch or a push.
+ */
+export function addOrigin(repo: Repo): void {
+  repo.git('remote', 'add', 'origin', 'https://example.invalid/acme/app.git');
+}

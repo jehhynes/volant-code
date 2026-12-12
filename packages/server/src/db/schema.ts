@@ -66,6 +66,8 @@ export const MIGRATIONS: readonly string[] = [
     FROM viewedFiles v;
   DROP TABLE viewedFiles;
   ALTER TABLE viewedFilesNext RENAME TO viewedFiles;`,
+  // 119: the branch a work item's view of a worktree compares its changes against, in place of the repository's base.
+  'ALTER TABLE worktreeViews ADD COLUMN baseOverride TEXT;',
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -398,6 +400,7 @@ export const SCHEMA = `
     path TEXT NOT NULL,
     picked INTEGER NOT NULL DEFAULT 0 CHECK (picked IN (0, 1)),
     seenStamp TEXT,
+    baseOverride TEXT,
     PRIMARY KEY (workItemId, path)
   );
   CREATE UNIQUE INDEX worktreeViewsPicked ON worktreeViews (workItemId) WHERE picked = 1;

@@ -726,7 +726,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A row command is checked against the state as it is now, not the last build the page was sent.
     ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
-    ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context)),
+    ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context), {
+      stored: (workItemId) => store.pageState.worktreeView(workItemId).bases,
+      repository: (folder) => repositories.repoBase(folder),
+    }),
     ...worktreeRoutes(pageWorktrees),
     ...localFileRoutes(pageLocalFiles({ store, settings, providerRoots: (session) => providerRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),

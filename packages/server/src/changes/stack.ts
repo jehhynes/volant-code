@@ -4,7 +4,9 @@ import type { CodeHost, PullStack, StackPull, StackQuery, StackResult } from '@v
 import type { Link } from '@volant/domain/model';
 import { isPullRequest, linkKey } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
-import { BASE_REFS, etagOf } from './changes.js';
+import { etagOf } from './changes.js';
+import { NO_BASES, readRefs, refPatterns, resolveBase, resolveUpstream, shortRef } from './baseRef.js';
+import type { Bases, BaseSource, ResolvedBase, ResolvedUpstream, UpstreamState } from './baseRef.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
@@ -63,13 +65,36 @@ export interface StackView {
   /** The current branch's pull request when it is merged or closed, so the tree can say so. */
   pr?: { number: number; state: StackPull['state']; url: string };
   links: StackLink[];
-  main: { ref: string | null; behind: number | null; fetchedAt: number | null };
+  /**
+   * The base (`ref`), where it came from and a named one this clone lacks (`missing`), the base without the view's override (`repository`),
+   * how far behind it HEAD is, and when this clone last fetched.
+   */
+  main: { ref: string | null; source: BaseSource; missing?: string; repository: string | null; behind: number | null; fetchedAt: number | null };
+  /**
+   * The current branch's upstream, null for a detached HEAD: its ref and how it relates (`baseRef.resolveUpstream`), how far HEAD is ahead of
+   * and behind it as of the last fetch or push (null when not measured), and the own commits not on it, newest first.
+   */
+  upstream: StackUpstream | null;
+  /** The branches a view's base may be changed to: remote then local, at most {@link MAX_REFS} of each. */
+  refs: { remote: string[]; local: string[] };
+}
+
+export interface StackUpstream {
+  ref: string;
+  state: UpstreamState;
+  ahead: number | null;
+  behind: number | null;
+  /** The listed own commits (`StackView.commitIds`) not on the upstream; every one of them for `none` and `base`; null when git could not tell. */
+  unpushed: string[] | null;
+  fetchedAt: number | null;
 }
 
 /** The most links followed below the current branch, and the most commit IDs listed per link. */
 export const MAX_LINKS = 10;
 export const MAX_LINK_COMMITS = 200;
 export const MAX_INFO_FILES = 300;
+/** The most remote and local branch names the stack lists for Change base. */
+export const MAX_REFS = 500;
 /** How long a GitHub observation is used, the whole GitHub phase may take, and the route waits for it before answering `pending`. */
 export const GITHUB_KEPT_MS = 5 * 60_000;
 export const GITHUB_DEADLINE_MS = 3_000;
@@ -139,9 +164,11 @@ interface Repo {
   /** Each worktree's path by its branch's short name, and every worktree's path. */
   worktreeOf: Map<string, string>;
   worktrees: string[];
-  /** The remote default branch's ref (`origin/main`) and its short name (`main`). */
+  /** The base's ref (`origin/main`) and its short name (`main`), as `resolveBase` found it, and the upstream (`resolveUpstream`). */
   baseRef: string | null;
   baseName: string | null;
+  resolved: ResolvedBase;
+  upstream: ResolvedUpstream | null;
   /** The merge base with the remote default branch, and the commits a range may start from (`readChanges`). */
   base: string | null;
   starts: Set<string>;
@@ -179,14 +206,14 @@ function otherBranch(host: CodeHost, repo: Pick<Repo, 'remotes' | 'branch'>, rea
   return pull === undefined || pull.head !== repo.branch || pull.headRepo === null || head === undefined || pull.headRepo.toLowerCase() !== head.toLowerCase();
 }
 
-async function readRepo(root: string, git: Git): Promise<Repo | { error: string }> {
-  const [head, symbolic, refs, worktrees, paths, remotes] = await Promise.all([
+async function readRepo(root: string, git: Git, bases: Bases): Promise<Repo | { error: string }> {
+  const [head, symbolic, worktrees, paths, remotes, table] = await Promise.all([
     git(['rev-parse', '--verify', 'HEAD'], root),
     git(['symbolic-ref', '-q', '--short', 'HEAD'], root),
-    git(['for-each-ref', '--format=%(refname)%00%(objectname)%00%(upstream:track)', 'refs/heads', 'refs/remotes'], root),
     git(['worktree', 'list', '--porcelain', '-z'], root),
     git(['rev-parse', '--path-format=absolute', '--git-path', 'FETCH_HEAD', '--git-common-dir'], root),
     git(['config', '--get-regexp', '^remote\\..*\\.url$'], root),
+    readRefs(root, git, bases),
   ]);
   const headSha = out(head).trim();
 
@@ -194,14 +221,17 @@ async function readRepo(root: string, git: Git): Promise<Repo | { error: string 
     return { error: 'The repository has no commit yet.' };
   }
 
+  if (table === null) {
+    return { error: 'git could not list the branches.' };
+  }
+
   const branches = new Map<string, { sha: string; gone: boolean }>();
   const remoteRefs = new Map<string, string>();
 
-  for (const line of out(refs).split('\n')) {
-    const [name = '', sha = '', track = ''] = line.split('\0');
-
+  // A branch's upstream is gone when it names a ref this clone no longer has, as `%(upstream:track)` says `[gone]`, without walking history.
+  for (const [name, { sha, upstream }] of table.refs) {
     if (name.startsWith('refs/heads/')) {
-      branches.set(name.slice('refs/heads/'.length), { sha, gone: track === '[gone]' });
+      branches.set(name.slice('refs/heads/'.length), { sha, gone: upstream !== '' && !table.refs.has(upstream) });
     } else if (name.startsWith('refs/remotes/')) {
       remoteRefs.set(name.slice('refs/remotes/'.length), sha);
     }
@@ -220,11 +250,10 @@ async function readRepo(root: string, git: Git): Promise<Repo | { error: string 
     }
   }
 
-  // origin/HEAD names the default branch; else the first of the others that exists.
-  const pointed = await git(['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD'], root);
-  const baseRef = pointed.code === 0 && out(pointed).trim() !== '' ? out(pointed).trim() : (BASE_REFS.slice(1).find((ref) => remoteRefs.has(ref)) ?? null);
-  const merged = baseRef === null ? null : await git(['merge-base', 'HEAD', baseRef], root);
-  const base = merged !== null && merged.code === 0 && SHA.test(out(merged).trim()) ? out(merged).trim() : null;
+  // The one base resolver the changes route uses too: the view's base, the repository's, then origin/HEAD, origin/main, origin/master.
+  const resolved = await resolveBase(root, table, bases, git);
+  const baseRef = resolved.ref;
+  const base = resolved.mergeBase;
   const listed = base === null ? null : await git(['rev-list', '--parents', `${base}..HEAD`, '--'], root);
   const starts = new Set<string>(base === null ? [] : [base]);
 
@@ -253,7 +282,9 @@ async function readRepo(root: string, git: Git): Promise<Repo | { error: string 
     worktreeOf,
     worktrees: allWorktrees,
     baseRef,
-    baseName: baseRef === null ? null : baseRef.slice(baseRef.indexOf('/') + 1),
+    baseName: branchOf(resolved.full),
+    resolved,
+    upstream: resolveUpstream(table, resolved),
     base,
     starts,
     fetchHead: out(paths).trim().split('\n')[0] ?? '',
@@ -263,15 +294,27 @@ async function readRepo(root: string, git: Git): Promise<Repo | { error: string 
   };
 }
 
+/** The branch a base ref names: a local branch's whole name (`release/2.4`), a remote-tracking branch's without its remote, a tag's name. */
+function branchOf(full: string | null): string | null {
+  if (full === null) {
+    return null;
+  }
+
+  const remote = /^refs\/remotes\/[^/]+\/(.+)$/.exec(full);
+
+  return remote !== null ? remote[1]! : shortRef(full);
+}
+
 /**
- * What the stack's answer depends on in git: HEAD's name and commit, every local and remote branch with its upstream tracking, and the times
+ * What the stack's answer depends on in git: HEAD's name and commit, every local and remote branch with its configured upstream and each other
+ * ref (a tag) `bases` could name, and the times
  * of the reflogs it reads (each worktree's HEAD and each local branch's) and of `FETCH_HEAD`, and the remotes' URLs, which decide the GitHub
  * repository: four git commands and a `stat` per reflog.
  */
-async function stateKey(root: string, git: Git): Promise<string | null> {
+async function stateKey(root: string, git: Git, bases: Bases): Promise<string | null> {
   const [head, refs, dirs, remotes] = await Promise.all([
     git(['rev-parse', '--symbolic-full-name', 'HEAD', 'HEAD'], root),
-    git(['for-each-ref', '--format=%(refname) %(objectname) %(upstream:track) %(symref)', 'refs/heads', 'refs/remotes'], root),
+    git(['for-each-ref', '--format=%(refname) %(objectname) %(upstream) %(symref)', ...refPatterns(bases)], root),
     git(['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-path', 'FETCH_HEAD'], root),
     git(['config', '--get-regexp', '^remote\\..*\\.url$'], root),
   ]);
@@ -523,8 +566,8 @@ export class PageStack {
    * `GET /v1/conversation/stack?pageKey=<page key>&wt=<worktree>[&refresh=1]`: the worktree's `StackView`. Answers from git within its own
    * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again.
    */
-  async stack(scope: TabsTarget, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {
-    const read = await readInTarget(scope, (now) => this.#read(now, refresh === '1'));
+  async stack(scope: TabsTarget, refresh: unknown = null, bases: Bases = NO_BASES): Promise<RouteReply<StackView & { scopeGen: number }>> {
+    const read = await readInTarget(scope, (now) => this.#read(now, refresh === '1', bases));
 
     if (!('value' in read)) {
       return read;
@@ -548,9 +591,9 @@ export class PageStack {
     return { status: 200, body, etag: etagOf(body) };
   }
 
-  async #read(scope: TabsTarget, refresh: boolean): Promise<Answer | { error: string }> {
+  async #read(scope: TabsTarget, refresh: boolean, bases: Bases): Promise<Answer | { error: string }> {
     const root = scope.folder;
-    const key = await stateKey(root, this.#git);
+    const key = await this.#stateKey(root, bases);
     const flightKey = `${root}\n${scope.pullFor ?? ''}\n${refresh ? 'refresh' : ''}\n${key ?? Math.random()}`;
     const flying = this.#flights.get(flightKey);
 
@@ -558,20 +601,27 @@ export class PageStack {
       return flying;
     }
 
-    const flight = this.#fly(scope, key, refresh).finally(() => this.#flights.delete(flightKey));
+    const flight = this.#fly(scope, key, refresh, bases).finally(() => this.#flights.delete(flightKey));
 
     this.#flights.set(flightKey, flight);
     return flight;
   }
 
-  async #fly(scope: TabsTarget, key: string | null, refresh: boolean): Promise<Answer | { error: string }> {
+  /** The worktree's git state (`stateKey`) with the bases the view and its repository name, which decide the answer too. */
+  async #stateKey(root: string, bases: Bases): Promise<string | null> {
+    const key = await stateKey(root, this.#git, bases);
+
+    return key === null ? null : `${bases.view ?? ''}\n${bases.repository ?? ''}\n${key}`;
+  }
+
+  async #fly(scope: TabsTarget, key: string | null, refresh: boolean, bases: Bases): Promise<Answer | { error: string }> {
     const root = scope.folder;
 
     for (let attempt = 0; ; attempt++) {
       const kept = this.#kept.get(root);
       // While git's state is as kept, the kept answer is checked against GitHub alone, without reading the repository again.
       const hit = !refresh && kept !== undefined && key !== null && kept.key === key;
-      const repo = hit ? null : await readRepo(root, this.#git);
+      const repo = hit ? null : await readRepo(root, this.#git, bases);
 
       if (repo !== null && 'error' in repo) {
         return repo;
@@ -595,14 +645,14 @@ export class PageStack {
         return { view: { ...kept!.built.view, ...state }, worktreeOf: kept!.built.worktreeOf };
       }
 
-      const read = repo ?? (await readRepo(root, this.#git));
+      const read = repo ?? (await readRepo(root, this.#git, bases));
 
       if ('error' in read) {
         return read;
       }
 
       const built = await this.#build(read, used?.read ?? null, target);
-      const after = await stateKey(root, this.#git);
+      const after = await this.#stateKey(root, bases);
 
       // git moved during the read: read once more, so the answer is never older than the request.
       if (after !== key && attempt === 0) {
@@ -751,7 +801,8 @@ export class PageStack {
       link.actions.expand = ids.ids.length > 0;
     }
 
-    const own = await this.#ids(repo, below.find((link) => link.forkPoint !== null)?.forkPoint ?? repo.base, 'HEAD');
+    const ownFrom = below.find((link) => link.forkPoint !== null)?.forkPoint ?? repo.base;
+    const own = await this.#ids(repo, ownFrom, 'HEAD');
     const listed = [...own.ids, ...below.flatMap((link) => link.commitIds)];
     // Each record starts with a record separator: the commit's fields, then the paths it changes, NUL-separated.
     const logged = listed.length === 0 ? null : await git(['log', '-z', '--no-walk=unsorted', '--no-color', '--no-show-signature', '--no-renames', '--diff-merges=first-parent', '--name-only', '--format=%x1e%H%x1f%P%x1f%at%x1f%ct%x1f%s', ...listed, '--'], repo.root);
@@ -768,10 +819,13 @@ export class PageStack {
 
               return { sha, parent: parents.split(' ')[0] || null, subject: subject.join('\x1f'), authored: Number(authored), committed: Number(committed), files: files.slice(0, MAX_INFO_FILES) };
             });
-    const [behindMain, fetched] = await Promise.all([
-      repo.baseRef === null ? null : git(['rev-list', '--count', `HEAD..${repo.baseRef}`, '--'], repo.root),
+    const [behindMain, fetched, upstream] = await Promise.all([
+      repo.resolved.full === null ? null : git(['rev-list', '--count', `HEAD..${repo.resolved.full}`, '--'], repo.root),
       stat(repo.fetchHead).catch(() => null),
+      this.#upstream(repo, ownFrom, own.ids),
     ]);
+    const fetchedAt = fetched === null ? null : Math.floor(fetched.mtimeMs);
+    const { ref: mainRef, source, missing, repository } = repo.resolved;
 
     return {
       chain: planned.map((one) => one.name),
@@ -787,9 +841,44 @@ export class PageStack {
         incomplete,
         ...(pr === undefined ? {} : { pr }),
         links,
-        main: { ref: repo.baseRef, behind: behindMain !== null && behindMain.code === 0 ? Number(out(behindMain).trim()) : null, fetchedAt: fetched === null ? null : Math.floor(fetched.mtimeMs) },
+        main: { ref: mainRef, source, ...(missing === undefined ? {} : { missing }), repository, behind: behindMain !== null && behindMain.code === 0 ? Number(out(behindMain).trim()) : null, fetchedAt },
+        upstream: upstream === null ? null : { ...upstream, fetchedAt },
+        refs: {
+          remote: [...repo.remoteRefs.keys()].filter((name) => !name.endsWith('/HEAD')).sort().slice(0, MAX_REFS),
+          local: [...repo.branches.keys()].sort().slice(0, MAX_REFS),
+        },
       },
     };
+  }
+
+  /**
+   * The upstream's counts and the own commits not on it: `rev-list --left-right --count` against a tracked or untracked upstream, and, when HEAD
+   * is ahead, the commits it has that the upstream lacks, at most {@link MAX_LINK_COMMITS} + 1. Without an upstream, or one that tracks the base,
+   * every own commit is unpushed; a gone upstream is not measured. Which commits are unpushed is null when git could not list them.
+   */
+  async #upstream(repo: Repo, from: string | null, own: readonly string[]): Promise<Omit<StackUpstream, 'fetchedAt'> | null> {
+    const upstream = repo.upstream;
+
+    if (upstream === null) {
+      return null;
+    }
+
+    if (upstream.state === 'gone') {
+      return { ref: upstream.ref, state: upstream.state, ahead: null, behind: null, unpushed: [] };
+    }
+
+    if (upstream.state === 'none' || upstream.state === 'base') {
+      return { ref: upstream.ref, state: upstream.state, ahead: own.length, behind: null, unpushed: [...own] };
+    }
+
+    const counted = await this.#git(['rev-list', '--left-right', '--count', `HEAD...${upstream.full}`, '--'], repo.root);
+    const [ahead, behind] = counted.code === 0 ? out(counted).trim().split(/\s+/).map(Number) : [];
+    const valid = (count: number | undefined): number | null => (count === undefined || !Number.isSafeInteger(count) ? null : count);
+    // Over the own commits' interval, newest first as they are listed, so each listed one is classified: those the upstream lacks.
+    const notOn = valid(ahead) === 0 ? null : await this.#git(['rev-list', `--max-count=${MAX_LINK_COMMITS + 1}`, from === null ? 'HEAD' : `${from}..HEAD`, `^${upstream.full}`, '--'], repo.root);
+    const missing = notOn === null ? new Set<string>() : notOn.code === 0 ? new Set(out(notOn).split('\n').filter((sha) => SHA.test(sha))) : null;
+
+    return { ref: upstream.ref, state: upstream.state, ahead: valid(ahead), behind: valid(behind), unpushed: missing === null ? null : own.filter((sha) => missing.has(sha)) };
   }
 
   /** The commits from `from` (exclusive) to `to`, newest first, at most {@link MAX_LINK_COMMITS}; all since the root without `from`. */

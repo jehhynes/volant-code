@@ -60,7 +60,7 @@ describe('readChanges', gitTimeout, () => {
     expect(read.view.rows.map((row) => [row.path, row.status])).toEqual([['a.txt', 'M']]);
   });
 
-  it('asks git for the merge base of only the base refs that exist', async () => {
+  it('asks git for the merge base of only the base refs that exist, by their full names', async () => {
     const mergeBases = (calls: string[][]) => calls.filter((args) => args[0] === 'merge-base').map((args) => args.slice(1));
     const recording = (refsFail = false) => {
       const calls: string[][] = [];
@@ -79,13 +79,13 @@ describe('readChanges', gitTimeout, () => {
     const one = recording();
 
     expect(((await readChanges(repo.root, one.git)) as WorktreeChanges).view.base).toBe(base);
-    expect(mergeBases(one.calls)).toEqual([['HEAD', 'origin/main']]);
+    expect(mergeBases(one.calls)).toEqual([['HEAD', 'refs/remotes/origin/main']]);
 
-    // Refs that cannot be listed are all tried, in order, until one shares HEAD's history.
+    // Refs that cannot be listed leave no base to read against.
     const unlisted = recording(true);
 
-    expect(((await readChanges(repo.root, unlisted.git)) as WorktreeChanges).view.base).toBe(base);
-    expect(mergeBases(unlisted.calls)).toEqual([['HEAD', 'origin/HEAD'], ['HEAD', 'origin/main']]);
+    expect(await readChanges(repo.root, unlisted.git)).toEqual({ error: 'git could not list the branches.' });
+    expect(mergeBases(unlisted.calls)).toEqual([]);
 
     // origin/master alone is found after the two that are missing, which git is not asked about.
     repo.git('update-ref', 'refs/remotes/origin/master', 'HEAD');
@@ -94,7 +94,7 @@ describe('readChanges', gitTimeout, () => {
     const master = recording();
 
     expect(((await readChanges(repo.root, master.git)) as WorktreeChanges).view.base).toBe(base);
-    expect(mergeBases(master.calls)).toEqual([['HEAD', 'origin/master']]);
+    expect(mergeBases(master.calls)).toEqual([['HEAD', 'refs/remotes/origin/master']]);
 
     // A local branch git takes for the short name counts too, as git merge-base HEAD origin/main would find it.
     repo.git('update-ref', '-d', 'refs/remotes/origin/master');
@@ -103,7 +103,7 @@ describe('readChanges', gitTimeout, () => {
     const local = recording();
 
     expect(((await readChanges(repo.root, local.git)) as WorktreeChanges).view.base).toBe(base);
-    expect(mergeBases(local.calls)).toEqual([['HEAD', 'origin/main']]);
+    expect(mergeBases(local.calls)).toEqual([['HEAD', 'refs/heads/origin/main']]);
 
     // No base ref: no merge-base at all, and the changes are read against HEAD.
     repo.git('update-ref', '-d', 'refs/heads/origin/main');

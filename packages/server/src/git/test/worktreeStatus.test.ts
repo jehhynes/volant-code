@@ -25,6 +25,16 @@ describe('parseStatus', () => {
     expect(parseStatus(status('# branch.oid (initial)', '# branch.head (detached)'))).toMatchObject({ changed: 0, branch: null, head: null });
   });
 
+  it('reads the upstream and how far HEAD is ahead of and behind it, and none for a branch without one', () => {
+    const upstream = CHANGED.find((field) => field.startsWith('# branch.upstream '))!.slice('# branch.upstream '.length);
+    const [, ahead, behind] = /^# branch\.ab \+(\d+) -(\d+)$/.exec(CHANGED.find((field) => field.startsWith('# branch.ab '))!)!;
+
+    expect(parseStatus(status(...CHANGED))).toMatchObject({ upstream, ahead: Number(ahead), behind: Number(behind) });
+    expect(parseStatus(status(HEAD, '# branch.head never-pushed'))).toMatchObject({ branch: 'never-pushed', upstream: null, ahead: null, behind: null });
+    // A gone upstream: git names it and gives no counts.
+    expect(parseStatus(status(HEAD, '# branch.head pruned', '# branch.upstream origin/pruned'))).toMatchObject({ upstream: 'origin/pruned', ahead: null, behind: null });
+  });
+
   it("stamps HEAD and the change records only, so the upstream's counts after a fetch leave it, and any change of either moves it", () => {
     const stamp = parseStatus(status(...CHANGED)).stamp;
 

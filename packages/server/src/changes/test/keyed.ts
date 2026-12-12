@@ -5,6 +5,7 @@ import type { ViewedTick } from '@volant/shared/routes/changeRoutes';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import type { RouteHandler } from '../../routes/routeHandler.js';
 import { changeRoutes } from '../changeRoutes.js';
+import type { BaseSources } from '../changeRoutes.js';
 import { PageChanges } from '../changes.js';
 import type { PageChangesDeps, Ticked } from '../changes.js';
 import { PageStack } from '../stack.js';
@@ -52,9 +53,9 @@ const NO_BROWSER = async () => ({ status: 403 as const, body: { error: 'No brows
 type Answer<M extends (...args: never[]) => unknown> = Awaited<ReturnType<M>>;
 
 /** A `PageChanges` whose reads and ticks are called by page key. */
-export function keyedChanges(deps: PageChangesDeps & Scopes) {
+export function keyedChanges(deps: PageChangesDeps & Scopes & { sources?: BaseSources }) {
   const changes = new PageChanges(deps);
-  const call = caller(changeRoutes(changes, {} as PageStack, {} as PageTree, NO_BROWSER), deps);
+  const call = caller(changeRoutes(changes, {} as PageStack, {} as PageTree, NO_BROWSER, deps.sources), deps);
 
   return {
     changes: (key: string, from?: unknown, to?: unknown, wt?: string) => call<Answer<PageChanges['changes']>>(CHANGES, key, { from, to, wt }),
@@ -76,8 +77,8 @@ export function keyedTree(deps: PageTreeDeps & Scopes) {
 }
 
 /** A `PageStack` whose read is called by page key. */
-export function keyedStack(deps: PageStackDeps & Scopes) {
-  const call = caller(changeRoutes({} as PageChanges, new PageStack(deps), {} as PageTree, NO_BROWSER), deps);
+export function keyedStack(deps: PageStackDeps & Scopes & { sources?: BaseSources }) {
+  const call = caller(changeRoutes({} as PageChanges, new PageStack(deps), {} as PageTree, NO_BROWSER, deps.sources), deps);
 
   return { stack: (key: string, refresh?: unknown, wt?: string) => call<Answer<PageStack['stack']>>(STACK, key, { refresh, wt }) };
 }

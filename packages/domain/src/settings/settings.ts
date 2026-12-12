@@ -5,6 +5,7 @@ import type { Issue } from '@volant/shared/settings/issue';
 import type { ProviderDeclarations } from '../contract/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
+import { validBaseName } from '../git/baseName.js';
 import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 import type { Provider } from '../model.js';
@@ -127,10 +128,14 @@ export interface WebSettings {
 export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 
-/** A repository work runs in: `name` as work names it, such as `acme/app`, and `folder`, its main checkout. */
+/**
+ * A repository work runs in: `name` as work names it, such as `acme/app`, `folder`, its main checkout, and `base`, the branch its changes are
+ * compared against, such as `origin/develop`; left out for the remote's default branch.
+ */
 export interface RepoEntry {
   name: string;
   folder: string;
+  base?: string;
 }
 
 /** A `repos` entry's name: lowercase letters, digits, `.`, `_` and `-`, with at most one `/`, such as `acme/app`. */
@@ -467,6 +472,7 @@ function parseRepos(read: Reader, value: unknown): RepoEntry[] {
 
     const name = entry['name'];
     const folder = entry['folder'];
+    const base = entry['base'] ?? '';
     const named = typeof name === 'string' && REPO_NAME.test(name);
     const placed = typeof folder === 'string' && absolutePath(folder);
 
@@ -486,8 +492,12 @@ function parseRepos(read: Reader, value: unknown): RepoEntry[] {
       }
     }
 
-    if (named && placed) {
-      repos.push({ name, folder });
+    if (base !== '' && !validBaseName(base)) {
+      read.fail(`${path}.base`, `${path}.base must be a branch as git names it, such as origin/develop, or empty for the remote's default branch.`);
+    }
+
+    if (named && placed && (base === '' || validBaseName(base))) {
+      repos.push({ name, folder, ...(base === '' ? {} : { base }) });
     }
   });
 

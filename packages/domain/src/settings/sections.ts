@@ -122,10 +122,11 @@ export const BACKGROUND_FIELDS: readonly Field[] = [
   { key: 'blur', label: 'Blur', type: 'integer', help: "Softens the image's detail, so it does not compete with text.", default: 24, min: 0, max: 48, unit: 'px' },
 ];
 
-/** A `repos` entry's keys: how work names the repository, and its main checkout. */
+/** A `repos` entry's keys: how work names the repository, its main checkout, and the branch its changes are compared against. */
 export const REPO_FIELDS: readonly Field[] = [
   { key: 'name', label: 'Name', type: 'text', help: 'owner/name as the source names the repository, such as acme/app; any short name for one no source names.', hint: 'e.g. acme/app' },
   { key: 'folder', label: 'Folder', type: 'text', help: "The repository's main checkout, as an absolute path.", hint: 'e.g. D:\\git\\app' },
+  { key: 'base', label: 'Base', type: 'text', help: 'The branch changes are compared against; empty for the remote\'s default branch.', hint: 'origin default', default: '' },
 ];
 
 /**

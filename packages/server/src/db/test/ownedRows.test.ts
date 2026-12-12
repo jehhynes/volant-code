@@ -220,7 +220,7 @@ describe('rows a work item owns', () => {
     expect(store.conversations.externalArtifacts(1)).toEqual([]);
     expect(store.pageState.pageTabs(1)).toBeNull();
     expect(store.pageState.viewedFiles(1, '')).toEqual(new Map());
-    expect(store.pageState.worktreeView(1)).toEqual({ pick: null, seen: new Map() });
+    expect(store.pageState.worktreeView(1)).toEqual({ pick: null, seen: new Map(), bases: new Map() });
     store.close();
   });
 });

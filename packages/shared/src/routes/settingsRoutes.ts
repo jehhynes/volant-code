@@ -36,7 +36,9 @@ export interface EditorConfig {
   enabled: Readonly<Record<string, boolean>>;
   configDir: string;
   /** settings.json's `repos` entries, which a paired device reads only here, since it may not change them. */
-  repos?: ReadonlyArray<{ name: string; folder: string }>;
+  repos?: ReadonlyArray<{ name: string; folder: string; base?: string }>;
+  /** Each listed repository's remote branches by its folder, which the Base field suggests; for the page on the server's computer only. */
+  repoBranches?: Readonly<Record<string, readonly string[]>>;
   /** Whether each loaded source's tickets name their repository, so the source takes no `repository`. */
   namesRepository?: Readonly<Record<string, boolean>>;
 }
@@ -107,7 +109,12 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
     inUse: record(body['inUse'], (entry) => (typeof entry === 'number' ? entry : 0)),
     enabled: record(body['enabled'], (entry) => entry === true),
     configDir: text(body['configDir']) ?? '',
-    repos: Array.isArray(body['repos']) ? body['repos'].flatMap((entry) => (isObject(entry) && typeof entry['name'] === 'string' && typeof entry['folder'] === 'string' ? [{ name: entry['name'], folder: entry['folder'] }] : [])) : [],
+    repos: Array.isArray(body['repos'])
+      ? body['repos'].flatMap((entry) =>
+          isObject(entry) && typeof entry['name'] === 'string' && typeof entry['folder'] === 'string' ? [{ name: entry['name'], folder: entry['folder'], ...(typeof entry['base'] === 'string' ? { base: entry['base'] } : {}) }] : [],
+        )
+      : [],
+    repoBranches: record(body['repoBranches'], strings),
     namesRepository: record(body['namesRepository'], (entry) => entry === true),
   };
 }

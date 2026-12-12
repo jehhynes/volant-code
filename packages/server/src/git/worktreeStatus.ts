@@ -12,6 +12,10 @@ export interface WorktreeState {
   /** The branch checked out; null for a detached HEAD or before git answered. */
   readonly branch: string | null;
   readonly head: string | null;
+  /** The branch's upstream (`origin/x`) and how far HEAD is ahead of and behind it as of the last fetch or push; null without one. */
+  readonly upstream: string | null;
+  readonly ahead: number | null;
+  readonly behind: number | null;
   readonly at: number;
 }
 
@@ -29,14 +33,18 @@ const RUNNING = 2;
 const STATUS_TIMEOUT_MS = 15_000;
 
 /**
- * HEAD, the branch and the change records of `git status --porcelain=v2 --branch -z`, and their stamp: a hash of HEAD's commit and the change
- * records alone, so the upstream's counts, which a fetch moves, never change it. A rename's record is followed by its original path.
+ * HEAD, the branch, its upstream with the ahead and behind counts, and the change records of `git status --porcelain=v2 --branch -z`, and their
+ * stamp: a hash of HEAD's commit and the change records alone, so the upstream's counts, which a fetch moves, never change it. A rename's record
+ * is followed by its original path.
  */
-export function parseStatus(output: Buffer): { stamp: string; changed: number; branch: string | null; head: string | null } {
+export function parseStatus(output: Buffer): Omit<WorktreeState, 'at'> & { stamp: string; changed: number } {
   const fields = output.toString('utf8').split('\0');
   const records: string[] = [];
   let head: string | null = null;
   let branch: string | null = null;
+  let upstream: string | null = null;
+  let ahead: number | null = null;
+  let behind: number | null = null;
 
   for (let index = 0; index < fields.length; index++) {
     const field = fields[index]!;
@@ -47,6 +55,13 @@ export function parseStatus(output: Buffer): { stamp: string; changed: number; b
     } else if (field.startsWith('# branch.head ')) {
       const name = field.slice('# branch.head '.length);
       branch = name === '(detached)' ? null : name;
+    } else if (field.startsWith('# branch.upstream ')) {
+      upstream = field.slice('# branch.upstream '.length);
+    } else if (field.startsWith('# branch.ab ')) {
+      const counts = /^\+(\d+) -(\d+)$/.exec(field.slice('# branch.ab '.length));
+
+      ahead = counts === null ? null : Number(counts[1]);
+      behind = counts === null ? null : Number(counts[2]);
     } else if (field.startsWith('1 ') || field.startsWith('u ') || field.startsWith('? ')) {
       records.push(field);
     } else if (field.startsWith('2 ')) {
@@ -57,7 +72,7 @@ export function parseStatus(output: Buffer): { stamp: string; changed: number; b
 
   const stamp = createHash('sha1').update(`${head ?? ''}\0${records.join('\0')}`).digest('hex');
 
-  return { stamp, changed: records.length, branch, head };
+  return { stamp, changed: records.length, branch, head, upstream, ahead, behind };
 }
 
 /**
@@ -112,7 +127,7 @@ export class WorktreeStatus {
       const state: WorktreeState =
         result.code === 0
           ? { ...parseStatus(result.stdout), at: this.deps.now() }
-          : { stamp: before?.stamp ?? null, changed: null, branch: before?.branch ?? null, head: before?.head ?? null, at: this.deps.now() };
+          : { stamp: before?.stamp ?? null, changed: null, branch: before?.branch ?? null, head: before?.head ?? null, upstream: before?.upstream ?? null, ahead: before?.ahead ?? null, behind: before?.behind ?? null, at: this.deps.now() };
 
       this.#kept.set(key, state);
       return state;

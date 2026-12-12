@@ -53,11 +53,13 @@ export interface WorktreeView {
   pick: string | null;
   /** Each worktree's status stamp when the operator last saw it, by its path. */
   seen: Map<string, string>;
+  /** The base each worktree's view compares against in place of the repository's, by its path. */
+  bases: Map<string, string>;
 }
 
 /** Reads `worktreeViews` rows as a work item's pick and seen stamps; throws naming the column that does not hold its value. */
 export function decodeWorktreeView(rows: readonly Record<string, unknown>[]): WorktreeView {
-  const view: WorktreeView = { pick: null, seen: new Map() };
+  const view: WorktreeView = { pick: null, seen: new Map(), bases: new Map() };
 
   for (const row of rows) {
     const path = text('worktreeViews', row, 'path');
@@ -68,6 +70,10 @@ export function decodeWorktreeView(rows: readonly Record<string, unknown>[]): Wo
 
     if (row['seenStamp'] !== null) {
       view.seen.set(path, text('worktreeViews', row, 'seenStamp'));
+    }
+
+    if (row['baseOverride'] != null) {
+      view.bases.set(path, text('worktreeViews', row, 'baseOverride'));
     }
   }
 
@@ -104,6 +110,7 @@ export class PageStateQueries {
   readonly #unpick: StatementSync;
   readonly #pick: StatementSync;
   readonly #see: StatementSync;
+  readonly #setBase: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#workItem = db.prepare('SELECT 1 FROM workItems WHERE id = ?');
@@ -118,10 +125,11 @@ export class PageStateQueries {
     this.#savePref = db.prepare('INSERT INTO pagePrefs (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value');
     this.#explorerFolders = db.prepare('SELECT path FROM explorerFolders WHERE root = ? ORDER BY path');
     this.#addExplorerFolder = db.prepare('INSERT INTO explorerFolders (root, path, at) VALUES (?, ?, ?) ON CONFLICT (root, path) DO NOTHING');
-    this.#worktreeView = db.prepare('SELECT path, picked, seenStamp FROM worktreeViews WHERE workItemId = ? ORDER BY path');
+    this.#worktreeView = db.prepare('SELECT path, picked, seenStamp, baseOverride FROM worktreeViews WHERE workItemId = ? ORDER BY path');
     this.#unpick = db.prepare('UPDATE worktreeViews SET picked = 0 WHERE workItemId = ? AND picked = 1');
     this.#pick = db.prepare('INSERT INTO worktreeViews (workItemId, path, picked) VALUES (?, ?, 1) ON CONFLICT (workItemId, path) DO UPDATE SET picked = 1');
     this.#see = db.prepare('INSERT INTO worktreeViews (workItemId, path, seenStamp) VALUES (?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET seenStamp = excluded.seenStamp');
+    this.#setBase = db.prepare('INSERT INTO worktreeViews (workItemId, path, baseOverride) VALUES (?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET baseOverride = excluded.baseOverride');
   }
 
   /** A work item's tabs on the web page, or null before any was chosen. */
@@ -180,6 +188,13 @@ export class PageStateQueries {
   setSeen(workItemId: number, path: string, stamp: string): void {
     if (this.#workItem.get(workItemId) !== undefined) {
       this.#see.run(workItemId, path, stamp);
+    }
+  }
+
+  /** Sets the base a work item's view of a worktree compares against, or with null returns it to the repository's; nothing for a work item no longer stored. */
+  setBase(workItemId: number, path: string, base: string | null): void {
+    if (this.#workItem.get(workItemId) !== undefined) {
+      this.#setBase.run(workItemId, path, base);
     }
   }
 

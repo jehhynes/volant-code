@@ -174,7 +174,9 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     // The patch is read now, so it has what is on disk now; the list's read is checked for the refs and this path's stages alone.
     expect((reply.body as { patch: string }).patch).toContain('+edited after the list');
     expect(reads()).toBe(0);
-    expect(calls.map((args) => args.slice(0, 2).join(' ')).sort()).toEqual(['diff --no-ext-diff', 'for-each-ref --format=%(refname) %(objectname)', 'status --porcelain=v2']);
+    expect(calls.map((args) => args.slice(0, 2).join(' ')).sort()).toEqual(['diff --no-ext-diff', 'for-each-ref --format=%(refname)%00%(objectname)%00%(upstream)%00%(symref)', 'status --porcelain=v2', 'symbolic-ref -q']);
+    // Only the refs the list's stamp names, never every branch.
+    expect(calls.find((args) => args[0] === 'for-each-ref')!.slice(2)).not.toContain('refs/remotes');
     expect(calls.find((args) => args[0] === 'status')!.slice(-2)).toEqual(['--', 'edited.md']);
 
     // A rename is checked at both its paths; an untracked file, a side and a deleted file reuse the read too, and so does the file route.

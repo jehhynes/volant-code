@@ -16,6 +16,10 @@ export interface WorktreeRow {
   readonly branch: string | null;
   /** HEAD's commit, or null before git answered. */
   readonly head: string | null;
+  /** The branch's upstream (`origin/x`), and how far HEAD is ahead of and behind it as of the last fetch or push; null without one. */
+  readonly upstream: string | null;
+  readonly ahead: number | null;
+  readonly behind: number | null;
   /** The uncommitted files, or null when git has not answered or did not in time. */
   readonly changed: number | null;
   /** What the operator last saw of the worktree is not what git shows now: the new-changes dot. */
@@ -39,6 +43,9 @@ const worktreeRow = viewOf<WorktreeRow>({
   repo: nullOr(text),
   branch: nullOr(text),
   head: nullOr(text),
+  upstream: nullOr(text),
+  ahead: nullOr(numberSchema),
+  behind: nullOr(numberSchema),
   changed: nullOr(numberSchema),
   fresh: booleanSchema,
   session: booleanSchema,
@@ -77,6 +84,32 @@ export const WORKTREE_PICK: Route<WorktreePick, { path: string | null }> = {
   path: `${PAGE_COMMAND_PATH}worktree-pick`,
   input: expecting(PICK_EXPECTED, objectOf<WorktreePick>({ scopeGen: integerSchema, opId: opIdSchema, workItemId: integerSchema, path: nullOr(text) })),
   response: objectOf<{ path: string | null }>({ path: nullOr(text) }),
+  access: page,
+  timeoutMs: COMMAND_MS,
+};
+
+export const BASE_EXPECTED = 'Expected {pageKey, scopeGen, opId, workItemId, path, base}, path a worktree of the work item and base a branch as git names it, or null.';
+
+export interface WorktreeBase {
+  scopeGen: number;
+  opId: string;
+  workItemId: number;
+  /** The worktree whose view changes base. */
+  path: string;
+  /** The branch its changes are compared against, such as `origin/develop`; null to compare against the repository's base again. */
+  base: string | null;
+}
+
+/**
+ * `POST worktree-base`: sets the base the shown work item's view of one of its worktrees compares against, for every device, or with null
+ * returns it to the repository's. 400 for a base that is no branch name, 409 `worktree-gone` for a path that is not one of its worktrees. A
+ * repeated `opId` answers as the first did.
+ */
+export const WORKTREE_BASE: Route<WorktreeBase, { path: string; base: string | null }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}worktree-base`,
+  input: expecting(BASE_EXPECTED, objectOf<WorktreeBase>({ scopeGen: integerSchema, opId: opIdSchema, workItemId: integerSchema, path: text, base: nullOr(text) })),
+  response: objectOf<{ path: string; base: string | null }>({ path: text, base: nullOr(text) }),
   access: page,
   timeoutMs: COMMAND_MS,
 };
@@ -166,12 +199,21 @@ export const STATUS_EXPECTED = 'Expected paths, worktrees of the repositories in
 /** The most worktrees one `browse/status` reads, so its answer comes within the page's deadline. */
 export const STATUS_BATCH = 8;
 
-/** `GET browse/status?paths=<path>\n<path>…`: each worktree's uncommitted files, null where git did not answer in time. */
-export const BROWSE_STATUS: Route<{ paths: string }, { rows: readonly { path: string; changed: number | null }[] }, 'GET'> = {
+/** A `browse/status` row: a worktree's uncommitted files, and its upstream with the ahead and behind counts; null where git did not answer in time or the branch has none. */
+export interface BrowseStatusRow {
+  readonly path: string;
+  readonly changed: number | null;
+  readonly upstream: string | null;
+  readonly ahead: number | null;
+  readonly behind: number | null;
+}
+
+/** `GET browse/status?paths=<path>\n<path>…`: each worktree's uncommitted files and upstream counts. */
+export const BROWSE_STATUS: Route<{ paths: string }, { rows: readonly BrowseStatusRow[] }, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}browse/status`,
   input: expecting(STATUS_EXPECTED, objectOf<{ paths: string }>({ paths: text })),
-  response: objectOf<{ rows: { path: string; changed: number | null }[] }>({ rows: arrayOf(objectOf<{ path: string; changed: number | null }>({ path: text, changed: nullOr(numberSchema) })) }),
+  response: objectOf<{ rows: BrowseStatusRow[] }>({ rows: arrayOf(objectOf<BrowseStatusRow>({ path: text, changed: nullOr(numberSchema), upstream: nullOr(text), ahead: nullOr(numberSchema), behind: nullOr(numberSchema) })) }),
   access: browse,
   timeoutMs: READ_MS,
 };

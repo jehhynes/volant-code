@@ -62,7 +62,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     expect(await read(FILE_RAW.path, { path: 'src/a.ts', side: 'disk' })).toEqual({ status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } });
     expect(await read(DIFF.path, { path: '../x.ts' })).toEqual({ status: 400, body: { error: 'Expected a path relative to the worktree, sides 0 or 1, and ws ignore or none.' } });
     expect(await read(FILE.path, { path: 'src/a.ts' })).toEqual({ status: 400, body: { error: 'Expected a path relative to the worktree and a side, disk or base.', code: 'invalid-input' } });
-    expect(await read(CHANGES.path, { from: 'nowhere' })).toEqual({ status: 400, body: { error: 'Expected from base, HEAD or a commit, and to worktree or a commit.' } });
+    expect(await read(CHANGES.path, { from: 'nowhere' })).toEqual({ status: 400, body: { error: 'Expected from base, upstream, auto, HEAD or a commit, and to worktree or a commit.' } });
     expect(await read(SEARCH.path, { gen: '1' })).toEqual({ status: 400, body: { error: 'Expected q, and case, word and regex as 0 or 1, and gen as a number.', code: 'invalid-input' } });
     expect(await read(TREE.path, { dir: '../up' })).toEqual({ status: 400, body: { error: 'Expected dir as a plain relative path of a folder.' } });
     // Another page that has opened nothing reads nothing of this one's worktree.

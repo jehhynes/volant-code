@@ -20,7 +20,7 @@ export interface Listed {
 
 export interface RepositoriesDeps {
   /** Settings › Repositories, in its order. */
-  repos(): ReadonlyArray<{ name: string; folder: string }>;
+  repos(): ReadonlyArray<{ name: string; folder: string; base?: string }>;
   git?: Git;
   now(): number;
   /** Whether a folder exists; tests replace it. */
@@ -129,6 +129,28 @@ export class Repositories {
     const common = await this.#commonDir(path);
 
     return common === null ? null : basename(common.replace(/[\\/]\.git[\\/]?$/i, '').replace(/[\\/]+$/, ''));
+  }
+
+  /**
+   * The base Settings › Repositories names for the repository holding `path`: the `base` of the entry whose main checkout shares its git
+   * common directory; null for none, or for a repository no entry lists.
+   */
+  async repoBase(path: string): Promise<string | null> {
+    const common = await this.#commonDir(path);
+
+    if (common === null) {
+      return null;
+    }
+
+    for (const { folder, base } of this.deps.repos()) {
+      const theirs = base === undefined || base === '' ? null : await this.#commonDir(folder);
+
+      if (theirs !== null && this.#key(theirs) === this.#key(common)) {
+        return base!;
+      }
+    }
+
+    return null;
   }
 
   /** The repository's name for `path` when a read already found it; null otherwise, starting no git. */

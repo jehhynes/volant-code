@@ -14,6 +14,8 @@ import type { TabsTarget } from '../access/tabsTarget.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/routeHandler.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@volant/shared/routes/changeRoutes';
 import type { ViewedTick } from '@volant/shared/routes/changeRoutes';
+import { NO_BASES, readNamedRefs, readRefs, refStamp, resolveBase, resolveUpstream } from './baseRef.js';
+import type { Bases, BaseSource, RefTable, ResolvedUpstream, UpstreamState } from './baseRef.js';
 
 /**
  * The web page's Changes list: a worktree's changes from its merge base to disk, read with the git CLI,
@@ -44,7 +46,11 @@ export interface ChangeRow {
   viewed?: boolean;
 }
 
-/** What a list compares: from the merge base (`base`), HEAD or a commit since the base, to disk (`worktree`), HEAD or a commit since the base. */
+/**
+ * What a list compares: from the merge base (`base`), where the upstream parted (`upstream`), HEAD or a commit since the base, to disk
+ * (`worktree`), HEAD or a commit since the base; `auto`, which the page's list asks for until the operator chooses, is `upstream` while the
+ * branch has commits its upstream lacks, else `base`.
+ */
 export interface ChangeRange {
   from: string;
   to: string;
@@ -70,9 +76,15 @@ export interface ChangesView {
   /** The merge base, or null when the worktree shares no history with `origin/HEAD`, `origin/main` or `origin/master`: `base` then means HEAD. */
   base: string | null;
   head: string;
-  /** The range the rows compare, as the page asked for it. */
+  /** The range the rows compare, as the page asked for it, with `auto` resolved to `upstream` or `base`. */
   from: string;
   to: string;
+  /** The commit the rows compare from: the merge base, where the upstream parted, HEAD or the range's commit. */
+  start: string;
+  /** The base (`origin/main`), where it came from, a named one this clone lacks (`missing`), and the base without the view's override. */
+  baseRef: { ref: string | null; source: BaseSource; missing?: string; repository: string | null };
+  /** The current branch's upstream and how it relates; null for a detached HEAD. */
+  upstream: { ref: string; state: UpstreamState } | null;
   /** The commits from the base to HEAD, newest first, the first {@link MAX_COMMITS}; `commitsMore` when there are more. */
   commits: CommitInfo[];
   commitsMore: boolean;
@@ -97,16 +109,16 @@ export interface WorktreeChanges {
   view: ChangesView;
   /** Each shown row's two sides, by its `path`, and whether its file is untracked. */
   sides: Map<string, DiffRow & { untracked: boolean }>;
-  /** HEAD, the base refs and the index file as read (`readStamp`): while they are the same, so are the base, the commits since it, the range's commits and the staged changes. */
+  /** HEAD, the base and upstream refs and the index file as read (`readStamp`): while they are the same, so are the base, the commits since it, the range's commits and the staged changes. */
   stamp: string;
+  /** The bases the read was made with, and the refs its stamp names, which `stillHolds` reads again. */
+  bases: Bases;
+  stampNames: string[];
   /** The index file's path, whose size and time are part of `stamp`. */
   index: string | null;
   /** How the working tree changes each path against the index, untracked included, keyed by `pathKey`; `PageChanges` checks a kept read's rows against it. */
   working: Map<string, ChangeKind | 'untracked'>;
 }
-
-/** Refs tried in order for the merge base. Nothing is fetched. */
-export const BASE_REFS = ['origin/HEAD', 'origin/main', 'origin/master'];
 
 /** The fields of git's `-z` output. */
 export function fields(output: Buffer): string[] {
@@ -318,45 +330,18 @@ async function indexStamp(path: string | null): Promise<string | null> {
 }
 
 /**
- * HEAD's commit, the commits of {@link BASE_REFS} and the index file (`indexStamp`), which decide the merge base, the commits since it, what a
- * range names and the staged changes with their renames (`WorktreeChanges.stamp`): `head` HEAD's commit, null when it has none, `stamp` null
- * when a read failed, `index` the index file's path, `bases` the base refs some ref of which exists, all of them when the refs could not be read.
+ * HEAD's commit, the refs the base and the upstream could be (`refStamp`) and the index file (`indexStamp`), which decide the merge base, the
+ * commits since it, where the upstream parted, what a range names and the staged changes with their renames (`WorktreeChanges.stamp`): `head`
+ * HEAD's commit, null when it has none, `stamp` null when a read failed, `index` the index file's path, `table` the refs as read.
  */
-async function readStamp(folder: string, git: Git): Promise<{ head: string | null; stamp: string | null; index: string | null; bases: readonly string[] }> {
-  const [read, refs] = await Promise.all([
-    git(['rev-parse', '--path-format=absolute', '--git-path', 'index', '--verify', 'HEAD'], folder),
-    git(['for-each-ref', '--format=%(refname) %(objectname)', ...BASE_REFS.flatMap(refsNamed)], folder),
-  ]);
+async function readStamp(folder: string, git: Git, bases: Bases): Promise<{ head: string | null; stamp: string | null; index: string | null; table: RefTable | null; names: string[] }> {
+  const [read, table] = await Promise.all([git(['rev-parse', '--path-format=absolute', '--git-path', 'index', '--verify', 'HEAD'], folder), readRefs(folder, git, bases)]);
   const [index = '', head = ''] = read.stdout.toString('utf8').trim().split('\n').map((line) => line.trim());
   const ok = read.code === 0 && SHA.test(head) && index !== '';
-  const lines = refs.stdout.toString('utf8').split('\n').filter((line) => line !== '');
-  const listed = new Set(lines.map((line) => line.split(' ')[0]));
-  const bases = refs.code === 0 ? BASE_REFS.filter((ref) => refsNamed(ref).some((name) => listed.has(name))) : BASE_REFS;
-  // Every ref a base name could resolve to, as `stillHolds` reads them, so a local branch or tag that shadows a remote one counts.
-  const remote = lines.map((line) => `${line}\n`).join('');
-
   const indexed = ok ? await indexStamp(index) : null;
+  const refs = table === null ? null : refStamp(table, bases);
 
-  return { head: ok ? head : null, index: index || null, bases, stamp: ok && refs.code === 0 && indexed !== null ? `${head}\n${remote}\n${indexed}` : null };
-}
-
-/** The full refs git tries for a short name such as `origin/main`, in its order (gitrevisions § SPECIFYING REVISIONS). */
-function refsNamed(ref: string): string[] {
-  return [`refs/${ref}`, `refs/tags/${ref}`, `refs/heads/${ref}`, `refs/remotes/${ref}`, `refs/remotes/${ref}/HEAD`];
-}
-
-/** The first of `bases`, the {@link BASE_REFS} that exist, that shares history with HEAD, or null. */
-async function mergeBase(root: string, bases: readonly string[], git: Git): Promise<string | null> {
-  for (const ref of bases) {
-    const found = await git(['merge-base', 'HEAD', ref], root);
-    const sha = found.stdout.toString('utf8').trim();
-
-    if (found.code === 0 && /^[0-9a-f]{40,64}$/.test(sha)) {
-      return sha;
-    }
-  }
-
-  return null;
+  return { head: ok ? head : null, index: index || null, table, names: refs?.names ?? [], stamp: ok && refs !== null && indexed !== null ? `${head}\n${refs.stamp}\n${indexed}` : null };
 }
 
 /** The commits from `base` to HEAD, newest first, at most {@link MAX_COMMITS}; null when git cannot read them. */
@@ -392,21 +377,45 @@ export function parseRaw(output: Buffer): Map<string, string> {
 }
 
 /**
- * The routes' `from` and `to`: from `base` (none), `HEAD` or a commit's full ID, to `worktree` (none), `HEAD`, which follows new commits, or a
- * commit's; from HEAD only to disk, and never a range from a point to itself. Null for anything else. Whether a commit is one since the base is checked when the changes are read.
+ * The routes' `from` and `to`: from `base` (none), `upstream`, `auto`, `HEAD` or a commit's full ID, to `worktree` (none), `HEAD`, which
+ * follows new commits, or a commit's; from `upstream`, `auto` or HEAD only to disk, and never a range from a point to itself. Null for anything
+ * else. Whether a commit is one since the base is checked when the changes are read.
  */
 export function parseRange(from: unknown, to: unknown): ChangeRange | null {
   const start = from ?? 'base';
   const end = to ?? 'worktree';
 
-  if (typeof start !== 'string' || typeof end !== 'string' || !(start === 'base' || start === 'HEAD' || SHA.test(start)) || !(end === 'worktree' || end === 'HEAD' || SHA.test(end))) {
+  if (typeof start !== 'string' || typeof end !== 'string' || !(start === 'base' || start === 'upstream' || start === 'auto' || start === 'HEAD' || SHA.test(start)) || !(end === 'worktree' || end === 'HEAD' || SHA.test(end))) {
     return null;
   }
 
-  return start === end || (start === 'HEAD' && end !== 'worktree') ? null : { from: start, to: end };
+  return start === end || ((start === 'HEAD' || start === 'upstream' || start === 'auto') && end !== 'worktree') ? null : { from: start, to: end };
 }
 
+export const NO_UPSTREAM = 'This branch has no upstream now.';
+
 export const COMMIT_GONE = 'The chosen commit is no longer on this branch.';
+
+/**
+ * Where Outgoing starts: for an upstream this clone has, where HEAD and it parted (`merge-base`), which is the upstream's tip when HEAD is ahead
+ * of it, so a diverged upstream's own commits are left out, as a pull request's diff leaves them; for a branch with no upstream yet, or one that
+ * tracks the base, the merge base, since every commit since it is outgoing (HEAD without a base). Null for a detached HEAD, an upstream that is
+ * gone, or one that shares no history with HEAD.
+ */
+async function partedAt(root: string, upstream: ResolvedUpstream | null, base: string | null, head: string, git: Git): Promise<string | null> {
+  if (upstream === null || upstream.state === 'gone') {
+    return null;
+  }
+
+  if (upstream.state === 'none' || upstream.state === 'base') {
+    return base ?? head;
+  }
+
+  const merged = await git(['merge-base', 'HEAD', upstream.full], root);
+  const sha = merged.stdout.toString('utf8').trim();
+
+  return merged.code === 0 && SHA.test(sha) ? sha : null;
+}
 
 /**
  * A worktree's changes in a range read in `folder`'s repository, from its merge base to disk by default; why not when git cannot read it, and
@@ -419,10 +428,11 @@ export async function readChanges(
   withCounts = true,
   range: ChangeRange = ALL_CHANGES,
   withHashes = true,
+  bases: Bases = NO_BASES,
 ): Promise<WorktreeChanges | { error: string; stale?: true }> {
   // Read side by side in the folder, which must be its repository's top, and checked in this order once both are back. HEAD and the base refs
   // are read before anything that depends on them, so a ref that moves later leaves a stamp that no longer matches, never one newer than the read.
-  const [top, { head: headRead, stamp, index, bases }] = await Promise.all([git(['rev-parse', '--show-toplevel'], folder), readStamp(folder, git)]);
+  const [top, { head: headRead, stamp, index, table, names }] = await Promise.all([git(['rev-parse', '--show-toplevel'], folder), readStamp(folder, git, bases)]);
   const root = top.stdout.toString('utf8').trim();
 
   if (top.code !== 0 || root === '') {
@@ -443,7 +453,22 @@ export async function readChanges(
 
   const head = headRead;
 
-  const base = await mergeBase(root, bases, git);
+  if (table === null) {
+    return { error: 'git could not list the branches.' };
+  }
+
+  const resolved = await resolveBase(root, table, bases, git);
+  const base = resolved.mergeBase;
+  const upstream = resolveUpstream(table, resolved);
+  const parted = range.from === 'upstream' || range.from === 'auto' ? await partedAt(root, upstream, base, head, git) : null;
+
+  // Outgoing needs an upstream, or a branch that has none yet; `auto` is Outgoing only while the branch has commits its upstream lacks, and a
+  // base resolves, so a clone without one shows every change.
+  if (range.from === 'upstream' && parted === null) {
+    return { error: NO_UPSTREAM, stale: true };
+  }
+
+  const point = range.from === 'auto' ? (base !== null && parted !== null && parted !== head ? 'upstream' : 'base') : range.from;
 
   // A commit the range names must be one since the base, or a range's start the first parent of one, so only this branch's commits are read.
   // Every commit since the base counts, not only those the menu lists, so a commit chosen before more were made is still found.
@@ -451,7 +476,7 @@ export async function readChanges(
   // A range that names a commit is checked before git reads anything at it; any other is read while the commits are.
   const named = SHA.test(range.from) || SHA.test(range.to);
   const checked = named ? await commitsRead : null;
-  const ref = range.from === 'HEAD' ? head : range.from === 'base' ? (base ?? head) : range.from;
+  const ref = point === 'HEAD' ? head : point === 'base' ? (base ?? head) : point === 'upstream' ? parted! : point;
   const to = range.to === 'worktree' ? null : range.to === 'HEAD' ? head : range.to;
   const stale = ([log, listed]: Awaited<typeof commitsRead>): { error: string; stale?: true } | null => {
     if (log === null || (typeof listed !== 'string' && listed.code !== 0)) {
@@ -604,9 +629,25 @@ export async function readChanges(
     tickRange: to === null ? '' : `${ref}..${to}`,
     // No stamp read: one that never matches, so the read is never used again.
     stamp: stamp ?? '',
+    bases,
+    stampNames: names,
     index,
     working: new Map([...stages.working.map((change) => [pathKey(change.path), change.kind] as const), ...stages.untracked.map((change) => [pathKey(change.path), 'untracked'] as const)]),
-    view: { base, head, from: range.from, to: range.to, commits: log.commits, commitsMore: log.more, rows, stages: { committed: stages.committed.length, staged: stages.staged.length, working: stages.working.length, untracked: stages.untracked.length }, shown: planned.shown, total: planned.total },
+    view: {
+      base,
+      head,
+      from: point,
+      to: range.to,
+      start: ref,
+      baseRef: { ref: resolved.ref, source: resolved.source, ...(resolved.missing === undefined ? {} : { missing: resolved.missing }), repository: resolved.repository },
+      upstream: upstream === null ? null : { ref: upstream.ref, state: upstream.state },
+      commits: log.commits,
+      commitsMore: log.more,
+      rows,
+      stages: { committed: stages.committed.length, staged: stages.staged.length, working: stages.working.length, untracked: stages.untracked.length },
+      shown: planned.shown,
+      total: planned.total,
+    },
     sides,
   };
 }
@@ -932,6 +973,9 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
   return (process.platform === 'win32' ? realRoot.toLowerCase() === realFolder.toLowerCase() : realRoot === realFolder) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
 }
 
+/** The bases a kept read was made with, as text it is matched by. */
+const basesKey = (bases: Bases): string => `${bases.view ?? ''}\n${bases.repository ?? ''}`;
+
 /** How many pages' reads of their changes are kept (`PageChanges`). */
 const KEPT_READS = 16;
 
@@ -974,28 +1018,33 @@ export function parseStatusWorking(output: Buffer): { head: string | null; worki
 }
 
 /**
- * Whether a kept read still answers for `paths`: HEAD, the base refs and the index file are as it read them (`stamp`), so the commits and the
+ * Whether a kept read still answers for `paths`: HEAD, the base and upstream refs and the index file are as it read them (`stamp`), so the commits and the
  * staged changes, renames included, are too; and, for a range to disk, each path changes in the working tree as it did then, read now by
  * `git status` for those paths alone. A file ignored, deleted, put back or made again since fails it; an edit that leaves it modified does not,
  * since the patch and the sides are read at each request.
  */
 async function stillHolds(read: WorktreeChanges, paths: string[], git: Git): Promise<boolean> {
   const onDisk = read.to === null && paths.length > 0;
+  // A read whose refs could not be listed has an empty stamp, which nothing matches.
+  if (read.stampNames.length === 0) {
+    return false;
+  }
+
   const [head, refs, index] = await Promise.all([
     onDisk ? git(['status', '--porcelain=v2', '-z', '--branch', '--untracked-files=all', '--no-renames', '--', ...paths], read.root) : git(['rev-parse', '--verify', 'HEAD'], read.root),
-    git(['for-each-ref', '--format=%(refname) %(objectname)', ...BASE_REFS.flatMap(refsNamed)], read.root),
+    readNamedRefs(read.root, git, read.stampNames),
     indexStamp(read.index),
   ]);
 
   // A list at its row limit can lose a row to a new one that sorts before it, so it is read again.
-  if (head.code !== 0 || refs.code !== 0 || index === null || read.view.total >= MAX_ROWS) {
+  if (head.code !== 0 || refs === null || index === null || read.view.total >= MAX_ROWS) {
     return false;
   }
 
   const status = onDisk ? parseStatusWorking(head.stdout) : null;
   const now = status === null ? head.stdout.toString('utf8').trim() : status.head;
 
-  if (`${now}\n${refs.stdout.toString('utf8')}\n${index}` !== read.stamp) {
+  if (`${now}\n${refStamp(refs, read.bases).stamp}\n${index}` !== read.stamp) {
     return false;
   }
 
@@ -1014,11 +1063,11 @@ export class PageChanges {
    * Each page's last read of its changes in each worktree, by the target's `cache`, with the scope and range it was read for: the list the page
    * shows, which its diff and file reads use rather than read every change again for each file. A read on its way is shared.
    */
-  readonly #reads = new Map<string, { scopeGen: number; cwd: string; workItemId: number | null; range: string; read: Promise<WorktreeChanges | { error: string; stale?: true }> }>();
+  readonly #reads = new Map<string, { scopeGen: number; cwd: string; workItemId: number | null; range: string; bases: string; read: Promise<WorktreeChanges | { error: string; stale?: true }> }>();
 
-  #keep(key: string, scope: TabsTarget, range: ChangeRange, read: Promise<WorktreeChanges | { error: string; stale?: true }>): void {
+  #keep(key: string, scope: TabsTarget, range: ChangeRange, bases: Bases, read: Promise<WorktreeChanges | { error: string; stale?: true }>): void {
     this.#reads.delete(key);
-    this.#reads.set(key, { scopeGen: scope.scopeGen, cwd: scope.folder, workItemId: scope.workItemId, range: `${range.from} ${range.to}`, read });
+    this.#reads.set(key, { scopeGen: scope.scopeGen, cwd: scope.folder, workItemId: scope.workItemId, range: `${range.from} ${range.to}`, bases: basesKey(bases), read });
 
     if (this.#reads.size > KEPT_READS) {
       this.#reads.delete(this.#reads.keys().next().value!);
@@ -1033,25 +1082,29 @@ export class PageChanges {
   async #fromRead<T>(
     scope: TabsTarget,
     range: ChangeRange,
+    bases: Bases,
     use: (read: WorktreeChanges, kept: boolean) => Promise<T | null>,
     rows: (read: WorktreeChanges) => string[] = () => [],
   ): Promise<{ read: WorktreeChanges | { error: string; stale?: true }; value: T | null }> {
     const kept = this.#reads.get(scope.cache);
+    const asked = `${range.from} ${range.to}`;
 
-    if (kept !== undefined && kept.scopeGen === scope.scopeGen && kept.cwd === scope.folder && kept.workItemId === scope.workItemId && kept.range === `${range.from} ${range.to}`) {
+    // A list read with `auto` answers a read of the range it resolved to.
+    if (kept !== undefined && kept.scopeGen === scope.scopeGen && kept.cwd === scope.folder && kept.workItemId === scope.workItemId && kept.bases === basesKey(bases) && (kept.range === asked || kept.range === `auto ${range.to}`)) {
       const read = await kept.read;
-      const value = !('error' in read) && (await stillHolds(read, rows(read), this.deps.git ?? nodeGit)) ? await use(read, true) : null;
+      const same = !('error' in read) && `${read.view.from} ${read.view.to}` === asked;
+      const value = same && (await stillHolds(read as WorktreeChanges, rows(read as WorktreeChanges), this.deps.git ?? nodeGit)) ? await use(read as WorktreeChanges, true) : null;
 
       if (value !== null) {
         return { read: read as WorktreeChanges, value };
       }
     }
 
-    const fresh = readChanges(scope.folder, this.deps.git, false, range, false);
+    const fresh = readChanges(scope.folder, this.deps.git, false, range, false, bases);
 
     // A list read since this request started is the page's newer one; this read only answers this request.
     if (this.#reads.get(scope.cache) === kept) {
-      this.#keep(scope.cache, scope, range, fresh);
+      this.#keep(scope.cache, scope, range, bases, fresh);
     }
 
     const read = await fresh;
@@ -1060,10 +1113,10 @@ export class PageChanges {
   }
 
   /** Reads the list for the target and range, kept for its diff and file reads. */
-  #readList(scope: TabsTarget, range: ChangeRange): Promise<WorktreeChanges | { error: string; stale?: true }> {
-    const reading = readChanges(scope.folder, this.deps.git, true, range);
+  #readList(scope: TabsTarget, range: ChangeRange, bases: Bases): Promise<WorktreeChanges | { error: string; stale?: true }> {
+    const reading = readChanges(scope.folder, this.deps.git, true, range, true, bases);
 
-    this.#keep(scope.cache, scope, range, reading);
+    this.#keep(scope.cache, scope, range, bases, reading);
     return reading;
   }
 
@@ -1072,14 +1125,14 @@ export class PageChanges {
    * (`parseRange`), every change since the base by default, with each row's tick in a work item and none in the browser; 400 for another `from`
    * or `to`, 409 with `stale` for a commit no longer on the branch.
    */
-  async changes(shown: TabsTarget, from: unknown = null, to: unknown = null): Promise<RouteReply<ChangesView & { scopeGen: number }>> {
+  async changes(shown: TabsTarget, from: unknown = null, to: unknown = null, bases: Bases = NO_BASES): Promise<RouteReply<ChangesView & { scopeGen: number }>> {
     const range = parseRange(from, to);
 
     if (range === null) {
       return RANGE_REFUSED;
     }
 
-    const listed = await readInTarget(shown, (now) => this.#readList(now, range));
+    const listed = await readInTarget(shown, (now) => this.#readList(now, range, bases));
 
     if (!('value' in listed)) {
       return listed;
@@ -1103,7 +1156,7 @@ export class PageChanges {
    * that is one of the selected conversation's change rows in the range now, with both sides, or with `sides` `0` the patch alone. 400 for a
    * path that is not a plain relative one or another `sides`, `from` or `to`, 404 for one that is no row.
    */
-  async diff(scope: TabsTarget, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null): Promise<RouteReply<DiffView>> {
+  async diff(scope: TabsTarget, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null, bases: Bases = NO_BASES): Promise<RouteReply<DiffView>> {
     if (!relativePath(path) || (sides !== null && sides !== '0' && sides !== '1') || (ws !== null && ws !== 'ignore')) {
       return { status: 400, body: { error: DIFF_EXPECTED } };
     }
@@ -1119,6 +1172,7 @@ export class PageChanges {
       this.#fromRead(
         now,
         range,
+        bases,
         async (changes, kept) => {
           if (kept && changes.view.rows.find((row) => row.path === path)?.binary === true) {
             return null;
@@ -1154,7 +1208,7 @@ export class PageChanges {
    * worktree read whole (`readFileView`), `base` at the range's start and `disk` at its end; 400 for a path that is not plain and relative or
    * another side, `from` or `to`, 404 for one it does not answer.
    */
-  async file(scope: TabsTarget, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<RouteReply<FileView>> {
+  async file(scope: TabsTarget, path: unknown, side: unknown, from: unknown = null, to: unknown = null, bases: Bases = NO_BASES): Promise<RouteReply<FileView>> {
     if (!relativePath(path) || (side !== 'disk' && side !== 'base')) {
       return { status: 400, body: { error: FILE_EXPECTED } };
     }
@@ -1191,6 +1245,7 @@ export class PageChanges {
       this.#fromRead(
         now,
         range,
+        bases,
         async (changes) => readFileView(changes, path, side, this.deps.git, await this.#folders(now)),
         (changes) => {
           const row = side === 'base' ? [...changes.sides.values()].find((one) => one.original?.path === path) : undefined;
@@ -1217,7 +1272,7 @@ export class PageChanges {
    * `GET /v1/conversation/file-raw?pageKey=<page key>&path=<path>&side=disk|base[&from=<point>][&to=<point>]`: a picture's or a PDF's bytes,
    * for a file `file` would read (`readFileView`'s checks), whose extension and leading bytes agree (`mediaOf`), up to {@link RAW_MAX_BYTES}.
    */
-  async fileRaw(scope: TabsTarget, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<FileReply> {
+  async fileRaw(scope: TabsTarget, path: unknown, side: unknown, from: unknown = null, to: unknown = null, bases: Bases = NO_BASES): Promise<FileReply> {
     if (!relativePath(path) || (side !== 'disk' && side !== 'base')) {
       return { status: 400, body: { error: FILE_EXPECTED } };
     }
@@ -1236,7 +1291,7 @@ export class PageChanges {
         return 'error' in root ? null : readRaw(root.root, { path, ref: null }, git, await this.#folders(now));
       }
 
-      const { read, value } = await this.#fromRead(now, range, async (changes) => {
+      const { read, value } = await this.#fromRead(now, range, bases, async (changes) => {
         const at = sideOf(changes, path, side);
 
         return at === null || at === 'disk' ? null : readRaw(changes.root, at, git);
@@ -1262,9 +1317,9 @@ export class PageChanges {
    * declaration checks the body's form, and {@link ticked} the path, hash and range. Kept by page key and `opId` from when it starts, so a retry
    * while it runs gets its answer; one that throws is not kept, so a retry tries again.
    */
-  viewedCommand(scope: TabsTarget, { opId, path, hash, viewed, from, to }: ViewedTick): Promise<Ticked> {
+  viewedCommand(scope: TabsTarget, { opId, path, hash, viewed, from, to }: ViewedTick, bases: Bases = NO_BASES): Promise<Ticked> {
     const id = `${scope.key} ${opId}`;
-    const answer = this.#tick(scope, path, hash, viewed, parseRange(from, to)!);
+    const answer = this.#tick(scope, path, hash, viewed, parseRange(from, to)!, bases);
 
     this.#ticking.set(id, answer);
     void answer.then((reply) => this.#keepTick(scope.key, opId, reply), () => undefined).finally(() => this.#ticking.delete(id));
@@ -1305,14 +1360,14 @@ export class PageChanges {
   /** Each `viewed` still running, by page key and `opId`. */
   readonly #ticking = new Map<string, Promise<Ticked>>();
 
-  async #tick(scope: TabsTarget, path: string, hash: string, viewed: boolean, range: ChangeRange): Promise<Ticked> {
+  async #tick(scope: TabsTarget, path: string, hash: string, viewed: boolean, range: ChangeRange, bases: Bases): Promise<Ticked> {
     if (this.deps.viewed === undefined || scope.workItemId === null || scope.tickKey === null) {
       return { status: 409, body: { error: 'This server keeps no viewed ticks.' } };
     }
 
     const workItemId = scope.workItemId;
     const worktree = scope.tickKey;
-    const read = await readChanges(scope.folder, this.deps.git, false, range);
+    const read = await readChanges(scope.folder, this.deps.git, false, range, true, bases);
 
     // A command, unlike a read, is refused for a scope generation that ended while git read.
     const moved = scope.recheck();

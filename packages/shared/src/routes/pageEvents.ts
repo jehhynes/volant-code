@@ -183,11 +183,13 @@ export interface WorktreeChosen {
   pick?: string | null;
   /** The worktree whose dot cleared, with the stamp now seen. */
   seen?: { path: string; stamp: string };
+  /** The worktree whose view's base changed, with the base now, null for the repository's. */
+  base?: { path: string; base: string | null };
 }
 
 export const WORKTREE_PICK: StreamEvent<'worktree-pick', WorktreeChosen> = {
   name: 'worktree-pick',
-  payload: objectOf<WorktreeChosen>({ workItemId: numberSchema, pick: absentOr(nullOr(stringSchema)), seen: absentOr(objectOf<{ path: string; stamp: string }>({ path: stringSchema, stamp: stringSchema })) }),
+  payload: objectOf<WorktreeChosen>({ workItemId: numberSchema, pick: absentOr(nullOr(stringSchema)), seen: absentOr(objectOf<{ path: string; stamp: string }>({ path: stringSchema, stamp: stringSchema })), base: absentOr(objectOf<{ path: string; base: string | null }>({ path: stringSchema, base: nullOr(stringSchema) })) }),
 };
 
 /** A work item's tabs changed; `opId` goes to the page whose request changed them. */

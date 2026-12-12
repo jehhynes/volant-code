@@ -8,6 +8,8 @@ import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import type { PluginRegistry } from '../sources/plugins.js';
 import { checkIssues, pluginPaths, readSettingsFile, saveSettings } from './config.js';
+import { repoBaseIssues, repoBranches } from './repoBases.js';
+import type { Git } from '../git/command.js';
 import type { Config } from './config.js';
 
 export interface SettingsRoutesDeps {
@@ -21,6 +23,8 @@ export interface SettingsRoutesDeps {
   /** The default repository each source's tickets record, which the file may not change. */
   recorded(): Readonly<Record<string, string>>;
   snapshot(): Snapshot;
+  /** The git the repositories' bases are read with; tests replace it. */
+  git?: Git;
 }
 
 const LOCAL_ONLY_REPLY = {
@@ -29,7 +33,7 @@ const LOCAL_ONLY_REPLY = {
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, providers, plugins, config, enabled, recorded, snapshot }: SettingsRoutesDeps): RouteHandler[] {
+export function settingsRoutes({ configDir, providers, plugins, config, enabled, recorded, snapshot, git }: SettingsRoutesDeps): RouteHandler[] {
   const remoteAllow = buildRemoteAllowTree(providers);
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
@@ -56,6 +60,8 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
           inUse: openPlaybooks(snapshot()),
           enabled: Object.fromEntries(Object.keys(config().settings.sources).map((name) => [name, enabled().has(name)])),
           repos: listedRepos(file.value),
+          // The Base field's suggestions, for the page on this computer, which alone edits the repositories.
+          ...(context.remote ? {} : { repoBranches: await repoBranches(listedRepos(file.value), git) }),
           namesRepository: Object.fromEntries(Object.entries(config().settings.sources).map(([name, source]) => [name, (source.identity?.defaultRepository ?? null) !== null])),
         },
       };
@@ -75,8 +81,9 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
       }
 
       const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
+      const bases = await repoBaseIssues(settings, providers, git);
 
-      return { status: 200, body: { issues: checkIssues(settings, providers, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null) } };
+      return { status: 200, body: { issues: [...checkIssues(settings, providers, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null), ...bases] } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }, context): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);
@@ -283,10 +290,16 @@ function mergeRemote(current: Record<string, unknown>, draft: Record<string, unk
 }
 
 /** The `repos` entries of settings.json's value that hold a name and a folder. */
-function listedRepos(value: unknown): Array<{ name: string; folder: string }> {
+function listedRepos(value: unknown): Array<{ name: string; folder: string; base?: string }> {
   const repos = isPlainObject(value) ? value['repos'] : undefined;
 
-  return Array.isArray(repos) ? repos.flatMap((entry) => (isPlainObject(entry) && typeof entry['name'] === 'string' && typeof entry['folder'] === 'string' ? [{ name: entry['name'], folder: entry['folder'] }] : [])) : [];
+  return Array.isArray(repos)
+    ? repos.flatMap((entry) =>
+        isPlainObject(entry) && typeof entry['name'] === 'string' && typeof entry['folder'] === 'string'
+          ? [{ name: entry['name'], folder: entry['folder'], ...(typeof entry['base'] === 'string' && entry['base'] !== '' ? { base: entry['base'] } : {}) }]
+          : [],
+      )
+    : [];
 }
 
 /** Open work items per playbook, so deleting a playbook can say what still uses it. */

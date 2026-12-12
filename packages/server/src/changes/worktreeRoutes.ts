@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
-import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH, STATUS_EXPECTED, WORKTREE_PICK, WORKTREE_SEEN, WORKTREES } from '@volant/shared/routes/worktreeRoutes';
-import type { BrowseRepositories, WorktreePick, WorktreeRow, WorktreeSeen, WorktreesView } from '@volant/shared/routes/worktreeRoutes';
+import { validBaseName } from '@volant/domain/git/baseName';
+import { BASE_EXPECTED, BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH, STATUS_EXPECTED, WORKTREE_BASE, WORKTREE_PICK, WORKTREE_SEEN, WORKTREES } from '@volant/shared/routes/worktreeRoutes';
+import type { BrowseRepositories, BrowseStatusRow, WorktreeBase, WorktreePick, WorktreeRow, WorktreeSeen, WorktreesView } from '@volant/shared/routes/worktreeRoutes';
 import type { WorktreeChosen } from '@volant/shared/routes/pageEvents';
 import { pageClosed, scopeChanged } from '../access/pageScopes.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
@@ -28,7 +29,7 @@ export const STATUS_WAIT_MS = 4_000;
 export interface PageWorktreesDeps {
   status: Pick<WorktreeStatus, 'read' | 'cached'>;
   repositories: Pick<Repositories, 'list' | 'resolve' | 'listed' | 'repoName' | 'knownRepoName'>;
-  pageState: Pick<PageStateQueries, 'worktreeView' | 'setPick' | 'setSeen'>;
+  pageState: Pick<PageStateQueries, 'worktreeView' | 'setPick' | 'setSeen' | 'setBase'>;
   operations: Operations;
   /** Runs the writes in one transaction. */
   transaction<T>(run: () => T): T;
@@ -91,6 +92,9 @@ export class PageWorktrees {
         repo: repos[index] ?? null,
         branch: state?.branch ?? null,
         head: state?.head ?? null,
+        upstream: state?.upstream ?? null,
+        ahead: state?.ahead ?? null,
+        behind: state?.behind ?? null,
         changed: read[index]?.changed ?? null,
         fresh: polled.has(path) && stamp !== null && stamp !== (seen.get(path) ?? null),
         session: path === scope.sessionFolder && scope.sessionId !== null,
@@ -173,6 +177,48 @@ export class PageWorktrees {
     return { status: 200, body: { path: picked } };
   }
 
+  /**
+   * `POST worktree-base`: sets the base the work item's view of one of its worktrees compares against, or clears it, for every page showing the
+   * work item, and tells the others. A repeated `opId` of the same sign-in answers as the first did.
+   */
+  base(scope: WorkItemScope, { opId, path, base }: WorktreeBase): RouteReply<{ path: string; base: string | null }> {
+    const actor = this.deps.actor(scope.key);
+
+    if (actor === null) {
+      return pageClosed();
+    }
+
+    if (base !== null && !validBaseName(base)) {
+      return { status: 400, body: { error: BASE_EXPECTED } };
+    }
+
+    const operation = operationKey(actor, 'worktree-base', opId, [scope.workItemId, path, base]);
+    const listed = listedWorktree(scope, path);
+    let answer: RouteReply<{ path: string; base: string | null }> | null = null;
+
+    this.deps.transaction(() => {
+      answer = repeated<{ path: string; base: string | null }>(this.deps.operations, operation);
+
+      if (answer !== null || listed === undefined) {
+        return;
+      }
+
+      this.deps.pageState.setBase(scope.workItemId, listed, base);
+      record(this.deps.operations, operation, { path: listed, base }, this.deps.now());
+    });
+
+    if (answer !== null) {
+      return answer;
+    }
+
+    if (listed === undefined) {
+      return worktreeGone();
+    }
+
+    this.deps.chosen(scope.workItemId, scope.key, { base: { path: listed, base } });
+    return { status: 200, body: { path: listed, base } };
+  }
+
   /** `POST worktree-seen`: the page showed the worktree as git showed it at `stamp`, which clears its dot on every device. */
   seen(scope: WorkItemScope, { path, stamp }: WorktreeSeen): RouteReply<{ path: string }> {
     const listed = listedWorktree(scope, path);
@@ -242,7 +288,7 @@ export class PageWorktrees {
   }
 
   /** `GET browse/status`: each named worktree's uncommitted count, read under {@link BROWSE_STATUS_MS} old; 400 for too many, 403 for one outside the bound. */
-  async status(paths: string, context: Pick<RouteContext, 'key'>): Promise<RouteReply<{ rows: { path: string; changed: number | null }[] }>> {
+  async status(paths: string, context: Pick<RouteContext, 'key'>): Promise<RouteReply<{ rows: BrowseStatusRow[] }>> {
     const asked = paths.split('\n').filter((path) => path !== '');
 
     if (asked.length === 0 || asked.length > STATUS_BATCH) {
@@ -263,7 +309,7 @@ export class PageWorktrees {
     );
     const again = (targets as TabsTarget[]).map((target) => target.recheck()).find((why) => why !== null);
 
-    return again ?? { status: 200, body: { rows: asked.map((path, index) => ({ path, changed: read[index]?.changed ?? null })) } };
+    return again ?? { status: 200, body: { rows: asked.map((path, index) => ({ path, changed: read[index]?.changed ?? null, upstream: read[index]?.upstream ?? null, ahead: read[index]?.ahead ?? null, behind: read[index]?.behind ?? null })) } };
   }
 
   /** `POST browse/open-code`: opens a worktree of a repository in Settings in VS Code; the route is this computer's alone. */
@@ -289,6 +335,7 @@ export function worktreeRoutes(worktrees: PageWorktrees): RouteHandler[] {
   return [
     handleWorkItemRoute(WORKTREES, async (_input, scope) => worktrees.worktrees(scope)),
     handleWorkItemRoute(WORKTREE_PICK, async (input, scope) => worktrees.pick(scope, input)),
+    handleWorkItemRoute(WORKTREE_BASE, async (input, scope) => worktrees.base(scope, input)),
     handleWorkItemRoute(WORKTREE_SEEN, async (input, scope) => worktrees.seen(scope, input)),
     handleBrowseRoute(BROWSE_REPOSITORIES, async (_input, context) => worktrees.repositories(context)),
     handleBrowseRoute(BROWSE_STATUS, async ({ paths }, context) => worktrees.status(paths, context)),

@@ -1,5 +1,8 @@
-import { BROWSE_CHANGES, BROWSE_DIFF, BROWSE_FILE, BROWSE_FILE_RAW, BROWSE_SEARCH, BROWSE_STACK, BROWSE_TREE, CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
-import type { FileQuery } from '@volant/shared/routes/changeRoutes';
+import { BASE_QUERY_EXPECTED, BROWSE_CHANGES, BROWSE_DIFF, BROWSE_FILE, BROWSE_FILE_RAW, BROWSE_SEARCH, BROWSE_STACK, BROWSE_TREE, CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
+import type { FileQuery, ViewBase } from '@volant/shared/routes/changeRoutes';
+import { validBaseName } from '@volant/domain/git/baseName';
+import { pathKeyOn } from '../db/work.js';
+import type { Bases } from './baseRef.js';
 import type { Route } from '@volant/shared/routes/route';
 import { itemTarget } from '../access/tabsTarget.js';
 import type { TabsTarget } from '../access/tabsTarget.js';
@@ -12,6 +15,32 @@ import type { PageTree } from './tree.js';
 
 /** The browser's target for the worktree a read names, once the router checked the page key; why not for a folder outside its bound. */
 export type BrowseTargets = (wt: string, context: RouteContext) => Promise<ScopeRefusal | TabsTarget>;
+
+/** Where a read's bases come from: the base a work item's view of a worktree keeps, and the one Settings names for its repository. */
+export interface BaseSources {
+  /** Each worktree's base override a work item keeps (`worktreeViews.baseOverride`), by its path. */
+  stored(workItemId: number): ReadonlyMap<string, string>;
+  repository(folder: string): Promise<string | null>;
+}
+
+const NO_SOURCES: BaseSources = { stored: () => new Map(), repository: async () => null };
+
+/** The bases of a work item's read: its view's stored override, never one a request names, and its repository's. */
+async function itemBases(sources: BaseSources, target: TabsTarget): Promise<Bases> {
+  const key = pathKeyOn(process.platform);
+  const stored = target.workItemId === null ? undefined : [...sources.stored(target.workItemId)].find(([path]) => key(path) === key(target.folder))?.[1];
+
+  return { view: stored ?? null, repository: await sources.repository(target.folder) };
+}
+
+/** The bases of a browser read: the `base` the page keeps, checked as a branch name, and the repository's; why not for any other `base`. */
+async function browseBases(sources: BaseSources, target: TabsTarget, input: ViewBase): Promise<Bases | { status: 400; body: { error: string } }> {
+  if (input.base !== undefined && !validBaseName(input.base)) {
+    return { status: 400, body: { error: BASE_QUERY_EXPECTED } };
+  }
+
+  return { view: input.base ?? null, repository: await sources.repository(target.folder) };
+}
 
 /** Joins a work item's repository route to the handler, for the one of its worktrees that the input names (`wt`). */
 function itemRoute<I extends { wt: string }, O>(route: Route<I, O>, handle: (input: I, target: TabsTarget) => Promise<RouteReply<O>>, options: ScopedOptions<I, O> = {}): RouteHandler {
@@ -40,29 +69,43 @@ function browseRoute<I extends { wt: string }, O>(route: Route<I, O>, targets: B
  * and its search, and in a work item a changed file ticked viewed, or its tick cleared, for every device. Each but `viewed` has a twin under
  * `browse/` for the worktree browser.
  */
-export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageTree, browse: BrowseTargets): RouteHandler[] {
+export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageTree, browse: BrowseTargets, sources: BaseSources = NO_SOURCES): RouteHandler[] {
   const search = (input: Record<string, string | undefined>, target: TabsTarget) =>
     tree.search(target, new URLSearchParams(Object.entries(input).filter((entry): entry is [string, string] => entry[0] !== 'wt' && entry[1] !== undefined)));
-  const fileRaw = async (input: FileQuery, target: ScopeRefusal | TabsTarget): Promise<FileReply> =>
-    'recheck' in target ? changes.fileRaw(target, input.path, input.side, input.from ?? null, input.to ?? null) : target;
+  const fileRaw = async (input: FileQuery, target: ScopeRefusal | TabsTarget, bases: (target: TabsTarget) => Promise<Bases | { status: 400; body: { error: string } }>): Promise<FileReply> => {
+    if (!('recheck' in target)) {
+      return target;
+    }
+
+    const read = await bases(target);
+
+    return 'status' in read ? read : changes.fileRaw(target, input.path, input.side, input.from ?? null, input.to ?? null, read);
+  };
+  /** Runs a browser read with its bases, or answers why its `base` is refused. */
+  const browsing = async <T>(target: TabsTarget, input: ViewBase, read: (bases: Bases) => Promise<RouteReply<T>>): Promise<RouteReply<T>> => {
+    const bases = await browseBases(sources, target, input);
+
+    return 'status' in bases ? bases : read(bases);
+  };
+  const item = (target: TabsTarget) => itemBases(sources, target);
 
   return [
-    itemRoute(CHANGES, async ({ from, to }, target) => changes.changes(target, from ?? null, to ?? null)),
-    itemRoute(DIFF, async ({ path, sides, from, to, ws }, target) => changes.diff(target, path, sides ?? null, from ?? null, to ?? null, ws ?? null)),
-    itemRoute(FILE, async ({ path, side, from, to }, target) => changes.file(target, path, side, from ?? null, to ?? null)),
-    handleFileRoute(FILE_RAW, async (input, scope) => fileRaw(input, itemTarget(scope, input.wt))),
-    itemRoute(STACK, async ({ refresh }, target) => stack.stack(target, refresh ?? null)),
+    itemRoute(CHANGES, async ({ from, to }, target) => changes.changes(target, from ?? null, to ?? null, await item(target))),
+    itemRoute(DIFF, async ({ path, sides, from, to, ws }, target) => changes.diff(target, path, sides ?? null, from ?? null, to ?? null, ws ?? null, await item(target))),
+    itemRoute(FILE, async ({ path, side, from, to }, target) => changes.file(target, path, side, from ?? null, to ?? null, await item(target))),
+    handleFileRoute(FILE_RAW, async (input, scope) => fileRaw(input, itemTarget(scope, input.wt), item)),
+    itemRoute(STACK, async ({ refresh }, target) => stack.stack(target, refresh ?? null, await item(target))),
     itemRoute(TREE, async ({ dir }, target) => tree.tree(target, dir ?? null)),
     itemRoute(SEARCH, async (input, target) => search(input, target)),
-    itemRoute(MARK_VIEWED, async (input, target) => changes.viewedCommand(target, input), {
+    itemRoute(MARK_VIEWED, async (input, target) => changes.viewedCommand(target, input, await item(target)), {
       before: (input, { key }) => changes.ticked(key, input),
       refused: (why, { key }, { opId }) => changes.remember(key, opId, why),
     }),
-    browseRoute(BROWSE_CHANGES, browse, async ({ from, to }, target) => changes.changes(target, from ?? null, to ?? null)),
-    browseRoute(BROWSE_DIFF, browse, async ({ path, sides, from, to, ws }, target) => changes.diff(target, path, sides ?? null, from ?? null, to ?? null, ws ?? null)),
-    browseRoute(BROWSE_FILE, browse, async ({ path, side, from, to }, target) => changes.file(target, path, side, from ?? null, to ?? null)),
-    handleBrowseFile(BROWSE_FILE_RAW, async (input, context) => fileRaw(input, await browse(input.wt, context))),
-    browseRoute(BROWSE_STACK, browse, async ({ refresh }, target) => stack.stack(target, refresh ?? null)),
+    browseRoute(BROWSE_CHANGES, browse, async (input, target) => browsing(target, input, (bases) => changes.changes(target, input.from ?? null, input.to ?? null, bases))),
+    browseRoute(BROWSE_DIFF, browse, async (input, target) => browsing(target, input, (bases) => changes.diff(target, input.path, input.sides ?? null, input.from ?? null, input.to ?? null, input.ws ?? null, bases))),
+    browseRoute(BROWSE_FILE, browse, async (input, target) => browsing(target, input, (bases) => changes.file(target, input.path, input.side, input.from ?? null, input.to ?? null, bases))),
+    handleBrowseFile(BROWSE_FILE_RAW, async (input, context) => fileRaw(input, await browse(input.wt, context), (target) => browseBases(sources, target, input))),
+    browseRoute(BROWSE_STACK, browse, async (input, target) => browsing(target, input, (bases) => stack.stack(target, input.refresh ?? null, bases))),
     browseRoute(BROWSE_TREE, browse, async ({ dir }, target) => tree.tree(target, dir ?? null)),
     browseRoute(BROWSE_SEARCH, browse, async (input, target) => search(input, target)),
   ];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, WORKTREE_PICK, WORKTREE_SEEN, WORKTREES } from '@volant/shared/routes/worktreeRoutes';
+import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, WORKTREE_BASE, WORKTREE_PICK, WORKTREE_SEEN, WORKTREES } from '@volant/shared/routes/worktreeRoutes';
 import { checkScope } from '../../access/pageScopes.js';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
@@ -23,7 +23,7 @@ function setup(worktrees: string[], { pick, states = {}, listed = [], whileReadi
   const picked: Array<[number, string | null]> = [];
   const told: unknown[] = [];
   const opened: string[] = [];
-  const state = (path: string): WorktreeState => ({ stamp: `stamp of ${path}`, changed: 2, branch: path.split('/').at(-1)!, head: 'abc', at: 0, ...states[path] });
+  const state = (path: string): WorktreeState => ({ stamp: `stamp of ${path}`, changed: 2, branch: path.split('/').at(-1)!, head: 'abc', upstream: null, ahead: null, behind: null, at: 0, ...states[path] });
   const deps: PageWorktreesDeps = {
     status: {
       read: async (path) => {
@@ -65,8 +65,8 @@ function setup(worktrees: string[], { pick, states = {}, listed = [], whileReadi
 const SPELT = process.platform === 'win32' ? 'd:/WT/b' : 'D:/wt/b';
 
 describe('a work item\'s worktrees', () => {
-  it('lists them in order with branch, count and the session mark, a dot on each whose state the operator has not seen, and writes nothing', async () => {
-    const { store, item, call } = setup(['D:/wt/b', 'D:/wt/a', 'D:/main']);
+  it('lists them in order with branch, upstream counts, count and the session mark, a dot on each whose state the operator has not seen, and writes nothing', async () => {
+    const { store, item, call } = setup(['D:/wt/b', 'D:/wt/a', 'D:/main'], { states: { 'D:/wt/b': { upstream: 'origin/b', ahead: 2, behind: 1 } } });
 
     store.pageState.setSeen(item.id, 'D:/wt/a', 'stamp of D:/wt/a');
 
@@ -78,9 +78,9 @@ describe('a work item\'s worktrees', () => {
         scopeGen: 3,
         pick: null,
         rows: [
-          { path: 'D:/wt/b', name: 'b', repo: 'app', branch: 'b', head: 'abc', changed: 2, fresh: true, session: false, stamp: 'stamp of D:/wt/b' },
-          { path: 'D:/wt/a', name: 'a', repo: 'app', branch: 'a', head: 'abc', changed: 2, fresh: false, session: false, stamp: 'stamp of D:/wt/a' },
-          { path: 'D:/main', name: 'main', repo: 'app', branch: 'main', head: 'abc', changed: 2, fresh: true, session: true, stamp: 'stamp of D:/main' },
+          { path: 'D:/wt/b', name: 'b', repo: 'app', branch: 'b', head: 'abc', upstream: 'origin/b', ahead: 2, behind: 1, changed: 2, fresh: true, session: false, stamp: 'stamp of D:/wt/b' },
+          { path: 'D:/wt/a', name: 'a', repo: 'app', branch: 'a', head: 'abc', upstream: null, ahead: null, behind: null, changed: 2, fresh: false, session: false, stamp: 'stamp of D:/wt/a' },
+          { path: 'D:/main', name: 'main', repo: 'app', branch: 'main', head: 'abc', upstream: null, ahead: null, behind: null, changed: 2, fresh: true, session: true, stamp: 'stamp of D:/main' },
         ],
       },
     });
@@ -101,7 +101,7 @@ describe('a work item\'s worktrees', () => {
     const { store, item, picked, told, call } = setup(['D:/wt/b', 'D:/main']);
 
     expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o1', workItemId: item.id, path: SPELT })).toEqual({ status: 200, body: { path: 'D:/wt/b' } });
-    expect(store.pageState.worktreeView(item.id)).toEqual({ pick: 'D:/wt/b', seen: new Map([['D:/wt/b', 'stamp of D:/wt/b']]) });
+    expect(store.pageState.worktreeView(item.id)).toEqual({ pick: 'D:/wt/b', seen: new Map([['D:/wt/b', 'stamp of D:/wt/b']]), bases: new Map() });
     expect(picked).toEqual([[item.id, 'D:/wt/b']]);
     expect(told).toEqual([[item.id, 'p1', { pick: 'D:/wt/b', seen: { path: 'D:/wt/b', stamp: 'stamp of D:/wt/b' } }]]);
 
@@ -117,13 +117,40 @@ describe('a work item\'s worktrees', () => {
     expect(picked.at(-1)).toEqual([item.id, null]);
   });
 
+  it("sets a listed worktree's base for every page and tells the others, clears it with null, answers a repeated opId as the first, and refuses a base that is no branch name or a worktree not listed", async () => {
+    const { store, item, told, call } = setup(['D:/wt/b', 'D:/main']);
+    const base = (opId: string, path: string, name: string | null, scopeGen = 3, workItemId = item.id) => call(WORKTREE_BASE, { pageKey: 'p1', scopeGen, opId, workItemId, path, base: name });
+
+    expect(await base('o1', SPELT, 'refs/remotes/origin/develop')).toEqual({ status: 200, body: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } });
+    expect(store.pageState.worktreeView(item.id).bases).toEqual(new Map([['D:/wt/b', 'refs/remotes/origin/develop']]));
+    expect(told).toEqual([[item.id, 'p1', { base: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } }]]);
+
+    // A retry answers as the first and tells no one again; the same opId with another base is refused.
+    expect(await base('o1', SPELT, 'refs/remotes/origin/develop')).toEqual({ status: 200, body: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } });
+    expect(told).toHaveLength(1);
+    expect(await base('o1', SPELT, 'origin/main')).toMatchObject({ status: 409 });
+
+    for (const refused of ['-c', 'main..x', 'origin/main^', 'a b', 'HEAD@{1}', '']) {
+      expect(await base('o2', 'D:/wt/b', refused)).toMatchObject({ status: 400 });
+    }
+
+    expect(await base('o3', 'D:/wt/c', 'origin/main')).toEqual({ status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } });
+    expect(await base('o4', 'D:/wt/b', 'origin/main', 2)).toMatchObject({ status: 409, body: { code: 'scope-changed' } });
+    expect(await base('o5', 'D:/wt/b', 'origin/main', 3, item.id + 1)).toMatchObject({ status: 403 });
+    expect(store.pageState.worktreeView(item.id).bases).toEqual(new Map([['D:/wt/b', 'refs/remotes/origin/develop']]));
+
+    expect(await base('o6', 'D:/wt/b', null)).toEqual({ status: 200, body: { path: 'D:/wt/b', base: null } });
+    expect(store.pageState.worktreeView(item.id).bases).toEqual(new Map());
+    expect(told.at(-1)).toEqual([item.id, 'p1', { base: { path: 'D:/wt/b', base: null } }]);
+  });
+
   it('refuses a pick whose folder left the list while git read it, storing and telling nothing', async () => {
     const holder: { page?: { worktrees: string[] } } = {};
     const { store, item, told, picked, call, page } = setup(['D:/wt/b', 'D:/main'], { whileReading: () => void (holder.page!.worktrees = ['D:/main']) });
 
     holder.page = page;
     expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o1', workItemId: item.id, path: 'D:/wt/b' })).toMatchObject({ status: 409, body: { code: 'worktree-gone' } });
-    expect(store.pageState.worktreeView(item.id)).toEqual({ pick: null, seen: new Map() });
+    expect(store.pageState.worktreeView(item.id)).toEqual({ pick: null, seen: new Map(), bases: new Map() });
     expect([told, picked]).toEqual([[], []]);
   });
 
@@ -200,9 +227,12 @@ describe('the worktree browser', () => {
   });
 
   it('counts the named worktrees, at most a batch, and refuses a folder outside the repositories in Settings or a closed page', async () => {
-    const { page, call } = setup(['D:/main'], { listed, states: { 'D:/src/app-b': { changed: null } } });
+    const { page, call } = setup(['D:/main'], { listed, states: { 'D:/src/app': { upstream: 'origin/main', ahead: 0, behind: 3 }, 'D:/src/app-b': { changed: null } } });
 
-    expect(await call(BROWSE_STATUS, { paths: 'D:/src/app\nd:/SRC/app-b' })).toEqual({ status: 200, body: { rows: [{ path: 'D:/src/app', changed: 2 }, { path: 'd:/SRC/app-b', changed: null }] } });
+    expect(await call(BROWSE_STATUS, { paths: 'D:/src/app\nd:/SRC/app-b' })).toEqual({
+      status: 200,
+      body: { rows: [{ path: 'D:/src/app', changed: 2, upstream: 'origin/main', ahead: 0, behind: 3 }, { path: 'd:/SRC/app-b', changed: null, upstream: null, ahead: null, behind: null }] },
+    });
     expect(await call(BROWSE_STATUS, { paths: 'D:/src/app\nD:/elsewhere' })).toEqual({ status: 403, body: { error: 'That folder is not a worktree of a repository in Settings.', code: 'out-of-scope' } });
     expect(await call(BROWSE_STATUS, { paths: Array.from({ length: 9 }, () => 'D:/src/app').join('\n') })).toMatchObject({ status: 400 });
     page.open.delete('p1');

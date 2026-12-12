@@ -4,7 +4,7 @@
 // a plain relative path or a range's points.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { FileRoute, Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** A change row's status letter, as VS Code's Source Control shows it: added, modified, deleted, renamed, untracked, or a conflict. */
@@ -37,15 +37,40 @@ export interface CommitInfo {
   readonly committed: number;
 }
 
+/** Where the base comes from: the view's choice, the repository's `base` in Settings, or the remote's default branch. */
+export type BaseSource = 'view' | 'repository' | 'default';
+
+/**
+ * How the current branch relates to a branch on its remote: it tracks one (`tracking`), it was pushed without `-u` to `origin/<branch>`
+ * (`untracked`), it was never pushed (`none`), its upstream was deleted (`gone`), or its upstream is the base itself (`base`).
+ */
+export type UpstreamState = 'tracking' | 'untracked' | 'none' | 'gone' | 'base';
+
+/** The base a list or stack compares against: its name, where it came from, a named one this clone lacks, and the base without the view's choice. */
+export interface BaseRef {
+  readonly ref: string | null;
+  readonly source: BaseSource;
+  readonly missing?: string;
+  readonly repository: string | null;
+}
+
 /** The `changes` answer. */
 export interface ChangesList {
   readonly scopeGen: number;
   /** The merge base, or null when there is none and `base` means HEAD. */
   readonly base: string | null;
   readonly head: string;
-  /** The range the rows compare, as asked for with `from` and `to`: `base`, `HEAD` or a commit's ID, to `worktree`, `HEAD` or a commit's ID. */
+  /**
+   * The range the rows compare, as asked for with `from` and `to`: `base`, `upstream`, `HEAD` or a commit's ID, to `worktree`, `HEAD` or a
+   * commit's ID; `auto` is answered as the point it chose, `upstream` or `base`.
+   */
   readonly from: string;
   readonly to: string;
+  /** The commit the rows compare from. */
+  readonly start: string;
+  readonly baseRef: BaseRef;
+  /** The current branch's upstream and how it relates; null for a detached HEAD. */
+  readonly upstream: { readonly ref: string; readonly state: UpstreamState } | null;
   /** The commits since the base, newest first, the first 200; `commitsMore` when there are more. */
   readonly commits: readonly CommitInfo[];
   readonly commitsMore: boolean;
@@ -123,7 +148,22 @@ export interface StackData {
   readonly notice: { readonly text: string; readonly title?: string; readonly at: number | null } | null;
   readonly pr?: { readonly number: number; readonly state: PullState; readonly url: string };
   readonly links: readonly StackLink[];
-  readonly main: { readonly ref: string | null; readonly behind: number | null; readonly fetchedAt: number | null };
+  /** The base, how far HEAD is behind it, and when this clone last fetched. */
+  readonly main: BaseRef & { readonly behind: number | null; readonly fetchedAt: number | null };
+  /** The current branch's upstream, null for a detached HEAD: counts as of the last fetch or push, and the listed own commits not on it. */
+  readonly upstream: StackUpstream | null;
+  /** The branches a view's base may be changed to. */
+  readonly refs: { readonly remote: readonly string[]; readonly local: readonly string[] };
+}
+
+export interface StackUpstream {
+  readonly ref: string;
+  readonly state: UpstreamState;
+  readonly ahead: number | null;
+  readonly behind: number | null;
+  /** Null when git could not tell which commits the upstream lacks. */
+  readonly unpushed: readonly string[] | null;
+  readonly fetchedAt: number | null;
 }
 
 /** The `tree` answer: the paths git lists in the worktree, sorted, and what it ignores, a folder as `<path>/`; with `dir`, an ignored folder's entries alone. */
@@ -143,7 +183,9 @@ export interface SearchData {
   readonly more: boolean;
 }
 
-export const RANGE_EXPECTED = 'Expected from base, HEAD or a commit, and to worktree or a commit.';
+export const RANGE_EXPECTED = 'Expected from base, upstream, auto, HEAD or a commit, and to worktree or a commit.';
+
+export const BASE_QUERY_EXPECTED = 'Expected base as a branch git names, such as origin/develop.';
 
 export const DIFF_EXPECTED = 'Expected a path relative to the worktree, sides 0 or 1, and ws ignore or none.';
 
@@ -166,6 +208,9 @@ export type Worktree = { wt: string };
 
 /** A range's points (`parseRange` in the server), every change since the base when both are left out. */
 export type Range = { from?: string; to?: string };
+
+const baseSource = oneOf<BaseSource>('view', 'repository', 'default');
+const upstreamState = oneOf<UpstreamState>('tracking', 'untracked', 'none', 'gone', 'base');
 
 const commit = viewOf<CommitInfo>({ sha: text, parent: nullOr(text), subject: text, authored: numberSchema, committed: numberSchema });
 
@@ -192,6 +237,9 @@ export const CHANGES: Route<Range & Worktree, ChangesList, 'GET'> = {
     head: text,
     from: text,
     to: text,
+    start: text,
+    baseRef: viewOf<BaseRef>({ ref: nullOr(text), source: baseSource, missing: optionalText, repository: nullOr(text) }),
+    upstream: nullOr(viewOf<NonNullable<ChangesList['upstream']>>({ ref: text, state: upstreamState })),
     commits: arrayOf(commit),
     commitsMore: booleanSchema,
     rows: arrayOf(row),
@@ -308,7 +356,9 @@ export const STACK: Route<{ refresh?: string } & Worktree, StackData, 'GET'> = {
     notice: nullOr(objectOf<NonNullable<StackData['notice']>>({ text, title: optionalText, at: nullOr(numberSchema) })),
     pr: absentOr(pull),
     links: arrayOf(link),
-    main: objectOf<StackData['main']>({ ref: nullOr(text), behind: nullOr(numberSchema), fetchedAt: nullOr(numberSchema) }),
+    main: objectOf<StackData['main']>({ ref: nullOr(text), source: baseSource, missing: optionalText, repository: nullOr(text), behind: nullOr(numberSchema), fetchedAt: nullOr(numberSchema) }),
+    upstream: nullOr(objectOf<StackUpstream>({ ref: text, state: upstreamState, ahead: nullOr(numberSchema), behind: nullOr(numberSchema), unpushed: nullOr(arrayOf(text)), fetchedAt: nullOr(numberSchema) })),
+    refs: objectOf<StackData['refs']>({ remote: arrayOf(text), local: arrayOf(text) }),
   }),
   access: page,
   timeoutMs: READ_MS,
@@ -380,10 +430,29 @@ function inBrowser<R extends { path: string; access: object }>(route: R): R {
   return { ...route, path: route.path.replace(PAGE_COMMAND_PATH, `${PAGE_COMMAND_PATH}browse/`), access: browse };
 }
 
-export const BROWSE_CHANGES = inBrowser(CHANGES);
-export const BROWSE_DIFF = inBrowser(DIFF);
-export const BROWSE_FILE = inBrowser(FILE);
-export const BROWSE_FILE_RAW = inBrowser(FILE_RAW);
-export const BROWSE_STACK = inBrowser(STACK);
+/** The base the browser's view compares against in place of the repository's, which the browser keeps in the page alone. */
+export type ViewBase = { base?: string };
+
+/** `schema` with the browser's optional `base`, checked as text here and as a branch name by the server. */
+function withBase<T>(schema: Schema<T>): Schema<T & ViewBase> {
+  return {
+    parse: (value) => {
+      const parsed = schema.parse(value);
+      const base = isObject(value) ? value['base'] : undefined;
+
+      if ('error' in parsed) {
+        return parsed;
+      }
+
+      return base === undefined ? { value: parsed.value as T & ViewBase } : typeof base === 'string' ? { value: { ...parsed.value, base } } : { error: BASE_QUERY_EXPECTED };
+    },
+  };
+}
+
+export const BROWSE_CHANGES: Route<Range & Worktree & ViewBase, ChangesList, 'GET'> = { ...inBrowser(CHANGES), input: withBase(CHANGES.input) };
+export const BROWSE_DIFF: Route<DiffQuery & ViewBase, DiffData, 'GET'> = { ...inBrowser(DIFF), input: withBase(DIFF.input) };
+export const BROWSE_FILE: Route<FileQuery & ViewBase, FileData, 'GET'> = { ...inBrowser(FILE), input: withBase(FILE.input) };
+export const BROWSE_FILE_RAW: FileRoute<FileQuery & ViewBase> = { ...inBrowser(FILE_RAW), input: withBase(FILE_RAW.input) };
+export const BROWSE_STACK: Route<{ refresh?: string } & Worktree & ViewBase, StackData, 'GET'> = { ...inBrowser(STACK), input: withBase(STACK.input) };
 export const BROWSE_TREE = inBrowser(TREE);
 export const BROWSE_SEARCH = inBrowser(SEARCH);
