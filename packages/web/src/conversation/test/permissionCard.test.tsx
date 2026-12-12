@@ -1,0 +1,143 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
+import type { PermissionCard, SessionView } from '@volant/shared/routes/sessionRoutes';
+import { mount } from '../../shell/island.js';
+import { askerText, codeSpans, PermissionCardView, timeLeft } from '../permissionCard.js';
+import type { PermissionCardActions } from '../permissionCard.js';
+import { html } from '../../test/html.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
+
+const NOW = 1_000_000;
+const card: PermissionCard = {
+  id: 'L:3',
+  tool: 'Bash',
+  summary: 'npm test -- --run packages/web',
+  detail: null,
+  asker: { kind: 'agent', label: 'general-purpose agent' },
+  why: 'Run the web unit tests',
+  since: NOW - 5_000,
+  expires: NOW + 102_000,
+  decisions: [
+    { id: 'no', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+    { id: 'always', kind: 'allow-always', label: 'Allow `npm test *` in this project' },
+    { id: 'once', kind: 'allow-once', label: 'Allow once' },
+  ],
+  more: true,
+  notNow: null,
+};
+const session = { id: 's1', state: 'waiting', modes: { active: ['terminal'] } } as unknown as SessionView;
+
+function drawn(shown: PermissionCard = card, openConsole: (() => void) | null = () => {}, host = document.createElement('div')) {
+  const actions: PermissionCardActions & { answerPermission: ReturnType<typeof vi.fn> } = { answerPermission: vi.fn(async (): Promise<string | null> => null), requestValue: vi.fn(), openConsole, interrupt: vi.fn() };
+  document.body.append(host);
+  mount(host, <PermissionCardView card={shown} session={session} who="Claude" values={new Map([['L:3:reason', 'Use pnpm']])} actions={actions} now={() => NOW} />);
+
+  const button = (id: string) => host.querySelector<HTMLButtonElement>(`button[data-decision="${id}"]`)!;
+
+  return { host, actions, button };
+}
+
+describe('the permission card', () => {
+  it('names who asks, writes code spans and counts down the agent’s own deadline', () => {
+    expect(askerText(card, 'Claude')).toBe("Claude's general-purpose agent asks to use Bash");
+    expect(askerText({ ...card, asker: { kind: 'main' } }, 'Codex')).toBe('Codex asks to use Bash');
+    expect(html(<>{codeSpans('Allow `npm test *` here')}</>)).toBe('Allow <code>npm test *</code> here');
+    expect([timeLeft(NOW + 102_000, NOW), timeLeft(NOW + 500, NOW), timeLeft(NOW, NOW)]).toEqual(['1:42', '0:01', null]);
+  });
+
+  it('draws the call, Allow once first and primary, the Deny with its reason, and the Console for the choices it leaves out', () => {
+    const { host } = drawn();
+
+    expect(host.querySelector('.permission-asker')?.textContent).toBe("Claude's general-purpose agent asks to use Bash");
+    expect(host.querySelector('.permission-countdown')?.textContent).toBe('Ends in 1:42');
+    expect(host.querySelector('.permission-summary')?.textContent).toBe('npm test -- --run packages/web');
+    expect([...host.querySelectorAll('.request-actions button')].map((one) => [one.textContent, one.classList.contains('primary')])).toEqual([
+      ['Allow once', true],
+      ['Allow npm test * in this project', false],
+    ]);
+    expect(host.querySelector<HTMLInputElement>('.permission-deny input')?.value).toBe('Use pnpm');
+    expect(host.querySelector('.permission-more')?.textContent).toBe('More choices in the ConsoleOpen console');
+  });
+
+  it('sends Allow once and a Deny at once, and Allow always only on its second press, which a press elsewhere or a changed card disarms', async () => {
+    const { host, actions, button } = drawn();
+
+    await act(async () => button('once').click());
+    await act(async () => button('no').click());
+    expect(actions.answerPermission.mock.calls).toEqual([
+      ['L:3', 'once'],
+      ['L:3', 'no'],
+    ]);
+
+    await act(async () => button('always').click());
+    expect(button('always').textContent).toBe('Press again: Allow npm test * in this project');
+    expect(host.querySelector('.permission-armed')).not.toBeNull();
+    expect(actions.answerPermission).toHaveBeenCalledTimes(2);
+
+    // A press elsewhere disarms it.
+    await act(() => void host.querySelector('.permission-summary')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    expect(button('always').textContent).toBe('Allow npm test * in this project');
+
+    await act(async () => button('always').click());
+    await act(async () => button('always').click());
+    expect(actions.answerPermission).toHaveBeenLastCalledWith('L:3', 'always');
+  });
+
+  it('never takes a press as the confirmation once the card changed under the same decision, or after the focus moved away', async () => {
+    const host = document.createElement('div');
+    const { actions, button } = drawn(card, () => {}, host);
+
+    await act(async () => button('always').click());
+    // The keyboard moves the focus to the Deny field and back.
+    await act(async () => void host.querySelector('.permission-deny input')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
+    await act(async () => button('always').click());
+    expect(actions.answerPermission).not.toHaveBeenCalled();
+    expect(button('always').textContent).toBe('Press again: Allow npm test * in this project');
+
+    // The same decision now saves another rule: armed for the old one, it arms again.
+    let now = drawn(card, () => {}, host);
+
+    await act(async () => void (now = drawn({ ...card, decisions: card.decisions.map((one) => (one.id === 'always' ? { ...one, label: 'Allow `npm *` in this project' } : one)) }, () => {}, host)));
+    await act(async () => now.button('always').click());
+    expect(now.actions.answerPermission).not.toHaveBeenCalled();
+    expect(now.button('always').textContent).toBe('Press again: Allow npm * in this project');
+
+    // Armed, changed and changed back to the very card it was armed on: the next press only arms it again.
+    const armedOn = { ...card, decisions: card.decisions.map((one) => (one.id === 'always' ? { ...one, label: 'Allow `npm *` in this project' } : one)) };
+
+    await act(async () => void (now = drawn({ ...armedOn, notNow: 'Reading the terminal…' }, () => {}, host)));
+    await act(async () => void (now = drawn(armedOn, () => {}, host)));
+    await act(async () => now.button('always').click());
+    expect(now.actions.answerPermission).not.toHaveBeenCalled();
+    expect(now.button('always').textContent).toBe('Press again: Allow npm * in this project');
+    await act(async () => now.button('always').click());
+    expect(now.actions.answerPermission).toHaveBeenCalledWith('L:3', 'always');
+  });
+
+  it("keeps the Deny reason as typed when the card draws again, and shows the server's refusal in the card", async () => {
+    const { host, actions, button } = drawn();
+    const field = host.querySelector<HTMLInputElement>('.permission-deny input')!;
+
+    field.value = 'Use pnpm instead';
+    await act(async () => button('always').click());
+    expect(field.value).toBe('Use pnpm instead');
+
+    actions.answerPermission.mockResolvedValueOnce('Already answered');
+    await act(async () => button('once').click());
+    expect(host.querySelector('.permission-refused')?.textContent).toBe('Already answered');
+  });
+
+  it('shows why the page cannot answer now, with the screen and no answers, and no Console link where the session has none', () => {
+    const { host } = drawn({ ...card, notNow: "Volant Code's answer stopped partway; finish it in the Console.", detail: ' Bash command\n ❯ 1. Yes\n   2. No' }, null);
+
+    expect(host.querySelector('.permission-not-now')?.textContent).toBe("Volant Code's answer stopped partway; finish it in the Console.");
+    expect(host.querySelector('.permission-screen')?.textContent).toContain('❯ 1. Yes');
+    expect(host.querySelectorAll('button[data-decision]')).toHaveLength(0);
+    expect(host.querySelector('.permission-countdown')).toBeNull();
+    expect(host.querySelector('.permission-more')).toBeNull();
+  });
+});

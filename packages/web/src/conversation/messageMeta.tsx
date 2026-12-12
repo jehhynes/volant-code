@@ -51,16 +51,25 @@ export function voiceMark(item: { origin: string }, details: boolean): VNode | n
 }
 
 /**
- * A message's mark for a held, uncertain or unconfirmed delivery, for its meta line; null otherwise. An unconfirmed one offers Send again
+ * A message's mark for a held, uncertain or unconfirmed delivery, for its meta line; null otherwise. A held one offers Open console
+ * (`openConsole`) while the session has one. An unconfirmed one offers Send again
  * (`resend`), which puts its text back in the composer and sends nothing; without `resend` it offers none.
  */
-export function deliveryMark(item: MessageView, resend?: () => void): VNode | null {
+export function deliveryMark(item: MessageView, resend?: () => void, openConsole?: (() => void) | null): VNode | null {
   if (item.delivery === 'open' && item.hold !== undefined) {
     return (
-      <span class="delivery held" role="status">
-        <span class="codicon codicon-watch" aria-hidden="true"></span>
-        <span>{holdText(item.hold)}</span>
-      </span>
+      <>
+        <span class="delivery held" role="status">
+          <span class="codicon codicon-watch" aria-hidden="true"></span>
+          <span>{holdText(item.hold)}</span>
+        </span>
+        {/* What holds it is answered or cleared in the terminal; a message behind another waits on that one. */}
+        {item.hold.on === 'queue' || openConsole == null ? null : (
+          <button class="resend" type="button" data-action="open-console" onClick={openConsole}>
+            Open console
+          </button>
+        )}
+      </>
     );
   }
 

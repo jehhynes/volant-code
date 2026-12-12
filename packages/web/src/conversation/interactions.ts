@@ -7,7 +7,7 @@ import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { Send } from '@volant/shared/routes/conversationRoutes';
-import { ANSWER, INTERRUPT, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, INTERRUPT, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import type { PromptKeyName } from '@volant/shared/routes/sessionInputRoutes';
 import { cardSteps, currentStep, picked } from '@volant/shared/conversation/questions';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -349,6 +349,26 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       showToast(String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its terminal.'));
     }
   };
+  /**
+   * Answers a permission card of the session shown with one of its decisions, with the card's reason when the decision takes one and the field
+   * holds some; the server checks it is still the request the card shows, and says why not.
+   */
+  const answerPermission = async (requestId: string, decision: string): Promise<string | null> => {
+    const current = session.session();
+    const card = current?.permissions?.find((one) => one.id === requestId);
+    const chosen = card?.decisions.find((one) => one.id === decision);
+
+    if (current == null || chosen === undefined) {
+      return 'This prompt has changed; answer the card again.';
+    }
+
+    const typed = chosen.reason === undefined ? '' : (slice.get().requestValues.get(`${requestId}:reason`)?.trim() ?? '');
+    const op = newOp();
+    const reply = await callRetrying(PERMISSION_ANSWER, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId: op, sessionId: current.id, launch: current.launch, requestId, decision, ...(typed === '' ? {} : { reason: typed }) }), SEND_RETRY_MS);
+
+    // The card shows why, in place, while it shows the same request.
+    return 'failed' in reply ? String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its Console.') : null;
+  };
   /** Whether the session shown waits on a prompt in its terminal, which the page reads from its screen while it shows. */
   const promptWanted = (): boolean => session.session()?.interactions.some((one) => one.shape === 'terminal-prompt') === true && document.visibilityState !== 'hidden';
   let promptAsking = false;
@@ -571,6 +591,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       write({ ...slice.get(), requestValues }, !redraw);
     },
     answerRequest: (requestId: string, decision: string | null): void => void answerRequest(requestId, decision),
+    answerPermission,
     /** Interrupt: ends the running turn of the structured session shown, keeping the session and its queued messages; a refusal shows as a toast. */
     interrupt: async (): Promise<void> => {
       const current = session.session();

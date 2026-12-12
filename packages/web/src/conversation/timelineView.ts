@@ -39,7 +39,9 @@ export interface TimelineOwners {
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key'>;
   readonly settings: Pick<WebSettingsSlice, 'get'>;
   readonly list: Pick<ListSlice, 'get'>;
-  readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'interrupt'>;
+  readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
+  /** The session's Console tab: whether it shows, and choosing it. */
+  readonly console: { shows(): boolean; open(): void };
   readonly composer: Pick<ComposerFeature, 'giveBack'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
@@ -50,7 +52,7 @@ export interface TimelineOwners {
 /** Adds the `folds` slice to the store and draws the timeline in the conversation's pane, which the page's draw gives it. */
 export function timelineView(
   { store, signal, now, panel }: TimelinePorts,
-  { session, connection, settings, list, asked, composer, cards, earlier, documents, dictation }: TimelineOwners,
+  { session, connection, settings, list, asked, console: consoleTab, composer, cards, earlier, documents, dictation }: TimelineOwners,
 ) {
   const folds = store.own<'folds', ReadonlySet<string>>('folds', new Set());
   /** While a fold the page already shows open or closed is written: it asks for no draw. */
@@ -112,6 +114,10 @@ export function timelineView(
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
     interrupt: () => void asked.interrupt(),
+    answerPermission: (requestId, decision) => asked.answerPermission(requestId, decision),
+    get openConsole() {
+      return consoleTab.shows() ? () => consoleTab.open() : null;
+    },
     openArtifact: (path) => documents.openArtifact(path),
   };
   let place: ReplyPlace | null = null;

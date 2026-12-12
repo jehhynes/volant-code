@@ -488,6 +488,9 @@ describe('drawing', () => {
     expect(html(turnRow(session({ state: 'running' }), false, 'Claude'))).toBe('');
     // A request's card stands in for the row, even before the session's waiting state comes.
     expect(html(turnRow(session({ state: 'running', interactions: [{ shape: 'request', id: 'q', title: 'Pick', kind: 'question', questions: [], decisions: [] }] }), true, 'Codex'))).toBe('');
+    // A permission card draws itself, so no waiting row points to the terminal.
+    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'permission' }), true, 'Claude'))).toContain('Waiting for permission');
+    expect(html(turnRow(session({ state: 'waiting', waitingFor: 'permission', permissions: [{ id: 'L:1', tool: 'Bash', summary: 'ls', detail: null, asker: { kind: 'main' }, why: null, since: 0, expires: null, decisions: [], more: false, notNow: null }] }), true, 'Claude'))).toBe('');
     expect(html(turnRow(session({ state: 'waiting', waitingFor: 'question', interactions: [{ shape: 'request', id: 'q', title: 'Pick', kind: 'question', questions: [], decisions: [] }] }), true, 'Codex'))).toBe('');
     // A prompt in the terminal does not: the row says who asks there.
     expect(html(turnRow(session({ state: 'waiting', waitingFor: 'question', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks you' }] }), true, 'Claude'))).toMatch(/codicon-question[\s\S]*Waiting for your answer[\s\S]*Claude asks in its terminal; answer it there\./);

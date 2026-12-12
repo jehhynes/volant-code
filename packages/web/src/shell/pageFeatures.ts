@@ -591,7 +591,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
-    { session, connection: link, settings: settingsShown, list: listed, asked, composer, cards, earlier, documents, dictation: cardMic },
+    { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: () => consoleKind.shows?.() === true, open: () => tabs.choose(consoleKind) }, composer, cards, earlier, documents, dictation: cardMic },
   );
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
   // The reply fades (replyFades.ts), fitted to the replies the timeline draws.

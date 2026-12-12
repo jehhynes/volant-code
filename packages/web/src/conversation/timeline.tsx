@@ -5,6 +5,7 @@ import type { ComponentChild, VNode } from 'preact';
 import { fullTime } from '../shell/formatTime.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
+import { PermissionCardView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
 import type { ItemView, MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
@@ -51,6 +52,10 @@ export interface TimelineActions {
   answerRequest(requestId: string, decision: string | null): void;
   /** Ends the running turn of the structured session shown. */
   interrupt(): void;
+  /** Answers a permission card with one of its decisions, with its reason when it takes one; resolves once the server answered. */
+  answerPermission(requestId: string, decision: string): Promise<string | null>;
+  /** Opens the session's Console tab; null while it has none. */
+  openConsole: (() => void) | null;
   /** An artifact's card: opens its tab. */
   openArtifact(path: string): void;
 }
@@ -67,7 +72,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
   // An answer message shows as the Answers bubble; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
-  const marks = [voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item))];
+  const marks = [voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole)];
   const meta = marks.some((mark) => mark !== null) || shown;
 
   return (
@@ -473,6 +478,9 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
           {spinner}
         </ol>
       )}
+      {(state.session.permissions ?? []).map((card) => (
+        <PermissionCardView key={card.id} card={card} session={state.session} who={state.asker} values={state.requestValues} actions={actions} now={() => Date.now()} />
+      ))}
       {requests.length > 0
         ? requests.map((request) => <Request key={request.id} request={request} values={state.requestValues} session={state.session} />)
         : shownPrompt?.prompt != null && terminalPrompt !== undefined
@@ -496,7 +504,7 @@ export function askerOf(header: PageHeader | null, session: SessionView | null):
  * icon in the warning colour, and `who` asks there. A request the page answers draws its own card instead.
  */
 export function turnRow(session: SessionView | null, awaiting: boolean, who: string, prompted = false): VNode | null {
-  const requested = session?.interactions.some((one) => one.shape === 'request') === true;
+  const requested = session?.interactions.some((one) => one.shape === 'request') === true || (session?.permissions?.length ?? 0) > 0;
 
   if (session?.state === 'waiting' && session.waitingFor !== null && !requested) {
     const label = session.waitingFor === 'question' ? 'Waiting for your answer' : session.waitingFor === 'permission' ? 'Waiting for permission' : 'Waiting in the terminal';

@@ -101,6 +101,35 @@
 .request-button { min-height: var(--vc-target, auto); padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
 }
+/* A permission card: who asks and the agent's own deadline, the call's one line, then the answers, the Allow once first. */
+.permission {
+  & .request-title { flex-wrap: wrap; }
+  & .permission-asker { flex: 1 1 auto; min-width: 0; }
+  & .permission-countdown { flex: none; color: var(--vc-muted); font-weight: normal; font-size: var(--vc-em-detail); font-variant-numeric: tabular-nums; }
+  & .permission-summary { display: block; margin: 0 0 var(--vc-gap-stack); padding: var(--vc-space) calc(var(--vc-space) * 2); border-radius: var(--vc-radius-control); background: var(--vc-terminal-background); color: var(--vc-terminal-foreground); font-family: var(--vc-code-font, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+  & .permission-why, & .permission-not-now, & .permission-armed { margin: 0 0 var(--vc-gap-stack); }
+  & .permission-refused { margin: var(--vc-gap-stack) 0 0; color: var(--vc-warning); }
+  /* The screen's lines of a dialog the page cannot answer, wrapped in the pane rather than scrolling inside it. */
+  & .permission-screen { font-size: calc(var(--vc-font-size) * 12 / 13); line-height: 1.35; }
+  & .permission-armed { color: var(--vc-muted); font-size: var(--vc-em-detail); }
+  & .permission-detail { margin: 0 0 var(--vc-gap-stack);
+    & summary { display: flex; align-items: center; min-height: var(--vc-target, auto); cursor: pointer; }
+    & pre { margin: var(--vc-space) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  }
+  & .request-button.primary { border-color: var(--vc-button); background: var(--vc-button); color: var(--vc-button-foreground);
+    @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
+  }
+  & .request-button.armed { border-color: var(--vc-warning); outline: 1px solid var(--vc-warning); }
+  & .request-button:disabled { opacity: 0.6; cursor: default; }
+  & .permission-deny { display: flex; gap: var(--vc-gap-stack); align-items: stretch; margin-top: var(--vc-gap-stack);
+    & .request-reason { flex: 1 1 auto; min-width: 0; margin: 0; }
+  }
+  & .permission-more { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 3); margin: var(--vc-gap-stack) 0 0; color: var(--vc-muted); font-size: var(--vc-em-detail);
+    & button.link { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+      @media (hover: hover) { &:hover { text-decoration: underline; } }
+    }
+  }
+}
 /* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a 20 px gutter for the
    replies' dots, a shallower list indent, and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging
    apps leave. */
