@@ -16,6 +16,8 @@ interface Control {
   readonly fits: boolean;
   readonly labelFits: boolean | null;
   readonly shaFits: boolean | null;
+  /** Whether it holds the dot that says another worktree has new changes. */
+  readonly dot: boolean;
 }
 
 interface Bar {
@@ -91,7 +93,7 @@ async function bars(width: number, touch: boolean, phone = false): Promise<Bar[]
         controls: [...bar.querySelectorAll<HTMLElement>('button[data-action]')].map((one) => {
           const box = one.getBoundingClientRect();
 
-          return { action: one.dataset['action']!, left: box.left, right: box.right, fits: fits(one)!, labelFits: fits(one.querySelector('.bar-dropdown-label')), shaFits: fits(one.querySelector('.changes-range-sha')) };
+          return { action: one.dataset['action']!, left: box.left, right: box.right, fits: fits(one)!, labelFits: fits(one.querySelector('.bar-dropdown-label')), shaFits: fits(one.querySelector('.changes-range-sha')), dot: one.querySelector('.worktree-dot') !== null };
         }),
       };
     });
@@ -132,7 +134,7 @@ describe('the Changes bar in a real browser', () => {
         for (const bar of await bars(width, touch)) {
           const control = (action: string): Control => bar.controls.find((one) => one.action === action)!;
 
-          expect(bar.controls.map((one) => one.action), bar.name).toEqual(['tree-flyout', 'worktree-chip', 'changes-menu', 'changes-range', 'changes-more']);
+          expect(bar.controls.map((one) => one.action), bar.name).toEqual(['tree-flyout', 'changes-menu', 'changes-range', 'changes-more']);
           // In order, inside the bar, none over the next.
           expect(bar.controls[0]!.left, bar.name).toBeGreaterThanOrEqual(bar.left - 0.5);
           expect(bar.controls.at(-1)!.right, bar.name).toBeLessThanOrEqual(bar.right + 0.5);
@@ -143,7 +145,7 @@ describe('the Changes bar in a real browser', () => {
           // Each control holds its content; only the range's label and a long worktree name are cut.
           for (const one of bar.controls) expect(one.fits, `${bar.name}: ${one.action}`).toBe(true);
           expect(control('changes-menu').labelFits, bar.name).toBe(true);
-          expect(control('worktree-chip').labelFits, bar.name).toBe(bar.name !== 'long-worktree');
+          expect(control('tree-flyout').labelFits, bar.name).toBe(bar.name !== 'long-worktree');
 
           // A commit's SHA shows whole; the long subject is cut at 590 px.
           if (bar.name === 'commit' || bar.name === 'long-worktree') {
@@ -154,9 +156,11 @@ describe('the Changes bar in a real browser', () => {
             expect(control('changes-range').labelFits).toBe(false);
           }
 
-          // A long worktree name takes at most a quarter of the bar.
-          const chip = control('worktree-chip');
+          // The chip, first, shows and hides the tree; it has the dot while another worktree has new changes, and a lone worktree's has none.
+          const chip = control('tree-flyout');
 
+          expect(chip.dot, bar.name).toBe(bar.name !== 'alone');
+          // A long worktree name takes at most a quarter of the bar.
           expect(chip.right - chip.left, bar.name).toBeLessThanOrEqual((bar.right - bar.left) / 4 + 0.5);
         }
       });
@@ -166,7 +170,7 @@ describe('the Changes bar in a real browser', () => {
   for (const width of [320, 375]) {
     it(`keeps every control inside a phone's bar and apart, the chip's name, the SHA and on the narrowest Go to's count giving way, ${width} px wide`, async () => {
       for (const bar of await bars(width, true, true)) {
-        expect(bar.controls.map((one) => one.action), bar.name).toEqual(['tree-flyout', 'worktree-chip', 'changes-menu', 'changes-range', 'changes-more']);
+        expect(bar.controls.map((one) => one.action), bar.name).toEqual(['tree-flyout', 'changes-menu', 'changes-range', 'changes-more']);
         expect(bar.controls[0]!.left, bar.name).toBeGreaterThanOrEqual(bar.left - 0.5);
         expect(bar.controls.at(-1)!.right, bar.name).toBeLessThanOrEqual(bar.right + 0.5);
         for (const [at, one] of bar.controls.slice(1).entries()) {

@@ -56,19 +56,39 @@ describe("a work item's worktrees", () => {
     expect(repoRows()).toHaveLength(3);
   });
 
-  it('shows no REPOSITORIES with one worktree, and names it in the bar in the chip’s place, with its path and branch in the tooltip', async () => {
+  it('shows no REPOSITORIES with one worktree, and names it in the bar’s chip with no dot, its path and branch in the tooltip', async () => {
     fixture.worktreeAnswers.push(answer([row('/wt', { session: true, branch: 'main' })]));
     await fixture.start(390);
     await fixture.openTab();
 
     expect(fixture.tree().querySelector('[data-section="repos"]')).toBeNull();
-    expect(fixture.root.querySelector('.worktree-chip')).toBeNull();
     expect(fixture.tree().querySelector('.tree-head')!.classList.contains('with-repositories')).toBe(false);
 
-    const label = fixture.root.querySelector<HTMLElement>('.changes-bar > .worktree-label')!;
+    const chip = fixture.root.querySelector<HTMLElement>('.changes-bar > .worktree-chip')!;
 
-    expect(label.textContent).toBe('wt');
-    expect(label.title).toBe('/wt\nmain');
+    expect(chip.querySelector('.worktree-chip-name')!.textContent).toBe('wt');
+    expect(chip.querySelector('.worktree-dot')).toBeNull();
+    expect(chip.getAttribute('aria-label')).toBe('Show the tree and worktrees, worktree wt');
+    // A phone's tree never pins, so Ctrl+B shows and hides it.
+    expect(chip.title).toBe('/wt\nmain\nShow or hide the tree (Ctrl+B)');
+    act(() => chip.click());
+    await rendered();
+    expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('names the folder the tab reads in the chip before the worktrees are read', async () => {
+    // No answer to the list of worktrees: it stays unread.
+    fixture.worktreeAnswers.push(new Promise(() => undefined) as never);
+    await fixture.start(390);
+    await fixture.openTab();
+
+    const chip = fixture.root.querySelector<HTMLElement>('.changes-bar > .worktree-chip')!;
+
+    // The session's folder, which the tabs read until the list says otherwise.
+    expect(chip.querySelector('.worktree-chip-name')!.textContent).toBe('wt');
+    expect(chip.title).toBe('/wt\nShow or hide the tree (Ctrl+B)');
+    expect(chip.querySelector('.worktree-dot')).toBeNull();
   });
 
   it('picks a worktree for every device, the tab staying open and reading there, and follows another device’s pick', async () => {
@@ -164,6 +184,7 @@ describe("a work item's worktrees", () => {
       note: fixture.root.querySelector('.diff-view > .diff-host .empty')?.textContent ?? null,
       switching: fixture.root.querySelector('.diff-view')!.classList.contains('switching'),
       selected: repoRows().findIndex((one) => one.classList.contains('selected')),
+      chip: fixture.root.querySelector('.changes-bar .worktree-chip-name')?.textContent,
     });
 
     it('moves the choice at once and keeps showing the worktree before until the chosen one is read, then shows it in one change', async () => {
@@ -183,8 +204,11 @@ describe("a work item's worktrees", () => {
       expect(shown()).toEqual({ ...before, switching: true, selected: 1 });
       watch.observe(fixture.root, { subtree: true, childList: true, characterData: true, attributes: true });
       release();
-      await vi.waitFor(() => expect(shown()).toMatchObject({ repo: 'auth-repo', worktree: 'auth', switching: false, selected: 1 }));
+      await vi.waitFor(() => expect(shown()).toMatchObject({ repo: 'auth-repo', worktree: 'auth', switching: false, selected: 1, chip: 'auth' }));
       watch.disconnect();
+      // The chip names what the pane shows: web until auth shows.
+      expect(before.chip).toBe('web');
+      expect(draws.filter((one) => (one.chip === 'auth') !== (one.repo === 'auth-repo'))).toEqual([]);
       // No draw between showed an empty or loading pane: each showed web, or auth.
       expect(draws.filter((one) => one.repo !== before.repo && one.repo !== 'auth-repo')).toEqual([]);
       expect(draws.filter((one) => one.note === 'Reading the changes…')).toEqual([]);
@@ -292,7 +316,7 @@ describe("a work item's worktrees", () => {
     }
   });
 
-  it("puts a chip in the Changes bar while the tree is not pinned, which opens the flyout at REPOSITORIES, with the dot for another worktree's changes", async () => {
+  it("puts the chip in the Changes bar, which shows and hides the flyout at REPOSITORIES, with the dot for another worktree's changes", async () => {
     fixture.worktreeAnswers.push(answer([row('/wt/web'), row('/wt/auth', { fresh: true }), row('/wt', { session: true })]));
     const { source } = await fixture.start(390);
 
@@ -304,13 +328,65 @@ describe("a work item's worktrees", () => {
 
     expect(chip.querySelector('.worktree-chip-name')!.textContent).toBe('web');
     expect(chip.querySelector('.worktree-dot')).not.toBeNull();
-    expect(fixture.root.querySelector('.worktree-label')).toBeNull();
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.root.querySelectorAll('.changes-bar [data-action="tree-flyout"]')).toHaveLength(1);
+
+    // The flyout opens at its top, REPOSITORIES, wherever it was scrolled to before.
+    const scroller = fixture.tree().querySelector<HTMLElement>('.tree-scroll')!;
+    let scrolledTo: number | null = null;
+
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => scrolledTo ?? 120, set: (top: number) => void (scrolledTo = top) });
     act(() => chip.click());
     await rendered();
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
-    expect(fixture.tree().querySelector('[data-section="repos"]')).not.toBeNull();
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(scroller.firstElementChild!.matches('[data-section="repos"]')).toBe(true);
+    expect(scrolledTo).toBe(0);
     // REPOSITORIES and the chip name the worktree, so a phone's tree drops its head (changes.css).
     expect(fixture.tree().querySelector('.tree-head')!.classList.contains('with-repositories')).toBe(true);
+
+    // A second click hides it.
+    act(() => chip.click());
+    await rendered();
+    expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('unpins a pinned tree from the chip, and starts the Files tree with REPOSITORIES, whose rows choose a worktree', async () => {
+    const { source } = await start();
+    const view = () => fixture.root.querySelector<HTMLElement>('.diff-view')!;
+    const chip = () => fixture.root.querySelector<HTMLElement>('.changes-bar .worktree-chip')!;
+
+    expect(view().classList.contains('tree-pinned')).toBe(true);
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(chip().title).toBe('/wt/web\nweb\nShow or hide the tree (Ctrl+B pins it)');
+    act(() => chip().click());
+    await rendered();
+    expect(localStorage.getItem('volant.changesTreePinned')).toBe('0');
+    expect(view().classList.contains('tree-pinned')).toBe(false);
+    expect(view().classList.contains('tree-open')).toBe(false);
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+
+    await fixture.openFilesTab();
+
+    const files = () => fixture.root.querySelector<HTMLElement>('.diff-view.files-view')!;
+    const filesChip = () => files().querySelector<HTMLElement>('.changes-bar .worktree-chip')!;
+
+    // Files opens its tree with no file shown; its chip names the worktree and has the dot, with no menu of its own.
+    expect(files().classList.contains('tree-open')).toBe(true);
+    expect(filesChip().querySelector('.worktree-chip-name')!.textContent).toBe('web');
+    expect(filesChip().hasAttribute('aria-expanded')).toBe(false);
+    expect(files().querySelector('.changes-tree .tree-scroll')!.firstElementChild!.matches('[data-section="repos"]')).toBe(true);
+
+    const rows = [...files().querySelectorAll<HTMLElement>('.changes-tree .worktree-row')];
+
+    expect(rows.map((one) => one.querySelector('.worktree-name')!.textContent)).toEqual(['web', 'auth', 'wt']);
+    act(() => rows[1]!.querySelector<HTMLElement>('.tree-row')!.click());
+    await rendered();
+    await vi.waitFor(() => expect(posted('/v1/conversation/worktree-pick')).toHaveLength(1));
+    // Choosing one closes the flyout, as choosing a file does.
+    expect(files().classList.contains('tree-open')).toBe(false);
+    void source;
   });
 
   it('moves off a worktree whose folder went, once a read of the list leaves it out, with no new scope', async () => {

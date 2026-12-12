@@ -33,7 +33,7 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
     };
   const list = repository.list;
 
-  const bar = (shown: Shown, treeButton: VNode | null) => {
+  const bar = (shown: Shown, chip: VNode) => {
     const handlers: ChangesBarHandlers = {
       back: changes.back,
       open: (path) => changes.openChanges(path),
@@ -60,7 +60,7 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
           changes={changes.tabView()}
           wrapped={shown.wrap}
           tree={{
-            treeButton,
+            chip,
             fileOpen: file !== null,
             file:
               file === null ? null : (

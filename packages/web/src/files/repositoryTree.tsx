@@ -7,7 +7,7 @@ import { Menu } from '../shell/menu.js';
 import { markScroll, menuPlace } from '../shell/menuPlace.js';
 import { baseName, dirName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
 import type { TreeMode, TreeOption, TreeState, IgnoredSet } from './repositoryModel.js';
-import { useWorktreeChoice } from './worktreeRow.js';
+import { RepositoriesSection, useWorktreeChoice } from './worktreeRow.js';
 
 /** What every tab's tree does: open or close a row, pin the tree, and search. */
 export interface TreeHandlers {
@@ -43,7 +43,8 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
   const pinLabel = pinned ? 'Unpin the tree' : mode === 'files' ? 'Pin the tree beside the file' : 'Pin the tree beside the diffs';
   const root = stack?.root ?? '';
   const handlers = TreeHandlersContext.use();
-  // REPOSITORIES names the worktree, and the bar's chip too, so a phone's Changes tree drops the head that names it a third time (changes.css).
+  // REPOSITORIES names the worktree, and the bar's chip too, so a phone's Changes tree drops the head that names it a third time (changes.css);
+  // Files' head holds its Refresh, so it stays.
   const choice = useWorktreeChoice();
   const repositories = mode === 'changes' && choice !== null;
 
@@ -68,8 +69,11 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
         ) : null}
       </div>
       <SearchBox state={state} mode={mode} />
-      {/* The header and search stay put; everything under them scrolls as one. */}
-      <div class="tree-scroll">{mode === 'files' ? (state.text && state.query.trim() !== '' ? <SearchResults state={state} selectedFile={selectedFile} /> : <Explorer state={state} selectedPath={selectedFile?.path ?? null} />) : changes()}</div>
+      {/* The header and search stay put; everything under them, REPOSITORIES first, scrolls as one. */}
+      <div class="tree-scroll">
+        <RepositoriesSection state={state} />
+        {mode === 'files' ? (state.text && state.query.trim() !== '' ? <SearchResults state={state} selectedFile={selectedFile} /> : <Explorer state={state} selectedPath={selectedFile?.path ?? null} />) : changes()}
+      </div>
     </div>
   );
 }

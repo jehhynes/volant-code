@@ -1,5 +1,5 @@
 // The page for changesBar.int.test.ts, bundled for a real browser: the Changes tab's bar with the tree not pinned, drawn once per case, each
-// in a `.diff-view` as wide as the page. A case names the worktree chip's folder and the range the bar shows.
+// in a `.diff-view` as wide as the page. A case names the worktree chip's folder, the range the bar shows, and whether it is the only worktree.
 import { render } from 'preact';
 import type { ChangesList, CommitInfo } from '@volant/shared/routes/changeRoutes';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
@@ -7,7 +7,6 @@ import { ChangesBar, ChangesBarHandlersContext, newChanges } from '../../changes
 import type { ChangesBarHandlers } from '../../changes.js';
 import { ALL_CHANGES } from '../../../files/repositoryModel.js';
 import type { ChangeRange } from '../../../files/repositoryModel.js';
-import { TreeButton } from '../../../files/repositoryPane.js';
 import { WorktreeChip } from '../../../files/worktreeRow.js';
 
 const BASE = '0123456789abcdef0123456789abcdef01234567';
@@ -39,12 +38,13 @@ const LIST: ChangesList = {
 const worktree = (name: string, fresh = false): WorktreeRow =>
   ({ path: `D:/w/${name}`, name, repo: 'app', branch: name, head: HEAD, upstream: null, ahead: null, behind: null, changed: 0, fresh, session: false }) as unknown as WorktreeRow;
 
-/** Each case: the chosen worktree's folder and the range shown. */
-export const CASES: Record<string, { worktree: string; range: ChangeRange }> = {
+/** Each case: the chosen worktree's folder, the range shown, and whether it is the work item's only worktree. */
+export const CASES: Record<string, { worktree: string; range: ChangeRange; alone?: boolean }> = {
   commit: { worktree: 'app', range: { from: SHORT, to: HEAD } },
   all: { worktree: 'app', range: ALL_CHANGES },
   between: { worktree: 'app', range: { from: 'base', to: HEAD } },
   'long-worktree': { worktree: 'app-worktree-for-the-winter-maintenance-release', range: { from: SHORT, to: HEAD } },
+  alone: { worktree: 'app', range: { from: SHORT, to: HEAD }, alone: true },
 };
 
 const handlers = new Proxy({}, { get: () => () => undefined }) as ChangesBarHandlers;
@@ -52,8 +52,8 @@ const bars = document.getElementById('bars')!;
 
 render(
   <ChangesBarHandlersContext.Provider value={handlers}>
-    {Object.entries(CASES).map(([name, { worktree: shown, range }]) => {
-      const rows = [worktree(shown), worktree('other', true)];
+    {Object.entries(CASES).map(([name, { worktree: shown, range, alone = false }]) => {
+      const rows = alone ? [worktree(shown)] : [worktree(shown), worktree('other', true)];
 
       return (
         <div key={name} class="diff-view" data-case={name} style={{ height: 'auto' }}>
@@ -62,12 +62,7 @@ render(
               changes={{ ...newChanges(), list: LIST, range }}
               wrapped={false}
               tree={{
-                treeButton: (
-                  <>
-                    <TreeButton flyout={false} files={false} onClick={() => undefined} />
-                    <WorktreeChip choice={{ rows, selected: rows[0]!.path, choose: () => undefined }} open={() => undefined} />
-                  </>
-                ),
+                chip: <WorktreeChip choice={{ rows, selected: rows[0]!.path, choose: () => undefined }} folder={rows[0]!.path} canPin={false} pressed={false} onClick={() => undefined} />,
                 fileOpen: false,
                 compare: null,
                 layout: 'auto',

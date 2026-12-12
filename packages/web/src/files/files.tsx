@@ -245,8 +245,8 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
       view={view}
       commands={files}
       ports={ports}
-      bar={(shown, treeButton) => [
-        treeButton,
+      bar={(shown, chip) => [
+        chip,
         view.file === null ? null : (
           <RepositoryFileHead
             file={view.file}

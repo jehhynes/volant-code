@@ -211,7 +211,7 @@ describe('the repository tree', () => {
       expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
     });
 
-    it("does not bring back with the tree a menu open when a press on the tree's button closed it", async () => {
+    it("does not bring back with the tree a menu open when a press on the bar's chip closed it", async () => {
       await fixture.start();
       await fixture.openFilesTab();
       document.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
@@ -231,9 +231,12 @@ describe('the repository tree', () => {
       });
       await rendered();
       await fixture.flush();
+      // The press on the chip closed the tree once, and did not reopen it.
+      expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
       document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
       await rendered();
       await fixture.flush();
+      expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
       expect(menu()).toBeNull();
     });
   });
@@ -433,7 +436,7 @@ describe('the repository tree', () => {
 
     expect(view().classList.contains('tree-open')).toBe(true);
     // The bar does not repeat the pane's note.
-    expect([...view().querySelector('.changes-bar')!.childNodes].filter((one) => !(one instanceof Element && one.matches('.worktree-label'))).map((one) => one.textContent).join('')).toBe('');
+    expect([...view().querySelector('.changes-bar')!.childNodes].filter((one) => !(one instanceof Element && one.matches('.worktree-chip'))).map((one) => one.textContent).join('')).toBe('');
     expect(view().querySelector('.diff-host')!.textContent).toBe('Choose a file in the tree to show it here.');
 
     // Closed by hand, the flyout leaves the pane's note; the tab shown again with no file opens it again.
@@ -455,7 +458,7 @@ describe('the repository tree', () => {
     expect(view().classList.contains('tree-open')).toBe(false);
   });
 
-  it("on a phone, names the one worktree in the Files bar, opens the tree with no file, and keeps a file's tools in ⋯", async () => {
+  it("on a phone, names the one worktree in the Files bar's chip, opens the tree with no file, and keeps a file's tools in ⋯", async () => {
     await fixture.start(390);
     await fixture.openFilesTab();
 
@@ -465,8 +468,10 @@ describe('the repository tree', () => {
     expect(document.documentElement.classList.contains('phone')).toBe(true);
     expect(view().classList.contains('tree-open')).toBe(true);
     expect(view().querySelector('.diff-host')!.textContent).toBe('No file open.');
-    expect(bar().querySelector('.worktree-label')!.textContent).toBe('wt');
-    expect(bar().querySelector('.worktree-chip')).toBeNull();
+    // The one worktree's chip has no dot, and shows pressed while the tree is open.
+    expect(bar().querySelector('.worktree-chip-name')!.textContent).toBe('wt');
+    expect(bar().querySelector('.worktree-chip .worktree-dot')).toBeNull();
+    expect(bar().querySelector('.worktree-chip')!.getAttribute('aria-pressed')).toBe('true');
 
     // A tap on the dimmed view beside the flyout closes it, and closed by hand it stays closed.
     view().querySelector<HTMLElement>('.tree-scrim')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
@@ -521,7 +526,8 @@ describe('the repository tree', () => {
 
     expect(view.classList.contains('tree-pinned')).toBe(true);
     expect(view.classList.contains('tree-open')).toBe(false);
-    expect(view.querySelector('[data-action="tree-flyout"]')).toBeNull();
+    // The chip stays, pressed, while the tree is pinned.
+    expect(view.querySelector('[data-action="tree-flyout"]')!.getAttribute('aria-pressed')).toBe('true');
 
     // A file chosen there leaves no flyout to open over it once the page narrows and the tree unpins.
     fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
@@ -537,6 +543,28 @@ describe('the repository tree', () => {
     expect(narrowed.classList.contains('tree-pinned')).toBe(false);
     expect(narrowed.classList.contains('tree-open')).toBe(false);
     expect(narrowed.querySelector('.file-overlay')).not.toBeNull();
+  });
+
+  it('closes the flyout, not the file shown, on Escape from the chip that opened it', async () => {
+    await fixture.start(900);
+    await fixture.openFilesTab();
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+
+    const view = () => fixture.root.querySelector<HTMLElement>('.diff-view.files-view')!;
+    const chip = () => view().querySelector<HTMLElement>('.changes-bar .worktree-chip')!;
+
+    expect(view().classList.contains('tree-open')).toBe(false);
+    chip().focus();
+    act(() => chip().click());
+    await rendered();
+    expect(view().classList.contains('tree-open')).toBe(true);
+    chip().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await rendered();
+    expect(view().classList.contains('tree-open')).toBe(false);
+    expect(view().querySelector('.file-overlay')).not.toBeNull();
+    expect(document.activeElement).toBe(chip());
   });
 
   it('focuses the folder a link names though the page draws while a folder on the way is read', async () => {

@@ -464,7 +464,7 @@ describe('the Changes tree', () => {
     expect(openAtFocus).toBe(true);
   });
 
-  it('never pins on a phone, and Escape in the flyout gives the focus to the tree button', async () => {
+  it('never pins on a phone, and Escape in the flyout gives the focus to the worktree chip', async () => {
     localStorage.setItem('volant.changesTreePinned', '1');
     // A phone in landscape: a wide window on a screen whose short side is a phone's.
     vi.spyOn(window.screen, 'width', 'get').mockReturnValue(1400);
@@ -485,7 +485,7 @@ describe('the Changes tree', () => {
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await rendered();
       expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
-      expect(document.activeElement).toBe(fixture.root.querySelector('.changes-bar .changes-tree-button'));
+      expect(document.activeElement).toBe(fixture.root.querySelector('.changes-bar .worktree-chip'));
       expect(document.documentElement.classList.contains('phone')).toBe(true);
     } finally {
       document.documentElement.classList.remove('phone');
@@ -880,10 +880,10 @@ describe('the Changes tree', () => {
     const back = () => fixture.root.querySelector<HTMLElement>('.changes-bar [data-action="changes-back"]');
 
     expect(back()!.getAttribute('aria-label')).toBe('Back to the diffs');
-    // Back starts the bar for a file shown, after only the tree's button while the tree is not pinned.
+    // The worktree chip, then Back, start the bar for a file shown, the tree pinned or not.
     const actions = () => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action']);
 
-    expect(actions()[0]).toBe('changes-back');
+    expect(actions().slice(0, 2)).toEqual(['tree-flyout', 'changes-back']);
     fixture.tree().querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
     await rendered();
     expect(actions().slice(0, 2)).toEqual(['tree-flyout', 'changes-back']);

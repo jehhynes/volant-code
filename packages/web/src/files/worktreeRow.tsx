@@ -1,11 +1,12 @@
-// A worktree as the Changes tree's REPOSITORIES section and the tabs' worktree chips list it: its folder name, the new-changes dot, its
+// A worktree as the trees' REPOSITORIES section and the bars' worktree chip name it: its folder name, the new-changes dot, its
 // branch with how far it is ahead of and behind its upstream, and its uncommitted files as a badge, or `session` for the session's own folder; the path in the tooltip.
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { VNode } from 'preact';
+import type { Ref, VNode } from 'preact';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
-import { Menu } from '../shell/menu.js';
-import { TreeRow } from './repositoryTree.js';
+import { isOpen } from './repositoryModel.js';
+import type { TreeChoices } from './repositoryModel.js';
+import { ToggleRow, TreeRow } from './repositoryTree.js';
 
 /** The worktrees a work item's tabs choose among, the one they show, and choosing another. */
 export interface WorktreeChoice {
@@ -74,8 +75,8 @@ export function AheadBehind({ row }: { row: { branch: string | null; upstream: s
   );
 }
 
-/** Whether any row but the one shown has changes the operator has not seen, which the chips' dot says. */
-export const freshElsewhere = (choice: WorktreeChoice): boolean => choice.rows.some((row) => row.fresh && row.path !== choice.selected);
+/** Whether any row but the one shown (`shown`, else the one chosen) has changes the operator has not seen, which the chip's dot says. */
+export const freshElsewhere = (choice: WorktreeChoice, shown: string | null = choice.selected): boolean => choice.rows.some((row) => row.fresh && row.path !== shown);
 
 /** One worktree's row, which shows it in both tabs when chosen. */
 export function WorktreeRowView({ row, selected, depth, onChoose }: { row: WorktreeRow; selected: boolean; depth: number; onChoose: (path: string) => void }): VNode {
@@ -114,57 +115,52 @@ export function WorktreeRowView({ row, selected, depth, onChoose }: { row: Workt
   );
 }
 
-/** The bar's worktree name where there is no other to choose, in the chip's place: the folder shown, its path and branch in the tooltip. Only a phone's bar shows it (changes.css). */
-export function WorktreeLabel({ row }: { row: Pick<WorktreeRow, 'path' | 'name' | 'branch' | 'head'> }): VNode {
-  return (
-    <span class="worktree-label" title={row.branch === null && row.head === null ? row.path : `${row.path}\n${branchOf(row)}`}>
-      <span class="codicon codicon-repo" aria-hidden="true"></span>
-      <span class="worktree-label-name">{row.name}</span>
-    </span>
-  );
-}
+/** REPOSITORIES, the first section of both tabs' trees: the work item's worktrees, newest report first, the session's folder last, when it has two or more; choosing one shows it in both tabs. */
+export function RepositoriesSection({ state }: { state: TreeChoices }): VNode | null {
+  const choice = useWorktreeChoice();
 
-/**
- * The bar's worktree chip: the folder shown, a chevron and the dot when another worktree has changes not seen. In the Changes tab it opens
- * the tree's flyout at REPOSITORIES (`open`); in the Files tab it opens a menu of the same rows.
- */
-export function WorktreeChip({ choice, open }: { choice: WorktreeChoice; open?: () => void }): VNode {
-  const shown = choice.rows.find((row) => row.path === choice.selected);
-  const chip = (expanded: boolean, onClick: (event: Event) => void): VNode => (
-    <button class={`bar-dropdown worktree-chip${expanded ? ' open' : ''}`} type="button" data-action="worktree-chip" aria-expanded={expanded} title={`Worktree: ${choice.selected ?? ''}`} aria-label={`Worktree ${shown?.name ?? ''}, choose another`} onClick={onClick}>
-      <span class="codicon codicon-repo" aria-hidden="true"></span>
-      <span class="bar-dropdown-label worktree-chip-name">{shown?.name ?? 'Worktree'}</span>
-      {freshElsewhere(choice) ? <span class="worktree-dot" role="img" aria-label="Another worktree has new changes"></span> : null}
-      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-    </button>
-  );
-
-  if (open !== undefined) {
-    return chip(false, open);
+  if (choice === null) {
+    return null;
   }
 
+  const open = isOpen(state, 'repos');
+
   return (
-    <Menu as="span" class="worktree-chip-anchor" place={underChip} rows=".worktree-row .tree-row" button={(expanded, toggle) => chip(expanded, toggle)}>
-      {(close) => (
-        <div class="menu worktree-menu glass" role="menu" aria-label="Worktrees">
-          <p class="menu-head">WORKTREES</p>
+    <>
+      <div class="tree-section-head" data-section="repos">
+        <ToggleRow depth={0} rowKey="repos" open={open} label="REPOSITORIES" sub={String(choice.rows.length)} className="section" />
+      </div>
+      {!open ? null : (
+        <div class="tree-section repos-section" role="group" aria-label="Repositories">
           {choice.rows.map((row) => (
-            <WorktreeRowView
-              key={row.path}
-              row={row}
-              depth={0}
-              selected={row.path === choice.selected}
-              onChoose={(path) => {
-                close(true);
-                choice.choose(path);
-              }}
-            />
+            <WorktreeRowView key={row.path} row={row} depth={1} selected={row.path === choice.selected} onChoose={choice.choose} />
           ))}
         </div>
       )}
-    </Menu>
+    </>
   );
 }
 
-/** The chip's menu opens under it, which the bar's CSS places. */
-const underChip = (): void => undefined;
+/** A path's last folder, with either separator. */
+const folderName = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? '';
+
+/**
+ * The bar's worktree chip, the one way to the tree in every repository bar (operator decision 2026-12-12): the folder shown, the dot when
+ * another worktree has changes not seen, and a chevron. It shows and hides the tree, pressed while the tree is open or pinned. It names the
+ * folder the tab shows (`folder`), which lags the choice while a chosen worktree is read, and names that folder alone before the worktrees are
+ * read. `canPin` says whether Ctrl+B pins the tree here or shows and hides it.
+ */
+export function WorktreeChip({ choice, folder, canPin, pressed, onClick, buttonRef }: { choice: WorktreeChoice | null; folder: string; canPin: boolean; pressed: boolean; onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }): VNode {
+  const shown = choice?.rows.find((row) => row.path === folder) ?? choice?.rows.find((row) => row.path === choice.selected) ?? null;
+  const name = shown?.name ?? (folderName(folder) || 'Worktree');
+  const where = shown === null ? folder : shown.branch === null && shown.head === null ? shown.path : `${shown.path}\n${branchOf(shown)}`;
+
+  return (
+    <button {...(buttonRef === undefined ? {} : { ref: buttonRef })} class="bar-dropdown worktree-chip" type="button" data-action="tree-flyout" aria-pressed={pressed} title={`${where === '' ? name : where}\nShow or hide the tree (${canPin ? 'Ctrl+B pins it' : 'Ctrl+B'})`} aria-label={`Show the tree and worktrees, worktree ${name}`} onClick={onClick}>
+      <span class="codicon codicon-repo" aria-hidden="true"></span>
+      <span class="bar-dropdown-label worktree-chip-name">{name}</span>
+      {choice !== null && choice.rows.length >= 2 && freshElsewhere(choice, shown?.path ?? choice.selected) ? <span class="worktree-dot" role="img" aria-label="Another worktree has new changes"></span> : null}
+      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
+    </button>
+  );
+}

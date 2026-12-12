@@ -171,7 +171,7 @@ export function FileOverlay(props: FileOverlayProps): VNode {
 
   latest.current = props;
 
-  // The file view lies under the bar, which stays in reach: the tree's button, the way back and Wrap work from it while a file shows.
+  // The file view lies under the bar, which stays in reach: the worktree chip, the way back and Wrap work from it while a file shows.
   useLayoutEffect(() => {
     overlay.current!.style.top = `${props.bar.current?.offsetHeight ?? 0}px`;
   });

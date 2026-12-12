@@ -371,10 +371,10 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
   );
 }
 
-/** What the bar shows beside the list: the tree's button while the tree is not pinned, the file shown over the diffs, the Compare picker's points while it is open, and this device's choices. */
+/** What the bar shows beside the list: the worktree chip, which shows and hides the tree, the file shown over the diffs, the Compare picker's points while it is open, and this device's choices. */
 export interface BarTree {
-  /** The tree's button on the bar, null while the tree is pinned. */
-  treeButton: ComponentChildren;
+  /** The worktree chip, which shows and hides the tree. */
+  chip: ComponentChildren;
   /** A file shows over the diffs, which the bar's back closes. */
   fileOpen: boolean;
   /** The file shown, after the way back: the file viewer's head (`FileHead`). */
@@ -501,8 +501,8 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
 }
 
 /**
- * The Changes tab's bar, above the diffs, which holds what is shown and how to move through it: the tree's button while it is not pinned, the
- * worktree chip, Go to, named by the file count, which opens the list of files to go to one, the range menu, and View options at the end, with
+ * The Changes tab's bar, above the diffs, which holds what is shown and how to move through it: the worktree chip, which shows and hides the
+ * tree, Go to, named by the file count, which opens the list of files to go to one, the range menu, and View options at the end, with
  * the rest. Open in VS Code is in the work item's Actions menu, not here.
  */
 export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; wrapped: boolean; tree: BarTree }): VNode {
@@ -512,18 +512,18 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   const base = list?.base ?? null;
   const title = rangeTitle(changes.range, commits, base, tree.stack ?? null);
   const label = rangeLabel(changes.range, commits, base);
-  const treeButton = tree.treeButton;
+  const chip = tree.chip;
   const handlers = ChangesBarHandlersContext.use();
   const goTo = useRef<HTMLButtonElement>(null);
   // View options' count: its settings on that hide content.
   const hiding = (changes.hideViewed ? 1 : 0) + (changes.ignoreSpace ? 1 : 0);
 
-  // A file shown over the diffs keeps only what applies to it: the tree's button, the way back, then the file viewer's head, as a file tab
+  // A file shown over the diffs keeps only what applies to it: the chip, the way back, then the file viewer's head, as a file tab
   // shows it. The diffs' controls return with the diffs.
   if (tree.fileOpen) {
     return (
       <>
-        {treeButton}
+        {chip}
         <button class="changes-back" type="button" data-action="changes-back" title="Back to the diffs (Escape)" aria-label="Back to the diffs" onClick={handlers.back}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
@@ -535,9 +535,9 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   return (
     <>
       {[
-    // The tree's button and the chip first. A range other than every change has no way back of its own: the range menu's first row is All
+    // The chip first. A range other than every change has no way back of its own: the range menu's first row is All
     // changes (operator decision 2026-12-12).
-    treeButton,
+    chip,
     <Menu as="span" class="changes-goto-anchor" place={inBar} rows=".change-row" button={(open, toggle) => (
       <button class={`bar-dropdown changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-expanded={open} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} aria-label={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} ref={goTo} onClick={toggle}>
         <span class="bar-dropdown-label">{list === null ? 'Go to' : goToCount(list)}</span>

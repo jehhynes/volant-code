@@ -1,13 +1,13 @@
 // The view a tab of the repository draws in its pane, the same for the Changes and Files tabs:
 // the tree pinned beside the view or opened as a flyout from the bar, its splitter, the bar, what the tab shows under it, and the file view
 // over that while a file shows, with the tree's keys; a press outside the flyout closes it.
-import type { ComponentChildren, Ref, VNode } from 'preact';
+import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { device } from '../shell/deviceStorage.js';
 import type { DiffModule } from '../diff/types.js';
 import { FileOverlay } from './repositoryFileView.js';
 import type { RawPlace } from './repositoryFileView.js';
-import { WorktreeChip, WorktreeChoiceContext, WorktreeLabel } from './worktreeRow.js';
+import { WorktreeChip, WorktreeChoiceContext } from './worktreeRow.js';
 import type { WorktreeChoice } from './worktreeRow.js';
 import { TreeHandlersContext } from './repositoryTree.js';
 import type { TreeHandlers } from './repositoryTree.js';
@@ -16,15 +16,6 @@ import type { TreeMode } from './repositoryModel.js';
 import { diffLayout, storedLayout, storedWrap } from './wrapPreference.js';
 import type { TabCommands, TabView } from './repositoryTab.js';
 import type { PageKey } from '../connection/environment.js';
-
-/** The tree's button on the bar while the tree is not pinned: VS Code's sidebar toggle, so it reads as showing a panel rather than as another list. */
-export function TreeButton({ flyout, files, onClick, buttonRef }: { flyout: boolean; files: boolean; onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }): VNode {
-  return (
-    <button {...(buttonRef === undefined ? {} : { ref: buttonRef })} class={`changes-tree-button${flyout ? ' open' : ''}`} type="button" data-action="tree-flyout" aria-expanded={flyout} title={files ? 'Files (Ctrl+B pins them)' : 'Changes and commits (Ctrl+B pins them)'} aria-label={files ? 'Files' : 'Changes and commits'} onClick={onClick}>
-      <span class={`codicon codicon-layout-sidebar-left${flyout ? '' : '-off'}`} aria-hidden="true"></span>
-    </button>
-  );
-}
 
 /** The layout and wrapping a tab's view shows with. */
 export interface Shown {
@@ -67,8 +58,8 @@ export interface RepositoryPaneProps {
   view: TabView;
   commands: TabCommands;
   ports: PanePorts;
-  /** The bar's controls, with the layout the view shows with and the tree's button while the tree is not pinned. */
-  bar(shown: Shown, treeButton: VNode | null): ComponentChildren;
+  /** The bar's controls, with the layout the view shows with and the worktree chip, which shows and hides the tree. */
+  bar(shown: Shown, chip: VNode): ComponentChildren;
   /** The tree, pinned or as a flyout, and whether it can pin. */
   tree(pinned: boolean, canPin: boolean): VNode;
   /** What the tab shows under its bar, a `.diff-host` element, with the layout the view shows with. */
@@ -90,11 +81,13 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   const element = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLElement>(null);
-  /** Whether the next draw focuses the bar's tree button, after the tree that had the focus closed. */
-  const focusTreeButton = useRef(false);
+  /** Whether the next draw focuses the bar's worktree chip, after the tree that had the focus closed. */
+  const focusChip = useRef(false);
+  /** Whether the next draw scrolls the tree to its top, REPOSITORIES, in the flyout the chip opened. */
+  const scrollTreeTop = useRef(false);
   /** Whether the next draw focuses the tree's search box, in the flyout Ctrl+P opened. */
   const focusTreeSearch = useRef(false);
-  const treeButton = useRef<HTMLButtonElement>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   // What the pane reads from this device and from its own size, which no slice holds: a change to either draws the pane again.
@@ -118,8 +111,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     }
 
     commands.flyout(flyoutNow);
-    // A tree hidden while it had the focus hands it to the bar's tree button, so the keys still have a place.
-    focusTreeButton.current = focused && !pinnedIn(pane) && !flyoutNow;
+    // A tree hidden while it had the focus hands it to the bar's chip, so the keys still have a place.
+    focusChip.current = focused && !pinnedIn(pane) && !flyoutNow;
     redraw(undefined);
   };
 
@@ -141,7 +134,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
 
     if (event.key === 'Escape' && !pinnedIn(pane) && now.flyout) {
       commands.flyout(false);
-      focusTreeButton.current = true;
+      focusChip.current = true;
       redraw(undefined);
       return true;
     }
@@ -199,13 +192,20 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   };
 
   /**
-   * The tab's keys: the tree's, and while the focus is in the tab's view and not in a field, Escape closes the file shown, else the view's own
-   * (`viewKey`). True when the key was the tab's.
+   * The tab's keys: the tree's, Escape on the chip closing the flyout, and while the focus is in the tab's view and not in a field, Escape
+   * closes the file shown, else the view's own (`viewKey`). True when the key was the tab's.
    */
   const key = (event: KeyboardEvent): boolean => {
     const target = event.target instanceof Element ? event.target : null;
 
     if (treeShortcut(event, target) || (target !== null && treeKey(event, target))) {
+      return true;
+    }
+
+    // Escape on the chip that opened the flyout closes the flyout before it closes a file shown.
+    if (event.key === 'Escape' && target?.closest('.worktree-chip') != null && !pinnedIn(pane) && commands.view().flyout) {
+      commands.flyout(false);
+      redraw(undefined);
       return true;
     }
 
@@ -230,9 +230,23 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     return true;
   };
 
-  /** The bar's tree button opens or closes the flyout. */
-  const flyout = (): void => {
-    commands.flyout(!commands.view().flyout);
+  /** The phone's scrim closes the flyout. */
+  const closeFlyout = (): void => {
+    commands.flyout(false);
+    redraw(undefined);
+  };
+  /** The bar's chip unpins a pinned tree, else opens the flyout at its top, REPOSITORIES, or closes it. */
+  const chipClick = (): void => {
+    if (pinnedIn(pane)) {
+      device.write(TREE_PIN_KEY, '0');
+      commands.flyout(false);
+    } else {
+      const open = !commands.view().flyout;
+
+      commands.flyout(open);
+      scrollTreeTop.current = open;
+    }
+
     redraw(undefined);
   };
   const treeHandlers: TreeHandlers = {
@@ -286,7 +300,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => redraw(undefined)) : null;
     const host = element.current!.querySelector<HTMLElement>(':scope > .diff-host');
     // The phone's scrim closes the flyout on its click instead, so the press does not reach what lies under it.
-    const inside = (target: EventTarget | null): boolean => target instanceof Node && [treeRef.current, treeButton.current, scrim.current].some((one) => one?.contains(target) === true);
+    const inside = (target: EventTarget | null): boolean => target instanceof Node && [treeRef.current, chipRef.current, scrim.current].some((one) => one?.contains(target) === true);
     const closeFlyout = (target: EventTarget | null): void => {
       if (latest.current.commands.view().flyout && !pinnedIn(pane) && !inside(target)) {
         latest.current.commands.flyout(false);
@@ -316,9 +330,19 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   useLayoutEffect(() => {
     const bar = barRef.current!;
 
-    if (focusTreeButton.current) {
-      focusTreeButton.current = false;
-      bar.querySelector<HTMLElement>('.changes-tree-button')?.focus();
+    if (focusChip.current) {
+      focusChip.current = false;
+      chipRef.current?.focus();
+    }
+
+    if (scrollTreeTop.current) {
+      const scroller = treeRef.current?.querySelector<HTMLElement>('.tree-scroll');
+
+      scrollTreeTop.current = false;
+
+      if (scroller != null) {
+        scroller.scrollTop = 0;
+      }
     }
 
     if (focusTreeSearch.current) {
@@ -336,17 +360,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   const listed = ports.worktrees();
   // Choosing a worktree in the flyout closes it, as choosing a file does.
   const choice: WorktreeChoice | null = listed === null ? null : { ...listed, choose: (path) => (listed.choose(path), pinned || commands.flyout(false)) };
-  const chooser = choice === null || choice.rows.length < 2 ? null : choice;
-  /** The Changes tab's chip opens the flyout at REPOSITORIES. */
-  const openRepositories = (): void => {
-    commands.flyout(true);
-    redraw(undefined);
-    requestAnimationFrame(() => treeRef.current?.querySelector('[data-section="repos"]')?.scrollIntoView?.({ block: 'start' }));
-  };
-  const one = chooser === null && listed?.rows.length === 1 ? listed.rows[0]! : null;
-  // With one worktree, its name stands where the chip would.
-  const chip = chooser === null ? (one === null || pinned ? null : <WorktreeLabel row={one} />) : mode === 'changes' && pinned ? null : <WorktreeChip choice={chooser} {...(mode === 'changes' ? { open: openRepositories } : {})} />;
-  const treeToggle = pinned ? null : <TreeButton flyout={view.flyout} files={mode === 'files'} onClick={flyout} buttonRef={treeButton} />;
+  const repository = commands.repository.get();
+  const chip = <WorktreeChip choice={choice} folder={repository.wt ?? repository.reads.stack?.root ?? ''} canPin={canPin} pressed={pinned || view.flyout} onClick={chipClick} buttonRef={chipRef} />;
 
   return (
     <div
@@ -365,15 +380,10 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       </aside>
       <div class="tree-splitter" role="separator" aria-orientation="vertical" aria-label="Resize the tree" onPointerDown={drag}></div>
       <div class="changes-bar" ref={barRef}>
-        {props.bar(shown, treeToggle === null && chip === null ? null : (
-          <>
-            {treeToggle}
-            {chip}
-          </>
-        ))}
+        {props.bar(shown, chip)}
       </div>
       {props.host(shown)}
-      {pinned || !view.flyout ? null : <div class="tree-scrim" ref={scrim} onClick={flyout}></div>}
+      {pinned || !view.flyout ? null : <div class="tree-scrim" ref={scrim} onClick={closeFlyout}></div>}
       {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} place={place} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
     </div>
   );

@@ -237,14 +237,15 @@ describe('the worktree browser', () => {
     await vi.waitFor(() => expect(changesOf()).toBe(2));
   });
 
-  it("names the worktree in a phone's Changes and Files bars, and opens Files' tree again for another worktree, which shows no file", async () => {
+  it("names the worktree in the chip of a phone's Changes and Files bars, and opens Files' tree again for another worktree, which shows no file", async () => {
     await open(390);
     act(() => items()[1]!.click());
     await rendered();
 
-    const label = () => fixture.root.querySelector<HTMLElement>('.wt-view .changes-bar > .worktree-label');
+    const label = () => fixture.root.querySelector<HTMLElement>('.wt-view .changes-bar > .worktree-chip');
 
-    await vi.waitFor(() => expect(label()?.title).toBe(`D:/src/orbit.worktrees/billing-export\n${STACK.branch}`));
+    await vi.waitFor(() => expect(label()?.title).toBe(`D:/src/orbit.worktrees/billing-export\n${STACK.branch}\nShow or hide the tree (Ctrl+B)`));
+    expect(label()!.querySelector('.worktree-dot')).toBeNull();
     expect(label()!.textContent).toBe('billing-export');
 
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-tab-files"]')!.click());
