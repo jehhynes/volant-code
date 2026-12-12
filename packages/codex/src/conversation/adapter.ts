@@ -1,7 +1,7 @@
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import type { ContextParts, ContextView, NativeRequest, HarnessContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
@@ -577,7 +577,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
    * (another client) or the connection was lost (gone); unknown, it is unanswerable until Codex's own evidence ends it. A Deny and stop holds
    * messages from before it is sent until its turn has ended, so a completion read during the send is never missed.
    */
-  async #answerApproval(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<void> {
+  async #answerApproval(session: Session, id: string, answer: PermissionAnswer, from: string, guard: AnswerGuard): Promise<void> {
     const approval = this.#approvals.get(id);
 
     if (approval === undefined || approval.sessionId !== session.id || approval.launch !== (session.launchId ?? null) || approval.connection !== this.deps.appServer.connection) throw new Error('This prompt has changed; answer the card again.');

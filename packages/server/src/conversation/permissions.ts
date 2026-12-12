@@ -75,7 +75,7 @@ export class PermissionAnswers {
         return !reservation.current() ? SUPERSEDED : scope.recheck() !== null ? 'The page shows another conversation now.' : now === null || now.state === 'ended' ? 'This session has ended.' : (now.launchId ?? null) !== launch ? SESSION_RELAUNCHED : null;
       };
       try {
-        await permissions.answer(session, requestId, { decision, ...(reason === undefined || reason.trim() === '' ? {} : { reason }) }, this.deps.device(scope.key), { check, reserve: async () => reservation });
+        await permissions.answer(session, requestId, { decision, ...(reason === undefined || reason.trim() === '' ? {} : { reason }) }, this.deps.device(scope.key), { check });
       } catch (error) {
         return refuse(error instanceof Error ? error.message : String(error));
       }

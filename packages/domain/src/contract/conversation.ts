@@ -102,6 +102,9 @@ export interface ResolveGuard {
   reserve(): Promise<Reservation>;
 }
 
+/** The server's check before each write of a permission answer; the server holds the answer lane, which the harness neither takes nor releases. */
+export type AnswerGuard = Pick<ResolveGuard, 'check'>;
+
 export type ConversationChanged = (sessionId: string, change: ConversationChange) => void;
 
 /** Where a harness writes the items it read of one session's conversation; the server stores them and tells the windows. */
@@ -250,7 +253,7 @@ export interface PermissionRequests {
    * operator's words come as typed, which the harness fits to its own field. Resolves once given; throws with why not. Never called but for the
    * operator's answer.
    */
-  answer(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<void>;
+  answer(session: Session, id: string, answer: PermissionAnswer, from: string, guard: AnswerGuard): Promise<void>;
 }
 
 /** What the server gives a harness's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
