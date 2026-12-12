@@ -1049,7 +1049,7 @@ describe('Settings on the web page', () => {
       expect(named('harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }]);
       expect(card('claude').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
       expect(facts('claude')).toEqual([
-        ['Program', 'C:/bin/claude.exefound on PATHUse this pathSet its path…'],
+        ['Program', 'C:/bin/claude.exefound on PATH'],
         ['Version', '2.0.0needs 2.0.0 or later'],
         ['Sign-in', 'Signed in · Plan'],
         ['Runs', 'Terminal and structured together'],
@@ -1057,22 +1057,20 @@ describe('Settings on the web page', () => {
       // A harness that cannot run shows only how to fix it, not its settings.
       expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Not found');
       expect(facts('codex')).toEqual([
-        ['Program', 'Not found on PATH or in its usual folders.Set its path…Check again'],
+        ['Program', 'Not found on PATH or in its usual folders.Check again'],
         ['Install', 'https://example.com/codexnpm install -g codexCopy'],
       ]);
       expect(card('codex').querySelector('[data-path="harnesses.codex.model"]')).toBeNull();
-      expect(card('claude').querySelector('[data-path="harnesses.claude.path"]')).toBeNull();
+      // The path field shows on every card, with the program found as its placeholder.
+      expect(field<HTMLInputElement>('harnesses.claude.path').value).toBe('');
+      expect(field<HTMLInputElement>('harnesses.claude.path').placeholder).toBe('C:/bin/claude.exe');
+      expect(field<HTMLInputElement>('harnesses.codex.path').placeholder).toBe('Found by detection');
 
       buttonIn('[data-key="harness-codex"]', 'Check again').click();
       await settle();
       button('Refresh').click();
       await settle();
       expect(named('harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }, { refresh: 'all', harness: 'codex' }, { refresh: 'all' }]);
-
-      buttonIn('[data-key="harness-claude"]', 'Use this path').click();
-      await settle(CHECK_DELAY_MS);
-      expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.claude.path')).toBe('C:/bin/claude.exe');
-      expect(field<HTMLInputElement>('harnesses.claude.path').value).toBe('C:/bin/claude.exe');
     });
 
     it('shows Signed out with its sign-in command, Outdated with its update, an unknown sign-in, and the default harness that is not offered', async () => {
@@ -1430,6 +1428,16 @@ describe('Settings on the web page', () => {
       buttonIn('[data-key="harness-codex"]', 'Check again').click();
       await settle();
       expect(texts('[data-key="harness-codex"] .settings-harness-read-error')).toEqual(['Volant Code is restarting.']);
+    });
+
+    it('shows a saved path that finds no program as the path field\'s value, so it can be fixed', async () => {
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { path: 'C:/old/codex.exe' } } }) };
+      answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', { status: 'not-found', detected: 'not-found', version: null, found: null, path: undefined, override: true, missing: 'Not found at C:/old/codex.exe.' })] } };
+      await opened();
+      await go('harnesses');
+
+      expect(facts('codex')[0]).toEqual(['Program', 'Not found at C:/old/codex.exe.Check again']);
+      expect(field<HTMLInputElement>('harnesses.codex.path').value).toBe('C:/old/codex.exe');
     });
 
     it('shows a path error on an Off harness, so Save can be fixed', async () => {

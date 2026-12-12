@@ -99,10 +99,6 @@ export interface Handlers {
   checkHarnesses(harness?: string): void;
   /** Puts a harness's install, update or sign-in command on the clipboard. */
   copyCommand(command: string): void;
-  /** Shows a harness's path field. */
-  showHarnessPath(harness: string): void;
-  /** Sets a harness's path to the program detection found. */
-  useHarnessPath(harness: string, path: string): void;
   /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
   setShown(harness: string, map: 'models' | 'providers', key: string, shown: 'shown' | 'hidden' | null): void;
   /** Sets each path in the draft, or removes it where undefined, as a Harness and model selector writes its keys together. */

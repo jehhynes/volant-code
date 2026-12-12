@@ -1024,21 +1024,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         draw();
       });
     },
-    showHarnessPath: (harness) => {
-      state?.harnessStatus.pathShown.add(harness);
-      draw();
-      focusLater(() => queryRoot.querySelector<HTMLElement>(`[data-path="harnesses.${harness}.path"] input`));
-    },
-    useHarnessPath: (harness, path) => {
-      const value = state?.value ?? null;
-
-      if (state === null || value === null) return;
-
-      state.harnessStatus.pathShown.add(harness);
-      view.typing.delete(`harnesses.${harness}.path`);
-      state.setDraft(setAt(value, `harnesses.${harness}.path`, path));
-      edited();
-    },
     // Model IDs hold dots, so the whole map is one value at its path.
     editPlaybookChoice: (choice) => {
       const current = state;

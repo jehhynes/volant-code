@@ -27,8 +27,6 @@ export interface HarnessesView {
   error: string | null;
   /** The command Copy last put on the clipboard, and whether the browser allowed it. */
   copied: { command: string; ok: boolean } | null;
-  /** The harnesses whose path field Set its path… showed. */
-  pathShown: Set<string>;
   /**
    * The harnesses a save changed a setting of that detection reads, by the `checkedAt` they had then: each shows Checking until a read gives
    * a newer result, since the server detects it again once it reads the file.
@@ -36,7 +34,7 @@ export interface HarnessesView {
   awaiting: Map<string, { checkedAt: number | null; seq: number }>;
 }
 
-export const NO_HARNESSES = (): HarnessesView => ({ states: null, busy: false, error: null, copied: null, pathShown: new Set(), awaiting: new Map() });
+export const NO_HARNESSES = (): HarnessesView => ({ states: null, busy: false, error: null, copied: null, awaiting: new Map() });
 
 /** Whether `page` is the harnesses' page or a harness's own. */
 export const isHarnessPage = (page: string): boolean => page === HARNESSES_PAGE || page.startsWith(PREFIX);
@@ -85,9 +83,17 @@ const overridden = (state: EditorState, id: string): boolean => {
   return typeof saved === 'string' && saved.trim() !== '';
 };
 
-/** A harness's declared fields on its card, in declaration order; the local-only ones (its path, Code Mode) only on this computer. Its Models shown maps are not fields (the Models section). */
+/**
+ * A harness's declared fields on its card, in declaration order; the local-only ones (its path, Code Mode) only on this computer. Its path
+ * shows the program detection found as its hint. Its Models shown maps are not fields (the Models section).
+ */
 function cardFields(state: EditorState, id: string): Field[] {
-  return (state.config.harnessSettings[id]?.fields ?? []).filter((entry) => state.local || entry.advanced !== true).map((entry) => declaredField(entry, `harnesses.${id}.${entry.key}`));
+  const found = stateOf(state, id);
+  const lookedUp = found?.path !== undefined && found.found !== null && found.found !== 'override' ? found.path : undefined;
+
+  return (state.config.harnessSettings[id]?.fields ?? [])
+    .filter((entry) => state.local || entry.advanced !== true)
+    .map((entry) => declaredField(entry.key === PATH_KEY && lookedUp !== undefined ? { ...entry, hint: lookedUp } : entry, `harnesses.${id}.${entry.key}`));
 }
 
 const cardSection = (state: EditorState, id: string): Section => ({ heading: harnessName(state, id), block: 'harness', harness: id, fields: cardFields(state, id) });
@@ -210,19 +216,15 @@ function CheckAgain({ state, id, found, on }: { state: EditorState; id: string; 
 const RUNS: Record<NonNullable<HarnessState['runs']>, string> = { together: 'Terminal and structured together', switch: 'Terminal or structured, chosen per session', terminal: 'Terminal only', structured: 'Structured only' };
 
 /** What detection found of a harness, as the card's rows for its status, with the commands and buttons that fix what keeps it from running. */
-function Facts({ state, id, status, found, setPath, on }: { state: EditorState; id: string; status: HarnessStatus; found: HarnessState; setPath: ComponentChildren; on: Handlers }) {
+function Facts({ state, id, status, found, on }: { state: EditorState; id: string; status: HarnessStatus; found: HarnessState; on: Handlers }) {
   const name = found.program.name;
+  const onComputer = state.local ? null : <span class="settings-help">Set its path on the computer itself.</span>;
   const checkAgain = <CheckAgain state={state} id={id} found={found} on={on} />;
   const program = (
     <Fact label="Program">
       {found.path === undefined ? null : <span class="settings-harness-path">{found.path}</span>}
       {found.found === null ? null : <span class="settings-help">{WHERE[found.found]}</span>}
-      {state.local && found.path !== undefined && found.found !== null && found.found !== 'override' ? (
-        <button type="button" class="dialog-button secondary" title="Save this path, so Volant Code runs this program even when another is found first" onClick={() => on.useHarnessPath(id, found.path!)}>
-          Use this path
-        </button>
-      ) : null}
-      {setPath}
+      {onComputer}
     </Fact>
   );
 
@@ -234,7 +236,7 @@ function Facts({ state, id, status, found, setPath, on }: { state: EditorState; 
         <>
           <Fact label="Program">
             <span class="settings-harness-warning">{overridden(state, id) ? (found.missing ?? 'Not found at your path.') : 'Not found on PATH or in its usual folders.'}</span>
-            {setPath}
+            {onComputer}
             {checkAgain}
           </Fact>
           <Fact label="Install">
@@ -314,15 +316,6 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
   const path = section.fields.find((field) => field.field.path === `harnesses.${id}.${PATH_KEY}`);
   const settings = section.fields.filter((field) => field !== enabled && field !== path);
   const errors = section.fields.some((field) => field.errors.length > 0);
-  // Without a status to show where the program is, and its Set its path…, the path field shows at once.
-  const pathShown = path !== undefined && (found === undefined || state.harnessStatus.pathShown.has(id) || path.text !== '' || path.errors.length > 0);
-  const setPath = !state.local ? (
-    <span class="settings-help">Set its path on the computer itself.</span>
-  ) : path !== undefined && !pathShown ? (
-    <button type="button" class="dialog-button secondary" onClick={() => on.showHarnessPath(id)}>
-      Set its path…
-    </button>
-  ) : null;
   // Off shows no settings, and a harness that cannot run only how to fix it; a field with an error shows anyway, so Save's refusal can be fixed.
   const full = status === null || status === 'ready' || status === 'signed-out' || status === 'checking';
   const shownSettings = status === 'off' || !full ? settings.filter((field) => field.errors.length > 0) : settings;
@@ -374,11 +367,12 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
       )}
       {status === 'off' || found === undefined || status === null || status === 'checking' ? null : (
         <div class="settings-harness-facts">
-          <Facts state={state} id={id} status={status} found={found} setPath={setPath} on={on} />
+          <Facts state={state} id={id} status={status} found={found} on={on} />
         </div>
       )}
-      {path === undefined || !pathShown || (status === 'off' && path.errors.length === 0) ? null : <FieldRow field={path} view={view} on={on} />}
       <FieldRows state={state} fields={shownSettings} view={view} on={on} />
+      {/* The path shows on any card but Off, so a harness that cannot run, or a broken path, can be fixed here. */}
+      {path === undefined || (status === 'off' && path.errors.length === 0) ? null : <FieldRow field={path} view={view} on={on} />}
       {full && status !== null && found?.models !== undefined ? <Models state={state} id={id} found={found} on={on} /> : null}
     </div>
   );
