@@ -29,9 +29,8 @@ import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
-import type { DraftKind } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
-import type { DraftControls, DraftKindSpec, DraftVia, OtherKind, OtherTarget } from './kindDrafts.js';
+import type { DraftControls, DraftKindSpec, DraftVia, OtherKind } from './kindDrafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import type { SendOutcome } from './messageSends.js';
@@ -118,17 +117,12 @@ export interface ComposerOwners {
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
   /** The key of a work item of the shown environment (`itemKey`), which its draft, files and sends are kept by; its ID as text when left out. */
   readonly keyOf?: (workItemId: number) => string;
-  /**
-   * The kind of draft a work item's composer holds when no other was opened, by the work item's key, such as a start for one not started; null,
-   * or a kind with no spec added, for the reply. The reply for every work item when left out.
-   */
-  readonly baseKind?: (item: string) => Exclude<OtherKind, 'project-session'> | null;
 }
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
-  { session, connection, selection, layout, tabs, cards, parts, keyOf = String, baseKind = () => null }: ComposerOwners,
+  { session, connection, selection, layout, tabs, cards, parts, keyOf = String }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
@@ -193,8 +187,6 @@ export function composerFeature(
   const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf);
   /** The spec of the kind of draft the box holds for the work item shown, other than the reply; null for the reply. */
   const other = (): DraftKindSpec | null => (kinds.drafting(shown()) ? kinds.spec() : null);
-  /** A work item's target of a kind; null for a kind that is not a work item's. */
-  const itemTarget = (item: string, kind: OtherKind): OtherTarget | null => (kind === 'project-session' ? null : { item, kind });
   /** Whether the box's draft holds dictated words: its kind's draft's, or the work item's reply's. */
   const dictatedNow = (): boolean => (other() !== null ? kinds.dictated() : shown() !== null && isDictated(shown()!));
   /** Marks the box's draft as holding dictated words, or not. */
@@ -207,17 +199,9 @@ export function composerFeature(
   };
   /** Puts the work item's own draft back in the box once a draft of another kind left. */
   const restoreBox = (): void => {
-    set({ text: shown() === null ? '' : (showBase(shown()!) ?? draftOf(shown()!)) });
+    set({ text: shown() === null ? '' : draftOf(shown()!) });
     editing.reset();
     showError(null);
-  };
-  /** The base kind of the work item shown when it was last followed (`baseKind`). */
-  let lastBase: Exclude<OtherKind, 'project-session'> | null = null;
-  /** Shows a work item's base kind of draft (`baseKind`), the one kept for it or a new one, when it has one; answers its text, else undefined. */
-  const showBase = (item: string): string | undefined => {
-    const kind = baseKind(item);
-
-    return kind === null ? undefined : kinds.open({ item, kind }, text, false);
   };
   /**
    * Whether the box takes words, whether or not the page is connected now: the session shown takes messages, or the draft of another kind shown
@@ -320,11 +304,10 @@ export function composerFeature(
     focus: () => box.current?.focus(),
   };
   /**
-   * Opens a draft of a kind in the shown work item, its composer focused, in place of the reply, which stays kept for when the draft goes:
-   * an empty one, or with `fresh` false the one kept for it; nothing is sent until the draft is. Not while a draft shown is on its way or waits
-   * for an answer.
+   * Opens an empty draft of a kind in the shown work item, its composer focused, in place of the reply, which stays kept for when the draft
+   * goes; nothing is sent until the draft is. Not while a draft shown is on its way or waits for an answer.
    */
-  const openDraft = (kind: Exclude<OtherKind, 'project-session'>, fresh = true): void => {
+  const openDraft = (kind: OtherKind): void => {
     const workItemId = session.scope()?.workItemId ?? null;
 
     if (workItemId === null || kinds.frozen()) {
@@ -335,7 +318,7 @@ export function composerFeature(
     endPress(kind);
     keep();
 
-    const opened = kinds.open({ item: keyOf(workItemId), kind }, text, fresh);
+    const opened = kinds.open({ item: keyOf(workItemId), kind }, text);
 
     if (opened === undefined) {
       return;
@@ -982,9 +965,8 @@ export function composerFeature(
       if (id !== null) files.load(id);
       // Set first: following the drafts of other kinds comes back here, and such a draft belongs to the work item it was opened in.
       set({ workItemId: id });
-      lastBase = id === null ? null : baseKind(id);
 
-      const restored = kinds.follow(id, (kind) => (id === null ? null : itemTarget(id, kind)), text) ?? (id === null ? undefined : showBase(id));
+      const restored = kinds.follow(id, text);
 
       const error = id === null ? null : (slice.get().errors.get(id) ?? null);
 
@@ -993,21 +975,6 @@ export function composerFeature(
       showError(error);
       list.close();
       meter.reset();
-    } else if (id !== null && baseKind(id) !== lastBase) {
-      // The same work item's base kind changed, as when it started: a base draft being edited makes way for the new base, kept for later, and
-      // one explicitly opened stays.
-      const before = lastBase;
-
-      lastBase = baseKind(id);
-
-      if (other() !== null && other()!.kind === before) {
-        kinds.hide();
-      }
-
-      if (other() === null) {
-        set({ text: showBase(id) ?? draftOf(id) });
-        editing.reset();
-      }
     }
 
     // Dictation stops, with why, when the session can no longer take a message; not while the page is offline, since its words go into the box.
@@ -1100,35 +1067,11 @@ export function composerFeature(
     subscribe: slice.subscribe,
     /**
      * The drafts of other kinds than the reply: whether one shows for a work item's key, of `kind` when given, as New session in this work
-     * item…'s, which the page's header and Agent tab show in place of the current session; and the kind the box holds for a work item's key.
+     * item…'s, which the page's header and Agent tab show in place of the current session.
      */
     drafts: {
       subscribe: kinds.subscribe,
       drafting: kinds.drafting,
-      kindOf: (key: string | null): DraftKind => (kinds.drafting(key) ? kinds.get()!.target.kind : 'reply'),
-      /** The draft shown, with its opId and whether it is on its way or waits for an answer; null while the reply shows. */
-      shown: kinds.get,
-      /** The edited prompt of the draft shown, kept apart from its text, and keeping it; null follows the playbook's prompt. */
-      prompt: kinds.prompt,
-      keepPrompt: kinds.keepPrompt,
-    },
-    /** Sends the box as its button does, through the same path as Enter and a hold's release, as the header's Start for a start draft. */
-    sendDraft: (): Promise<void> => submit('button'),
-    /** Adds a kind of draft to the composer (kindDrafts.ts), which `openDraft` opens; the work item shown takes it now when it is its base kind. */
-    register(spec: DraftKindSpec): void {
-      kinds.register(spec);
-
-      if (shown() !== null && other() === null && baseKind(shown()!) === spec.kind) {
-        restoreBox();
-      }
-    },
-    /** Settles a draft sent with no answer once its kind learns the outcome another way (`KindDrafts.settle`). */
-    settleDraft(target: OtherTarget, opId: string, outcome: { readonly done: true } | { readonly refused: string }): void {
-      const from = shown();
-
-      if (kinds.settle(target, opId, outcome) && shown() === from && other() === null) {
-        restoreBox();
-      }
     },
     /** Whether the mic is held, its release sending the box, so the hold-to-talk button and key wait for it. */
     micHeld: (): boolean => slice.get().micHold !== null,
@@ -1208,7 +1151,6 @@ export function composerFeature(
      * message is sent. The work item's own draft is kept for when the page goes back to its session.
      */
     newSession: (): void => openDraft('new-session'),
-    openDraft,
     /** The page chose another work item or session: a draft of a kind that goes then, as New session in this work item…'s, goes unsent, and the list closes. */
     leave(): void {
       if (other()?.dropsOnLeave === true) {

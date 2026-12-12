@@ -157,7 +157,7 @@ export function newSessionDraft(
      */
     async send(shown: ShownDraft, text: string): Promise<DraftOutcome> {
       const draft = slice.get()!;
-      const item = 'item' in shown.target ? shown.target.item : null;
+      const item = shown.target.item;
       // The operator's choices of a work item or session so far; one made while it is sent stands.
       const chosenBefore = selection.choice();
 
@@ -195,7 +195,7 @@ export function newSessionDraft(
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
-      slice.set({ workItemId: 'item' in shown.target ? shown.target.item : '', harness: preset, ...LOADING, model: '', otherModel: '', mode: '', ...choicesOf(kept) });
+      slice.set({ workItemId: shown.target.item, harness: preset, ...LOADING, model: '', otherModel: '', mode: '', ...choicesOf(kept) });
       void askHarnesses();
     },
     fields: () => {

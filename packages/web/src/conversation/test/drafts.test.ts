@@ -71,37 +71,30 @@ describe('composer drafts kept on the device', () => {
 
   const draft = (text: string, opId: string, change: Partial<KeptDraft> = {}): KeptDraft => ({ ...emptyDraft(opId), text, ...change });
 
-  it("keeps each kind of an owner apart, and the same work item's ID in two environments apart, the reply in its own place", () => {
+  it("keeps a draft apart from the owner's reply, and the same work item's ID in two environments apart", () => {
     keepDraft('env-a/7', 'A reply');
-    keepKindDraft({ item: 'env-a/7', kind: 'continue' }, draft('A note for the new session', 'op-1'));
-    keepKindDraft({ item: 'env-a/7', kind: 'start' }, draft('Guidance', 'op-2', { prompt: 'The edited prompt' }));
-    keepKindDraft({ item: 'env-b/7', kind: 'start' }, draft('Elsewhere', 'op-3'));
-    keepKindDraft({ ticket: 'env-a/7', kind: 'start' }, draft('For the pool ticket', 'op-4'));
-    keepKindDraft({ project: 'acme', kind: 'project-session' }, draft('First message', 'op-5', { fields: { environment: 'env-b' } }));
+    keepKindDraft({ item: 'env-a/7', kind: 'new-session' }, draft('First message', 'op-1', { fields: { harness: 'codex' } }));
+    keepKindDraft({ item: 'env-b/7', kind: 'new-session' }, draft('Elsewhere', 'op-2'));
 
     expect(draftOf('env-a/7')).toBe('A reply');
-    expect(keptDraft({ item: 'env-a/7', kind: 'continue' })).toMatchObject({ text: 'A note for the new session', prompt: null });
-    expect(keptDraft({ item: 'env-a/7', kind: 'start' })).toMatchObject({ text: 'Guidance', prompt: 'The edited prompt' });
-    expect(keptDraft({ item: 'env-b/7', kind: 'start' })?.text).toBe('Elsewhere');
-    expect(keptDraft({ ticket: 'env-a/7', kind: 'start' })?.text).toBe('For the pool ticket');
-    expect(keptDraft({ project: 'acme', kind: 'project-session' })).toMatchObject({ text: 'First message', fields: { environment: 'env-b' } });
-    expect(keptDraft({ item: 'env-a/7', kind: 'new-session' })).toBeUndefined();
+    expect(keptDraft({ item: 'env-a/7', kind: 'new-session' })).toMatchObject({ text: 'First message', fields: { harness: 'codex' } });
+    expect(keptDraft({ item: 'env-b/7', kind: 'new-session' })?.text).toBe('Elsewhere');
 
-    // Dropping one kind leaves the others, and the reply.
-    keepKindDraft({ item: 'env-a/7', kind: 'start' }, null);
-    expect(keptDraft({ item: 'env-a/7', kind: 'start' })).toBeUndefined();
-    expect(keptDraft({ item: 'env-a/7', kind: 'continue' })?.text).toBe('A note for the new session');
+    // Dropping it leaves the other environment's, and the reply.
+    keepKindDraft({ item: 'env-a/7', kind: 'new-session' }, null);
+    expect(keptDraft({ item: 'env-a/7', kind: 'new-session' })).toBeUndefined();
+    expect(keptDraft({ item: 'env-b/7', kind: 'new-session' })?.text).toBe('Elsewhere');
     expect(draftOf('env-a/7')).toBe('A reply');
   });
 
   it('remembers the kind an owner shows, only while that kind has a draft', () => {
-    keepKindDraft({ item: '7', kind: 'continue' }, draft('Note', 'op-1'));
-    keepOpenKind('7', 'continue');
-    expect(openKind('7')).toBe('continue');
-
-    keepKindDraft({ item: '7', kind: 'continue' }, null);
+    keepOpenKind('7', 'new-session');
     expect(openKind('7')).toBeUndefined();
-    keepOpenKind('7', 'start');
+    keepKindDraft({ item: '7', kind: 'new-session' }, draft('Note', 'op-1'));
+    keepOpenKind('7', 'new-session');
+    expect(openKind('7')).toBe('new-session');
+
+    keepKindDraft({ item: '7', kind: 'new-session' }, null);
     expect(openKind('7')).toBeUndefined();
   });
 
@@ -112,7 +105,7 @@ describe('composer drafts kept on the device', () => {
       JSON.stringify({ 7: { provider: 'codex', model: 'gpt-6', otherModel: '', mode: 'terminal', text: 'Fix it', opId: 'op-1' }, 8: { harness: 'claude', text: 'Older', opId: 'op-old' }, 9: { text: 'No harness' } }),
     );
 
-    expect(keptDraft({ item: '7', kind: 'new-session' })).toEqual({ text: 'Fix it', dictated: false, prompt: null, opId: 'op-1', fields: { harness: 'codex', model: 'gpt-6', otherModel: '', mode: 'terminal' }, sent: false });
+    expect(keptDraft({ item: '7', kind: 'new-session' })).toEqual({ text: 'Fix it', dictated: false, opId: 'op-1', fields: { harness: 'codex', model: 'gpt-6', otherModel: '', mode: 'terminal' }, sent: false });
     expect(openKind('7')).toBe('new-session');
     expect(keptDraft({ item: '8', kind: 'new-session' })?.text).toBe('Kept since');
     expect(keptDraft({ item: '9', kind: 'new-session' })).toBeUndefined();
@@ -133,12 +126,12 @@ describe('composer drafts kept on the device', () => {
     vi.restoreAllMocks();
   });
 
-  it('reads a malformed draft as none', () => {
-    localStorage.setItem(COMPOSER_DRAFTS, JSON.stringify({ 7: { open: 'start', drafts: { start: { text: 3, opId: 'op' }, continue: { text: 'Note' }, 'change-start': { text: 'Kept', opId: 'op-2', fields: [1] } } } }));
+  it('reads a malformed draft, or one of a kind this page does not know, as none', () => {
+    localStorage.setItem(COMPOSER_DRAFTS, JSON.stringify({ 7: { open: 'start', drafts: { start: { text: 'Later kind', opId: 'op' } } }, 8: { open: 'new-session', drafts: { 'new-session': { text: 3, opId: 'op' } } }, 9: { drafts: { 'new-session': { text: 'Kept', opId: 'op-2', fields: [1] } } } }));
 
-    expect(keptDraft({ item: '7', kind: 'start' })).toBeUndefined();
-    expect(keptDraft({ item: '7', kind: 'continue' })).toBeUndefined();
-    expect(keptDraft({ item: '7', kind: 'change-start' })).toEqual({ ...emptyDraft('op-2'), text: 'Kept' });
     expect(openKind('7')).toBeUndefined();
+    expect(keptDraft({ item: '8', kind: 'new-session' })).toBeUndefined();
+    expect(openKind('8')).toBeUndefined();
+    expect(keptDraft({ item: '9', kind: 'new-session' })).toEqual({ ...emptyDraft('op-2'), text: 'Kept' });
   });
 });

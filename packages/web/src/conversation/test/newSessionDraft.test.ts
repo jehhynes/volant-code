@@ -24,8 +24,6 @@ function pageToast(): Toast {
 
 const TARGET = { item: '1', kind: 'new-session' } as const;
 const ONE_HARNESS = { value: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: { claude: '' }, modelChoices: { claude: [] }, modes: { claude: null } } };
-/** A work item's target of a kind, as the composer gives it. */
-const itemTarget = (kind: string) => (kind === 'project-session' ? null : ({ item: '1', kind } as never));
 
 /**
  * New session in this work item… over `server`, in work item 1 whose shown session runs in `sessionHarness`: the composer's drafts and the
@@ -191,7 +189,7 @@ describe('New session in this work item…', () => {
     const note = document.createElement('div');
     const cancel = vi.fn(() => again.drafts.cancel());
 
-    expect(again.drafts.follow('1', itemTarget, () => '')).toBe('Hello');
+    expect(again.drafts.follow('1', () => '')).toBe('Hello');
     await vi.waitFor(() => expect(again.choices.get()?.installed).not.toBeNull());
     mount(note, again.drafts.spec()!.note(again.drafts.get()!, { cancel, focus: () => {} }));
     expect(note.textContent).toContain('The server did not answer, so the session may have started.');
@@ -211,7 +209,7 @@ describe('New session in this work item…', () => {
 
     const again = draftOver({ callRoute: async () => ONE_HARNESS, callRetrying: () => new Promise(() => {}) });
 
-    expect(again.drafts.follow('1', itemTarget, () => '')).toBe('Hello');
+    expect(again.drafts.follow('1', () => '')).toBe('Hello');
     expect(again.drafts.get()).toMatchObject({ opId: 'op1', phase: 'unknown' });
     expect(again.drafts.frozen()).toBe(true);
   });

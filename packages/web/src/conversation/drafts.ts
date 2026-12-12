@@ -1,7 +1,6 @@
 // The unsent text kept on this device over a reload: each work item's reply, whether dictated words are in it, its drafts of other kinds, and
 // each question card's draft. A device that refuses a write keeps the text for this page only. A work item's drafts are kept by its key, its
-// environment's ID with its own (`itemKey`), so equal IDs of two environments keep their own; a pool ticket's by its environment's and
-// ticket's IDs; the list header's New session by its project, whose environment is one of its fields.
+// environment's ID with its own (`itemKey`), so equal IDs of two environments keep their own.
 import { cardSteps } from '@volant/shared/conversation/questions';
 import type { CardDraft, CardPick, LedgerCard } from '@volant/shared/routes/questionRoutes';
 import { device } from '../shell/deviceStorage.js';
@@ -16,30 +15,22 @@ export const COMPOSER_DRAFTS = 'volant.composerDrafts';
 const OLD_NEW_DRAFTS = 'volant.newDrafts';
 
 /**
- * The kinds of composer draft: a work item's reply, start, New session in this work item…, Continue in another harness and Change start…, and
- * the list header's New session of a project, which has no work item yet.
+ * The kinds of composer draft: a work item's reply and New session in this work item…. A kind added later is kept by its owner and its name
+ * beside these (`KeptOwner`), so the kept drafts need no change.
  */
-export type DraftKind = 'reply' | 'start' | 'new-session' | 'continue' | 'change-start' | 'project-session';
-/**
- * What a composer draft is for: a work item's, by its key (`itemKey`); a pool ticket's start, by its environment's and ticket's IDs (`itemKey`); or
- * the list header's New session of a project, by the project's key.
- */
-export type DraftTarget =
-  | { readonly item: string; readonly kind: 'reply' | 'start' | 'new-session' | 'continue' | 'change-start' }
-  | { readonly ticket: string; readonly kind: 'start' }
-  | { readonly project: string; readonly kind: 'project-session' };
+export type DraftKind = 'reply' | 'new-session';
+/** What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`). */
+export type DraftTarget = { readonly item: string; readonly kind: 'new-session' };
 
 /** A composer draft of a kind other than the reply, as kept. */
 export interface KeptDraft {
-  /** The box's text: the guidance, the first message or Continue's note. */
+  /** The box's text, such as New session in this work item…'s first message. */
   readonly text: string;
   /** Whether the text holds dictated words, so it goes as dictated. */
   readonly dictated: boolean;
-  /** A start's edited prompt, kept apart from the guidance; null while the start follows its playbook's prompt. */
-  readonly prompt: string | null;
   /** The operation ID its send keeps across retries and reloads, so the server acts once. */
   readonly opId: string;
-  /** The kind's choices kept with it, such as New session in this work item…'s harness and model; a start keeps none (`DraftKindSpec.fields`). */
+  /** The kind's choices kept with it, such as New session in this work item…'s harness and model (`DraftKindSpec.fields`). */
   readonly fields: Readonly<Record<string, unknown>>;
   /** Whether a send is on its way or went with no answer, so it shows read-only until a send with its opId settles it. */
   readonly sent: boolean;
@@ -51,12 +42,12 @@ export interface KeptOwner {
   drafts: Partial<Record<DraftKind, KeptDraft>>;
 }
 
-const KINDS: readonly DraftKind[] = ['start', 'new-session', 'continue', 'change-start', 'project-session'];
+const KINDS: readonly DraftKind[] = ['new-session'];
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The key an owner's drafts are kept by: a work item's key as it is, as its reply, files and sends are kept by it. */
 export function ownerKey(target: DraftTarget): string {
-  return 'item' in target ? target.item : 'ticket' in target ? `ticket:${target.ticket}` : `project:${target.project}`;
+  return target.item;
 }
 
 /** A kept draft read back; undefined for a malformed one. */
@@ -65,7 +56,6 @@ const draftFrom = (one: unknown): KeptDraft | undefined =>
     ? {
         text: one['text'],
         dictated: one['dictated'] === true,
-        prompt: typeof one['prompt'] === 'string' ? one['prompt'] : null,
         opId: one['opId'],
         fields: isRecord(one['fields']) ? one['fields'] : {},
         sent: one['sent'] === true,
@@ -111,7 +101,7 @@ function moveOldNewDrafts(all: Record<string, unknown>): void {
 
     const fields = { harness, model: typeof one['model'] === 'string' ? one['model'] : '', otherModel: typeof one['otherModel'] === 'string' ? one['otherModel'] : '', mode: one['mode'] === 'terminal' || one['mode'] === 'structured' ? one['mode'] : '' };
 
-    owner.drafts['new-session'] = { text: one['text'], dictated: false, prompt: null, opId: one['opId'], fields, sent: false };
+    owner.drafts['new-session'] = { text: one['text'], dictated: false, opId: one['opId'], fields, sent: false };
     owner.open ??= 'new-session';
     all[key] = owner;
   }
@@ -157,7 +147,7 @@ export function keepKindDraft(target: DraftTarget, draft: KeptDraft | null): voi
       delete owner.open;
     }
   } else {
-    owner.drafts[target.kind] = { text: draft.text, dictated: draft.dictated, prompt: draft.prompt, opId: draft.opId, fields: draft.fields, sent: draft.sent };
+    owner.drafts[target.kind] = { text: draft.text, dictated: draft.dictated, opId: draft.opId, fields: draft.fields, sent: draft.sent };
   }
 
   write(all, key, owner);
@@ -228,7 +218,7 @@ export function keepDictated(item: string, on: boolean): void {
 
 /** A draft with nothing in it, whose sends keep `opId`. */
 export function emptyDraft(opId: string): KeptDraft {
-  return { text: '', dictated: false, prompt: null, opId, fields: {}, sent: false };
+  return { text: '', dictated: false, opId, fields: {}, sent: false };
 }
 
 /** Where the page keeps each question card's draft, by session and card, so a server restart or a reload does not lose it. */
