@@ -389,15 +389,18 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
     return (
       <div class="wt-view" ref={ref}>
-        <div class="wt-tabs" role="tablist" aria-label="Worktree">
-          {phone ? (
-            <button class="wt-back" type="button" data-action="worktree-back" title="Back to the worktrees" aria-label="Back to the worktrees" onClick={commands.back}>
-              <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-            </button>
-          ) : null}
-          {tab('changes', 'Changes', 'diff-multiple')}
-          {tab('files', 'Files', 'files')}
-          <Actions phone={phone} worktree={shown.worktree} />
+        {/* The strip is the view's top bar, alone in its box so its sticky position has no room to move (shell.css). */}
+        <div class="bar-frame">
+          <div class="wt-tabs" role="tablist" aria-label="Worktree">
+            {phone ? (
+              <button class="wt-back" type="button" data-action="worktree-back" title="Back to the worktrees" aria-label="Back to the worktrees" onClick={commands.back}>
+                <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+              </button>
+            ) : null}
+            {tab('changes', 'Changes', 'diff-multiple')}
+            {tab('files', 'Files', 'files')}
+            <Actions phone={phone} worktree={shown.worktree} />
+          </div>
         </div>
         <div class={`wt-pane ${(kind.pane.classes?.() ?? []).join(' ')}`}>
           <Pane workItemId={null} />

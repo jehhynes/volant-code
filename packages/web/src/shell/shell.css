@@ -30,7 +30,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    bars' colour and the screen's width in portrait, so WebKit finds it (it hit-tests 4 px down at the top's middle, takes a fixed or sticky box
    at least 90% of the width and reads the colour of one over 10 px tall), paints the status bar in its colour and drops the blur it draws over
    the page's top otherwise. Sticky makes each a stacking context, at --vc-z-bar (below). */
-.header, .list-header, .settings-head { position: sticky; top: 0; z-index: var(--vc-z-bar); }
+.header, .list-header, .settings-head, .wt-list-head, .wt-tabs { position: sticky; top: 0; z-index: var(--vc-z-bar); }
 /* The list's and the conversation's top bars each sit alone in a.bar-frame, as tall as the bar, so their sticky position has no room to move.
    Taps on an iPhone reached the content a line or two below a bar while a notice, the search box or the tabs shared its box, the suspected
    cause: the page cannot scroll, but iOS can pan its visual viewport inside the layout viewport. */
@@ -235,7 +235,7 @@ html.page-background {
   & #root.wide > .detail { --vc-tab-surface: var(--vc-content-translucent); background: var(--vc-content-translucent); }
   & :is(.settings-main, .settings-nav, #panel.task-manager-pane) { background: transparent; }
   /* The pane is the one translucent layer: bars, the pinned tree and tables inside it paint nothing or a thin tint, not a second fill. */
-  & :is(.header, .list-header, .settings-head, .artifact-head, .tm-table-wrap) { background: transparent; }
+  & :is(.header, .list-header, .settings-head, .wt-list-head, .artifact-head, .tm-table-wrap) { background: transparent; }
   & .diff-view.tree-pinned > .changes-tree { background: transparent; }
   & .diff-view.tree-pinned .tree-item.branch { background: var(--vc-hover); }
   & .body.md-doc th { background: var(--vc-hover); }
@@ -253,6 +253,6 @@ html.page-background {
   & #root.wide.maximized > .detail { --vc-tab-surface: var(--vc-content); }
 }
 :where(html.phone).page-background {
-  & #root :is(.header, .list-header, .settings-head) { background: var(--vc-bar-background); }
+  & #root :is(.header, .list-header, .settings-head, .wt-list-head) { background: var(--vc-bar-background); }
   & #root.swiping > .main { background: var(--vc-chat-background); }
 }

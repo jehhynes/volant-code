@@ -187,7 +187,7 @@ describe('the theme copy', () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[\s\S]*?\*\//g, '');
     const clear = /\nhtml\.page-background :is\(([^)]*\.header[^)]*)\) \{ background: transparent; \}/.exec(css)![1]!.split(',').map((one) => one.trim());
 
-    expect(clear).toEqual(expect.arrayContaining(['.header', '.list-header', '.settings-head', '.tm-table-wrap']));
+    expect(clear).toEqual(expect.arrayContaining(['.header', '.list-header', '.settings-head', '.wt-list-head', '.tm-table-wrap']));
     expect(css).toContain('html.page-background .diff-view.tree-pinned > .changes-tree { background: transparent; }');
     // The flyout tree lies over the diffs, and Task Manager's sticky header over its rows, so both keep their fills.
     expect(css).not.toMatch(/page-background[^{]*tree-open/);

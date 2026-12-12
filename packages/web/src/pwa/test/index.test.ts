@@ -81,11 +81,14 @@ describe('the installable page', () => {
     // the top, opaque and z-index 10, so iOS's top-edge hit test (4 px down) finds it, paints the status bar in its colour and drops its blur.
     expect(css).toContain(':root { --vc-top: env(safe-area-inset-top); }\n');
     expect(css).not.toMatch(/--vc-top: max\(/);
-    expect(css).toContain('.header, .list-header, .settings-head { position: sticky; top: 0; z-index: var(--vc-z-bar); }');
+    expect(css).toContain('.header, .list-header, .settings-head, .wt-list-head, .wt-tabs { position: sticky; top: 0; z-index: var(--vc-z-bar); }');
     expect(css).toMatch(/(^|\n)\.header \{[^}]*background: var\(--vc-bar-background\);/);
     expect(css).not.toMatch(/(^|\n)\.header \{[^}]*position: relative/);
     expect(css).toMatch(/(^|\n)\.list-header \{[^}]*background: var\(--vc-bar-background\);/);
     expect(css).toMatch(/(^|\n)\.settings-head \{[^}]*background: var\(--vc-chrome\);/);
+    expect(css).toMatch(/(^|\n)\.wt-list-head \{[^}]*background: var\(--vc-bar-background\);/);
+    expect(css).toMatch(/(^|\n)\.wt-tabs \{[^}]*background: var\(--vc-bar-background\);/);
+    expect(css).toContain(':where(html.phone).page-background #root :is(.header, .list-header, .settings-head, .wt-list-head) { background: var(--vc-bar-background); }');
     expect(css).toMatch(/#safe-top \{[^}]*position: fixed; inset: 0 0 auto 0; z-index: var\(--vc-z-top-band\); height: var\(--vc-top\); background: var\(--vc-bar-background\);/);
     expect(css).toMatch(/#root \{[^}]*padding: var\(--vc-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
     expect(css).toMatch(/#root\.drawers:not\(\.listing\) > \.side, [^{]*\{[^}]*padding-top: var\(--vc-top\);/);

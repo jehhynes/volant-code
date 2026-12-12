@@ -1,8 +1,14 @@
 /* The worktree browser (worktreeBrowser.tsx): its list in the work items list's column, one group per repository drawn as the list's groups
    (list.css), and the worktree chosen in the
    conversation's place, a strip of Changes and Files over the same panes a work item shows. */
-.wt-list-head { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-stack); min-width: 0; min-height: var(--vc-bar-height); padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 3);
+.wt-list-head { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-stack); min-width: 0; min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 3); background: var(--vc-bar-background);
   & h2 { flex: 1; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
+  @media (hover: none), (pointer: coarse) {
+    /* On a touch screen Refresh is 44 px square with its glyph at 20 px, as in the other top bars. */
+    & :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
+      & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
+    }
+  }
 }
 .wt-list { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; background: var(--vc-content); color: var(--vc-foreground); }
 .wt-filter { display: flex; align-items: center; gap: var(--vc-gap-icon); margin: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); padding: 0 var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input);
@@ -28,7 +34,7 @@
 .wt-view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0;
   &.empty { align-items: center; justify-content: center; }
 }
-.wt-tabs { display: flex; flex: none; align-items: stretch; height: var(--vc-bar-height); border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); }
+.wt-tabs { display: flex; flex: none; align-items: stretch; height: var(--vc-target, var(--vc-bar-height)); border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); }
 /* At the strip's end, Open in VS Code and Go to this work item, when one used it, as compact icon buttons; on a phone they are in More
    there (tabs.css), and the strip starts with the way back to the list. */
 .wt-actions { display: flex; flex: none; align-items: center; gap: var(--vc-gap-inline); margin-left: auto; padding: 0 calc(var(--vc-space) * 2); }

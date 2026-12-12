@@ -149,7 +149,7 @@ describe('the page on a phone', () => {
 
   it("makes every icon button in the bars 44 px with its glyph at 20 px, centred, on a touch screen, without showing a button the layout hides", () => {
     // Each bar's stylesheet has the rule, after that bar's own sizes.
-    for (const bar of ['.header', '.list-header', '.settings-head', '.changes-bar']) {
+    for (const bar of ['.header', '.list-header', '.settings-head', '.wt-list-head', '.changes-bar']) {
       const icon = `${bar} :is(button.icon, a.icon, button.actions)`;
       const touch = new RegExp(`@media \\(hover: none\\), \\(pointer: coarse\\) \\{\\s+${icon.replace(/[.()]/g, '\\$&')} \\{([^}]*)\\}\\s+${icon.replace(/[.()]/g, '\\$&')} > \\.codicon \\{([^}]*)\\}`).exec(css);
 

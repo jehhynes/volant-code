@@ -254,6 +254,7 @@ describe('the worktree browser', () => {
     await rendered();
     // The strip starts with the way back and ends with More, which holds Open in VS Code and Go to this work item.
     expect(fixture.root.querySelector('.wt-tabs > [data-action="worktree-back"]:first-child')).not.toBeNull();
+    expect(fixture.root.querySelector('.wt-view > .bar-frame:first-child > .wt-tabs:only-child')).not.toBeNull();
     expect(fixture.root.querySelector('.wt-actions')).toBeNull();
     act(() => fixture.root.querySelector<HTMLElement>('.wt-tabs [data-action="worktree-more"]')!.click());
     await rendered();
