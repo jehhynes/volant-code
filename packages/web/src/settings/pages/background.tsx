@@ -78,15 +78,13 @@ const THUMB_PX = 192;
 /**
  * Appearance's background image for one colour scheme: its thumbnail, which previews the draft's Dim and Blur over that scheme's colours whichever
  * scheme the device shows, Choose image… and Remove, which take effect at once on every device, then Dim and Blur, which Save writes with the
- * other settings. Below either default it says that text may be hard to read. `fields` are its section's Dim and Blur, whose errors show under
- * their sliders.
+ * other settings. `fields` are its section's Dim and Blur, whose errors show under their sliders.
  */
 export function BackgroundBlock({ state, scheme, background, fields, on }: { state: EditorState; scheme: BackgroundScheme; background: BackgroundSlot; fields: readonly FieldView[]; on: Handlers }) {
   const { dim, blur } = backgroundValues(state.value, scheme);
   const declared = BACKGROUND_SCHEME_FIELDS[scheme];
   const errors = (field: Field): readonly string[] => fields.find((shown) => shown.field.path === field.path)?.errors ?? [];
   const range = (key: string) => BACKGROUND_FIELDS.find((field) => field.key === key)!;
-  const low = dim < defaultOf('dim') || blur < defaultOf('blur');
   const screen = window.innerWidth > 0 ? window.innerWidth : 1920;
 
   return (
@@ -139,11 +137,6 @@ export function BackgroundBlock({ state, scheme, background, fields, on }: { sta
       </div>
       <Slider field={declared.dim} value={dim} min={range('dim').min!} max={range('dim').max!} unit="%" errors={errors(declared.dim)} on={on} />
       <Slider field={declared.blur} value={blur} min={range('blur').min!} max={range('blur').max!} unit="px" errors={errors(declared.blur)} on={on} />
-      {low ? (
-        <p class="settings-warning background-low" role="status">
-          Below the defaults ({defaultOf('dim')}% and {defaultOf('blur')} px), text can be hard to read over a bright image.
-        </p>
-      ) : null}
     </div>
   );
 }

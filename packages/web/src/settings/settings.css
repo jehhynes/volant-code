@@ -244,7 +244,7 @@ textarea.settings-text { resize: vertical;
   :where(html:not(.phone)) .settings-nav-entry { min-height: var(--vc-target-small); margin-bottom: var(--vc-space); }
 }
 /* Appearance's background image for each colour scheme (pages/background.tsx): a thumbnail over Choose image… and Remove, then the Dim and Blur
-   sliders, each with its value, and the note shown below their defaults. The thumbnail takes its block's scheme, so it previews the image blurred
+   sliders, each with its value. The thumbnail takes its block's scheme, so it previews the image blurred
    and faded towards that scheme's colour as the page shows it (shell.css), whichever scheme the device shows. The file input lies over Choose
    image…, clear, so the button opens the file picker. */
 .settings-background {
@@ -262,7 +262,6 @@ textarea.settings-text { resize: vertical;
   & .settings-range { flex-direction: row; align-items: center; gap: calc(var(--vc-space) * 3); }
   & input[type="range"] { width: 200px; min-height: var(--vc-target, auto); margin: 0; accent-color: var(--vc-button); }
   & .settings-range-value { min-width: 3.5em; color: var(--vc-muted); font-variant-numeric: tabular-nums; text-align: right; }
-  & .background-low { margin: 0; padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); font-size: var(--vc-text-secondary); }
 }
 :where(html.phone) .settings-background {
   & .settings-row { grid-template-columns: minmax(0, 1fr); }

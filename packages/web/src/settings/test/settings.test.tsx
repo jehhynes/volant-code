@@ -961,7 +961,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     remote.end();
   });
-  it("shows a block for each colour scheme, whose Choose image… and Remove act at once on its own image, and whose Dim and Blur Save writes under its scheme, each warning below the defaults", async () => {
+  it("shows a block for each colour scheme, whose Choose image… and Remove act at once on its own image, and whose Dim and Blur Save writes under its scheme, with no warning below the defaults", async () => {
     const images: Record<string, string | null> = { light: null, dark: null };
     const set = vi.fn(async (scheme: 'light' | 'dark', file: File) => (file.name === 'big.png' ? 'big.png is larger than 10 MB.' : ((images[scheme] = `${scheme}-v7`), null)));
     const remove = vi.fn(async (scheme: 'light' | 'dark') => ((images[scheme] = null), null));
@@ -990,7 +990,6 @@ describe('Settings on the web page', () => {
       expect(buttonIn(block, 'Remove').disabled).toBe(true);
       expect(host.querySelector<HTMLInputElement>(`${block} input[type=file]`)!.accept).toBe('image/png,image/jpeg,image/webp');
       expect(texts(`${block} .settings-range-value`)).toEqual(['60%', '24 px']);
-      expect(host.querySelector(`${block} .background-low`)).toBeNull();
     }
 
     expect([slider('web.background.light.dim').value, slider('web.background.light.dim').min, slider('web.background.light.dim').max]).toEqual(['60', '0', '90']);
@@ -1027,7 +1026,8 @@ describe('Settings on the web page', () => {
     slider('web.background.light.blur').dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
     expect([texts(`${light} .settings-range-value`), texts(`${dark} .settings-range-value`), preview()]).toEqual([['60%', '40 px'], ['30%', '24 px'], '30%']);
-    expect([host.querySelector(`${light} .background-low`), host.querySelector(`${dark} .background-low`)?.textContent]).toEqual([null, 'Below the defaults (60% and 24 px), text can be hard to read over a bright image.']);
+    // Below the defaults, neither block warns.
+    expect(host.querySelector('.settings-background .settings-warning')).toBeNull();
     answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
     button('Save').click();
     await settle();
