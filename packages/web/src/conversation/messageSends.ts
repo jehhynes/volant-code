@@ -14,8 +14,8 @@ export const SEND_RETRY_MS = 30_000;
 /** Where the page keeps the `opId` of each message sent without a settled answer. */
 const SEND_OPS = 'volant.sendOps';
 
-/** A send's outcome: the server took it, a not-sent event refused it before its answer came, or it failed with why. */
-export type SendOutcome = { taken: true } | { refused: string } | { failed: string };
+/** A send's outcome: the server took it as the message named, a not-sent event refused it before its answer came, or it failed with why. */
+export type SendOutcome = { taken: string } | { refused: string } | { failed: string };
 
 type Kept = Record<string, { key: string; opId: string }>;
 
@@ -87,22 +87,21 @@ export function messageSends({ callRetrying, newOp }: Pick<ComposerServer, 'call
       }
 
       mine.add(id);
-      return { taken: true };
+      return { taken: id };
     },
     /**
      * A not-sent event for a message: true when its text goes back to its own work item's draft, as for one this page sent or one the server
      * gives back; an answer message's questions reopen on their card instead, and one whose send has not answered waits for it.
      */
     notSent(message: MessageView, error: string, giveBack: boolean): boolean {
-      if (isAnswerMessage(message.text)) {
-        mine.delete(message.id);
-        return false;
-      }
+      const answers = isAnswerMessage(message.text);
 
-      if (mine.delete(message.id) || giveBack) {
+      if (!answers && (mine.delete(message.id) || giveBack)) {
         return true;
       }
 
+      // An answer message's card takes why from here when its send answers after this event.
+      mine.delete(message.id);
       unsent.set(message.id, error);
 
       for (const old of [...unsent.keys()].slice(0, -50)) {

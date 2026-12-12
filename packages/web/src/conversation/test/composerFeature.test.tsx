@@ -140,7 +140,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       signal: closing.signal,
     },
     {
-      session: { scope: () => shownSession.get().scope, session: () => shownSession.get().session, subscribe: shownSession.subscribe as never },
+      session: { scope: () => shownSession.get().scope, session: () => shownSession.get().session, items: () => shownSession.get().items, subscribe: shownSession.subscribe as never },
       connection: { connected: () => shownConnection.get().connected, key: () => keyOf(shownConnection.get().key), state: () => 'live', check: () => {}, subscribe: (listener) => shownConnection.subscribe(() => listener()) },
       selection,
       layout,

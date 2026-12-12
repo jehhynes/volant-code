@@ -30,12 +30,15 @@ import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, RESUMED, SES
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
+import type { SendOutcome } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
 import { quietVoice } from './pageVoice.js';
 import { HOLD_LOST, holdLost, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
 import type { PageVoice, PressEnd } from './pageVoice.js';
 import type { SessionSlice } from './sessionSlice.js';
+import { arrived, sentMessage } from './sentMessage.js';
+import type { SentMessage } from './sentMessage.js';
 import { appendWords, joinWords } from './voiceControls.js';
 import type { MicHold, MicState } from './voiceControls.js';
 
@@ -53,6 +56,11 @@ interface Held {
   readonly dictated: boolean;
 }
 
+/** A message on its way from the composer, with the work item whose box sent it. */
+export interface ComposerSent extends SentMessage {
+  readonly from: string | null;
+}
+
 /** The composer's state. */
 export interface ComposerState {
   /** The key of the work item whose draft the box holds: its environment's ID with its own (`itemKey`). */
@@ -62,6 +70,8 @@ export interface ComposerState {
   readonly live: string;
   /** Whether a message is on its way: the box is read-only until the server answers, and taken, it empties. */
   readonly sending: boolean;
+  /** The messages on their way, shown in the conversation from Send until the server shows its own (`withSent`). */
+  readonly pending: readonly ComposerSent[];
   /** Whether the Sent line shows, for a message sent from another tab. */
   readonly sent: boolean;
   readonly dictation: MicState;
@@ -95,7 +105,7 @@ export interface ComposerPorts {
  * question cards' chip, which the composer draws; and, built after it, the pool ticket shown, which has no conversation.
  */
 export interface ComposerOwners {
-  readonly session: Pick<SessionSlice, 'scope' | 'session' | 'subscribe'>;
+  readonly session: Pick<SessionSlice, 'scope' | 'session' | 'items' | 'subscribe'>;
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key' | 'state' | 'check' | 'subscribe'>;
   readonly selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted' | 'placeholder' | 'subscribe'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'subscribe'>;
@@ -111,13 +121,15 @@ export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
   { session, connection, selection, layout, tabs, cards, parts, keyOf = String }: ComposerOwners,
 ) {
-  const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
+  const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
   const shown = (): string | null => slice.get().workItemId;
   const text = (): string => slice.get().text;
   const box = createRef<HTMLTextAreaElement>();
   const meterHost = createRef<HTMLSpanElement>();
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The work item of the message on its way from the box, null with none. */
+  let sendingFrom: string | null = null;
   const editing = composerInput();
   const withError = (workItemId: string, error: string | null): ReadonlyMap<string, string> => {
     const errors = new Map(slice.get().errors);
@@ -142,6 +154,30 @@ export function composerFeature(
     }
   };
   const sends = messageSends(server);
+  /** Drops the messages sent whose own the server shows, and those `gone` names. */
+  const settlePending = (gone: (one: ComposerSent) => boolean = () => false): void => {
+    const pending = slice.get().pending;
+    const kept = pending.filter((one) => !gone(one) && !(one.messageId !== null && arrived(one, session.items())));
+
+    if (kept.length !== pending.length) {
+      set({ pending: kept });
+    }
+  };
+  /**
+   * Sends a work item's message to the session shown (`MessageSends.send`), showing it in the conversation from now until the server shows its
+   * own; one not sent goes from there at once.
+   */
+  const sendShown = async (from: string | null, current: { id: string; launch: string | null }, text: string, command: boolean, dictated: boolean): Promise<SendOutcome> => {
+    const shown: ComposerSent = { ...sentMessage(session.items(), { sessionId: current.id, workItemId: session.scope()?.workItemId ?? null, text, origin: dictated ? 'voice' : 'typed', at: Date.now() }), from };
+
+    set({ pending: [...slice.get().pending, shown] });
+
+    const answer = await sends.send(from, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, text, command, dictated);
+
+    set({ pending: slice.get().pending.flatMap((one) => (one.id !== shown.id ? [one] : 'taken' in answer ? [{ ...one, messageId: answer.taken }] : [])) });
+    settlePending();
+    return answer;
+  };
   const files = attachments(store, server.requests, connection, refuse);
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const newSession = newSessionDraft(store, server, session, connection, selection, keyOf);
@@ -270,6 +306,8 @@ export function composerFeature(
 
     host.hidden = session.scope() === null;
     host.classList.toggle('sending', sending || newSession.sending());
+    // The message shows in the conversation from Send; the box keeps its text, hidden, for a send that fails.
+    host.classList.toggle('message-out', sending && sendingFrom === workItemId);
     host.classList.toggle('live-showing', live !== '');
     mount(
       host,
@@ -334,8 +372,6 @@ export function composerFeature(
       sentTimer = setTimeout(() => set({ sent: false }), SENT_NOTE_MS);
     }
   };
-  /** The work item of the message on its way from the box, null with none. */
-  let sendingFrom: string | null = null;
   /**
    * Puts a message's text that was not sent back in its own work item's draft, below what is there, with why; dictated text keeps the draft
    * dictated. While a message of the work item is on its way, the text waits for its answer, which empties the draft once taken; New session in
@@ -427,7 +463,7 @@ export function composerFeature(
 
     // A draft with dictated words goes as dictated.
     const dictated = from !== null && isDictated(from);
-    const answer = await sends.send(from, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, message, command, dictated);
+    const answer = await sendShown(from, current, message, command, dictated);
 
     sendingFrom = null;
     set({ sending: false });
@@ -865,6 +901,7 @@ export function composerFeature(
   // messages and replies a stream adds change nothing it draws, so a burst of them draws it no more than the page's frame does. It draws again
   // on each change of its state, its list's, its meter's, its files' and the questions chip's.
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
+  session.subscribe((next, before) => next.items !== before.items && settlePending());
   for (const one of [connection, newSession]) one.subscribe(() => followShown());
   // The draft's model decides whether Send can go.
   for (const one of [slice, list, meter, files, cards, newSession]) one.subscribe(() => draw());
@@ -1001,7 +1038,7 @@ export function composerFeature(
         return;
       }
 
-      const answer = await sends.send(workItemId, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, words, false, true);
+      const answer = await sendShown(workItemId, current, words, false, true);
 
       if ('taken' in answer) {
         if (workItemId === shown()) {
@@ -1016,11 +1053,15 @@ export function composerFeature(
      * back; `item` names that work item's key in another environment than the one shown.
      */
     notSent(message: MessageView, error: string, back: boolean, item?: string): void {
+      settlePending((one) => one.messageId === message.id);
+
       if (sends.notSent(message, error, back)) {
         giveBack(item ?? (message.workItemId === null ? null : keyOf(message.workItemId)), message.text, error, message.origin === 'voice');
       }
     },
     takeUnsent: (messageId: string): string | undefined => sends.takeUnsent(messageId),
+    /** The messages on their way, which the conversation shows until the server shows its own. */
+    pending: (): readonly ComposerSent[] => slice.get().pending,
     /**
      * The dropdown's New session in this work item…: an empty draft in the shown work item, its composer focused; nothing starts until its first
      * message is sent. The work item's own draft is kept for when the page goes back to its session.

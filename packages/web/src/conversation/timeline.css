@@ -100,6 +100,9 @@
 .request-reason { display: block; box-sizing: border-box; width: 100%; margin: 0 0 var(--vc-gap-stack); }
 .request-button { min-height: var(--vc-target, auto); padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
+  /* The button pressed, while its answer is on its way: its spinner before its label, at full strength. */
+  &.going { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); }
+  .request &.going:disabled { opacity: 1; }
 }
 /* A permission card: who asks and the agent's own deadline, the call's one line, then the answers, the Allow once first. */
 .permission {

@@ -376,7 +376,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   /**
    * The changes the page's tree draws again on, at most once a frame: every slice but the composer's own, which it draws itself, and the
-   * hold-to-talk button's, which draws itself again on its own; of the composer's, only dictation's and the end of a stopped dictation's live words.
+   * hold-to-talk button's, which draws itself again on its own; of the composer's, only dictation's, the end of a stopped dictation's live words
+   * and the messages on their way, which the conversation shows.
    */
   const pageDraws = perFrame(
     [
@@ -384,7 +385,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       // The root's class for the hold-to-talk button follows a touch screen coming or going.
       (run) => owners.holdTalk.subscribe((next, before) => next.touch !== before.touch && run()),
       // The hold-to-talk button shows again once the last words of the composer's stopped dictation are in, and the composer's mic is no longer held.
-      (run) => composer.subscribe((next, before) => (next.dictation !== before.dictation || next.micHold !== before.micHold || (next.dictation === 'off' && next.live === '' && before.live !== '')) && run()),
+      (run) => composer.subscribe((next, before) => (next.dictation !== before.dictation || next.micHold !== before.micHold || (next.dictation === 'off' && next.live === '' && before.live !== '') || next.pending !== before.pending) && run()),
     ],
     ports.frame ?? nextFrame,
   );

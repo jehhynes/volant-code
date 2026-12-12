@@ -27,7 +27,7 @@ describe('the timeline view (timelineView.ts)', () => {
         list: { shownHeader: () => null },
         asked: { get: () => asked, owner: () => null, shown: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), interrupt: vi.fn(async () => {}) },
         console: { shows: () => false, open: vi.fn() },
-        composer: { giveBack: vi.fn(), keyOf: String, newDraft: { drafting: () => false } },
+        composer: { giveBack: vi.fn(), keyOf: String, pending: () => [], newDraft: { drafting: () => false } },
         cards: { goto: vi.fn(), gotoMessage: vi.fn() },
         earlier: { read: vi.fn(async () => false) },
         documents: { openArtifact: vi.fn(), artifacts: () => [] },

@@ -8,6 +8,9 @@ import type { WebSettingsSlice } from '../settings/webSettings.js';
 import { copyText } from '../shell/clipboard.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerFeature } from './composerFeature.js';
+import type { CardDraft } from './cardDraft.js';
+import { withSent, withSentAnswers } from './sentMessage.js';
+import type { SentMessage } from './sentMessage.js';
 import type { CardDictation } from './cardDictation.js';
 import type { CardLinks } from './cardLinks.js';
 import type { EarlierItems } from './earlierItems.js';
@@ -42,7 +45,7 @@ export interface TimelineOwners {
   readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
-  readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
+  readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
@@ -135,19 +138,38 @@ export function timelineView(
 
     return place;
   };
+  let sentMemo: { items: TimelineData['items']; questions: TimelineData['questions']; mine: readonly SentMessage[]; drawn: Pick<TimelineData, 'items' | 'questions'> } | null = null;
+  const same = <T,>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((one, at) => one === b[at]);
+  /**
+   * The items and questions the server sent, with what this page sent that the server does not show yet: the composer's messages and the cards'
+   * answers for the session shown; the same objects while none of them changed.
+   */
+  const withMine = (shown: ReturnType<typeof session.get>, cards: ReadonlyMap<string, CardDraft>): Pick<TimelineData, 'items' | 'questions'> => {
+    const sessionId = shown.session?.id ?? null;
+    const workItem = shown.scope?.workItemId == null ? null : composer.keyOf(shown.scope.workItemId);
+    const answers = [...cards.values()].flatMap((card) => (card.sent != null && card.sent.sessionId === sessionId ? [card.sent] : []));
+    const mine = [...composer.pending().filter((one) => one.sessionId === sessionId && one.from === workItem), ...answers].sort((a, b) => a.at - b.at);
+
+    if (sentMemo === null || sentMemo.items !== shown.items || sentMemo.questions !== shown.questions || !same(sentMemo.mine, mine)) {
+      sentMemo = { items: shown.items, questions: shown.questions, mine, drawn: { items: withSent(shown.items, mine), questions: withSentAnswers(shown.questions, answers) } };
+    }
+
+    return sentMemo.drawn;
+  };
   /** What the timeline draws now. */
   const data = (): TimelineData => {
     const shown = session.get();
     const asking = asked.get();
     const owned = asked.shown();
     const { foldReplyDetails, messageTimes } = settings.get();
+    const { items, questions } = withMine(shown, owned.cards);
 
     return {
       scope: shown.scope,
       session: shown.session,
-      items: shown.items,
+      items,
       more: shown.more,
-      questions: shown.questions,
+      questions,
       artifacts: documents.artifacts(),
       connected: connection.connected(),
       foldReplyDetails,

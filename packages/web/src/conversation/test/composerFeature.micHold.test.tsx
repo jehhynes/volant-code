@@ -63,7 +63,7 @@ function start() {
       voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
     },
     {
-      session: { scope: () => scope, session: () => shown.get().session, subscribe: shown.subscribe as never },
+      session: { scope: () => scope, session: () => shown.get().session, items: () => [], subscribe: shown.subscribe as never },
       connection: { connected: () => shown.get().connected, key: () => pageKey('pk'), state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
       selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
       layout: { listing: () => false, subscribe: () => () => {} },

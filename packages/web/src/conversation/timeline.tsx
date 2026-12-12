@@ -2,10 +2,11 @@
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
 import { Component } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
+import { useState } from 'preact/hooks';
 import { fullTime } from '../shell/formatTime.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
-import { PermissionCardView } from './permissionCard.js';
+import { Going, PermissionCardView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
 import type { ItemView, MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
@@ -49,8 +50,8 @@ export interface TimelineActions {
   promptKey(key: string): void;
   /** A request's option chosen, or its field typed in, by `<request ID>:<question ID>`. */
   requestValue(field: string, value: string, draw: boolean): void;
-  /** Answers a request: a permission with its decision, questions (null) with every answer given. */
-  answerRequest(requestId: string, decision: string | null): void;
+  /** Answers a request: a permission with its decision, questions (null) with every answer given; resolves once the server answered. */
+  answerRequest(requestId: string, decision: string | null): Promise<void> | void;
   /** Ends the running turn of the structured session shown. */
   interrupt(): void;
   /** Answers a permission card with one of its decisions, with its reason when it takes one; resolves once the server answered. */
@@ -611,6 +612,16 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
  */
 function Request({ request, values, session }: { request: NativeRequest; values: ReadonlyMap<string, string>; session: SessionView | null }): VNode {
   const actions = TimelineActionsContext.use();
+  // The decision pressed, or Submit (null), from the press until the server answers: the request takes no other press meanwhile.
+  const [pressed, setPressed] = useState<{ id: string | null } | null>(null);
+  const sending = pressed !== null;
+  const answer = (id: string | null): void => {
+    if (sending) return;
+
+    setPressed({ id });
+    void Promise.resolve(actions.answerRequest(request.id, id)).finally(() => setPressed(null));
+  };
+  const going = (id: string | null): boolean => sending && pressed!.id === id;
   const head = (
     <div class="request-title">
       <span class={`codicon codicon-${request.kind === 'permission' ? 'shield' : 'question'}`} aria-hidden="true"></span> {request.title}
@@ -654,7 +665,8 @@ function Request({ request, values, session }: { request: NativeRequest; values:
         )}
         <div class="request-actions">
           {request.decisions.map((decision) => (
-            <button type="button" class="request-button" data-decision={decision.id} onClick={() => actions.answerRequest(request.id, decision.id)}>
+            <button type="button" class={`request-button${going(decision.id) ? ' going' : ''}`} data-decision={decision.id} disabled={sending} onClick={() => answer(decision.id)}>
+              {going(decision.id) ? <Going /> : null}
               {decision.label}
             </button>
           ))}
@@ -706,8 +718,8 @@ function Request({ request, values, session }: { request: NativeRequest; values:
         );
       })}
       <div class="question-footer">
-        <button type="button" class="question-submit" onClick={() => actions.answerRequest(request.id, null)}>
-          Submit
+        <button type="button" class="question-submit" disabled={sending} aria-busy={sending ? 'true' : undefined} onClick={() => answer(null)}>
+          {going(null) ? 'Sending…' : 'Submit'}
         </button>
         {session === null ? null : <InterruptButton session={session} />}
       </div>

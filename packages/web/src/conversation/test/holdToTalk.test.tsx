@@ -99,7 +99,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   const media = { matches: touch, changed: [] as Array<() => void> };
   /** A session the page has taken but not drawn yet. */
   let undrawn: SessionView | null | undefined;
-  const session_ = { scope: () => shown.get().scope, session: () => (undrawn === undefined ? shown.get().session : undrawn), subscribe: shown.subscribe as never };
+  const session_ = { scope: () => shown.get().scope, session: () => (undrawn === undefined ? shown.get().session : undrawn), items: () => [], subscribe: shown.subscribe as never };
   const composer = composerFeature(
     {
       store,

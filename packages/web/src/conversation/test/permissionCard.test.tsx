@@ -88,6 +88,23 @@ describe('the permission card', () => {
     expect(actions.answerPermission).toHaveBeenLastCalledWith('L:3', 'always');
   });
 
+  it('marks the decision pressed as sending and takes no other press until the server answers', async () => {
+    const { host, actions, button } = drawn();
+    let answer!: (why: string | null) => void;
+
+    actions.answerPermission.mockImplementation(() => new Promise<string | null>((resolve) => (answer = resolve)));
+    await act(async () => button('once').click());
+    expect([button('once').classList.contains('going'), button('once').textContent]).toEqual([true, 'Sending… Allow once']);
+    expect([...host.querySelectorAll<HTMLButtonElement>('.request-button')].every((one) => one.disabled)).toBe(true);
+    await act(async () => button('no').click());
+    expect(actions.answerPermission).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer('This prompt has changed; answer the card again.'));
+    expect(button('once').classList.contains('going')).toBe(false);
+    expect(button('once').disabled).toBe(false);
+    expect(host.querySelector('.permission-refused')!.textContent).toBe('This prompt has changed; answer the card again.');
+  });
+
   it('never takes a press as the confirmation once the card changed under the same decision, or after the focus moved away', async () => {
     const host = document.createElement('div');
     const { actions, button } = drawn(card, () => {}, host);

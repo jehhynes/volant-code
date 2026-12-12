@@ -167,7 +167,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       const id = link.id();
 
       // A message this page sent there, or one the server gives back, goes back below that work item's draft, as for the one shown.
-      if (data.type === 'message' && data.message.delivery === 'not-sent' && data.message.workItemId !== null && id !== null) {
+      if (data.type === 'message' && data.message.delivery === 'not-sent' && data.message.workItemId !== null && id !== null && !interactions.notSent(data.message.id, data.message.error ?? 'Your message was not sent. Try again.')) {
         composer.notSent(data.message, data.message.error ?? 'Your message was not sent. Try again.', data.giveBack === true, `${id}/${data.message.workItemId}`);
       }
 

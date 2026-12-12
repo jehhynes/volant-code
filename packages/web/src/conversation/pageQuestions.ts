@@ -7,17 +7,28 @@ export interface PageQuestions {
   answers: Map<string, LedgerQuestion[]>;
 }
 
-let questionsOf: { view: QuestionsView | null; questions: PageQuestions } | null = null;
+/** Each view's lookups, kept while the view is: the timeline's, with the answers on their way, and the server's are both in use. */
+const looked = new WeakMap<QuestionsView, PageQuestions>();
+const NONE: PageQuestions = { cards: new Map(), answers: new Map() };
 
 /** The page's questions, looked up again only when the server sends new ones. */
 export function pageQuestions(state: { readonly questions: QuestionsView | null }): PageQuestions {
-  if (questionsOf === null || questionsOf.view !== state.questions) {
-    const cards = new Map((state.questions?.cards ?? []).map((card) => [card.key, card]));
-    const byKey = new Map([...cards.values()].flatMap((card) => card.questions.map((one) => [one.key, one] as const)));
-    const answers = new Map(Object.entries(state.questions?.answers ?? {}).map(([messageId, keys]) => [messageId, keys.flatMap((key) => byKey.get(key) ?? [])]));
+  const view = state.questions;
 
-    questionsOf = { view: state.questions, questions: { cards, answers } };
+  if (view === null) {
+    return NONE;
   }
 
-  return questionsOf.questions;
+  let questions = looked.get(view);
+
+  if (questions === undefined) {
+    const cards = new Map((view.cards ?? []).map((card) => [card.key, card]));
+    const byKey = new Map([...cards.values()].flatMap((card) => card.questions.map((one) => [one.key, one] as const)));
+    const answers = new Map(Object.entries(view.answers ?? {}).map(([messageId, keys]) => [messageId, keys.flatMap((key) => byKey.get(key) ?? [])]));
+
+    questions = { cards, answers };
+    looked.set(view, questions);
+  }
+
+  return questions;
 }

@@ -9,11 +9,11 @@ import { PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { Send } from '@volant/shared/routes/conversationRoutes';
 import { ANSWER, INTERRUPT, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import type { PromptKeyName } from '@volant/shared/routes/sessionInputRoutes';
-import { cardSteps, currentStep, picked } from '@volant/shared/conversation/questions';
+import { answerMessage, cardSteps, currentStep, picked } from '@volant/shared/conversation/questions';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import { clearToast, showToast } from '../shell/toast.js';
-import type { CardDraft } from './cardDraft.js';
+import type { CardDraft, SentAnswers } from './cardDraft.js';
 import type { ComposerFeature } from './composerFeature.js';
 import type { ComposerServer } from './composerServer.js';
 import { keepCardDraft, keepOpenCardDrafts, keptCardDraft } from './drafts.js';
@@ -22,6 +22,7 @@ import { cardKeyAction } from './questionCard.js';
 import { draftAnswers, moveStep, pickLetter, setComment } from './questionDisplay.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { pageQuestions } from './pageQuestions.js';
+import { arrived, sentMessage } from './sentMessage.js';
 import { soon } from '../shell/soon.js';
 
 /** How long typing in a card's Comment field pauses before the server hears it. */
@@ -331,28 +332,57 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const current = session.session();
     const target = cardTarget();
     const given = card === null ? [] : draftAnswers(card, cardDraftOf(key));
+    const shown = target === null ? NO_CARD : shownCard(slotOf(target.owner, key));
 
-    if (card === null || given.length === 0 || current === null || target === null || shownCard(slotOf(target.owner, key)).sending || current.conversation !== 'full' || !connection.connected()) {
+    // One Send at a time: a second press, or Enter, while the answers are on their way or not yet shown by the server sends nothing.
+    if (card === null || given.length === 0 || current === null || target === null || shown.sending || (shown.sent ?? null) !== null || current.conversation !== 'full' || !connection.connected()) {
       return;
     }
 
     const slot = slotOf(target.owner, key);
-
-    // The page draws the card sending and brings the conversation to its end.
-    setCard(slot, { sending: true, error: null });
-
     const op = newOp();
     const answers = given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' }));
+    const text = answerMessage(given.map(({ one, pick }) => ({ question: one.question, letters: pick.letters, other: pick.other ?? '' })));
+    const sent: SentAnswers = { ...sentMessage(session.get().items, { sessionId: current.id, workItemId: session.scope()?.workItemId ?? null, text, origin: 'typed', at: Date.now() }), card: key, answers };
+
+    // In the press's own task: the card shows its answers sent and the conversation their message, and comes to its end, before the server answers.
+    setCard(slot, { sending: true, sent, error: null });
+
     const answer = await callRetrying(SEND, (): Send => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, launch: current.launch, answers }), SEND_RETRY_MS);
     const id = 'value' in answer ? answer.value.message.id : null;
     const late = id === null ? undefined : composer.takeUnsent(id);
 
-    // The answer reaches the card it was sent from, whatever the page shows now.
+    // The answer reaches the card it was sent from, whatever the page shows now. Not sent, the card comes back with its draft and why.
     if ('failed' in answer || late !== undefined) {
-      setCard(slot, { sending: false, error: late ?? ('failed' in answer ? String(answer.failed.body['error'] ?? 'Your message was not sent. Try again.') : 'Your message was not sent. Try again.') });
+      setCard(slot, { sending: false, sent: null, error: late ?? ('failed' in answer ? String(answer.failed.body['error'] ?? 'Your message was not sent. Try again.') : 'Your message was not sent. Try again.') });
     } else {
       postsOf(slot).sentId = id;
-      setCard(slot, { sending: false });
+      setCard(slot, { sending: false, sent: { ...sent, messageId: id } });
+      settleSent(target.owner);
+    }
+  };
+  /**
+   * Drops each card's answers sent once the server shows them: their message among the items, and none of their questions still open. A card of
+   * another owner, or one whose send has not answered, keeps them.
+   */
+  const settleSent = (owner: string | null = questionsOwner()): void => {
+    const shown = session.get();
+
+    if (owner === null || questionsOwner() !== owner) {
+      return;
+    }
+
+    for (const [key, ui] of ownedBy(slice.get().cards, owner)) {
+      const sent = ui.sent ?? null;
+      const card = sent === null || sent.messageId === null ? undefined : pageQuestions(shown).cards.get(key);
+
+      const message = sent?.messageId == null ? undefined : shown.items.find((item) => item.id === sent.messageId);
+      // A message the session may not have, or one withdrawn, reopens its questions for good: the card shows them as the server does.
+      const undelivered = message?.type === 'message' && (message.withdrawn || message.delivery === 'unconfirmed' || message.delivery === 'refused');
+
+      if (sent !== null && sent.messageId !== null && arrived(sent, shown.items) && (undelivered || card?.questions.every((one) => one.state !== 'open' || !sent.answers.some((pick) => pick.slug === one.question.slug)) !== false)) {
+        setCard(slotOf(owner, key), { sent: null });
+      }
     }
   };
   /** Moves a card to the step before or after, or by slug. */
@@ -574,6 +604,10 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
   // The server's drafts hold what this page changed once they carry the draft it sent last; the prompt is read again for each session shown.
   const stopFollowing = session.subscribe((next, before) => {
+    if (next.items !== before.items || next.questions !== before.questions) {
+      settleSent();
+    }
+
     if (next.questions !== before.questions && next.questions !== null) {
       const questions = next.questions;
 
@@ -710,7 +744,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         write({ ...slice.get(), requestValues }, !redraw);
       }
     },
-    answerRequest: (requestId: string, decision: string | null): void => void answerRequest(requestId, decision),
+    /** Answers a request; resolves once the server answered. */
+    answerRequest,
     answerPermission,
     /** Interrupt: ends the running turn of the structured session shown, keeping the session and its queued messages; a refusal shows as a toast. */
     interrupt: async (): Promise<void> => {
@@ -732,17 +767,19 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         interrupting = false;
       }
     },
-    /** A message this page sent that was not sent, with why: a card's answer goes back to its card; true when it was one. */
+    /**
+     * A message this page sent that was not sent, with why: a card's answer goes back to its card, shown or not, by the server's message ID;
+     * true when it was one.
+     */
     notSent(messageId: string, error: string): boolean {
-      const owner = shownOwner();
-      const slot = owner === null ? undefined : [...posts].find(([one, sent]) => one.startsWith(slotOf(owner, '')) && sent.sentId === messageId)?.[0];
+      const slot = [...posts].find(([, sent]) => sent.sentId === messageId)?.[0];
 
       if (slot === undefined) {
         return false;
       }
 
       postsOf(slot).sentId = null;
-      setCard(slot, { error });
+      setCard(slot, { sent: null, error });
       return true;
     },
     /**

@@ -23,6 +23,16 @@ export function codeSpans(text: string): (string | VNode)[] {
   return text.split('`').map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
 }
 
+/** A pressed button's mark while its answer is on its way. */
+export function Going(): VNode {
+  return (
+    <>
+      <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>
+      <span class="qc-sr">Sending… </span>
+    </>
+  );
+}
+
 /** Who asks, as the card's title says it: the session's agent by its harness's name, or one of its agents. */
 export function askerText(card: Pick<PermissionCard, 'asker' | 'tool'>, who: string): string {
   return card.asker.kind === 'main' ? `${who} asks to use ${card.tool}` : `${who}'s ${card.asker.label} asks to use ${card.tool}`;
@@ -61,7 +71,9 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
   // The decision armed, with the card as it was then, so a card that changed since never takes the second press as a confirmation.
   const [armedAt, setArmed] = useState<{ id: string; shape: string } | null>(null);
   const armed = armedAt !== null && armedAt.shape === shape ? armedAt.id : null;
-  const [sending, setSending] = useState(false);
+  // The decision pressed, from the press until the server answers: the card takes no other press meanwhile.
+  const [pressed, setPressed] = useState<string | null>(null);
+  const sending = pressed !== null;
   // Why the server refused this card's last answer, shown in the card while it shows the same request.
   const [refused, setRefused] = useState<{ why: string; shape: string } | null>(null);
   const armedButton = useRef<HTMLButtonElement | null>(null);
@@ -97,13 +109,13 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
 
     setArmed(null);
     setRefused(null);
-    setSending(true);
+    setPressed(decision.id);
     void actions.answerPermission(card.id, decision.id).then(
       (why) => {
-        setSending(false);
+        setPressed(null);
         if (why !== null) setRefused({ why, shape });
       },
-      () => setSending(false),
+      () => setPressed(null),
     );
   };
   const interrupt = session !== null && session.modes.active.includes('structured') && (session.state === 'running' || session.state === 'waiting');
@@ -145,16 +157,18 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
               .sort((a, b) => ORDER[a.kind] - ORDER[b.kind])
               .map((decision) => {
                 const isArmed = armed === decision.id;
+                const going = pressed === decision.id;
 
                 return (
                   <button
                     type="button"
-                    class={`request-button${decision.kind === 'allow-once' ? ' primary' : ''}${isArmed ? ' armed' : ''}`}
+                    class={`request-button${decision.kind === 'allow-once' ? ' primary' : ''}${isArmed ? ' armed' : ''}${going ? ' going' : ''}`}
                     data-decision={decision.id}
                     disabled={sending}
                     {...(isArmed ? { ref: armedButton } : {})}
                     onClick={() => press(decision)}
                   >
+                    {going ? <Going /> : null}
                     {isArmed ? <>Press again: {codeSpans(decision.label)}</> : codeSpans(decision.label)}
                   </button>
                 );
@@ -172,7 +186,8 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
                 maxLength={2000}
                 onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)}
               />
-              <button type="button" class="request-button" data-decision={reasoned.id} disabled={sending} onClick={() => press(reasoned)}>
+              <button type="button" class={`request-button${pressed === reasoned.id ? ' going' : ''}`} data-decision={reasoned.id} disabled={sending} onClick={() => press(reasoned)}>
+                {pressed === reasoned.id ? <Going /> : null}
                 {codeSpans(reasoned.label)}
               </button>
             </div>
