@@ -162,7 +162,7 @@ describe('the artifact tabs', () => {
     expect(tabPaths(html(drawSideSwitch('artifacts', state, false, options)))).toEqual(['chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a1.md']);
     expect(rows(collapsed)).toEqual(['chat/a7.md', 'menu-separator', 'archived-artifacts']);
     expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-expanded')).toBe('false');
-    expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-label')).toBe('Archived, 2');
+    expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-label')).toBe('Show more, 2');
     expect(collapsed.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab, 2 archived');
 
     // Pressed, it stays in the open menu and shows the archived rows under it.
@@ -170,7 +170,7 @@ describe('the artifact tabs', () => {
 
     expect(rows(expanded)).toEqual(['chat/a7.md', 'menu-separator', 'archived-artifacts', 'chat/a2.md', 'chat/a0.md']);
     expect(expanded.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-expanded')).toBe('true');
-    expect(expanded.querySelector('[data-action="archived-artifacts"] .title-text')!.textContent).toBe('Hide archived');
+    expect(expanded.querySelector('[data-action="archived-artifacts"] .title-text')!.textContent).toBe('Show less');
   });
 
   it('show no More when every tab fits and none is closed, and no artifact tab without artifacts', () => {

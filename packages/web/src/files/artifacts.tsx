@@ -28,7 +28,7 @@ function ArtifactList({ artifacts, archived, now, open }: { artifacts: readonly 
   const [shown, setShown] = useState(false);
   const current = artifacts.filter((one) => !archived.has(one.path));
   const old = artifacts.filter((one) => archived.has(one.path));
-  const label = shown ? 'Hide archived' : 'Archived';
+  const label = shown ? 'Show less' : 'Show more';
 
   return (
     <ul class="artifact-list">

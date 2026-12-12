@@ -79,7 +79,7 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
  * More's Archived row, which shows or hides the archived rows under it, and how many there are; it is no row to choose, so the menu stays open.
  */
 function ArchivedRow({ count, shown, toggle }: { count: number; shown: boolean; toggle: () => void }) {
-  const label = shown ? 'Hide archived' : 'Archived';
+  const label = shown ? 'Show less' : 'Show more';
 
   return (
     <button class="menu-row archived-toggle" type="button" role="menuitem" data-action="archived-artifacts" aria-expanded={shown} aria-label={`${label}, ${count}`} onClick={toggle}>
