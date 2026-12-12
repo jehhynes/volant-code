@@ -303,14 +303,54 @@ describe("Codex's conversation adapter", () => {
     expect(c.permissions.open(thread({ state: 'running' }))).toEqual([]);
 
     // The cancelled turn's end may have come while no connection heard it: a read of the thread settles it.
-    c.turns([{ id: 'turn-1', status: 'inProgress' }]);
+    const turnId = String((approvals.command['params'] as Json)['turnId']);
+
+    c.turns([{ id: turnId, status: 'inProgress' }]);
     expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:1' });
     await vi.waitFor(() => expect(c.runner.history).toHaveBeenCalledTimes(1));
     expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:1' });
-    c.turns([{ id: 'turn-1', status: 'interrupted' }]);
+    c.turns([{ id: turnId, status: 'interrupted' }]);
     c.advance(5_000);
     c.permissions.blocker(thread());
     await vi.waitFor(() => expect(c.permissions.blocker(thread())).toBeNull());
+  });
+
+  it("after a lost connection, releases a Deny and stop's hold on its own turn's end, whatever other turn runs, and keeps it while the read does not show that turn", async () => {
+    const c = setup();
+    const turnId = String((approvals.command['params'] as Json)['turnId']);
+    /** Reads the thread again once the next read is due, and waits for it. */
+    const read = async () => {
+      const reads = c.runner.history.mock.calls.length;
+
+      c.advance(5_000);
+      c.permissions.blocker(thread());
+      await vi.waitFor(() => expect(c.runner.history).toHaveBeenCalledTimes(reads + 1));
+      await Promise.resolve();
+    };
+
+    c.emit(approvals.command);
+    await c.permissions.answer(thread(), 'c1:0', { decision: 'd2' }, 'Phone', guard);
+    c.reconnect('c2');
+
+    // A thread not materialized reads as no turns: the cancelled turn's end is unknown, so the hold stays.
+    c.turns([]);
+    await read();
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });
+    expect(c.logs).toHaveLength(1);
+    // A status Volant Code does not know is unknown too, and logged no more.
+    c.turns([{ id: turnId, status: 'paused' }]);
+    await read();
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });
+    expect(c.logs).toHaveLength(1);
+
+    // Its turn alone running holds; a turn of another client running after it ended does not.
+    c.turns([{ id: turnId, status: 'inProgress' }]);
+    await read();
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });
+    c.turns([{ id: turnId, status: 'interrupted' }, { id: 'another-client-turn', status: 'inProgress' }]);
+    await read();
+    expect(c.permissions.blocker(thread())).toBeNull();
+    expect(c.logs).toHaveLength(1);
   });
 
   it('holds messages with one uncertain card, under one ID for the wait, while Codex waits on an approval no current connection brought: after a start, while disconnected and after a reconnect', () => {

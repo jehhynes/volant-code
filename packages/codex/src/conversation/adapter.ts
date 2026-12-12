@@ -65,6 +65,21 @@ interface Stop {
   connection: string;
   readAt: number;
   reading: boolean;
+  /** Whether a read of the thread showed no end of the turn it cancelled, logged once. */
+  unknown?: boolean;
+}
+
+/** The statuses of a turn that has ended. */
+const TURN_ENDED = new Set(['completed', 'interrupted', 'failed']);
+
+/**
+ * What a read of a thread's turns says of one turn: ended, still running, or unknown, as when the read does not hold it (a thread Codex has
+ * not materialized reads as none) or holds a status Volant Code does not know.
+ */
+function turnOutcome(turns: readonly Json[], turnId: string): 'ended' | 'running' | 'unknown' {
+  const status = turns.find(turn => turn['id'] === turnId)?.['status'];
+
+  return typeof status !== 'string' ? 'unknown' : TURN_ENDED.has(status) ? 'ended' : status === 'inProgress' ? 'running' : 'unknown';
 }
 
 /** An approval request Codex sent on a connection, and what became of this server's answer to it. */
@@ -117,7 +132,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #resolvedEarly = new Set<string>();
   /**
    * Each session's Deny and stop until the turn it cancelled has ended: its `turn/completed`, or after the connection was lost a read of the thread
-   * that shows no turn in progress.
+   * that shows that turn ended.
    */
   #stopping = new Map<string, Stop>();
   /** The connection each session's latest approval came on; a session waiting on one with none on the current connection waits on one unseen. */
@@ -515,11 +530,19 @@ export class CodexConversationAdapter implements ConversationAdapter {
     stop.readAt = this.deps.now();
 
     try {
-      const turns = await this.deps.runner.history(stop.threadId);
+      const outcome = turnOutcome(await this.deps.runner.history(stop.threadId), stop.turnId);
 
-      if (!turns.some(turn => turn['status'] === 'inProgress') && this.#stopping.get(sessionId) === stop) {
+      // Its live `turn/completed`, or a send that failed, settled it while the thread was read.
+      if (this.#stopping.get(sessionId) !== stop) return;
+
+      // Only the cancelled turn's own end releases the hold: another client's turn running since says nothing of it, and a read without it
+      // leaves its end unknown, so the hold stays and the thread is read again.
+      if (outcome === 'ended') {
         this.#stopping.delete(sessionId);
         this.deps.viewChanged();
+      } else if (outcome === 'unknown' && stop.unknown !== true) {
+        stop.unknown = true;
+        this.deps.log(`session ${sessionId}: its thread does not show whether the turn Deny and stop cancelled ended; messages stay held`, 'warn');
       }
     } catch (error) {
       this.deps.log(`session ${sessionId}: reading its thread after a Deny and stop failed: ${String(error)}`, 'warn');
