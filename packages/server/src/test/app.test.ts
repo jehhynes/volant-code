@@ -283,7 +283,7 @@ describe('loadConfig', () => {
 });
 
 describe('createServerApp', () => {
-  it("fails a start whose folder was deleted, naming the folder on the work item and in server.log, and does not make the folder again", async () => {
+  it("fails a start whose folder was deleted, naming no path on the work item or in server.log, and does not make the folder again", async () => {
     writeSettings({ sessions: { installHooks: false } });
     const gone = join(temp.home, 'deleted');
     const lines: string[] = [];
@@ -294,8 +294,8 @@ describe('createServerApp', () => {
 
     const item = app.services.snapshot().workItems[0]!;
 
-    expect(item).toMatchObject({ status: 'failed', error: `The folder ${gone} does not exist.` });
-    expect(lines).toContain(`session ${item.sessions[0]!.id} (work item ${item.id}) did not start: The folder ${gone} does not exist.`);
+    expect(item).toMatchObject({ status: 'failed', error: "The session's folder does not exist." });
+    expect(lines).toContain(`session ${item.sessions[0]!.id} (work item ${item.id}) did not start: The session's folder does not exist.`);
     expect(existsSync(gone)).toBe(false);
   });
 

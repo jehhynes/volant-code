@@ -16,6 +16,9 @@ function inputsOf(values: HarnessValues): string {
   return JSON.stringify(Object.entries(values).filter(([key]) => key !== ENABLED_KEY).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/** Whether a path setting replaces detection's own lookup: set, and not the bare command (`findProgram`). */
+const overrides = (path: string, command: string): boolean => path.trim() !== '' && path.trim() !== command;
+
 /** How old a result may be before the Settings page's open detects again. */
 export const STALE_MS = 10 * 60_000;
 
@@ -149,7 +152,8 @@ export class HarnessDetection {
 
   /** Each registered harness's state as the route answers it; `local` includes the paths, which a paired device never gets. */
   states(local: boolean): HarnessState[] {
-    return this.deps.harnesses().map(([id, { program }]) => {
+    return this.deps.harnesses().map(([id, declaration]) => {
+      const { program, label, icon, color, modes } = declaration;
       const result = this.#results.get(id) ?? null;
       const found = result !== null && 'found' in result ? result.found : null;
       const path = found?.path ?? (result !== null && !('found' in result) ? result.path : null) ?? null;
@@ -165,6 +169,13 @@ export class HarnessDetection {
         signIn: result !== null && 'detection' in result && result.detection.signedIn === true ? (result.detection.method ?? null) : null,
         enabled: harnessEnabled(this.deps.values(id)),
         checkedAt: result?.at ?? null,
+        detected: harnessStatus(true, result, program.minVersion),
+        detectedReason: statusReason(label, harnessStatus(true, result, program.minVersion), result, program.minVersion),
+        signedIn: result !== null && 'detection' in result ? result.detection.signedIn : null,
+        override: overrides(pathOverride(this.deps.values(id)), program.command),
+        ...(result !== null && 'missing' in result ? { missing: result.missing } : {}),
+        mark: { label, icon, ...(color === undefined ? {} : { color }) },
+        runs: modes.run === 'only' ? modes.mode : modes.run,
         program: {
           name: program.name,
           install: program.install,

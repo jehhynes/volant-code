@@ -51,6 +51,7 @@ describe('Settings in app panes', () => {
     expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
       'Repositories',
       'Sessions',
+      'Harnesses and models',
       'Triage',
       'Sources',
       'Playbooks',
@@ -84,6 +85,7 @@ describe('Settings in app panes', () => {
       'Projects',
       'Repositories',
       'Sessions',
+      'Harnesses and models',
       'Triage',
       'Sources',
       'Playbooks',

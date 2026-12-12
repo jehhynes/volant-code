@@ -147,16 +147,16 @@
         "page": "advanced"
       },
       {"message": "sessions.installHooks must be true or false.", "field": "sessions.installHooks", "page": "advanced"},
-      {"message": "models.default.harness must be one of claude, codex.", "field": "models.default.harness", "page": "sessions"},
-      {"message": "harnesses.claude.model must be a string.", "field": "harnesses.claude.model", "page": "sessions"},
+      {"message": "models.default.harness must be one of claude, codex.", "field": "models.default.harness", "page": "harnesses"},
+      {"message": "harnesses.claude.model must be a string.", "field": "harnesses.claude.model", "page": "harnesses"},
       {
         "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
         "field": "harnesses.claude.permissionMode",
-        "page": "sessions"
+        "page": "harnesses"
       },
-      {"message": "harnesses.claude.path must be a path.", "field": "harnesses.claude.path", "page": "advanced"},
-      {"message": "harnesses.claude.codeMode must be true or false.", "field": "harnesses.claude.codeMode", "page": "advanced"},
-      {"message": "harnesses.codex must be an object.", "field": null, "page": "sessions"}
+      {"message": "harnesses.claude.path must be a path.", "field": "harnesses.claude.path", "page": "harnesses"},
+      {"message": "harnesses.claude.codeMode must be true or false.", "field": "harnesses.claude.codeMode", "page": "harnesses"},
+      {"message": "harnesses.codex must be an object.", "field": null, "page": "harnesses"}
     ]
   },
   {
@@ -173,13 +173,13 @@
       }
     ],
     "placed": [
-      {"message": "harnesses.codex.sandbox is not a setting.", "field": null, "page": "sessions"},
-      {"message": "harnesses.codex.path must be a path.", "field": "harnesses.codex.path", "page": "advanced"},
-      {"message": "harnesses.codex.model must be a string.", "field": "harnesses.codex.model", "page": "sessions"},
+      {"message": "harnesses.codex.sandbox is not a setting.", "field": null, "page": "harnesses"},
+      {"message": "harnesses.codex.path must be a path.", "field": "harnesses.codex.path", "page": "harnesses"},
+      {"message": "harnesses.codex.model must be a string.", "field": "harnesses.codex.model", "page": "harnesses"},
       {
         "message": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
         "field": "harnesses.codex.permissionMode",
-        "page": "sessions"
+        "page": "harnesses"
       }
     ]
   },

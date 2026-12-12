@@ -29,6 +29,8 @@ export interface SettingsPage {
   /** Whether a page has unsaved changes, and errors, where its paths and fields do not say, as for a namespace's playbooks. */
   dirty?(state: EditorState, page: string): boolean;
   errors?(state: EditorState, page: string): boolean;
+  /** The page Back opens from `page`, for a page opened from another, such as a harness's from the harnesses' page; null to go to the navigation. */
+  parent?(page: string): string | null;
   /** The sections of settings.json whose errors on no field, such as `web` holding no object, show on its page. */
   owns?: readonly string[];
   /** Create on its New page: the draft with the new entry and the page to open, or null when the name is refused, which then shows why. */
@@ -321,6 +323,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     ...(section.block === undefined ? {} : { block: section.block }),
     ...(section.scheme === undefined ? {} : { scheme: section.scheme }),
     ...(section.project === undefined ? {} : { project: section.project }),
+    ...(section.harness === undefined ? {} : { harness: section.harness }),
     fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map((issue) => issue.message))),
   }));
 

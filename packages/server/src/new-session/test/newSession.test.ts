@@ -150,8 +150,8 @@ describe("the New session form's routes", () => {
     mkdirSync(gone);
     rmSync(gone, { recursive: true });
     writeFileSync(file, 'notes');
-    expect(await answer(NEW_SESSION.path, { opId: 's8', folder: gone, harness: 'claude' })).toEqual({ status: 400, body: { error: `The folder ${gone} does not exist.` } });
-    expect(await answer(NEW_SESSION.path, { opId: 's8', folder: file, harness: 'claude' })).toEqual({ status: 400, body: { error: `${file} is not a folder.` } });
+    expect(await answer(NEW_SESSION.path, { opId: 's8', folder: gone, harness: 'claude' })).toEqual({ status: 400, body: { error: "The session's folder does not exist." } });
+    expect(await answer(NEW_SESSION.path, { opId: 's8', folder: file, harness: 'claude' })).toEqual({ status: 400, body: { error: "The session's folder is a file, not a folder." } });
     expect((await answer(NEW_SESSION.path, { opId: 's9', folder: 'work', harness: 'claude' })).status).toBe(400);
     expect(await answer(NEW_SESSION.path, { opId: 's10', folder, harness: 'claude', prompt: 'refuse' })).toEqual({ status: 409, body: { error: 'Code Mode sessions need hooks.' } });
     expect(created).toHaveLength(6);
@@ -205,7 +205,7 @@ describe("the New session form's routes", () => {
     expect(paired.parent).toBeNull();
     expect(((await answer(FOLDERS.path, { path: join(root, 'src') }, remote)).body as { parent: string }).parent).toBe(realpathSync.native(root));
     expect(await answer(FOLDERS.path, { path: outside }, remote)).toMatchObject({ status: 400 });
-    expect(await answer(FOLDERS.path, { path: join(root, 'README.md') })).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not a folder') } });
+    expect(await answer(FOLDERS.path, { path: join(root, 'README.md') })).toMatchObject({ status: 400, body: { error: expect.stringContaining('not a folder') } });
     expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, path?}.', code: 'invalid-input' } });
   });
 

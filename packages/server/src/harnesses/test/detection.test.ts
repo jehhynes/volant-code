@@ -38,8 +38,8 @@ function setup() {
   const detectOf = (id: string) => vi.fn<HarnessProgram['detect']>(async () => answers.get(id)!);
   const program = (id: string, name: string, minVersion: string): HarnessProgram => ({ name, command: id, candidates: () => [], minVersion, install: { url: `https://example.test/${id}` }, signIn: [id, 'login'], detect: detectOf(id) });
   const declarations: [string, HarnessDeclaration][] = [
-    ['acme', { label: 'Acme', program: program('acme', 'Acme', '2.0.0') } as unknown as HarnessDeclaration],
-    ['beta', { label: 'Beta', program: program('beta', 'Beta', '1.0.0') } as unknown as HarnessDeclaration],
+    ['acme', { label: 'Acme', icon: 'M0 0', color: { light: '#111111', dark: '#eeeeee' }, modes: { run: 'switch' }, program: program('acme', 'Acme', '2.0.0') } as unknown as HarnessDeclaration],
+    ['beta', { label: 'Beta', icon: 'M1 1', modes: { run: 'only', mode: 'terminal' }, program: program('beta', 'Beta', '1.0.0') } as unknown as HarnessDeclaration],
   ];
   const find = vi.fn(async (query: ProgramQuery): Promise<ProgramLookup> => {
     const set = lookups.get(query.command);
@@ -380,6 +380,11 @@ describe('HarnessDetection', () => {
     expect(local.find(({ id }) => id === 'beta')).toMatchObject({ status: 'error', reason: expect.any(String) });
     for (const { reason } of local) expect(reason ?? '').not.toContain('/opt/');
     expect(local.find(({ id }) => id === 'acme')).toMatchObject({ status: 'ready', version: '2.0.0', minVersion: '2.0.0', found: 'path', signIn: 'Acme plan', enabled: true, checkedAt: 1_000 });
+    expect(local.map(({ detected, detectedReason }) => [detected, detectedReason])).toEqual([['ready', null], ['error', "Beta's command script cannot be run without a shell."]]);
+    expect(local.map(({ mark, runs }) => [mark, runs])).toEqual([
+      [{ label: 'Acme', icon: 'M0 0', color: { light: '#111111', dark: '#eeeeee' } }, 'switch'],
+      [{ label: 'Beta', icon: 'M1 1' }, 'terminal'],
+    ]);
   });
 
   it('shows a detection that throws as an error naming no path', async () => {

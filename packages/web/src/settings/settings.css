@@ -298,3 +298,44 @@ textarea.settings-text { resize: vertical;
   & .settings-input { align-items: stretch; }
   & input[type="range"] { flex: 1; width: auto; }
 }
+
+/* Harnesses and models: a card per harness, its head (mark, name, status, version, On switch), what detection found, then its settings. */
+.settings-harness { border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised, transparent);
+  & > * + * { border-top: 1px solid var(--vc-border); }
+}
+.settings-harness.off .settings-harness-head { opacity: 0.7; }
+.settings-harness-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline) calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); }
+button.settings-harness-head { width: 100%; min-height: 44px; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+}
+.settings-harness-mark { font-size: var(--vc-icon); color: var(--harness-color, var(--vc-foreground)); display: inline-flex; }
+.settings-harness-name { font-weight: var(--vc-weight-strong); }
+.settings-harness-status { font-size: var(--vc-text-secondary); color: var(--vc-muted);
+  &.ready { color: var(--vc-success); }
+  &.signed-out, &.outdated, &.checking { color: var(--vc-warning); }
+  &.not-found, &.error { color: var(--vc-error); }
+}
+.settings-harness-version { font-size: var(--vc-text-secondary); color: var(--vc-muted); font-variant-numeric: tabular-nums; }
+.settings-harness-error-mark { font-size: var(--vc-text-secondary); color: var(--vc-error); }
+.settings-harness-head-space { flex: 1; }
+.settings-harness-facts { display: grid; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); }
+.settings-harness-fact { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: calc(var(--vc-space) * 3); align-items: baseline;
+  @media (max-width: 480px) { grid-template-columns: minmax(0, 1fr); gap: var(--vc-space); }
+}
+.settings-harness-fact-label { color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+.settings-harness-fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2); min-width: 0;
+  & .settings-help { display: inline; }
+}
+.settings-harness-path { overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); }
+.settings-harness-warning { color: var(--vc-warning); }
+.settings-harness-command { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2);
+  & code { font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); overflow-wrap: anywhere; }
+}
+.settings-harness-checked { display: flex; justify-content: space-between; }
+.settings-harness-warning-line { padding: 0 var(--vc-card-padding-x) calc(var(--vc-space) * 2); }
+.settings-link { padding: 0; border: 0; background: none; color: var(--vc-link); font: inherit; text-decoration: underline; cursor: pointer;
+  @media (hover: hover) { &:hover { color: var(--vc-link-hover); } }
+}
+.settings-harness-switch { align-items: center; justify-content: center; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); cursor: pointer;
+  &:has(input:focus-visible) .settings-switch-track { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
+}

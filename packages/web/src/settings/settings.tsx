@@ -1,6 +1,8 @@
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
+import { ENABLED_KEY } from '@volant/domain/harnesses/harness';
 import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import { call, type Called } from '../connection/call.js';
@@ -10,6 +12,7 @@ import { isPhone } from '../shell/layout.js';
 import type { Store } from '../shell/store.js';
 import { type Field, getAt, isObject, readField, setAt, withoutEmptyHarnesses } from './fields.js';
 import { NO_BACKGROUND } from './pages/background.js';
+import { isHarnessPage } from './pages/harnesses.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS } from './pages/links.js';
 import { LINK_CODE, LINK_FORGET, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
@@ -115,6 +118,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   // Whether the links were listed since Settings opened, and each links request, so an answer a close or a newer request overtook is dropped.
   let linksAsked = false;
   let linksSeq = 0;
+  // Whether Harnesses and models read the harnesses' status since Settings opened, and each read, so only the latest answer shows.
+  let harnessesAsked = false;
+  let harnessSeq = 0;
+  // The Refresh or Check again in flight, which a background read waits for rather than replacing its answer.
+  let harnessRefresh: Promise<void> | null = null;
   // The page Settings shows once its first read answers, as Pair a device… in More actions asks for Devices.
   let startPage: string | null = null;
   // Navigation to run once Settings closes (after clean close, Discard, or Save from the unsaved-changes dialog).
@@ -213,6 +221,67 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /**
+   * Reads each harness's status, detecting again as `refresh` asks: `stale` for a result over ten minutes old or one a settings reload
+   * dropped, which it waits for; `all` for Refresh, or Check again with `harness`. Only the latest read's answer shows.
+   */
+  const harnessStatus = async (refresh: 'stale' | 'all', harness?: string): Promise<void> => {
+    const current = state;
+
+    if (current === null) return;
+
+    if (refresh === 'stale' && harnessRefresh !== null) {
+      // Refresh's answer is newer than a stale read's could be; a save's change still waiting after it is read again then.
+      await harnessRefresh;
+
+      if (state !== current || current.harnessStatus.awaiting.size === 0) return;
+    }
+
+    if (refresh === 'all') {
+      const run = harnessRead(current, refresh, harness).finally(() => {
+        if (harnessRefresh === run) harnessRefresh = null;
+      });
+
+      harnessRefresh = run;
+      return run;
+    }
+
+    return harnessRead(current, refresh, harness);
+  };
+
+  const harnessRead = async (current: EditorState, refresh: 'stale' | 'all', harness?: string): Promise<void> => {
+    const mine = ++harnessSeq;
+    const shown = current.harnessStatus;
+
+    shown.busy = true;
+    draw();
+
+    const answer = await call(deps.post, HARNESS_STATUS, { refresh, ...(harness === undefined ? {} : { harness }) });
+
+    if (state !== current || mine !== harnessSeq) return;
+
+    shown.busy = false;
+
+    if ('failed' in answer) {
+      shown.error = String(answer.failed.body['error'] ?? 'Volant Code did not say how the harnesses are.');
+    } else {
+      shown.error = null;
+      shown.states = answer.value.harnesses;
+
+      // A harness a save changed shows Checking until a result newer than the one it had then, or until it is checked again by hand.
+      for (const [id, before] of [...shown.awaiting]) {
+        const now = shown.states.find((one) => one.id === id)?.checkedAt ?? null;
+
+        // A Refresh sent after the save detects with the saved settings: the server runs again when they change during its run.
+        if ((now !== null && now !== before.checkedAt) || (refresh === 'all' && mine > before.seq && (harness === undefined || harness === id))) {
+          shown.awaiting.delete(id);
+        }
+      }
+    }
+
+    draw();
+  };
+
   /** Sets or removes a scheme's background image, then shows the outcome. */
   const changeBackground = async (scheme: BackgroundScheme, change: () => Promise<string | null>): Promise<void> => {
     const shown = view.background[scheme];
@@ -250,6 +319,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (isLocal() && state?.page === 'devices' && !devicesAsked) {
       devicesAsked = true;
       void devices();
+    }
+
+    // Harnesses and models reads the harnesses' status when it first shows.
+    if (state !== null && isHarnessPage(state.page) && !harnessesAsked) {
+      harnessesAsked = true;
+      void harnessStatus('stale');
     }
 
     // Devices and a project's page list the links when one first shows.
@@ -324,6 +399,30 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }, CHECK_DELAY_MS);
   };
 
+  /**
+   * After a save: each harness whose settings other than its switch changed is detected again once the server reads the file, so it shows
+   * Checking from now until a newer result comes.
+   */
+  const awaitDetection = (current: EditorState, sent: JsonObject): void => {
+    // Each declared field's value with its default applied, as the server compares them, so writing or removing a default changes nothing.
+    const inputs = (id: string, value: Json | undefined): string =>
+      JSON.stringify(
+        (current.config.harnessSettings[id]?.fields ?? [])
+          .filter((field) => field.key !== ENABLED_KEY)
+          .map((field) => {
+            const set = isObject(value) ? value[field.key] : undefined;
+
+            return [field.key, set === undefined || set === null ? (field.default ?? null) : set];
+          }),
+      );
+
+    for (const id of current.config.harnesses) {
+      if (inputs(id, getAt(current.config.settings.value, `harnesses.${id}`)) !== inputs(id, getAt(sent, `harnesses.${id}`))) {
+        current.harnessStatus.awaiting.set(id, { checkedAt: current.harnessStatus.states?.find((one) => one.id === id)?.checkedAt ?? null, seq: harnessSeq });
+      }
+    }
+  };
+
   /** Reads settings.json, as when Settings opens, Discard is pressed, or the page comes back into view. */
   const load = async (): Promise<void> => {
     const mine = ++loads;
@@ -349,6 +448,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       state = new EditorState(config, isLocal());
     } else {
       state.refresh(config);
+    }
+
+    // A read after a settings reload, the page's own save's or the server's, finds any harness the reload made Checking; `stale` waits for it.
+    if (isHarnessPage(state.page)) {
+      harnessesAsked = true;
+      void harnessStatus('stale');
+    } else {
+      // Read again when the page next shows, since the reload may have changed a harness's settings.
+      harnessesAsked = false;
     }
 
     if (startPage !== null) {
@@ -675,6 +783,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
 
     current.barErrors = [];
+    awaitDetection(current, sent);
     // Until the read answers, the file is taken to hold what was sent at the version written, so an edit made meanwhile builds on it.
     current.wrote(sent, answer.value.version);
 
@@ -720,6 +829,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     // The draft goes with Settings.
     state = null;
     devicesAsked = false;
+    harnessesAsked = false;
+    harnessSeq++;
+    harnessRefresh = null;
     remoteSeq++;
     view.remote = NO_REMOTE();
     linksAsked = false;
@@ -796,7 +908,17 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   };
 
+  /** The page Back opens from the page shown, as a harness's page goes back to the harnesses'; null for the navigation. */
+  const parentPage = (): string | null => (state === null || view.drill !== 'page' ? null : (pageOf(state, state.page)?.parent?.(state.page) ?? null));
+
   const back = (): void => {
+    const parent = parentPage();
+
+    if (parent !== null) {
+      navigate(parent);
+      return;
+    }
+
     const left = view.drill === 'page' ? null : (view.navPath.pop() ?? null);
 
     view.drill = 'nav';
@@ -875,6 +997,32 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     editCell,
     editRepo,
     setBackground: (scheme, file) => void changeBackground(scheme, () => deps.background?.set(scheme, file) ?? Promise.resolve(null)),
+    checkHarnesses: (harness) => void harnessStatus('all', harness),
+    copyCommand: (command) => {
+      const current = state;
+
+      void (navigator.clipboard?.writeText(command).then(() => true, () => false) ?? Promise.resolve(false)).then((ok) => {
+        if (state !== current || current === null) return;
+
+        current.harnessStatus.copied = { command, ok };
+        draw();
+      });
+    },
+    showHarnessPath: (harness) => {
+      state?.harnessStatus.pathShown.add(harness);
+      draw();
+      focusLater(() => queryRoot.querySelector<HTMLElement>(`[data-path="harnesses.${harness}.path"] input`));
+    },
+    useHarnessPath: (harness, path) => {
+      const value = state?.value ?? null;
+
+      if (state === null || value === null) return;
+
+      state.harnessStatus.pathShown.add(harness);
+      view.typing.delete(`harnesses.${harness}.path`);
+      state.setDraft(setAt(value, `harnesses.${harness}.path`, path));
+      edited();
+    },
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
     pair: () => void devices({ pair: true }),
     pairEnvironment: () => void links(() => call(deps.post, LINK_CODE, {}), true),
@@ -1032,7 +1180,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     isOpen: () => view.open,
     dirty: isDirty,
     drill: () => view.drill,
-    canBack: () => view.drill === 'page' || view.navPath.length > 0,
+    canBack: () => view.drill === 'page' || view.navPath.length > 0 || parentPage() !== null,
     back,
     subscribe: (listener) => slice?.subscribe(listener) ?? (() => {}),
     state: () => state,

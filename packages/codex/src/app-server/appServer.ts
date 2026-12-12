@@ -26,7 +26,7 @@ export interface AppServerDeps {
   log(line: string): void;
   timeoutMs?: number;
   /** Tests supply a recorded-protocol peer, never a developer daemon. */
-  connect?(receive: (message: Json) => void, closed: (error: string) => void): Promise<RpcConnection>;
+  connect?(receive: (message: Json) => void, closed: (error: string) => void, launch: Launch): Promise<RpcConnection>;
 }
 
 /** One reconnectable client of Codex's built-in daemon. Closing it never stops the daemon or its threads. */
@@ -103,7 +103,10 @@ export class AppServer {
       }
     };
     const closed = (error: string): void => { if (generation === this.#generation) this.#lost(error); };
-    const connection = await (this.deps.connect?.(receive, closed) ?? connectDaemon(this.deps, receive, closed));
+    // Read at each connection, so one made after a path change runs the program detection found then. A connection is never dropped for it:
+    // Codex's `daemon start` leaves a running daemon in place, and dropping the connection would end its open approvals.
+    const launch = this.deps.launch();
+    const connection = await (this.deps.connect?.(receive, closed, launch) ?? connectDaemon(this.deps, launch, receive, closed));
     if (this.#closed || generation !== this.#generation) { connection.close(); throw new AppServerError('Codex disconnected while connecting.'); }
     this.#connection = connection;
     this.#connectionId = randomUUID();
@@ -145,10 +148,9 @@ export class AppServer {
   }
 }
 
-async function connectDaemon(deps: AppServerDeps, receive: (message: Json) => void, closed: (error: string) => void): Promise<RpcConnection> {
+async function connectDaemon(deps: AppServerDeps, launch: Launch, receive: (message: Json) => void, closed: (error: string) => void): Promise<RpcConnection> {
   // A thread's CLAUDE_ARTIFACTS_DIR is its own (`artifactsConfig`), never one the server inherited from a session that started it.
   const { CLAUDE_ARTIFACTS_DIR: _inherited, ...inherited } = cliEnvironment(process.env);
-  const launch = deps.launch();
   const env = { ...inherited, ...deps.env, ...executableDirOnPath(launch.program), CODEX_HOME: deps.codexHome };
   await new Promise<void>((resolve, reject) => {
     const child = spawn(launch.file, [...launch.args, 'app-server', 'daemon', 'start'], { env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });

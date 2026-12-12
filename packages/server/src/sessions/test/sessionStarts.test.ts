@@ -106,7 +106,7 @@ describe('SessionStarts.start', () => {
     expect(throwing.kind.start).toHaveBeenCalledTimes(1);
   });
 
-  it('fails a start in a folder that no longer exists, naming it, before the harness makes anything under it', async () => {
+  it('fails a start in a folder that no longer exists, without naming its path, before the harness makes anything under it', async () => {
     const root = mkdtempSync(join(tmpdir(), 'volant-starts-'));
     const gone = join(root, 'deleted');
     const acme = harness();
@@ -123,8 +123,8 @@ describe('SessionStarts.start', () => {
     }
 
     expect(acme.kind.start).not.toHaveBeenCalled();
-    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: `The folder ${gone} does not exist.` }]);
-    expect(logs).toEqual([`session s1 did not start: The folder ${gone} does not exist.`]);
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: "The session's folder does not exist." }]);
+    expect(logs).toEqual(["session s1 did not start: The session's folder does not exist."]);
     expect(errorLines).toEqual(logs);
   });
 
@@ -142,21 +142,21 @@ describe('SessionStarts.start', () => {
     }
 
     expect(acme.kind.start).not.toHaveBeenCalled();
-    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: `${file} is not a folder.` }]);
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: "The session's folder is a file, not a folder." }]);
   });
 
-  it('fails a start whose folder cannot be read, with the reason the file system gave', async () => {
+  it('fails a start whose folder cannot be read, with the error code the file system gave', async () => {
     const acme = harness();
     const { subject, sent } = starts([session('s1')], { acme: acme.kind }, new SessionLanes(), (path) =>
       folderRefusal(path, () => {
-        throw new Error('ENAMETOOLONG: name too long');
+        throw Object.assign(new Error('ENAMETOOLONG: name too long, stat D:/long'), { code: 'ENAMETOOLONG' });
       }),
     );
 
     await subject.start(action({ cwd: 'D:/long' }));
 
     expect(acme.kind.start).not.toHaveBeenCalled();
-    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: 'The folder D:/long could not be read: ENAMETOOLONG: name too long' }]);
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: "The session's folder could not be read (ENAMETOOLONG)." }]);
   });
 
   it('starts nothing for a session Delete removed first, and ends one Delete removed during its start by the target read before it', async () => {

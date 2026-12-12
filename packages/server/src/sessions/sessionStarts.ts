@@ -40,14 +40,21 @@ const SETTLE_MS = 15_000;
 /** Whether `folder` is a git checkout's top folder, holding `.git` as a folder or, for a linked worktree, a file. */
 export const hasCheckout = (folder: string): boolean => existsSync(join(folder, '.git'));
 
-/** Why a session cannot run in `path`: it does not exist, is not a folder, or reading it failed; null for a folder. */
+export const FOLDER_MISSING = "The session's folder does not exist.";
+
+/**
+ * Why a session cannot run in `path`: it does not exist, is not a folder, or reading it failed; null for a folder. The words name no path, since
+ * a start's or resume's error reaches paired devices too.
+ */
 export function folderRefusal(path: string, stat: (path: string) => Stats | undefined = (one) => statSync(one, { throwIfNoEntry: false })): string | null {
   try {
     const found = stat(path);
 
-    return found === undefined ? `The folder ${path} does not exist.` : found.isDirectory() ? null : `${path} is not a folder.`;
+    return found === undefined ? FOLDER_MISSING : found.isDirectory() ? null : "The session's folder is a file, not a folder.";
   } catch (error) {
-    return `The folder ${path} could not be read: ${error instanceof Error ? error.message : String(error)}`;
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+
+    return `The session's folder could not be read${typeof code === 'string' ? ` (${code})` : ''}.`;
   }
 }
 

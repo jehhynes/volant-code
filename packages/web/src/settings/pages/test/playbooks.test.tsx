@@ -129,7 +129,7 @@ describe('Settings playbooks', () => {
 
     entry('build').click();
     await settle();
-    expect(control<HTMLSelectElement>('permissionMode').options[0]!.textContent).toBe('From Sessions: auto');
+    expect(control<HTMLSelectElement>('permissionMode').options[0]!.textContent).toBe('From the default: auto');
     expect(control<HTMLSelectElement>('permissionMode').value).toBe('');
 
     entry('gh').click();
@@ -149,14 +149,14 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Sessions: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
-    expect(control<HTMLInputElement>('model').placeholder).toBe('From Sessions: Claude’s default');
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
+    expect(control<HTMLInputElement>('model').placeholder).toBe('From the default: Claude’s default');
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
     // Codex offers its own modes and its sessions setting.
     pick('harness', 'codex');
     await settle();
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Sessions: default', 'default', 'bypassPermissions']);
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: default', 'default', 'bypassPermissions']);
 
     // Unchecking Approval drops Approve sends with it.
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();

@@ -372,16 +372,16 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     label: 'Harness',
     kind: 'select',
     help: 'The harness this playbook’s sessions run in.',
-    options: withCurrent([{ value: '', label: `From Sessions: ${harnessName(state, fallback)}` }, ...state.config.harnesses.map((entry) => ({ value: entry, label: harnessName(state, entry) }))], playbook.harness ?? undefined),
+    options: withCurrent([{ value: '', label: `From the default: ${harnessName(state, fallback)}` }, ...state.config.harnesses.map((entry) => ({ value: entry, label: harnessName(state, entry) }))], playbook.harness ?? undefined),
   });
   fields.push({
     path: 'permissionMode',
     label: 'Permission mode',
     kind: 'select',
     help: modeField?.help ?? '',
-    options: withCurrent([{ value: '', label: `From Sessions: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
+    options: withCurrent([{ value: '', label: `From the default: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
   });
-  fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? `${harnessName(state, runs)}’s default`}` });
+  fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From the default: ${model ?? `${harnessName(state, runs)}’s default`}` });
   fields.push({ path: 'returnOf', label: 'Rework of', kind: 'list', help: RETURN_OF_HELP });
   fields.push({
     path: 'focus',

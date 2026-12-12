@@ -5,6 +5,7 @@ import { APPEARANCE } from './pages/appearance.js';
 import { DEVICES } from './pages/devices.js';
 import { DISPLAY } from './pages/display.js';
 import { EMBEDDED_BROWSER } from './pages/embeddedBrowser.js';
+import { HARNESSES, type HarnessesView, NO_HARNESSES } from './pages/harnesses.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
 import { PROJECTS } from './pages/projects.js';
 import { REPOS } from './pages/repos.js';
@@ -19,6 +20,7 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   PROJECTS,
   REPOS,
   SESSIONS,
+  HARNESSES,
   TRIAGE,
   SOURCES,
   PLAYBOOKS,
@@ -50,6 +52,8 @@ export class EditorState {
   saving = false;
   /** Whether a save succeeded since Settings opened, so the bar says Saved only after one. */
   saved = false;
+  /** Harnesses and models' detection results, read from the server, and what the page did with them. */
+  harnessStatus: HarnessesView = NO_HARNESSES();
   /** The name typed and kind chosen on the New source page, empty for the first kind, and whether Create was pressed. */
   newSource = { name: '', kind: '', touched: false };
 

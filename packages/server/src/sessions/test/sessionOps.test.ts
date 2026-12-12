@@ -32,14 +32,14 @@ function resumable(cwd: string) {
 }
 
 describe('resuming a stored session', () => {
-  it("refuses a resume in a folder deleted or replaced by a file, naming it, before the harness's resume makes anything under it", async () => {
+  it("refuses a resume in a folder deleted or replaced by a file, naming no path, before the harness's resume makes anything under it", async () => {
     const root = folder();
     const gone = join(root, 'deleted');
     const file = join(root, 'notes.txt');
 
     writeFileSync(file, 'x');
 
-    for (const [cwd, why] of [[gone, `The folder ${gone} does not exist.`], [file, `${file} is not a folder.`]] as const) {
+    for (const [cwd, why] of [[gone, "The session's folder does not exist."], [file, "The session's folder is a file, not a folder."]] as const) {
       const { resume, harnesses, sessions } = resumable(cwd);
       const resumes = sessionResumes(harnesses, sessions, () => null);
 

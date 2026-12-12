@@ -1,6 +1,5 @@
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
-import { PATH_KEY } from '@volant/domain/harnesses/harness';
 import type { EditorState } from './settingsModel.js';
 
 type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key';
@@ -41,8 +40,10 @@ export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  block?: 'devices' | 'links' | 'project-link' | 'file' | 'browser' | 'repos' | 'background';
+  block?: 'devices' | 'links' | 'project-link' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head';
   scheme?: BackgroundScheme;
+  /** A `harness` block's harness. */
+  harness?: string;
   /** A `project-link` block's project. */
   project?: string;
 }
@@ -153,18 +154,6 @@ export const harnessName = (state: EditorState, harness: string): string => stat
 /** The harness sessions run in when `models.default.harness` is unset: the server's first harness. */
 export const defaultHarness = (state: EditorState): string | undefined => state.config.harnesses[0];
 
-type HarnessPlace = 'card' | 'programs' | 'experiments';
-
-/**
- * Where Settings puts a harness's field: on its Sessions card, or for a rarely changed one on Advanced, its program's path (`PATH_KEY`) under
- * Programs and the rest under Experiments.
- */
-const placeOf = (entry: Declared): HarnessPlace => (entry.advanced !== true ? 'card' : entry.key === PATH_KEY ? 'programs' : 'experiments');
-
-/** The fields the harnesses declare for `place`, in the server's order of harnesses. */
-export const harnessFields = (state: EditorState, place: HarnessPlace, harness?: string): Field[] =>
-  (harness === undefined ? state.config.harnesses : [harness]).flatMap((id) => (state.config.harnessSettings[id]?.fields ?? []).filter((entry) => placeOf(entry) === place).map((entry) => declaredField(entry, `harnesses.${id}.${entry.key}`)));
-
 /** A section's declared field at `key` as the editor draws it at `prefix.key`; a schedule's `day` is found by its `type` too. */
 export const declaredAt = (fields: readonly Declared[], prefix: string, key: string, type?: Declared['type']): Field =>
   declaredField(fields.find((entry) => entry.key === key && (type === undefined || entry.type === type))!, `${prefix}.${key}`);
@@ -214,6 +203,7 @@ export interface SectionView {
   block?: Section['block'];
   scheme?: BackgroundScheme;
   project?: string;
+  harness?: string;
   /** What a collapsed Advanced section holds, beside its heading. */
   summary: string;
   fields: FieldView[];

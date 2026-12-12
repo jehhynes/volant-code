@@ -203,23 +203,27 @@ describe('Services', () => {
     expect(services.snapshot().errors.hooks).toBe(claude);
   });
 
-  it('shows a sessions.nodePath that cannot run with the hook errors, and clears it when a reload names one that runs', async () => {
+  it('shows a sessions.nodePath that cannot run with the hook errors, naming no path, and clears it when a reload names one that runs', async () => {
     const { cli, services, activity } = setup();
 
     cli.nodeResult = { code: null, stdout: '', stderr: 'spawn node ENOENT', missing: true, timedOut: false };
     await services.startup();
-    expect(services.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code and Codex get from the server, so Volant Code's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
+    expect(services.snapshot().errors.hooks).toBe("Node.js was not found on the PATH Claude Code and Codex get from the server, so Volant Code's hooks and session reports there cannot run. Install it, or set its path in Settings › Advanced.");
+
+    services.config.apply(config({ nodePath: '/opt/gone/node' }));
+    await activity.settled();
+    expect(services.snapshot().errors.hooks).toBe("Node.js was not found at the path set in Settings › Advanced, so Volant Code's hooks and session reports in Claude Code and Codex cannot run. Correct the path.");
 
     cli.nodeResult = fail('bad option');
     services.config.apply(config({ nodePath: '/opt/node/bin/node' }));
     await activity.settled();
-    expect(services.snapshot().errors.hooks).toBe("/opt/node/bin/node --version failed, so Volant Code's hooks and session reports may not run: bad option.");
+    expect(services.snapshot().errors.hooks).toBe("Node.js did not answer --version (exit code 1), so Volant Code's hooks and session reports may not run.");
 
     cli.nodeResult = ok('v24.0.0\n');
     services.config.apply(config({ nodePath: '/usr/local/bin/node' }));
     await activity.settled();
     expect(services.snapshot().errors.hooks).toBeNull();
-    expect(cli.calls.filter((call) => call[1] === '--version').map((call) => call[0])).toEqual(['node', '/opt/node/bin/node', '/usr/local/bin/node']);
+    expect(cli.calls.filter((call) => call[1] === '--version').map((call) => call[0])).toEqual(['node', '/opt/gone/node', '/opt/node/bin/node', '/usr/local/bin/node']);
   });
 
   it('keeps the latest Node.js check when an older one answers after it, as when a path changes and changes back', async () => {
@@ -258,7 +262,7 @@ describe('Services', () => {
     await activity.settled();
 
     expect(cli.nodeEnvs.slice(1).map(firstOnPath).sort()).toEqual([bin, undefined].sort());
-    expect(services.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code gets from the server, so Volant Code's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
+    expect(services.snapshot().errors.hooks).toBe("Node.js was not found on the PATH Claude Code gets from the server, so Volant Code's hooks and session reports there cannot run. Install it, or set its path in Settings › Advanced.");
   });
 
   it("writes a new sessions.nodePath into both agents' hooks and the report command on reload", async () => {

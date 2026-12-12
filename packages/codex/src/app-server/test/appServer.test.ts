@@ -14,12 +14,12 @@ import { threadOf, threadRecord } from '../../sessions/record.js';
 const cleanup: Array<() => void> = [];
 afterEach(() => { for (const close of cleanup.splice(0)) close(); });
 
-function peer(handler: (method: string, params: Json) => unknown = () => ({})) {
+function peer(handler: (method: string, params: Json) => unknown = () => ({}), launch = () => ({ file: 'unused', args: [] as string[], program: 'unused' })) {
   let emit = (_message: Json): void => {};
   let disconnect = (_error: string): void => {};
   const sent: Json[] = [];
   const close = vi.fn();
-  const connect = vi.fn(async (receive: (message: Json) => void, closed: (error: string) => void) => {
+  const connect = vi.fn(async (receive: (message: Json) => void, closed: (error: string) => void, _launch: unknown) => {
     emit = receive; disconnect = closed;
     return { close, send(message: Json) {
       sent.push(message);
@@ -31,12 +31,27 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({})) {
       if (result !== undefined) void Promise.resolve(result).then(value => receive({ id: message['id'], result: value }));
     } };
   });
-  const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
+  const appServer = new AppServer({ launch, codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
   cleanup.push(() => appServer.close());
   return { appServer, connect, close, sent, emit: (message: Json) => emit(message), disconnect: () => disconnect('connection lost') };
 }
 
 describe('Codex app-server connection', () => {
+  it('makes each connection with the launch detection gives then, and keeps a connection when the launch changes', async () => {
+    let file = 'C:/old/codex.exe';
+    const p = peer(() => ({}), () => ({ file, args: [], program: file }));
+    await p.appServer.request('one');
+    file = 'C:/new/codex.exe';
+    await p.appServer.request('two');
+    // The open connection stays, so its approvals and threads stay; Codex's daemon start would not replace the running daemon anyway.
+    expect(p.connect).toHaveBeenCalledTimes(1);
+    expect(p.connect.mock.calls[0]![2]).toEqual({ file: 'C:/old/codex.exe', args: [], program: 'C:/old/codex.exe' });
+
+    p.disconnect();
+    await p.appServer.request('three');
+    expect(p.connect).toHaveBeenCalledTimes(2);
+    expect(p.connect.mock.calls[1]![2]).toEqual({ file: 'C:/new/codex.exe', args: [], program: 'C:/new/codex.exe' });
+  });
   it('accepts a null write callback and distinguishes a closed socket from an unknown write failure', async () => {
     const send = vi.fn((_text: unknown, callback: (error: Error | null) => void) => callback(null));
     await expect(writeSocket({readyState:1,send} as unknown as Pick<WebSocket,'readyState'|'send'>,{id:1})).resolves.toBeUndefined();
@@ -102,7 +117,7 @@ describe('Codex app-server connection', () => {
     const p = peer(() => ({ ok: true }));
     let connected = (): void => {};
     const real = p.connect.getMockImplementation()!;
-    p.connect.mockImplementationOnce(async (receive, closed) => { await new Promise<void>(resolve => { connected = resolve; }); return real(receive, closed); });
+    p.connect.mockImplementationOnce(async (receive, closed, launch) => { await new Promise<void>(resolve => { connected = resolve; }); return real(receive, closed, launch); });
     let reason: string | null = null;
     const waiting = p.appServer.request('turn/start', { threadId: 'thread-1' }, () => reason);
     await vi.waitFor(() => expect(p.connect).toHaveBeenCalledTimes(1), { interval: 1 });

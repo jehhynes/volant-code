@@ -1,18 +1,17 @@
 import { SESSIONS_FIELDS } from '@volant/domain/settings/sections';
-import { type Section, declaredAt, harnessFields } from '../fields.js';
+import { type Section, declaredAt } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';
 
-/** The Advanced page: experiments, the programs Volant Code runs, a developer's setting, and where settings.json is. */
-function advancedFields(state: EditorState): Section[] {
+/** The Advanced page: the Node.js hooks run with, the hooks' install, and where settings.json is. */
+function advancedFields(): Section[] {
   return [
-    { heading: 'Experiments', fields: [...harnessFields(state, 'experiments')] },
-    { heading: 'Programs', fields: [...harnessFields(state, 'programs'), declaredAt(SESSIONS_FIELDS, 'sessions', 'nodePath'), declaredAt(SESSIONS_FIELDS, 'sessions', 'installHooks')] },
+    { heading: 'Programs', fields: [declaredAt(SESSIONS_FIELDS, 'sessions', 'nodePath'), declaredAt(SESSIONS_FIELDS, 'sessions', 'installHooks')] },
     { heading: 'Settings file', block: 'file', fields: [] },
   ];
 }
 
-export const ADVANCED = fixedPage('App', 'advanced', 'Advanced', 'Experiments, the programs Volant Code runs, and where settings.json is.', advancedFields, ['web']);
+export const ADVANCED = fixedPage('App', 'advanced', 'Advanced', 'The Node.js that hooks run with, and where settings.json is. Each harness’s program is in Harnesses and models.', advancedFields, ['web']);
 
 /** Where settings.json and the config folder are, which the server keeps outside settings.json. */
 export function FileBlock({ state }: { state: EditorState }) {

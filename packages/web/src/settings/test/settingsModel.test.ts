@@ -25,7 +25,7 @@ const PLACEMENT = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/se
 }>;
 
 describe('the Settings model (settingsModel.ts)', () => {
-  it('draws each harness the server offers from its declared settings: its Sessions card, its Advanced fields, and a playbook’s mode and model', () => {
+  it('draws each harness the server offers from its declared settings: its card on Harnesses and models, its local-only fields only on this computer, and a playbook’s mode and model', () => {
     // Settings places the fields: an advanced path under Programs, another advanced field under Experiments, the rest on the harness's card.
     const acme = {
       fields: [
@@ -40,32 +40,37 @@ describe('the Settings model (settingsModel.ts)', () => {
     };
     const state = new EditorState(parseConfig(config({ harnesses: { acme: { mode: 'bold' } } }, { harnesses: ['acme'], harnessLabels: { acme: 'Acme' }, harnessSettings: { acme } })));
     const modes = [{ value: 'careful', label: 'careful' }, { value: 'bold', label: 'bold' }];
-    const [shared, card, ...rest] = pageSections(state, 'sessions');
+    const [head, card, ...rest] = pageSections(state, 'harnesses');
 
     expect(rest).toEqual([]);
-    expect(shared!.fields[0]).toMatchObject({ path: 'models.default.harness', placeholder: 'acme', options: [{ value: 'acme', label: 'Acme' }] });
+    expect(head!.fields[0]).toMatchObject({ path: 'models.default.harness', placeholder: 'acme', options: [{ value: 'acme', label: 'Acme' }] });
+    // The card holds every field the harness declares; its local-only ones (`advanced`) only on this computer's page.
     expect(card).toEqual({
       heading: 'Acme',
+      block: 'harness',
+      harness: 'acme',
       fields: [
         { path: 'harnesses.acme.model', label: 'Model', kind: 'text', help: '', hint: 'Acme’s default' },
         { path: 'harnesses.acme.mode', label: 'Permission mode', kind: 'select', help: 'How Acme acts.', placeholder: 'careful', options: modes },
+        { path: 'harnesses.acme.path', label: 'Acme path', kind: 'text', help: '', placeholder: 'acme' },
+        { path: 'harnesses.acme.fast', label: 'Fast Acme', kind: 'boolean', help: '', fallback: true },
         { path: 'harnesses.acme.retries', label: 'Retries', kind: 'integer', help: '', placeholder: '3' },
       ],
     });
-    const [experiments, programs] = pageSections(state, 'advanced');
-    expect(experiments!.fields.map((field) => field.path)).toEqual(['harnesses.acme.fast']);
-    expect(experiments!.fields[0]).toEqual({ path: 'harnesses.acme.fast', label: 'Fast Acme', kind: 'boolean', help: '', fallback: true });
-    expect(programs!.fields.map((field) => field.path)).toEqual(['harnesses.acme.path', 'sessions.nodePath', 'sessions.installHooks']);
-    expect(programs!.fields[0]).toEqual({ path: 'harnesses.acme.path', label: 'Acme path', kind: 'text', help: '', placeholder: 'acme' });
+    expect(pageSections(state, 'harness:acme')).toEqual([card]);
+    const paired = new EditorState(state.config, false);
+    expect(pageSections(paired, 'harness:acme')[0]!.fields.map((field) => field.path)).toEqual(['harnesses.acme.model', 'harnesses.acme.mode', 'harnesses.acme.retries']);
+    expect(pageSections(state, 'sessions')[0]!.fields.map((field) => field.path)).toEqual(['sessions.concurrency', 'sessions.autoStart', 'sessions.artifactsFolder']);
+    expect(pageSections(state, 'advanced')[0]!.fields.map((field) => field.path)).toEqual(['sessions.nodePath', 'sessions.installHooks']);
 
     const fields = playbookFields(state, EMPTY_PLAYBOOK);
-    expect(fields.find((field) => field.path === 'harness')?.options).toEqual([{ value: '', label: 'From Sessions: Acme' }, { value: 'acme', label: 'Acme' }]);
-    expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From Sessions: bold' }, ...modes] });
-    expect(fields.find((field) => field.path === 'model')?.hint).toBe('From Sessions: Acme’s default');
+    expect(fields.find((field) => field.path === 'harness')?.options).toEqual([{ value: '', label: 'From the default: Acme' }, { value: 'acme', label: 'Acme' }]);
+    expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From the default: bold' }, ...modes] });
+    expect(fields.find((field) => field.path === 'model')?.hint).toBe('From the default: Acme’s default');
     // A playbook of an agent the server does not offer has no modes to choose, and no default of another agent's.
     const other = playbookFields(state, { ...EMPTY_PLAYBOOK, harness: 'gone' });
-    expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From Sessions: ' }]);
-    expect(other.find((field) => field.path === 'model')?.hint).toBe('From Sessions: gone’s default');
+    expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From the default: ' }]);
+    expect(other.find((field) => field.path === 'model')?.hint).toBe('From the default: gone’s default');
   });
 
   it('places an issue at its path, or for a source or schedule at the first field under it, and none for a key no field edits', () => {

@@ -117,11 +117,22 @@ export class HookInstalls {
     const missing = results.filter(({ result }) => result.missing).flatMap(({ agents }) => agents);
     const failed = results.find(({ result }) => !result.missing && result.code !== 0);
 
+    if (missing.length > 0) {
+      this.deps.log(`hooks: Node.js was not found at ${nodePath} for ${missing.join(' and ')}`, 'warn');
+    }
+
+    if (failed !== undefined) {
+      this.deps.log(`hooks: ${nodePath} --version failed: ${failed.result.timedOut ? 'it did not finish' : failed.result.stderr.trim() || `exit code ${String(failed.result.code)}`}`, 'warn');
+    }
+
+    // The words name no path or output, since the notice reaches paired devices too; the log has them.
     this.nodeError =
       missing.length > 0
-        ? `Node.js was not found at ${nodePath} on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the server, so Volant Code's hooks and session reports there cannot run. Install it or set sessions.nodePath.`
+        ? /[\\/]/.test(nodePath)
+          ? `Node.js was not found at the path set in Settings › Advanced, so Volant Code's hooks and session reports in ${missing.join(' and ')} cannot run. Correct the path.`
+          : `Node.js was not found on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the server, so Volant Code's hooks and session reports there cannot run. Install it, or set its path in Settings › Advanced.`
         : failed !== undefined
-          ? `${nodePath} --version failed, so Volant Code's hooks and session reports may not run: ${failed.result.timedOut ? 'it did not finish' : failed.result.stderr.trim() || `exit code ${String(failed.result.code)}`}.`
+          ? `Node.js did not answer --version (${failed.result.timedOut ? 'it did not finish' : `exit code ${String(failed.result.code)}`}), so Volant Code's hooks and session reports may not run.`
           : null;
     this.deps.changed();
   }

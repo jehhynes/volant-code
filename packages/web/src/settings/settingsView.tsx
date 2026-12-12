@@ -7,6 +7,8 @@ import { type Field, type SectionView } from './fields.js';
 import { FileBlock } from './pages/advanced.js';
 import { BackgroundBlock, type BackgroundView } from './pages/background.js';
 import { BrowserBlock } from './pages/browser.js';
+import { HARNESSES_PAGE, HarnessCard, HarnessHead } from './pages/harnesses.js';
+import { isPhone } from '../shell/layout.js';
 import { DevicesBlock, type RemoteView } from './pages/devices.js';
 import { LinksBlock, ProjectLinkBlock, type LinkState } from './pages/links.js';
 import { ReposBlock } from './pages/repos.js';
@@ -80,6 +82,14 @@ export interface Handlers {
   /** Makes a file a colour scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
   removeBackground(scheme: BackgroundScheme): void;
+  /** Detects every harness again, or only `harness`, and shows the result. */
+  checkHarnesses(harness?: string): void;
+  /** Puts a harness's install, update or sign-in command on the clipboard. */
+  copyCommand(command: string): void;
+  /** Shows a harness's path field. */
+  showHarnessPath(harness: string): void;
+  /** Sets a harness's path to the program detection found. */
+  useHarnessPath(harness: string, path: string): void;
 }
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, harnesses: [], harnessLabels: {}, harnessSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
@@ -414,6 +424,14 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
 }
 
 function SectionBlock({ state, section, view, on }: { state: EditorState; section: SectionView; view: View; on: Handlers }) {
+  if (section.block === 'harness' || section.block === 'harness-head') {
+    return (
+      <section class="settings-section">
+        {section.block === 'harness' ? <HarnessCard state={state} section={section} view={view} on={on} compact={isPhone() && state.page === HARNESSES_PAGE} /> : <div class="settings-card"><HarnessHead state={state} section={section} view={view} on={on} /></div>}
+      </section>
+    );
+  }
+
   // The background block draws its own fields, as sliders.
   const rows = section.block === 'background' ? [] : section.fields.map((field) => <FieldRow field={field} view={view} on={on} />);
 
