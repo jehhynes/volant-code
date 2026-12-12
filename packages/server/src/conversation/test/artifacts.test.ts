@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { LATE_WATCH_MS } from '@volant/core/watchRules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArtifactFolder, artifactType, EXTERNAL_NAME, ExternalArtifacts, externalFile, parseArtifact } from '../artifacts.js';
 import type { Artifact } from '../artifacts.js';
@@ -151,6 +152,46 @@ describe('ArtifactFolder', () => {
     await vi.waitFor(() => expect(changes.map((change) => ('artifact' in change ? change.artifact.path : change.path)).sort()).toEqual(['chat/page.html', 'chat/page.md']));
     put('chat/page.md', '# Same time, new title', 2_000_000);
     await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ path: 'chat/page.md', title: 'Same time, new title' }) }));
+  });
+
+  it('reads a change to the files an artifact uses that its watch missed when it rescans, as a late-starting watch does', () => {
+    put('chat/page.md', '# Page', 2_000_000);
+    put('chat/page.html', '<title>Page</title>', 2_000_000);
+    put('chat/page/a.png', 'png');
+    put('chat/other.md', '# Other', 2_000_000);
+    const { folder, changes } = watchFolder(dir, () => 9_000_000);
+
+    renameSync(join(dir, 'chat', 'page'), join(dir, 'chat', 'renamed'));
+    folder.rescan();
+    expect(changes.map((change) => ('artifact' in change ? `${change.artifact.path}@${change.artifact.updatedAt}` : change.path)).sort()).toEqual(['chat/page.html@9000000', 'chat/page.md@9000000']);
+    folder.rescan();
+    expect(changes).toHaveLength(2);
+  });
+
+  it('publishes a change to a file it uses that its stamp does not read, past the most files it reads', async () => {
+    for (let i = 0; i < 600; i++) {
+      put(`chat/page/shots/${i}.png`, 'png');
+    }
+
+    put('chat/page.md', '# Page', 2_000_000);
+    const { changes } = watchFolder(dir, () => 9_000_000);
+    // The last file the folder lists is past the 500 its stamp reads.
+    const last = readdirSync(join(dir, 'chat', 'page', 'shots')).at(-1)!;
+
+    // Past a late-starting watch's start, so the edit's event arrives, and until the events of the files just written stop, which Windows can
+    // still report after its watch started.
+    await new Promise((done) => setTimeout(done, LATE_WATCH_MS));
+
+    for (let seen = -1; seen !== changes.length; ) {
+      seen = changes.length;
+      await new Promise((done) => setTimeout(done, 300));
+    }
+
+    const before = changes.length;
+
+    put(`chat/page/shots/${last}`, 'other');
+    await vi.waitFor(() => expect(changes.length).toBeGreaterThan(before));
+    expect(changes.slice(before).every((change) => 'artifact' in change && change.artifact.path === 'chat/page.md')).toBe(true);
   });
 
   it('stops publishing once closed', async () => {

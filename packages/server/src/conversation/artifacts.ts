@@ -76,6 +76,59 @@ function contentDigest(path: string, size: number): string | null {
   }
 }
 
+/** The most files and folders of an artifact's `<stem>/` folder read for its version; a change past them shows only with the artifact's own. */
+const USES_MAX = 500;
+
+/** How a `usesStamp` ends when its folder holds more than `USES_MAX` files and folders. */
+const USES_PAST_MAX = '|…';
+
+/**
+ * The names, times and sizes of the files an artifact uses, in `root`, the real path of its `<stem>/` folder, so a change to one is a new
+ * version; empty when there is no such folder, and ending in `USES_PAST_MAX` when it holds more than it reads.
+ */
+function usesStamp(root: string | null): string {
+  const seen: string[] = [];
+  let visited = 0;
+
+  if (root === null) {
+    return '';
+  }
+
+  const walk = (dir: string): void => {
+    let names: Dirent[];
+
+    try {
+      names = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const one of names) {
+      if (++visited > USES_MAX || one.name.startsWith('.')) {
+        continue;
+      }
+
+      const path = join(dir, one.name);
+
+      if (one.isDirectory()) {
+        walk(path);
+      } else if (one.isFile()) {
+        try {
+          const stat = statSync(path);
+
+          seen.push(`${relative(root, path)}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`);
+        } catch {
+          // A file gone since its folder was read counts for nothing.
+        }
+      }
+    }
+  };
+
+  walk(root);
+
+  return `${seen.join('|')}${visited > USES_MAX ? USES_PAST_MAX : ''}`;
+}
+
 /**
  * An artifact's kind and title: a Markdown file's front matter `kind` and `title`, else its first `#` heading, an HTML page's `<title>`; the
  * kind else the file name's first word, as `comparison` of `comparison-speech.md`; the title else the file name without its extension.
@@ -118,7 +171,8 @@ export interface ArtifactFolderDeps {
  * `<owner>/<stem>/`, the folder of files it uses, is a change to it. A folder that does not exist, or is deleted, is looked for each second.
  */
 export class ArtifactFolder {
-  readonly #items = new Map<string, Artifact & Stamped>();
+  /** Each artifact, with `uses`, the `usesStamp` of the files it uses when last read, so a rescan reads a change its watch missed. */
+  readonly #items = new Map<string, Artifact & Stamped & { uses: string }>();
   readonly #timers = new Map<string, NodeJS.Timeout>();
   #watcher: FSWatcher | null = null;
   #look: NodeJS.Timeout | null = null;
@@ -137,12 +191,14 @@ export class ArtifactFolder {
 
   /** The artifacts, newest first. */
   list(): Artifact[] {
-    return [...this.#items.values()].map(({ stamp: _stamp, digest: _digest, meta: _meta, ...artifact }: Artifact & Stamped & { meta?: string }) => artifact).sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
+    return [...this.#items.values()].map(({ stamp: _stamp, digest: _digest, uses: _uses, ...artifact }) => artifact).sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
   }
 
-  /** Reads every artifact again, as when the folder appears. */
+  /** Reads every artifact and the files it uses again, as when the folder appears. */
   rescan(): void {
-    for (const name of [...this.#items.keys()]) {
+    const done = new Set(this.#items.keys());
+
+    for (const name of done) {
       this.#scan(name);
     }
 
@@ -155,7 +211,7 @@ export class ArtifactFolder {
     }
 
     for (const owner of owners) {
-      this.#scanOwner(owner);
+      this.#scanOwner(owner, done);
     }
   }
 
@@ -272,9 +328,19 @@ export class ArtifactFolder {
       this.#settle(name, () => this.#scan(name));
     }
 
-    // A file or folder an artifact uses, `<owner>/<stem>/...`, or that folder itself made, renamed or deleted, changes every artifact of that stem.
+    // A file or folder an artifact uses, `<owner>/<stem>/...`, or that folder itself made, renamed or deleted, can change every artifact of
+    // that stem; each is read once, with its own events and its owner's.
     for (const user of [...this.#items.keys()].filter((key) => key !== name && key.replace(/\.[^./]+$/, '') === `${parts[0]}/${parts[1]}`)) {
-      this.#settle(`uses:${user}`, () => this.#touch(user));
+      this.#settle(user, () => {
+        const known = this.#items.get(user);
+
+        this.#scan(user);
+
+        // A change past the files its stamp reads still counts.
+        if (known !== undefined && this.#items.get(user) === known && known.uses.endsWith(USES_PAST_MAX)) {
+          this.#touch(user);
+        }
+      });
     }
   }
 
@@ -293,9 +359,17 @@ export class ArtifactFolder {
     );
   }
 
-  #scanOwner(owner: string): void {
+  /** Reads an owner folder's artifacts, known or listed, but none in `done`, which it adds them to. */
+  #scanOwner(owner: string, done = new Set<string>()): void {
+    const scan = (name: string): void => {
+      if (!done.has(name)) {
+        done.add(name);
+        this.#scan(name);
+      }
+    };
+
     for (const name of [...this.#items.keys()].filter((key) => key.startsWith(`${owner}/`))) {
-      this.#scan(name);
+      scan(name);
     }
 
     let files: string[] = [];
@@ -308,14 +382,15 @@ export class ArtifactFolder {
 
     for (const file of files) {
       if (ARTIFACT_NAME.test(`${owner}/${file}`)) {
-        this.#scan(`${owner}/${file}`);
+        scan(`${owner}/${file}`);
       }
     }
   }
 
   /**
-   * Reads one artifact: added or changed when its file did, removed when its file is gone, not a file, or reached through a link outside. A file
-   * whose time, change time and size are the ones read before is unchanged, so a rewrite that keeps the file's time still counts.
+   * Reads one artifact: added or changed when its file or a file it uses did, removed when its file is gone, not a file, or reached through a
+   * link outside. A file whose time, change time and size are the ones read before is unchanged, so a rewrite that keeps the file's time still
+   * counts.
    */
   #scan(name: string): void {
     const real = realInsideSync(this.dir, name);
@@ -336,17 +411,17 @@ export class ArtifactFolder {
     }
 
     const known = this.#items.get(name);
-
     const stamp = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+    const uses = this.#uses(name);
 
-    if (known?.stamp === stamp) {
+    if (known?.stamp === stamp && known.uses === uses) {
       return;
     }
 
-    const digest = contentDigest(real!, stat.size);
+    const digest = known?.stamp === stamp ? known.digest : contentDigest(real!, stat.size);
 
     // The same bytes written again, as a git checkout or rebase does, are not a new version.
-    if (known !== undefined && digest !== null && known.digest === digest) {
+    if (known !== undefined && digest !== null && known.digest === digest && known.uses === uses) {
       known.stamp = stamp;
       return;
     }
@@ -362,18 +437,18 @@ export class ArtifactFolder {
       }
     }
 
-    const artifact = { path: name, ...parseArtifact(text, name), ext: extname(name).slice(1).toLowerCase(), type, updatedAt: Math.max(stat.mtimeMs, known?.updatedAt ?? 0), stamp, digest };
+    const artifact = { path: name, ...parseArtifact(text, name), ext: extname(name).slice(1).toLowerCase(), type, updatedAt: Math.max(stat.mtimeMs, known?.updatedAt ?? 0), stamp, digest, uses };
 
-    // A rewrite with an older time, as a copy that keeps its time, still counts as a change.
+    // A rewrite with an older time, as a copy that keeps its time, or a change to a file it uses, still counts as a change.
     if (known !== undefined && artifact.updatedAt === known.updatedAt) {
-      artifact.updatedAt = this.deps.now();
+      artifact.updatedAt = Math.max(this.deps.now(), known.updatedAt + 1);
     }
 
     this.#items.set(name, artifact);
     this.#publish(artifact);
   }
 
-  /** A file the artifact uses changed. */
+  /** A file the artifact uses changed, past the files its stamp reads. */
   #touch(name: string): void {
     const known = this.#items.get(name);
 
@@ -383,7 +458,12 @@ export class ArtifactFolder {
     }
   }
 
-  #publish({ stamp: _stamp, digest: _digest, ...artifact }: Artifact & Stamped): void {
+  /** The `usesStamp` of an artifact's `<owner>/<stem>/` folder, by real path inside the artifact folder. */
+  #uses(name: string): string {
+    return usesStamp(realInsideSync(this.dir, name.replace(/\.[^./]+$/, '')));
+  }
+
+  #publish({ stamp: _stamp, digest: _digest, uses: _uses, ...artifact }: Artifact & Stamped & { uses: string }): void {
     if (!this.#quiet) {
       this.deps.log(`artifact updated: ${artifact.path}`);
       this.deps.onChange({ artifact });
@@ -441,55 +521,6 @@ export function externalFile(entry: ExternalEntry, rest: string): string | null 
   const real = realInsideSync(dirname(entry.path), parts.join('/'));
 
   return real === null || inGit(real) ? null : real;
-}
-
-/** The most files and folders of an external artifact's `<stem>/` folder read for its version; a change past them shows only with the artifact's own. */
-const USES_MAX = 500;
-
-/** The names, times and sizes of the files an external artifact uses, in its `<stem>/` folder, so a change to one is a new version. */
-function usesStamp(entry: ExternalEntry): string {
-  // Only a folder in the file's own folder by real path, never one a link or junction leads elsewhere.
-  const root = realInsideSync(dirname(entry.path), basename(entry.path).replace(/\.[^.]+$/, ''));
-  const seen: string[] = [];
-  let visited = 0;
-
-  if (root === null) {
-    return '';
-  }
-
-  const walk = (dir: string): void => {
-    let names: Dirent[];
-
-    try {
-      names = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-
-    for (const one of names) {
-      if (++visited > USES_MAX || one.name.startsWith('.')) {
-        continue;
-      }
-
-      const path = join(dir, one.name);
-
-      if (one.isDirectory()) {
-        walk(path);
-      } else if (one.isFile()) {
-        try {
-          const stat = statSync(path);
-
-          seen.push(`${relative(root, path)}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`);
-        } catch {
-          // A file gone since its folder was read counts for nothing.
-        }
-      }
-    }
-  };
-
-  walk(root);
-
-  return seen.join('|');
 }
 
 export interface ExternalArtifactsDeps {
@@ -632,7 +663,9 @@ export class ExternalArtifacts {
     }
 
     const known = this.#items.get(entry.id);
-    const meta = JSON.stringify([entry.title, entry.kind, usesStamp(entry)]);
+    // Only a folder in the file's own folder by real path, never one a link or junction leads elsewhere.
+    const uses = usesStamp(realInsideSync(dirname(entry.path), basename(entry.path).replace(/\.[^.]+$/, '')));
+    const meta = JSON.stringify([entry.title, entry.kind, uses]);
     const stamp = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${meta}`;
 
     if (known?.stamp === stamp) {
