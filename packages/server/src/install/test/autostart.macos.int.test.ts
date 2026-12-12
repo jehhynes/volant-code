@@ -84,7 +84,17 @@ describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER
     await expect.poll(() => existsSync(ran('supervise')), withinTest()).toBe(true);
     expect((await run('/bin/launchctl', ['print', `gui/${String(deps.uid)}/${label}`])).code).toBe(0);
     expect((await run('/usr/bin/plutil', ['-lint', join(osHome, 'Library', 'LaunchAgents', `${label.replace('supervisor', 'start')}.plist`)])).code).toBe(0);
-    expect((await run('/usr/bin/open', ['volant:start'])).code).toBe(0);
+    // Launch Services may take a moment to take in an app lsregister has just registered, so a link is tried again until it opens.
+    let opened = await run('/usr/bin/open', ['volant:start']);
+
+    for (const deadline = Date.now() + 15_000; opened.code !== 0 && Date.now() < deadline; ) {
+      await new Promise((done) => setTimeout(done, 500));
+      opened = await run('/usr/bin/open', ['volant:start']);
+    }
+
+    const handlers = opened.code === 0 ? '' : (await run('/bin/sh', ['-c', `${LSREGISTER} -dump | grep -i -B3 -A3 volant | head -60`])).stdout;
+
+    expect(opened.code, `open volant:start: ${opened.stdout}\nLaunch Services:\n${handlers}`).toBe(0);
     await expect.poll(() => existsSync(ran('start')), withinTest()).toBe(true);
 
     const state = await macAutostart.state(entry, deps);
