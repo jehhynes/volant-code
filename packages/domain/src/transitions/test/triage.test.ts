@@ -54,7 +54,7 @@ const TICKET: Ticket = {
 };
 
 function start(change: Partial<StartRecords> = {}): StartRecords {
-  return { ticket: TICKET, item: { id: 9 }, triagePlaybook: 'support:triage', namespace: 'support', playbooks: PLAYBOOKS, model: null, timeoutSeconds: 180, actedOn: null, ...change };
+  return { ticket: TICKET, item: { id: 9 }, triagePlaybook: 'support:triage', namespace: 'support', playbooks: PLAYBOOKS, timeoutSeconds: 180, actedOn: null, ...change };
 }
 
 /** A running triage of work item 9, or of the pool ticket when `workItemId` is null. */
@@ -107,7 +107,7 @@ describe('start', () => {
 
   it("runs the source's triage playbook with the task playbooks of its namespace as choices", () => {
     const actedOn = { at: NOW - 500, playbook: 'support:reply' };
-    const changes = startTriage(start({ model: 'haiku', actedOn }), NOW);
+    const changes = startTriage(start({ actedOn }), NOW);
 
     expect(changes).toEqual({
       triage: { ticketId: 4, workItemId: 9, startedAt: NOW, endedAt: null, error: null, context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null },
@@ -121,7 +121,6 @@ describe('start', () => {
           { name: 'support:reply', description: 'Handle support:reply', focus: null },
         ],
         rates: true,
-        model: 'haiku',
         timeoutSeconds: 180,
         actedOn,
       },

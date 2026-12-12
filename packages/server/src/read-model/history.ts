@@ -817,6 +817,11 @@ const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>>
   linkedBy: { report: 'a report', convention: 'its branch' },
 };
 
+/** A model reference in words: its ID, or "the newest <family>". */
+function modelWords(ref: Record<string, unknown>): string {
+  return typeof ref['id'] === 'string' ? ref['id'] : typeof ref['follow'] === 'string' ? `the newest ${ref['follow']}` : str(ref);
+}
+
 /** A field's change in words, such as `Title from: — → the first message`. */
 function fieldLine(field: PlainField, before: unknown, after: unknown): string {
   const value = (value: unknown): string => {
@@ -824,7 +829,8 @@ function fieldLine(field: PlainField, before: unknown, after: unknown): string {
       return value ? 'yes' : 'no';
     }
 
-    const text = Array.isArray(value) ? value.join(', ') : str(value);
+    // A model as a reference names its ID or the family it follows; an earlier change holds the ID as text.
+    const text = Array.isArray(value) ? value.join(', ') : typeof value === 'object' && value !== null ? modelWords(value as Record<string, unknown>) : str(value);
 
     return VALUE_WORDS[field]?.[text] ?? (text || '—');
   };

@@ -130,3 +130,56 @@ export const shownModelSchema: Schema<ShownModel> = {
 };
 
 export const modelProviderSchema = objectOf<ModelProvider>({ id: stringSchema, label: stringSchema });
+
+/** A model reference on the wire or in the store: `{ id }`, `{ follow }` (each a non-empty name of up to 200 characters) or `'default'`. */
+export const modelRefSchema: Schema<ModelRef> = {
+  parse: (value) => {
+    if (value === 'default') return { value };
+
+    const name = (one: unknown): one is string => typeof one === 'string' && one.trim() !== '' && one.length <= 200;
+
+    if (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 1) {
+      const { id, follow } = value as { id?: unknown; follow?: unknown };
+
+      if (name(id)) return { value: { id } };
+      if (name(follow)) return { value: { follow } };
+    }
+
+    return { error: 'Expected a model: {id}, {follow} or "default".' };
+  },
+};
+
+/** An effort or speed: a name of up to 40 characters. */
+const levelSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value.trim() !== '' && value.length <= 40 ? { value } : { error: 'Expected an effort or speed.' }) };
+
+export const modelPreferenceSchema: Schema<ModelPreference> = {
+  parse: (value) => {
+    const parsed = objectOf<ModelPreference>({ harness: absentOr(stringSchema), model: absentOr(modelRefSchema), effort: absentOr(levelSchema), speed: absentOr(levelSchema) }).parse(value);
+
+    if ('error' in parsed) return parsed;
+
+    // Absent fields stay absent, so an inherited one stays inherited.
+    return { value: Object.fromEntries(Object.entries(parsed.value).filter(([, one]) => one !== undefined)) as ModelPreference };
+  },
+};
+
+/**
+ * A model setting's value as a reference: a non-empty string is a pinned ID, but `"default"`, the harness's own default; `{ "follow": family }`
+ * follows the family's newest; undefined for an empty or absent value, which inherits.
+ */
+export function modelRefOf(value: unknown): ModelRef | undefined {
+  if (typeof value === 'string') {
+    const id = value.trim();
+
+    return id === '' ? undefined : id === 'default' ? 'default' : { id };
+  }
+
+  const parsed = modelRefSchema.parse(value);
+
+  return 'error' in parsed ? undefined : parsed.value;
+}
+
+/** A model reference as a model setting stores it: a pinned ID as its string, `{ follow }` as is, `'default'` as `"default"`. */
+export function storedModelRef(ref: ModelRef): string | { follow: string } {
+  return ref === 'default' ? 'default' : 'id' in ref ? ref.id : { follow: ref.follow };
+}

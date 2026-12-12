@@ -70,10 +70,11 @@ export interface SettingsSaved {
 /** A draft the server saves: the whole file's value, the version the editor read, and the config folder it read it from. */
 /**
  * The settings.json shape a Settings editor reads and writes, which it sends with each read, check and save: 2 keeps each harness's settings
- * under `harnesses.<id>` and the default harness under `models.default`. A page of an earlier build sends none, and the server refuses it rather
- * than write its edits in the earlier shape.
+ * under `harnesses.<id>` and the default harness under `models.default`; 3 adds model references (`{ "follow": family }`) and a playbook's
+ * `effort` and `speed`, which an editor of shape 2 would drop. A page of an earlier build sends an earlier shape or none, and the server refuses
+ * it rather than write its edits in the earlier shape.
  */
-export const SETTINGS_SHAPE = 2;
+export const SETTINGS_SHAPE = 3;
 
 /** Why the server refuses a Settings editor of an earlier shape. */
 export const OLDER_SETTINGS_SHAPE = 'Settings changed format. Reload the page, then re-enter your unsaved changes.';
@@ -95,7 +96,7 @@ export function clone<T extends Json | undefined>(value: T): T {
 }
 
 /** The field types the editor draws: all but `map`. */
-const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select', 'key'];
+const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select', 'key', 'model'];
 
 /** The declared fields as the server sent them, leaving out one the editor cannot draw, such as a map. */
 function drawnFields(value: unknown): Field[] {

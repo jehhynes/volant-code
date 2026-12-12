@@ -194,22 +194,6 @@ describe('the start request', () => {
     expect(h.store.sessions.session('s2')).toMatchObject({ requested: { id: 'acme-2' }, launched: 'acme-2', effort: null, speed: null });
   });
 
-  it('logs a Standard speed asked of a model that defaults to a faster one, which runs at its default', () => {
-    const h = new Rig();
-    const model = (id: string, isDefault: boolean, defaultSpeed?: string) => ({ harness: 'claude', id, label: id, coding: null, efforts: [], speeds: ['standard', 'priority'], speedLabels: { standard: 'Standard', priority: 'Fast' }, ...(defaultSpeed === undefined ? {} : { defaultSpeed }), isDefault, from: 'listed' as const, hidden: false, via: 'sign-in' as const });
-    h.modelLists.set('claude', { from: 'listed', at: 1, providers: [], models: [model('acme-3', true, 'priority'), model('acme-2', false)] });
-    (h.settings as { harnesses: Record<string, Record<string, unknown>> }).harnesses = { claude: { ...h.settings.harnesses['claude'], model: '', speed: 'standard' } };
-    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
-
-    expect(h.act({ type: 'start', workItemId: 1 })).toMatchObject([{ type: 'start-session', model: null, speed: 'standard' }]);
-    expect(h.logs).toEqual(['starts: session s1 asks for Standard speed, but acme-3 runs at its default, Fast']);
-
-    h.act({ type: 'session-start-failed', sessionId: 's1', message: 'no' });
-    (h.settings as { harnesses: Record<string, Record<string, unknown>> }).harnesses = { claude: { ...h.settings.harnesses['claude'], model: 'acme-2', speed: 'standard' } };
-    h.act({ type: 'retry', workItemId: 1 });
-    expect(h.logs).toHaveLength(1);
-  });
-
   it('starts a harness that chooses nothing with no launch, leaving the server to refuse an unknown harness', () => {
     const { h } = acme();
     h.settings.models.default.harness = 'acme-retired';

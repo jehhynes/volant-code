@@ -1,6 +1,6 @@
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
-import { modelFields, programFields } from '@volant/domain/harnesses/harness';
+import { MODEL_COMPANIONS, modelFields, programFields } from '@volant/domain/harnesses/harness';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
 import type { SessionMode } from '@volant/shared/sessionMode';
 
@@ -10,7 +10,7 @@ export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'ma
 /** Claude's settings in settings.json's `harnesses.claude` object; `older` names their keys in `sessions` before each harness had its own object. */
 export const CLAUDE_SETTINGS: HarnessSettings = {
   fields: [
-    { key: 'model', label: 'Model', type: 'text', default: '', hint: "Claude's default" },
+    { key: 'model', label: 'Default model', type: 'model', default: '', hint: "Claude's default", companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
     // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).

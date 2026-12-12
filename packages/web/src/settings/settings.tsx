@@ -17,13 +17,17 @@ import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS } from './pages/links.js';
 import { LINK_CODE, LINK_FORGET, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
-import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
+import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
 import { managedHere } from './pages/projects.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
 import { type NamePart, navEntry, navPathTo, pageOf, type PageButton, pageSections } from './settingsPage.js';
 import { type Handlers, navOpen, renderSettings, renderSettingsAsk, renderSettingsMainBody, renderSettingsMainHead, renderSettingsSideHead, renderSettingsSideNav, type View } from './settingsView.js';
+
+
+/** Whether a page shows the harnesses' status: Harnesses and models, and the pages whose Harness and model selectors list their models. */
+const readsHarnesses = (page: string): boolean => isHarnessPage(page) || page === 'triage' || page === 'new-playbook' || page.startsWith('playbook:');
 
 export type Answer = { status: number; body: Record<string, unknown> };
 
@@ -321,8 +325,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       void devices();
     }
 
-    // Harnesses and models reads the harnesses' status when it first shows.
-    if (state !== null && isHarnessPage(state.page) && !harnessesAsked) {
+    // Harnesses and models, and the pages with a Harness and model selector, read the harnesses' status when one first shows.
+    if (state !== null && readsHarnesses(state.page) && !harnessesAsked) {
       harnessesAsked = true;
       void harnessStatus('stale');
     }
@@ -451,7 +455,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
 
     // A read after a settings reload, the page's own save's or the server's, finds any harness the reload made Checking; `stale` waits for it.
-    if (isHarnessPage(state.page)) {
+    if (readsHarnesses(state.page)) {
       harnessesAsked = true;
       void harnessStatus('stale');
     } else {
@@ -1024,6 +1028,26 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       edited();
     },
     // Model IDs hold dots, so the whole map is one value at its path.
+    editPlaybookChoice: (choice) => {
+      const current = state;
+
+      if (current === null || current.value === null) return;
+
+      if (current.page === 'new-playbook') {
+        current.newPlaybook = { ...current.newPlaybook, playbook: withPlaybookChoice(current.newPlaybook.playbook, choice) };
+        draw();
+      } else if (current.page.startsWith('playbook:') && setPlaybook(current, current.page.slice('playbook:'.length), (playbook) => withPlaybookChoice(playbook, choice))) {
+        edited();
+      }
+    },
+    setValues: (values) => {
+      const value = state?.value ?? null;
+
+      if (state === null || value === null) return;
+
+      state.setDraft(Object.entries(values).reduce((next, [path, one]) => setAt(next, path, one), value));
+      edited();
+    },
     setShown: (harness, map, key, shown) => {
       const value = state?.value ?? null;
 

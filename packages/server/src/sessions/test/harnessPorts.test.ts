@@ -41,7 +41,7 @@ describe('resumeLaunch', () => {
     expect(resumed(h, other.sessionId)).toMatchObject({ model: 'gpt-set', permissionMode: 'never' });
 
     const adhoc = new Rig({ settings: settings({ harnesses: { claude: { model: 'claude-set' } } }) });
-    const first = startOf(adhoc.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: 'gpt-picked', prompt: 'Hello' }));
+    const first = startOf(adhoc.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: { id: 'gpt-picked' }, prompt: 'Hello' }));
 
     expect(resumed(adhoc, first.sessionId)).toMatchObject({ model: 'gpt-picked' });
     adhoc.store.sessions.updateSession(first.sessionId, { state: 'idle' });

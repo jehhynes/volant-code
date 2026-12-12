@@ -252,6 +252,13 @@ describe('pick', () => {
     expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'support:triage' }, NOW)).toEqual({ refused: 'support:triage is not a task playbook in the support namespace.' });
   });
 
+  it("keeps the operator's harness and model for the new work item's task session, and none for an empty choice", () => {
+    const choice = { harness: 'codex', model: { follow: 'gpt-sol' } } as const;
+
+    expect(pick(pool(), { type: 'pick', ticketId: 4, choice }, NOW)).toMatchObject({ changes: { insert: { startChoice: choice } } });
+    expect(pick(pool(), { type: 'pick', ticketId: 4, choice: {} }, NOW)).not.toHaveProperty('changes.insert.startChoice');
+  });
+
   it('refuses an unknown ticket, one not in the pool, one with a work item, and one without a triage result, in that order', () => {
     const event = { type: 'pick', ticketId: 4 } as const;
 

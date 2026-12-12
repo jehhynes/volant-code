@@ -87,6 +87,29 @@ describe('Settings playbooks', () => {
     box.value = value;
     box.dispatchEvent(new Event('change', { bubbles: true }));
   };
+  /** The playbook's Harness and model selector's field. */
+  const chooser = () => host.querySelector<HTMLButtonElement>('[data-path="playbook.model"] [data-action="model-picker"]')!;
+  /** Opens the selector and presses `selector` in its list. */
+  const choose = async (selector: string) => {
+    chooser().click();
+    await settle();
+    host.querySelector<HTMLElement>(`[data-path="playbook.model"] ${selector}`)!.click();
+    await settle();
+  };
+  /** Opens the selector and takes a typed model ID. */
+  const typeModel = async (id: string) => {
+    chooser().click();
+    await settle();
+    [...host.querySelectorAll<HTMLButtonElement>('.mp-foot button')].find((one) => one.textContent?.trim() === 'Other model ID…')!.click();
+    await settle();
+    const box = host.querySelector<HTMLInputElement>('.mp-other input')!;
+
+    box.value = id;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    host.querySelector<HTMLFormElement>('.mp-other')!.requestSubmit();
+    await settle();
+  };
 
   it('nests each namespace with its playbooks under Playbooks, then New playbook, marking an entry it cannot read on every group around it', async () => {
     await open();
@@ -145,17 +168,17 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Harness', 'Permission mode', 'Model', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Harness and model', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
-    expect(control<HTMLInputElement>('model').placeholder).toBe('From the default: Claude’s default');
+    // One Harness and model selector, which names what it inherits: the default harness and that harness's own default.
+    expect(chooser().textContent).toBe("From the default: Claude's default in Claude");
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
     // Codex offers its own modes and its sessions setting.
-    pick('harness', 'codex');
-    await settle();
+    await choose('[data-default] .mp-chip[data-harness="codex"]');
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: default', 'default', 'bypassPermissions']);
 
     // Unchecking Approval drops Approve sends with it.
@@ -170,7 +193,8 @@ describe('Settings playbooks', () => {
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
     await settle();
     host.querySelector<HTMLInputElement>('#settings-field-approvalSends')!.click();
-    pick('harness', '');
+    // The inherited row removes the playbook's harness and model.
+    await choose('[data-inherit]');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
     expect(entry('build').querySelector('.settings-dirty')).toBeNull();
@@ -226,16 +250,47 @@ describe('Settings playbooks', () => {
     await settle();
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
-    const model = control<HTMLInputElement>('model');
-
-    model.value = 'opus';
-    model.dispatchEvent(new Event('input', { bubbles: true }));
-    await settle();
+    await typeModel('opus');
+    expect(chooser().textContent).toBe('opus in Claude');
     pick('kind', 'triage');
     await settle();
     pick('kind', 'task');
     await settle();
-    expect(control<HTMLInputElement>('model').value).toBe('');
+    expect(chooser().textContent).toBe("From the default: Claude's default in Claude");
+  });
+
+  it("writes a playbook's harness, model, effort and speed from its Harness and model selector, and its inherited row removes them", async () => {
+    const model = (id: string, patch: Record<string, unknown>) => ({ harness: 'codex', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
+    const state = (id: string, models: unknown[]) => ({
+      id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
+      mark: { label: id === 'codex' ? 'Codex' : 'Claude', icon: 'M0 0' }, runs: 'together', program: { name: id, install: { url: 'https://example.com', command: 'npm i' }, update: 'u', signIn: 's' },
+      models: { from: 'listed', at: 1_000, providers: [{ id: 'openai', label: 'OpenAI' }], models },
+    });
+
+    answers['harnesses/status'] = { status: 200, body: { harnesses: [state('claude', []), state('codex', [model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], isDefault: true }), model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' })])] } };
+    await open();
+    entry('build').click();
+    await settle();
+    // The page reads the harnesses' models when it first shows.
+    expect(posts.filter((one) => one.name === 'harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }]);
+
+    // GPT 6.2 runs only in Codex, so a press on it chooses Codex, following GPT's newest; its strip sets the effort.
+    await choose('.mp-row[data-model="gpt-6.2"]');
+    await choose('.mp-seg[aria-label="Effort"] button[data-value="high"]');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], harness: 'codex', model: { follow: 'gpt' }, effort: 'high' });
+    expect(chooser().textContent).toBe('GPT 6.2 · High in Codex');
+
+    // An older one, shown with Show all, pins its ID.
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-foot .mp-link[aria-pressed]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-6.1"]')!.click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().playbooks['dev:build']).toMatchObject({ harness: 'codex', model: 'gpt-6.1' });
+
+    await choose('[data-inherit]');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
   });
 
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {

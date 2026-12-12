@@ -11,7 +11,7 @@ import { validBaseName } from '../git/baseName.js';
 import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 import type { Harness } from '../model.js';
-import { GENERATIONS } from '@volant/shared/models';
+import { GENERATIONS, modelRefOf } from '@volant/shared/models';
 import type { Generations } from '@volant/shared/models';
 import type { SourceIdentity } from '../contract/source.js';
 
@@ -34,7 +34,12 @@ export interface ModelSettings {
 }
 
 export interface TriageSettings {
-  model: string;
+  /** The harness triage runs in; empty for `models.default.harness`. */
+  harness: string;
+  /** A model setting's value (`modelRefOf`): an ID, `"default"`, `{ follow }`, or empty for the harness's own default. */
+  model: string | { follow: string };
+  /** The model's effort; empty for its default. */
+  effort: string;
   concurrency: number;
   timeoutSeconds: number;
 }
@@ -385,6 +390,29 @@ class Reader {
     return value;
   }
 
+  /** A model reference as stored: a string (an ID, `"default"`, or empty for the inherited one) or `{ "follow": family }`, kept in that shape. */
+  modelRef(section: Json, key: string, path: string, fallback: string): string | { follow: string } {
+    const value = section[key];
+
+    if (typeof value === 'string' && value.length > 200) {
+      this.fail(`${path}.${key}`, `${path}.${key} must be a model ID under 200 characters.`);
+      return fallback;
+    }
+
+    if (value === undefined || typeof value === 'string') {
+      return this.string(section, key, path, fallback);
+    }
+
+    const ref = modelRefOf(value);
+
+    if (ref === undefined || ref === 'default' || !('follow' in ref)) {
+      this.fail(`${path}.${key}`, `${path}.${key} must be a model ID, "default", or {"follow": family}.`);
+      return fallback;
+    }
+
+    return { follow: ref.follow };
+  }
+
   string(section: Json, key: string, path: string, fallback: string): string {
     const value = section[key];
 
@@ -587,7 +615,10 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   const sessions = parseSessions(read, sessionsIn, harnesses);
   const models = parseModels(read, read.section(root, 'models', 'models'), sessionsIn, harnesses);
   const harnessSettings = parseHarnesses(read, read.section(root, 'harnesses', 'harnesses'), sessionsIn, harnesses);
-  const triage = readFields(read, read.section(root, 'triage', 'triage'), 'triage', TRIAGE_FIELDS) as unknown as TriageSettings;
+  const triageIn = read.section(root, 'triage', 'triage');
+  const triage = readFields(read, triageIn, 'triage', TRIAGE_FIELDS, {
+    harness: () => (triageIn['harness'] === undefined || triageIn['harness'] === '' ? '' : read.choice(triageIn, 'harness', 'triage', harnesses.map(([id]) => id), '')),
+  }) as unknown as TriageSettings;
   const repos = parseRepos(read, root['repos']);
   const names = new Set(repos.map((entry) => entry.name));
   const sources = parseSources(read, read.section(root, 'sources', 'sources'), names);
@@ -710,6 +741,8 @@ function fieldValue(read: Reader, section: Json, key: string, path: string, fiel
       return read.choice(section, key, path, field.options ?? [], fallback as string);
     case 'text':
       return read.string(section, key, path, fallback as string);
+    case 'model':
+      return read.modelRef(section, key, path, (fallback as string | undefined) ?? '');
   }
 }
 

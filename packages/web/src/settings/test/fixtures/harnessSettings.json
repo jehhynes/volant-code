@@ -3,8 +3,12 @@
     "fields": [
       {
         "key": "model",
-        "label": "Model",
-        "type": "text",
+        "label": "Default model",
+        "type": "model",
+        "companions": {
+          "effort": "effort",
+          "speed": "speed"
+        },
         "default": "",
         "hint": "Claude's default"
       },
@@ -131,8 +135,12 @@
       },
       {
         "key": "model",
-        "label": "Model",
-        "type": "text",
+        "label": "Default model",
+        "type": "model",
+        "companions": {
+          "effort": "effort",
+          "speed": "speed"
+        },
         "default": "",
         "hint": "Codex's default"
       },

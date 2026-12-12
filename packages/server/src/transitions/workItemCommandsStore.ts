@@ -250,7 +250,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
     restoreApproval(store, context.now, event.workItemId, store.work.workItem(event.workItemId)!.error);
   }
 
-  const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', harness: event.carried.label, model: model ?? '', messages: event.carried.messages, tokens: event.carried.tokens } as const);
+  const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', harness: event.carried.label, model: model === null || model === 'default' ? '' : 'id' in model ? model.id : model.follow, messages: event.carried.messages, tokens: event.carried.tokens } as const);
 
   return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: carried };
 }

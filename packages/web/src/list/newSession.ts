@@ -3,7 +3,7 @@ import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
 import { samePath } from '@volant/domain/git/repo';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
-import type { HarnessDescriptor, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor, HarnessList, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, HARNESS_LIST_AT_OLDER_PATH, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { call } from '../connection/call.js';
@@ -14,6 +14,9 @@ import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
 import type { ListSlice } from './listSlice.js';
+import type { ModelPreference } from '@volant/shared/models';
+import { launchedId } from '@volant/domain/harnesses/models';
+import { recentChoices } from '../models/recentChoices.js';
 
 /** How long after the last key the form asks the server about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
@@ -85,12 +88,11 @@ export interface NewSessionForm {
   readonly harness: string;
   /** The harnesses whose CLI the server finds, in its order; null while they load. */
   readonly installed: ReadonlyArray<Readonly<HarnessDescriptor>> | null;
-  /** Each harness's configured model, which Default names. */
-  readonly models: Readonly<Record<string, string>>;
-  readonly choices: Readonly<Record<string, ReadonlyArray<{ readonly id: string; readonly label: string }>>>;
-  /** The chosen model: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
-  readonly model: string;
-  readonly otherModel: string;
+  /** The model, effort and speed chosen in `harness`; each absent one is the harness's own default. */
+  readonly choice: Readonly<ModelPreference>;
+  /** Each offered harness's model list with Models shown applied, and its own default model, effort and speed. */
+  readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
+  readonly defaults: Readonly<Record<string, ModelPreference>>;
   /** For each harness whose modes switch, the mode its setting gives a new session; null for any other. */
   readonly modes: Readonly<Record<string, { default: SessionMode } | null>>;
   /** The mode chosen, or '' for the harness's default. */
@@ -111,7 +113,7 @@ export interface NewSessionForm {
   readonly refusal: string | null;
 }
 
-const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, harness: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, warnings: {}, fallback: null, refusal: null };
+const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, harness: '', installed: null, choice: {}, lists: {}, defaults: {}, modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, warnings: {}, fallback: null, refusal: null };
 
 /**
  * The harness a new session starts at, of those offered: `wanted` (the shown session's, or the default) when offered, else the default when
@@ -165,6 +167,8 @@ export function newSession(
   where: { at(): string | null; manager(): { post: Post; address: string | null } } = { at: () => null, manager: () => ({ post, address: null }) },
 ) {
   const slice = store.own<'newSession', NewSessionForm>('newSession', BLANK);
+  // Kept only while the page is open (operator decision, 2026-12-12).
+  const recent = recentChoices();
   let ops = 0;
   // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
   let folderCheck = 0;
@@ -241,6 +245,8 @@ export function newSession(
   return {
     get: (): NewSessionForm => slice.get(),
     subscribe: slice.subscribe,
+    /** The Harness and model choices made in this page, and the environment a new session starts in by its address ('' for the page's own). */
+    recent: () => ({ choices: recent, environment: where.at() ?? '' }),
     /**
      * The + button's form: the folder used last, else the first repository the server's folders list, else the list's first as it answers,
      * shown as its repository when it is a listed one; the default harness and Default model; Run as as this device chose last.
@@ -279,8 +285,9 @@ export function newSession(
         harness: choice.harness,
         warnings: offered?.warnings ?? {},
         fallback: choice.note,
-        models: offered?.models ?? {},
-        choices: offered?.modelChoices ?? {},
+        choice: {},
+        lists: offered?.lists ?? {},
+        defaults: offered?.defaults ?? {},
         modes: offered?.modes ?? {},
       });
     },
@@ -318,10 +325,15 @@ export function newSession(
         checkFolder();
       }
     },
-    /** The model chosen: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
-    setModel: (model: string): void => update({ model }),
-    /** The model typed under Other…. */
-    setOtherModel: (otherModel: string): void => update({ otherModel }),
+    /** The Harness and model chosen: another offered harness starts at its own mode; each field left out is the harness's own default. */
+    setChoice: (next: ModelPreference): void => {
+      const form = slice.get();
+      const harness = next.harness ?? form.harness;
+      const { harness: _harness, ...choice } = next;
+
+      if (!(form.installed ?? []).some((one) => one.id === harness)) return;
+      update({ harness, choice, ...(harness === form.harness ? {} : { mode: '' as const, refusal: null }) });
+    },
     /** The mode chosen in the Mode select. */
     setMode: (mode: SessionMode): void => update({ mode }),
     setPrompt: (prompt: string): void => update({ prompt }),
@@ -357,7 +369,7 @@ export function newSession(
       const form = slice.get();
 
       if (harness !== form.harness && (form.installed ?? []).some((one) => one.id === harness)) {
-        update({ harness, model: '', otherModel: '', mode: '', refusal: null });
+        update({ harness, choice: {}, mode: '', refusal: null });
       }
     },
     /** More options, which hides the schedule to run as it closes. */
@@ -391,10 +403,11 @@ export function newSession(
       const manager = where.manager();
       const message = form.prompt.trim();
       const run: RunAs = message === '' ? 'now' : form.run;
-      const model = chosenModel(form.model, form.otherModel);
+      const { model, effort, speed } = form.choice;
+      const sent = model === undefined ? { model: null } : { model: launchedId(model, form.lists[form.harness]?.models ?? []), modelRef: model };
       const answer = scheduled
         ? await call(manager.post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
-        : await call(post, NEW_SESSION, withOlderHarness({ opId: form.opId, folder: form.folder.trim(), harness: form.harness, model, ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.harness])) }));
+        : await call(post, NEW_SESSION, withOlderHarness({ opId: form.opId, folder: form.folder.trim(), harness: form.harness, ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.harness])) }));
 
       if (slice.get().opId !== form.opId) return;
 

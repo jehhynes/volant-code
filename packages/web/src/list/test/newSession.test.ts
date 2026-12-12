@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { harnessChoice } from '../newSession.js';
+import type { ShownModel } from '@volant/shared/models';
+import { harnessChoice, OTHER_MODEL } from '../newSession.js';
+import { sentModel } from '../modelSelect.js';
+
+const shown = (id: string, patch: Partial<ShownModel> = {}): ShownModel => ({ harness: 'claude', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
+
+describe("the draft's Model list as sent", () => {
+  const list = [shown('opus', { family: 'opus', alias: true, shown: false, rule: 'alias' }), shown('claude-opus-5-5', { family: 'opus' }), shown('claude-opus-5-1', { family: 'opus', shown: false, rule: 'older' }), shown('custom')];
+
+  it("follows the family of a choice that is its family's newest, and sends any other as its ID alone", () => {
+    expect(sentModel('claude-opus-5-5', 'claude-opus-5-5', list)).toEqual({ model: 'claude-opus-5-5', modelRef: { follow: 'opus' } });
+    expect(sentModel('claude-opus-5-1', 'claude-opus-5-1', list)).toEqual({ model: 'claude-opus-5-1' });
+    // An alias, which an earlier build's list offers, follows its family; a model with no family, a typed name, Default, and a harness with no list send the ID alone.
+    expect(sentModel('opus', 'opus', list)).toEqual({ model: 'opus', modelRef: { follow: 'opus' } });
+    expect(sentModel('custom', 'custom', list)).toEqual({ model: 'custom' });
+    expect(sentModel('claude-opus-5-5', OTHER_MODEL, list)).toEqual({ model: 'claude-opus-5-5' });
+    expect(sentModel(null, '', list)).toEqual({ model: null });
+    expect(sentModel('claude-opus-5-5', 'claude-opus-5-5', undefined)).toEqual({ model: 'claude-opus-5-5' });
+  });
+});
 
 const CLAUDE = { id: 'claude', label: 'Claude' };
 const BETA = { id: 'beta', label: 'Beta' };

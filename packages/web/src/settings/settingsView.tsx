@@ -1,8 +1,11 @@
 import type { VNode } from 'preact';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
+import type { Json } from '@volant/shared/routes/settingsRoutes';
+import type { ModelPreference } from '@volant/shared/models';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
-import { FieldRow, NameFields } from './fieldRows.js';
+import { NameFields } from './fieldRows.js';
+import { FieldRows } from './modelRow.js';
 import { type Field, type SectionView } from './fields.js';
 import { FileBlock } from './pages/advanced.js';
 import { BackgroundBlock, type BackgroundView } from './pages/background.js';
@@ -92,6 +95,10 @@ export interface Handlers {
   useHarnessPath(harness: string, path: string): void;
   /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
   setShown(harness: string, map: 'models' | 'providers', key: string, shown: 'shown' | 'hidden' | null): void;
+  /** Sets each path in the draft, or removes it where undefined, as a Harness and model selector writes its keys together. */
+  setValues(values: Readonly<Record<string, Json | undefined>>): void;
+  /** Sets the shown playbook's Harness and model: its harness, model, effort and speed, each it leaves out removed. */
+  editPlaybookChoice(choice: ModelPreference): void;
 }
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, harnesses: [], harnessLabels: {}, harnessSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
@@ -435,7 +442,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
   }
 
   // The background block draws its own fields, as sliders.
-  const rows = section.block === 'background' ? [] : section.fields.map((field) => <FieldRow field={field} view={view} on={on} />);
+  const rows = section.block === 'background' ? [] : <FieldRows state={state} fields={section.fields} view={view} on={on} />;
 
   if (!section.advanced) {
     return (

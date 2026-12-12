@@ -30,6 +30,9 @@ export const PROVIDERS_KEY = 'providers';
 export const MODEL_KEY = 'model';
 
 /** The fields every harness declares for its models: its default effort and speed, and its Models shown switches, which only the cards and settings.json set. */
+/** The keys a harness's `model` field is edited with, as one Harness and model selector scoped to the harness. */
+export const MODEL_COMPANIONS = { effort: EFFORT_KEY, speed: SPEED_KEY } as const;
+
 export function modelFields(): Field[] {
   return [
     { key: EFFORT_KEY, label: 'Effort', type: 'text', default: '', hint: "The model's default" },

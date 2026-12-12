@@ -1,4 +1,5 @@
 import { UNREAD_LIMIT } from '@volant/domain/model';
+import type { ModelRef } from '@volant/shared/models';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { NEEDS_HOOKS } from '../../../../claude/src/harness.js';
@@ -80,15 +81,19 @@ describe("New session in this work item… in a work item", () => {
     h.triaged(triage, 'dev:question');
 
     const first = startOf(h.act({ type: 'start', workItemId: 1 }));
-    const model = (event: { harness?: string; model?: string }) => {
+    const model = (event: { harness?: string; model?: ModelRef }) => {
       h.store.sessions.updateSession(h.store.sessions.sessionsFor(1).at(-1)!.id, { state: 'idle' });
 
       return startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Again', ...event })).model;
     };
 
     expect(first.model).toBe('opus');
-    expect(model({ harness: 'claude', model: ' claude-picked ' })).toBe('claude-picked');
-    expect(model({ harness: 'codex', model: 'gpt-picked' })).toBe('gpt-picked');
+    expect(model({ harness: 'claude', model: { id: ' claude-picked ' } })).toBe('claude-picked');
+    expect(model({ harness: 'codex', model: { id: 'gpt-picked' } })).toBe('gpt-picked');
+    // A followed family starts in its newest listed model.
+    h.modelLists.set('codex', { from: 'listed', at: 0, providers: [], models: ['gpt-9', 'gpt-8'].map((id) => ({ harness: 'codex', id, label: id, family: 'gpt', coding: true, efforts: [], speeds: [], isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const })) });
+    expect(model({ harness: 'codex', model: { follow: 'gpt' } })).toBe('gpt-9');
+    expect(h.store.sessions.sessionsFor(1).at(-1)).toMatchObject({ requested: { follow: 'gpt' }, launched: 'gpt-9' });
     // Default: the playbook's model was chosen for Claude, so a Codex session takes Codex's own.
     expect(model({ harness: 'codex' })).toBe('gpt-set');
     expect(model({ harness: 'claude' })).toBe('opus');
@@ -97,7 +102,7 @@ describe("New session in this work item… in a work item", () => {
   it("with Default, takes the work item's own model only in the harness it was chosen for", () => {
     const h = new Rig({ settings: settings({ harnesses: { claude: { model: 'claude-set' } } }) });
 
-    expect(only(h.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: 'gpt-picked', prompt: 'Hello' }), 'start-session').model).toBe('gpt-picked');
+    expect(only(h.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: { id: 'gpt-picked' }, prompt: 'Hello' }), 'start-session').model).toBe('gpt-picked');
     h.store.sessions.updateSession('s1', { state: 'idle' });
     expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'In Claude', harness: 'claude' })).model).toBe('claude-set');
     h.store.sessions.updateSession('s2', { state: 'idle' });
@@ -108,9 +113,9 @@ describe("New session in this work item… in a work item", () => {
     const h = new Rig({ settings: settings({}) });
 
     h.modelLists.set('codex', { from: 'listed', at: 0, providers: [], models: [{ harness: 'codex', id: 'gpt-picked', label: 'GPT', coding: true, efforts: ['low', 'high'], speeds: ['standard', 'fast'], isDefault: false, from: 'listed', hidden: false, via: 'sign-in' }] });
-    expect(only(h.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: 'gpt-picked', effort: 'low', speed: 'fast', prompt: 'Hello' }), 'start-session')).toMatchObject({ model: 'gpt-picked', effort: 'low', speed: 'fast' });
+    expect(only(h.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: { id: 'gpt-picked' }, effort: 'low', speed: 'fast', prompt: 'Hello' }), 'start-session')).toMatchObject({ model: 'gpt-picked', effort: 'low', speed: 'fast' });
     h.store.sessions.updateSession('s1', { state: 'idle' });
-    expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Again', harness: 'codex', model: 'gpt-picked', effort: 'high' }))).toMatchObject({ model: 'gpt-picked', effort: 'high' });
+    expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Again', harness: 'codex', model: { id: 'gpt-picked' }, effort: 'high' }))).toMatchObject({ model: 'gpt-picked', effort: 'high' });
   });
 
   it("stops the work item's session in a turn with Stop first, and starts the new session when sent again once that one ended", () => {

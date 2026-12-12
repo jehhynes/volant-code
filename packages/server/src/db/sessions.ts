@@ -1,9 +1,9 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { DoneCheck, HarnessRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '@volant/domain/model';
-import type { ModelRef } from '@volant/shared/models';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { insertRow, updateRow } from './work.js';
+import { optionalModelRef } from './modelColumns.js';
 import { sessionAdded, sessionChanges } from './changes.js';
 import type { ChangeRecorder } from './changes.js';
 
@@ -29,9 +29,6 @@ function isTree(value: unknown): value is Array<{ pid: number; created: string }
   return Array.isArray(value) && value.every((entry: unknown) => isRecord(entry) && typeof entry['pid'] === 'number' && typeof entry['created'] === 'string');
 }
 
-function isModelRef(value: unknown): value is ModelRef {
-  return value === 'default' || (isRecord(value) && Object.keys(value).length === 1 && (typeof value['id'] === 'string' || typeof value['follow'] === 'string'));
-}
 
 function isLimit(value: unknown): value is SessionLimit {
   return (
@@ -68,7 +65,7 @@ const SESSION: Columns<Session> = {
   launchId: optionalText,
   lastTree: optional(json(isTree, 'a JSON process tree')),
   promptless: flag,
-  requested: optional(json(isModelRef, 'a JSON model reference')),
+  requested: optionalModelRef,
   launched: optionalText,
   effort: optionalText,
   speed: optionalText,

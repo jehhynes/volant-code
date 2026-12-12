@@ -187,7 +187,7 @@ function buildRemoteAllowTree(harnesses: HarnessDeclarations): { [key: string]: 
 
   return {
     sessions,
-    models: { default: { harness: true } },
+    models: { default: { harness: true }, generations: true },
     harnesses: own,
     triage: true,
     sources: true,

@@ -19,9 +19,16 @@ describe('Start', () => {
 
   it('writes the trimmed guidance and the chosen playbook, else keeps triage’s', () => {
     expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, guidance: '  Keep it small. ', playbook: 'dev:review' })).toEqual({
-      changes: { workItem: { id: 4, patch: { guidance: 'Keep it small.', playbook: 'dev:review' } } },
+      changes: { workItem: { id: 4, patch: { guidance: 'Keep it small.', playbook: 'dev:review', startChoice: null } } },
     });
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, guidance: '   ' })).toEqual({ changes: { workItem: { id: 4, patch: { guidance: null, playbook: 'dev:develop' } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, guidance: '   ' })).toEqual({ changes: { workItem: { id: 4, patch: { guidance: null, playbook: 'dev:develop', startChoice: null } } } });
+  });
+
+  it("keeps Start's harness and model for the task session, and none for an empty choice", () => {
+    const choice = { harness: 'codex', model: { follow: 'gpt-sol' }, effort: 'high' } as const;
+
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, choice })).toMatchObject({ changes: { workItem: { patch: { startChoice: choice } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, choice: {} })).toMatchObject({ changes: { workItem: { patch: { startChoice: null } } } });
   });
 
   it('writes an edited prompt of a work item without a playbook, and refuses one for a work item that runs its playbook’s', () => {
@@ -145,10 +152,10 @@ describe('New session in this work item…', () => {
   const item = { id: 4, status: 'finished' as const };
   const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, harness: 'claude', itemSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
 
-  it('starts with the trimmed message in the chosen harness, else the work item’s, and the trimmed model and the mode chosen, else none', () => {
+  it('starts with the trimmed message in the chosen harness, else the work item’s, and the model and the mode chosen, else none', () => {
     expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'claude', model: null, effort: null, speed: null, mode: null, reopened: null, approval: null, stop: [] } });
     expect(itemSession(records(), { ...ASK, harness: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: null, effort: null, speed: null, mode: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, harness: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: 'gpt-5.5', effort: null, speed: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, harness: 'codex', model: { follow: 'gpt-sol' } })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: { follow: 'gpt-sol' }, effort: null, speed: null, mode: null, reopened: null, approval: null, stop: [] } });
     expect(itemSession(records(), { ...ASK, harness: 'codex', effort: ' high ', speed: 'fast' })).toMatchObject({ changes: { effort: 'high', speed: 'fast' } });
     expect(itemSession(records(), { ...ASK, harness: 'kite', mode: 'structured' })).toMatchObject({ changes: { harness: 'kite', mode: 'structured' } });
   });

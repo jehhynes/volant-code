@@ -89,6 +89,20 @@ describe('parseSettings', () => {
     expect(withCurrentKeys({ sessions: { acmePath: 'x' }, harnesses: 'none' }, STUB_HARNESSES)).toEqual({ sessions: { acmePath: 'x' }, harnesses: 'none' });
   });
 
+  it("reads a model setting as an ID, the harness's default or a followed family, and triage's harness, model and effort", () => {
+    const read = parseSettings(JSON.stringify({ harnesses: { codex: { model: { follow: 'gpt-sol' } }, claude: { model: 'default' } }, triage: { harness: 'codex', model: { follow: 'gpt-luna' }, effort: 'low' } }), HARNESSES);
+
+    expect(read).toMatchObject({ settings: { harnesses: { codex: { model: { follow: 'gpt-sol' } }, claude: { model: 'default' } }, triage: { harness: 'codex', model: { follow: 'gpt-luna' }, effort: 'low' } } });
+    expect(parseIssues(JSON.stringify({ harnesses: { codex: { model: { follow: '' } }, claude: { model: 'x'.repeat(201) } }, triage: { harness: 'gemini', model: ['x'] } }), HARNESSES)).toMatchObject({
+      errors: expect.arrayContaining([
+        expect.objectContaining({ path: 'harnesses.codex.model', message: 'harnesses.codex.model must be a model ID, "default", or {"follow": family}.' }),
+        expect.objectContaining({ path: 'triage.harness' }),
+        expect.objectContaining({ path: 'harnesses.claude.model', message: 'harnesses.claude.model must be a model ID under 200 characters.' }),
+        expect.objectContaining({ path: 'triage.model' }),
+      ]),
+    });
+  });
+
   it('refuses a Models shown switch other than shown or hidden, and generations other than newest or every', () => {
     expect(parseIssues(JSON.stringify({ harnesses: { codex: { models: { 'gpt-6.1-sol': 'maybe' } } }, models: { generations: 'all' } }), HARNESSES)).toMatchObject({
       errors: expect.arrayContaining([
@@ -105,7 +119,7 @@ describe('parseSettings', () => {
         sessions: { concurrency: 2, nodePath: 'node', installHooks: true, artifactsFolder: '', autoStart: true },
         models: { default: { harness: 'claude' }, generations: 'newest' },
         harnesses: { claude: { model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto', mode: 'terminal', enabled: true, path: '', codeMode: false }, codex: { enabled: true, path: '', model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto' } },
-        triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
+        triage: { harness: '', model: '', effort: '', concurrency: 2, timeoutSeconds: 180 },
         repos: [],
         sources: {},
         schedules: {},
@@ -150,7 +164,7 @@ describe('parseSettings', () => {
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'plan' } },
-        triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
+        triage: { harness: '', model: 'claude-sonnet-5', effort: '', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
           github: {
@@ -400,11 +414,11 @@ describe('parseSettings', () => {
         'sessions.autoStart must be true or false.',
         // The default harness, then each harness's settings in the order it declares them, follow the shared ones.
         'sessions.provider must be one of claude, codex.',
-        'sessions.model must be a string.',
+        'sessions.model must be a model ID, "default", or {"follow": family}.',
         'sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
         'sessions.claudePath must be a string.',
         'sessions.codeMode must be true or false.',
-        'sessions.codex.model must be a string.',
+        'sessions.codex.model must be a model ID, "default", or {"follow": family}.',
         'sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
         'triage.concurrency must be a whole number of at least 1.',
         'triage.timeoutSeconds must be a whole number of at least 1.',

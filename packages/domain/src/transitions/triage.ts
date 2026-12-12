@@ -92,7 +92,6 @@ export interface TriageAction {
   choices: TriageChoice[];
   /** Whether the triage playbook rates immediacy and severity. */
   rates: boolean;
-  model: string | null;
   timeoutSeconds: number;
   /** When the latest earlier work item or a claim acted on the ticket's activity; null for a pool triage or a ticket without one. */
   actedOn: ActedOn | null;
@@ -145,8 +144,7 @@ export interface StartRecords {
   /** The source's namespace, '' when it has none; triage chooses among its task playbooks. */
   namespace: string;
   playbooks: ReadonlyMap<string, Pick<TaskPlaybook, 'name' | 'kind' | 'description' | 'focus'> | Pick<TriagePlaybook, 'name' | 'kind' | 'rates' | 'template'>>;
-  /** `triage.model`, null when unset, and `triage.timeoutSeconds`. */
-  model: string | null;
+  /** `triage.timeoutSeconds`; the runner reads the harness and model when it runs. */
   timeoutSeconds: number;
   /** When earlier work acted on the ticket's activity, for a work item. */
   actedOn: ActedOn | null;
@@ -190,7 +188,6 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
       systemPrompt: systemPrompt.text,
       choices,
       rates: playbook.rates,
-      model: records.model,
       timeoutSeconds: records.timeoutSeconds,
       actedOn: item === null ? null : records.actedOn,
     },

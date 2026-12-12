@@ -11,7 +11,9 @@ describe('parsePlaybook', () => {
       requiresWorktree: true,
       harness: 'codex',
       permissionMode: 'plan',
-      model: 'opus',
+      model: { follow: 'opus' },
+      effort: 'high',
+      speed: 'fast',
       reports: ['worktree', 'done'],
       returnOf: ['support:how-to'],
       focus: 'pr',
@@ -27,7 +29,9 @@ describe('parsePlaybook', () => {
         requiresWorktree: true,
         harness: 'codex',
         permissionMode: 'plan',
-        model: 'opus',
+        model: { follow: 'opus' },
+        effort: 'high',
+        speed: 'fast',
         reports: ['done', 'worktree'],
         approvalSends: false,
         returnOf: ['support:how-to'],
@@ -48,6 +52,8 @@ describe('parsePlaybook', () => {
         harness: null,
         permissionMode: null,
         model: null,
+        effort: null,
+        speed: null,
         reports: [],
         approvalSends: false,
         returnOf: [],
@@ -58,6 +64,22 @@ describe('parsePlaybook', () => {
     expect(parsePlaybook('triage:github', { description: 'Triage', kind: 'triage', template: 'Classify.' }, HARNESSES)).toEqual({
       playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' },
     });
+  });
+
+  it('reads a model ID, the harness default and a followed family, and refuses any other shape', () => {
+    const entry = (model: unknown) => ({ description: 'Defect', template: 'Research.', model });
+    const model = (value: unknown) => {
+      const parsed = parsePlaybook('support:defect', entry(value), HARNESSES);
+
+      return 'playbook' in parsed && parsed.playbook.kind === 'task' ? parsed.playbook.model : parsed;
+    };
+
+    expect(model('claude-opus-5-5')).toEqual({ id: 'claude-opus-5-5' });
+    expect(model('default')).toBe('default');
+    expect(model({ follow: 'opus' })).toEqual({ follow: 'opus' });
+    expect(model('')).toBeNull();
+    expect(model({ follow: '' })).toEqual({ error: 'model must be a model ID, "default", or {"follow": family}.', key: 'model' });
+    expect(model(['opus'])).toEqual({ error: 'model must be a model ID, "default", or {"follow": family}.', key: 'model' });
   });
 
   it('loads a triage playbook that sets keys only a task playbook uses, without them', () => {
@@ -76,6 +98,8 @@ describe('parsePlaybook', () => {
       harness: null,
       permissionMode: null,
       model: null,
+      effort: null,
+      speed: null,
       reports: [],
       approvalSends: false,
       returnOf: [],
@@ -83,7 +107,7 @@ describe('parsePlaybook', () => {
       template: 'Develop.',
     };
     // @ts-expect-error rates is a triage playbook's field.
-    const rated: Playbook = { name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, harness: null, permissionMode: null, model: null, reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.', rates: true };
+    const rated: Playbook = { name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, harness: null, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.', rates: true };
     // @ts-expect-error reports is a task playbook's field.
     const reporting: TriagePlaybook = { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.', reports: [] };
     const focusOf = (playbook: Playbook) =>

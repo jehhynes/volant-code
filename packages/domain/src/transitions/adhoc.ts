@@ -2,6 +2,7 @@ import type { CommandFact } from './commandHistory.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { Ticket, WorkItem, Harness, SessionMode } from '../model.js';
 import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
+import type { ModelRef } from '@volant/shared/models';
 
 /**
  * The ad-hoc source's work: a typed prompt and a standalone session. Each transition takes the records it declares and the
@@ -13,9 +14,9 @@ export const NEW_SESSION_TITLE = 'New session';
 
 /** `start` queues the work item to run now; otherwise it waits `unstarted` for Start. */
 /** `mode`: the mode of the work item's next work session, for a harness whose modes switch (`workItems.mode`). `effort`, `speed`: the model's, null or absent for the inherited ones. */
-export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: string | null; effort?: string | null; speed?: string | null; mode?: SessionMode };
+export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; mode?: SessionMode };
 /** A standalone session, empty or with `prompt` as its first message. */
-export type NewSessionEvent = { type: 'new-session'; repoRoot: string; harness?: Harness; model?: string | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode };
+export type NewSessionEvent = { type: 'new-session'; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode };
 /** A title for a standalone session's conversation: its harness's, as `origin` says, or its first message's when absent. */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent;
@@ -103,13 +104,18 @@ export interface AdhocChanges {
   set: Partial<NewWorkItem> | null;
 }
 
-/** Why a model name the operator typed is refused: blank, or 200 characters or longer; null when absent or valid. */
-function modelRefusal(model: string | null | undefined): string | null {
-  return model != null && (model.trim() === '' || model.length > 200) ? 'Choose a model name under 200 characters.' : null;
+/** Why a model the operator chose is refused: a blank name, or one of 200 characters or longer; null when absent or valid. */
+export function modelRefusal(model: ModelRef | null | undefined): string | null {
+  const name = model == null || model === 'default' ? null : 'id' in model ? model.id : model.follow;
+
+  return name !== null && (name.trim() === '' || name.length > 200) ? 'Choose a model name under 200 characters.' : null;
 }
 
+/** A reference with its name trimmed. */
+export const trimmed = (model: ModelRef): ModelRef => (model === 'default' ? model : 'id' in model ? { id: model.id.trim() } : { follow: model.follow.trim() });
+
 function modelSet({ model, effort, speed, mode }: Pick<PromptEvent, 'model' | 'effort' | 'speed' | 'mode'>): Partial<NewWorkItem> {
-  return { ...(model != null ? { model: model.trim() } : {}), ...(effort != null ? { effort: effort.trim() } : {}), ...(speed != null ? { speed: speed.trim() } : {}), ...(mode === undefined ? {} : { mode }) };
+  return { ...(model != null ? { model: trimmed(model) } : {}), ...(effort != null ? { effort: effort.trim() } : {}), ...(speed != null ? { speed: speed.trim() } : {}), ...(mode === undefined ? {} : { mode }) };
 }
 
 /** a typed prompt becomes an ad-hoc ticket in the chosen repository, titled by its first line. */

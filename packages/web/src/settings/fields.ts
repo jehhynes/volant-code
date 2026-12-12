@@ -2,7 +2,7 @@ import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme'
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
 import type { EditorState } from './settingsModel.js';
 
-type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key';
+type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key' | 'model';
 
 export interface FieldOption {
   value: string;
@@ -29,6 +29,8 @@ export interface Field {
   options?: readonly FieldOption[];
   fallback?: boolean;
   listDefault?: readonly string[];
+  /** A `model` field's companions, the paths of the harness, effort and speed it edits with it as one Harness and model selector. */
+  companions?: { readonly harness?: string; readonly effort?: string; readonly speed?: string };
 }
 
 /**
@@ -170,6 +172,13 @@ export function declaredField(entry: Declared, path: string): Field {
 
   if (entry.type === 'boolean') {
     return { ...field, fallback: given === true };
+  }
+
+  if (entry.type === 'model') {
+    const prefix = path.slice(0, path.lastIndexOf('.') + 1);
+    const companions = Object.fromEntries(Object.entries(entry.companions ?? {}).map(([part, key]) => [part, `${prefix}${key}`]));
+
+    return { ...field, companions };
   }
 
   const shown = (typeof given === 'string' && given !== '') || typeof given === 'number' ? String(given) : undefined;

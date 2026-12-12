@@ -146,9 +146,9 @@ describe('createServerApp', () => {
     const places = (await routeOf(app, FOLDERS.path)({ pageKey: page })).body as { recent: string[] };
     expect(places.recent).toEqual([realpathSync.native(other), realpathSync.native(temp.home)]);
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
-    expect(writer.work.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
+    expect(writer.work.workItem(1)).toMatchObject({ interactive: true, model: { id: 'gpt-6.2-sol' } });
     expect(writer.work.workItem(2)).toMatchObject({ interactive: true, taskPrompt: 'Find the bug' });
-    expect(writer.work.workItem(3)).toMatchObject({ interactive: false, model: 'gpt-6.2-sol', taskPrompt: 'Sweep the logs' });
+    expect(writer.work.workItem(3)).toMatchObject({ interactive: false, model: { id: 'gpt-6.2-sol' }, taskPrompt: 'Sweep the logs' });
     writer.close();
   });
 

@@ -101,9 +101,17 @@ export function nextStart(records: StartRecords, now: number): number | null {
   return order.find((item) => item.ticket.claimKey == null && queueWaits(records, item, now).length === 0)?.id ?? null;
 }
 
-/** The harness a work item's next session starts in: its playbook's, else its own choice while it has none, else `models.default.harness`. */
-export function itemHarness(settings: Pick<Settings, 'models'>, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'harness'>): Harness {
+/**
+ * The harness a work item's own lasting choice is for: its playbook's, else its own choice while it has none, else `models.default.harness`. Its
+ * playbook's or its own model and permission mode apply only to a session in this harness.
+ */
+export function playbookHarness(settings: Pick<Settings, 'models'>, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'harness'>): Harness {
   const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
 
   return playbook === null ? (item.harness ?? settings.models.default.harness) : ((playbook.kind === 'task' ? playbook.harness : null) ?? settings.models.default.harness);
+}
+
+/** The harness a work item's next session starts in: the one Start chose for it, else its lasting choice's (`playbookHarness`). */
+export function itemHarness(settings: Pick<Settings, 'models'>, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'harness' | 'startChoice'>): Harness {
+  return item.startChoice?.harness ?? playbookHarness(settings, playbooks, item);
 }

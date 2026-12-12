@@ -43,7 +43,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -152,7 +154,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "claude-sonnet-5",
+          "effort": "",
           "concurrency": 1,
           "timeoutSeconds": 60
         },
@@ -244,7 +248,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -339,7 +345,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -446,7 +454,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -483,7 +493,7 @@
           }
         }
       },
-      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a string. sessions.claudePath must be a string. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a string. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
+      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a model ID, \"default\", or {\"follow\": family}. sessions.claudePath must be a string. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -495,11 +505,11 @@
       "sessions.provider must be one of claude, codex.",
       "sessions.concurrency must be a whole number from 1 to 10.",
       "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
-      "sessions.model must be a string.",
+      "sessions.model must be a model ID, \"default\", or {\"follow\": family}.",
       "sessions.claudePath must be a string.",
       "sessions.nodePath must be a path.",
       "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-      "sessions.codex.model must be a string.",
+      "sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
       "sessions.installHooks must be true or false.",
       "sessions.codeMode must be true or false."
     ]
@@ -552,7 +562,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -646,7 +658,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -742,7 +756,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -837,7 +853,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -929,7 +947,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1026,7 +1046,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1063,14 +1085,14 @@
           }
         }
       },
-      "settingsError": "sessions.model must be a string. sessions.codex.model must be a string.",
+      "settingsError": "sessions.model must be a model ID, \"default\", or {\"follow\": family}. sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.model must be a string.",
-      "sessions.codex.model must be a string."
+      "sessions.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}."
     ]
   },
   {
@@ -1123,7 +1145,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1273,7 +1297,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1325,6 +1351,8 @@
           "harness": null,
           "permissionMode": "manual",
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -1339,7 +1367,11 @@
           "requiresWorktree": false,
           "harness": "claude",
           "permissionMode": "plan",
-          "model": "opus",
+          "model": {
+            "id": "opus"
+          },
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -1354,7 +1386,11 @@
           "requiresWorktree": false,
           "harness": "codex",
           "permissionMode": "auto",
-          "model": "gpt-6",
+          "model": {
+            "id": "gpt-6"
+          },
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -1370,6 +1406,8 @@
           "harness": null,
           "permissionMode": null,
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -1487,7 +1525,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1538,6 +1578,8 @@
           "harness": "claude",
           "permissionMode": "manual",
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -1553,6 +1595,8 @@
           "harness": null,
           "permissionMode": "plan",
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -1633,7 +1677,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },

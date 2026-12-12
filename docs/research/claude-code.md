@@ -660,3 +660,14 @@ Current use: the composer's context meter shows the request size against the mod
   - `auth status --json` signed in exits 0 with `loggedIn: true`, `authMethod: "claude.ai"` and `apiProvider`, plus account fields (email, organization ID and name, subscription and plan tier), which Volant Code never reads into a value.
   - Signed out it exits 1 with the same JSON shape: `loggedIn: false`, `authMethod: "none"`, `loginExpiresAt: null` and no account fields.
 - **Used by:** [packages/claude/src/program.ts](../../packages/claude/src/program.ts).
+
+## M192. Switching a running session's model and effort, 2026-12-12
+
+- **Setup:** Claude Code 2.1.346, a scratch config folder through an API endpoint, scripts and raw recordings in the main checkout's `.wip/model-switch-probe/` (`s1` to `s5` structured, `t1` and `t2` terminal); hooks logged `UserPromptSubmit`, `Stop`, `StopFailure` and `SessionStart`.
+- **Structured, model:** the stream-json `control_request` `set_model { model }` works while idle and mid-turn. It answers `success` with the resolved full ID in `response.model`, and the next turn runs on it. A refusal answers `subtype: "error"` with an `error_code` (`check_rejected`, `not_found` or `catalog_unknown`) and leaves the model as it was.
+- **Structured, effort:** `apply_flag_settings { settings: { effortLevel } }` works mid-session. An unknown level is accepted without an error, so the caller must check it against the model's efforts first.
+- **Reading back:** `get_settings` answers `response.applied.model` and `response.applied.effort`. Each turn's own model and effort show in the transcript's `assistant.message.model` and `effort`, and in the Stop hook's `model` and `effort.level`.
+- **Settings:** neither request writes the user's settings files.
+- **Resume:** a switch does not survive `--resume`: the resumed process starts on its launch flags, so a resume must pass the session's current `--model` and `--effort`.
+- **Terminal:** `/model` and `/effort` rewrite the user's settings defaults (`model`, and `modelSettings.<model>.effortLevel`), so they change every later session, not only this one. `/model` in a session with history opens a "Switch model?" confirmation; left unanswered, it takes the next typed message. A terminal session switches safely only by restarting its leg with `--resume <id> --model <m> --effort <e>`.
+

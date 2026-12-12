@@ -3,7 +3,7 @@ import { PAGE_ASSETS } from '@volant/web';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
-import { FOLDER_CHECK_MS, OTHER_FOLDER, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
+import { FOLDER_CHECK_MS, OTHER_FOLDER, RUN_AS_KEY } from '../newSession.js';
 import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
@@ -846,9 +846,9 @@ describe('the list header', () => {
     await openForm(source);
 
     expect(root.querySelector<HTMLSelectElement>('[data-field="mode"]')!.value).toBe('terminal');
-    await click('[data-harness="codex"]');
+    await chooseHarness('codex');
     expect(root.querySelector('[data-field="mode"]')).toBeNull();
-    await click('[data-harness="claude"]');
+    await chooseHarness('claude');
     await change('[data-field="mode"]', 'structured');
     await click('[data-action="list-dialog-go"]');
     await flush();
@@ -856,6 +856,7 @@ describe('the list header', () => {
     expect(sent('page-new-session')[0]?.body).toMatchObject({ harness: 'claude', provider: 'claude', mode: 'structured' });
     page.close();
   });
+  const shownModel = (harness: string, id: string, patch: Record<string, unknown>) => ({ harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
   const PLACES = { recent: ['D:/git/gizmos'], repos: [{ name: 'widgets', folder: 'D:/git/widgets' }, { name: 'support', folder: 'D:/git/support' }], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
   const HARNESSES_ANSWER = {
     defaultHarness: 'claude',
@@ -863,8 +864,26 @@ describe('the list header', () => {
     models: { claude: 'sonnet', codex: '' },
     modelChoices: { claude: [{ id: 'opus', label: 'opus' }, { id: 'sonnet', label: 'sonnet' }], codex: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] },
     modes: { claude: null, codex: null },
+    // Each harness's list with Models shown applied: Claude's alias follows Opus, and its default is Opus 5.5.
+    lists: {
+      claude: { ownProvider: 'anthropic', providers: [{ id: 'anthropic', label: 'Anthropic' }], models: [
+        shownModel('claude', 'opus', { label: 'Opus', family: 'opus', alias: true, shown: false, rule: 'alias' }),
+        shownModel('claude', 'claude-opus-5-5', { label: 'Opus 5.5', family: 'opus', provider: 'anthropic', efforts: ['low', 'high'], isDefault: true }),
+        shownModel('claude', 'claude-sonnet-5', { label: 'Sonnet 5', family: 'sonnet', provider: 'anthropic' }),
+      ] },
+      codex: { ownProvider: 'openai', providers: [{ id: 'openai', label: 'OpenAI' }], models: [shownModel('codex', 'gpt-6.2-sol', { label: 'GPT-6.2 Sol', family: 'gpt-sol', provider: 'openai', efforts: ['medium', 'high'], isDefault: true })] },
+    },
+    // Claude's settings follow Sonnet; Codex's leave its own default.
+    defaults: { claude: { harness: 'claude', model: { follow: 'sonnet' } }, codex: { harness: 'codex' } },
   };
   const go = () => root.querySelector<HTMLButtonElement>('[data-action="list-dialog-go"]')!;
+  /** Chooses a harness's own default model in the form's Harness and model selector. */
+  const chooseHarness = async (harness: string) => {
+    await click('#new-session-model');
+    await click(`#list-dialog [data-default] .mp-chip[data-harness="${harness}"]`);
+  };
+  /** The selector's model rows: each model's name and the harnesses whose chips it shows. */
+  const modelRows = () => [...root.querySelectorAll('#list-dialog .mp-row[data-model]')].map((row) => [row.querySelector('.mp-name')!.textContent, [...row.querySelectorAll('.mp-chip')].map((chip) => chip.getAttribute('data-harness'))]);
   const openForm = async (source: FakeSource, patch: Partial<PageHeader> = {}) => {
     await hello(source, { header: header(patch) });
     await click('[data-action="list-new-session"]');
@@ -910,34 +929,95 @@ describe('the list header', () => {
 
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/gizmos');
-    expect([...root.querySelectorAll('.harness-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
-    // Each harness's mark, as the conversation dropdown draws it.
-    expect([...root.querySelectorAll('.harness-option .harness-option-mark svg path')]).toHaveLength(2);
-    expect([...root.querySelectorAll('[data-field="model"] option')].map((one) => one.textContent)).toEqual(['Default (sonnet)', 'opus', 'sonnet', 'Other…']);
+    // The default harness, with the model its settings give, and its mark as the conversation dropdown draws it.
+    expect(root.querySelector('label[for="new-session-model"]')?.textContent).toBe('Harness and model');
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('Default: Sonnet 5 in Claude');
+    expect(root.querySelectorAll('#new-session-model .mp-mark svg path')).toHaveLength(1);
     expect(root.querySelector<HTMLTextAreaElement>('[data-field="prompt"]')!.placeholder).toBe('Optional. Leave empty to start without a message.');
     // No message, no Run as; no schedules, no More options.
     expect(root.querySelector('.run-as')).toBeNull();
     expect(root.querySelector('.more-options')).toBeNull();
     expect(go().textContent).toBe('Start');
 
-    // Codex has its own models, and its Default names the harness's own.
-    await click('[data-harness="codex"]');
-    expect([...root.querySelectorAll('[data-field="model"] option')].map((one) => one.textContent)).toEqual(["Default (Codex's default)", 'GPT-6.2 Sol', 'Other…']);
-    await click('[data-harness="claude"]');
-    // Other… shows a box; Start waits for a name in it.
-    await change('[data-field="model"]', OTHER_MODEL);
-    expect(go().disabled).toBe(true);
-    await change('[data-field="otherModel"]', 'claude-opus-4-1');
+    // One list across the harnesses: each harness's default, then the models under their providers, each with its harnesses' chips.
+    await click('#new-session-model');
+    expect([...root.querySelectorAll('#list-dialog [data-default] .mp-chip')].map((chip) => chip.textContent)).toEqual(['Claude', 'Codex']);
+    expect([...root.querySelectorAll('#list-dialog .mp-head')].map((head) => head.textContent)).toEqual(['Anthropic', 'OpenAI']);
+    expect(modelRows()).toEqual([['Opus 5.5', ['claude']], ['Sonnet 5', ['claude']], ['GPT-6.2 Sol', ['codex']]]);
+    expect(root.querySelector('#list-dialog .mp-row.chosen')?.getAttribute('data-model')).toBe('claude-sonnet-5');
+    // No recent choice yet in this page.
+    expect(root.querySelector('#list-dialog [data-recent]')).toBeNull();
+
+    // Its own default chooses Codex alone, which then runs its own default model.
+    await click('#list-dialog [data-default] .mp-chip[data-harness="codex"]');
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('Default: GPT-6.2 Sol in Codex');
+    await chooseHarness('claude');
+    // Other model ID… takes a name typed in the harness chosen; Use waits for one.
+    await click('#new-session-model');
+    await click('#list-dialog .mp-foot .mp-link');
+    expect(root.querySelector<HTMLButtonElement>('#list-dialog .mp-other button[type="submit"]')!.disabled).toBe(true);
+    await change('#list-dialog .mp-other input', 'claude-opus-4-1');
+    act(() => root.querySelector<HTMLFormElement>('#list-dialog .mp-other')!.requestSubmit());
+    await rendered();
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('claude-opus-4-1 in Claude');
+    expect(root.querySelector('#new-session-model .mp-warn')?.getAttribute('title')).toBe('Not listed by Claude');
     expect(go().disabled).toBe(false);
     await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/gizmos', harness: 'claude', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
+    expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/gizmos', harness: 'claude', provider: 'claude', model: 'claude-opus-4-1', modelRef: { id: 'claude-opus-4-1' }, run: 'now' });
     expect(sent('select').at(-1)?.body['workItemId']).toBe(11);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     // More Actions no longer makes work.
     await click('.more-actions');
     expect(root.querySelector('.more-menu [data-action="list-new-session"]')).toBeNull();
+    page.close();
+  });
+
+  it("sends a picked family's newest as modelRef { follow } with model the ID it launches now, its effort, and offers the choice under Recent", async () => {
+    const { page, source } = start();
+
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
+    answers['/page-folders'] = { status: 200, body: PLACES };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/gizmos', run: 'now' } };
+    await openForm(source);
+
+    // Opus 5.5 is Opus's newest, so it follows Opus; Claude launches its alias for that, which a server of an earlier build reads alone.
+    await click('#new-session-model');
+    await click('#list-dialog .mp-row[data-model="claude-opus-5-5"]');
+    await click('#new-session-model');
+    await click('#list-dialog .mp-seg[aria-label="Effort"] button[data-value="high"]');
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('Opus 5.5 · High in Claude');
+    await click('[data-action="list-dialog-go"]');
+    await flush();
+    await flush();
+    expect(sent('page-new-session')[0]?.body).toMatchObject({ harness: 'claude', model: 'opus', modelRef: { follow: 'opus' }, effort: 'high' });
+
+    // The next form starts on the harness's default again, and offers the choice under Recent.
+    await click('[data-action="list-new-session"]');
+    await flush();
+    await flush();
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('Default: Sonnet 5 in Claude');
+    await click('#new-session-model');
+    expect([...root.querySelectorAll('#list-dialog [data-recent] .mp-name')].map((one) => one.textContent)).toEqual(['Opus 5.5']);
+    // A family with no alias launches its newest ID; a model of another harness chooses that harness.
+    await click('#list-dialog .mp-row[data-model="gpt-6.2-sol"]');
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('GPT-6.2 Sol in Codex');
+    await click('[data-action="list-dialog-go"]');
+    await flush();
+    await flush();
+    expect(sent('page-new-session')[1]?.body).toMatchObject({ harness: 'codex', provider: 'codex', model: 'gpt-6.2-sol', modelRef: { follow: 'gpt-sol' } });
+    expect(sent('page-new-session')[1]?.body).not.toHaveProperty('effort');
+
+    // Recent's row sends the choice as made.
+    await click('[data-action="list-new-session"]');
+    await flush();
+    await flush();
+    await click('#new-session-model');
+    expect([...root.querySelectorAll('#list-dialog [data-recent] .mp-name')].map((one) => one.textContent)).toEqual(['GPT-6.2 Sol', 'Opus 5.5']);
+    act(() => root.querySelectorAll<HTMLElement>('#list-dialog [data-recent]')[1]!.click());
+    await rendered();
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('Opus 5.5 · High in Claude');
     page.close();
   });
 
@@ -1009,8 +1089,11 @@ describe('the list header', () => {
     answers['/page-new-session'] = { status: 409, body: { error: 'Code Mode sessions need hooks.' } };
     await openForm(source);
 
-    // One harness installed: no switch, and that harness.
-    expect(root.querySelector('.harness-switch')).toBeNull();
+    // One harness installed: the selector offers that harness alone.
+    expect(root.querySelector('#new-session-model')?.textContent).toBe('Default: GPT-6.2 Sol in Codex');
+    await click('#new-session-model');
+    expect([...root.querySelectorAll('#list-dialog [data-default] .mp-chip')].map((chip) => chip.getAttribute('data-harness'))).toEqual(['codex']);
+    await click('#new-session-model');
     await change('[data-field="prompt"]', '  Find why the inbox badge counts archived threads.  ');
     expect([...root.querySelectorAll('.run-as .dialog-choice')].map((one) => one.textContent)).toEqual(['Interactive, start now', 'Task, queue to start', 'Task, wait for me to start it']);
     expect(root.querySelector<HTMLInputElement>('[data-field="run"][value="now"]')!.checked).toBe(true);
@@ -1089,7 +1172,7 @@ describe('the list header', () => {
     await click('[data-action="list-more-options"]');
     await click('[data-action="list-more-options"]');
     expect(refusal()).toBe('The folder D:/git/gone does not exist.');
-    await click('[data-harness="codex"]');
+    await chooseHarness('codex');
     expect(refusal()).toBeNull();
 
     // A refusal that comes after the folder changed answered the folder before, so it does not show.
@@ -1346,7 +1429,7 @@ describe('the list header', () => {
     answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: 'D:/git/gizmos' } };
     await openForm(source);
 
-    expect(root.querySelector('.harness-option')).toBeNull();
+    expect(root.querySelector('#new-session-model')).toBeNull();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     // With no places, the folder is the header's first repository, not the unread answer's.
     expect(root.querySelector<HTMLSelectElement>('[data-field="repo"]')!.value).toBe('w1');

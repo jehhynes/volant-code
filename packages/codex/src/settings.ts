@@ -1,6 +1,6 @@
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
-import { modelFields, programFields } from '@volant/domain/harnesses/harness';
+import { modelFields, MODEL_COMPANIONS, programFields } from '@volant/domain/harnesses/harness';
 
 /** The modes a background Codex session can finish in; the others need a person to approve each action. */
 export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const;
@@ -18,7 +18,7 @@ const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your
 export const CODEX_SETTINGS: HarnessSettings = {
   fields: [
     ...programFields('Codex'),
-    { key: 'model', label: 'Model', type: 'text', default: '', hint: "Codex's default" },
+    { key: 'model', label: 'Default model', type: 'model', default: '', hint: "Codex's default", companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
   ],

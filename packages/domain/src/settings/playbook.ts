@@ -3,6 +3,8 @@ import type { HarnessDeclarations } from '../contract/harness.js';
 import type { PermissionMode, Harness } from '../model.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import type { Issue } from '@volant/shared/settings/issue';
+import { modelRefOf } from '@volant/shared/models';
+import type { ModelRef } from '@volant/shared/models';
 import { FOCUS_PAGES, type FocusPage } from '../contract/source.js';
 
 /** The reports a task playbook can offer its session; stage and link are always offered. */
@@ -26,7 +28,11 @@ export interface TaskPlaybook extends PlaybookBase {
   harness: Harness | null;
   /** Null takes the harness's `sessions` setting. */
   permissionMode: PermissionMode | null;
-  model: string | null;
+  /** Null takes the harness's own setting. */
+  model: ModelRef | null;
+  /** The model's effort and speed; null takes the harness's own. */
+  effort: string | null;
+  speed: string | null;
   /** Empty by default: the session's turn then ends finished, in Ready for review. */
   reports: string[];
   /** Approve sends the session's work, such as posting a reply or pushing a branch; the list marks the approval row `send`, else `review`. */
@@ -58,7 +64,7 @@ export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { erro
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 /** `harness`'s key before harnesses were named so, read when `harness` is not set. */
 export const OLDER_HARNESS_KEY = 'provider';
-const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', OLDER_HARNESS_KEY, 'permissionMode', 'model', 'reports', 'approvalSends', 'returnOf', 'focus'];
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', OLDER_HARNESS_KEY, 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus'];
 const KEYS = ['description', 'kind', 'rates', 'template', ...TASK_KEYS];
 
 type Json = Record<string, unknown>;
@@ -106,7 +112,13 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   }
 
   const harnessKey = Object.hasOwn(value, 'harness') || !Object.hasOwn(value, OLDER_HARNESS_KEY) ? 'harness' : OLDER_HARNESS_KEY;
-  const strings = Object.fromEntries(['description', 'kind', harnessKey, 'permissionMode', 'model', 'focus', 'template'].map((key) => [key, text(value, key)]));
+  const strings = Object.fromEntries(['description', 'kind', harnessKey, 'permissionMode', 'focus', 'template', 'effort', 'speed'].map((key) => [key, text(value, key)]));
+  const model = value['model'] === undefined || value['model'] === null || value['model'] === '' ? undefined : modelRefOf(value['model']);
+
+  if (value['model'] !== undefined && value['model'] !== null && value['model'] !== '' && (model === undefined || (typeof value['model'] === 'string' && value['model'].length > 200))) {
+    return { error: 'model must be a model ID, "default", or {"follow": family}.', key: 'model' };
+  }
+
   const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => [key, flag(value, key)]));
   const lists = Object.fromEntries(['reports', 'returnOf'].map((key) => [key, list(value, key)]));
   const invalid = [...Object.values(strings), ...Object.values(flags), ...Object.values(lists)].find((field) => field !== null && typeof field === 'object' && 'error' in field);
@@ -119,7 +131,6 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   const kind = (strings['kind'] as string | null) ?? 'task';
   const harness = strings[harnessKey] as string | null;
   const permissionMode = strings['permissionMode'] as string | null;
-  const model = strings['model'] as string | null;
   const focus = strings['focus'] as string | null;
   const template = (strings['template'] as string | null) ?? '';
   const [autoStart, requiresWorktree, rates, approvalSends] = ['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => flags[key] as boolean) as [boolean, boolean, boolean, boolean];
@@ -221,7 +232,9 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
       requiresWorktree,
       harness: harness as Harness | null,
       permissionMode: permissionMode as PermissionMode | null,
-      model: model || null,
+      model: model ?? null,
+      effort: (strings['effort'] as string | null) || null,
+      speed: (strings['speed'] as string | null) || null,
       reports: PLAYBOOK_REPORTS.filter((entry) => reports.includes(entry)),
       approvalSends,
       returnOf,

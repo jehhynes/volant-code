@@ -6,6 +6,8 @@ import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
 import { returnsToApproval } from './approval.js';
 import { TURN_ENDED } from './observation.js';
 import { TURN_IN_PROGRESS } from './starts.js';
+import { trimmed } from './adhoc.js';
+import type { ModelPreference, ModelRef } from '@volant/shared/models';
 
 /**
  * The operator's commands on a work item: Start, Retry, Reopen, Mark done, New session in this work item… and a reply in an earlier session. Each
@@ -19,7 +21,7 @@ export type WorkItemCommandEvent =
   /** Retries a failed work item from the step that failed; `harness` runs a setup it retries in that harness instead of its playbook's. */
   | { type: 'retry'; workItemId: number; harness?: Harness }
   /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice; `prompt` replaces an ad-hoc one. */
-  | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null }
+  | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null; choice?: ModelPreference | null }
   /**
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `harness`, else its latest session's; with `model`, a model of `harness`'s, else the model it
@@ -27,7 +29,7 @@ export type WorkItemCommandEvent =
    * `carried`: Continue in another harness…, which also stops the work item's own sessions that have not ended, in any state, and records what
    * it carried to `label`, the harness's label.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: string; effort?: string; speed?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
+  | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: ModelRef; effort?: string; speed?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
   /** The operator's reply in an earlier session of the work item: it becomes the work item's session before the reply is sent to it. */
   | { type: 'pick-session'; workItemId: number; sessionId: string };
 
@@ -119,7 +121,9 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
     return { refused: playbook };
   }
 
-  return { changes: { workItem: { id: item.id, patch: { guidance: textOf(event.guidance), playbook: chosen ?? item.playbook, ...(prompt === null ? {} : { taskPrompt: prompt }) } } } };
+  const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;
+
+  return { changes: { workItem: { id: item.id, patch: { guidance: textOf(event.guidance), playbook: chosen ?? item.playbook, startChoice: choice, ...(prompt === null ? {} : { taskPrompt: prompt }) } } } };
 }
 
 export interface RetryRecords {
@@ -246,7 +250,7 @@ export interface ItemSessionRecords {
 export interface ItemSessionChanges {
   prompt: string;
   harness: Harness;
-  model: string | null;
+  model: ModelRef | null;
   /** The effort and speed chosen with the model; null for the inherited ones. */
   effort: string | null;
   speed: string | null;
@@ -319,7 +323,7 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
   const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED } } : null;
   const held = item.status === 'done' ? approval?.state === 'kept' : returnsToApproval(item, approval);
 
-  return { changes: { prompt, harness: event.harness ?? harness, model: textOf(event.model), effort: textOf(event.effort), speed: textOf(event.speed), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
+  return { changes: { prompt, harness: event.harness ?? harness, model: event.model == null ? null : trimmed(event.model), effort: textOf(event.effort), speed: textOf(event.speed), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
 }
 
 export interface PickSessionRecords {

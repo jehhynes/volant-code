@@ -3,13 +3,13 @@ import type { ComponentChild } from 'preact';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { GrowingText } from '../dialogs/grow.js';
-import { HarnessMark } from '../shell/harnessIcons.js';
 import { FolderBrowser } from './folderBrowser.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
-import { ModelSelect } from './modelSelect.js';
+import { ModelPicker } from '../models/modelPicker.js';
+import type { PickerHarness } from '../models/pickerRows.js';
 import { ModeSelect } from './modeSelect.js';
-import { chosenRepo, modelReady, offeredRepos, OTHER_FOLDER, RUN_AS } from './newSession.js';
-import type { NewSession } from './newSession.js';
+import { chosenRepo, offeredRepos, OTHER_FOLDER, RUN_AS } from './newSession.js';
+import type { NewSession, NewSessionForm as NewSessionFormState } from './newSession.js';
 
 /** The folder list's groups, each folder once, filtered by the typed text unless it is a folder of the list. */
 export function folderGroups(places: Readonly<FolderPlaces> | null, typed: string): Array<{ label: string; folders: string[] }> {
@@ -24,6 +24,11 @@ export function folderGroups(places: Readonly<FolderPlaces> | null, typed: strin
     { label: 'Repositories', folders: keep(repos) },
     { label: 'Worktrees', folders: keep(places?.worktrees ?? []) },
   ].filter((group) => group.folders.length > 0);
+}
+
+/** The offered harnesses as the Harness and model selector lists them, each with its warning and model list. */
+function pickerHarnesses(form: Pick<NewSessionFormState, 'installed' | 'warnings' | 'lists'>): PickerHarness[] {
+  return (form.installed ?? []).map((mark) => ({ id: mark.id, mark, ...(form.warnings[mark.id] === undefined ? {} : { warning: form.warnings[mark.id] }), list: form.lists[mark.id] ?? null }));
 }
 
 /** A select's options, the chosen one selected, each with its tooltip. */
@@ -44,7 +49,7 @@ function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; labe
  * optional First message, Run as once there is one, and More options' Run a schedule now, which hides the other fields; or the folder browser
  * over it. With no repository listed, Folder alone shows, saying where to add them. `local`: whether the page is this computer's.
  */
-export function NewSessionForm({ session, header, local, switcher = null }: { session: NewSession; header: PageHeader | null; local: boolean; switcher?: ComponentChild }) {
+export function NewSessionForm({ session, header, local, switcher = null, manage }: { session: NewSession; header: PageHeader | null; local: boolean; switcher?: ComponentChild; manage?: () => void }) {
   const form = session.get();
   const dismiss = (): void => session.close();
   const escape = (): void => {
@@ -59,7 +64,7 @@ export function NewSessionForm({ session, header, local, switcher = null }: { se
   const scheduled = form.schedule !== '' && schedules.some((one) => one.name === form.schedule);
   const installed = form.installed;
   const message = form.prompt.trim() !== '';
-  const ready = !form.busy && (scheduled || (form.folder.trim() !== '' && form.folderError === null && installed !== null && installed.length > 0 && modelReady(form.model, form.otherModel)));
+  const ready = !form.busy && (scheduled || (form.folder.trim() !== '' && form.folderError === null && installed !== null && installed.length > 0));
   const label = scheduled ? 'Run' : message && form.run === 'wait' ? 'Add' : 'Start';
   const groups = folderGroups(form.places, form.folder);
   const repos = offeredRepos(form, header);
@@ -148,25 +153,25 @@ export function NewSessionForm({ session, header, local, switcher = null }: { se
           )}
           {installed === null ? (
             <p class="dialog-detail">Loading the harnesses…</p>
-          ) : installed.length > 1 ? (
+          ) : installed.length === 0 ? null : (
             <div class="dialog-field">
-              <span class="dialog-label">Harness</span>
-              <div class="harness-switch" role="group" aria-label="Harness">
-                {installed.map((one) => (
-                  <button type="button" class="harness-option" data-action="list-harness" data-harness={one.id} aria-pressed={one.id === form.harness} onClick={() => session.chooseHarness(one.id)}>
-                    <HarnessMark harness={one.id} mark={one} class="harness-option-mark" />
-                    <span>{one.label}</span>
-                  </button>
-                ))}
-              </div>
+              <label class="dialog-label" for="new-session-model">
+                Harness and model
+              </label>
+              <ModelPicker
+                id="new-session-model"
+                harnesses={pickerHarnesses(form)}
+                value={Object.keys(form.choice).length === 0 ? {} : { harness: form.harness, ...form.choice }}
+                inherited={{ label: 'Default', choice: form.defaults[form.harness] ?? { harness: form.harness } }}
+                defaults={form.defaults}
+                recent={session.recent()}
+                {...(manage === undefined ? {} : { manage })}
+                onChange={session.setChoice}
+              />
             </div>
-          ) : null}
+          )}
           {form.fallback === null ? null : <p class="dialog-note" data-note="harness-fallback">{form.fallback}</p>}
           {form.warnings[form.harness] === undefined ? null : <p class="dialog-note" data-note="harness-warning">{form.warnings[form.harness]}</p>}
-          <label class="dialog-field">
-            <span class="dialog-label">Model</span>
-            <ModelSelect shown={form} setModel={session.setModel} setOtherModel={session.setOtherModel} />
-          </label>
           {form.modes[form.harness] == null ? null : (
             <label class="dialog-field">
               <span class="dialog-label">Mode</span>

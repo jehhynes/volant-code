@@ -32,6 +32,7 @@ export function classifierArgs(input: ClassifyInput): string[] {
     '--system-prompt',
     classifierPrompt(input.systemPrompt, input.focusIds.length > 0),
     ...(input.model === null ? [] : ['--model', input.model]),
+    ...(input.effort === null ? [] : ['--effort', input.effort]),
   ];
 }
 

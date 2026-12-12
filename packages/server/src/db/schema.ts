@@ -177,6 +177,10 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE workItems ADD COLUMN speed TEXT;`,
   // 127: the letter a work item's tile shows in place of an icon.
   'ALTER TABLE workItems ADD COLUMN letter TEXT;',
+  // 128: a work item's model as a JSON model reference, the stored ID kept as written, so its own choice can follow a family; and the harness
+  // and model Start chose for its next task session.
+  `UPDATE workItems SET model = json_object('id', model) WHERE model IS NOT NULL;
+  ALTER TABLE workItems ADD COLUMN startChoice TEXT;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -262,7 +266,8 @@ export const SCHEMA = `
     startRequested INTEGER NOT NULL DEFAULT 0,
     effort TEXT,
     speed TEXT,
-    letter TEXT
+    letter TEXT,
+    startChoice TEXT
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);

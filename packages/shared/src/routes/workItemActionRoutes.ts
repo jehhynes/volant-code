@@ -5,6 +5,8 @@ import type { Route } from './route.js';
 import type { Schema } from './schema.js';
 import type { IconShapes, TileColor } from '../list/workLook.js';
 import { absentOr, booleanSchema, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
+import { modelPreferenceSchema } from '../models.js';
+import type { ModelPreference } from '../models.js';
 
 /** The longest text a control's input takes from the page, such as an edited prompt. */
 export const MAX_INPUT_CHARS = 100_000;
@@ -24,7 +26,10 @@ export const actionIdSchema: Schema<string> = { parse: (value) => (typeof value 
 /** Which action the page runs, by its ID. */
 export type ControlName = { id: string };
 
-/** Snooze's wake time, the text and choice a control with an input asks for, and Customize's icon, letter, colour and pin. */
+/**
+ * Snooze's wake time, the text and choice a control with an input asks for, Customize's icon, letter, colour and pin, and a start's harness and
+ * model, which only Start and its variants take.
+ */
 export type RowControl = {
   until?: number | null;
   text?: string | null;
@@ -33,6 +38,7 @@ export type RowControl = {
   letter?: string | null;
   color?: string | null;
   pinned?: boolean | null;
+  model?: ModelPreference | null;
 };
 
 const control = {
@@ -43,6 +49,7 @@ const control = {
   letter: absentOr(nullOr(textUpTo(MAX_ICON_NAME_CHARS))),
   color: absentOr(nullOr(textUpTo(MAX_ICON_NAME_CHARS))),
   pinned: absentOr(nullOr(booleanSchema)),
+  model: absentOr(nullOr(modelPreferenceSchema)),
 };
 
 export type RowAction = RowControl & ControlName & { scopeGen: number; opId: string; workItemId: number };
@@ -55,7 +62,7 @@ export type RowAction = RowControl & ControlName & { scopeGen: number; opId: str
 export const ROW_ACTION: Route<RowAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-action`,
-  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
@@ -71,7 +78,7 @@ export type PoolAction = RowControl & ControlName & { opId: string; ticketId: nu
 export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}pool-action`,
-  input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,

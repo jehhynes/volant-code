@@ -1,6 +1,6 @@
 import { acceptingOlderHarness } from './olderNames.js';
-import { modelProviderSchema, shownModelSchema } from '../models.js';
-import type { ModelProvider, ShownModel } from '../models.js';
+import { modelPreferenceSchema, modelProviderSchema, modelRefSchema, shownModelSchema } from '../models.js';
+import type { ModelPreference, ModelProvider, ModelRef, ShownModel } from '../models.js';
 import { HARNESS_STATUSES } from '../harnessStatus.js';
 import type { HarnessStatus } from '../harnessStatus.js';
 // The New session form's routes: the harnesses a session can start in, the folders it can run in, a new session or task, and a
@@ -30,6 +30,8 @@ export interface HarnessList {
   statuses?: Record<string, HarnessStatus>;
   /** Each offered harness's model list with Models shown applied, for the model selector; absent from an earlier build and before detection read one. */
   lists?: Record<string, { ownProvider?: string; providers: ModelProvider[]; models: ShownModel[] }>;
+  /** Each offered harness's own default model, effort and speed from its settings, which a start that chooses none runs with; absent from an earlier build. */
+  defaults?: Record<string, ModelPreference>;
 }
 
 export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
@@ -47,6 +49,7 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
     unavailable: absentOr(recordOf(stringSchema)),
     statuses: absentOr(recordOf(oneOf(...HARNESS_STATUSES))),
     lists: absentOr(recordOf(objectOf<NonNullable<HarnessList['lists']>[string]>({ ownProvider: absentOr(stringSchema), providers: arrayOf(modelProviderSchema), models: arrayOf(shownModelSchema) }))),
+    defaults: absentOr(recordOf(modelPreferenceSchema)),
   }),
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
@@ -122,6 +125,8 @@ export type NewSession = {
   /** The effort and speed of `model`; left out for the inherited ones. */
   effort?: string;
   speed?: string;
+  /** The model as chosen, which wins over `model` on a build that reads it: a pinned ID, its family's newest, or the harness's default. */
+  modelRef?: ModelRef;
 };
 
 export interface NewSessionMade {
@@ -139,7 +144,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
   input: acceptingOlderHarness(expecting(
-    'Expected {opId, folder, harness, model?, effort?, speed?, prompt?, run?, mode?}.',
+    'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
       folder: stringSchema,
@@ -150,6 +155,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       mode: absentOr(sessionModeSchema),
       effort: levelSchema,
       speed: levelSchema,
+      modelRef: absentOr(modelRefSchema),
     }),
   )),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
@@ -178,6 +184,8 @@ export type ItemSession = {
   /** The effort and speed of the session's model; left out for the inherited ones. */
   effort?: string;
   speed?: string;
+  /** The model as chosen, which wins over `model` on a build that reads it, and needs `harness` too. */
+  modelRef?: ModelRef;
 };
 
 /**
@@ -190,8 +198,8 @@ export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: s
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-session`,
   input: acceptingOlderHarness(expecting(
-    'Expected {pageKey, scopeGen, opId, text, harness?, model?, effort?, speed?, mode?}.',
-    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), effort: levelSchema, speed: levelSchema }),
+    'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?}.',
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), effort: levelSchema, speed: levelSchema, modelRef: absentOr(modelRefSchema) }),
   )),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },

@@ -308,6 +308,8 @@ export interface ClassifyInput {
   focusIds: string[];
   context: string;
   model: string | null;
+  /** The effort the model takes, or null for its default. */
+  effort: string | null;
   timeoutSeconds: number;
   /** A directory with no project instructions, such as the Volant Code folder. */
   cwd: string;

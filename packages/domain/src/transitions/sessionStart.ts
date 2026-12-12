@@ -7,7 +7,8 @@ import type { ReportTool } from '../reports/reports.js';
 import type { StartAction } from '../contract/harness.js';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import { returnsToApproval } from './approval.js';
-import type { ModelPreference } from '@volant/shared/models';
+import type { ModelPreference, ModelRef } from '@volant/shared/models';
+import { modelRefOf } from '@volant/shared/models';
 import { EFFORT_KEY, SPEED_KEY } from '../harnesses/harness.js';
 import { restoreApproval, status } from './observation.js';
 import type { SessionStep } from './observation.js';
@@ -63,8 +64,8 @@ export function sessionStarted(session: Session, item: WorkItem | null, event: E
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
   if (item.error !== null) steps.push(patch(item, { error: null }));
 
-  // The started task session's prompt holds the guidance.
-  return session.kind === 'task' && item.guidance !== null ? [...steps, patch(item, { guidance: null })] : steps;
+  // The started task session's prompt holds the guidance, and it runs with Start's choice.
+  return session.kind === 'task' && (item.guidance !== null || item.startChoice != null) ? [...steps, patch(item, { guidance: null, startChoice: null })] : steps;
 }
 
 /** A start a restarted server cannot settle yet: the session and its latest work item show why. */
@@ -135,7 +136,7 @@ const SETUP_REPORTS: ReadonlySet<string> = new Set(['worktree', 'done']);
  * The permission mode and model a session of this kind starts with: a task session's playbook's, else the settings of harness `id`, at the keys
  * its declaration `harness` names; empty for a harness that is not registered.
  */
-export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: Playbook | null, kind: SessionKind, id: string, harness: HarnessSettings | undefined): { permissionMode: PermissionMode; model: string | null } {
+export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: Playbook | null, kind: SessionKind, id: string, harness: HarnessSettings | undefined): { permissionMode: PermissionMode; model: ModelRef | null } {
   const own = kind === 'task' && playbook?.kind === 'task' ? playbook : null;
   const setting = (key: string | undefined): string => {
     const value = key === undefined ? undefined : settings.harnesses[id]?.[key];
@@ -145,7 +146,7 @@ export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: P
 
   return {
     permissionMode: own?.permissionMode ?? setting(harness?.launch.permissionMode),
-    model: own?.model ?? (setting(harness?.launch.model) || null),
+    model: own?.model ?? modelRefOf(harness === undefined ? undefined : settings.harnesses[id]?.[harness.launch.model]) ?? null,
   };
 }
 
@@ -156,17 +157,22 @@ export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: P
 export function modelLayers(settings: Pick<Settings, 'harnesses'>, playbook: Playbook | null, kind: SessionKind, id: string, harness: HarnessSettings | undefined): ModelPreference[] {
   const own = kind === 'task' && playbook?.kind === 'task' ? playbook : null;
   const values = settings.harnesses[id] ?? {};
-  const text = (key: string | undefined): string => {
-    const value = key === undefined ? undefined : values[key];
+  const text = (key: string): string => {
+    const value = values[key];
 
     return typeof value === 'string' ? value.trim() : '';
   };
-  const model = text(harness?.launch.model);
+  const model = harness === undefined ? undefined : modelRefOf(values[harness.launch.model]);
 
   return [
-    own?.model == null ? {} : { model: { id: own.model } },
-    { ...(model === '' ? {} : { model: { id: model } }), ...(text(EFFORT_KEY) === '' ? {} : { effort: text(EFFORT_KEY) }), ...(text(SPEED_KEY) === '' ? {} : { speed: text(SPEED_KEY) }) },
+    own === null ? {} : preference(own.model, own.effort, own.speed),
+    preference(model ?? null, text(EFFORT_KEY) || null, text(SPEED_KEY) || null),
   ];
+}
+
+/** A preference of the fields set: each null or absent one left out, so it inherits. */
+export function preference(model: ModelRef | null | undefined, effort: string | null | undefined, speed: string | null | undefined, harness?: string | null): ModelPreference {
+  return { ...(harness == null ? {} : { harness }), ...(model == null ? {} : { model }), ...(effort == null || effort === '' ? {} : { effort }), ...(speed == null || speed === '' ? {} : { speed }) };
 }
 
 /** The template variables of a session's prompt but its ID, from its ticket, the ticket's repository, its triage's context and the report command. */

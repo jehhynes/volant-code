@@ -2,10 +2,23 @@ import { IMMEDIACIES, SEVERITIES } from '../model.js';
 import type { Immediacy, Severity, Harness } from '../model.js';
 import type { ClassifyInput, ClassifyResult, HarnessDeclarations } from '../contract/harness.js';
 import type { TriageChoice } from '../transitions/triage.js';
+import type { Settings } from '../settings/settings.js';
+import { modelRefOf } from '@volant/shared/models';
+import type { ModelPreference } from '@volant/shared/models';
 
-/** The model triage in `harness` runs with: none when another registered harness owns it, so `harness` takes its own default. */
-export function triageModel(harness: Harness, model: string | null, harnesses: HarnessDeclarations): string | null {
-  return model === null || harnesses.some(([id, declared]) => id !== harness && declared.ownsModel(model)) ? null : model;
+/**
+ * The harness triage runs in, `triage.harness` else `models.default.harness`, and its own choice there: its model, effort and speed as set.
+ * A plain model ID set without a harness is dropped when another registered harness owns it, so the harness takes its own default; `dropped`
+ * names it.
+ */
+export function triageChoice(settings: Pick<Settings, 'triage' | 'models'>, harnesses: HarnessDeclarations): { harness: Harness; preference: ModelPreference; dropped: string | null } {
+  const harness = settings.triage.harness || settings.models.default.harness;
+  const model = modelRefOf(settings.triage.model);
+  const id = model !== undefined && model !== 'default' && 'id' in model ? model.id : null;
+  const dropped = settings.triage.harness === '' && id !== null && harnesses.some(([other, declared]) => other !== harness && declared.ownsModel(id)) ? id : null;
+  const effort = settings.triage.effort.trim();
+
+  return { harness, preference: { ...(model === undefined || dropped !== null ? {} : { model }), ...(effort === '' ? {} : { effort }) }, dropped };
 }
 
 /** The classifier's system prompt: the rendered triage playbook, how to choose the focus when the context tags anchors, then where the ticket is. */

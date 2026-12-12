@@ -201,10 +201,10 @@ describe('a harness Volant Code does not ship, with no built-in harness register
       app.windowClosed!(page);
     });
 
-    // New session offers Acme alone, as the default, with its configured model and its choices.
+    // New session offers Acme alone, as the default, with its configured model, its choices and its own default model.
     expect(await routeOf(app, HARNESS_LIST.path)({ pageKey: page })).toEqual({
       status: 200,
-      body: { defaultHarness: 'acme', harnesses: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }, { id: 'acme-large', label: 'acme-large' }] }, lists: { acme: { providers: [], models: [expect.objectContaining({ id: 'acme-small', shown: true, rule: 'newest' })] } }, modes: { acme: null }, warnings: {}, unavailable: {}, statuses: { acme: 'ready' } },
+      body: { defaultHarness: 'acme', harnesses: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }, { id: 'acme-large', label: 'acme-large' }] }, lists: { acme: { providers: [], models: [expect.objectContaining({ id: 'acme-small', shown: true, rule: 'newest' })] } }, modes: { acme: null }, warnings: {}, unavailable: {}, statuses: { acme: 'ready' }, defaults: { acme: { harness: 'acme', model: { id: 'acme-large' } } } },
     });
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'claude', prompt: 'Hello' })).toEqual({ status: 400, body: { error: 'Choose Acme.' } });
 

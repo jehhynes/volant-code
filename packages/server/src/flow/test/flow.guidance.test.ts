@@ -91,6 +91,26 @@ describe('Start with guidance', () => {
     expect(h.item(1).guidance).toBeNull();
   });
 
+  it("runs setup and the task in Start's harness with its followed family, over the playbook's, and clears the choice once the task starts", () => {
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
+    h.modelLists.set('codex', { from: 'listed', at: 0, providers: [], models: ['gpt-9', 'gpt-8'].map((id) => ({ harness: 'codex', id, label: id, family: 'gpt', coding: true, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const })) });
+    h.triaged(h.poll(issue('1'))[0], 'dev:build');
+    const choice = { harness: 'codex', model: { follow: 'gpt' }, effort: 'high' } as const;
+
+    const setup = only(h.act({ type: 'start', workItemId: 1, choice }), 'start-session');
+    expect(setup).toMatchObject({ kind: 'setup', harness: 'codex' });
+    expect(h.item(1).startChoice).toEqual(choice);
+
+    const session = h.started(setup);
+    h.report(session, { kind: 'worktree', path: 'D:/wt/1', branch: '1-x' });
+    const task = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
+
+    expect(task).toMatchObject({ kind: 'task', harness: 'codex', model: 'gpt-9', effort: 'high' });
+    expect(h.item(1).startChoice).toEqual(choice);
+    h.started(task);
+    expect(h.item(1).startChoice).toBeNull();
+  });
+
   it('keeps guidance a failed setup never used for the task session that Retry starts', () => {
     const h = new Rig({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
     h.triaged(h.poll(issue('1'))[0], 'dev:build');

@@ -8,6 +8,7 @@ import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { folderPlaces } from '../folders.js';
 import { harnessChoiceError, newSessionRoutes } from '../newSession.js';
 import type { NewSessionDeps } from '../newSession.js';
+import type { ModelRef } from '@volant/shared/models';
 import type { RouteContext } from '../../routes/routeHandler.js';
 import { OPERATION_REUSED, operationKey, record } from '../../routes/operations.js';
 import { declared } from '../../routes/test/declared.js';
@@ -118,7 +119,7 @@ describe("the New session form's routes", () => {
 
     // Empty: a session now; the page shows it.
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, harness: 'codex', model: ' gpt-6.2-sol ' })).toEqual({ status: 200, body: { workItemId: 51, folder: realpathSync.native(folder), run: 'now' } });
-    expect(created.at(-1)).toEqual({ kind: 'session', folder: realpathSync.native(folder), harness: 'codex', model: 'gpt-6.2-sol', prompt: null });
+    expect(created.at(-1)).toEqual({ kind: 'session', folder: realpathSync.native(folder), harness: 'codex', model: { id: 'gpt-6.2-sol' }, prompt: null });
     expect(remembered).toEqual([realpathSync.native(folder)]);
     expect(shown).toEqual([[page, 51]]);
     expect(changed()).toBe(1);
@@ -136,11 +137,16 @@ describe("the New session form's routes", () => {
     expect(await answer(NEW_SESSION.path, { opId: 's3', folder, harness: 'claude', prompt: 'Sweep', run: 'queue' })).toMatchObject({ status: 200, body: { run: 'queue' } });
     expect(created.at(-1)).toMatchObject({ kind: 'task', prompt: 'Sweep', start: true, model: null });
     expect(await answer(NEW_SESSION.path, { opId: 's4', folder, harness: 'claude', prompt: 'Later', run: 'wait', model: 'opus' })).toMatchObject({ status: 200, body: { run: 'wait' } });
-    expect(created.at(-1)).toMatchObject({ kind: 'task', prompt: 'Later', start: false, model: 'opus' });
+    expect(created.at(-1)).toMatchObject({ kind: 'task', prompt: 'Later', start: false, model: { id: 'opus' } });
+    // A model reference wins over the model ID an earlier page sends with it, and keys a repeat.
+    expect(await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', run: 'wait', model: 'opus-9', modelRef: { follow: 'opus' } })).toMatchObject({ status: 200, body: { run: 'wait' } });
+    expect(created.at(-1)).toMatchObject({ kind: 'task', prompt: 'Newest', model: { follow: 'opus' } });
+    expect((await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', run: 'wait', model: 'opus-9', modelRef: 'default' })).status).toBe(409);
+    expect((await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', run: 'wait', model: 'opus-9' })).status).toBe(409);
     // A task needs a message; bad fields, a harness that is not registered, a missing or relative folder and the flow's refusal create nothing.
     expect(await answer(NEW_SESSION.path, { opId: 's5', folder, harness: 'claude', prompt: ' ', run: 'wait' })).toEqual({ status: 400, body: { error: 'A task needs a first message.' } });
-    for (const bad of [{ run: 'later' }, { model: ' ' }, { model: 'm'.repeat(201) }, { effort: ' ' }, { effort: 'e'.repeat(41) }, { speed: 7 }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
-      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, effort?, speed?, prompt?, run?, mode?}.', code: 'invalid-input' } });
+    for (const bad of [{ run: 'later' }, { model: ' ' }, { model: 'm'.repeat(201) }, { modelRef: { id: ' ' } }, { modelRef: 'opus' }, { modelRef: { follow: 'f'.repeat(201) } }, { effort: ' ' }, { effort: 'e'.repeat(41) }, { speed: 7 }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
+      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     // A folder deleted after the form listed it, and a file, are each refused in the words a start and a resume use.
@@ -154,8 +160,8 @@ describe("the New session form's routes", () => {
     expect(await answer(NEW_SESSION.path, { opId: 's8', folder: file, harness: 'claude' })).toEqual({ status: 400, body: { error: "The session's folder is a file, not a folder." } });
     expect((await answer(NEW_SESSION.path, { opId: 's9', folder: 'work', harness: 'claude' })).status).toBe(400);
     expect(await answer(NEW_SESSION.path, { opId: 's10', folder, harness: 'claude', prompt: 'refuse' })).toEqual({ status: 409, body: { error: 'Code Mode sessions need hooks.' } });
-    expect(created).toHaveLength(6);
-    expect(shown).toHaveLength(5);
+    expect(created).toHaveLength(7);
+    expect(shown).toHaveLength(6);
     expect([harnessChoiceError([]), harnessChoiceError(['Claude']), harnessChoiceError(['Ada', 'Ben', 'Claude'])]).toEqual(['No harness is registered.', 'Choose Claude.', 'Choose Ada, Ben or Claude.']);
   });
 
@@ -243,7 +249,7 @@ describe("the New session form's routes", () => {
   });
 
   it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId", async () => {
-    const made: Array<[number, string, string | undefined, string | null]> = [];
+    const made: Array<[number, string, string | undefined, ModelRef | null]> = [];
     let refuse: string | null = null;
     let signIn: string | null = 'sign-in';
     let keys = 0;
@@ -317,7 +323,7 @@ describe("the New session form's routes", () => {
   });
 
   it("starts New session in this work item…'s session with the draft's model, only with its harness, once per opId and model", async () => {
-    const made: Array<[string | undefined, string | null]> = [];
+    const made: Array<[string | undefined, ModelRef | null]> = [];
     let scopes: PageScopes | null = null;
     const { answer, store } = setup({
       newItemSession: async (_workItemId, _prompt, harness, model, recorded) => {
@@ -349,7 +355,7 @@ describe("the New session form's routes", () => {
     expect(await ask({ opId: 'm', harness: 'codex', model: 'gpt-5.5' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     // Left out or null, the model is the one the session would start with otherwise.
     expect(await ask({ opId: 'd', harness: 'codex', model: null })).toMatchObject({ status: 200 });
-    expect(made).toEqual([['codex', 'gpt-5.5'], ['codex', null]]);
+    expect(made).toEqual([['codex', { id: 'gpt-5.5' }], ['codex', null]]);
 
     // A retry with the same model answers the first session; another model under the same opId is refused.
     expect(await ask({ opId: 'm', harness: 'codex', model: 'gpt-5.5' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
@@ -357,10 +363,19 @@ describe("the New session form's routes", () => {
     expect((await ask({ opId: 'm', harness: 'codex' })).status).toBe(409);
     expect(made).toHaveLength(2);
 
+    // A model reference needs a harness too, wins over the model ID sent with it, and keys a repeat.
+    expect(await ask({ opId: 'r', modelRef: { follow: 'gpt' } })).toEqual({ status: 400, body: { error: 'Choose a harness for the model.' } });
+    expect(await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5', modelRef: { follow: 'gpt' } })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-3' } });
+    expect(made.at(-1)).toEqual(['codex', { follow: 'gpt' }]);
+    expect(await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5', modelRef: { follow: 'gpt' } })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-3' } });
+    expect((await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5', modelRef: 'default' })).status).toBe(409);
+    expect((await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5' })).status).toBe(409);
+    expect(made).toHaveLength(3);
+
     // A Default send stored before a model could be chosen, under the key of its text and harness alone, answers a retry with its session.
     record(store.operations, operationKey('sign-in', 'new-conversation', 'old', [3, 'Hi', 'codex']), { workItemId: 3, sessionId: 'old-1' }, 1);
     expect(await ask({ opId: 'old', harness: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'old-1' } });
-    expect(made).toHaveLength(2);
+    expect(made).toHaveLength(3);
   });
 
   it("starts New session in this work item…'s session with the draft's effort and speed, once per opId and choice", async () => {

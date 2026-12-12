@@ -1,4 +1,4 @@
-import type { ModelRef } from '@volant/shared/models';
+import type { ModelPreference, ModelRef } from '@volant/shared/models';
 import type { DoneReason } from '@volant/shared/list/marks';
 import type { TileColor } from '@volant/shared/list/workLook';
 import type { SessionMode } from '@volant/shared/sessionMode';
@@ -83,8 +83,8 @@ export interface WorkItem {
   startRequested?: boolean;
   /** An empty, interactive session that stays open between turns. */
   interactive?: boolean;
-  /** Model chosen when this interactive work item was created; null uses the harness default. */
-  model?: string | null;
+  /** Model chosen when this ad-hoc work item was created, its own while it has no playbook; null uses the harness's settings. */
+  model?: ModelRef | null;
   /** The effort and speed chosen with `model`, its pending choice until a session takes it; null for the inherited ones. */
   effort?: string | null;
   speed?: string | null;
@@ -102,6 +102,11 @@ export interface WorkItem {
   pinnedAt?: number | null;
   /** Harness chosen when this ad-hoc work item was created, used while it has no playbook; absent keeps the configured default. */
   harness?: Harness | null;
+  /**
+   * The harness and model the operator chose with Start for its next task session, over its playbook's: kept through worktree setup and a
+   * failed start, cleared when that session starts. Null or absent for none.
+   */
+  startChoice?: ModelPreference | null;
   /**
    * The mode chosen for the work item's next session, which that session's start clears, a setup session's excepted; null or absent for its
    * harness's setting, as always for a harness that does not switch modes.

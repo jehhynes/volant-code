@@ -12,6 +12,7 @@ import type { OperationKey, Operations } from '../routes/operations.js';
 import { handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import type { FlowRunner } from '../flow/flowRunner.js';
+import type { ModelRef } from '@volant/shared/models';
 
 /** The effort and speed chosen with a model; each left out for the inherited one. */
 export type ModelLevels = { effort?: string; speed?: string };
@@ -37,12 +38,12 @@ export interface NewSessionDeps {
    * Makes a standalone session, empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
    * runs with the work item in the transaction that makes it.
    */
-  newStandalone(folder: string, harness: string, model: string | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
+  newStandalone(folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
   /**
    * Makes an ad-hoc task with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not.
    * `made` runs with the work item in the transaction that makes it.
    */
-  newTask(folder: string, harness: string, model: string | null, prompt: string, start: boolean, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
+  newTask(folder: string, harness: string, model: ModelRef | null, prompt: string, start: boolean, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
   /** Runs a schedule now: the run's work item, or why not. */
@@ -52,7 +53,7 @@ export interface NewSessionDeps {
    * when not null, once the sessions of its ticket in a turn were stopped: the session, or why not. `made` runs with the session in the
    * transaction that makes it.
    */
-  newItemSession(workItemId: number, prompt: string, harness: string | undefined, model: string | null, made: (sessionId: string) => void, mode?: SessionMode, levels?: ModelLevels): Promise<{ sessionId: string } | { refused: string }>;
+  newItemSession(workItemId: number, prompt: string, harness: string | undefined, model: ModelRef | null, made: (sessionId: string) => void, mode?: SessionMode, levels?: ModelLevels): Promise<{ sessionId: string } | { refused: string }>;
   /** Opens a work item on the page that holds `key`, as its `select` does. */
   show(key: string, workItemId: number): void;
   /** What the page that holds `key` shows: its work item and the earlier session it chose, as text to compare; null for no page. */
@@ -109,7 +110,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     }),
     // Without a first message, or with `run` `now`, a standalone session that starts at once; with `queue` or `wait`, an ad-hoc task
     // started when a slot is free or waiting for Start. The folder must pass `allowedFolder`; the work item opens on the page.
-    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, prompt, run, mode, effort, speed }, { key, remote }) => {
+    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, run, mode, effort, speed }, { key, remote }) => {
       const harnesses = deps.harnesses();
 
       if (!harnesses.some((one) => one.id === harness)) {
@@ -135,7 +136,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
       // Without a mode, effort or speed the key is the one it had before they could be chosen.
       const levels = levelsOf(effort, speed);
-      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, run, ...(mode === undefined ? [] : [mode]), ...levelKey(levels)]);
+      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, run, ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef)]);
       const earlier = repeated<NewSessionMade>(deps.operations, operation);
 
       if (earlier !== null) {
@@ -148,7 +149,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return { status: 400, body: { error: allowed.error } };
       }
 
-      const chosen = model?.trim() ?? null;
+      const chosen = chosenRef(model, modelRef);
       const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder, run });
       const made = (workItemId: number): void => record(deps.operations, operation, answer(workItemId), deps.now());
       const result = run === 'now' ? deps.newStandalone(allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels) : deps.newTask(allowed.folder, harness, chosen, message, run === 'queue', made, mode, levels);
@@ -168,16 +169,16 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     // server restart, answers the first session and starts none while the page shows its work item and sends the same text, harness and model.
     handleWorkItemRoute(
       PAGE_SESSION,
-      async ({ opId, harness, model, text, mode, effort, speed }, { key, workItemId }) => {
+      async ({ opId, harness, model, modelRef, text, mode, effort, speed }, { key, workItemId }) => {
         const actor = deps.actor(key)!;
 
         if (text.trim() === '') {
           return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
         }
 
-        const chosen = model?.trim() ?? null;
+        const chosen = chosenRef(model, modelRef);
         const levels = levelsOf(effort, speed);
-        const operation = newConversation(actor, opId, workItemId, text, harness, chosen, mode, levels);
+        const operation = newConversation(actor, opId, workItemId, text, harness, model?.trim() ?? null, mode, levels, modelRef);
         const waiting = starting.get(`${actor} ${opId}`);
 
         if (waiting !== undefined) {
@@ -213,7 +214,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       {
         // The harness and the sign-in first, then a repeat, before the scope generation is checked, since a page that reconnects retries under a
         // new key and scope generation.
-        before: ({ opId, harness, model, text, mode, effort, speed }, { key }, shown) => {
+        before: ({ opId, harness, model, modelRef, text, mode, effort, speed }, { key }, shown) => {
           const harnesses = deps.harnesses();
 
           if (harness !== undefined && !harnesses.some((one) => one.id === harness)) {
@@ -226,7 +227,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
           }
 
           // A model belongs to the harness it was chosen for, which the latest session's may not be.
-          if (model != null && harness === undefined) {
+          if ((model != null || modelRef !== undefined) && harness === undefined) {
             return { status: 400, body: { error: 'Choose a harness for the model.' } };
           }
 
@@ -236,7 +237,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
             return pageClosed();
           }
 
-          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, harness, model?.trim() ?? null, mode, levelsOf(effort, speed))) ?? undefined);
+          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, harness, model?.trim() ?? null, mode, levelsOf(effort, speed), modelRef)) ?? undefined);
         },
       },
     ),
@@ -268,11 +269,21 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 }
 
 /** A New session in this work item…'s operation, kept by sign-in and bound to the work item the page shows. */
-function newConversation(actor: string, opId: string, workItemId: number, text: string, harness: string | undefined, model: string | null, mode?: SessionMode, levels: ModelLevels = {}): OperationKey {
+function newConversation(actor: string, opId: string, workItemId: number, text: string, harness: string | undefined, model: string | null, mode?: SessionMode, levels: ModelLevels = {}, modelRef?: ModelRef): OperationKey {
   // Default keeps the key it had before a model, mode, effort or speed could be chosen, so a send retried across an upgrade answers its first session.
-  const more = levelKey(levels);
+  const more = [...levelKey(levels), ...refKey(modelRef)];
 
   return operationKey(actor, 'new-conversation', opId, [workItemId, text, harness ?? null, ...(model === null && mode === undefined && more.length === 0 ? [] : [model]), ...(mode === undefined && more.length === 0 ? [] : [mode ?? null]), ...more]);
+}
+
+/** The model a request chose: its reference, else its model ID; null for the inherited one. */
+function chosenRef(model: string | null | undefined, modelRef: ModelRef | undefined): ModelRef | null {
+  return modelRef ?? (model == null || model.trim() === '' ? null : { id: model.trim() });
+}
+
+/** What a model reference adds to a repeat's key: nothing when left out, so a request from an earlier page keeps the key it had. */
+function refKey(modelRef: ModelRef | undefined): string[] {
+  return modelRef === undefined ? [] : [`ref=${JSON.stringify(modelRef)}`];
 }
 
 /** The chosen effort and speed, trimmed, without the ones left out. */

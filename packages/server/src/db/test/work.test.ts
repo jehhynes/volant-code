@@ -78,7 +78,8 @@ const WORK_ITEM_ROW = {
   interactive: 0,
   titleOrigin: null,
   lastHarnessName: null,
-  model: null,
+  model: '{"follow":"opus"}',
+  startChoice: '{"harness":"codex","model":{"id":"gpt-9"},"effort":"high"}',
   name: null,
   icon: null,
   letter: null,
@@ -150,7 +151,7 @@ describe('work row decoders', () => {
   });
 
   it('read a work item with its flags', () => {
-    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, interactive: false, startRequested: false });
+    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, interactive: false, startRequested: false, model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
   });
 
   it('read a triage', () => {
@@ -216,6 +217,11 @@ describe('work row decoders', () => {
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, createdAt: null })).toThrow("A workItems row's createdAt is not a number.");
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, interactive: null })).toThrow("A workItems row's interactive is not 0 or 1.");
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, doneReason: 1 })).toThrow("A workItems row's doneReason is not text.");
+    // A model ID stored before the column held references, and a preference with a field the schema does not take.
+    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, model: 'opus' })).toThrow(/^A workItems row's model .*is not a JSON model reference\.$/);
+    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, startChoice: '{"model":{"id":"gpt-9"},"extra":1}' })).toThrow(/^A workItems row's startChoice .*is not a JSON model preference\.$/);
+    // A preference's keys may come in any order.
+    expect(decodeWorkItem({ ...WORK_ITEM_ROW, startChoice: '{"effort":"high","harness":"codex"}' }).startChoice).toEqual({ harness: 'codex', effort: 'high' });
     expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, title: null })).toThrow("A tickets row's title is not text.");
     expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, links: '[1]' })).toThrow("A links row's links is not a JSON list of text.");
     expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, branches: '[null]' })).toThrow("A worktrees row's branches is not a JSON list of text.");
@@ -327,7 +333,7 @@ describe('WorkQueries', () => {
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7b', 'fix-7b', 'report', 3);
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7c', null, 'report', 4);
 
-    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', harness: null, interactive: false, titleOrigin: null, lastHarnessName: null, model: null, effort: null, speed: null, name: null, icon: null, letter: null, color: null, pinnedAt: null, mode: null });
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', harness: null, interactive: false, titleOrigin: null, lastHarnessName: null, model: null, startChoice: null, effort: null, speed: null, name: null, icon: null, letter: null, color: null, pinnedAt: null, mode: null });
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);

@@ -40,6 +40,7 @@ export async function classifyCodex(input: CodexClassifyInput, exec: Exec): Prom
       '-c', 'project_doc_max_bytes=0', '-c', 'web_search="disabled"',
       '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'hooks',
       '--output-schema', schemaPath, '--output-last-message', outputPath,
+      ...(input.effort === null ? [] : ['-c', `model_reasoning_effort=${JSON.stringify(input.effort)}`]),
       ...(input.model === null ? [] : ['--model', input.model]), '-',
     ], {
       cwd: dir,

@@ -27,7 +27,7 @@ export interface TriageStore extends FactLog<TriageFact> {
 export interface TriageConfig {
   playbooks: ReadonlyMap<string, Playbook>;
   sources: Settings['sources'];
-  triage: Pick<Settings['triage'], 'model' | 'timeoutSeconds'>;
+  triage: Pick<Settings['triage'], 'timeoutSeconds'>;
 }
 
 /** Starts an attempt and returns the effect that runs it, or fails the work item and returns null when the attempt cannot run. */
@@ -40,7 +40,6 @@ export function applyTriageStart(store: TriageStore, config: TriageConfig, ticke
       triagePlaybook: source?.triagePlaybook ?? '',
       namespace: source?.namespace ?? '',
       playbooks: config.playbooks,
-      model: config.triage.model || null,
       timeoutSeconds: config.triage.timeoutSeconds,
       actedOn: item === null ? null : ticketActedOn(store, item),
     },

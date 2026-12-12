@@ -11,7 +11,7 @@ const CHOICES = [
   { name: 'dev:develop', description: 'Build a change', focus: null },
   { name: 'dev:question', description: 'Answer a question', focus: null },
 ];
-const INPUT: ClassifyInput = { launch: { file: 'claude', args: [], program: 'claude' }, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), systemPrompt: 'Classify the issue.\n\nChoose one playbook:\n- dev:develop: Build a change\n- dev:question: Answer a question\n', choices: CHOICES, rates: false, focusIds: [], context: 'Issue #1 text', model: 'claude-sonnet-5', timeoutSeconds: 180, cwd: 'C:/home/.volant' };
+const INPUT: ClassifyInput = { launch: { file: 'claude', args: [], program: 'claude' }, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), systemPrompt: 'Classify the issue.\n\nChoose one playbook:\n- dev:develop: Build a change\n- dev:question: Answer a question\n', choices: CHOICES, rates: false, focusIds: [], context: 'Issue #1 text', model: 'claude-sonnet-5', effort: null, timeoutSeconds: 180, cwd: 'C:/home/.volant' };
 const SCHEMA =
   '{"type":"object","properties":{"playbook":{"type":"string","enum":["dev:develop","dev:question"]}},' +
   '"required":["playbook"],"additionalProperties":false}';
@@ -42,6 +42,10 @@ describe('classifierArgs', () => {
       'claude-sonnet-5',
     ]);
     expect(classifierArgs({ ...INPUT, model: null }).at(-1)).toBe(classifierPrompt(INPUT.systemPrompt, false));
+  });
+
+  it('passes the effort after the model', () => {
+    expect(classifierArgs({ ...INPUT, effort: 'low' }).slice(-4)).toEqual(['--model', 'claude-sonnet-5', '--effort', 'low']);
   });
 
   it('offers immediacy and severity only to a rating playbook', () => {

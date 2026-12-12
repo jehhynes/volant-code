@@ -8,17 +8,16 @@ import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import { repoOf, ticketRoot } from '@volant/domain/git/repo';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '@volant/domain/settings/template';
-import { itemHarness, nextStart } from '@volant/domain/transitions/starts';
+import { itemHarness, nextStart, playbookHarness } from '@volant/domain/transitions/starts';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
 import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
 import { retryOffered } from '@volant/domain/list/group';
 import { SETUP_ONLY } from '@volant/domain/transitions/workItemCommands';
 import { Refusal } from '@volant/domain/transitions/domain';
-import { launchOptions, modelLayers, sessionName, sessionReports, templateValues } from '@volant/domain/transitions/sessionStart';
+import { launchOptions, modelLayers, preference, sessionName, sessionReports, templateValues } from '@volant/domain/transitions/sessionStart';
 import { resolveChoice } from '@volant/domain/harnesses/models';
-import { STANDARD_SPEED } from '@volant/shared/models';
+import type { ModelRef } from '@volant/shared/models';
 import type { HarnessModels } from '@volant/shared/models';
-import type { LogLevel } from '@volant/domain/contract/log';
 import type { StartSession } from '@volant/domain/transitions/sessionStart';
 import { endHeldSessions, fail, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
@@ -83,7 +82,6 @@ export interface StartConfig {
   instructions(harness: Harness): Pick<HarnessInstructions, 'questionReport' | 'ask'> | undefined;
   /** Whether a folder exists, so a worktree whose folder is gone neither counts as linked nor takes a session. */
   isFolder(path: string): boolean;
-  log?(line: string, level?: LogLevel): void;
 }
 
 /** What a start reads besides the store, and where it adds its start and the releases it causes. */
@@ -132,11 +130,10 @@ export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, conte
  * with its model when not null. `setupIn`, from Retry in another harness, starts setup in that harness instead, never a task. `unattended`, for a
  * start no one asked for now, as the queue's, runs only in a Ready harness. Returns the session's ID, or null when the work item failed instead.
  */
-export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; harness: Harness; model: string | null; effort?: string | null; speed?: string | null } | null = null, setupIn: Harness | null = null, unattended = false): string | null {
+export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; harness: Harness; model: ModelRef | null; effort?: string | null; speed?: string | null } | null = null, setupIn: Harness | null = null, unattended = false): string | null {
   const { now, settings } = context;
   const ticket = store.work.ticket(item.ticketId)!;
   const source = settings.sources[ticket.source];
-  const defaultHarness = settings.models.default.harness;
   const playbook = item.playbook === null ? null : (context.playbooks.get(item.playbook) ?? null);
 
   if (item.playbook !== null && playbook === null) {
@@ -214,13 +211,13 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   }
 
   // A playbook runs its sessions in its own harness, else the default harness, the one its permission mode and model were checked against
-  // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries. A setup session takes
-  // none of the playbook's launch options, so it can run in another.
-  const harness = fresh?.harness ?? setupIn ?? (playbook === null ? (item.harness ?? defaultHarness) : (playbook.harness ?? defaultHarness));
+  // (playbook.ts), unless Start chose another for its next task (`itemHarness`); an explicit choice applies only while the work item has no
+  // playbook, through queued starts and retries. A setup session takes none of the playbook's launch options, so it can run in another.
+  const harness = fresh?.harness ?? setupIn ?? itemHarness(settings, context.playbooks, item);
   const instructions = context.instructions(harness);
   // A playbook's permission mode and model, and the work item's model, were chosen for the work item's own harness, so a new session in
   // another takes the sessions' own.
-  const native = harness === itemHarness(settings, context.playbooks, item);
+  const native = harness === playbookHarness(settings, context.playbooks, item);
   const launchPlaybook = native ? playbook : null;
   const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
   const support = context.modes(harness);
@@ -237,23 +234,20 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   }
   // Stored before the start, so a server restarted during it finds the session.
   const launch = context.prepare(harness, mode);
-  // A fresh choice wins, then the work item's own while it has no playbook, then the playbook's and the harness's settings.
+  // A fresh choice wins, then Start's choice for a task session in its harness, then the work item's own while it has no playbook, then the
+  // playbook's and the harness's settings.
   const pending = native && playbook === null ? item : null;
+  const started = kind === 'task' && item.startChoice != null && (item.startChoice.harness ?? harness) === harness ? item.startChoice : null;
   const choice = resolveChoice(
     harness,
     [
-      fresh === null ? null : { ...(fresh.model == null ? {} : { model: { id: fresh.model } }), ...(fresh.effort == null ? {} : { effort: fresh.effort }), ...(fresh.speed == null ? {} : { speed: fresh.speed }) },
-      pending === null ? null : { ...(pending.model == null ? {} : { model: { id: pending.model } }), ...(pending.effort == null ? {} : { effort: pending.effort }), ...(pending.speed == null ? {} : { speed: pending.speed }) },
+      fresh === null ? null : preference(fresh.model, fresh.effort, fresh.speed),
+      started,
+      pending === null ? null : preference(pending.model, pending.effort, pending.speed),
       ...modelLayers(settings, launchPlaybook, kind, harness, declared),
     ],
     context.modelList(harness),
   );
-  const runs = choice.speed === STANDARD_SPEED ? context.modelList(harness)?.models.find((one) => (choice.launched === null ? one.isDefault : one.id === choice.launched)) : undefined;
-
-  // A harness launches Standard as no tier, as no spelling for "no tier" is known (docs/research/codex.md M191), so a model that defaults to a faster one runs at it.
-  if (runs?.defaultSpeed !== undefined && runs.defaultSpeed !== STANDARD_SPEED) {
-    context.log?.(`starts: session ${id} asks for Standard speed, but ${runs.label} runs at its default, ${runs.speedLabels?.[runs.defaultSpeed] ?? runs.defaultSpeed}`, 'warn');
-  }
   // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it.
   const guided = kind === 'task' && !approved && fresh === null;
   const full = sessionPrompt(prompt, id, guided ? item.guidance : null);

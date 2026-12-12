@@ -1,10 +1,12 @@
 // The New session form's harness choice: the harnesses a manual start may use as detection found them, and each one's models.
-import { harnessDescriptor, harnessValues, startMode } from '@volant/domain/harnesses/harness';
+import { EFFORT_KEY, harnessDescriptor, harnessValues, SPEED_KEY, startMode } from '@volant/domain/harnesses/harness';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Registry } from '@volant/shared/registry';
 import { HARNESS_LIST, HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 import type { ModelOption } from '@volant/shared/routes/newSessionRoutes';
-import type { HarnessModels, ModelProvider, ShownModel } from '@volant/shared/models';
+import type { HarnessModels, ModelPreference, ModelProvider, ShownModel } from '@volant/shared/models';
+import { modelRefOf } from '@volant/shared/models';
+import { preference } from '@volant/domain/transitions/sessionStart';
 import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
 import type { Config } from '../settings/config.js';
 import { handleRoute } from '../routes/routeHandler.js';
@@ -41,7 +43,8 @@ export function signInWarning(kind: Pick<HarnessKind, 'label' | 'program'>): str
 
 /**
  * A harness a new session may start in: its ID and declaration, its configured model ('' for its CLI's default), its model choices as the
- * New session form lists them, and its model list with Models shown applied, null before detection read one.
+ * New session form of an earlier page lists them, its model list with Models shown applied, null before detection read one, and its own
+ * default model, effort and speed.
  */
 export interface InstalledHarness {
   id: string;
@@ -49,38 +52,75 @@ export interface InstalledHarness {
   configured: string;
   choices: ModelOption[];
   list: { providers: ModelProvider[]; models: ShownModel[] } | null;
+  defaults: ModelPreference;
+}
+
+/** The ID a model setting names, for the legacy choices: a pinned ID; none for a followed family or the harness's default. */
+const idOf = (value: unknown): string => {
+  const ref = modelRefOf(value);
+
+  return ref === undefined || ref === 'default' || !('id' in ref) ? '' : ref.id;
+};
+
+/**
+ * The legacy Model list's choices from a list with Models shown applied: per family, its alias where the list has one (which follows the family's
+ * newest) and otherwise its newest shown ID, then the other shown models.
+ */
+export function listedChoices(shown: readonly ShownModel[]): ModelOption[] {
+  const choices: ModelOption[] = [];
+  const families = new Set<string>();
+
+  for (const model of shown) {
+    if (!model.shown) continue;
+
+    // The alias launches the family's newest, so it stands for a shown model only when that is the newest of the whole list.
+    const newest = model.family === undefined ? undefined : shown.find((one) => one.family === model.family && one.alias !== true);
+    const alias = model.family === undefined || families.has(model.family) || newest?.id !== model.id ? undefined : shown.find((one) => one.alias === true && one.family === model.family);
+
+    if (model.family !== undefined) families.add(model.family);
+    if (alias !== undefined) choices.push({ id: alias.id, label: `${model.label} (newest)` });
+    else choices.push({ id: model.id, label: model.label });
+  }
+
+  return choices;
 }
 
 /**
  * The harnesses a start may use, those `offered` takes by their status, in registration order, and their models: the shown models of the list
  * detection last read (`lists`), then the configured model and the other models settings.json names that may be the harness's own, the triage
- * model and those of the task playbooks run in it, unless another registered harness owns the model. An alias is offered only where settings
- * name it, labelled as its list labels it.
+ * model and those of the task playbooks run in it, unless another registered harness owns the model. An alias is offered for each family that
+ * has one (`listedChoices`), and otherwise only where settings name it, labelled as its list labels it.
  */
 export async function installedHarnesses(harnesses: Pick<Registry<HarnessKind>, 'all'>, config: () => Config, offered: (id: string) => boolean, lists: (id: string) => HarnessModels | null): Promise<InstalledHarness[]> {
   const { settings, playbooks } = config();
   const registered = harnesses.all();
   const installed = registered.filter(([id]) => offered(id));
   const named = (id: string) =>
-    [settings.triage.model, ...[...playbooks.values()].flatMap((one) => (one.kind === 'task' && (one.harness ?? settings.models.default.harness) === id ? [one.model ?? ''] : []))].filter(
-      (model) => !registered.some(([other, kind]) => other !== id && kind.ownsModel(model.trim())),
+    [idOf(settings.triage.model), ...[...playbooks.values()].flatMap((one) => (one.kind === 'task' && (one.harness ?? settings.models.default.harness) === id ? [idOf(one.model)] : []))].filter(
+      (model) => !registered.some(([other, kind]) => other !== id && kind.ownsModel(model)),
     );
 
   return installed.map(([id, kind]) => {
     const values = harnessValues(settings.harnesses, id);
     const key = kind.settings.launch.model;
-    const configured = typeof values[key] === 'string' ? (values[key] as string).trim() : '';
+    const configured = idOf(values[key]);
     const listed = lists(id);
     const shown = listed === null ? null : modelsShown(listed.models, shownSwitches(values), settings.models.generations, kind.ownProvider);
-    const choices: ModelOption[] = (shown ?? []).filter((model) => model.shown).map((model) => ({ id: model.id, label: model.label }));
+    const choices: ModelOption[] = listedChoices(shown ?? []);
 
-    for (const model of [configured, ...named(id)].map((one) => one.trim())) {
-      if (model !== '' && !choices.some((one) => one.id === model)) {
+    // A model settings name is offered even when Models shown hides it, but not one the harness hides or that is not for coding.
+    for (const model of [configured, ...named(id)]) {
+      const known = shown?.find((one) => one.id === model);
+
+      if (model !== '' && !choices.some((one) => one.id === model) && known?.rule !== 'harness-hidden' && known?.rule !== 'not-coding') {
         choices.push({ id: model, label: shown?.find((one) => one.id === model)?.label ?? model });
       }
     }
 
-    return { id, kind, configured, choices, list: listed === null || shown === null ? null : { providers: listed.providers, models: shown } };
+    const text = (field: string): string | null => (typeof values[field] === 'string' && (values[field] as string).trim() !== '' ? (values[field] as string).trim() : null);
+    const defaults = preference(modelRefOf(values[key]) ?? null, text(EFFORT_KEY), text(SPEED_KEY), id);
+
+    return { id, kind, configured, choices, list: listed === null || shown === null ? null : { providers: listed.providers, models: shown }, defaults };
   });
 }
 
@@ -110,6 +150,7 @@ export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>,
         warnings,
         unavailable,
         statuses: Object.fromEntries(installed.map(({ id }) => [id, statusOf(id)])),
+        defaults: Object.fromEntries(installed.map(({ id, defaults }) => [id, defaults])),
         lists: Object.fromEntries(installed.flatMap(({ id, kind, list }) => (list === null ? [] : [[id, { ...(kind.ownProvider === undefined ? {} : { ownProvider: kind.ownProvider }), ...list }]]))),
         ...(installed.length === 0 ? { error: noneOffered(harnesses.all().map(([id, { label }]) => ({ label, reason: unavailable[id] ?? '' }))) } : {}),
       },

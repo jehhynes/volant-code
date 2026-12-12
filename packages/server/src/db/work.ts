@@ -21,6 +21,7 @@ export interface WorktreeUse {
 }
 
 import { pathKeyOn } from '../files/pathRules.js';
+import { optionalModelPreference, optionalModelRef } from './modelColumns.js';
 
 export { pathKeyOn };
 
@@ -148,7 +149,8 @@ const WORK_ITEM: Columns<WorkItem> = {
   startRequested: flag,
   titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true })),
   lastHarnessName: optionalText,
-  model: optionalText,
+  model: optionalModelRef,
+  startChoice: optionalModelPreference,
   effort: optionalText,
   speed: optionalText,
   name: optionalText,

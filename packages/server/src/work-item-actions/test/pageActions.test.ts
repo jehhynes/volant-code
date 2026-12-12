@@ -120,6 +120,11 @@ describe('pageActions', () => {
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '', choice: 'dev:fix' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: '', playbook: 'dev:fix' } });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '   ', choice: 'dev:build' })).toEqual({ refused: 'Type the guidance first.' });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: 'x', choice: 'ops:wipe' })).toEqual({ refused: 'Choose one of the offered playbooks.' });
+    // A start takes the page's harness and model for its task session; another action ignores one.
+    const model = { harness: 'codex', model: { follow: 'gpt' } } as const;
+    expect(sendsOn(workItem, 'start', { until: null, model })).toEqual({ event: { type: 'start', workItemId: 1, choice: model } });
+    expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: 'Be brief', model })).toEqual({ event: { type: 'start', workItemId: 1, guidance: 'Be brief', choice: model } });
+    expect(sendsOn(workItem, 'comment', { until: null, text: 'Noted', model })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Noted' } });
     expect(sendsOn(workItem, 'comment', { until: null, text: 'Asked Ana' })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Asked Ana' } });
     expect(sendsOn(workItem, 'comment', { until: null })).toEqual({ refused: 'Type the comment first.' });
 

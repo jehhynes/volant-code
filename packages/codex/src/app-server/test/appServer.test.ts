@@ -145,10 +145,11 @@ describe('Codex app-server runner', () => {
     const session = { id: 's1', harness: 'codex', nativeSessionId: null, state: 'starting', harnessRecord: threadRecord(null), released: false, cwd: dir, workItemId: 1 } as Session;
     const state = vi.fn();
     const limitFound = vi.fn();
+    const log = vi.fn();
     const p = peer(handler ?? ((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'idle' } } }));
-    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', artifactsDir: (cwd, workItemId) => join(cwd, '.wip', 'artifacts', `w${workItemId}`), saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1 });
+    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', artifactsDir: (cwd, workItemId) => join(cwd, '.wip', 'artifacts', `w${workItemId}`), saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1, log });
     const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'plan', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
-    return { ...p, runner, session, state, limitFound, action };
+    return { ...p, runner, session, state, limitFound, action, log };
   }
 
   it('starts a persistent thread with its contract, model and per-thread permissions, then sends the first prompt once', async () => {
@@ -172,6 +173,9 @@ describe('Codex app-server runner', () => {
     const plain = q.sent.find(m => m['method'] === 'thread/start')?.['params'] as Json;
     expect(plain).not.toHaveProperty('serviceTier');
     expect(plain['config']).not.toHaveProperty('model_reasoning_effort');
+    // Standard has no spelling Codex takes, so the log says a model that defaults to a faster tier runs at it; a faster tier asked for says nothing.
+    expect(q.log).toHaveBeenCalledWith(expect.stringContaining('asks for Standard speed'));
+    expect(p.log).not.toHaveBeenCalled();
   });
 
   it('leaves a promptless thread idle and refuses unsupported modes', async () => {

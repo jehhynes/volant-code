@@ -82,6 +82,24 @@ describe('modelsShown', () => {
     expect(modelsShown(models, shownSwitches({}), 'every', 'acme').find((one) => one.id === 'big-1')).toMatchObject({ shown: true, rule: 'every' });
   });
 
+  it('keeps the family newest whatever a switch on one generation says, so no older one counts as newest', () => {
+    const family = [model('big-2', { family: 'big' }), model('big-1', { family: 'big' })];
+
+    expect(rules(modelsShown(family, shownSwitches({ models: { 'big-2': 'hidden' } }), 'newest', undefined))).toEqual([
+      ['big-2', false, 'you'],
+      ['big-1', false, 'older'],
+    ]);
+    expect(rules(modelsShown(family, shownSwitches({ models: { 'big-2': 'shown' } }), 'newest', undefined))).toEqual([
+      ['big-2', true, 'you'],
+      ['big-1', false, 'older'],
+    ]);
+    // A newest the harness hides leaves the next generation the newest that can show.
+    expect(rules(modelsShown([model('big-3', { family: 'big', hidden: true }), ...family], shownSwitches({}), 'newest', undefined)).slice(1)).toEqual([
+      ['big-2', true, 'newest'],
+      ['big-1', false, 'older'],
+    ]);
+  });
+
   it('lets a model switch win over its provider switch, and neither over eligibility', () => {
     const switches = shownSwitches({ models: { 'big-1': 'shown', secret: 'shown', bad: 'maybe' }, providers: { google: 'shown', acme: 'hidden' } });
 

@@ -69,7 +69,15 @@ export function shownSwitches(values: Readonly<Record<string, unknown>>): ShownS
  * the harness's own sign-in serves.
  */
 export function modelsShown(models: readonly HarnessModel[], switches: ShownSwitches, generations: Generations, ownProvider: string | undefined): ShownModel[] {
+  // Each family's newest that can show at all, decided before any switch, so a switch on one generation never makes another the newest.
   const newest = new Set<string>();
+  const families = new Set<string>();
+
+  for (const model of models) {
+    if (model.alias === true || model.coding === false || model.hidden || model.family === undefined || families.has(model.family)) continue;
+    families.add(model.family);
+    newest.add(model.id);
+  }
 
   return models.map((model) => {
     const decided = (shown: boolean, rule: ShownRule): ShownModel => ({ ...model, shown, rule });
@@ -87,11 +95,7 @@ export function modelsShown(models: readonly HarnessModel[], switches: ShownSwit
     if (group !== undefined) return decided(group === 'shown', 'provider');
     if (model.via === 'endpoint' && model.provider !== undefined && model.provider !== ownProvider) return decided(false, 'endpoint');
     if (generations === 'every') return decided(true, 'every');
-    if (model.family === undefined || !newest.has(model.family)) {
-      if (model.family !== undefined) newest.add(model.family);
-      return decided(true, 'newest');
-    }
 
-    return decided(false, 'older');
+    return model.family === undefined || newest.has(model.id) ? decided(true, 'newest') : decided(false, 'older');
   });
 }

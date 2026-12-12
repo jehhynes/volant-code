@@ -1182,6 +1182,32 @@ describe('New session in this work item…', () => {
     close();
   });
 
+  it("sends a model chosen in the draft that is its family's newest in the harness's list as modelRef { follow } beside its ID", async () => {
+    const model = (id: string, family: string) => ({ harness: 'claude', id, label: id, family, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
+    const listed = {
+      value: {
+        defaultHarness: 'claude', harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [{ id: 'claude-sonnet-5', label: 'Sonnet 5' }, { id: 'claude-sonnet-4', label: 'Sonnet 4' }], codex: [] }, modes: { claude: null, codex: null },
+        lists: { claude: { providers: [], models: [model('claude-sonnet-5', 'sonnet'), model('claude-sonnet-4', 'sonnet')] } },
+      },
+    };
+    const draft = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: listed } });
+    const choose = (value: string) => {
+      const select = draft.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
+
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+
+    draft.composer.newSession();
+    await flush();
+    choose('claude-sonnet-5');
+    draft.type('Hello');
+    draft.send().click();
+    await flush();
+    expect(draft.calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ harness: 'claude', model: 'claude-sonnet-5', modelRef: { follow: 'sonnet' } });
+    draft.close();
+  });
+
   it("sends Default as no model", async () => {
     const { composer, type, send, calls, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('claude') } });
 

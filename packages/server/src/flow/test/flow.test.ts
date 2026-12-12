@@ -25,7 +25,6 @@ describe('assigned-state transitions', () => {
         { name: 'support:defect', description: 'Research a defect', focus: null },
       ],
       rates: false,
-      model: null,
       timeoutSeconds: 180,
       actedOn: null,
     });

@@ -219,7 +219,6 @@ class Flow {
       modelList: (harness) => context.modelList(harness),
       instructions: (harness) => context.instructions(harness),
       isFolder: (path) => context.isFolder(path),
-      log: (line, level) => context.log?.(line, level),
       stopTarget: (session) => context.stopTarget(session),
       view: (session) => context.view(session),
       questionCard: (sessionId) => context.questionCard?.(sessionId) === true,
@@ -326,7 +325,7 @@ class Flow {
       case 'conversation-title':
         return applyConversationTitle(store.work, event);
       case 'start':
-        return refuseWith(applyStartCommand(store, writes, event));
+        return refuseWith(event.choice?.harness === undefined ? applyStartCommand(store, writes, event) : (context.harnessRefusal(event.choice.harness) ?? applyStartCommand(store, writes, event)));
       case 'approve':
         return refuseWith(applyApprove(store.work, store, event, now));
       case 'mark-done':
@@ -344,7 +343,7 @@ class Flow {
         return;
       }
       case 'pick':
-        return refuseWith(applyPick(store, event, now, context.playbooks));
+        return refuseWith((event.choice?.harness === undefined ? null : context.harnessRefusal(event.choice.harness)) ?? applyPick(store, event, now, context.playbooks));
       case 'retriage-pool':
         return refuseWith(applyRetriagePool(store, event));
       case 'snooze':

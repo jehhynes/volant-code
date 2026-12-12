@@ -1,27 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { classifierPrompt, classifierSchema, triageModel, validateClassification } from '../classifier.js';
+import { classifierPrompt, classifierSchema, triageChoice, validateClassification } from '../classifier.js';
 import { HARNESSES, STUB_HARNESSES } from './harnesses.js';
 
 const choices = [{ name: 'dev:build', description: 'Build', focus: null }];
 
-describe('triageModel', () => {
+/** Triage's settings with `harness`, `model` and `effort` as given, in a file whose default harness is `fallback`. */
+const triage = (fallback: string, harness: string, model: string | { follow: string }, effort = '') => ({ models: { default: { harness: fallback }, generations: 'newest' as const }, triage: { harness, model, effort, concurrency: 1, timeoutSeconds: 60 } });
+
+describe('triageChoice', () => {
   it.each(['claude-sonnet-5-5', 'Claude-opus-4-1', 'sonnet', 'opus[1m]', 'haiku'])('defaults a Claude model %s on Codex', (model) => {
-    expect(triageModel('codex', model, HARNESSES)).toBeNull();
+    expect(triageChoice(triage('codex', '', model), HARNESSES)).toEqual({ harness: 'codex', preference: {}, dropped: model });
   });
   it.each(['gpt-6.1', 'chatgpt-4o-latest', 'codex-mini-latest', 'o3', 'o4-mini'])('defaults an OpenAI model %s on Claude', (model) => {
-    expect(triageModel('claude', model, HARNESSES)).toBeNull();
+    expect(triageChoice(triage('claude', '', model), HARNESSES)).toEqual({ harness: 'claude', preference: {}, dropped: model });
   });
   it('preserves matching and unknown model names and an unset override', () => {
-    expect(triageModel('codex', 'gpt-6.1', HARNESSES)).toBe('gpt-6.1');
-    expect(triageModel('claude', 'claude-sonnet-5-5', HARNESSES)).toBe('claude-sonnet-5-5');
-    expect(triageModel('codex', 'custom-model', HARNESSES)).toBe('custom-model');
-    expect(triageModel('claude', 'custom-model', HARNESSES)).toBe('custom-model');
-    expect(triageModel('codex', null, HARNESSES)).toBeNull();
+    expect(triageChoice(triage('codex', '', 'gpt-6.1'), HARNESSES).preference).toEqual({ model: { id: 'gpt-6.1' } });
+    expect(triageChoice(triage('claude', '', 'custom-model'), HARNESSES).preference).toEqual({ model: { id: 'custom-model' } });
+    expect(triageChoice(triage('codex', '', ''), HARNESSES)).toEqual({ harness: 'codex', preference: {}, dropped: null });
   });
   it('defaults a model another registered harness owns, whichever harnesses are registered', () => {
-    expect(triageModel('acme', 'beta-1', STUB_HARNESSES)).toBeNull();
-    expect(triageModel('acme', 'acme-1', STUB_HARNESSES)).toBe('acme-1');
-    expect(triageModel('acme', 'gpt-6.1', STUB_HARNESSES)).toBe('gpt-6.1');
+    expect(triageChoice(triage('acme', '', 'beta-1'), STUB_HARNESSES).dropped).toBe('beta-1');
+    expect(triageChoice(triage('acme', '', 'acme-1'), STUB_HARNESSES).preference).toEqual({ model: { id: 'acme-1' } });
+  });
+  it('runs in triage.harness with its model as set, a followed family, the harness default and an effort, never dropping a model there', () => {
+    expect(triageChoice(triage('claude', 'codex', 'sonnet', 'high'), HARNESSES)).toEqual({ harness: 'codex', preference: { model: { id: 'sonnet' }, effort: 'high' }, dropped: null });
+    expect(triageChoice(triage('claude', 'codex', { follow: 'gpt-sol' }), HARNESSES).preference).toEqual({ model: { follow: 'gpt-sol' } });
+    expect(triageChoice(triage('claude', '', 'default'), HARNESSES).preference).toEqual({ model: 'default' });
   });
 });
 

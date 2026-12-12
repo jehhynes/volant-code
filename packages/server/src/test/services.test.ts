@@ -173,7 +173,7 @@ describe('Services', () => {
     expect(codexCall).not.toContain('--model');
     expect(cli.calls.some((call) => call.includes('-p'))).toBe(false);
     expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', model: null, error: null });
-    expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's default. Change Settings › Triage › Model.");
+    expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's default. Change Settings › Triage › Harness and model.");
 
     services.config.apply({ ...cfg, settings: { ...cfg.settings, models: { ...cfg.settings.models, default: { harness: 'claude' } } } });
     source.result = { tickets: [issue('7'), issue('8')] };

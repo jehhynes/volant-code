@@ -12,9 +12,10 @@ import { workAction } from './workActions.js';
 import { isFolder } from '../git/worktrees.js';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { ActionForm, ActionOffer, ActionRow, FormField, WorkActionEntry } from './workActions.js';
+import type { ModelPreference } from '@volant/shared/models';
 
 /** The fields an action's input sets on its event. */
-type Fields = Record<string, string | number | null>;
+type Fields = Record<string, string | number | null | ModelPreference>;
 
 /** An offer before the row's main action is marked; its icon is one the font has. */
 type Offered = Omit<ActionOffer, 'main' | 'icon'> & { icon: ControlIcon };
@@ -88,15 +89,22 @@ const form = (asks: Pick<ActionForm, 'question' | 'action'> & Partial<ActionForm
 /** A form's main text box, sent as `text`, set as `sets` and holding `text` at first. */
 const mainText = (sets: string, text: string | null = null): FormField => ({ kind: 'text', key: 'text', sets, text });
 
-/** An action that sends the flow `event` of the row it is offered on, with the fields its input sets; `offer` gives what the row shows. */
-function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event: (row: ActionRow) => RowOperatorEvent): WorkActionEntry {
+/**
+ * An action that sends the flow `event` of the row it is offered on, with the fields its input sets; `offer` gives what the row shows. A start
+ * (`starts`) also takes the harness and model the page chose for its task session.
+ */
+function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event: (row: ActionRow) => RowOperatorEvent, starts = false): WorkActionEntry {
   return workAction<Fields>(id, {
     offer: (row) => {
       const offered = offer(row);
 
       return offered === null ? null : { ...offered, main: mainOf(row) === id };
     },
-    input: formInput,
+    input: (sent, offer) => {
+      const read = formInput(sent, offer);
+
+      return starts && 'value' in read && sent.model != null && Object.keys(sent.model).length > 0 ? { value: { ...read.value, choice: sent.model } } : read;
+    },
     run: (fields, row, ports) => ports.send({ ...event(row), ...fields } as RowOperatorEvent),
   });
 }
@@ -209,7 +217,7 @@ const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !=
 
 /** The built-in work item actions, in the row menu's order within each group. */
 export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
-  flowAction('start', (row) => (itemOf(row)?.status === 'unstarted' || picks(row) ? { label: 'Start', icon: 'play', group: 'work' } : null), startEvent),
+  flowAction('start', (row) => (itemOf(row)?.status === 'unstarted' || picks(row) ? { label: 'Start', icon: 'play', group: 'work' } : null), startEvent, true),
   // Start, after the page asks for guidance, and for the playbook when there is another.
   flowAction(
     'start-with-guidance',
@@ -223,6 +231,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       return picks(row) && 'pool' in row ? { label: 'Start with guidance…', icon: 'comment', group: 'work', form: guidance(row.pool.triage?.playbook ?? null, row.pool.playbookChoices) } : null;
     },
     startEvent,
+    true,
   ),
   // Start, after the operator reads and edits the prompt of an ad-hoc or task work item, which later starts keep.
   flowAction(
@@ -234,6 +243,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       return prompt === null ? null : { label: 'Start with prompt…', icon: 'edit', group: 'work', form: form({ question: 'Start with prompt', detail: 'The session runs this prompt. Volant Code keeps your changes for later starts.', action: 'Start', fields: [mainText('prompt', prompt)] }) };
     },
     startEvent,
+    true,
   ),
   flowAction('approve', (row) => (itemOf(row)?.status === 'awaiting-approval' ? { label: 'Approve', icon: 'check', group: 'work' } : null), onItem('approve')),
   // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them; the page asks first.

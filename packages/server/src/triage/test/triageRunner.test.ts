@@ -5,16 +5,17 @@ import type { FlowAction, FlowEvent } from '../../flow/flow.js';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Source } from '@volant/domain/contract/source';
 import type { Ticket } from '@volant/domain/model';
+import type { HarnessModels } from '@volant/shared/models';
 import { TriageRunner } from '../triageRunner.js';
 
 const T0 = Date.UTC(2026, 10, 18, 9, 30);
-const ACTION: Extract<FlowAction, { type: 'triage' }> = { type: 'triage', triageId: 3, workItemId: 1, ticket: { source: 'github', ref: '#5' } as Ticket, systemPrompt: 's', choices: [], rates: false, model: null, timeoutSeconds: 60, actedOn: null };
+const ACTION: Extract<FlowAction, { type: 'triage' }> = { type: 'triage', triageId: 3, workItemId: 1, ticket: { source: 'github', ref: '#5' } as Ticket, systemPrompt: 's', choices: [], rates: false, timeoutSeconds: 60, actedOn: null };
 
 /**
  * A triage runner over the `github` source `source` answers for, with `sessions.harness` set to `acme`, which is registered with a classifier
  * that records each input when `registered`, built from its declared ports alone.
  */
-function triage(source: Partial<Source> | undefined, options: { now?: () => number; registered?: boolean; detection?: ConstructorParameters<typeof TriageRunner>[0]['detection']; stopped?: () => boolean } = {}) {
+function triage(source: Partial<Source> | undefined, options: { now?: () => number; registered?: boolean; detection?: ConstructorParameters<typeof TriageRunner>[0]['detection']; stopped?: () => boolean; triage?: Partial<Settings['triage']>; logged?: string[] } = {}) {
   const sent: FlowEvent[] = [];
   const classified: ClassifyInput[] = [];
   const harnesses = registry<HarnessDeclaration & Pick<HarnessKind, 'classify'>>();
@@ -24,18 +25,18 @@ function triage(source: Partial<Source> | undefined, options: { now?: () => numb
   }
 
   const runner = new TriageRunner({
-    detection: options.detection ?? { settled: async () => {}, status: () => 'ready', reason: () => null },
+    detection: options.detection ?? { settled: async () => {}, status: () => 'ready', reason: () => null, modelList: () => null },
     sources: { source: (name) => (name === 'github' && source !== undefined ? (source as Source) : undefined) },
     harnesses,
-    settings: () => ({ models: { default: { harness: 'acme' }, generations: 'newest' }, harnesses: {} }),
+    settings: () => ({ models: { default: { harness: 'acme' }, generations: 'newest' }, harnesses: {}, triage: { harness: '', model: '', effort: '', concurrency: 1, timeoutSeconds: 60, ...options.triage } }),
     cwd: 'D:/volant',
     send: (event) => sent.push(event),
     stopped: options.stopped ?? (() => false),
     now: options.now ?? (() => T0),
-    log: () => {},
+    log: (line) => options.logged?.push(line),
   });
 
-  return { runner, sent, classified };
+  return { runner, sent, classified, harnesses };
 }
 
 describe('running a triage', () => {
@@ -69,7 +70,35 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Harnesses and models › Default harness.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Harnesses and models › Default harness and model.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+  });
+
+  it("classifies in the triage settings' model and effort, a followed family resolved against the harness's list", async () => {
+    const opus = { harness: 'acme', label: 'Opus', family: 'opus', coding: true, speeds: [], isDefault: false, from: 'listed', hidden: false, via: null } as const;
+    const list: HarnessModels = { from: 'listed', at: T0, providers: [], models: [{ ...opus, id: 'opus', alias: true, efforts: [], speeds: [] }, { ...opus, id: 'opus-9', efforts: ['low', 'high'], speeds: [] }] };
+    const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, triage: { model: { follow: 'opus' }, effort: 'high' }, detection: { settled: async () => {}, status: () => 'ready', reason: () => null, modelList: (id) => (id === 'acme' ? list : null) } });
+
+    await t.runner.run(ACTION);
+    expect(t.classified.map(({ model, effort }) => ({ model, effort }))).toEqual([{ model: 'opus', effort: 'high' }]);
+  });
+
+  it("classifies in the harness's default, warning once, when a model set without a harness belongs to another harness", async () => {
+    const logged: string[] = [];
+    const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, triage: { model: 'gpt-9' }, logged });
+
+    t.harnesses.add('other', { label: 'Other', ownsModel: (id: string) => id === 'gpt-9' } as unknown as HarnessDeclaration & Pick<HarnessKind, 'classify'>);
+    await t.runner.run(ACTION);
+    await t.runner.run(ACTION);
+    expect(t.classified.map(({ model }) => model)).toEqual([null, null]);
+    expect(logged).toEqual(["triage: the model gpt-9 is not a Acme model, so triage uses Acme's default. Change Settings › Triage › Harness and model."]);
+  });
+
+  it('fails a triage in the harness the triage settings name when it is not registered', async () => {
+    const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, triage: { harness: 'beta' } });
+
+    await t.runner.run(ACTION);
+    expect(t.sent).toMatchObject([{ type: 'triage-failed', error: expect.stringContaining('beta is not one') }]);
+    expect(t.classified).toEqual([]);
   });
 
   describe('in a harness still Checking', () => {
@@ -85,6 +114,7 @@ describe('running a triage', () => {
         },
         status: () => status,
         reason: () => (status === 'ready' ? null : 'Checking Acme.'),
+        modelList: () => null,
       };
 
       return { detection, waits };

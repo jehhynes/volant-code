@@ -2,6 +2,8 @@
 // shows a text box for the model's name.
 import type { ModelOption, HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { OTHER_MODEL } from './newSession.js';
+import type { ModelRef, ShownModel } from '@volant/shared/models';
+import { refOf } from '../models/pickerRows.js';
 
 /** What a Model list shows: the harness chosen, the harnesses installed, each one's configured model and choices, and the model chosen. */
 export interface ModelShown {
@@ -13,6 +15,23 @@ export interface ModelShown {
   /** '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
   readonly model: string;
   readonly otherModel: string;
+  /** Each harness's model list with Models shown applied, where the server sent one. */
+  readonly lists?: Readonly<Record<string, { readonly models: readonly ShownModel[] }>>;
+}
+
+/**
+ * What a Model list sends for `model`: the ID, and, for a choice from the list that is its family's newest, `modelRef` following the family, so
+ * the session runs whatever is newest then; a server of an earlier build reads the ID alone.
+ */
+export function sentModel(model: string | null, chosen: string, list: readonly ShownModel[] | undefined): { model: string | null; modelRef?: ModelRef } {
+  const listed = chosen === OTHER_MODEL || model === null ? undefined : list?.find((one) => one.id === model);
+  // A family's alias, which the earlier build's list offers, follows its family.
+  if (listed?.alias === true && listed.family !== undefined) return { model, modelRef: { follow: listed.family } };
+
+  const entry = listed;
+  const ref = entry === undefined || list === undefined ? undefined : refOf(entry, list);
+
+  return ref !== undefined && ref !== 'default' && 'follow' in ref ? { model, modelRef: ref } : { model };
 }
 
 /** Default's label: the configured model, else the harness's own default, named once the server listed the harnesses. */

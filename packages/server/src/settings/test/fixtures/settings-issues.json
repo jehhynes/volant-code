@@ -43,7 +43,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -132,7 +134,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -224,7 +228,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -322,7 +328,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -425,7 +433,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -557,7 +567,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -594,7 +606,7 @@
           }
         }
       },
-      "settingsError": "triage.speed is not a setting. triage.model must be a string. triage.concurrency must be a whole number of at least 1. triage.timeoutSeconds must be a whole number of at least 1.",
+      "settingsError": "triage.speed is not a setting. triage.model must be a model ID, \"default\", or {\"follow\": family}. triage.concurrency must be a whole number of at least 1. triage.timeoutSeconds must be a whole number of at least 1.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -607,7 +619,7 @@
       },
       {
         "path": "triage.model",
-        "message": "triage.model must be a string.",
+        "message": "triage.model must be a model ID, \"default\", or {\"follow\": family}.",
         "scope": "file"
       },
       {
@@ -681,7 +693,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -813,7 +827,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -918,7 +934,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1030,7 +1048,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1067,7 +1087,7 @@
           }
         }
       },
-      "settingsError": "sessions.codex must be an object. sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. sessions.installHooks must be true or false. sessions.provider must be one of claude, codex. sessions.model must be a string. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.codeMode must be true or false.",
+      "settingsError": "sessions.codex must be an object. sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. sessions.installHooks must be true or false. sessions.provider must be one of claude, codex. sessions.model must be a model ID, \"default\", or {\"follow\": family}. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.codeMode must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1100,7 +1120,7 @@
       },
       {
         "path": "sessions.model",
-        "message": "sessions.model must be a string.",
+        "message": "sessions.model must be a model ID, \"default\", or {\"follow\": family}.",
         "scope": "file"
       },
       {
@@ -1169,7 +1189,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1206,7 +1228,7 @@
           }
         }
       },
-      "settingsError": "sessions.codex.sandbox is not a setting. sessions.codex.model must be a string. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "settingsError": "sessions.codex.sandbox is not a setting. sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1219,7 +1241,7 @@
       },
       {
         "path": "sessions.codex.model",
-        "message": "sessions.codex.model must be a string.",
+        "message": "sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
         "scope": "file"
       },
       {
@@ -1278,7 +1300,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1378,7 +1402,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1471,7 +1497,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1568,7 +1596,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1683,7 +1713,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1797,7 +1829,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -1914,7 +1948,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -2064,7 +2100,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -2197,7 +2235,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -2336,7 +2376,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -2466,7 +2508,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -2717,7 +2761,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -2871,7 +2917,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -2998,7 +3046,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -3148,7 +3198,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -3262,7 +3314,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -3388,7 +3442,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -3509,7 +3565,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -3618,7 +3676,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -3793,7 +3853,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -4012,7 +4074,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -4095,6 +4159,8 @@
           "harness": null,
           "permissionMode": null,
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -4117,6 +4183,8 @@
           "harness": null,
           "permissionMode": null,
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -4215,7 +4283,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -4264,6 +4334,8 @@
           "harness": null,
           "permissionMode": null,
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -4497,7 +4569,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "haiku",
+          "effort": "",
           "concurrency": 1,
           "timeoutSeconds": 60
         },
@@ -4674,6 +4748,8 @@
           "harness": null,
           "permissionMode": null,
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -4859,7 +4935,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },
@@ -4908,6 +4986,8 @@
           "harness": null,
           "permissionMode": null,
           "model": null,
+          "effort": null,
+          "speed": null,
           "reports": [],
           "approvalSends": false,
           "returnOf": [],
@@ -4950,7 +5030,7 @@
         },
         {
           "name": "dev:j",
-          "error": "model must be a string."
+          "error": "model must be a model ID, \"default\", or {\"follow\": family}."
         },
         {
           "name": "dev:k",
@@ -5041,7 +5121,7 @@
       },
       {
         "path": "playbooks.dev:j.model",
-        "message": "playbooks.dev:j: model must be a string.",
+        "message": "playbooks.dev:j: model must be a model ID, \"default\", or {\"follow\": family}.",
         "scope": "playbook"
       },
       {
@@ -5167,7 +5247,9 @@
           }
         },
         "triage": {
+          "harness": "",
           "model": "",
+          "effort": "",
           "concurrency": 2,
           "timeoutSeconds": 180
         },

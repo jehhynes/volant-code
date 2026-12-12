@@ -2,13 +2,14 @@ import type { ComponentChildren } from 'preact';
 import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import { MODELS_DEFAULT_FIELDS, MODELS_FIELDS } from '@volant/domain/settings/sections';
-import { EFFORT_KEY, ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY, SPEED_KEY } from '@volant/domain/harnesses/harness';
+import { ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY } from '@volant/domain/harnesses/harness';
 import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
-import { GENERATIONS, type Generations, type HarnessModel, STANDARD_SPEED, type ShownModel } from '@volant/shared/models';
+import { GENERATIONS, type Generations, type ShownModel } from '@volant/shared/models';
 import { timeAt } from '@volant/shared/time';
 import { HarnessMark } from '../../shell/harnessIcons.js';
 import { FieldRow, inputId } from '../fieldRows.js';
-import { type Field, type FieldOption, type FieldView, type Section, type SectionView, declaredAt, declaredField, defaultHarness, getAt, harnessName, isObject } from '../fields.js';
+import { DefaultChoiceRow, FieldRows } from '../modelRow.js';
+import { type Field, type FieldView, type Section, type SectionView, declaredAt, declaredField, defaultHarness, getAt, harnessName, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { item, named, settingsPage, type SettingsPage } from '../settingsPage.js';
 import type { Handlers, View } from '../settingsView.js';
@@ -84,44 +85,9 @@ const overridden = (state: EditorState, id: string): boolean => {
   return typeof saved === 'string' && saved.trim() !== '';
 };
 
-/**
- * The choices of a harness's effort or speed: the model's default, then each one the harness's listed models take, in list order, then a value
- * the draft or the file holds that none takes, so it is not lost. None when the list offers none and none is set.
- */
-function modelOptions(state: EditorState, id: string, key: string, path: string): FieldOption[] {
-  const models: readonly HarnessModel[] = stateOf(state, id)?.models?.models ?? [];
-  const labels = new Map<string, string>();
-
-  for (const model of models) {
-    for (const value of key === EFFORT_KEY ? model.efforts : model.speeds) {
-      if (!labels.has(value)) labels.set(value, key === SPEED_KEY ? (model.speedLabels?.[value] ?? (value === STANDARD_SPEED ? 'Standard' : value)) : value);
-    }
-  }
-
-  for (const set of [getAt(state.value ?? {}, path), getAt(state.config.settings.value, path)]) {
-    if (typeof set === 'string' && set !== '' && !labels.has(set)) labels.set(set, set);
-  }
-
-  return labels.size === 0 ? [] : [{ value: '', label: "The model's default" }, ...[...labels].map(([value, label]) => ({ value, label }))];
-}
-
-/**
- * A harness's declared fields on its card, in declaration order; the local-only ones (its path, Code Mode) only on this computer. Effort and
- * speed are selects of what its list offers, shown only when it offers some; its Models shown maps are not fields (the Models section).
- */
+/** A harness's declared fields on its card, in declaration order; the local-only ones (its path, Code Mode) only on this computer. Its Models shown maps are not fields (the Models section). */
 function cardFields(state: EditorState, id: string): Field[] {
-  return (state.config.harnessSettings[id]?.fields ?? [])
-    .filter((entry) => state.local || entry.advanced !== true)
-    .flatMap((entry) => {
-      const path = `harnesses.${id}.${entry.key}`;
-      const field = declaredField(entry, path);
-
-      if (entry.key !== EFFORT_KEY && entry.key !== SPEED_KEY) return [field];
-
-      const options = modelOptions(state, id, entry.key, path);
-
-      return options.length === 0 ? [] : [{ ...field, kind: 'select' as const, options }];
-    });
+  return (state.config.harnessSettings[id]?.fields ?? []).filter((entry) => state.local || entry.advanced !== true).map((entry) => declaredField(entry, `harnesses.${id}.${entry.key}`));
 }
 
 const cardSection = (state: EditorState, id: string): Section => ({ heading: harnessName(state, id), block: 'harness', harness: id, fields: cardFields(state, id) });
@@ -194,7 +160,7 @@ export function HarnessHead({ state, section, view, on }: { state: EditorState; 
           {shown.error}
         </p>
       )}
-      {field === undefined ? null : <FieldRow field={field} view={view} on={on} />}
+      {field === undefined ? null : <DefaultChoiceRow state={state} shown={field} on={on} />}
       {chosen === undefined || status === null || offered(status) ? null : (
         <p class="settings-help settings-harness-warning-line" data-key="harness-default-warning">
           <span class="settings-harness-warning">{shownReason(state, chosen) ?? `${harnessName(state, chosen)} cannot run.`}</span> New sessions fall back to another harness.{' '}
@@ -412,9 +378,7 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
         </div>
       )}
       {path === undefined || !pathShown || (status === 'off' && path.errors.length === 0) ? null : <FieldRow field={path} view={view} on={on} />}
-      {shownSettings.map((field) => (
-        <FieldRow field={field} view={view} on={on} />
-      ))}
+      <FieldRows state={state} fields={shownSettings} view={view} on={on} />
       {full && status !== null && found?.models !== undefined ? <Models state={state} id={id} found={found} on={on} /> : null}
     </div>
   );

@@ -7,6 +7,7 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 import { transient } from '../connection/request.js';
 import { chosenModel, harnessChoice, modelReady, NO_HARNESS, OTHER_MODEL, withMode } from '../list/newSession.js';
 import { chosenMode } from '../list/modeSelect.js';
+import { sentModel } from '../list/modelSelect.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -19,7 +20,7 @@ import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
 
 /** A draft's harnesses and models while the server lists them. */
-const LOADING = { installed: null, models: {}, choices: {}, modes: {}, warnings: {} } as const;
+const LOADING = { installed: null, models: {}, choices: {}, modes: {}, warnings: {}, lists: {} } as const;
 
 /** The choices kept with a draft; undefined for a draft kept with none. */
 const choicesOf = (kept: KeptDraft | undefined): Pick<NewDraft, 'harness' | 'model' | 'otherModel' | 'mode'> | undefined => {
@@ -91,7 +92,7 @@ export function newSessionDraft(
 
     const installed = 'value' in answer ? answer.value.harnesses : [];
     const preferred = 'value' in answer ? answer.value.defaultHarness : '';
-    const listed = { installed, models: 'value' in answer ? answer.value.models : {}, choices: 'value' in answer ? answer.value.modelChoices : {}, modes: 'value' in answer ? answer.value.modes : {}, warnings: 'value' in answer ? (answer.value.warnings ?? {}) : {} };
+    const listed = { installed, models: 'value' in answer ? answer.value.models : {}, choices: 'value' in answer ? answer.value.modelChoices : {}, modes: 'value' in answer ? answer.value.modes : {}, warnings: 'value' in answer ? (answer.value.warnings ?? {}) : {}, lists: 'value' in answer ? (answer.value.lists ?? {}) : {} };
     const has = (id: string) => installed.some((one) => one.id === id);
     const { harness, model } = slice.get()!;
 
@@ -166,7 +167,7 @@ export function newSessionDraft(
       // go on for that wait too.
       const answer = await server.callRetrying(
         PAGE_SESSION,
-        () => withOlderHarness({ scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1, opId: shown.opId, harness: draft.harness, model: chosenModel(draft.model, draft.otherModel), ...withMode(chosenMode(draft.mode, draft.modes[draft.harness])), text }),
+        () => withOlderHarness({ scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1, opId: shown.opId, harness: draft.harness, ...sentModel(chosenModel(draft.model, draft.otherModel), draft.model, draft.lists?.[draft.harness]?.models), ...withMode(chosenMode(draft.mode, draft.modes[draft.harness])), text }),
         ITEM_SESSION_STOP_MS + SEND_RETRY_MS,
       );
 

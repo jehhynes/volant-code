@@ -96,6 +96,29 @@ describe('Settings on the web page', () => {
     host.querySelector<HTMLButtonElement>(`.settings-nav-entry[data-key="${page}"]`)!.click();
     await settle();
   };
+  /** The Harness and model selector's field in the row at `path`. */
+  const picker = (path: string) => host.querySelector<HTMLButtonElement>(`[data-path="${path}"] [data-action="model-picker"]`);
+  /** Opens the selector at `path` and presses `selector` in its list. */
+  const choose = async (path: string, selector: string) => {
+    picker(path)!.click();
+    await settle();
+    host.querySelector<HTMLElement>(`[data-path="${path}"] ${selector}`)!.click();
+    await settle();
+  };
+  /** Opens the selector at `path` and takes a typed model ID. */
+  const typeModel = async (path: string, id: string) => {
+    picker(path)!.click();
+    await settle();
+    buttonIn(`[data-path="${path}"] .mp-foot`, 'Other model ID…').click();
+    await settle();
+    const box = host.querySelector<HTMLInputElement>(`[data-path="${path}"] .mp-other input`)!;
+
+    box.value = id;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    host.querySelector<HTMLFormElement>(`[data-path="${path}"] .mp-other`)!.requestSubmit();
+    await settle();
+  };
 
   it('reads settings.json and opens on Sessions: the categories, its sections in order with a line under the title, and no bar', async () => {
     await opened();
@@ -115,9 +138,11 @@ describe('Settings on the web page', () => {
     // An empty field says what applies: a default as Default, a description of it as itself; a select shows its default choice.
     expect(field<HTMLInputElement>('sessions.concurrency').placeholder).toBe('Default: 2');
     await go('harnesses');
-    expect(field<HTMLInputElement>('harnesses.claude.model').placeholder).toBe("Claude's default");
-    expect(field<HTMLSelectElement>('models.default.harness').value).toBe('claude');
-    expect([...field<HTMLSelectElement>('models.default.harness').options].map((option) => option.textContent)).toEqual(['Claude', 'Codex']);
+    expect(picker('harnesses.claude.model')!.textContent).toBe("Claude's default");
+    expect(picker('models.default.harness')!.textContent).toBe("Claude's default in Claude");
+    picker('models.default.harness')!.click();
+    await settle();
+    expect([...host.querySelectorAll('[data-path="models.default.harness"] [data-default] .mp-chip')].map((chip) => chip.textContent)).toEqual(['Claude', 'Codex']);
     expect(field<HTMLSelectElement>('harnesses.codex.permissionMode').value).toBe('auto');
     expect(host.querySelector('[data-path^="dock."]')).toBeNull();
   });
@@ -130,7 +155,7 @@ describe('Settings on the web page', () => {
       return { title: host.querySelector('.settings-page-title h2')?.textContent, headings: headings(), labels: texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)') };
     };
 
-    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Classifier', 'Advanced'], labels: ['Model', 'Triage concurrency'] });
+    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Classifier', 'Advanced'], labels: ['Harness and model', 'Triage concurrency'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Triage timeout');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
@@ -163,14 +188,17 @@ describe('Settings on the web page', () => {
   it('keeps each moved setting on its settings.json key: an edit on its new page drafts the same key, and marks that page alone', async () => {
     await opened();
 
-    const moved: Array<[page: string, path: string, input: string | boolean, value: unknown]> = [
-      ['harnesses', 'models.default.harness', 'codex', 'codex'],
+    // A Harness and model selector's key is set through it: the head's Codex default chip, or a typed model ID.
+    const harnessDefault = (harness: string) => (path: string) => choose(path, `[data-default] .mp-chip[data-harness="${harness}"]`);
+    const typed = (id: string) => (path: string) => typeModel(path, id);
+    const moved: Array<[page: string, path: string, input: string | boolean | ((path: string) => Promise<void>), value: unknown]> = [
+      ['harnesses', 'models.default.harness', harnessDefault('codex'), 'codex'],
       ['sessions', 'sessions.concurrency', '3', 3],
-      ['harnesses', 'harnesses.claude.model', 'opus', 'opus'],
+      ['harnesses', 'harnesses.claude.model', typed('opus'), 'opus'],
       ['harnesses', 'harnesses.claude.permissionMode', 'plan', 'plan'],
-      ['harnesses', 'harnesses.codex.model', 'gpt', 'gpt'],
+      ['harnesses', 'harnesses.codex.model', typed('gpt'), 'gpt'],
       ['harnesses', 'harnesses.codex.permissionMode', 'bypassPermissions', 'bypassPermissions'],
-      ['triage', 'triage.model', 'haiku', 'haiku'],
+      ['triage', 'triage.model', typed('haiku'), 'haiku'],
       ['triage', 'triage.concurrency', '4', 4],
       ['triage', 'triage.timeoutSeconds', '60', 60],
       ['display', 'alerts.surface', 'system', 'system'],
@@ -200,7 +228,9 @@ describe('Settings on the web page', () => {
 
       const control = field<HTMLInputElement & HTMLSelectElement>(path);
 
-      if (typeof input === 'boolean') {
+      if (typeof input === 'function') {
+        await input(path);
+      } else if (typeof input === 'boolean') {
         control.click();
       } else {
         control.value = input;
@@ -504,7 +534,7 @@ describe('Settings on the web page', () => {
     await settle();
     host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
     await settle();
-    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } } }, version: 'v1', configDir: 'C:/home/.volant', shape: 2 } }]);
+    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } } }, version: 'v1', configDir: 'C:/home/.volant', shape: 3 } }]);
     expect(pane.isOpen()).toBe(true);
     expect(host.querySelector('.settings-status')?.textContent).toBe('Saved');
 
@@ -525,12 +555,12 @@ describe('Settings on the web page', () => {
 
     answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'] } };
     await go('triage');
-    type('triage.model', 'haiku');
+    await typeModel('triage.model', 'haiku');
     button('Save').click();
     await settle();
     expect(pane.isOpen()).toBe(true);
     expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.']);
-    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false }, triage: { model: 'haiku' } });
+    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false }, triage: { harness: 'claude', model: 'haiku' } });
 
     // The page reads the file again when it comes back into view; another version under the draft turns Save off.
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: true } }, { settings: { path: 'p', version: 'v9', value: { sessions: { installHooks: true } }, error: null } }) };
@@ -1116,20 +1146,36 @@ describe('Settings on the web page', () => {
         expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
       });
 
-      it('offers effort and speed from the list, keeping a saved value no model takes, and shows a failed read with Check again', async () => {
+      it("offers the model's efforts and speeds in its card's selector, keeping a saved value no model takes, and shows a failed read with Check again", async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { effort: 'turbo' } } }) };
-        answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', listed([], [], { error: 'model/list did not answer.' })), harness('codex', listed([
-          model('a', { provider: 'openai', efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' } }),
-          model('b', { provider: 'openai', efforts: ['medium', 'high'] }),
-        ], [openai]))] } };
+        answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', listed([], [], { error: 'model/list did not answer.' })), harness('codex', { mark: { label: 'Codex', icon: 'M0 0' }, ...listed([
+          model('a', { label: 'A', provider: 'openai', efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: true }),
+          model('b', { label: 'B', provider: 'openai', efforts: ['medium', 'high'] }),
+        ], [openai]) })] } };
         await opened();
         await go('harnesses');
 
-        const options = (path: string) => [...field<HTMLSelectElement>(path).options].map((one) => [one.value, one.textContent]);
-        expect(options('harnesses.codex.effort')).toEqual([['', "The model's default"], ['low', 'low'], ['high', 'high'], ['medium', 'medium'], ['turbo', 'turbo']]);
-        expect(field<HTMLSelectElement>('harnesses.codex.effort').value).toBe('turbo');
-        expect(options('harnesses.codex.speed')).toEqual([['', "The model's default"], ['standard', 'Standard'], ['priority', 'Fast']]);
-        // Claude's list offers none, so neither shows; its maps are never fields.
+        // The card's one selector holds the model, effort and speed; the saved effort shows though no model takes it.
+        expect(picker('harnesses.codex.model')!.textContent).toBe("Codex's default · Turbo");
+        expect(host.querySelector('[data-path="harnesses.codex.effort"]')).toBeNull();
+        expect(host.querySelector('[data-path="harnesses.codex.speed"]')).toBeNull();
+        picker('harnesses.codex.model')!.click();
+        await settle();
+        // Its default model's strip offers that model's levels, with Default first.
+        const segments = (label: string) => [...card('codex').querySelectorAll(`.mp-seg[aria-label="${label}"] button`)].map((one) => [one.getAttribute('data-value'), one.textContent, one.getAttribute('aria-pressed')]);
+        expect(segments('Effort')).toEqual([['', 'Default', 'false'], ['low', 'Low', 'false'], ['high', 'High', 'false']]);
+        expect(segments('Speed')).toEqual([['', 'Default', 'true'], ['standard', 'Standard', 'false'], ['priority', 'Fast', 'false']]);
+        card('codex').querySelector<HTMLElement>('.mp-seg[aria-label="Speed"] button[data-value="priority"]')!.click();
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ effort: 'turbo', speed: 'priority' });
+        card('codex').querySelector<HTMLElement>('.mp-seg[aria-label="Effort"] button[data-value=""]')!.click();
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ speed: 'priority' });
+        // Picking a model keeps the speed only where it takes it.
+        card('codex').querySelector<HTMLElement>('.mp-row[data-model="b"]')!.click();
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ model: 'b' });
+        // Claude's list offers no model, and its maps are never fields.
         expect(card('claude').querySelector('[data-path="harnesses.claude.effort"]')).toBeNull();
         expect(card('claude').querySelector('[data-path="harnesses.claude.speed"]')).toBeNull();
         expect(host.querySelector('[data-path="harnesses.codex.models"]')).toBeNull();
@@ -1139,6 +1185,76 @@ describe('Settings on the web page', () => {
         buttonIn('[data-key="harness-claude"] .settings-models-error', 'Check again').click();
         await settle();
         expect(named('harnesses/status').at(-1)!.body).toEqual({ refresh: 'all', harness: 'claude' });
+      });
+
+      describe('Harness and model selectors', () => {
+        const anthropic = { id: 'anthropic', label: 'Anthropic' };
+        const lists = () => [
+          harness('claude', { mark: { label: 'Claude', icon: 'M0 0' }, ...listed([model('claude-opus-5-5', { harness: 'claude', label: 'Opus 5.5', family: 'opus', provider: 'anthropic', efforts: ['low', 'high'], isDefault: true })], [anthropic]), ownProvider: 'anthropic' }),
+          harness('codex', { mark: { label: 'Codex', icon: 'M0 0' }, ...listed([
+            model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], isDefault: true }),
+            model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' }),
+          ], [openai]) }),
+        ];
+        const drafted = (path: string) => getAt(named('page-settings-check').at(-1)!.body['settings'] as never, path);
+
+        it("writes the head's default harness with that harness's own model, effort and speed, keeping the other harness's", async () => {
+          answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, models: { default: { harness: 'claude' } }, harnesses: { claude: { model: { follow: 'opus' }, effort: 'high' } } }) };
+          answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
+          await opened();
+          await go('harnesses');
+
+          expect(picker('models.default.harness')!.textContent).toBe('Opus 5.5 · High in Claude');
+          // GPT 6.2 runs only in Codex, so it chooses Codex too; it takes High, so the effort stays.
+          await choose('models.default.harness', '.mp-row[data-model="gpt-6.2"]');
+          await settle(CHECK_DELAY_MS);
+          expect(drafted('models.default.harness')).toBe('codex');
+          expect(drafted('harnesses')).toEqual({ claude: { model: { follow: 'opus' }, effort: 'high' }, codex: { model: { follow: 'gpt' }, effort: 'high' } });
+          // The card shows what the head chose, since they are the same keys.
+          expect(picker('harnesses.codex.model')!.textContent).toBe('GPT 6.2 · High');
+          expect(picker('models.default.harness')!.textContent).toBe('GPT 6.2 · High in Codex');
+        });
+
+        it('writes a card\'s model as { "follow": family } for the newest and as its ID for an older one', async () => {
+          answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
+          await opened();
+          await go('harnesses');
+
+          // Scoped to Codex: no harness chips, and nothing written outside its keys.
+          picker('harnesses.codex.model')!.click();
+          await settle();
+          expect(card('codex').querySelector('.mp-chip')).toBeNull();
+          card('codex').querySelector<HTMLElement>('.mp-row[data-model="gpt-6.2"]')!.click();
+          await settle(CHECK_DELAY_MS);
+          expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, harnesses: { codex: { model: { follow: 'gpt' } } } });
+
+          // An older generation, which Models shown hides, shows with Show all.
+          await choose('harnesses.codex.model', '.mp-foot .mp-link[aria-pressed]');
+          host.querySelector<HTMLElement>('[data-path="harnesses.codex.model"] .mp-row[data-model="gpt-6.1"]')!.click();
+          await settle();
+          await settle(CHECK_DELAY_MS);
+          expect(drafted('harnesses.codex')).toEqual({ model: 'gpt-6.1' });
+          // Its inherited row removes the key.
+          await choose('harnesses.codex.model', '[data-inherit]');
+          await settle(CHECK_DELAY_MS);
+          expect(drafted('harnesses.codex.model')).toBeUndefined();
+        });
+
+        it("writes Triage's harness, model and effort from its selector", async () => {
+          answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
+          await opened();
+          await go('triage');
+
+          // Triage reads the harnesses' models too.
+          expect(named('harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }]);
+          expect(host.querySelector('[data-path="triage.harness"]')).toBeNull();
+          expect(host.querySelector('[data-path="triage.effort"]')).toBeNull();
+          await choose('triage.model', '.mp-row[data-model="gpt-6.2"]');
+          await choose('triage.model', '.mp-seg[aria-label="Effort"] button[data-value="medium"]');
+          await settle(CHECK_DELAY_MS);
+          expect(drafted('triage')).toEqual({ harness: 'codex', model: { follow: 'gpt' }, effort: 'medium' });
+          expect(picker('triage.model')!.textContent).toBe('GPT 6.2 · Medium in Codex');
+        });
       });
     });
 
@@ -1192,7 +1308,7 @@ describe('Settings on the web page', () => {
       expect(facts('claude')[0]).toEqual(['Program', 'found on PATHSet its path on the computer itself.']);
       expect(host.querySelector('[data-path="harnesses.claude.path"]')).toBeNull();
       expect(host.querySelector('[data-path="harnesses.claude.codeMode"]')).toBeNull();
-      expect(field<HTMLInputElement>('harnesses.claude.model')).not.toBeNull();
+      expect(picker('harnesses.claude.model')).not.toBeNull();
     });
 
     it('on a phone lists the harnesses as heads under Default and Refresh, opens one as its own page, and goes back to the list', async () => {
@@ -1206,12 +1322,12 @@ describe('Settings on the web page', () => {
 
       await go('harnesses');
       expect(button('Refresh')).toBeDefined();
-      expect(field<HTMLSelectElement>('models.default.harness')).not.toBeNull();
+      expect(picker('models.default.harness')).not.toBeNull();
       expect(host.querySelector('[data-path="harnesses.claude.model"]')).toBeNull();
       host.querySelector<HTMLButtonElement>('[data-key="harness-codex"] .settings-harness-open')!.click();
       await settle();
       expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Codex');
-      expect(field<HTMLInputElement>('harnesses.codex.model')).not.toBeNull();
+      expect(picker('harnesses.codex.model')).not.toBeNull();
       expect(pane.canBack()).toBe(true);
       pane.back();
       await settle();

@@ -13,7 +13,7 @@ const ok: ExecResult = { code: 0, stdout: readFileSync(join(import.meta.dirname,
 beforeEach(() => {
   tempFolder = mkdtempSync(join(tmpdir(), 'triage-codex-'));
   configDir = mkdtempSync(join(tmpdir(), 'triage-codex-config-'));
-  input = { launch: { file: 'custom-codex', args: [], program: 'custom-codex' }, env: { CODEX_HOME: join(tempFolder, 'auth') }, configPath: join(configDir, 'config.toml'), cwd: tempFolder, systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: true, focusIds: ['ticket'], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12 };
+  input = { launch: { file: 'custom-codex', args: [], program: 'custom-codex' }, env: { CODEX_HOME: join(tempFolder, 'auth') }, configPath: join(configDir, 'config.toml'), cwd: tempFolder, systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: true, focusIds: ['ticket'], context: '[ticket] Fix a typo.', model: null, effort: null, timeoutSeconds: 12 };
 });
 afterEach(() => {
   rmSync(tempFolder, { recursive: true, force: true });
@@ -54,9 +54,9 @@ describe('classifyCodex', () => {
     })).toEqual({ error: expect.stringMatching(/^Codex's config at .+ could not be read/) });
     expect(ran).toBe(false);
   });
-  it('passes an explicit model and accepts an unrated result', async () => {
-    expect(await classifyCodex({ ...input, model: 'custom-model', rates: false, focusIds: [] }, async (_file, args) => {
-      expect(args.slice(-3)).toEqual(['--model', 'custom-model', '-']);
+  it('passes an explicit model and effort, and accepts an unrated result', async () => {
+    expect(await classifyCodex({ ...input, model: 'custom-model', effort: 'low', rates: false, focusIds: [] }, async (_file, args) => {
+      expect(args.slice(-5)).toEqual(['-c', 'model_reasoning_effort="low"', '--model', 'custom-model', '-']);
       writeFileSync(args[args.indexOf('--output-last-message') + 1]!, '{"playbook":"dev:build"}');
       return ok;
     })).toEqual({ playbook: 'dev:build', immediacy: null, severity: null, focus: null });

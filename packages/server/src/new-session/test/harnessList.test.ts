@@ -4,9 +4,9 @@ import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessList } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { HarnessKind } from '@volant/domain/contract/harness';
-import type { HarnessModel, HarnessModels } from '@volant/shared/models';
+import type { HarnessModel, HarnessModels, ShownModel } from '@volant/shared/models';
 import type { Config } from '../../settings/config.js';
-import { harnessListRoutes } from '../harnessList.js';
+import { harnessListRoutes, listedChoices } from '../harnessList.js';
 import { declared } from '../../routes/test/declared.js';
 
 /** A registered harness whose model is at the `model` key. */
@@ -49,8 +49,9 @@ describe('the New session harness list', () => {
       unavailable: { gamma: 'gamma is not installed.' },
       statuses: { acme: 'signed-out', beta: 'ready' },
       models: { acme: '', beta: 'b-0' },
-      // The alias b is offered by no setting; the older generation b-0 is not shown, but it is the configured model.
-      modelChoices: { acme: [], beta: [{ id: 'b-2', label: 'B-2' }, { id: 'b-0', label: 'B-0' }] },
+      // The alias b stands for its family's newest shown model, b-2; the older generation b-0 is not shown, but it is the configured model.
+      modelChoices: { acme: [], beta: [{ id: 'b', label: 'B-2 (newest)' }, { id: 'b-0', label: 'B-0' }] },
+      defaults: { acme: { harness: 'acme' }, beta: { harness: 'beta', model: { id: 'b-0' } } },
     });
     const body = reply.body as HarnessList;
 
@@ -59,7 +60,7 @@ describe('the New session harness list', () => {
     expect(reply.body).not.toHaveProperty('error');
   });
 
-  it('offers an alias that settings name, after the shown models, with its list label', async () => {
+  it("offers an alias that settings name once, in place of its family's newest shown model", async () => {
     const harnesses = registry<HarnessKind>();
 
     harnesses.add('beta', harness('Beta'));
@@ -70,6 +71,40 @@ describe('the New session harness list', () => {
     const [list] = harnessListRoutes(harnesses, () => config, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
 
-    expect(reply.body).toMatchObject({ models: { beta: 'b' }, modelChoices: { beta: [{ id: 'b-2', label: 'B-2' }, { id: 'b', label: 'B latest' }] } });
+    expect(reply.body).toMatchObject({ models: { beta: 'b' }, modelChoices: { beta: [{ id: 'b', label: 'B-2 (newest)' }] }, defaults: { beta: { harness: 'beta', model: { id: 'b' } } } });
+  });
+
+  it("offers each family's alias for its newest shown model, other shown models after it, and the harness's own followed model, effort and speed as its defaults", async () => {
+    const harnesses = registry<HarnessKind>();
+
+    harnesses.add('beta', harness('Beta'));
+
+    const lists: Record<string, HarnessModels> = {
+      beta: { from: 'listed', at: 1, providers: [], models: [model('c', { alias: true, family: 'c' }), model('c-3', { family: 'c', generation: '3' }), model('c-2', { family: 'c', generation: '2' }), model('d-1', { family: 'd' }), model('e')] },
+    };
+    const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' }, generations: 'every' }, harnesses: { beta: { model: { follow: 'c' }, effort: 'high', speed: 'fast' } } } } as unknown as Config;
+    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null };
+    const [list] = harnessListRoutes(harnesses, () => config, detection);
+    const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
+
+    expect(reply.body).toMatchObject({
+      // A followed family names no ID for the legacy configured model.
+      models: { beta: '' },
+      modelChoices: { beta: [{ id: 'c', label: 'C-3 (newest)' }, { id: 'c-2', label: 'C-2' }, { id: 'd-1', label: 'D-1' }, { id: 'e', label: 'E' }] },
+      defaults: { beta: { harness: 'beta', model: { follow: 'c' }, effort: 'high', speed: 'fast' } },
+    });
   });
 });
+
+describe('listedChoices', () => {
+  const shown = (id: string, patch: Partial<ShownModel>): ShownModel => ({ harness: 'claude', id, label: id, family: 'opus', coding: true, efforts: [], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
+
+  it("offers a family's alias for its newest, but an older generation shown alone as its own ID", () => {
+    const alias = shown('opus', { alias: true, shown: false, rule: 'alias' });
+
+    expect(listedChoices([alias, shown('opus-2', { label: 'Opus 2' }), shown('opus-1', { label: 'Opus 1', shown: false, rule: 'older' })])).toEqual([{ id: 'opus', label: 'Opus 2 (newest)' }]);
+    // The newest hidden by the operator: the older one shown is pinned, never offered as the alias that launches the newest.
+    expect(listedChoices([alias, shown('opus-2', { label: 'Opus 2', shown: false, rule: 'you' }), shown('opus-1', { label: 'Opus 1', rule: 'you' })])).toEqual([{ id: 'opus-1', label: 'Opus 1' }]);
+  });
+});
+

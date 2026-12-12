@@ -23,7 +23,7 @@ const reads = {} as CodexReadPorts;
 const instructions = {} as CodexInstructionPorts;
 /** Codex's runners, given so the harness builds none; unused unless a test passes its own. */
 const runners = (given: object = {}) => ({ thread: {}, launch: () => ({ file: 'custom-codex', args: [], program: 'custom-codex' }), nodePath: () => 'node', volantFolder: tmpdir(), ...given }) as unknown as CodexRunnerPorts;
-const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12, cwd: tmpdir() };
+const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, effort: null, timeoutSeconds: 12, cwd: tmpdir() };
 
 afterEach(() => {
   vi.useRealTimers();

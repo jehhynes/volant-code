@@ -26,7 +26,7 @@ const reports = {} as ClaudeReportPorts;
 /** Claude's runners, given so the harness builds none: `held` the holder's. */
 const runners = (held: object = {}) => ({ held, nodePath: () => 'node', launch: () => ({ file: 'custom-claude', args: [], program: 'custom-claude' }) }) as unknown as ClaudeRunnerPorts;
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
-const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.volant' };
+const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, effort: null, timeoutSeconds: 180, cwd: 'C:/home/.volant' };
 
 describe('claudeHarness', () => {
   it("names Claude, lists its catalog's models, and runs triage with the launch detection found and Claude's settings", async () => {

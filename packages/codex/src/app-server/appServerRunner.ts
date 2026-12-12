@@ -207,6 +207,12 @@ export class AppServerRunner implements SessionRunner {
       const dir = this.deps.artifactsDir?.(action.cwd, action.workItemId) ?? null;
       const permissions = permissionOptions(action.permissionMode);
       const instructions = this.deps.instructions(action);
+
+      if (action.speed === STANDARD_SPEED) {
+        // Codex's spelling for "no tier" is not known (docs/research/codex.md M191), so a model that defaults to a faster tier runs at it.
+        this.deps.log?.(`Codex session ${action.sessionId} asks for Standard speed, which Codex is sent as no tier: a model that defaults to a faster tier runs at that tier.`);
+      }
+
       const result = await this.deps.appServer.request('thread/start', {
         cwd: action.cwd, ...permissionOptions(action.permissionMode),
         config: { ...object(permissions['config']), ...artifactsConfig(dir, permissions), ...(action.effort == null ? {} : { model_reasoning_effort: action.effort }) },
