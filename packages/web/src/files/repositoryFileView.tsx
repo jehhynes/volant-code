@@ -38,15 +38,6 @@ export function DiffButton({ onDiff }: { onDiff: () => void }): VNode {
   );
 }
 
-/** Open in tab, in the Files tab's view of a file: opens the file in its own file tab and switches to it. */
-export function OpenTabButton({ onOpen }: { onOpen: () => void }): VNode {
-  return (
-    <button class="icon" type="button" data-action="file-open-tab" title="Open in tab" aria-label="Open in tab" onClick={onOpen}>
-      <span class="codicon codicon-go-to-file" aria-hidden="true"></span>
-    </button>
-  );
-}
-
 /** Lines selected in a tab's file view or in one file's diff, which Quote puts in the message. */
 export type FileSelection = { readonly path: string; readonly range: LineRange; readonly in: 'file' | 'diff' } | null;
 
@@ -64,11 +55,12 @@ function rawUrl(place: RawPlace, file: FileOpen, path: string): string {
   return routeUrl(place.route, place.key, { wt: place.wt, path, side: file.side, ...rangeQuery(file.range, place.base ?? null) });
 }
 
-/** One of the caller's tools as a row of the phone's ⋯ menu, as Show diff for Diff. */
+/** One of the caller's tools as a row of File actions (⋯), as Open in tab; `phone` for a row only a phone lists, its tool being on the bar elsewhere, as Show diff for Diff. */
 export interface FileMenuItem {
   readonly action: string;
   readonly icon: string;
   readonly label: string;
+  readonly phone?: boolean;
   run(): void;
 }
 
@@ -84,9 +76,9 @@ const underBar = (): void => undefined;
 
 /**
  * The bar's part for the file shown: the file viewer's head (`FileHead`), with its path and line and the revision after them, then Quote
- * while lines are selected, the tab's own control (`extra`: Diff | File for a side of a listed change row, Diff for a changed file on disk), a
- * Markdown file's Source, Wrap, Copy path and Open in new window. On a phone the name keeps the row, its path in its tooltip, and the tools
- * but Quote are rows of a ⋯ menu, the tab's own as `menu` gives them (changes.css).
+ * while lines are selected, the tab's own control (`extra`: Diff | File for a side of a listed change row, Diff for a changed file on disk),
+ * then File actions (⋯) with the tab's own rows (`menu`), a Markdown file's Source, Wrap, Copy path and Open in new window. On a phone the
+ * name keeps the row, its path in its tooltip, and `extra` moves into ⋯ too (changes.css).
  */
 export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra, menu = [], wrapped, place, handlers }: { file: FileOpen; list: ChangesList | null; rootPath: string; quoteSelected: boolean; extra: ComponentChildren; menu?: readonly FileMenuItem[]; wrapped: boolean; place: RawPlace; handlers: FileHeadHandlers }): VNode {
   const entry = file.entry;
@@ -98,8 +90,8 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
   const raw = entry.state === 'ok' && renderer?.raw === true ? `${rawUrl(place, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
   const full = root === '' ? file.path : `${root}/${file.path}`;
   const title = file.path.slice(file.path.lastIndexOf('/') + 1);
-  const row = (action: string, icon: string, label: string, run: (event: MouseEvent) => void, close: () => void, pressed?: boolean) => (
-    <button type="button" class="menu-option" role={pressed === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={pressed} data-action={action} onClick={(event) => {
+  const row = (action: string, icon: string, label: string, run: (event: MouseEvent) => void, close: () => void, pressed?: boolean, phone?: boolean) => (
+    <button type="button" class="menu-option" role={pressed === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={pressed} data-action={action} data-phone={phone === true ? '' : undefined} onClick={(event) => {
       run(event);
       close();
     }}>
@@ -130,7 +122,7 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
       )}>
         {(close) => (
           <div class="glass changes-menu file-more-menu" role="menu" aria-label="File actions">
-            {menu.map((item) => row(item.action, item.icon, item.label, item.run, close))}
+            {menu.map((item) => row(item.action, item.icon, item.label, item.run, close, undefined, item.phone))}
             {renderer?.source === true ? row('file-source', 'code', file.source ? 'Show the preview' : 'Show the source', handlers.source, close) : null}
             {code ? row('changes-wrap', 'word-wrap', 'Wrap long lines', handlers.wrap, close, wrapped) : null}
             {row('viewer-copy-path', 'copy', 'Copy path', () => copyPath(full), close)}

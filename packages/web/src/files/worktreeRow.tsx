@@ -131,9 +131,9 @@ export function WorktreeLabel({ row }: { row: Pick<WorktreeRow, 'path' | 'name' 
 export function WorktreeChip({ choice, open }: { choice: WorktreeChoice; open?: () => void }): VNode {
   const shown = choice.rows.find((row) => row.path === choice.selected);
   const chip = (expanded: boolean, onClick: (event: Event) => void): VNode => (
-    <button class={`worktree-chip${expanded ? ' open' : ''}`} type="button" data-action="worktree-chip" aria-expanded={expanded} title={`Worktree: ${choice.selected ?? ''}`} aria-label={`Worktree ${shown?.name ?? ''}, choose another`} onClick={onClick}>
+    <button class={`bar-dropdown worktree-chip${expanded ? ' open' : ''}`} type="button" data-action="worktree-chip" aria-expanded={expanded} title={`Worktree: ${choice.selected ?? ''}`} aria-label={`Worktree ${shown?.name ?? ''}, choose another`} onClick={onClick}>
       <span class="codicon codicon-repo" aria-hidden="true"></span>
-      <span class="worktree-chip-name">{shown?.name ?? 'Worktree'}</span>
+      <span class="bar-dropdown-label worktree-chip-name">{shown?.name ?? 'Worktree'}</span>
       {freshElsewhere(choice) ? <span class="worktree-dot" role="img" aria-label="Another worktree has new changes"></span> : null}
       <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
     </button>

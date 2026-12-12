@@ -10,7 +10,7 @@ import { startPage } from '../../main.js';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../commitDate.js';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
+import { serverAnswer, viewOption } from '../../test/pageFixtures.js';
 
 import { FakeSource, sha, BASE, C1, C2, C3, FORK, NOW, COMMITS, LIST, UNCOMMITTED, link, STACK, session, scope, repositoryFixtures } from '../../files/test/repositoryFixtures.js';
 describe('tree helpers', () => {
@@ -367,7 +367,9 @@ describe('the Changes tree', () => {
 
     fixture.changesAnswers.push({ ...LIST, head: C4, commits: [newest, ...COMMITS] });
     fixture.stackAnswers.push({ ...STACK, head: C4, commitIds: [C4, C3, C2], infos: [{ ...newest, files: ['src/match/pool.ts'] }, ...(STACK.infos ?? [])] });
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click());
+    const refresh = await viewOption(fixture.root, 'changes-refresh');
+
+    act(() => refresh.click());
     await rendered();
     await fixture.flush();
     await fixture.flush();
@@ -413,7 +415,7 @@ describe('the Changes tree', () => {
     expect(Number(fixture.row('drop HNSW rebuild job').style.getPropertyValue('--depth'))).toBe(1);
 
     fixture.stackAnswers.push({ ...STACK, incomplete: true, notice: { text: 'Acme evidence is unavailable.', title: 'Sign in to Acme.', at: null } });
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(fixture.root, 'changes-refresh')).click();
     await rendered();
     await fixture.flush();
     await fixture.flush();
@@ -568,7 +570,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-option-text')].map((one) => one.textContent)).toEqual(['Comparing: All changes', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Hide viewed files', 'Collapse all', 'Expand all', 'Wrap long lines', 'Refresh', 'Show commit dates as committed']);
+    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-option-text')].map((one) => one.textContent)).toEqual(['Comparing: All changes', 'Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Show commit dates as committed', 'Refresh']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     await rendered();
@@ -1018,7 +1020,7 @@ describe('the Changes tree', () => {
     // Pushed: the next automatic read answers All changes, held until Outgoing is chosen again.
     fixture.changesAnswers.push({ ...LIST, from: 'base' });
     fixture.changesGates.push(new Promise<void>((resolve) => (release = resolve)));
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(fixture.root, 'changes-refresh')).click();
     await rendered();
     fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click();
     await rendered();
@@ -1040,7 +1042,7 @@ describe('the Changes tree', () => {
     const lines = LIST.rows.reduce((sum, row) => [sum[0]! + (row.additions ?? 0), sum[1]! + (row.deletions ?? 0)], [0, 0]);
 
     expect(document.documentElement.classList.contains('phone')).toBe(true);
-    expect(bar().querySelector('.changes-goto-count')!.textContent).toBe(`${LIST.total} file`);
+    expect(bar().querySelector('[data-action="changes-menu"]')!.textContent).toBe(`${LIST.total} file`);
     expect(bar().querySelector('[data-action="changes-menu"]')!.getAttribute('aria-label')).toBe(`Go to, ${LIST.total} file`);
     act(() => bar().querySelector<HTMLElement>('[data-action="changes-menu"]')!.click());
     await rendered();

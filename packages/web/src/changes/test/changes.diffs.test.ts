@@ -6,7 +6,7 @@ import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer, withoutWt } from '../../test/pageFixtures.js';
+import { serverAnswer, withoutWt, viewOption } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -335,8 +335,10 @@ describe('the Changes list', () => {
     // the tree is a flyout the bar's first button opens.
     expect([...root.querySelector('.diff-view')!.children].map((one) => one.className)).toEqual(['changes-tree', 'tree-splitter', 'changes-bar', 'diff-host']);
     expect(root.querySelector('.diff-view')!.classList.contains('tree-pinned')).toBe(false);
-    expect(root.querySelector('.changes-bar .changes-note')!.textContent).toBe('3 files · +3 −1');
-    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['tree-flyout', 'changes-menu', 'changes-range', 'changes-hide-viewed', 'changes-collapse-all', 'changes-expand-all', 'changes-wrap', 'changes-refresh', 'changes-more']);
+    // The bar holds what shows and how to move through it: Go to names the file count, and View options holds the rest.
+    expect(root.querySelector('.changes-bar .changes-note')).toBeNull();
+    expect(root.querySelector('.changes-bar [data-action="changes-menu"]')!.textContent).toBe('3 files');
+    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['tree-flyout', 'changes-menu', 'changes-range', 'changes-more']);
     expect(root.querySelector('.diff-head')).toBeNull();
     expect([...root.querySelectorAll<HTMLInputElement>('.diff-host .diff-viewed input')].map((box) => [box.dataset['path'], box.checked])).toEqual([
       ['docs/a.md', false],
@@ -618,7 +620,7 @@ describe('the Changes list', () => {
     button().click();
     await rendered();
     await flush();
-    root.querySelector<HTMLElement>('[data-action="changes-collapse-all"]')!.click();
+    (await viewOption(root, 'changes-collapse-all')).click();
     await rendered();
     expect(root.querySelectorAll('.diff-host .diff-chevron[aria-expanded="false"]')).toHaveLength(3);
 
@@ -635,7 +637,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed).toHaveLength(before);
 
     // Collapse all and Expand all still apply to every file.
-    root.querySelector<HTMLElement>('[data-action="changes-expand-all"]')!.click();
+    (await viewOption(root, 'changes-expand-all')).click();
     await rendered();
     expect(root.querySelectorAll('.diff-host .diff-chevron[aria-expanded="true"]')).toHaveLength(3);
   });
@@ -651,7 +653,7 @@ describe('the Changes list', () => {
     button().click();
     await rendered();
     await flush();
-    root.querySelector<HTMLElement>('[data-action="changes-collapse-all"]')!.click();
+    (await viewOption(root, 'changes-collapse-all')).click();
     await rendered();
     // Collapsed, many headers fit the view: none of their diffs is read.
     visible = { first: 0, last: 20 };
@@ -797,7 +799,7 @@ describe('the Changes list', () => {
     visible = { first: 0, last: 3 };
     await openRow(0);
     answers.push({ status: 200, body: { ...LIST, rows: [LIST.rows[0]!, lock, ...LIST.rows.slice(1)], shown: 4, total: 4 } });
-    root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
@@ -825,7 +827,7 @@ describe('the Changes list', () => {
     button().click();
     await rendered();
     await flush();
-    root.querySelector<HTMLElement>('[data-action="changes-hide-viewed"]')!.click();
+    (await viewOption(root, 'changes-hide-viewed')).click();
     await rendered();
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await rendered();
@@ -908,7 +910,7 @@ describe('the Changes list', () => {
     }
 
     expect(diffGets().map((one) => /path=([^&]*)/.exec(one)![1])).toEqual(['small.ts', 'big.ts']);
-    root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     await flush();
     await flush();
@@ -1035,15 +1037,18 @@ describe('the Changes list', () => {
     goToButton().click();
     await rendered();
     await flush();
-    root.querySelector<HTMLElement>('[data-action="changes-hide-viewed"]')!.click();
+    (await viewOption(root, 'changes-hide-viewed')).click();
     await rendered();
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'logo.png']);
-    expect(root.querySelector('[data-action="changes-hide-viewed"]')!.getAttribute('aria-pressed')).toBe('true');
-    root.querySelector<HTMLElement>('[data-action="changes-collapse-all"]')!.click();
+    expect((await viewOption(root, 'changes-hide-viewed')).getAttribute('aria-pressed')).toBe('true');
+    // View options counts its settings on that hide content.
+    expect(root.querySelector('[data-action="changes-more"]')!.getAttribute('aria-label')).toBe('View options, 1 on');
+    expect(root.querySelector('.changes-more-count')!.textContent).toBe('1');
+    (await viewOption(root, 'changes-collapse-all')).click();
     await rendered();
     // The viewed file started collapsed, and so did the binary one; the viewed file is hidden now, so only the other collapses.
     expect(changesMounts[0]!.collapsed).toEqual(['src/new.ts true', 'logo.png true', 'docs/a.md true']);
-    root.querySelector<HTMLElement>('[data-action="changes-expand-all"]')!.click();
+    (await viewOption(root, 'changes-expand-all')).click();
     await rendered();
     expect(changesMounts[0]!.collapsed.slice(3)).toEqual(['docs/a.md false', 'logo.png false']);
 
@@ -1282,7 +1287,7 @@ describe('the Changes list', () => {
     vi.unstubAllGlobals();
   });
 
-  const wrapButton = () => root.querySelector<HTMLElement>('[data-action="changes-wrap"]')!;
+  const wrapButton = () => viewOption(root, 'changes-wrap');
 
   it("shows automatic wrapping on resize when the device has no choice", async () => {
     const observers: Array<(entries: Array<{ target: Element }>) => void> = [];
@@ -1297,10 +1302,10 @@ describe('the Changes list', () => {
     });
     await start();
     await openRow(0);
-    // A phone's width under auto: wrapped, so Wrap shows pressed.
-    expect(wrapButton().getAttribute('aria-pressed')).toBe('true');
-    expect(wrapButton().title).toBe('Do not wrap long lines');
-    expect(wrapButton().querySelector('.codicon-word-wrap')).not.toBeNull();
+    // A phone's width under auto: wrapped, so View options' Wrap long lines shows checked.
+    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('true');
+    expect((await wrapButton()).textContent).toBe('Wrap long lines');
+    expect((await wrapButton()).querySelector('.codicon-check')).not.toBeNull();
 
     const pane = root.querySelector<HTMLElement>('.diff-pane')!;
 
@@ -1308,8 +1313,8 @@ describe('the Changes list', () => {
     observers.forEach((callback) => callback([{ target: pane }]));
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
-    expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
-    expect(wrapButton().title).toBe('Wrap long lines');
+    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('false');
+    expect((await wrapButton()).querySelector('.codicon-blank')).not.toBeNull();
     expect(localStorage.getItem('volant.diffWrap')).toBeNull();
     vi.unstubAllGlobals();
   });
@@ -1317,16 +1322,16 @@ describe('the Changes list', () => {
   it("applies a clicked wrap choice at once and keeps it on the device", async () => {
     await start();
     await openRow(0);
-    wrapButton().click();
+    (await wrapButton()).click();
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
-    expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
+    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('false');
     expect(localStorage.getItem('volant.diffWrap')).toBe('off');
 
-    wrapButton().click();
+    (await wrapButton()).click();
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked true');
-    expect(wrapButton().getAttribute('aria-pressed')).toBe('true');
+    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('volant.diffWrap')).toBe('on');
   });
 
@@ -1364,7 +1369,7 @@ describe('the Changes list', () => {
     await openRow(0);
     // Auto would wrap at a phone's width; the stored choice does not.
     expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: false });
-    expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
+    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('false');
   });
 
   it("uses automatic wrapping when the stored choice is unknown", async () => {
@@ -1405,7 +1410,7 @@ describe('the Changes list', () => {
     button().click();
     await rendered();
     await flush();
-    expect(wrapButton().hasAttribute('disabled')).toBe(true);
+    expect((await wrapButton()).hasAttribute('disabled')).toBe(true);
   });
 
 });

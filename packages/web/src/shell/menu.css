@@ -30,5 +30,21 @@
 .menu-row > .codicon, .menu-row > .provider, .menu-row > .count { flex: none; }
 .menu-row .count { box-sizing: border-box; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); text-align: center; font-size: var(--vc-text-caption); line-height: calc(var(--vc-font-size) * 16 / 13); color: var(--vc-badge-foreground); background: var(--vc-badge); }
 .menu-note { flex: none; margin-left: calc(var(--vc-space) * 6); color: var(--vc-muted); }
+.menu .menu-head { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.05em; color: var(--vc-muted); }
 .menu-separator { height: 1px; margin: var(--vc-space) calc(var(--vc-space) * 2.5); background: var(--vc-menu-separator); }
 .menu-message { max-width: 320px; padding: var(--vc-row-padding-y) calc(var(--vc-space) * 4) var(--vc-row-padding-y) calc(var(--vc-space) * 8); color: var(--vc-muted); white-space: normal; }
+/* A bar's dropdown, every button in a bar that opens a menu (the worktree chip, Go to, the range, Filters, the log's source): 24 px with a
+   mouse, 34 px drawn inside a 44 px target on touch, 13 px text, a muted icon and chevron, and the one border a bar's buttons have, so a
+   border means "opens a menu". `.on` marks a filter that hides something, its count after the name. */
+.bar-dropdown { position: relative; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; height: var(--vc-control-height-compact); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); line-height: 1; white-space: nowrap; cursor: pointer;
+  &.open, &[aria-expanded="true"] { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
+  &.on { border-color: var(--vc-selected); background: var(--vc-selected-background); }
+  & > .codicon { flex: none; font-size: var(--vc-icon); color: var(--vc-muted); }
+  & > .codicon-chevron-down { font-size: var(--vc-icon-small); }
+  & > .bar-dropdown-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: calc(var(--vc-font-size) * 18 / 13); }
+  & > .bar-dropdown-count { flex: none; box-sizing: border-box; min-width: calc(var(--vc-space) * 4); height: calc(var(--vc-space) * 4); padding: 0 calc(var(--vc-space) * 1.25); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-space) * 4); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
+  @media (hover: none), (pointer: coarse) { height: calc(var(--vc-space) * 8.5);
+    &::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; height: var(--vc-target); transform: translateY(-50%); }
+  }
+}

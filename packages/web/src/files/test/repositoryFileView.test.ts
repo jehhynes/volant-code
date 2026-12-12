@@ -211,6 +211,15 @@ describe('the Changes file view', () => {
   const fileGets = () => gets.filter((url) => url.startsWith('/v1/conversation/file?'));
   const overlay = () => root.querySelector<HTMLElement>('.file-overlay');
   const bar = () => root.querySelector<HTMLElement>('.changes-bar');
+  /** A row of the file's File actions (⋯), opened first when it is closed. */
+  const fileAction = async (action: string): Promise<HTMLElement | null> => {
+    if (bar()!.querySelector('.file-more-menu') === null) {
+      bar()!.querySelector<HTMLElement>('[data-action="file-more"]')!.click();
+      await rendered();
+    }
+
+    return bar()!.querySelector<HTMLElement>(`.file-more-menu [data-action="${action}"]`);
+  };
   const openLine = async (path: string, side: 'old' | 'new', line: number) => {
     lineClick!(path, side, line);
     await flush();
@@ -311,11 +320,21 @@ describe('the Changes file view', () => {
     await openTab();
     await openLine('src/new.ts', 'new', 7);
 
-    const openTabButton = bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]');
+    // Open in tab is a row of File actions (⋯) at every width.
+    expect(bar()!.querySelector('.file-tools [data-action="file-open-tab"]')).toBeNull();
+
+    const openTabButton = await fileAction('file-open-tab');
 
     expect(openTabButton).not.toBeNull();
-    expect(openTabButton!.getAttribute('title')).toBe('Open in tab');
-    expect(openTabButton!.getAttribute('aria-label')).toBe('Open in tab');
+    expect(openTabButton!.textContent).toBe('Open in tab');
+    // A changed file's Diff stays on the bar, so its Show diff row is a phone's alone (data-phone, hidden elsewhere by changes.css).
+    expect(bar()!.querySelector('.file-tools > [data-action="file-diff"]')).not.toBeNull();
+    expect([...bar()!.querySelectorAll<HTMLElement>('.file-more-menu .menu-option')].map((row) => [row.dataset['action'], row.hasAttribute('data-phone')])).toEqual([
+      ['file-diff', true],
+      ['file-open-tab', false],
+      ['changes-wrap', false],
+      ['viewer-copy-path', false],
+    ]);
 
     openTabButton!.click();
     await rendered();
@@ -335,7 +354,7 @@ describe('the Changes file view', () => {
     await rendered();
     expect(root.querySelector('.local-tab.selected')).toBeNull();
 
-    bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]')!.click();
+    (await fileAction('file-open-tab'))!.click();
     await rendered();
     await flush();
     expect(root.querySelectorAll('.local-tab')).toHaveLength(1);
@@ -347,7 +366,7 @@ describe('the Changes file view', () => {
     await openTab();
     await openLine('src/new.ts', 'old', 3);
 
-    expect(bar()!.querySelector('[data-action="file-open-tab"]')).toBeNull();
+    expect(await fileAction('file-open-tab')).toBeNull();
   });
 
   it("keeps the file of the folder before, for Open in tab, until the new working folder's reads answer", async () => {
@@ -363,7 +382,7 @@ describe('the Changes file view', () => {
     await flush();
     await flush();
 
-    bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]')!.click();
+    (await fileAction('file-open-tab'))!.click();
     await rendered();
     await flush();
     await flush();
@@ -381,7 +400,7 @@ describe('the Changes file view', () => {
     await rendered();
     await openTab();
     await openLine('src/new.ts', 'new', 7);
-    bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]')!.click();
+    (await fileAction('file-open-tab'))!.click();
     await rendered();
     await flush();
     await flush();

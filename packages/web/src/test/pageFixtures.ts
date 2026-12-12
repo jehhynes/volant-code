@@ -4,6 +4,8 @@ import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { h } from 'preact';
+import { act } from 'preact/test-utils';
+import { rendered } from './rendered.js';
 import { askerOf, renderTimeline } from '../conversation/timeline.js';
 import type { CardDictationState } from '../conversation/cardDictation.js';
 import type { CardDraft as CardDraftShown } from '../conversation/cardDraft.js';
@@ -328,3 +330,13 @@ export const showPane = (tree: HTMLElement, host: HTMLElement, content: Componen
 /** Shows a kind's pane for a work item in a pane host, as `showPane` does. */
 export const showKindPane = (tree: HTMLElement, host: HTMLElement, pane: TabPane, workItemId: number | null = 1, options: PaneTreeOptions = {}): void =>
   showPane(tree, host, h(pane.Pane, { workItemId }), { classes: pane.classes?.() ?? [], ...options });
+
+/** A row of the Changes bar's View options, which holds Hide viewed, Wrap, Collapse all, Expand all and Refresh: opens the menu first when it is closed. */
+export async function viewOption(root: ParentNode, action: string): Promise<HTMLElement> {
+  if (root.querySelector('.changes-more-menu') === null) {
+    act(() => root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    await rendered();
+  }
+
+  return root.querySelector<HTMLElement>(`.changes-more-menu [data-action="${action}"]`)!;
+}

@@ -1,8 +1,10 @@
 /* The Changes tab: its tab first in the strip after Chat, its bar above the diffs, and its Go to menu under the bar, as
    wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
-/* The bar above the diffs, on the pane's surface: Files, the note, then the toggles. */
-/* A size container, for its Files label; a stacking context too, raised so its menu lies over the diffs. */
-.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-height: var(--vc-bar-height); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-body);
+/* The bar above the diffs, on the pane's surface, one row at every width: the tree's button, the worktree chip, Go to, the range, then View
+   options at its end; a failed read's note wraps under them. */
+/* A size container, for its menus' widths; a stacking context too, raised so its menu lies over the diffs. */
+.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-height: var(--vc-bar-height); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-body);
+  &:has(> .changes-note.error) { flex-wrap: wrap; }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
     & :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
@@ -10,47 +12,31 @@
     }
   }
   & > [data-menu] { display: contents; }
-  @media (hover: none), (pointer: coarse) {
-    @container (max-width: 479px) { & > button[data-action="changes-wrap"] { order: 1; } }
-  }
   & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
     @media (hover: hover) { &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); } }
     &:disabled { cursor: default; opacity: 0.6; }
   }
-  @media (hover: none), (pointer: coarse) {
-    @container (max-width: 479px) {
-      /* A phone's bar keeps Files, the range and the note; Hide viewed, Collapse all, Expand all, Wrap and Refresh move into ⋯. */
-      & > button[data-action="changes-hide-viewed"], & > button[data-action="changes-collapse-all"], & > button[data-action="changes-expand-all"], & > button[data-action="changes-wrap"], & > button[data-action="changes-refresh"] { display: none; }
-    }
-  }
-  @container (max-width: 439px) {
-    /* A bar under 440 px, as in the side column, has no room for the toggles beside Files, the range and ⋯, so they move into ⋯ there too. */
-    & > button[data-action="changes-hide-viewed"], & > button[data-action="changes-collapse-all"], & > button[data-action="changes-expand-all"], & > button[data-action="changes-wrap"], & > button[data-action="changes-refresh"] { display: none; }
-  }
 }
-.changes-goto { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 var(--vc-button-padding-x-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; cursor: pointer;
-  &.open { background: var(--vc-toolbar-hover); }
-  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
-  & .codicon { font-size: var(--vc-icon); }
-  & .codicon-chevron-down { font-size: var(--vc-icon-small); }
-}
+.changes-goto { flex: none; }
+/* The worktree chip gives way before the range, which names what the diffs compare. */
+.changes-bar > :is(.worktree-chip, .worktree-chip-anchor) { flex-shrink: 4; }
 .changes-menu { position: absolute; z-index: var(--vc-z-changes-menu); top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); }
 .changes-spacer { flex: 1; }
 .changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  &.error { color: var(--vc-error); }
+  /* A failed read's cause takes a line of its own under the controls, wrapping, so it is read whole. */
+  &.error { order: 1; flex-basis: 100%; padding: 0 calc(var(--vc-space) * 1.5) var(--vc-space); color: var(--vc-error); white-space: normal; }
 }
-/* After Files, the way back (a file shown, then a range other than every change), then what the diffs compare, cut to its share of the bar. */
+/* After the chip, the way back (a file shown, then a range other than every change). */
 .changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
-/* The range button opens the range menu under it; on a narrow touch bar the menu takes the bar's width. */
-.changes-range-anchor { position: relative; flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; }
-.changes-range { flex: 0 1 auto; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 calc(var(--vc-space) * 0.5) 0 calc(var(--vc-space) * 1.5); color: var(--vc-foreground);
-  & .codicon { flex: none; font-size: var(--vc-icon); }
-  &.as-button { border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); background: transparent; font: inherit; cursor: pointer; }
-  &.as-button.open { background: var(--vc-toolbar-hover); }
-  @media (hover: hover) { &.as-button:hover { background: var(--vc-toolbar-hover); } }
-  & .chev { font-size: var(--vc-icon-small); color: var(--vc-muted); }
+/* The range button, cut to its share of the bar, opens the range menu under it; on a narrow touch bar the menu takes the bar's width. */
+.changes-range-anchor { position: relative; flex: 0 1 auto; min-width: 0; display: inline-flex; }
+.changes-range { max-width: 100%; }
+/* View options' count of its settings on that hide content (Hide viewed, Ignore whitespace), inside its button's corner. */
+.changes-more { position: relative; }
+.changes-more-count { position: absolute; top: 0; right: -2px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge);
+  @media (hover: none), (pointer: coarse) { top: 4px; right: 4px; }
 }
 .range-menu { left: 0; width: min(400px, calc(100cqw - 8px));
   & .menu-option[aria-checked="true"] { background: var(--vc-selected-background, var(--vc-hover)); }
@@ -62,17 +48,17 @@
   & .compare-list { max-height: min(50vh, 420px); }
 }
 .range-menu .menu-label { flex: none; padding: calc(var(--vc-space) * 2) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-size: var(--vc-text-caption); text-transform: uppercase; letter-spacing: 0.04em; }
-.changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
   &:focus-visible { background: var(--vc-hover); outline: none; }
   @media (hover: hover) { &:hover { background: var(--vc-hover); outline: none; } }
   & .codicon { flex: none; font-size: var(--vc-icon); }
 }
 .menu-option-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Two actions side by side in a menu, as Collapse all and Expand all. */
+.menu-pair { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--vc-space); }
 .menu-heading { flex: none; margin-top: var(--vc-space); padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 6); border-top: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); text-transform: uppercase; }
-/* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
-   Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
-@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; flex: 1 1 0; max-width: none; } .range-menu { left: 4px; width: calc(100% - 8px); } .range-menu .menu-option { min-height: 44px; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 calc(var(--vc-space) * 1.5); } } }
+/* A touch bar under 480 px gives the range menu the bar's width. */
+@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; } .range-menu { left: 4px; width: calc(100% - 8px); } .range-menu .menu-option { min-height: 44px; } } }
 .changes-rows { flex: 1; min-height: 0; margin: 0; padding: 0 0 var(--vc-end); list-style: none;
   & button.change-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
     &:focus-visible { background: var(--vc-hover); outline: none; }
@@ -304,26 +290,32 @@
 }
 .compare-sub { flex: none; color: var(--vc-muted); font-size: var(--vc-text-caption); }
 /* On a phone held sideways its rows pass its height, so it scrolls. */
-.changes-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px));
-  & .more-phone { display: none;
-    @media (hover: none), (pointer: coarse) {
-      @container (max-width: 479px) { display: flex; }
-    }
-    @container (max-width: 439px) { display: flex; }
-  }
+.changes-more-menu { left: auto; right: 4px; width: min(300px, calc(100% - 8px));
+  & > .menu-separator { flex: none; }
 }
-.file-toggle { display: inline-flex; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); overflow: hidden; font-size: var(--vc-text-caption); vertical-align: middle;
-  & button { border: none; padding: calc(var(--vc-space) * 0.25) calc(var(--vc-space) * 2); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
+/* Diff | File: a segmented control as tall as a bar's dropdown, 34 px drawn in a 44 px target on touch, its shown side selected. */
+.file-toggle { flex: none; display: inline-flex; box-sizing: border-box; height: var(--vc-control-height-compact); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); font-size: var(--vc-text-body); vertical-align: middle;
+  & button { position: relative; border: none; padding: 0 calc(var(--vc-space) * 2.5); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer;
+    &:first-child { border-top-left-radius: var(--vc-radius-small); border-bottom-left-radius: var(--vc-radius-small); }
+    &:last-child { border-top-right-radius: var(--vc-radius-small); border-bottom-right-radius: var(--vc-radius-small); }
+    &[aria-pressed="true"] { background: var(--vc-selected-background); color: var(--vc-foreground); cursor: default; }
+    @media (hover: hover) { &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); } }
+  }
+  @media (hover: none), (pointer: coarse) { height: calc(var(--vc-space) * 8.5);
+    & button { min-width: var(--vc-target); }
+    & button::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--vc-target); transform: translateY(-50%); }
+  }
 }
 /* The file's own view scrolls (a Markdown preview), or fits (a picture or a PDF). */
 .file-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
   & > .artifact-doc, & > .artifact-frame { flex: 1 1 auto; min-height: 0; }
   & > .media { flex: 1 1 auto; min-height: 0; object-fit: contain; }
 }
-/* The file shown, in the bar after the way back: the file viewer's head (files.css), at least 120 px, so on a narrow bar its tools wrap to a line
-   of their own rather than hide the name. */
-.changes-file-head { flex: 1 1 0; min-width: min(120px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); color: var(--vc-foreground);
-  & > .file-name { min-width: min(120px, 100%); }
+/* The file shown, in the bar after the way back: the file viewer's head (files.css) on one row, its name, then Quote while lines are selected,
+   the tab's own control (Diff | File, or Files' Diff) and File actions (⋯) with the rest of its tools. */
+.changes-file-head { flex: 1 1 0; min-width: 0; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); color: var(--vc-foreground);
+  & > .file-name { min-width: 0; }
+  & .file-tools > :not([data-action="diff-quote"], .file-toggle, [data-action="file-diff"]) { display: none; }
 }
 .body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--vc-muted); text-decoration: none; cursor: not-allowed; }
 /* A touch screen's targets are 44 px, each control a target of its own. The tree's rows are the exception (operator decision 2026-11-26):
@@ -372,63 +364,44 @@
 .tree-item.upstream .tree-sub .warn { color: var(--vc-warning); }
 .tree-note.outgoing-note { color: var(--vc-muted); }
 
-/* The worktree chip in the Changes bar (tree not pinned) and the Files bar (always, with two or more worktrees). */
-.worktree-chip { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height-compact); padding: 0 var(--vc-gap-inline); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-secondary); white-space: nowrap; cursor: pointer;
-  &.open { background: var(--vc-hover); }
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
-  & .worktree-chip-name { overflow: hidden; text-overflow: ellipsis; }
-  & .codicon { font-size: var(--vc-icon); color: var(--vc-muted); }
-}
+/* The worktree chip in the Changes bar (tree not pinned) and the Files bar (always, with two or more worktrees), a bar dropdown (menu.css). */
+.worktree-chip { & .worktree-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 .worktree-chip-anchor { position: relative; display: inline-flex; min-width: 0; }
 .worktree-menu { position: absolute; top: calc(100% + 2px); left: 0; z-index: var(--vc-z-changes-menu); min-width: 260px; max-width: min(420px, 90vw); padding: var(--vc-space) 0; }
-.worktree-menu .menu-head { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.05em; color: var(--vc-muted); }
 /* The worktree's name in the chip's place, with no other worktree to choose: a phone's bar alone shows it. */
 .worktree-label { display: none; flex: 0 1 auto; min-width: 0; align-items: center; gap: var(--vc-gap-icon); padding: 0 var(--vc-gap-inline); color: var(--vc-foreground); font-size: var(--vc-text-secondary); white-space: nowrap;
   & .codicon { flex: none; font-size: var(--vc-icon); color: var(--vc-muted); }
   & .worktree-label-name { overflow: hidden; text-overflow: ellipsis; }
 }
-/* What only a phone's bars show: Go to's count and the note atop its menu, the file's ⋯, the range at the top of ⋯, and the flyout's scrim. */
-.changes-goto-count, .changes-goto-head, .file-more-anchor, .changes-more-menu > .more-range, .tree-scrim { display: none; }
+/* What only a phone's bars show: the range at the top of View options, and the flyout's scrim. */
+.changes-more-menu > .more-range, .tree-scrim { display: none; }
+.file-more-anchor { display: inline-flex; flex: none; }
+/* Diff in Files' ⋯ only on a phone, whose bar has no room for its button. */
+:where(html:not(.phone)) .file-more-menu > [data-phone] { display: none; }
 /* The range menu in ⋯'s place lies under the bar, as the bar's own does. */
-.range-step { display: contents; }
 .range-step { display: contents; }
 .file-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); }
 .changes-goto-head { flex: none; margin: 0 0 var(--vc-space); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-secondary); }
-/* ⋯ starts with its first heading, with no rule above it; a phone's starts with the range, which the rule parts from Layout. */
+/* View options starts with its first heading, with no rule above it; a phone's starts with the range, which the rule parts from View. */
 .changes-more-menu > .menu-heading:first-child, :where(html:not(.phone)) .changes-more-menu > .more-range:first-child + .menu-heading { margin-top: 0; border-top: none; }
 /* A file's status letter ends its row, whether a folder follows its name or not. */
 .tree-status { margin-left: auto; }
 
-/* A phone's repository bars (Changes, Files and the worktree browser's) are one row: the tree's button, the worktree's chip or name, then
-   the tab's own controls, ⋯ at the end. The chip draws 34 px tall in a 44 px target. */
-:where(html.phone) .changes-bar:not(:has(> .changes-note.error)) { flex-wrap: nowrap; }
-:where(html.phone) .worktree-chip { position: relative; height: calc(var(--vc-space) * 8.5);
-  &::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; height: var(--vc-target, 44px); transform: translateY(-50%); }
-}
+/* A phone's repository bars (Changes, Files and the worktree browser's) name a lone worktree in the chip's place, and the range moves to the top
+   of View options. */
 :where(html.phone) .worktree-label { display: inline-flex; }
 :where(html.phone) .changes-bar > :is(.worktree-chip, .worktree-chip-anchor, .worktree-label) { max-width: 58%; }
-/* Changes: Go to names how many files, its menu starting with the note, which leaves the bar; the range moves to the top of ⋯. */
-:where(html.phone) .changes-goto-count { display: inline; }
-:where(html.phone) .changes-goto:has(.changes-goto-count) .changes-goto-label { display: none; }
-:where(html.phone) .changes-goto-head { display: block; }
 /* The range's anchor is the bar's child, drawn as its contents (above). */
-:where(html.phone) .changes-bar > .changes-range-anchor, :where(html.phone) .changes-note:not(.error) { display: none; }
-:where(html.phone) .changes-bar .changes-more { margin-left: auto; }
+:where(html.phone) .changes-bar > .changes-range-anchor { display: none; }
 :where(html.phone) .changes-more-menu > .more-range { display: flex; }
-/* The diffs' toggles are in ⋯ at any phone width, as a phone held sideways is wider than the bar's own limits above. */
-:where(html.phone) .changes-bar > button:is([data-action="changes-hide-viewed"], [data-action="changes-collapse-all"], [data-action="changes-expand-all"], [data-action="changes-wrap"], [data-action="changes-refresh"]) { display: none; }
-:where(html.phone) .changes-more-menu .more-phone { display: flex; }
-/* A file shown: the chip keeps its icon, dot and chevron, and a lone worktree's name gives way first, so the file's name takes the row; its path is in
-   its tooltip, and its tools but Quote are in its ⋯. */
-:where(html.phone) .changes-bar:has(.changes-file-head) .worktree-chip-name { display: none; }
+/* A file shown in Changes, which has the way back too: the chip keeps its icon, dot and chevron, and on a phone a lone worktree's name gives
+   way first, so the file's name takes the row. A phone's file keeps its path in its tooltip, and its tools but Quote are in its ⋯. */
+.diff-view:not(.files-view) > .changes-bar:has(.changes-file-head) .worktree-chip-name, :where(html.phone) .changes-bar:has(.changes-file-head) .worktree-chip-name { display: none; }
 :where(html.phone) .changes-bar:has(.changes-file-head) > .worktree-label { max-width: 35%; }
-:where(html.phone) .changes-file-head { flex-wrap: nowrap; min-width: 0; }
-:where(html.phone) .changes-file-head > .file-name { min-width: 0; }
 :where(html.phone) .changes-file-head .file-path > bdi { display: none; }
 :where(html.phone) .changes-file-head .file-tools > :not([data-action="diff-quote"]) { display: none; }
-:where(html.phone) .file-more-anchor { display: inline-flex; flex: none; }
 /* The file view lies over the bar's stacking context, so the bar rises over it while the file's ⋯ is open. */
-:where(html.phone) .changes-bar:has(:is(.file-more-anchor, .worktree-chip-anchor)[data-open]) { z-index: calc(var(--vc-z-changes-file) + 1); }
+.changes-bar:has(:is(.file-more-anchor, .worktree-chip-anchor)[data-open]) { z-index: calc(var(--vc-z-changes-file) + 1); }
 /* The tree's flyout: REPOSITORIES and the chip name the worktree, so the head does not; the view beside the flyout dims, and a tap there closes it. */
 :where(html.phone) .tree-head.with-repositories { display: none;
   & + .tree-search { margin-top: calc(var(--vc-space) * 2); }

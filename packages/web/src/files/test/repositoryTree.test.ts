@@ -312,7 +312,7 @@ describe('the repository tree', () => {
     await fixture.flush();
 
     fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/new.md'], more: false } });
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    fixture.root.querySelector<HTMLElement>('.changes-tree [data-action="changes-refresh"]')!.click();
     await rendered();
     await vi.waitFor(() => expect(fixture.gets.filter((url) => url.includes('&dir=.wip'))).toHaveLength(2));
 

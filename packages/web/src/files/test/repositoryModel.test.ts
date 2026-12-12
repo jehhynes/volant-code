@@ -1,4 +1,5 @@
 import { rendered } from '../../test/rendered.js';
+import { viewOption } from '../../test/pageFixtures.js';
 import { describe, it, expect, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import type { ChangesList } from '@volant/shared/routes/changeRoutes';
@@ -81,7 +82,7 @@ describe('repository reads', () => {
     let release!: () => void;
     fixture.treeGates.push(new Promise<void>((resolve) => { release = resolve; }));
     fixture.changesAnswers.push(fresh);
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(fixture.root, 'changes-refresh')).click();
     await rendered();
     try {
       await fixture.flush();
@@ -103,7 +104,7 @@ describe('repository reads', () => {
     await fixture.openTab();
     fixture.stackAnswers.push({ ...STACK, repo: 'older' }, { ...STACK, repo: 'newer' });
     fixture.stackGates.push(new Promise<void>((resolve) => (release = resolve)), undefined);
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(fixture.root, 'changes-refresh')).click();
     await rendered();
     // A turn's end reads again while Refresh's read is on its way.
     source.emit('session', { session: { ...session, state: 'running' } });

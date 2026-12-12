@@ -10,7 +10,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { NO_FILE_POLL, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
+import { NO_FILE_POLL, serverAnswer, withoutWt, viewOption } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -323,8 +323,8 @@ describe('the Changes list', () => {
       ['logo.png', '', 'binary', 'U'],
     ]);
     expect(rows[1]!.title).toBe('src/old.ts → src/new.ts\nRenamed · staged');
-    expect(root.querySelector('.changes-note')!.textContent).toBe('3 files · +3 −1');
-    expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('All changes since the base, 0123456');
+    expect(root.querySelector('.changes-goto-head')!.textContent).toBe('3 files · +3 −1');
+    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.title).toBe('All changes since the base, 0123456');
     expect([...root.querySelectorAll<HTMLInputElement>('.change-viewed input')].map((box) => box.checked)).toEqual([false, true, false]);
     // Two of the three not viewed: the unread dot on the icon's corner, the counts in its name and tooltip.
     expect(button().querySelector('.codicon + .unread-dot')!.getAttribute('aria-hidden')).toBe('true');
@@ -335,7 +335,7 @@ describe('the Changes list', () => {
   it('reads it again on Refresh, and its Go to menu closes on Escape or a press outside it', async () => {
     await start();
     await openList();
-    root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     await flush();
     expect(listGets()).toHaveLength(2);
@@ -413,7 +413,7 @@ describe('the Changes list', () => {
     act(() => goToButton().click());
     await rendered();
     expect(root.querySelectorAll('.change-row')).toHaveLength(2);
-    expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('Uncommitted changes, against the last commit');
+    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.title).toBe('Uncommitted changes, against the last commit');
     expect(button().getAttribute('aria-label')).toBe('Changes, 1 of 2 uncommitted files viewed');
     expect(button().title).toBe("Every uncommitted file's diff\n1 of 2 uncommitted files viewed");
 
@@ -423,7 +423,7 @@ describe('the Changes list', () => {
     await flush();
     expect(ticks.at(-1)).toMatchObject({ path: 'src/new.ts', from: 'HEAD', to: 'worktree' });
 
-    root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     await flush();
     expect(root.querySelector('.changes-empty')!.textContent).toBe('No uncommitted changes.');
@@ -453,15 +453,15 @@ describe('the Changes list', () => {
     expect(listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${FIRST}&to=${HEAD}`);
     expect(rangeButton().textContent).toBe('fedcba9 Second change');
     expect(rangeButton().querySelector('.codicon-git-commit')).not.toBeNull();
-    expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('Commit fedcba9: Second change');
+    act(() => goToButton().click());
+    await rendered();
+    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.title).toBe('Commit fedcba9: Second change');
     // One file, named in the singular.
     expect(button().title).toBe("Every changed file's diff: Commit fedcba9: Second change\n0 of 1 file viewed");
 
-    root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     await flush();
-    act(() => goToButton().click());
-    await rendered();
     expect(root.querySelector('.changes-empty')!.textContent).toBe('This commit changes no files. Choose another range in the tree.');
   });
 
@@ -499,7 +499,7 @@ describe('the Changes list', () => {
     expect(root.querySelector('.changes-empty.error')!.textContent).toBe('D:/w is not in a git repository.');
     expect(root.querySelector('.diff-host')!.textContent).toBe('D:/w is not in a git repository.');
 
-    root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     await flush();
     expect(root.querySelector('.changes-empty')!.textContent).toBe('No changes since the merge base. They appear here when the session edits a file.');

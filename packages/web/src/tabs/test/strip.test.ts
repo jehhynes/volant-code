@@ -181,6 +181,16 @@ describe("an artifact view's head", () => {
   });
 });
 
+describe("a bar's dropdowns", () => {
+  const css = stylesheet(PAGE_ASSETS['page.css']!.body);
+
+  it('draws every menu button of a bar in one style: 24 px with a mouse, 34 px in a 44 px target on touch, 13 px text and the dropdown border', () => {
+    expect(css).toMatch(/\.bar-dropdown \{[^}]*height: 24px;[^}]*border: 1px solid var\(--vc-dropdown-border\); border-radius: 4px;[^}]*font-size: 13px;/);
+    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{ \.bar-dropdown \{ height: 34px; \}/);
+    expect(css).toMatch(/\.bar-dropdown::after \{[^}]*height: 44px;/);
+  });
+});
+
 describe('the tab strip on a narrow screen', () => {
   const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
@@ -193,13 +203,16 @@ describe('the tab strip on a narrow screen', () => {
     expect(css).toContain('@container (max-width: 480px) { .tab { --vc-tab-pad: 9px; } }');
   });
 
-  it('puts the Changes bar\'s note on its own row on a touch screen under 480 px', () => {
+  it('keeps the Changes bar on one row, a failed read\'s note wrapping under it, and gives a narrow touch bar\'s range menu its width', () => {
     const changes = stylesheet(PAGE_ASSETS['page.css']!.body);
 
-    expect(changes).toMatch(/\.changes-bar \{[^}]*display: flex; flex-wrap: wrap;/);
-    expect(changes).toContain('@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; flex: 1 1 0; max-width: none; } .range-menu { left: 4px; width: calc(100% - 8px); } .range-menu .menu-option { min-height: 44px; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px);');
-    // The bar's Wrap ends the note's row, so the scope above keeps its room; ⋯'s Wrap row keeps its place in the menu.
-    expect(changes).toContain('.changes-bar > button[data-action="changes-wrap"] { order: 1; } } }');
+    expect(changes).toMatch(/\.changes-bar \{[^}]*display: flex; flex-wrap: nowrap;/);
+    expect(changes).toContain('.changes-bar:has(> .changes-note.error) { flex-wrap: wrap; }');
+    // The failure's cause takes a line of its own, wrapping, rather than shrinking beside the controls.
+    expect(changes).toMatch(/\.changes-note\.error \{ order: 1; flex-basis: 100%;[^}]*white-space: normal; \}/);
+    expect(changes).toContain('@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; } .range-menu { left: 4px; width: calc(100% - 8px); } .range-menu .menu-option { min-height: 44px; } } }');
+    // No width hides a control of the bar: the diffs' toggles are in View options at every width.
+    expect(changes).not.toContain('.changes-bar > button[data-action="changes-wrap"]');
   });
 
   it('keeps the strip background on a focused or pressed maximize button instead of the chosen tab\'s', () => {
