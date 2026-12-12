@@ -45,7 +45,7 @@ export interface TimelineOwners {
   readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
-  readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
+  readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & { readonly drafts: Pick<ComposerFeature['drafts'], 'drafting'> };
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
@@ -175,7 +175,7 @@ export function timelineView(
       foldReplyDetails,
       messageTimes,
       asker: askerOf(list.shownHeader(), shown.session),
-      drafting: composer.newDraft.drafting(shown.scope?.workItemId == null ? null : composer.keyOf(shown.scope.workItemId)),
+      drafting: composer.drafts.drafting(shown.scope?.workItemId == null ? null : composer.keyOf(shown.scope.workItemId), 'new-session'),
       prompt: asking.prompt?.owner === asked.owner() ? asking.prompt : null,
       owner: asked.owner(),
       cards: owned.cards,

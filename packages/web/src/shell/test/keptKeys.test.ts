@@ -25,4 +25,12 @@ describe('the keys kept before environments', () => {
     moveKeptKeys(device, 'env-c');
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ '7': 'Kept by an older page' });
   });
+
+  it("moves the composer's drafts kept by a bare ID to the environment's key", () => {
+    const drafts = { drafts: { start: { text: 'Guidance', dictated: false, prompt: null, opId: 'op', fields: {}, sent: false } } };
+
+    localStorage.setItem('volant.composerDrafts', JSON.stringify({ '12': drafts, 'ticket:env-a/3': drafts }));
+    moveKeptKeys(device, 'env-a');
+    expect(JSON.parse(localStorage.getItem('volant.composerDrafts')!)).toEqual({ 'env-a/12': drafts, 'ticket:env-a/3': drafts });
+  });
 });

@@ -3,7 +3,8 @@
 // this module writes it. It follows the session shown and the connection from their slices, and draws the composer again on each change of
 // them, of its own slice or of its parts' slices. Its parts keep their own work: the kept drafts (drafts.ts), the sends (messageSends.ts), the
 // attached files (attachments.tsx) and files dropped on the page (fileDrop.ts), dictation (dictation.ts), the `@` and `/` list
-// (composerList.ts), the context meter's menu (contextMenu.ts) and New session in this work item…'s draft (newSessionDraft.ts).
+// (composerList.ts), the context meter's menu (contextMenu.ts), and the drafts of other kinds than the reply (kindDrafts.ts), such as New session
+// in this work item…'s (newSessionDraft.ts), each kind deciding the note, the chips, the box's name, the button and the send while it shows.
 import { createRef } from 'preact';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
@@ -19,7 +20,7 @@ import type { TabCommands } from '../tabs/tabCommands.js';
 import { attachments, previewed } from './attachments.js';
 import type { Attached } from './attachments.js';
 import type { CardLinks } from './cardLinks.js';
-import { Composer, DraftNote } from './composer.js';
+import { Composer } from './composer.js';
 import type { ComposerActions } from './composer.js';
 import { composerInput, mentionOf } from './composerInput.js';
 import { composerList } from './composerList.js';
@@ -28,6 +29,9 @@ import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
+import type { DraftKind } from './drafts.js';
+import { kindDrafts } from './kindDrafts.js';
+import type { DraftControls, DraftKindSpec, DraftVia, OtherKind, OtherTarget } from './kindDrafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import type { SendOutcome } from './messageSends.js';
@@ -114,12 +118,17 @@ export interface ComposerOwners {
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
   /** The key of a work item of the shown environment (`itemKey`), which its draft, files and sends are kept by; its ID as text when left out. */
   readonly keyOf?: (workItemId: number) => string;
+  /**
+   * The kind of draft a work item's composer holds when no other was opened, by the work item's key, such as a start for one not started; null,
+   * or a kind with no spec added, for the reply. The reply for every work item when left out.
+   */
+  readonly baseKind?: (item: string) => Exclude<OtherKind, 'project-session'> | null;
 }
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
-  { session, connection, selection, layout, tabs, cards, parts, keyOf = String }: ComposerOwners,
+  { session, connection, selection, layout, tabs, cards, parts, keyOf = String, baseKind = () => null }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
@@ -180,21 +189,49 @@ export function composerFeature(
   };
   const files = attachments(store, server.requests, connection, refuse);
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
-  const newSession = newSessionDraft(store, server, session, connection, selection, keyOf);
-  /** Puts the work item's own draft back in the box once New session in this work item…'s draft left. */
+  const kinds = kindDrafts(store, server.newOp, connection);
+  const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf);
+  /** The spec of the kind of draft the box holds for the work item shown, other than the reply; null for the reply. */
+  const other = (): DraftKindSpec | null => (kinds.drafting(shown()) ? kinds.spec() : null);
+  /** A work item's target of a kind; null for a kind that is not a work item's. */
+  const itemTarget = (item: string, kind: OtherKind): OtherTarget | null => (kind === 'project-session' ? null : { item, kind });
+  /** Whether the box's draft holds dictated words: its kind's draft's, or the work item's reply's. */
+  const dictatedNow = (): boolean => (other() !== null ? kinds.dictated() : shown() !== null && isDictated(shown()!));
+  /** Marks the box's draft as holding dictated words, or not. */
+  const markDictated = (on: boolean): void => {
+    if (other() !== null) {
+      kinds.keepDictated(on);
+    } else if (shown() !== null) {
+      keepDictated(shown()!, on);
+    }
+  };
+  /** Puts the work item's own draft back in the box once a draft of another kind left. */
   const restoreBox = (): void => {
-    set({ text: shown() === null ? '' : draftOf(shown()!) });
+    set({ text: shown() === null ? '' : (showBase(shown()!) ?? draftOf(shown()!)) });
     editing.reset();
     showError(null);
   };
-  /** Whether the session shown takes messages, whether or not the page is connected now; New session in this work item…'s draft has no session yet. */
-  const takesWords = (): boolean => session.session()?.conversation === 'full' && !newSession.shown();
-  /** Whether the session shown takes a message from the box now. */
+  /** The base kind of the work item shown when it was last followed (`baseKind`). */
+  let lastBase: Exclude<OtherKind, 'project-session'> | null = null;
+  /** Shows a work item's base kind of draft (`baseKind`), the one kept for it or a new one, when it has one; answers its text, else undefined. */
+  const showBase = (item: string): string | undefined => {
+    const kind = baseKind(item);
+
+    return kind === null ? undefined : kinds.open({ item, kind }, text, false);
+  };
+  /**
+   * Whether the box takes words, whether or not the page is connected now: the session shown takes messages, or the draft of another kind shown
+   * takes dictation; New session in this work item…'s draft has no session yet.
+   */
+  const takesWords = (): boolean => (other() !== null ? other()!.dictates : session.session()?.conversation === 'full');
+  /** Whether the box takes words now, which the mic shows for. */
   const talks = (): boolean => connection.connected() && takesWords();
+  /** Whether the session shown takes a reply from the box now, which files, the context meter, `@` and `/` and the hold-to-talk button are for. */
+  const replies = (): boolean => talks() && other() === null;
   const list = composerList(store, server, session, connection, selection, editing);
   const meter = contextMenu(store, server, session, connection, meterHost, signal);
   /** The `@` picker and the `/` list follow the text before the caret. */
-  const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, newSession.shown());
+  const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
   const dictation = new Dictation(dictationRecognition(voice.microphone, window), {
     lang: () => navigator.language,
@@ -210,7 +247,7 @@ export function composerFeature(
       // Heard words join the end of the box, and the caret and selection stay where they were; with no box drawn, the end of its text.
       const typed = element === null ? joinWords(text(), words) : appendWords(element, words);
 
-      keepDictated(workItemId, true);
+      markDictated(true);
       // The box's text first, so drawing it keeps the words and the selection; an open list was for the text before the words.
       set({ text: typed });
       editing.changed(typed);
@@ -249,32 +286,83 @@ export function composerFeature(
 
   signal.addEventListener('abort', voice.mics.join(finishMine));
 
-  /** Keeps the box's text as the shown work item's draft, or New session in this work item…'s, which waits apart for its session. */
+  /** Keeps the box's text as the shown work item's reply, or as the draft of another kind shown, which is kept apart. */
   const keep = (): void => {
     const { workItemId, text: typed, sending } = slice.get();
 
-    if (newSession.shown()) {
-      newSession.keep(typed);
+    if (other() !== null) {
+      kinds.keep(typed);
     } else if (workItemId !== null && !sending) {
       keepDraft(workItemId, typed);
     }
   };
-  /** Whether the composer takes files now: a conversation shown whose session can take a message. */
-  const canAttach = (): boolean => shown() !== null && connection.key() !== null && session.scope() !== null && connection.connected() && session.session()?.conversation === 'full';
-  // New session in this work item…'s draft sends its text alone, with no session yet to take files or commands. Dictated words that may still
-  // change go with the text, as they are when Send is pressed.
-  const canSend = (): boolean =>
+  /**
+   * Ends dictation and the mic's press before the box changes draft, so a hold's release, or a key held after the browser ended its dictation,
+   * sends nothing into the draft that comes next.
+   */
+  const endPress = (cause: string): void => {
+    dictation.finish(cause);
+    dropMicHold();
+
+    if (holding?.ended === micHoldEnded) {
+      holding = null;
+    }
+  };
+  /** What the note and chips of a draft of another kind can do. */
+  const controls: DraftControls = {
+    cancel: () => {
+      endPress('draft-cancel');
+
+      if (kinds.cancel()) {
+        restoreBox();
+      }
+    },
+    focus: () => box.current?.focus(),
+  };
+  /**
+   * Opens a draft of a kind in the shown work item, its composer focused, in place of the reply, which stays kept for when the draft goes:
+   * an empty one, or with `fresh` false the one kept for it; nothing is sent until the draft is. Not while a draft shown is on its way or waits
+   * for an answer.
+   */
+  const openDraft = (kind: Exclude<OtherKind, 'project-session'>, fresh = true): void => {
+    const workItemId = session.scope()?.workItemId ?? null;
+
+    if (workItemId === null || kinds.frozen()) {
+      return;
+    }
+
+    // The words still being heard go to the draft they were said into.
+    endPress(kind);
+    keep();
+
+    const opened = kinds.open({ item: keyOf(workItemId), kind }, text, fresh);
+
+    if (opened === undefined) {
+      return;
+    }
+
+    set({ text: opened });
+    editing.reset();
+    list.close();
+    showError(null);
+    box.current?.focus();
+  };
+  /** Whether the composer takes files now: a conversation shown whose session can take a reply. */
+  const canAttach = (): boolean => shown() !== null && connection.key() !== null && session.scope() !== null && connection.connected() && session.session()?.conversation === 'full' && other() === null;
+  // A draft of another kind sends its text alone, with no session yet to take files or commands, when its kind takes it as asked (`via`).
+  // Dictated words that may still change go with the text, as they are when Send is pressed.
+  const canSend = (via: DraftVia = 'button'): boolean =>
     connection.connected() &&
     !slice.get().sending &&
-    (newSession.shown()
-      ? !newSession.sending() && newSession.modelReady() && text().trim() !== ''
+    (other() !== null
+      ? kinds.ready(joinWords(text(), slice.get().live), via)
       : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0));
   /** The box's placeholder: what it types, or why it cannot send. */
   const placeholder = (full: boolean): string => {
     const shownSession = session.session();
 
-    return newSession.shown()
-      ? 'First message of the new session…'
+    return other() !== null
+      ? other()!.placeholder(kinds.get()!)
       : full
         ? session.scope()?.earlier === true
           ? 'Reply in this earlier session…'
@@ -297,7 +385,9 @@ export function composerFeature(
   const draw = (): void => {
     const { workItemId, text: typed, live, sending, sent } = slice.get();
     // The box takes dictation while the page is offline; Send waits for the connection.
-    const full = talks() || (connection.connected() && newSession.shown()) || (dictationGoing() && takesWords());
+    const full = talks() || (connection.connected() && other() !== null) || (dictationGoing() && takesWords());
+    const spec = other();
+    const draft = kinds.get();
 
     // The mic went away under a hold whose dictation already ended, so no end of it comes to end the hold.
     if (!micShown() && (slice.get().micHold !== null || micPressed !== null)) {
@@ -305,7 +395,7 @@ export function composerFeature(
     }
 
     host.hidden = session.scope() === null;
-    host.classList.toggle('sending', sending || newSession.sending());
+    host.classList.toggle('sending', sending || (spec !== null && kinds.frozen()));
     // The message shows in the conversation from Send; the box keeps its text, hidden, for a send that fails.
     host.classList.toggle('message-out', sending && sendingFrom === workItemId);
     host.classList.toggle('live-showing', live !== '');
@@ -321,11 +411,15 @@ export function composerFeature(
           live,
           placeholder: placeholder(full),
           disabled: !full,
-          readOnly: sending || newSession.sending(),
-          attach: talks(),
+          readOnly: sending || (spec !== null && kinds.frozen()),
+          attach: replies(),
           send: canSend(),
-          meter: meter.meter(talks(), (error) => refuse(workItemId, error)),
+          meter: meter.meter(replies(), (error) => refuse(workItemId, error)),
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
+          kind: spec?.kind ?? 'reply',
+          label: spec?.label ?? 'Message',
+          button: spec === null ? null : spec.button(draft!),
+          chips: spec === null ? null : spec.chips(draft!, controls),
           box,
           meterHost,
         }}
@@ -380,13 +474,15 @@ export function composerFeature(
   const giveBack = (workItemId: string | null, message: string, error: string, dictated = false): void => {
     const below = (draft: string): string => (message === '' ? draft : draft.trim() === '' ? message : `${draft.replace(/\n+$/, '')}\n\n${message}`);
     const { workItemId: current, sending } = slice.get();
+    // A message of no work item goes back to the one shown now; to its reply, not to a draft of another kind shown in its box.
+    const owner = workItemId ?? current;
 
-    if (sending && (workItemId === null || workItemId === current || workItemId === sendingFrom)) {
-      set({ held: [...slice.get().held, { text: message, error, workItemId, dictated }] });
+    if (sending && (owner === null || owner === current || owner === sendingFrom)) {
+      set({ held: [...slice.get().held, { text: message, error, workItemId: owner, dictated }] });
       return;
     }
 
-    if (workItemId === null || (workItemId === current && !newSession.shown())) {
+    if (owner === null || (owner === current && other() === null)) {
       if (dictated && message !== '' && current !== null) {
         keepDictated(current, true);
       }
@@ -401,28 +497,53 @@ export function composerFeature(
       return;
     }
 
-    const draft = below(draftOf(workItemId));
+    const draft = below(draftOf(owner));
 
     if (draft !== '') {
-      keepDraft(workItemId, draft);
+      keepDraft(owner, draft);
     }
 
     if (dictated && message !== '') {
-      keepDictated(workItemId, true);
+      keepDictated(owner, true);
     }
 
-    if (workItemId === current) {
+    if (owner === current) {
       showError(error);
     } else {
-      set({ errors: withError(workItemId, error) });
+      set({ errors: withError(owner, error) });
     }
   };
-  const submit = async (): Promise<void> => {
-    if (newSession.shown()) {
+  /**
+   * Dictation stops, and the words still being heard join the box as they are, so they go with what is sent and stay in the box if it is not
+   * sent; words heard after the send are not part of it. A hold whose dictation the browser already ended is told the box was sent, too.
+   */
+  const finishForSend = (): void => {
+    const hold = holding;
+
+    dictation.finish('send');
+
+    if (hold !== null && holding === hold) {
+      holding = null;
+      hold.ended('send');
+    }
+  };
+  /** Sends the box as `via` asks (Enter, the button or a hold's release): as a reply, or through the draft of another kind shown. */
+  const submit = async (via: DraftVia): Promise<void> => {
+    const spec = other();
+
+    if (spec !== null) {
+      if (!canSend(via)) {
+        return;
+      }
+
       const from = shown();
 
+      if (spec.dictates) {
+        finishForSend();
+      }
+
       // The box takes the work item's own draft once the draft went, while the composer still shows its work item and no other draft.
-      if ((await newSession.send(text())) && shown() === from && !newSession.shown()) {
+      if ((await kinds.send(text(), via)) && shown() === from && other() === null) {
         restoreBox();
       }
 
@@ -431,21 +552,11 @@ export function composerFeature(
 
     const current = session.session();
 
-    if (!canSend() || session.scope() === null || current === null) {
+    if (!canSend(via) || session.scope() === null || current === null) {
       return;
     }
 
-    // Dictation stops, and the words still being heard join the box as they are, so they go with the message and stay in the box if it is not
-    // sent; words heard after Send are not part of it.
-    const hold = holding;
-
-    dictation.finish('send');
-
-    // A hold whose dictation the browser already ended is told the box was sent, too.
-    if (hold !== null && holding === hold) {
-      holding = null;
-      hold.ended('send');
-    }
+    finishForSend();
 
     // Attached files go as mentions after the text.
     const attached = shownFiles().slice();
@@ -462,7 +573,7 @@ export function composerFeature(
     set({ sending: true });
 
     // A draft with dictated words goes as dictated.
-    const dictated = from !== null && isDictated(from);
+    const dictated = dictatedNow();
     const answer = await sendShown(from, current, message, command, dictated);
 
     sendingFrom = null;
@@ -515,8 +626,8 @@ export function composerFeature(
   const holdSend = async (): Promise<void> => {
     const hold = holding;
 
-    if (canSend()) {
-      await submit();
+    if (canSend('hold')) {
+      await submit('hold');
     } else {
       dictation.finish('release');
     }
@@ -598,7 +709,7 @@ export function composerFeature(
     }
 
     const workItemId = shown();
-    const before = { text: text(), dictated: workItemId !== null && isDictated(workItemId) };
+    const before = { text: text(), dictated: dictatedNow() };
     const on = slice.get().dictation !== 'off';
 
     if (!on) {
@@ -622,7 +733,7 @@ export function composerFeature(
 
     if (slice.get().dictation === 'off') {
       micPressed.phase = 'over';
-    } else if (holding === null && !slice.get().sending) {
+    } else if (holding === null && !slice.get().sending && !kinds.frozen()) {
       micPressed.phase = 'hold';
       holding = { ended: micHoldEnded };
       set({ micHold: away ? 'away' : micPressed.key ? 'key' : 'held' });
@@ -747,7 +858,7 @@ export function composerFeature(
       const workItemId = shown();
 
       if (!micMoved(press) && workItemId !== null) {
-        keepDictated(workItemId, press.before.dictated);
+        markDictated(press.before.dictated);
         set({ text: press.before.text });
         editing.changed(press.before.text);
         list.close();
@@ -758,7 +869,7 @@ export function composerFeature(
   };
   /** The mic starts dictation; not while a message is on its way, whose box empties once it is taken. */
   const startDictation = (): void => {
-    if (slice.get().sending) {
+    if (slice.get().sending || kinds.frozen()) {
       return;
     }
 
@@ -789,8 +900,8 @@ export function composerFeature(
       void follow();
 
       // A box emptied holds no dictated words any more.
-      if (element.value === '' && shown() !== null) {
-        keepDictated(shown()!, false);
+      if (element.value === '') {
+        markDictated(false);
       }
     },
     key: (event, element) => {
@@ -811,7 +922,7 @@ export function composerFeature(
 
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
-        void submit();
+        void submit('enter');
       }
     },
     // Files pasted with no text beside them are attached; text pasted with a picture, as from a web page, stays text.
@@ -833,7 +944,7 @@ export function composerFeature(
         put(chosen, box.current!);
       }
     },
-    send: () => void submit(),
+    send: () => void submit('button'),
     pick: (picker) => {
       if (canAttach()) {
         picker.click();
@@ -850,7 +961,7 @@ export function composerFeature(
       box.current?.focus();
     },
     slash: () => {
-      if (text() === '' && box.current?.disabled === false && !newSession.shown()) {
+      if (text() === '' && box.current?.disabled === false && other() === null) {
         editing.changed('/');
         set({ text: '/' });
         box.current.focus();
@@ -869,11 +980,12 @@ export function composerFeature(
       // Dictation belongs to the work item it was started in, whose draft takes its words still being heard.
       dictation.finish('work-item');
       if (id !== null) files.load(id);
-      // Set first: following New session in this work item…'s draft comes back here, and New session in this work item…'s draft belongs to the
-      // work item it was chosen in.
+      // Set first: following the drafts of other kinds comes back here, and such a draft belongs to the work item it was opened in.
       set({ workItemId: id });
+      lastBase = id === null ? null : baseKind(id);
 
-      const restored = newSession.follow(id, text);
+      const restored = kinds.follow(id, (kind) => (id === null ? null : itemTarget(id, kind)), text) ?? (id === null ? undefined : showBase(id));
+
       const error = id === null ? null : (slice.get().errors.get(id) ?? null);
 
       set({ text: restored ?? (id === null ? '' : draftOf(id)), ...(id === null ? {} : { errors: withError(id, null) }) });
@@ -881,6 +993,21 @@ export function composerFeature(
       showError(error);
       list.close();
       meter.reset();
+    } else if (id !== null && baseKind(id) !== lastBase) {
+      // The same work item's base kind changed, as when it started: a base draft being edited makes way for the new base, kept for later, and
+      // one explicitly opened stays.
+      const before = lastBase;
+
+      lastBase = baseKind(id);
+
+      if (other() !== null && other()!.kind === before) {
+        kinds.hide();
+      }
+
+      if (other() === null) {
+        set({ text: showBase(id) ?? draftOf(id) });
+        editing.reset();
+      }
     }
 
     // Dictation stops, with why, when the session can no longer take a message; not while the page is offline, since its words go into the box.
@@ -893,7 +1020,7 @@ export function composerFeature(
       holding = null;
     }
 
-    meter.follow(talks());
+    meter.follow(replies());
     draw();
   };
 
@@ -902,8 +1029,8 @@ export function composerFeature(
   // on each change of its state, its list's, its meter's, its files' and the questions chip's.
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
   session.subscribe((next, before) => next.items !== before.items && settlePending());
-  for (const one of [connection, newSession]) one.subscribe(() => followShown());
-  // The draft's model decides whether Send can go.
+  for (const one of [connection, kinds]) one.subscribe(() => followShown());
+  // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
   for (const one of [slice, list, meter, files, cards, newSession]) one.subscribe(() => draw());
   // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
   // kept, unless its Stop already turned the mic off and the last words are still to come.
@@ -971,8 +1098,38 @@ export function composerFeature(
     /** The composer's state and its changes: the conversation follows the live words and the sends, and the page shows the composer on every tab while dictation is on. */
     get: (): ComposerState => slice.get(),
     subscribe: slice.subscribe,
-    /** New session in this work item…'s draft, which the page's header and Agent tab show in place of the current session. */
-    newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
+    /**
+     * The drafts of other kinds than the reply: whether one shows for a work item's key, of `kind` when given, as New session in this work
+     * item…'s, which the page's header and Agent tab show in place of the current session; and the kind the box holds for a work item's key.
+     */
+    drafts: {
+      subscribe: kinds.subscribe,
+      drafting: kinds.drafting,
+      kindOf: (key: string | null): DraftKind => (kinds.drafting(key) ? kinds.get()!.target.kind : 'reply'),
+      /** The draft shown, with its opId and whether it is on its way or waits for an answer; null while the reply shows. */
+      shown: kinds.get,
+      /** The edited prompt of the draft shown, kept apart from its text, and keeping it; null follows the playbook's prompt. */
+      prompt: kinds.prompt,
+      keepPrompt: kinds.keepPrompt,
+    },
+    /** Sends the box as its button does, through the same path as Enter and a hold's release, as the header's Start for a start draft. */
+    sendDraft: (): Promise<void> => submit('button'),
+    /** Adds a kind of draft to the composer (kindDrafts.ts), which `openDraft` opens; the work item shown takes it now when it is its base kind. */
+    register(spec: DraftKindSpec): void {
+      kinds.register(spec);
+
+      if (shown() !== null && other() === null && baseKind(shown()!) === spec.kind) {
+        restoreBox();
+      }
+    },
+    /** Settles a draft sent with no answer once its kind learns the outcome another way (`KindDrafts.settle`). */
+    settleDraft(target: OtherTarget, opId: string, outcome: { readonly done: true } | { readonly refused: string }): void {
+      const from = shown();
+
+      if (kinds.settle(target, opId, outcome) && shown() === from && other() === null) {
+        restoreBox();
+      }
+    },
     /** Whether the mic is held, its release sending the box, so the hold-to-talk button and key wait for it. */
     micHeld: (): boolean => slice.get().micHold !== null,
     /** Whether dictation is on, which shows the composer on every tab. */
@@ -983,34 +1140,18 @@ export function composerFeature(
     micKey,
     /** Starts dictation into the box, as a tap of the mic does. */
     dictate: (): void => startDictation(),
-    /** Whether the session shown takes a message: Send's condition, which the hold-to-talk button shares. */
-    talks,
+    /** Whether the session shown takes a reply: Send's condition for a reply, which the hold-to-talk button shares. */
+    talks: replies,
     hidden,
     Shows,
     /**
-     * The note above the composer while New session in this work item…'s draft shows, with its harness switch, Model list and Cancel; null without one. The
-     * page draws it, since the ended or earlier session's note shares its place.
+     * The note above the composer while a draft of another kind shows, such as New session in this work item…'s with its harness switch, Model
+     * list and Cancel; null without one. The page draws it, since the ended or earlier session's note shares its place.
      */
     draftNote(): VNode | null {
-      const draft = newSession.get();
+      const spec = other();
 
-      return draft === null || !newSession.shown() ? null : (
-        <DraftNote
-          draft={draft}
-          harness={(id) => {
-            newSession.harness(id, text());
-            box.current?.focus();
-          }}
-          model={(model) => newSession.model(model, text())}
-          otherModel={(name) => newSession.otherModel(name, text())}
-          mode={(mode) => newSession.mode(mode, text())}
-          cancel={() => {
-            if (newSession.leave()) {
-              restoreBox();
-            }
-          }}
-        />
-      );
+      return spec === null ? null : spec.note(kinds.get()!, controls);
     },
 
     // ---- Commands ----
@@ -1034,7 +1175,7 @@ export function composerFeature(
     async sendWords(workItemId: string, sessionId: string, words: string): Promise<void> {
       const current = session.session();
 
-      if (words.trim() === '' || shown() !== workItemId || current?.id !== sessionId || !talks()) {
+      if (words.trim() === '' || shown() !== workItemId || current?.id !== sessionId || !replies()) {
         return;
       }
 
@@ -1066,26 +1207,15 @@ export function composerFeature(
      * The dropdown's New session in this work item…: an empty draft in the shown work item, its composer focused; nothing starts until its first
      * message is sent. The work item's own draft is kept for when the page goes back to its session.
      */
-    newSession(): void {
-      const workItemId = session.scope()?.workItemId ?? null;
-
-      if (workItemId === null) {
-        return;
+    newSession: (): void => openDraft('new-session'),
+    openDraft,
+    /** The page chose another work item or session: a draft of a kind that goes then, as New session in this work item…'s, goes unsent, and the list closes. */
+    leave(): void {
+      if (other()?.dropsOnLeave === true) {
+        endPress('draft-leave');
       }
 
-      // The words still being heard go to the work item's own draft.
-      dictation.finish('new-session');
-      keep();
-      set({ text: '' });
-      newSession.start(keyOf(workItemId), text);
-      editing.reset();
-      list.close();
-      showError(null);
-      box.current?.focus();
-    },
-    /** The page chose another work item or session: New session in this work item…'s draft goes unsent, and the list closes. */
-    leave(): void {
-      if (newSession.leave()) {
+      if (kinds.leave()) {
         restoreBox();
       }
 

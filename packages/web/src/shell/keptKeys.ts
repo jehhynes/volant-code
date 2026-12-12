@@ -7,7 +7,7 @@ import type { DeviceStorage } from './deviceStorage.js';
 export const KEYS_OF = 'volant.keysOf';
 
 /** The kept records whose keys are work item IDs, by their storage keys (drafts.ts, attachments.tsx, messageSends.ts, artifactState.ts). */
-const BY_ITEM = ['volant.drafts', 'volant.newDrafts', 'volant.attachments', 'volant.sendOps', 'volant.artifactsSeen'];
+const BY_ITEM = ['volant.drafts', 'volant.newDrafts', 'volant.composerDrafts', 'volant.attachments', 'volant.sendOps', 'volant.artifactsSeen'];
 /** The work items whose draft holds dictated words (drafts.ts). */
 const DICTATED = 'volant.dictated';
 /** The question cards' drafts, each naming its session (drafts.ts). */

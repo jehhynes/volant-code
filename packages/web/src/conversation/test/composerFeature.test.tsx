@@ -12,7 +12,8 @@ import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { message, HARNESSES, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
 import { HIDDEN_STOP, NO_RESULT, NO_RESULT_MS, SESSION_STOP } from '../dictation.js';
-import { keepNewDraft } from '../drafts.js';
+import { draftOf, keepKindDraft, keepOpenKind } from '../drafts.js';
+import type { DraftKindSpec, DraftOutcome } from '../kindDrafts.js';
 import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
 import { keyOf } from '../../test/pageKeys.js';
 import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
@@ -44,6 +45,8 @@ interface Options {
   /** Whether the page has the phone's layout. */
   phone?: boolean;
   fetch?: typeof globalThis.fetch;
+  /** The kind of draft a work item's composer holds when no other was opened. */
+  baseKind?: (item: string) => 'start' | null;
   /** The routes whose answers wait until the test gives them; null answers every one at once. */
   hold?: RegExp | null;
   /** Answers by route name; a send not held is taken, and any other route is refused. */
@@ -69,7 +72,7 @@ function heldFetch() {
  * of the session and of New session in this work item…'s draft. Each route it calls is recorded by name; the routes `hold` names wait until the
  * test answers them (sends by default). The page's toast shows what the composer says.
  */
-function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, page: reads = {}, phone = false }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, page: reads = {}, phone = false, baseKind = () => null }: Options = {}) {
   const host = document.createElement('div');
   const note = document.createElement('div');
   const toastHost = document.createElement('div');
@@ -147,12 +150,13 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       tabs: { homeShown: reads.homeShown ?? (() => true), homeChosen: reads.homeChosen ?? reads.homeShown ?? (() => true), showHome: reads.showHome ?? (() => {}) },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
+      baseKind,
     },
   );
   const drawNote = (): void => mount(note, composer.draftNote());
 
-  shownSession.subscribe(drawNote);
-  composer.newDraft.subscribe(drawNote);
+  // The page's tree draws the note again on any slice's change, a kind's own choices included.
+  store.changes([]).subscribe(drawNote);
   drawNote();
 
   const box = host.querySelector('textarea')!;
@@ -1113,7 +1117,7 @@ describe('New session in this work item…', () => {
     expect(draftPosts()).toHaveLength(2);
     expect(draftPosts().at(-1)!.body['opId']).toBe(refused);
     expect(note.querySelector('.draft-note')).toBeNull();
-    expect(composer.newDraft.drafting(String(scope.workItemId))).toBe(false);
+    expect(composer.drafts.drafting(String(scope.workItemId))).toBe(false);
     expect(input.value).toBe('The work item draft');
     close();
   });
@@ -1150,7 +1154,7 @@ describe('New session in this work item…', () => {
     const reselect = () => again.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
 
     await flush();
-    expect(again.composer.newDraft.drafting(String(scope.workItemId))).toBe(true);
+    expect(again.composer.drafts.drafting(String(scope.workItemId))).toBe(true);
     expect(reselect().value).toBe(':other');
     expect(again.note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!.value).toBe('claude-next');
 
@@ -1170,7 +1174,8 @@ describe('New session in this work item…', () => {
   });
 
   it("shows a kept model its harness no longer lists under Other…, so the list shows what is sent", async () => {
-    keepNewDraft(String(scope.workItemId), { harness: 'claude', model: 'retired-model', otherModel: '', mode: '', text: 'Hello', opId: 'kept' });
+    keepKindDraft({ item: String(scope.workItemId), kind: 'new-session' }, { text: 'Hello', dictated: false, prompt: null, opId: 'kept', fields: { harness: 'claude', model: 'retired-model', otherModel: '', mode: '' }, sent: false });
+    keepOpenKind(String(scope.workItemId), 'new-session');
 
     const { note, close } = start({ session: session({ harness: 'claude' }) }, { answers: { [LIST]: harnesses('claude') } });
 
@@ -1202,7 +1207,8 @@ describe('New session in this work item…', () => {
   });
 
   it("keeps another work item's draft shown when a draft's first message is taken after the page moved to that work item", async () => {
-    keepNewDraft('2', { harness: 'codex', model: '', otherModel: '', mode: '', text: 'The other first message', opId: 'kept' });
+    keepKindDraft({ item: '2', kind: 'new-session' }, { text: 'The other first message', dictated: false, prompt: null, opId: 'kept', fields: { harness: 'codex', model: '', otherModel: '', mode: '' }, sent: false });
+    keepOpenKind('2', 'new-session');
 
     const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { [LIST]: harnesses('codex') } });
 
@@ -1214,7 +1220,7 @@ describe('New session in this work item…', () => {
     page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
     await flush();
-    expect(composer.newDraft.drafting('2')).toBe(true);
+    expect(composer.drafts.drafting('2')).toBe(true);
     expect(box.value).toBe('The other first message');
     close();
   });
@@ -1232,7 +1238,7 @@ describe('New session in this work item…', () => {
     const second = start({}, { answers });
 
     await flush();
-    expect(second.composer.newDraft.drafting(String(scope.workItemId))).toBe(true);
+    expect(second.composer.drafts.drafting(String(scope.workItemId))).toBe(true);
     expect(second.box.value).toBe('Start over');
     expect(second.note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
     second.note.querySelector<HTMLElement>('.draft-note .session-resume')!.click();
@@ -1246,6 +1252,168 @@ describe('New session in this work item…', () => {
     expect(third.note.querySelector('.draft-note')).toBeNull();
     expect(third.box.value).toBe('');
     third.close();
+  });
+});
+
+describe('drafts of other kinds in the composer', () => {
+  /**
+   * A kind whose sends the test answers one by one, named Start, which an empty box sends by its button alone, with a note whose Cancel goes
+   * back to the reply.
+   */
+  const startKind = (answers: Array<(outcome: DraftOutcome) => void>, sent: string[]): DraftKindSpec => ({
+    kind: 'start',
+    label: 'Guidance',
+    placeholder: () => 'Guidance for the session (optional)',
+    button: () => ({ label: 'Start', title: 'Start (Enter)' }),
+    note: (_draft, controls) => (
+      <div class="start-note">
+        <button type="button" class="start-cancel" onClick={controls.cancel}>
+          Cancel
+        </button>
+      </div>
+    ),
+    chips: () => <span class="start-chip">Opus</span>,
+    dictates: false,
+    ready: (_draft, text, via) => via === 'button' || text.trim() !== '',
+    send: (_draft, text) => (sent.push(text), new Promise((resolve) => answers.push(resolve))),
+    dropsOnLeave: false,
+    opened: () => {},
+    fields: () => null,
+    closed: () => {},
+  });
+
+  it('shows the kind it drafts, sends by Enter or its button as the kind allows, read-only until the answer, then takes the reply back', async () => {
+    const answers: Array<(outcome: DraftOutcome) => void> = [];
+    const sent: string[] = [];
+    const { box, type, key, send, host, note, composer, close } = start();
+
+    composer.register(startKind(answers, sent));
+    type('A reply in progress');
+    composer.openDraft('start');
+    await flush();
+
+    expect(host.querySelector('.composer')!.getAttribute('data-draft-kind')).toBe('start');
+    expect(box.getAttribute('aria-label')).toBe('Guidance');
+    expect(box.placeholder).toBe('Guidance for the session (optional)');
+    expect(box.value).toBe('');
+    expect(send().textContent).toBe('Start');
+    expect(send().getAttribute('aria-label')).toBe('Start');
+    expect(host.querySelector('.start-chip')?.textContent).toBe('Opus');
+    expect(note.querySelector('.start-note')).not.toBeNull();
+    expect(host.querySelector<HTMLButtonElement>('button.attach')!.disabled).toBe(true);
+    expect(composer.drafts.kindOf('1')).toBe('start');
+
+    // Enter on the empty box sends nothing, as this kind asks; its button does.
+    key('Enter');
+    await flush();
+    expect(sent).toEqual([]);
+    send().click();
+    await flush();
+    expect(sent).toEqual(['']);
+    expect(box.readOnly).toBe(true);
+    expect(host.classList.contains('sending')).toBe(true);
+    expect(send().disabled).toBe(true);
+
+    answers.shift()!({ done: true });
+    await flush();
+    expect(host.querySelector('.composer')!.getAttribute('data-draft-kind')).toBe('reply');
+    expect(send().getAttribute('aria-label')).toBe('Send');
+    expect(box.value).toBe('A reply in progress');
+    expect(box.readOnly).toBe(false);
+    close();
+  });
+
+  it('keeps a refused draft with its text, and Cancel goes back to the reply, with a refused reply given back below it', async () => {
+    const answers: Array<(outcome: DraftOutcome) => void> = [];
+    const sent: string[] = [];
+    const { box, type, key, pending, note, composer, close } = start();
+
+    composer.register(startKind(answers, sent));
+    type('first words');
+    key('Enter');
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+    type('Still typing');
+    composer.openDraft('start');
+    type('Run the tests first');
+    key('Enter');
+    answers.shift()!({ refused: 'The ticket is no longer assigned to you.' });
+    await flush();
+    expect(box.value).toBe('Run the tests first');
+    expect(box.readOnly).toBe(false);
+
+    // The reply sent earlier is refused while the draft shows: it goes back to the reply, not into the draft.
+    composer.notSent(message('m1', 9, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: 'first words' }), 'The session ended.', false);
+    expect(box.value).toBe('Run the tests first');
+
+    note.querySelector<HTMLButtonElement>('.start-cancel')!.click();
+    await flush();
+    expect(box.value).toBe('Still typing\n\nfirst words');
+    expect(composer.drafts.kindOf('1')).toBe('reply');
+    close();
+  });
+
+  it("shows a work item's base kind in place of the reply, and again after it went or was cancelled", async () => {
+    const answers: Array<(outcome: DraftOutcome) => void> = [];
+    const sent: string[] = [];
+    let base: 'start' | null = 'start';
+    const { box, type, key, host, note, composer, page, close } = start({}, { baseKind: () => base });
+    const kind = () => host.querySelector('.composer')!.getAttribute('data-draft-kind');
+
+    expect(kind()).toBe('reply');
+    composer.register({ ...startKind(answers, sent), ready: () => true });
+    expect(kind()).toBe('start');
+
+    // Enter starts it, empty, as a reply's Enter sends.
+    key('Enter');
+    await flush();
+    expect(sent).toEqual(['']);
+    answers.shift()!({ done: true });
+    await flush();
+    expect(kind()).toBe('start');
+    expect(composer.drafts.shown()?.opId).not.toBe('op-1');
+
+    type('Guidance');
+    note.querySelector<HTMLButtonElement>('.start-cancel')!.click();
+    expect(kind()).toBe('start');
+    expect(box.value).toBe('');
+
+    // The work item starts elsewhere: its composer takes the reply.
+    base = null;
+    page.show({ session: session({ id: 's2' }) });
+    expect(kind()).toBe('reply');
+    close();
+  });
+
+  it('gives a message of no work item back to the reply, not to the draft shown', () => {
+    const { box, type, composer, close } = start();
+
+    composer.register(startKind([], []));
+    type('A reply');
+    composer.openDraft('start');
+    type('Guidance');
+    composer.giveBack(null, 'Given back', 'The session ended.');
+    expect(box.value).toBe('Guidance');
+    close();
+    expect(draftOf('1')).toBe('A reply\n\nGiven back');
+  });
+
+  it('ends dictation into a draft when it is cancelled, so its words never reach the reply', () => {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    const { box, type, mic, note, composer, close } = start();
+
+    composer.register({ ...startKind([], []), dictates: true });
+    type('A reply');
+    composer.openDraft('start');
+    mic()!.click();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['said into the draft', false]);
+
+    note.querySelector<HTMLButtonElement>('.start-cancel')!.click();
+    expect(box.value).toBe('A reply');
+    expect(composer.dictating()).toBe(false);
+    expect(draftOf('1')).toBe('A reply');
+    close();
   });
 });
 

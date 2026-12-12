@@ -135,7 +135,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   );
   const draw = (): void => mount(holdHost, h(hold.Button, { covered }));
 
-  for (const one of [shown, setting, composer, composer.newDraft]) one.subscribe(draw);
+  for (const one of [shown, setting, composer, composer.drafts]) one.subscribe(draw);
   document.body.append(composerHost, holdHost);
   draw();
 

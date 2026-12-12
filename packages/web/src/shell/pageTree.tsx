@@ -106,7 +106,7 @@ export interface PageTreeOwners {
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
-  readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'newDraft' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
+  readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly history: Pick<HistoryFeature, 'open'>;
@@ -255,7 +255,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const drafting = (): boolean => {
     const shown = session.scope()?.workItemId ?? null;
 
-    return composer.newDraft.drafting(shown === null ? null : composer.keyOf(shown));
+    return composer.drafts.drafting(shown === null ? null : composer.keyOf(shown), 'new-session');
   };
   /** The ended session's note's Resume, and the earlier session's Show current session and Stop session. */
   const endedActions: EndedNoteActions = { resume: () => void resuming.resume(), showCurrent: (workItemId) => openWorkItem(workItemId), stop: (sessionId) => void resuming.stop(sessionId) };

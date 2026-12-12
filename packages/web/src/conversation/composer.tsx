@@ -15,6 +15,7 @@ import { AttachedFiles } from './attachments.js';
 import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
 import { ContextMeter } from './contextMeter.js';
+import type { DraftKind } from './drafts.js';
 import type { NewDraft } from './newDraft.js';
 import { LiveWords, MicButton, useLiveWords } from './voiceControls.js';
 
@@ -52,6 +53,13 @@ export interface ComposerView {
   /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
   meter: ComponentProps<typeof ContextMeter> | null;
   mic: ComponentProps<typeof MicButton> | null;
+  /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
+  kind: DraftKind;
+  label: string;
+  /** The send button: null for Send's arrow; else a text button named for what it does, such as Start. */
+  button: { readonly label: string; readonly title: string } | null;
+  /** The chips the draft's kind puts in the toolbar; null for none. */
+  chips: VNode | null;
   /** The box and the meter's host, which the composer's own code reads. */
   box: RefObject<HTMLTextAreaElement | null>;
   meterHost: RefObject<HTMLSpanElement | null>;
@@ -138,7 +146,7 @@ function Box({ view }: { view: ComposerView }) {
       <textarea
         ref={view.box}
         rows={1}
-        aria-label="Message"
+        aria-label={view.label}
         aria-autocomplete="list"
         aria-controls="composer-list"
         aria-activedescendant={options ? composerOptionId(view.menu!.active) : undefined}
@@ -168,7 +176,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
         <span class="codicon codicon-check" aria-hidden="true"></span>
         <span>Sent. Its reply shows on the Agent tab.</span>
       </div>
-      <div class="composer">
+      <div class="composer" data-draft-kind={view.kind}>
         <div class="glass composer-menu" id="composer-list" role="listbox" hidden={menu === null} aria-label={menu === null ? undefined : menu.list.kind === 'files' ? 'Files' : 'Slash commands'}>
           {menu === null ? null : <Menu list={menu.list} active={menu.active} />}
         </div>
@@ -199,20 +207,21 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <span class="context-meter" ref={view.meterHost}>
               {view.meter === null ? null : <ContextMeter {...view.meter} />}
             </span>
+            {view.chips}
           </div>
           <div class="composer-end">
             <span class="composer-mic">{view.mic === null ? null : <MicButton {...view.mic} />}</span>
             {/* A press on Send leaves the focus in the box, so you can go on typing; Tab still reaches it. */}
             <button
-              class="send"
+              class={view.button === null ? 'send' : 'send send-text'}
               type="button"
-              title="Send (Enter)"
-              aria-label="Send"
+              title={view.button?.title ?? 'Send (Enter)'}
+              aria-label={view.button?.label ?? 'Send'}
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
               onClick={actions.send}
             >
-              <span class="codicon codicon-arrow-up"></span>
+              {view.button === null ? <span class="codicon codicon-arrow-up"></span> : view.button.label}
             </button>
           </div>
         </div>
@@ -304,17 +313,19 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
  * switch while more than one harness is installed, its Model list once the harnesses are listed, its Mode select for a harness whose modes switch, and Cancel, which goes back to the current
  * session and starts nothing.
  */
-export function DraftNote({ draft, harness, model, otherModel, mode, cancel }: { draft: NewDraft; harness(id: string): void; model(model: string): void; otherModel(name: string): void; mode(mode: SessionMode): void; cancel(): void }) {
+export function DraftNote({ draft, phase, harness, model, otherModel, mode, cancel }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness(id: string): void; model(model: string): void; otherModel(name: string): void; mode(mode: SessionMode): void; cancel(): void }) {
   const installed = draft.installed ?? [];
+  // Its choices are the ones sent once it is sent; Cancel waits only while the send is on its way.
+  const sending = phase !== 'editing';
 
   return (
     <div class="session-note draft-note" role="status">
       <span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>
-      <span class="session-note-text">{draft.sending ? 'Starting the session…' : 'New session. It starts when you send the first message.'}</span>
+      <span class="session-note-text">{phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'The server did not answer, so the session may have started. Cancel drops this draft.' : 'New session. It starts when you send the first message.'}</span>
       {installed.length > 1 ? (
         <div class="harness-switch" role="group" aria-label="Harness">
           {installed.map((one) => (
-            <button type="button" class="harness-option" data-harness={one.id} aria-pressed={one.id === draft.harness} disabled={draft.sending} onClick={() => harness(one.id)}>
+            <button type="button" class="harness-option" data-harness={one.id} aria-pressed={one.id === draft.harness} disabled={sending} onClick={() => harness(one.id)}>
               <HarnessMark harness={one.id} mark={one} class="harness-option-mark" />
               <span>{one.label}</span>
             </button>
@@ -323,11 +334,11 @@ export function DraftNote({ draft, harness, model, otherModel, mode, cancel }: {
       ) : null}
       {installed.length > 0 ? (
         <span class="draft-model">
-          <ModelSelect shown={draft} disabled={draft.sending} setModel={model} setOtherModel={otherModel} />
-          <ModeSelect offered={draft.modes[draft.harness]} mode={draft.mode} disabled={draft.sending} setMode={mode} />
+          <ModelSelect shown={draft} disabled={sending} setModel={model} setOtherModel={otherModel} />
+          <ModeSelect offered={draft.modes[draft.harness]} mode={draft.mode} disabled={sending} setMode={mode} />
         </span>
       ) : null}
-      <button type="button" class="session-resume" disabled={draft.sending} onClick={cancel}>
+      <button type="button" class="session-resume" disabled={phase === 'sending'} onClick={cancel}>
         Cancel
       </button>
     </div>
