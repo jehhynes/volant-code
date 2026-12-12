@@ -41,6 +41,21 @@ describe("a work item's worktrees", () => {
     expect(posted('/v1/conversation/worktree-seen')[0]).toEqual(expect.objectContaining({ pageKey: 'pk', scopeGen: 3, workItemId: 1, path: '/wt/web', stamp: 'stamp /wt/web' }));
   });
 
+  it('collapses and expands REPOSITORIES from its heading', async () => {
+    await start();
+
+    const heading = () => fixture.tree().querySelector<HTMLElement>('[data-section="repos"] .tree-row')!;
+
+    expect(heading().getAttribute('aria-expanded')).toBe('true');
+    act(() => heading().click());
+    await rendered();
+    expect(heading().getAttribute('aria-expanded')).toBe('false');
+    expect(repoRows()).toHaveLength(0);
+    act(() => heading().click());
+    await rendered();
+    expect(repoRows()).toHaveLength(3);
+  });
+
   it('shows no REPOSITORIES with one worktree, and names it in the bar in the chip’s place, with its path and branch in the tooltip', async () => {
     fixture.worktreeAnswers.push(answer([row('/wt', { session: true, branch: 'main' })]));
     await fixture.start(390);

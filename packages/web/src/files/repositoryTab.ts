@@ -6,7 +6,7 @@ import type { RequestDeps } from '../connection/request.js';
 import { nextReadVersion } from './readVersion.js';
 import { quoteText } from './fileView.js';
 import { keepWrap } from './wrapPreference.js';
-import { errorOf, newChoices, onDisk, pointName, rangeQuery, withRow } from './repositoryModel.js';
+import { errorOf, isOpen, newChoices, onDisk, pointName, rangeQuery, withRow } from './repositoryModel.js';
 import type { FileEntry, FileOpen, TreeChoices, TreeOption } from './repositoryModel.js';
 import type { FileSelection } from './repositoryFileView.js';
 import type { RepositorySlice } from './repository.js';
@@ -143,8 +143,7 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
     /** Opens or closes a tree row; true when it opened. */
     toggleRow(key: string): boolean {
       const choices = get().tree;
-      const fixed = key === 'files' || key === 'commits' || key === 'branch';
-      const open = fixed ? !choices.closed.has(key) : choices.open.has(key);
+      const open = isOpen(choices, key);
 
       update({ tree: withRow(choices, key, !open) });
       return !open;

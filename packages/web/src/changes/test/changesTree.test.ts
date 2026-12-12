@@ -924,6 +924,51 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
   });
 
+  it('lists the commits without Not pushed and Pushed while every commit is pushed', async () => {
+    fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 0, behind: 0, unpushed: [], fetchedAt: null } }];
+    await fixture.start();
+    await fixture.openTab();
+
+    expect(fixture.rows().slice(4)).toEqual([
+      ['query the match pool by exact distance', '3 h ago'],
+      ['drop HNSW rebuild job', '4 h ago'],
+      ['origin/201-exact-scan', 'up to date · never fetched here'],
+    ]);
+    expect(fixture.tree().querySelector('.push-group')).toBeNull();
+  });
+
+  it('collapses and expands Not pushed and Pushed from a click and from Left and Right, keeping the count', async () => {
+    fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 0, unpushed: [C3], fetchedAt: null } }];
+    await fixture.start();
+    await fixture.openTab();
+
+    const heading = (label: string) => fixture.row(label).querySelector<HTMLElement>('.tree-row')!;
+    const labels = () => fixture.rows().slice(4).map(([label]) => label);
+
+    expect([heading('Not pushed').getAttribute('aria-expanded'), heading('Pushed').getAttribute('aria-expanded')]).toEqual(['true', 'true']);
+    act(() => heading('Pushed').click());
+    await rendered();
+    expect(labels()).toEqual(['Not pushed', 'query the match pool by exact distance', 'Pushed', 'origin/201-exact-scan']);
+    expect(heading('Pushed').getAttribute('aria-expanded')).toBe('false');
+    expect(heading('Pushed').querySelector('.codicon-chevron-right')).not.toBeNull();
+    expect(fixture.row('Pushed').querySelector('.push-count')!.textContent).toBe('1');
+    act(() => heading('Pushed').click());
+    await rendered();
+    expect(labels()).toContain('drop HNSW rebuild job');
+
+    const press = async (key: string) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      await rendered();
+    };
+
+    heading('Not pushed').focus();
+    await press('ArrowLeft');
+    expect(labels()).toEqual(['Not pushed', 'Pushed', 'drop HNSW rebuild job', 'origin/201-exact-scan']);
+    expect(heading('Not pushed').getAttribute('aria-expanded')).toBe('false');
+    await press('ArrowRight');
+    expect(labels()).toContain('query the match pool by exact distance');
+  });
+
   it('puts every commit of a branch never pushed in Not pushed and says so, ending at the base, and lists a gone or detached branch flat', async () => {
     fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'none', ahead: 2, behind: null, unpushed: [C3, C2], fetchedAt: null } }];
     await fixture.start();

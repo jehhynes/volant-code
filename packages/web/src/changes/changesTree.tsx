@@ -294,7 +294,7 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
 /**
  * The branch's own commits split by its upstream: Not pushed, the commits the upstream lacks, then Pushed, each a group that folds and is left
  * out when empty, then the upstream's row with its counts as of the last fetch and the way to Outgoing; a branch never pushed, or one that tracks
- * the base, has every commit in Not pushed and says so.
+ * the base, has every commit in Not pushed and says so. While every commit is pushed, or git could not tell which are, the commits list ungrouped.
  */
 function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commits, useCommitterDate }: { stack: StackData; own: readonly string[]; depth: number; state: TreeState; now: number; shown: TreeRange; selectedPath: string | null; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
   const upstream = stack.upstream!;
@@ -303,6 +303,7 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
   const pushed = own.filter((sha) => !unpushed.has(sha));
   const never = upstream.state === 'none' || upstream.state === 'base';
   const base = stack.main.ref === null ? 'the base' : branchName(stack.main.ref, stack.refs.local);
+  const grouped = upstream.unpushed !== null && out.length > 0;
   const group = (key: string, label: string, ids: readonly string[], icon: string, sub: string | undefined) => {
     const open = isOpen(state, key);
     const outgoing = key === 'push:out';
@@ -321,10 +322,9 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
 
   return (
     <>
-      {/* Which commits are pushed could not be read: they show ungrouped. */}
-      {upstream.unpushed === null ? own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={depth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />) : null}
-      {upstream.unpushed === null ? null : group('push:out', 'Not pushed', out, 'cloud-upload', upstream.state === 'none' ? 'no upstream' : upstream.state === 'base' ? `tracks ${upstream.ref}` : undefined)}
-      {upstream.unpushed === null ? null : group('push:in', 'Pushed', pushed, 'cloud', undefined)}
+      {grouped ? null : own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={depth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />)}
+      {grouped ? group('push:out', 'Not pushed', out, 'cloud-upload', upstream.state === 'none' ? 'no upstream' : upstream.state === 'base' ? `tracks ${upstream.ref}` : undefined) : null}
+      {grouped ? group('push:in', 'Pushed', pushed, 'cloud', undefined) : null}
       {never ? (
         <p class="tree-note outgoing-note" style={`--depth: ${depth}`}>
           {own.length === 0 ? `Nothing to push: no commits since ${base}.` : `Not pushed yet: every commit since ${base} is outgoing.`}
