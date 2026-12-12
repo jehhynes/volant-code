@@ -657,7 +657,7 @@ describe('dictation with the browser speech recognition', () => {
       expect(dictation.running).toBe(true);
       expect(FakeRecognition.made).toHaveLength(0);
       expect(speech.speak).toHaveBeenCalledWith(utterances[0]);
-      expect(utterances[0]).toMatchObject({ text: PRIME_TEXT, volume: 1 });
+      expect(utterances[0]).toMatchObject({ text: PRIME_TEXT, volume: 0 });
 
       spoken(800);
       const recognition = FakeRecognition.last!;

@@ -3,7 +3,8 @@
 // getUserMedia first, abort() for stop(), a new recognition each time, continuous=false alone and waiting 10 seconds do not help; the one
 // recipe reported to work, by two people on iOS 27 in Safari and an installed web app, is: speech synthesis plays an utterance, the recognition
 // starts right after its end with continuous=false, and the page never ends a recognition with stop() or abort(), so each ends on its own.
-// A silent utterance (volume 0) left later recognitions deaf, so this one is spoken aloud: on iOS, the one sound besides the alert.
+// The page's only sound is the alert sound, so the utterance here is silent (volume 0); whether a silent one works as well is what the
+// `prime=` field of the server log's `Dictation ended:` line shows.
 import type { Recognition } from './dictation.js';
 
 /** The part of `speechSynthesis` the page uses. */
@@ -135,7 +136,7 @@ export class IosSpeech {
       const synthesis = this.synthesis;
 
       utterance = new this.Utterance(PRIME_TEXT);
-      utterance.volume = 1;
+      utterance.volume = 0;
       utterance.onend = () => give(ready, 'spoke', this.now() - at);
       utterance.onerror = (event) => give(ready, `error:${event.error}`, this.now() - at);
       timer = setTimeout(() => {
