@@ -12,9 +12,9 @@ beforeAll(() => isolateGit());
 const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 10_000 };
 
 /** Explore's deps over an in-memory record of learned folders, a work item 7 of ticket 1 from `source`, and that source's settings. */
-function deps(source = 'github', folders: string[] = []): ExplorerDeps & { learned: Map<string, string[]> } {
+function deps(source = 'github', folders: string[] = [], artifactsFolder = '.wip/artifacts'): ExplorerDeps & { learned: Map<string, string[]> } {
   const learned = new Map<string, string[]>();
-  const settings: Settings = { ...DEFAULT_SETTINGS, sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', explorerFolders: folders, options: {} } } };
+  const settings: Settings = { ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, artifactsFolder }, sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', explorerFolders: folders, options: {} } } };
 
   return {
     learned,
@@ -58,12 +58,14 @@ describe('explorer folder rules', () => {
 });
 
 describe('explorerFolders', gitTimeout, () => {
-  it("is the defaults, the work item's artifact folder, its source's folders and the learned ones, without a hidden one", async () => {
+  it("is the defaults, the work item's artifact folder when one is set, its source's folders and the learned ones, without a hidden one", async () => {
     const made = makeRepo({ 'a.md': 'a\n' });
     const explorer = deps('github', ['out/reports', 'pkg/node_modules/x']);
 
     explorer.learned.set(realpathSync.native(made.root), ['tmp/learned']);
     expect(await explorerFolders(explorer, scopeOf(made.root))).toEqual([...DEFAULT_EXPLORER_FOLDERS, '.wip/artifacts/w7', 'out/reports', 'tmp/learned']);
+    // With none set, as by default, no artifact folder.
+    expect(await explorerFolders(deps('github', ['out/reports'], ''), scopeOf(made.root))).toEqual([...DEFAULT_EXPLORER_FOLDERS, 'out/reports']);
   });
 
   it("takes no other source's folders, and no work item's folders in the browser", async () => {

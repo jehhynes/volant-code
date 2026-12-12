@@ -543,6 +543,8 @@ export interface HarnessPorts<Holder> {
   nodePath(): string;
   /** Whether Install hooks is on. */
   hooks(): boolean;
+  /** A work item's artifact folder for a session in `cwd`, from `sessions.artifactsFolder` (`artifactsDir`); null while that is empty. */
+  artifactsDir(cwd: string, workItemId: number): string | null;
   /** Whether the server has finished its startup and not begun to stop; a harness's timers and watches act only then. */
   running(): boolean;
   /** How long a session the server keeps may stay idle before it is released; a start flag can set a shorter limit for tests and live acceptance. */

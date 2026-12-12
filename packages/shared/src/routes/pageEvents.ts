@@ -76,6 +76,7 @@ export interface Hello {
   more?: boolean;
   state?: StateView | null;
   unread?: number;
+  /** The artifact folder an environment from before artifacts were announced lists its artifacts in, by `<owner>/<file>`; none from this build. */
   artifactsDir?: string | null;
   artifacts?: ArtifactView[];
   questions?: QuestionsView | null;

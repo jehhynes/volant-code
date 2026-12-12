@@ -2,7 +2,7 @@
 // harness and model it may continue on, and continues it: writes the file, then stops the session and starts the new one through the flow.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { artifactsDir } from '@volant/core/folders/paths';
+import { handoffsDir } from '@volant/core/folders/paths';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
 import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
 import type { HarnessKind } from '@volant/domain/contract/harness';
@@ -23,6 +23,8 @@ export interface HandoffDeps {
    * session, or why not. `made` runs with the session in the transaction that makes it.
    */
   start(workItemId: number, prompt: string, harness: string, model: string, made: (sessionId: string) => void, carried: Carried): Promise<{ sessionId: string } | { refused: string }>;
+  /** The work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); null while the setting is empty. */
+  artifactsDir(cwd: string, workItemId: number): string | null;
   now(): number;
 }
 
@@ -160,11 +162,16 @@ export class Handoffs {
       return { refused: fitText(conversation.tokens, file?.readTokens ?? conversation.tokens, target.harnessLabel, target.modelLabel, target.window) };
     }
 
-    const folder = artifactsDir(conversation.latest.cwd, workItemId);
+    // In the artifact folder when the operator set one, else in a folder of the session's own that ignores itself in git, so no repository
+    // needs a .gitignore entry for it.
+    const folder = this.deps.artifactsDir(conversation.latest.cwd, workItemId) ?? handoffsDir(conversation.latest.cwd, workItemId);
     let path = join(folder, fileName(this.deps.now(), 1));
 
     try {
       await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, '.gitignore'), '*\n', { flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
 
       // A file already written, by a handoff in the same minute, is kept: the session that file's prompt names reads it.
       for (let copy = 2; !(await createdWith(path, file.markdown)); copy++) {

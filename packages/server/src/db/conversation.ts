@@ -6,13 +6,17 @@ import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
 import type { ConversationStore, ReplyBlock } from '@volant/domain/contract/conversation';
 
-/** A file outside a work item's artifact folder that an artifact tag named: `path` is its real path. */
-export interface ExternalArtifact {
+/** A file a reply or report announced as an artifact of a work item: `path` is its real path, `at` when it was first announced. */
+export interface StoredArtifact {
   id: number;
   path: string;
   title: string | null;
   kind: string | null;
   at: number;
+  /** When it was last announced. */
+  announcedAt: number;
+  /** Its `<owner>/<file>` name in the artifact folder, for an artifact listed there before artifacts were announced. */
+  legacyName: string | null;
 }
 
 /** A question the operator dismissed, with the answer message that told the session, or null while none has. */
@@ -155,17 +159,19 @@ export function decodeDismissal(row: StoredRow): QuestionDismissal {
 
 const CARRIED = json(isList, 'a JSON list');
 
-const EXTERNAL_ARTIFACT: Columns<ExternalArtifact> = {
+const ARTIFACT: Columns<StoredArtifact> = {
   id: number,
   path: text,
   title: optionalText,
   kind: optionalText,
   at: number,
+  announcedAt: number,
+  legacyName: optionalText,
 };
 
-/** Reads an `externalArtifacts` row; throws naming the column when the row does not hold an external artifact. */
-export function decodeExternalArtifact(row: StoredRow): ExternalArtifact {
-  return readRow('externalArtifacts', EXTERNAL_ARTIFACT, row);
+/** Reads an `artifacts` row; throws naming the column when the row does not hold an artifact. */
+export function decodeArtifact(row: StoredRow): StoredArtifact {
+  return readRow('artifacts', ARTIFACT, row);
 }
 
 /** The fields given, without those given as undefined, which change nothing. */
@@ -617,28 +623,61 @@ export class ConversationQueries implements ConversationStore {
     return marked;
   }
 
-  /** A work item's external artifacts, in the order they were first named. */
-  externalArtifacts(workItemId: number): ExternalArtifact[] {
-    return this.#all('SELECT id, path, title, kind, at FROM externalArtifacts WHERE workItemId = ? ORDER BY id', workItemId).map(decodeExternalArtifact);
+  /** A work item's artifacts, in the order they were first announced. */
+  artifacts(workItemId: number): StoredArtifact[] {
+    return this.#all('SELECT id, path, title, kind, at, announcedAt, legacyName FROM artifacts WHERE workItemId = ? ORDER BY id', workItemId).map(decodeArtifact);
   }
 
   /**
-   * Keeps a file an artifact tag named for a work item, by its real path: once, with its first ID and time, and the title and kind of the latest
-   * tag. Whether that changed what was kept; nothing is kept for a work item no longer stored.
+   * Keeps a file a reply or report announced for a work item, by its real path: once, with its first ID and time, and the time, title and kind
+   * of its latest announcement, which an earlier one read again does not move back. Whether that changed what was kept; nothing
+   * is kept for a work item no longer stored.
    */
-  addExternalArtifact(workItemId: number, path: string, title: string | null, kind: string | null, at: number): boolean {
+  announceArtifact(workItemId: number, path: string, title: string | null, kind: string | null, at: number): boolean {
     if (this.#get('SELECT 1 FROM workItems WHERE id = ?', workItemId) === undefined) {
       return false;
     }
 
-    const before = this.#get('SELECT title, kind FROM externalArtifacts WHERE workItemId = ? AND path = ?', workItemId, path);
+    const before = this.#get('SELECT title, kind, announcedAt FROM artifacts WHERE workItemId = ? AND path = ?', workItemId, path);
 
-    if (before !== undefined && optionalText.read(before['title'], 'externalArtifacts', 'title') === title && optionalText.read(before['kind'], 'externalArtifacts', 'kind') === kind) {
+    const latest = before === undefined ? null : number.read(before['announcedAt'], 'artifacts', 'announcedAt');
+
+    // The same announcement read again, or an earlier one, changes nothing.
+    if (latest !== null && (latest > at || (latest === at && optionalText.read(before!['title'], 'artifacts', 'title') === title && optionalText.read(before!['kind'], 'artifacts', 'kind') === kind))) {
       return false;
     }
 
-    this.#run('INSERT INTO externalArtifacts (workItemId, path, title, kind, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET title = excluded.title, kind = excluded.kind', workItemId, path, title, kind, at);
+    this.#run(
+      // An earlier announcement read again after a later one keeps the later one's title and kind.
+      'INSERT INTO artifacts (workItemId, path, title, kind, at, announcedAt) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET title = CASE WHEN excluded.announcedAt >= announcedAt THEN excluded.title ELSE title END, kind = CASE WHEN excluded.announcedAt >= announcedAt THEN excluded.kind ELSE kind END, announcedAt = MAX(announcedAt, excluded.announcedAt)',
+      workItemId,
+      path,
+      title,
+      kind,
+      at,
+      at,
+    );
     return true;
+  }
+
+  /**
+   * Keeps a file the artifact folder listed before artifacts were announced, under its `<owner>/<file>` name there, as announced at `at`; a file
+   * already announced keeps its row and takes the name. Its artifact.
+   */
+  importArtifact(workItemId: number, path: string, legacyName: string, at: number): StoredArtifact {
+    this.#run('INSERT INTO artifacts (workItemId, path, title, kind, at, announcedAt, legacyName) VALUES (?, ?, NULL, NULL, ?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET legacyName = COALESCE(legacyName, excluded.legacyName)', workItemId, path, at, at, legacyName);
+
+    return decodeArtifact(this.#get('SELECT id, path, title, kind, at, announcedAt, legacyName FROM artifacts WHERE workItemId = ? AND path = ?', workItemId, path)!);
+  }
+
+  /** The work items whose artifact folder start has not read yet (`announceFolderArtifacts`). */
+  folderMoves(): number[] {
+    return this.#all('SELECT workItemId FROM artifactFolderMoves ORDER BY workItemId').map((row) => number.read(row['workItemId'], 'artifactFolderMoves', 'workItemId'));
+  }
+
+  /** Marks a work item's artifact folder read. */
+  folderMoved(workItemId: number): void {
+    this.#run('DELETE FROM artifactFolderMoves WHERE workItemId = ?', workItemId);
   }
 
   /** Advances every session's revision after a deleted work item took its sessions' conversations with it. */

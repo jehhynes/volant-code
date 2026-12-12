@@ -144,7 +144,9 @@ export class AppServer {
 }
 
 async function connectDaemon(deps: AppServerDeps, receive: (message: Json) => void, closed: (error: string) => void): Promise<RpcConnection> {
-  const env = { ...cliEnvironment(process.env), ...deps.env, ...executableDirOnPath(deps.codexPath()), CODEX_HOME: deps.codexHome };
+  // A thread's CLAUDE_ARTIFACTS_DIR is its own (`artifactsConfig`), never one the server inherited from a session that started it.
+  const { CLAUDE_ARTIFACTS_DIR: _inherited, ...inherited } = cliEnvironment(process.env);
+  const env = { ...inherited, ...deps.env, ...executableDirOnPath(deps.codexPath()), CODEX_HOME: deps.codexHome };
   await new Promise<void>((resolve, reject) => {
     const child = spawn(deps.codexPath(), ['app-server', 'daemon', 'start'], { env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     let stderr = '';

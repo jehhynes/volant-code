@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, truncateSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,7 @@ import { questionCardOpen } from '../../flow/flowRunner.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
-import { openPageFile } from '../../files/localFiles.js';
+import { LOCAL_RAW_MAX_BYTES, openPageFile } from '../../files/localFiles.js';
 import { draftArtifacts } from '../draftArtifacts.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, pageEventsOf, onWorkItem, select } from './conversationFixtures.js';
 import { declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
@@ -120,7 +120,7 @@ describe('ConversationService artifacts', () => {
     const report = join(real, 'research', 'report', 'summary.md');
     const page = join(real, 'w12', 'plans', 'page.html');
 
-    for (const [path, text] of [[report, '---\nkind: research\ntitle: Speech engines\n---\n'], [page, '<title>Page</title>'], [join(real, 'w12', 'plans', 'page', 'a.png'), ''], [join(real, 'w12', 'plans', 'secret.txt'), ''], [join(real, 'w12', '.git', 'config'), ''], [join(real, '.volant', 'server.json'), '{}'], [join(real, 'w12', '.wip', 'artifacts', 'w2', 'chat', 'copy.md'), '']] as const) {
+    for (const [path, text] of [[report, '---\nkind: research\ntitle: Speech engines\n---\n'], [page, '<title>Page</title>'], [join(real, 'w12', 'plans', 'page', 'a.png'), ''], [join(real, 'w12', 'plans', 'secret.txt'), ''], [join(real, 'w12', '.git', 'config'), ''], [join(real, 'w12', 'plans', '.hidden.md'), ''], [join(real, '.volant', 'server.json'), '{}'], [join(real, 'w12', '.wip', 'artifacts', 'w2', 'chat', 'copy.md'), '']] as const) {
       mkdirSync(join(path, '..'), { recursive: true });
       writeFileSync(path, text);
     }
@@ -132,30 +132,35 @@ describe('ConversationService artifacts', () => {
     const mine = openPage(2);
     const others = openPage(3);
 
-    tag('s2', [{ path: report.replaceAll('\\', '/') }, { path: 'plans/page.html', title: 'The page', kind: 'demo' }, { path: 'plans/missing.md' }, { path: '.git/config' }, { path: join(real, '.volant', 'server.json') }, { path: '.wip/artifacts/w2/chat/copy.md' }, { path: 'plans' }]);
+    tag('s2', [{ path: report.replaceAll('\\', '/') }, { path: 'plans/page.html', title: 'The page', kind: 'demo' }, { path: 'plans/missing.md' }, { path: '.git/config' }, { path: join(real, '.volant', 'server.json') }, { path: '.wip/artifacts/w2/chat/copy.md' }, { path: 'plans' }, { path: 'plans/.hidden.md' }]);
 
-    expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page]);
+    const copy = join(real, 'w12', '.wip', 'artifacts', 'w2', 'chat', 'copy.md');
+
+    // A file in the artifact folder is announced as any other.
+    expect(store.conversations.artifacts(2).map((one) => one.path)).toEqual([report, page, copy]);
     // Each file a tag named is offered to Explore with its session's folder, which learns its folder when git ignores it; refused tags are not.
     expect(tagged).toEqual([
       [w12, report],
       [w12, page],
+      [w12, copy],
     ]);
     expect(logged).toEqual(expect.arrayContaining([
       'session s2: artifact tag "plans/missing.md" ignored: no such file',
       'session s2: artifact tag ".git/config" ignored: in a .git folder',
       `session s2: artifact tag ${JSON.stringify(join(real, '.volant', 'server.json'))} ignored: in the Volant Code folder`,
-      'session s2: artifact tag ".wip/artifacts/w2/chat/copy.md" ignored: in the artifact folder, which lists it already',
       'session s2: artifact tag "plans" ignored: not a file',
+      'session s2: artifact tag "plans/.hidden.md" ignored: its file name cannot name an artifact',
     ]));
-    expect(mine.frames.filter((frame) => frame.type === 'artifact').map((frame) => (frame['artifact'] as { path: string }).path)).toEqual(['@1/summary.md', '@2/page.html']);
+    expect(mine.frames.filter((frame) => frame.type === 'artifact').map((frame) => (frame['artifact'] as { path: string }).path)).toEqual(['@1/summary.md', '@2/page.html', '@3/copy.md']);
     expect(others.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
 
-    // A page's hello lists them among the folder's artifacts, newest first.
+    // A page's hello lists them newest first, each announced at the reply's time, here the server's, since the store holds no reply r1.
     expect(pageEvents.hello(mine.key)['artifacts']).toEqual([
-      { path: '@2/page.html', owner: 'external', kind: 'demo', title: 'The page', ext: 'html', type: 'html', updatedAt: 3_000_000, file: page.replaceAll('\\', '/') },
-      { path: '@1/summary.md', owner: 'external', kind: 'research', title: 'Speech engines', ext: 'md', type: 'markdown', updatedAt: 2_000_000, file: report.replaceAll('\\', '/') },
-      expect.objectContaining({ path: 'chat/copy.md' }),
+      { path: '@2/page.html', owner: 'plans', kind: 'demo', title: 'The page', ext: 'html', type: 'html', updatedAt: 3_000_000, file: page.replaceAll('\\', '/'), announcedAt: NOW },
+      { path: '@1/summary.md', owner: 'report', kind: 'research', title: 'Speech engines', ext: 'md', type: 'markdown', updatedAt: 2_000_000, file: report.replaceAll('\\', '/'), announcedAt: NOW },
+      expect.objectContaining({ path: '@3/copy.md', owner: 'chat', updatedAt: 1_000_000 }),
     ]);
+    expect(pageEvents.hello(mine.key)['artifactsDir']).toBeUndefined();
 
     // A served file comes open, checked as the file listed; the route's stream closes it.
     const served = (name: string) => {
@@ -177,12 +182,21 @@ describe('ConversationService artifacts', () => {
     expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@2/../.git/config'))).toBeNull();
     writeFileSync(join(real, 'top.md'), '# Top');
     tag('s2', [{ path: join(real, 'top.md') }]);
-    expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page, join(real, 'top.md')]);
-    expect(served('@3/w12/plans/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
-    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@3/.volant/server.json'))).toBeNull();
-    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@3/w12/.git/config'))).toBeNull();
+    expect(store.conversations.artifacts(2).map((one) => one.path)).toEqual([report, page, copy, join(real, 'top.md')]);
+    expect(served('@4/w12/plans/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@4/.volant/server.json'))).toBeNull();
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@4/w12/.git/config'))).toBeNull();
     expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@9/summary.md'))).toBeNull();
     expect(onWorkItem(scopes, others.key, (scope) => service.artifactFile(scope, '@1/summary.md'))).toBeNull();
+
+    // The announced file streams at any size; a file beside it, at most LOCAL_RAW_MAX_BYTES.
+    const big = join(real, 'w12', 'plans', 'big.bin');
+
+    writeFileSync(big, '');
+    truncateSync(big, LOCAL_RAW_MAX_BYTES + 1);
+    expect(served('@2/big.bin')).toBeNull();
+    truncateSync(join(real, 'top.md'), LOCAL_RAW_MAX_BYTES + 1);
+    expect(served('@4/top.md')).toMatchObject({ path: join(real, 'top.md'), size: LOCAL_RAW_MAX_BYTES + 1 });
 
     // A tag naming a kept file again changes nothing, and a file that goes is removed.
     const sent = mine.frames.length;
@@ -195,7 +209,7 @@ describe('ConversationService artifacts', () => {
     service.stop();
   });
 
-  it("names an approval's draft by its artifact: one of the artifact folder, or a file elsewhere it lists as a tag does, keeping a tag's title", async () => {
+  it("names an approval's draft by its artifact, announcing its file, in the artifact folder or elsewhere, as a tag does, keeping a tag's title", async () => {
     const { service, store, openPage, put, tag, w12, logged, tagged } = setup();
     const real = realpathSync.native(dir);
     const review = put(w12, 2, 'review-pr/review.md', '# Review', 1_000_000);
@@ -210,20 +224,19 @@ describe('ConversationService artifacts', () => {
     writeFileSync(join(real, '.volant', 'server.json'), '{}');
     tag('s2', [{ path: tagged1, title: 'Tagged reply' }]);
 
-    expect(service.artifactNamed(2, w12, review)).toEqual({ name: 'review-pr/review.md' });
-    expect(service.artifactNamed(2, w12, reply)).toEqual({ name: '@2/reply.md' });
+    expect(service.artifactNamed(2, w12, review)).toEqual({ name: '@2/review.md' });
+    expect(service.artifactNamed(2, w12, reply)).toEqual({ name: '@3/reply.md' });
     // A file named again, or one a tag named, keeps its artifact and the tag's title.
-    expect(service.artifactNamed(2, w12, reply)).toEqual({ name: '@2/reply.md' });
+    expect(service.artifactNamed(2, w12, reply)).toEqual({ name: '@3/reply.md' });
     expect(service.artifactNamed(2, w12, tagged1)).toEqual({ name: '@1/tagged.md' });
-    expect(store.conversations.externalArtifacts(2).map((one) => [one.path, one.title])).toEqual([[tagged1, 'Tagged reply'], [reply, null]]);
-    expect(tagged).toEqual([[w12, tagged1], [w12, reply]]);
-    expect(logged).toContain(`work item 2: external artifact ${reply}`);
-    await vi.waitFor(() => expect(mine.frames.filter((frame) => frame.type === 'artifact').map((frame) => (frame['artifact'] as { path: string }).path)).toContain('@2/reply.md'), { timeout: 5_000 });
+    expect(store.conversations.artifacts(2).map((one) => [one.path, one.title])).toEqual([[tagged1, 'Tagged reply'], [realpathSync.native(review), null], [reply, null]]);
+    expect(tagged).toEqual([[w12, tagged1], [w12, realpathSync.native(review)], [w12, reply]]);
+    expect(logged).toContain(`work item 2: artifact announced: ${reply}`);
+    await vi.waitFor(() => expect(mine.frames.filter((frame) => frame.type === 'artifact').map((frame) => (frame['artifact'] as { path: string }).path)).toEqual(expect.arrayContaining(['@2/review.md', '@3/reply.md'])), { timeout: 5_000 });
 
     expect(service.artifactNamed(2, w12, join(real, 'drafts', 'gone.md'))).toEqual({ why: 'no such file' });
     expect(service.artifactNamed(2, w12, join(real, 'drafts'))).toEqual({ why: 'not a file' });
     expect(service.artifactNamed(2, w12, join(real, '.volant', 'server.json'))).toEqual({ why: 'in the Volant Code folder' });
-    expect(service.artifactNamed(2, w12, put(w12, 2, 'review-pr/review/shot.md', '', 1_000_000))).toEqual({ why: 'in the artifact folder but not an artifact, which is <owner>/<file>' });
     expect(service.artifactNamed(9, w12, reply)).toEqual({ why: 'its work item is gone' });
     // A dotfile is no name the artifact route serves.
     writeFileSync(join(real, 'drafts', '.reply.md'), '# Hidden');
@@ -248,25 +261,31 @@ describe('ConversationService artifacts', () => {
     store.work.setApproval(approval(3, reply));
 
     expect(run()).toBe(true);
-    // Each in the folder of its work item's latest session: work item 3's in w3, where no artifact folder holds the reply.
-    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, 'review-pr/review.md', '@1/reply.md']);
-    expect(store.conversations.externalArtifacts(3).map((one) => one.path)).toEqual([reply]);
+    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, '@1/review.md', '@2/reply.md']);
+    expect(store.conversations.artifacts(3).map((one) => one.path)).toEqual([reply]);
     expect(readFileSync(reply, 'utf8')).toBe('# Reply');
     expect(lines).toEqual([
       `work item 1: approval draft ${gone} is not an artifact: no such file`,
-      `work item 2: approval draft ${review} is now the artifact review-pr/review.md`,
-      `work item 3: approval draft ${reply} is now the artifact @1/reply.md`,
+      `work item 2: approval draft ${review} is now the artifact @1/review.md`,
+      `work item 3: approval draft ${reply} is now the artifact @2/reply.md`,
     ]);
+
+    // A work item whose artifact folder the start could not read yet keeps its draft for that folder's move.
+    store.work.setApproval(approval(2, 'review-pr/review.md'));
+    lines.length = 0;
+    expect(draftArtifacts({ work: store.work, sessions: store.sessions, pending: new Set([2]), artifactNamed: (workItemId, cwd, path) => service.artifactNamed(workItemId, cwd, path), log: (line) => lines.push(line) })).toBe(false);
+    expect(store.work.approval(2)?.draft).toBe('review-pr/review.md');
+    store.work.setApproval(approval(2, '@1/review.md'));
 
     // A later start names nothing again, and tries the draft whose file is gone once more.
     lines.length = 0;
     expect(run()).toBe(false);
-    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, 'review-pr/review.md', '@1/reply.md']);
+    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, '@1/review.md', '@2/reply.md']);
     expect(lines).toEqual([`work item 1: approval draft ${gone} is not an artifact: no such file`]);
     service.stop();
   });
 
-  it("names the artifact a local file is by real path, through another spelling, a junction or a symlink, and a tagged file, on its work item's pages only", async () => {
+  it("names the artifact a local file is by real path, through another spelling, a junction or a symlink, on its work item's pages only, and no file of the artifact folder not announced", async () => {
     const { service, openPage, put, tag, w12, scopes } = setup();
     const plan = put(w12, 2, 'chat/plan.md', '# Plan', 1_000_000);
     const summary = join(realpathSync.native(dir), 'research', 'summary.md');
@@ -281,19 +300,20 @@ describe('ConversationService artifacts', () => {
     const roots = { cwd: w12, folders: [dir], sessionIds: [] };
     const named = async (key: string, target: string) => (await openPageFile(roots, target, (real) => onWorkItem(scopes, key, (scope) => service.pageArtifactAt(scope, real))))?.view.artifact ?? null;
 
-    tag('s2', [{ path: summary }]);
-    expect(await named(mine.key, plan)).toBe('chat/plan.md');
-    expect(await named(mine.key, '.wip/artifacts/w2/chat/../chat/plan.md')).toBe('chat/plan.md');
-    expect(await named(mine.key, join(dir, 'alias', 'w2', 'chat', 'plan.md'))).toBe('chat/plan.md');
+    expect(await named(mine.key, plan)).toBeNull();
+    tag('s2', [{ path: summary }, { path: plan }]);
+    expect(await named(mine.key, plan)).toBe('@2/plan.md');
+    expect(await named(mine.key, '.wip/artifacts/w2/chat/../chat/plan.md')).toBe('@2/plan.md');
+    expect(await named(mine.key, join(dir, 'alias', 'w2', 'chat', 'plan.md'))).toBe('@2/plan.md');
     expect(await named(mine.key, summary)).toBe('@1/summary.md');
 
     if (process.platform === 'win32') {
-      expect(await named(mine.key, plan.toUpperCase())).toBe('chat/plan.md');
+      expect(await named(mine.key, plan.toUpperCase())).toBe('@2/plan.md');
     }
 
     try {
       symlinkSync(plan, join(w12, 'plan-link.md'), 'file');
-      expect(await named(mine.key, 'plan-link.md')).toBe('chat/plan.md');
+      expect(await named(mine.key, 'plan-link.md')).toBe('@2/plan.md');
     } catch (error) {
       // Windows makes a file symlink only with Developer Mode or as an administrator.
       if (!(error instanceof Error && 'code' in error && error.code === 'EPERM')) throw error;
@@ -306,62 +326,43 @@ describe('ConversationService artifacts', () => {
     expect(onWorkItem(scopes, 'k99', (scope) => service.pageArtifactAt(scope, realpathSync.native(plan)))).toBeNull();
   });
 
-  it('names a listed artifact that links to a deeper file of its artifact folder, and a file another artifact links to by its own name', async () => {
-    const { service, openPage, put, w12, scopes } = setup();
-    const plan = put(w12, 2, 'chat/plan.md', '# Plan', 1_000_000);
-    const deep = put(w12, 2, 'chat/notes/deep/real.md', '# Deep', 1_000_000);
-    const folder = join(w12, '.wip', 'artifacts', 'w2');
+  it("lists on its pages only the artifacts its work item announced, never a draft in the artifact folder, sends their changes, and stops following when its last stream closes", async () => {
+    const { w12, w3, service, open, put, tag } = setup();
+    const plan = put(w12, 2, 'chat/plan.md', '---\nkind: plan\ntitle: The plan\n---\n', 2_000_000);
 
-    try {
-      symlinkSync(deep, join(folder, 'chat', 'linked.md'), 'file');
-      symlinkSync(plan, join(folder, 'chat', 'same.md'), 'file');
-    } catch (error) {
-      // Windows makes a file symlink only with Developer Mode or as an administrator.
-      if (error instanceof Error && 'code' in error && error.code === 'EPERM') return;
-      throw error;
-    }
-
-    const mine = openPage(2);
-    const roots = { cwd: w12, folders: [dir], sessionIds: [] };
-    const named = async (target: string) => (await openPageFile(roots, target, (real) => onWorkItem(scopes, mine.key, (scope) => service.pageArtifactAt(scope, real))))?.view.artifact ?? null;
-
-    expect(await named(deep)).toBe('chat/linked.md');
-    expect(await named(join(folder, 'chat', 'linked.md'))).toBe('chat/linked.md');
-    expect(await named(plan)).toBe('chat/plan.md');
-    expect(await named(join(folder, 'chat', 'same.md'))).toBe('chat/plan.md');
-  });
-
-  it("lists the window's work item's artifacts in hello, sends its changes to its windows only, and stops watching when its last stream closes", async () => {
-    const { w12, w3, view, service, open, put } = setup();
-
-    put(w12, 2, 'chat/plan.md', '---\nkind: plan\ntitle: The plan\n---\n', 2_000_000);
-    // The earlier work item of the same worktree, and another work item, have their own folders.
+    // A draft no reply named, the earlier work item's file in the same worktree, and another work item's file.
+    put(w12, 2, 'chat/draft.md', '# Draft', 2_500_000);
     put(w12, 1, 'chat/old.md', '# Old', 2_000_000);
     put(w3, 3, 'chat/other.md', '# Other', 2_000_000);
+    tag('s2', [{ path: '.wip/artifacts/w2/chat/plan.md' }]);
+    tag('s3', [{ path: '.wip/artifacts/w3/chat/other.md' }]);
 
     const mine = open(2);
     const other = open(3);
-    const folder = open(null);
+    const none = open(null);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', artifactsDir: join(w12, '.wip', 'artifacts', 'w2'), artifacts: [{ path: 'chat/plan.md', owner: 'chat', kind: 'plan', title: 'The plan', ext: 'md', type: 'markdown', updatedAt: 2_000_000 }] });
-    expect(other.frames[0]).toMatchObject({ type: 'hello', artifactsDir: join(w3, '.wip', 'artifacts', 'w3'), artifacts: [{ path: 'chat/other.md' }] });
-    expect(folder.frames[0]).toMatchObject({ type: 'hello', scope: null, artifactsDir: null, artifacts: [] });
+    expect(mine.frames[0]).toMatchObject({ type: 'hello', artifacts: [{ path: '@1/plan.md', owner: 'chat', kind: 'plan', title: 'The plan', ext: 'md', type: 'markdown', updatedAt: 2_000_000, file: realpathSync.native(plan).replaceAll('\\', '/') }] });
+    expect(other.frames[0]).toMatchObject({ type: 'hello', artifacts: [{ path: '@2/other.md' }] });
+    expect(none.frames[0]).toMatchObject({ type: 'hello', scope: null, artifacts: [] });
 
-    put(w12, 2, 'chat/comparison-engines.md', '# Engines', 3_000_000);
-    await vi.waitFor(() => expect(mine.frames.filter((frame) => frame.type === 'artifact')).toEqual([expect.objectContaining({ artifact: expect.objectContaining({ path: 'chat/comparison-engines.md', title: 'Engines', updatedAt: 3_000_000 }) })]));
-    rmSync(join(w12, '.wip', 'artifacts', 'w2', 'chat', 'plan.md'));
-    await vi.waitFor(() => expect(mine.frames.at(-1)).toMatchObject({ type: 'artifact', artifact: { path: 'chat/plan.md' }, removed: true }));
+    // A file written lists only once a reply names it.
+    const engines = put(w12, 2, 'chat/comparison-engines.md', '# Engines', 3_000_000);
+
+    await new Promise((done) => setTimeout(done, 300));
+    expect(mine.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
+    tag('s2', [{ path: engines }]);
+    expect(mine.frames.filter((frame) => frame.type === 'artifact')).toEqual([expect.objectContaining({ artifact: expect.objectContaining({ path: '@3/comparison-engines.md', title: 'Engines', updatedAt: 3_000_000 }) })]);
+    writeFileSync(engines, '# Engines, again');
+    await vi.waitFor(() => expect(mine.frames.at(-1)).toMatchObject({ type: 'artifact', artifact: { path: '@3/comparison-engines.md', title: 'Engines, again' } }));
+    rmSync(plan);
+    await vi.waitFor(() => expect(mine.frames.at(-1)).toMatchObject({ type: 'artifact', artifact: { path: '@1/plan.md' }, removed: true }));
     expect(other.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
-    expect(folder.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
+    expect(none.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
 
     mine.stream.close();
     expect(service.watching()).toEqual([3]);
-    put(w12, 2, 'chat/late.md', '# Late', 4_000_000);
-    await new Promise((done) => setTimeout(done, 400));
-    expect(mine.frames.filter((frame) => frame.type === 'artifact')).toHaveLength(2);
-
-    // A window that opens again lists what the folder holds now.
-    expect(open(2).frames[0]).toMatchObject({ artifacts: [{ path: 'chat/late.md' }, { path: 'chat/comparison-engines.md' }] });
+    // A page that opens again lists what is announced and there now.
+    expect(open(2).frames[0]).toMatchObject({ artifacts: [{ path: '@3/comparison-engines.md' }] });
     expect(service.watching().sort()).toEqual([2, 3]);
     service.stop();
     expect(service.watching()).toEqual([]);
@@ -574,11 +575,25 @@ describe('the web page in the window scope rule', () => {
     writeFileSync(join(folder, '.wip', 'artifacts', 'w3', 'chat', 'plan.md'), '# Plan');
     writeFileSync(join(folder, '.wip', 'artifacts', 'w2', 'chat', 'other.md'), '# Other');
     store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, harnessRecord: heldRecord(true) }) as StoredSession);
+    store.conversations.announceArtifact(3, realpathSync.native(join(folder, '.wip', 'artifacts', 'w3', 'chat', 'plan.md')), null, null, 1);
+    store.conversations.announceArtifact(2, realpathSync.native(join(folder, '.wip', 'artifacts', 'w2', 'chat', 'other.md')), null, null, 1);
 
-    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, 'chat/plan.md'))).toBeNull();
+    const served = (name: string) => {
+      const file = onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, name));
+
+      if (file?.fd !== undefined) {
+        closeSync(file.fd);
+      }
+
+      return file;
+    };
+
+    expect(served('@1/plan.md')).toBeNull();
     select(scopes, service, page.key, { workItemId: 3 });
-    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, 'chat/plan.md'))).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
-    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, 'chat/other.md'))).toBeNull();
-    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, '../w2/chat/other.md'))).toBeNull();
+    expect(served('@1/plan.md')).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
+    // Another work item's artifact, an old folder name, or a parent segment serves nothing.
+    expect(served('@2/other.md')).toBeNull();
+    expect(served('chat/plan.md')).toBeNull();
+    expect(served('@1/../../w2/chat/other.md')).toBeNull();
   });
 });

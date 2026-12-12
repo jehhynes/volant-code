@@ -1,7 +1,5 @@
-import { join } from 'node:path';
-import { artifactsDir } from '@volant/core/folders/paths';
 import type { CodeWindow } from '../access/workspaces.js';
-import { ARTIFACT_NAME, EXTERNAL_NAME, isArtifactName } from '../conversation/artifacts.js';
+import { ARTIFACT_NAME } from '../conversation/artifacts.js';
 
 /** What a row opens from the page: Open in VS Code, run with `row-command`, and Open report, which the page opens in its artifact's tab. */
 export interface PageOpen {
@@ -28,24 +26,17 @@ export const OPEN_REPORT = 'Open report';
  * Changes and Console tabs show the changes and the terminal.
  */
 export function pageOpens(window: CodeWindow | null, draft: string | null, file: string | null = null): PageOpen[] {
-  const opened = draft === null || draft === '' ? null : isArtifactName(draft) ? { artifact: draft, ...(file === null ? {} : { file }) } : { file: draft };
+  const opened = draft === null || draft === '' ? null : ARTIFACT_NAME.test(draft) ? { artifact: draft, ...(file === null ? {} : { file }) } : { file: draft };
   const report = opened === null ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', ...opened }];
 
   return [...(window?.file == null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...report];
 }
 
-/**
- * The file of an approval's draft that names the work item's artifact: an external artifact's kept path, by its ID among `external`, or its
- * place in the artifact folder of `cwd`, the folder of the work item's latest session; null for a draft that names no artifact or is not found.
- */
-export function draftFile(draft: string, workItemId: number, cwd: string | null, external: ReadonlyArray<{ id: number; path: string }>): string | null {
-  const id = EXTERNAL_NAME.exec(draft)?.[1];
+/** The file of an approval's draft that names the work item's artifact: its kept path, by its ID among `artifacts`; null for a draft that names no artifact or is not found. */
+export function draftFile(draft: string, artifacts: ReadonlyArray<{ id: number; path: string }>): string | null {
+  const id = ARTIFACT_NAME.exec(draft)?.[1];
 
-  if (id !== undefined) {
-    return external.find((entry) => entry.id === Number(id))?.path ?? null;
-  }
-
-  return cwd !== null && ARTIFACT_NAME.test(draft) ? join(artifactsDir(cwd, workItemId), ...draft.split('/')) : null;
+  return id === undefined ? null : (artifacts.find((entry) => entry.id === Number(id))?.path ?? null);
 }
 
 /** A link as the server opens it for the page: an http or https URL, normalised by the URL parser; null for any other URL. */

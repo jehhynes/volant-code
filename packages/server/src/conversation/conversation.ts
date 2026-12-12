@@ -7,7 +7,6 @@ import type { Store } from '../db/store.js';
 import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
-import { artifactsDir } from '@volant/core/folders/paths';
 import { activeModes, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
@@ -20,7 +19,7 @@ import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
-import { ARTIFACT_NAME, ARTIFACT_SEGMENT, ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
+import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, artifactName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
 import type { ConversationDeps } from './conversationLog.js';
@@ -35,18 +34,18 @@ import type { Artifact } from './artifacts.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
-import { artifactFile, artifactMime } from '../files/artifactFiles.js';
+import { artifactMime } from '../files/artifactFiles.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from '../files/localFiles.js';
 import { closeSync, statSync } from 'node:fs';
-import { basename, join, relative, sep } from 'node:path';
+import { basename } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
-import { realInsideSync, realPathSync, under } from '../files/realPath.js';
+import { realPathSync, under } from '../files/realPath.js';
 import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
 
-/** An artifact's file as the route serves it; an external artifact's comes open, as `fd` with its `size`, which the stream closes. */
+/** An artifact's file as the route serves it, open, as `fd` with its `size`, which the stream closes. */
 export interface ArtifactServed {
   path: string;
   mime: string;
@@ -101,7 +100,7 @@ export interface StateView {
   endedAt: number | null;
 }
 
-/** An artifact of the window's work item; `path` is `<owner>/<file>` in the window's `artifactsDir`. */
+/** An artifact of the window's work item, by its name `@<id>/<file name>`. */
 export type ArtifactView = Artifact;
 
 /** `state` as the page shows it, with `shown`, its session's harness view, giving the session's short ID, and its work item's latest session. */
@@ -295,7 +294,7 @@ export interface ConversationServiceDeps {
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog, delivery: ConversationPorts['delivery']): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
     ConversationDeps['store'] &
-    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'externalArtifacts' | 'addExternalArtifact'>;
+    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'artifacts' | 'announceArtifact'>;
   sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome. */
@@ -338,10 +337,8 @@ export interface ConversationServiceDeps {
  */
 export class ConversationService {
   readonly #adapters: ReadonlyMap<string, ConversationAdapter>;
-  /** The artifact folder each shown work item's windows follow, by work item. */
-  readonly #artifacts = new Map<number, ArtifactFolder>();
-  /** The external artifacts each work item shown on a page follows, by work item. */
-  readonly #external = new Map<number, ExternalArtifacts>();
+  /** The artifacts each work item shown on a page follows, by work item. */
+  readonly #artifacts = new Map<number, AnnouncedArtifacts>();
   #timer: NodeJS.Timeout | null = null;
   readonly #polling = new Set<ConversationAdapter>();
   /** The polls running, which `stop` waits for, as they read and write the store after their harness reads. */
@@ -435,12 +432,11 @@ export class ConversationService {
     this.#starts.clear();
     this.#holds.clear();
 
-    for (const folder of [...this.#artifacts.values(), ...this.#external.values()]) {
-      folder.close();
+    for (const artifacts of this.#artifacts.values()) {
+      artifacts.close();
     }
 
     this.#artifacts.clear();
-    this.#external.clear();
     // Each adapter closes even when one before it fails, so a failed close leaves no other adapter's watcher running.
     for (const adapter of this.#adapters.values()) {
       try {
@@ -680,7 +676,7 @@ export class ConversationService {
     }
 
     if (change.type === 'artifacts') {
-      this.#tagged(sessionId, change.artifacts);
+      this.#tagged(sessionId, change.replyId, change.artifacts);
       return;
     }
 
@@ -775,56 +771,15 @@ export class ConversationService {
   }
 
   /**
-   * An artifact's file, or a file an artifact uses, of the page's selected conversation, resolved by real path
-   * inside its artifact folder; null outside it.
+   * An artifact's file, or a file an artifact uses, of the page's selected work item, by its name `@<id>/<rest>`, while the artifact is listed:
+   * by real path under its file's folder (`artifactFile`), never in a `.git` folder or the Volant Code folder; a file it uses at most
+   * `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to
+   * be the file found, so a file swapped for a link after the check is not served; the caller streams from `fd` and the stream closes it.
    */
   artifactFile(scope: WorkItemScope, name: string): ArtifactServed | null {
-    const external = EXTERNAL_NAME.exec(name);
-
-    if (external !== null) {
-      return this.#externalFile(scope.workItemId, Number(external[1]), external[2]!);
-    }
-
-    return scope.cwd === null ? null : artifactFile(artifactsDir(scope.cwd, scope.workItemId), name);
-  }
-
-  /**
-   * The name of the page's work item's artifact whose file is `real`, a real path: a file tagged as an artifact, or
-   * an artifact its artifact folder lists whose real path is `real`, as one that links to another file of the folder; null for any other file.
-   */
-  pageArtifactAt(scope: WorkItemScope, real: string): string | null {
-    const tagged = this.deps.conversations.externalArtifacts(scope.workItemId).find((entry) => entry.path === real);
-
-    if (tagged !== undefined) {
-      return externalName(tagged);
-    }
-
-    const folder = scope.cwd === null ? null : this.#artifactFolder(scope, scope.key);
-
-    if (folder === null) {
-      return null;
-    }
-
-    const named = folder.list().map((artifact) => artifact.path).filter((path) => realInsideSync(folder.dir, path) === real);
-
-    if (named.length < 2) {
-      return named[0] ?? null;
-    }
-
-    // Of two artifacts with one file, a link and the file it links to, the file is the one whose name is where it is.
-    const top = realPathSync(folder.dir);
-
-    return named.find((path) => top !== null && join(top, ...path.split('/')) === real) ?? named[0]!;
-  }
-
-  /**
-   * A file of an external artifact of the work item, or one it uses, while it is listed: by real path, never in
-   * a `.git` folder or the Volant Code folder, and at most `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to be the file found, so a
-   * file swapped for a link after the check is not served; the caller streams from `fd` and the stream closes it.
-   */
-  #externalFile(workItemId: number, id: number, rest: string): ArtifactServed | null {
-    const entry = this.#external.get(workItemId)?.entry(id) ?? null;
-    const real = entry === null ? null : externalFile(entry, rest);
+    const named = ARTIFACT_NAME.exec(name);
+    const entry = named === null ? null : (this.#artifacts.get(scope.workItemId)?.entry(Number(named[1])) ?? null);
+    const real = entry === null ? null : artifactFile(entry, named![2]!);
 
     if (real === null || 'why' in taggedFile(real, null, [{ dir: this.deps.volantFolder, why: 'Volant Code folder' }])) {
       return null;
@@ -832,23 +787,33 @@ export class ConversationService {
 
     const opened = openFileSync(real);
 
-    if (opened === null || opened.info.size > BigInt(LOCAL_RAW_MAX_BYTES)) {
-      if (opened !== null) {
-        closeSync(opened.fd);
-      }
-
+    // The announced file streams at any size, as a migrated video; a file beside it, at most `LOCAL_RAW_MAX_BYTES`.
+    if (opened !== null && real !== entry!.path && opened.info.size > BigInt(LOCAL_RAW_MAX_BYTES)) {
+      closeSync(opened.fd);
       return null;
     }
 
-    return { path: real, ...artifactMime(real), fd: opened.fd, size: Number(opened.info.size) };
+    return opened === null ? null : { path: real, ...artifactMime(real), fd: opened.fd, size: Number(opened.info.size) };
+  }
+
+  /** The name of the page's work item's artifact whose file is `real`, a real path; null for any other file. */
+  pageArtifactAt(scope: WorkItemScope, real: string): string | null {
+    const entry = this.deps.conversations.artifacts(scope.workItemId).find((one) => one.path === real);
+
+    return entry === undefined ? null : artifactName(entry);
+  }
+
+  /** Tells the pages that follow the work item's artifacts that its store's entries changed. */
+  #entriesChanged(workItemId: number): void {
+    this.#artifacts.get(workItemId)?.set(this.deps.conversations.artifacts(workItemId));
   }
 
   /**
-   * Keeps the files a reply's artifact tags name as its session's work item's external artifacts: by real path, a
-   * relative path against the session's folder, only an existing file outside any `.git` folder and the Volant Code folder. A tag that names
-   * anything else is logged and dropped.
+   * Announces the files a reply's artifact tags name as artifacts of its session's work item, at the reply's time, so a reply read again moves
+   * nothing: by real path, a relative path against the session's folder, only an existing file outside any `.git` folder and the Volant Code
+   * folder. A tag that names anything else is logged and dropped.
    */
-  #tagged(sessionId: string, tags: ArtifactTag[]): void {
+  #tagged(sessionId: string, replyId: string, tags: ArtifactTag[]): void {
     const session = this.deps.sessions.session(sessionId);
 
     if (session?.workItemId == null) {
@@ -856,11 +821,14 @@ export class ConversationService {
     }
 
     const workItemId = session.workItemId;
-    const refused = [{ dir: this.deps.volantFolder, why: 'in the Volant Code folder' }, { dir: session.cwd ? artifactsDir(session.cwd, workItemId) : undefined, why: 'in the artifact folder, which lists it already' }];
+    const at = this.deps.conversations.reply(replyId)?.at ?? this.deps.now();
+    const refused = [{ dir: this.deps.volantFolder, why: 'in the Volant Code folder' }];
     let changed = false;
 
     for (const tag of tags) {
-      const found = taggedFile(tag.path, session.cwd || null, refused);
+      const named = taggedFile(tag.path, session.cwd || null, refused);
+      // The artifact route serves a file only by a name of `ARTIFACT_SEGMENT`s, so a dotfile is no artifact.
+      const found = 'why' in named || ARTIFACT_SEGMENT.test(basename(named.real)) ? named : { why: 'its file name cannot name an artifact' };
 
       if ('why' in found) {
         this.deps.log(`session ${sessionId}: artifact tag ${JSON.stringify(tag.path)} ignored: ${found.why}`, 'debug');
@@ -873,20 +841,20 @@ export class ConversationService {
         this.deps.artifactTagged?.(session.cwd, real);
       }
 
-      if (this.deps.conversations.addExternalArtifact(workItemId, real, tag.title, tag.kind, this.deps.now())) {
-        this.deps.log(`work item ${workItemId}: external artifact ${real}`);
+      if (this.deps.conversations.announceArtifact(workItemId, real, tag.title, tag.kind, at)) {
+        this.deps.log(`work item ${workItemId}: artifact announced: ${real}`);
         changed = true;
       }
     }
 
     if (changed) {
-      this.#external.get(workItemId)?.set(this.deps.conversations.externalArtifacts(workItemId));
+      this.#entriesChanged(workItemId);
     }
   }
 
   /**
-   * The name of the work item's artifact whose file is at `path`, as an approval's draft: `<owner>/<file>` in its artifact folder in `cwd`, or for
-   * a file elsewhere its external artifact, which this adds as an artifact tag does, keeping the title a tag gave it; or why it is none.
+   * The name of the work item's artifact whose file is at `path`, as an approval's draft: the file, a relative path against `cwd`, is announced
+   * now, keeping the title and kind an earlier announcement gave it; or why it is none.
    */
   artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string } {
     const found = taggedFile(path, cwd || null, [{ dir: this.deps.volantFolder, why: 'in the Volant Code folder' }]);
@@ -895,34 +863,27 @@ export class ConversationService {
       return found;
     }
 
-    const top = cwd ? realPathSync(artifactsDir(cwd, workItemId)) : null;
-
-    if (top !== null && under(top, found.real)) {
-      const name = relative(top, found.real).split(sep).join('/');
-
-      return ARTIFACT_NAME.test(name) ? { name } : { why: 'in the artifact folder but not an artifact, which is <owner>/<file>' };
-    }
-
-    // The artifact route serves an external artifact's file only by a name of `ARTIFACT_SEGMENT`s, so a dotfile is none.
+    // The artifact route serves an artifact's file only by a name of `ARTIFACT_SEGMENT`s, so a dotfile is none.
     if (!ARTIFACT_SEGMENT.test(basename(found.real))) {
       return { why: 'its file name cannot name an artifact' };
     }
 
-    const kept = () => this.deps.conversations.externalArtifacts(workItemId).find((entry) => entry.path === found.real);
+    const kept = () => this.deps.conversations.artifacts(workItemId).find((entry) => entry.path === found.real);
+    const before = kept();
 
-    if (kept() === undefined && this.deps.conversations.addExternalArtifact(workItemId, found.real, null, null, this.deps.now())) {
-      this.deps.log(`work item ${workItemId}: external artifact ${found.real}`);
+    if (this.deps.conversations.announceArtifact(workItemId, found.real, before?.title ?? null, before?.kind ?? null, this.deps.now())) {
+      this.deps.log(`work item ${workItemId}: artifact announced: ${found.real}`);
 
-      if (cwd) {
+      if (cwd && before === undefined) {
         this.deps.artifactTagged?.(cwd, found.real);
       }
 
-      this.#external.get(workItemId)?.set(this.deps.conversations.externalArtifacts(workItemId));
+      this.#entriesChanged(workItemId);
     }
 
     const entry = kept();
 
-    return entry === undefined ? { why: 'its work item is gone' } : { name: externalName(entry) };
+    return entry === undefined ? { why: 'its work item is gone' } : { name: artifactName(entry) };
   }
 
   /** Sends each page its selected work item's entry when it changes without changing the selection. */
@@ -988,7 +949,7 @@ export class ConversationService {
     if (scope === null) {
       this.deps.pageEvents.forget(key, 'state');
       this.deps.pageEvents.forget(key, 'workItem');
-      return { scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [] };
+      return { scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifacts: [] };
     }
 
     const current = scope.sessionId === null ? null : this.deps.sessions.session(scope.sessionId);
@@ -1006,7 +967,7 @@ export class ConversationService {
       this.deps.pageEvents.remember(key, `unread ${view.workItem.workItemId}`, view.workItem.unread);
     }
 
-    const folder = this.#artifactFolder(scope, key);
+    const artifacts = this.#artifactsOf(scope, key);
     const session = current === null ? null : this.#shownView(scope, current);
 
     this.deps.pageEvents.remember(key, 'context', session?.context ?? null);
@@ -1018,103 +979,58 @@ export class ConversationService {
       more: page.more,
       state,
       unread,
-      artifactsDir: folder?.dir ?? null,
-      // The artifact folder's files, then the work item's external artifacts.
-      artifacts: [...(folder?.list() ?? []), ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? (this.#external.get(scope.workItemId)?.list() ?? []) : [])].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path)),
+      artifacts: this.deps.pageScopes.isPage(key) ? (artifacts?.list() ?? []) : [],
     };
   }
 
 
-  /**
-   * The artifact folder of a window's work item, in the folder of its current session, or of its worktree before
-   * the first: watched while a window that shows the work item has a stream, `key` included, which may be opening.
-   */
-  #artifactFolder(scope: PageScope, key?: string): ArtifactFolder | null {
+  /** The artifacts of a window's work item, followed while a page that shows the work item has a stream, `key` included, which may be opening. */
+  #artifactsOf(scope: PageScope, key?: string): AnnouncedArtifacts | null {
     this.#followArtifacts(key);
 
     return scope.workItemId === null ? null : (this.#artifacts.get(scope.workItemId) ?? null);
   }
 
-  /** Watches the artifact folder of each work item a window with a stream shows, and the external artifacts of each a page shows, and stops watching the others. */
+  /** Follows the artifacts of each work item a page with a stream shows, and stops following the others. */
   #followArtifacts(opening?: string): void {
-    const wanted = new Map<number, string>();
     const paged = new Set<number>();
 
     for (const key of new Set([...this.deps.pageEvents.keys(), ...(opening === undefined ? [] : [opening])])) {
       const scope = this.deps.pageScopes.scope(key);
-
-      if (scope?.cwd != null && scope.workItemId !== null) {
-        wanted.set(scope.workItemId, artifactsDir(scope.cwd, scope.workItemId));
-      }
 
       if (scope?.workItemId != null && this.deps.pageScopes.isPage(key)) {
         paged.add(scope.workItemId);
       }
     }
 
-    for (const [workItemId, external] of this.#external) {
+    for (const [workItemId, artifacts] of this.#artifacts) {
       if (!paged.has(workItemId)) {
-        external.close();
-        this.#external.delete(workItemId);
+        artifacts.close();
+        this.#artifacts.delete(workItemId);
       }
     }
 
     for (const workItemId of paged) {
-      if (!this.#external.has(workItemId)) {
-        const external: ExternalArtifacts = new ExternalArtifacts(this.deps.conversations.externalArtifacts(workItemId), {
+      if (!this.#artifacts.has(workItemId)) {
+        const artifacts: AnnouncedArtifacts = new AnnouncedArtifacts(this.deps.conversations.artifacts(workItemId), {
           onChange: (change) => {
-            if (this.#external.get(workItemId) === external) {
-              this.#externalChanged(workItemId, change);
+            if (this.#artifacts.get(workItemId) === artifacts) {
+              this.#artifactChanged(workItemId, change);
             }
           },
           now: this.deps.now,
           log: (line, level) => this.deps.log(`work item ${workItemId}: ${line}`, level),
         });
 
-        this.#external.set(workItemId, external);
-      }
-    }
-
-    for (const [workItemId, folder] of this.#artifacts) {
-      if (wanted.get(workItemId) !== folder.dir) {
-        folder.close();
-        this.#artifacts.delete(workItemId);
-      }
-    }
-
-    for (const [workItemId, dir] of wanted) {
-      if (!this.#artifacts.has(workItemId)) {
-        this.#artifacts.set(
-          workItemId,
-          new ArtifactFolder(dir, {
-            onChange: (change) => this.#artifactChanged(workItemId, dir, change),
-            now: this.deps.now,
-            log: (line, level) => this.deps.log(`work item ${workItemId}: ${line}`, level),
-          }),
-        );
+        this.#artifacts.set(workItemId, artifacts);
       }
     }
   }
 
-  /** Sends an external artifact's change to the pages that show its work item. */
-  #externalChanged(workItemId: number, change: { artifact: Artifact } | { path: string; removed: true }): void {
+  /** Sends an artifact's change to the pages that show its work item. */
+  #artifactChanged(workItemId: number, change: { artifact: Artifact } | { path: string; removed: true }): void {
     for (const key of this.deps.pageEvents.keys()) {
       if (this.deps.pageScopes.isPage(key) && this.deps.pageScopes.scope(key)?.workItemId === workItemId) {
-        this.deps.pageEvents.notify(key, ARTIFACT, artifactChange(change));
-      }
-    }
-  }
-
-  /** Sends an artifact's change to the windows that show its work item and follow that folder. */
-  #artifactChanged(workItemId: number, dir: string, change: { artifact: Artifact } | { path: string; removed: true }): void {
-    if (this.#artifacts.get(workItemId)?.dir !== dir) {
-      return;
-    }
-
-    for (const key of this.deps.pageEvents.keys()) {
-      const scope = this.deps.pageScopes.scope(key);
-
-      if (scope?.workItemId === workItemId && scope.cwd !== null && artifactsDir(scope.cwd, workItemId) === dir) {
         this.deps.pageEvents.notify(key, ARTIFACT, artifactChange(change));
       }
     }
@@ -1156,7 +1072,7 @@ export class ConversationService {
     this.#followArtifacts();
   }
 
-  /** The work items whose artifact folders are watched, for tests. */
+  /** The work items whose artifacts are followed, for tests. */
   watching(): number[] {
     return [...this.#artifacts.keys()];
   }

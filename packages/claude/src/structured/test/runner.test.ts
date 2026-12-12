@@ -25,7 +25,7 @@ function runnerOf(patch: Partial<StructuredRunnerPorts> = {}, options: { spawned
   const spawn = vi.fn(async (..._args: unknown[]): Promise<Spawned> => options.spawned ?? { holder: access() });
   const logs: string[] = [];
   const runner = new StructuredRunner({
-    held: { spawn: spawn as never, owner: (sessionId, workItemId, nativeSessionId) => ({ session: sessionId, workItemId, key: null, nativeSessionId, role: 'agent' }) as never },
+    held: { spawn: spawn as never, artifactsDir: (cwd, workItemId) => `${cwd}/notes/w${workItemId}`, owner: (sessionId, workItemId, nativeSessionId) => ({ session: sessionId, workItemId, key: null, nativeSessionId, role: 'agent' }) as never },
     sessions: leg.sessions,
     holder: async (): Promise<HolderLookup> => ({ holder: access() }),
     roster: async () => [],

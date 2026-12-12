@@ -15,7 +15,8 @@ const OWNED: Record<string, string[]> = {
   messages: ['sessions'],
   replies: ['sessions'],
   states: ['sessions', 'workItems'],
-  externalArtifacts: ['workItems'],
+  artifacts: ['workItems'],
+  artifactFolderMoves: ['workItems'],
   checkpoints: ['sessions'],
   questionCarry: ['sessions'],
   questionDismissals: ['sessions'],
@@ -33,6 +34,7 @@ const KEYS: Record<string, (row: Record<string, unknown>) => string> = {
   questionDismissals: (row) => `${row['sessionId']}/${row['slug']}`,
   doneChecks: (row) => `${row['sessionId']}`,
   pageTabs: (row) => `${row['workItemId']}`,
+  artifactFolderMoves: (row) => `${row['workItemId']}`,
   viewedFiles: (row) => `${row['workItemId']}/${row['path']}`,
   worktreeViews: (row) => `${row['workItemId']}/${row['path']}`,
   historyRevisions: (row) => `${row['ticketId']}:${row['revision']}`,
@@ -59,7 +61,8 @@ const ROWS = `
   UPDATE sqlite_sequence SET seq = 40 WHERE name = 'messages';
   INSERT INTO replies (ord, id, sessionId, workItemId, at, kind, opening, source) VALUES (4, 'r1', 'z1', 1, 2, 'reply', 'Done.', 'transcript'), (5, 'r2', 's2', 2, 2, 'reply', 'Two.', 'transcript');
   INSERT INTO states (id, sessionId, workItemId, at, headline) VALUES ('st1', 'z1', 1, 3, 'Fixing'), ('stage-1', NULL, 1, 2, 'Planning'), ('st2', 's2', 2, 3, 'Reading');
-  INSERT INTO externalArtifacts (workItemId, path, at) VALUES (1, 'D:/notes/one.md', 1), (2, 'D:/notes/two.md', 1);
+  INSERT INTO artifacts (workItemId, path, at) VALUES (1, 'D:/notes/one.md', 1), (2, 'D:/notes/two.md', 1);
+  INSERT INTO artifactFolderMoves (workItemId) VALUES (1), (2);
   INSERT INTO checkpoints (sessionId, transcript, offset) VALUES ('z1', 'D:/t/z1.jsonl', 10), ('s2', 'D:/t/s2.jsonl', 20);
   INSERT INTO questionCarry (sessionId, records) VALUES ('z1', '[]'), ('s2', '[]');
   INSERT INTO questionDismissals (sessionId, replyId, slug, at) VALUES ('z1', 'r1', 'port', 7), ('z1', 'r1', 'colour', 7), ('s2', 'r2', 'route', 7);
@@ -171,7 +174,8 @@ describe('rows a work item owns', () => {
       doneChecks: ['a1'],
       eventChanges: ['201'],
       events: ['101'],
-      externalArtifacts: ['1'],
+      artifactFolderMoves: ['1'],
+      artifacts: ['1'],
       // History counts the delete as a change to the ticket's log.
       historyRevisions: ['1:4'],
       messages: ['m1'],
@@ -205,7 +209,7 @@ describe('rows a work item owns', () => {
     store.conversations.setCheckpoint({ sessionId: 'z1', transcript: 'D:/t/z1.jsonl', offset: 30, lastUuid: null, lastAt: null });
     store.conversations.setQuestionCarry('z1', [{ key: 'reply:r1#port' }]);
     store.conversations.addDismissal('z1', 'r1', 'port', 9);
-    expect(store.conversations.addExternalArtifact(1, 'D:/notes/late.md', null, null, 9)).toBe(false);
+    expect(store.conversations.announceArtifact(1, 'D:/notes/late.md', null, null, 9)).toBe(false);
     store.pageState.setPageTabs(1, { tab: 'console', closed: [] });
     store.pageState.setViewedFile(1, '', 'src/a.ts', 'h9', 9);
     store.pageState.setPick(1, 'D:/acme-wt');
@@ -217,7 +221,7 @@ describe('rows a work item owns', () => {
     expect(store.conversations.checkpoint('z1')).toBeNull();
     expect(store.conversations.questionCarry('z1')).toEqual([]);
     expect(store.conversations.dismissals('z1')).toEqual([]);
-    expect(store.conversations.externalArtifacts(1)).toEqual([]);
+    expect(store.conversations.artifacts(1)).toEqual([]);
     expect(store.pageState.pageTabs(1)).toBeNull();
     expect(store.pageState.viewedFiles(1, '')).toEqual(new Map());
     expect(store.pageState.worktreeView(1)).toEqual({ pick: null, seen: new Map(), bases: new Map() });

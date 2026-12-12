@@ -1,4 +1,3 @@
-import { artifactsDir } from '@volant/core/folders/paths';
 import type { Reconciled, StartAction, StartResult } from '@volant/domain/contract/harness';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import type { HolderAccess, HolderLookup } from '@volant/holder';
@@ -15,7 +14,7 @@ export type Roster = () => Promise<Array<{ sessionId: string; pid?: number }> | 
 
 export interface StructuredRunnerPorts {
   /** The held runner, whose spawn and owner both modes share. */
-  held: Pick<CodeModeRunner, 'spawn' | 'owner'>;
+  held: Pick<CodeModeRunner, 'spawn' | 'owner' | 'artifactsDir'>;
   sessions: StructuredSessions;
   holder(start: boolean): Promise<HolderLookup>;
   roster: Roster;
@@ -62,8 +61,8 @@ export class StructuredRunner {
     const nativeSessionId = action.nativeSessionId ?? this.ports.newId();
     const launchId = action.launchId ?? this.ports.newId();
     const codeMode = heldOf(action)?.codeMode !== false;
-    const artifacts = artifactsDir(action.cwd, action.workItemId);
-    const spawned = await this.ports.held.spawn(this.ports.held.owner(action.sessionId, action.workItemId, nativeSessionId), `${action.name} ${nativeSessionId}`, structuredStartArgs(action, nativeSessionId, codeMode), action.cwd, launchId, artifacts, codeMode, 'pipe');
+    const artifacts = this.ports.held.artifactsDir(action.cwd, action.workItemId);
+    const spawned = await this.ports.held.spawn(this.ports.held.owner(action.sessionId, action.workItemId, nativeSessionId), `${action.name} ${nativeSessionId}`, structuredStartArgs({ ...action, artifacts }, nativeSessionId, codeMode), action.cwd, launchId, artifacts, codeMode, 'pipe');
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
 
     if ('error' in spawned) {
@@ -97,10 +96,10 @@ export class StructuredRunner {
     }
 
     const codeMode = heldOf(session)?.codeMode !== false;
-    const artifacts = artifactsDir(session.cwd, session.workItemId);
+    const artifacts = this.ports.held.artifactsDir(session.cwd, session.workItemId);
     const again = fresh !== undefined && !this.ports.transcriptExists(session.cwd, session.nativeSessionId);
     const args = again
-      ? structuredStartArgs({ permissionMode, name: fresh.name, model: fresh.model, contract: fresh.contract, cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, codeMode)
+      ? structuredStartArgs({ permissionMode, name: fresh.name, model: fresh.model, contract: fresh.contract, artifacts }, session.nativeSessionId, codeMode)
       : structuredResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode);
     const spawned = await this.ports.held.spawn(this.ports.held.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launch, artifacts, codeMode, 'pipe');
 

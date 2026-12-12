@@ -9,6 +9,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -86,6 +87,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -166,6 +168,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -252,6 +255,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -343,6 +347,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -463,6 +468,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -575,6 +581,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -695,6 +702,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -788,6 +796,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -888,6 +897,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1020,6 +1030,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1122,6 +1133,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1210,6 +1222,7 @@
           "concurrency": 2,
           "nodePath": "C:/tools/node.exe",
           "installHooks": false,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1291,6 +1304,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1376,6 +1390,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1479,6 +1494,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1581,6 +1597,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1686,6 +1703,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1824,6 +1842,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -1945,6 +1964,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -2072,6 +2092,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -2190,6 +2211,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -2429,6 +2451,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -2571,6 +2594,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -2686,6 +2710,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -2824,6 +2849,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -2926,6 +2952,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -3040,6 +3067,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -3149,6 +3177,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -3246,6 +3275,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -3409,6 +3439,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -3616,6 +3647,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -3807,6 +3839,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -4077,6 +4110,7 @@
           "concurrency": 3,
           "nodePath": "node",
           "installHooks": false,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -4427,6 +4461,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {
@@ -4723,6 +4758,7 @@
           "concurrency": 2,
           "nodePath": "node",
           "installHooks": true,
+          "artifactsFolder": "",
           "autoStart": true
         },
         "models": {

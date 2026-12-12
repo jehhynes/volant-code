@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
-import { artifactsDir } from '@volant/core/folders/paths';
 import { executableDirOnPath, executableFile } from '@volant/core/exec';
 import { PERMISSION_MODES } from '../settings.js';
 import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@volant/domain/contract/harness';
@@ -56,15 +55,16 @@ const REMOVED =
 
 /**
  * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
- * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `harnesses.claude.path`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
+ * (`CLAUDE_ARTIFACTS_DIR`) when the operator set one, `TERM` for the holder's xterm, and an absolute `harnesses.claude.path`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
  * passes through. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential
  * variables, so it runs as the operator's own `claude` does.
  */
-export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, claudePath: string, artifacts: string, codeMode = true): Record<string, string> {
+export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, claudePath: string, artifacts: string | null, codeMode = true): Record<string, string> {
   const env: Record<string, string> = {};
 
   for (const [name, value] of Object.entries(base)) {
-    if (value !== undefined && (!REMOVED.test(name) || (!codeMode && CREDENTIALS.test(name))) && (codeMode || name.toUpperCase() !== CODE_MODE_VARIABLE)) {
+    // The session's own artifact folder, or none, never one the server inherited from a session that started it.
+    if (value !== undefined && (!REMOVED.test(name) || (!codeMode && CREDENTIALS.test(name))) && (codeMode || name.toUpperCase() !== CODE_MODE_VARIABLE) && name.toUpperCase() !== ARTIFACTS_ENV) {
       env[name] = value;
     }
   }
@@ -72,7 +72,7 @@ export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, c
   const mode = codeMode ? { [CODE_MODE_VARIABLE]: '1', ANTHROPIC_BASE_URL: DIRECT_API } : {};
 
   // The holder emulates an xterm; without TERM, as under VS Code on Windows, Claude Code draws its prompt as ">" and its warnings in ASCII.
-  return { ...env, ...executableDirOnPath(claudePath, env), ...mode, TERM: 'xterm-256color', VOLANT_LAUNCH: launchId, [ARTIFACTS_ENV]: artifacts };
+  return { ...env, ...executableDirOnPath(claudePath, env), ...mode, TERM: 'xterm-256color', VOLANT_LAUNCH: launchId, ...(artifacts === null ? {} : { [ARTIFACTS_ENV]: artifacts }) };
 }
 
 /**
@@ -99,7 +99,7 @@ export const LINK_PROMPT = `## Links in this terminal
 Start each relative file link target with "./", as in [filename.ts:42](./src/filename.ts#L42), so VS Code's terminal makes it clickable.`;
 
 /** The panel's sections, then Volant Code's link section and the conversation rules, appended to every Code Mode start and resume. */
-export function codeModePrompt(artifacts: string): string {
+export function codeModePrompt(artifacts: string | null): string {
   return `${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
 }
 
@@ -124,7 +124,7 @@ export function codeModeSettings(codeMode = true): string {
  * own API settings.
  */
 export function codeModeStartArgs(
-  action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt' | 'cwd' | 'workItemId'>,
+  action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt'> & { artifacts?: string | null },
   nativeSessionId: string,
   codeMode = true,
 ): string[] {
@@ -136,7 +136,7 @@ export function codeModeStartArgs(
     ...(action.name === '' ? [] : ['-n', action.name]),
     ...(action.model === null ? [] : ['--model', action.model]),
     '--append-system-prompt',
-    `${action.contract}\n\n${codeModePrompt(artifactsDir(action.cwd, action.workItemId))}`,
+    `${action.contract}\n\n${codeModePrompt(action.artifacts ?? null)}`,
     '--settings',
     codeModeSettings(codeMode),
     ...(action.prompt === '' ? [] : [action.prompt]),
@@ -149,7 +149,7 @@ export function codeModeStartArgs(
  * restores the contract after a compaction. It passes no `--model`, so Claude keeps the model the session last ran with. `codeMode` false
  * resumes one that ran without Code Mode.
  */
-export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string, codeMode = true): string[] {
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode = true): string[] {
   return [
     '--resume',
     nativeSessionId,
@@ -163,7 +163,7 @@ export function codeModeResumeArgs(nativeSessionId: string, permissionMode: Perm
 }
 
 /**
- * Makes a work item's artifact folder, so the Artifacts view can watch it from the start, with a `.gitignore` that ignores everything in it, so
+ * Makes a work item's artifact folder, the default place for its artifacts, with a `.gitignore` that ignores everything in it, so
  * an artifact is never committed with the worktree's work. A folder that cannot be made fails nothing: the session makes it when it writes.
  */
 export function makeArtifactsDir(dir: string): void {
@@ -264,6 +264,8 @@ export interface CodeModeRunnerDeps {
   transcriptExists?(cwd: string, nativeSessionId: string): boolean;
   /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
   makeArtifactsDir?(dir: string): void;
+  /** A work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); none when left out or when the setting is empty. */
+  artifactsDir?(cwd: string, workItemId: number): string | null;
   /** The work item's key, `<source> <source key>`, which the holder lists with the session (`TerminalOwner`); none when left out. */
   workItemKey?(workItemId: number): string | null;
 }
@@ -386,9 +388,10 @@ export class CodeModeRunner implements SessionRunner {
     const nativeSessionId = action.nativeSessionId ?? this.newId();
     const launchId = action.launchId ?? this.newId();
     const codeMode = heldOf(action)?.codeMode !== false;
-    const args = codeModeStartArgs(action, nativeSessionId, codeMode);
+    const artifacts = this.artifactsDir(action.cwd, action.workItemId);
+    const args = codeModeStartArgs({ ...action, artifacts }, nativeSessionId, codeMode);
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
-    const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
+    const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifacts, codeMode);
     // The process may run, so the start stays unconfirmed until the server's next check with the holder (reconcile).
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
 
@@ -422,11 +425,11 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     const launchId = launch ?? this.newId();
-    const artifacts = artifactsDir(session.cwd, session.workItemId);
+    const artifacts = this.artifactsDir(session.cwd, session.workItemId);
     const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
     const codeMode = heldOf(session)?.codeMode !== false;
     const args = again
-      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: fresh.model, contract: fresh.contract, prompt: '', cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, codeMode)
+      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: fresh.model, contract: fresh.contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
       : codeModeResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode);
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 
@@ -437,6 +440,11 @@ export class CodeModeRunner implements SessionRunner {
     return { launchId };
   }
 
+  /** A work item's artifact folder for a session in `cwd`; null with none set. */
+  artifactsDir(cwd: string, workItemId: number): string | null {
+    return this.deps.artifactsDir?.(cwd, workItemId) ?? null;
+  }
+
   owner(session: string, workItemId: number, nativeSessionId: string): TerminalOwner {
     return { session, workItemId, key: this.deps.workItemKey?.(workItemId) ?? null, nativeSessionId, role: 'agent' };
   }
@@ -445,7 +453,7 @@ export class CodeModeRunner implements SessionRunner {
    * Spawns a Claude process in the holder: in a pseudo-terminal, or with `io` `'pipe'` as a structured leg that reads and writes JSON lines.
    * `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run.
    */
-  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
+  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string | null, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
@@ -463,7 +471,9 @@ export class CodeModeRunner implements SessionRunner {
       return { error: claudeNotFound(claudePath) };
     }
 
-    (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
+    if (artifacts !== null) {
+      (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
+    }
 
     // A terminal launch's permission log exists before its first hook, which only appends to one that does; a launch without it keeps the
     // marker's state rule.

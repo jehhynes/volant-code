@@ -1,16 +1,16 @@
 import type { HarnessInstructions } from '../contract/harness.js';
 
-/** The environment variable naming a Code Mode session's artifact folder, which the rules name. */
+/** The environment variable naming a session's artifact folder, the default place for its artifacts, which the rules name; unset without one. */
 export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
 
 /**
  * The conversation rules of a Code Mode session's prompt: the tags and the question shape
  * the web page's conversation reads, and the harness's lines on its view and how to ask. They never change how a session writes, its length,
  * format or verbosity (voice-design decision 21), except how it asks the operator a question, the one place the card's usefulness depends on the content, when it writes its state, which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
- * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `lines` are the harness's own, left out for a harness not registered. `artifactsDir` is the session's artifact folder, which its environment
- * also names; the artifact rules say only where and how to write an artifact, not when or how much. The dictation section tells it how to read a message the page dictated.
+ * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `lines` are the harness's own, left out for a harness not registered. `artifactsDir` is the session's artifact folder (`sessions.artifactsFolder`), which its environment
+ * also names; the artifact rules say only where and how to write and list an artifact, not when or how much. The dictation section tells it how to read a message the page dictated.
  */
-export function conversationRules(artifactsDir: string, lines: HarnessInstructions['rules'] | undefined): string {
+export function conversationRules(artifactsDir: string | null, lines: HarnessInstructions['rules'] | undefined): string {
   const line = (text: string | undefined): string => (text === undefined ? '' : `${text}\n`);
 
   return `## Conversation view
@@ -57,13 +57,22 @@ A message from the operator that starts with \`[voice]\` was dictated: its words
 - The microphone can pick up speech not meant for you, such as the operator talking to someone else in the room, or background audio. When a \`[voice]\` message clearly isn't addressed to you, don't act on it: reply only with a short \`[aside]\` saying you ignored it. Never act on such a message alone when the action would be hard to undo.
 - \`[voice]\` is Volant Code's tag, not the operator's words.`;
 
-/** Where and how to write an artifact, with no rules on when to write one or how to reply. */
-function artifactRules(dir: string): string {
-  return `## Artifacts
-An artifact is a document the operator opens from the conversation view on Volant Code's web page: a plan, a report, a comparison, research notes, a diagram, and also a page, a picture, a recording or a video. The view lists every file in this session's artifact folder, \`${dir}\` (also in the \`${ARTIFACTS_ENV}\` environment variable), as soon as it is written, and opens it in a tab beside the conversation. These rules only explain where and how to write one; they do not say when to write one.
+/**
+ * Where and how to write and list an artifact, with no rules on when to write one or how to reply: in `dir`, the session's artifact folder, when
+ * the operator set one, else in the agent's own scratch folder.
+ */
+function artifactRules(dir: string | null): string {
+  const where =
+    dir === null
+      ? `- Write an artifact where the operator, the playbook or the skill that asked for it says. With no such place, write it in your own scratch folder, never among the repository's tracked files, as \`<word>.md\`, or \`<word>-<slug>.md\` when you keep more than one with that word: \`<word>\` says what it is, such as \`plan\`, \`implementation\`, \`review\`, \`research\`, \`comparison\` or \`report\`; \`<slug>\` is a few lowercase words joined by hyphens, as in \`comparison-speech-engines.md\`. A skill that names its artifact's file uses that name.`
+      : `- Write an artifact where the operator, the playbook or the skill that asked for it says. With no such place, write it in this session's artifact folder, \`${dir}\` (also in the \`${ARTIFACTS_ENV}\` environment variable), to \`<owner>/<word>.md\`, or \`<owner>/<word>-<slug>.md\` when the owner keeps more than one with that word. \`<owner>\` is the skill that asked for it, such as \`plan-feature\`, or \`chat\` when the operator asked; \`<word>\` says what it is, such as \`plan\`, \`implementation\`, \`review\`, \`research\`, \`comparison\` or \`report\`; \`<slug>\` is a few lowercase words joined by hyphens, as in \`chat/comparison-speech-engines.md\`. A skill that names its artifact's file uses that name. Never write into another owner's folder.`;
 
-- Write an artifact to \`<owner>/<word>.md\` in that folder, or \`<owner>/<word>-<slug>.md\` when the owner keeps more than one with that word. \`<owner>\` is the skill that asked for it, such as \`plan-feature\`, or \`chat\` when the operator asked; \`<word>\` says what it is, such as \`plan\`, \`implementation\`, \`review\`, \`research\`, \`comparison\` or \`report\`; \`<slug>\` is a few lowercase words joined by hyphens, as in \`chat/comparison-speech-engines.md\`. A skill that names its artifact's file uses that name. Never write into another owner's folder.
-- The view picks how it shows it: \`.md\` or \`.markdown\` drawn as Markdown; \`.html\` or \`.htm\` as a self-contained page in a sandboxed frame, which runs its scripts but has no network, so inline its scripts and styles; \`.svg\`, \`.png\`, \`.jpg\`, \`.jpeg\`, \`.gif\` or \`.webp\` as a picture, an SVG's scripts and animations running only when the operator opens it in a new window; \`.mp3\`, \`.wav\`, \`.ogg\`, \`.m4a\` or \`.flac\` as audio; \`.mp4\`, \`.webm\` or \`.mov\` as video; \`.pdf\` in the browser's PDF viewer; plain text, data and code as text; anything else as a download. Put files an artifact uses, such as a page's pictures or a report's screenshots, in a folder beside it named after it (\`chat/comparison-voices.html\` uses \`chat/comparison-voices/a.wav\`), and refer to them by that relative path, with no spaces in their names. Show a picture in a Markdown artifact as \`![what it shows](comparison-voices/a.png)\`, not as a link, so it appears in the document. A page in its sandboxed frame loads pictures, fonts and, with \`fetch()\`, data only from that folder, or, for a file named in an artifact tag below, the folder that file is in; a Markdown artifact's picture elsewhere shows only from where a file link in a reply opens, and otherwise as a note naming it.
+  return `## Artifacts
+An artifact is a document the operator opens from the conversation view on Volant Code's web page: a plan, a report, a comparison, research notes, a diagram, and also a page, a picture, a recording or a video. The view lists a file only once a reply names it as an artifact, and opens it in a tab beside the conversation; a file no reply names, such as a draft or a scratch file, never shows. These rules only explain where and how to write and list one; they do not say when to write one.
+
+- List a file as an artifact once it is ready: put \`[artifact: <path>]\` on a line of its own in the reply that presents it, with the file's absolute path or a path relative to your working folder, and optionally \` | title: <title>\` before the \`]\`, as in \`[artifact: D:/research/speech/report.md | title: Speech engines]\`. Give each file its own tag. The line is not shown, and a file that does not exist when the reply is written is not listed. Name an artifact again when you point the operator to it after a change.
+${where}
+- The view picks how it shows it: \`.md\` or \`.markdown\` drawn as Markdown; \`.html\` or \`.htm\` as a self-contained page in a sandboxed frame, which runs its scripts but has no network, so inline its scripts and styles; \`.svg\`, \`.png\`, \`.jpg\`, \`.jpeg\`, \`.gif\` or \`.webp\` as a picture, an SVG's scripts and animations running only when the operator opens it in a new window; \`.mp3\`, \`.wav\`, \`.ogg\`, \`.m4a\` or \`.flac\` as audio; \`.mp4\`, \`.webm\` or \`.mov\` as video; \`.pdf\` in the browser's PDF viewer; plain text, data and code as text; anything else as a download. Put files an artifact uses, such as a page's pictures or a report's screenshots, in a folder beside it named after it (\`chat/comparison-voices.html\` uses \`chat/comparison-voices/a.wav\`), and refer to them by that relative path, with no spaces in their names. Show a picture in a Markdown artifact as \`![what it shows](comparison-voices/a.png)\`, not as a link, so it appears in the document. A page in its sandboxed frame loads pictures, fonts and, with \`fetch()\`, data only from the folder its own file is in; a Markdown artifact's picture elsewhere shows only from where a file link in a reply opens, and otherwise as a note naming it.
 - A Markdown artifact starts with front matter naming its title, which the view shows; an HTML page's title is its \`<title>\`:
 
   \`\`\`
@@ -72,7 +81,6 @@ An artifact is a document the operator opens from the conversation view on Volan
   ---
   \`\`\`
 
-- To update an artifact, rewrite the same file; the view marks it as changed, and an open tab follows the file.
-- A file written elsewhere, such as a report a skill keeps in its own folder or a plan file, becomes an artifact without a copy: put \`[artifact: <path>]\` on a line of its own in a reply, with the file's absolute path or a path relative to your working folder, and optionally \` | title: <title>\` before the \`]\`, as in \`[artifact: D:/research/speech/report.md | title: Speech engines]\`. Give each file its own tag. The Volant Code web page then lists it with this folder's artifacts and follows its changes; the line is not shown, and a file that does not exist when the reply is written is not listed. Don't copy such a file into the artifact folder to list it.
+- To update an artifact, rewrite the same file; once listed, the view marks it as changed, and an open tab follows the file. Don't copy a file elsewhere to list it.
 - The view draws a \`\`\`mermaid code block in Markdown as a diagram.`;
 }

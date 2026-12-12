@@ -256,7 +256,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
     const sessionViews = stored.map((session) => ({ ...shown(session), view: sessionViewOf(harnesses, session, defect) }));
     const approval = approvals.get(item.id) ?? null;
     const draft = item.status === 'awaiting-approval' ? (approval?.draft ?? null) : null;
-    const file = draft === null ? null : draftFile(draft, item.id, stored.at(-1)?.cwd || null, draft.startsWith('@') ? store.conversations.externalArtifacts(item.id) : []);
+    const file = draft === null ? null : draftFile(draft, draft.startsWith('@') ? store.conversations.artifacts(item.id) : []);
 
     return {
       ...item,

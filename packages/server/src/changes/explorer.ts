@@ -69,7 +69,8 @@ export async function explorerFolders(deps: ExplorerDeps, scope: Pick<TabsTarget
   const top = await realpath(folder).catch(() => null);
   const item = scope.workItemId == null ? null : deps.store.workItem(scope.workItemId);
   const source = item == null ? null : (deps.store.ticket(item.ticketId)?.source ?? null);
-  const artifacts = top === null || scope.workItemId == null ? null : inside(top, artifactsDir(top, scope.workItemId));
+  const dir = top === null || scope.workItemId == null ? null : artifactsDir(top, scope.workItemId, deps.settings().sessions.artifactsFolder);
+  const artifacts = dir === null ? null : inside(top!, dir);
   const folders = [...DEFAULT_EXPLORER_FOLDERS, ...(artifacts === null ? [] : [artifacts]), ...((source === null ? undefined : deps.settings().sources[source]?.explorerFolders) ?? []), ...(top === null ? [] : deps.store.explorerFolders(top))];
 
   return [...new Set(folders)].filter((folder) => !hiddenPath(folder));

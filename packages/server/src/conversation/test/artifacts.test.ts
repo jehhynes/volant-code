@@ -1,24 +1,21 @@
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { LATE_WATCH_MS } from '@volant/core/watchRules';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ArtifactFolder, artifactType, EXTERNAL_NAME, ExternalArtifacts, externalFile, parseArtifact } from '../artifacts.js';
+import { AnnouncedArtifacts, ARTIFACT_NAME, artifactFile, artifactType, parseArtifact } from '../artifacts.js';
 import type { Artifact } from '../artifacts.js';
 
 let root: string;
-let dir: string;
-let folders: ArtifactFolder[];
+let lists: AnnouncedArtifacts[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'artifacts-'));
-  dir = join(root, 'w7');
-  folders = [];
+  lists = [];
 });
 
 afterEach(() => {
-  for (const folder of folders) {
-    folder.close();
+  for (const list of lists) {
+    list.close();
   }
 
   rmSync(root, { recursive: true, force: true });
@@ -26,26 +23,9 @@ afterEach(() => {
 
 type Change = { artifact: Artifact } | { path: string; removed: true };
 
-function watchFolder(at = dir, now = () => 5_000): { folder: ArtifactFolder; changes: Change[]; logged: string[] } {
-  const changes: Change[] = [];
-  const logged: string[] = [];
-  const folder = new ArtifactFolder(at, { onChange: (change) => changes.push(change), now, log: (line) => logged.push(line), settleMs: 20, lookMs: 30 });
+/** An announced entry with no title, kind or former name, announced at 1 s, unless given. */
+const entryOf = (one: { id: number; path: string; title?: string | null; kind?: string | null; announcedAt?: number; legacyName?: string | null }) => ({ title: null, kind: null, announcedAt: 1_000, legacyName: null, ...one });
 
-  folders.push(folder);
-
-  return { folder, changes, logged };
-}
-
-function put(name: string, text: string, mtime?: number): void {
-  const file = join(dir, ...name.split('/'));
-
-  mkdirSync(join(file, '..'), { recursive: true });
-  writeFileSync(file, text);
-
-  if (mtime !== undefined) {
-    utimesSync(file, mtime / 1000, mtime / 1000);
-  }
-}
 
 describe('artifact files', () => {
   it('reads kind and title from front matter, else the first heading, an HTML title or the file name', () => {
@@ -60,157 +40,12 @@ describe('artifact files', () => {
   });
 });
 
-describe('ArtifactFolder', () => {
-  it('lists the artifacts one level down, newest first, without dotfiles, files deeper down or links that leave the folder', () => {
-    put('chat/comparison-a.md', '---\nkind: comparison\ntitle: A vs B\n---\n', 2_000_000);
-    put('plan-feature/plan.md', '# The plan', 3_000_000);
-    put('chat/comparison-a/chart.png', 'png');
-    put('.gitignore', '*');
-    put('chat/.draft.md', 'x');
-    mkdirSync(join(root, 'outside'));
-    writeFileSync(join(root, 'outside', 'secret.md'), '# Secret');
-    symlinkSync(join(root, 'outside'), join(dir, 'linked'), 'junction');
-
-    const { folder, changes } = watchFolder();
-
-    expect(folder.list()).toEqual([
-      { path: 'plan-feature/plan.md', owner: 'plan-feature', kind: 'plan', title: 'The plan', ext: 'md', type: 'markdown', updatedAt: 3_000_000 },
-      { path: 'chat/comparison-a.md', owner: 'chat', kind: 'comparison', title: 'A vs B', ext: 'md', type: 'markdown', updatedAt: 2_000_000 },
-    ]);
-    // The first read is the list; nothing is published for it.
-    expect(changes).toEqual([]);
-  });
-
-  it('publishes an artifact written, rewritten, changed through a file it uses, and deleted', async () => {
-    mkdirSync(dir);
-    const { folder, changes, logged } = watchFolder();
-
-    put('chat/report.md', '# First', 2_000_000);
-    await vi.waitFor(() => expect(changes).toEqual([{ artifact: expect.objectContaining({ path: 'chat/report.md', title: 'First', updatedAt: 2_000_000 }) }]));
-    put('chat/report.md', '# Second', 2_500_000);
-    await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ title: 'Second', updatedAt: 2_500_000 }) }));
-    put('chat/report/shot.png', 'png');
-    await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ path: 'chat/report.md', updatedAt: 2_500_001 }) }));
-    rmSync(join(dir, 'chat', 'report.md'));
-    await vi.waitFor(() => expect(changes.at(-1)).toEqual({ path: 'chat/report.md', removed: true }));
-    expect(folder.list()).toEqual([]);
-    expect(logged).toContain('artifact updated: chat/report.md');
-  });
-
-  it('counts a rewrite that keeps the file\'s older time as a change at the time it was read', () => {
-    put('chat/report.md', '# First', 2_000_000);
-    const { folder, changes } = watchFolder(dir, () => 9_000_000);
-
-    put('chat/report.md', '# Copy', 1_000_000);
-    folder.rescan();
-    expect(changes).toEqual([{ artifact: expect.objectContaining({ title: 'Copy', updatedAt: 9_000_000 }) }]);
-    folder.rescan();
-    expect(changes).toHaveLength(1);
-  });
-
-  it('ignores a rewrite of the same bytes with a new time, as a git checkout makes, and still reads a different rewrite', async () => {
-    put('chat/report.md', '# First', 2_000_000);
-    const { folder, changes } = watchFolder(dir, () => 9_000_000);
-
-    put('chat/report.md', '# First', 3_000_000);
-    folder.rescan();
-    expect(changes).toEqual([]);
-    expect(folder.list()[0]!.updatedAt).toBe(2_000_000);
-
-    // Linux moves a change time in clock ticks of a few milliseconds, and a rewrite in the same tick, with the same time and size, changes
-    // nothing the rescan reads.
-    const changed = statSync(join(dir, 'chat', 'report.md')).ctimeMs;
-
-    await vi.waitFor(() => {
-      put('chat/report.md', '# Other', 3_000_000);
-      expect(statSync(join(dir, 'chat', 'report.md')).ctimeMs).not.toBe(changed);
-    });
-    folder.rescan();
-    expect(changes).toEqual([{ artifact: expect.objectContaining({ title: 'Other', updatedAt: 3_000_000 }) }]);
-  });
-
-  it('removes the artifacts of a deleted folder and lists them again when it is back, and watches a folder made after it started', async () => {
-    const { folder, changes } = watchFolder();
-
-    expect(folder.list()).toEqual([]);
-    put('chat/plan.md', '# Plan', 2_000_000);
-    await vi.waitFor(() => expect(folder.list().map((one) => one.path)).toEqual(['chat/plan.md']));
-    rmSync(dir, { recursive: true, force: true });
-    await vi.waitFor(() => expect(changes).toContainEqual({ path: 'chat/plan.md', removed: true }));
-    expect(folder.list()).toEqual([]);
-    put('chat/again.md', '# Again', 2_000_000);
-    await vi.waitFor(() => expect(folder.list().map((one) => one.path)).toEqual(['chat/again.md']));
-  });
-
-  it('changes every artifact of a stem when the folder of files they use is renamed, and reads a rewrite that kept the file\'s time', async () => {
-    put('chat/page.md', '# Page', 2_000_000);
-    put('chat/page.html', '<title>Page</title>', 2_000_000);
-    put('chat/page/a.png', 'png');
-    const { changes } = watchFolder(dir, () => 9_000_000);
-
-    renameSync(join(dir, 'chat', 'page'), join(dir, 'chat', 'renamed'));
-    await vi.waitFor(() => expect(changes.map((change) => ('artifact' in change ? change.artifact.path : change.path)).sort()).toEqual(['chat/page.html', 'chat/page.md']));
-    put('chat/page.md', '# Same time, new title', 2_000_000);
-    await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ path: 'chat/page.md', title: 'Same time, new title' }) }));
-  });
-
-  it('reads a change to the files an artifact uses that its watch missed when it rescans, as a late-starting watch does', () => {
-    put('chat/page.md', '# Page', 2_000_000);
-    put('chat/page.html', '<title>Page</title>', 2_000_000);
-    put('chat/page/a.png', 'png');
-    put('chat/other.md', '# Other', 2_000_000);
-    const { folder, changes } = watchFolder(dir, () => 9_000_000);
-
-    renameSync(join(dir, 'chat', 'page'), join(dir, 'chat', 'renamed'));
-    folder.rescan();
-    expect(changes.map((change) => ('artifact' in change ? `${change.artifact.path}@${change.artifact.updatedAt}` : change.path)).sort()).toEqual(['chat/page.html@9000000', 'chat/page.md@9000000']);
-    folder.rescan();
-    expect(changes).toHaveLength(2);
-  });
-
-  it('publishes a change to a file it uses that its stamp does not read, past the most files it reads', async () => {
-    for (let i = 0; i < 600; i++) {
-      put(`chat/page/shots/${i}.png`, 'png');
-    }
-
-    put('chat/page.md', '# Page', 2_000_000);
-    const { changes } = watchFolder(dir, () => 9_000_000);
-    // The last file the folder lists is past the 500 its stamp reads.
-    const last = readdirSync(join(dir, 'chat', 'page', 'shots')).at(-1)!;
-
-    // Past a late-starting watch's start, so the edit's event arrives, and until the events of the files just written stop, which Windows can
-    // still report after its watch started.
-    await new Promise((done) => setTimeout(done, LATE_WATCH_MS));
-
-    for (let seen = -1; seen !== changes.length; ) {
-      seen = changes.length;
-      await new Promise((done) => setTimeout(done, 300));
-    }
-
-    const before = changes.length;
-
-    put(`chat/page/shots/${last}`, 'other');
-    await vi.waitFor(() => expect(changes.length).toBeGreaterThan(before));
-    expect(changes.slice(before).every((change) => 'artifact' in change && change.artifact.path === 'chat/page.md')).toBe(true);
-  });
-
-  it('stops publishing once closed', async () => {
-    mkdirSync(dir);
-    const { folder, changes } = watchFolder();
-
-    folder.close();
-    put('chat/plan.md', '# Plan');
-    await new Promise((done) => setTimeout(done, 100));
-    expect(changes).toEqual([]);
-  });
-});
-
-describe('ExternalArtifacts', () => {
-  function external(entries: Array<{ id: number; path: string; title?: string | null; kind?: string | null }>) {
+describe('AnnouncedArtifacts', () => {
+  function external(entries: Array<{ id: number; path: string; title?: string | null; kind?: string | null; announcedAt?: number; legacyName?: string | null }>, rescanMs = 40) {
     const changes: Change[] = [];
-    const list = new ExternalArtifacts(entries.map((one) => ({ title: null, kind: null, ...one })), { onChange: (change) => changes.push(change), now: () => 9_000_000, log: () => {}, pollMs: 40, settleMs: 20 });
+    const list = new AnnouncedArtifacts(entries.map(entryOf), { onChange: (change) => changes.push(change), now: () => 9_000_000, log: () => {}, pollMs: 40, rescanMs, settleMs: 20 });
 
-    folders.push(list as unknown as ArtifactFolder);
+    lists.push(list);
 
     return { list, changes };
   }
@@ -228,12 +63,14 @@ describe('ExternalArtifacts', () => {
     const { list } = external([{ id: 4, path: report }, { id: 5, path: join(real, 'page.html'), title: 'Tagged', kind: 'demo' }, { id: 6, path: join(real, 'missing.md') }]);
 
     expect(list.list()).toEqual([
-      { path: '@5/page.html', owner: 'external', kind: 'demo', title: 'Tagged', ext: 'html', type: 'html', updatedAt: 3_000_000, file: join(real, 'page.html').replaceAll('\\', '/') },
-      { path: '@4/summary.md', owner: 'external', kind: 'research', title: 'Speech engines', ext: 'md', type: 'markdown', updatedAt: 2_000_000, file: report.replaceAll('\\', '/') },
+      { path: '@5/page.html', owner: basename(real), kind: 'demo', title: 'Tagged', ext: 'html', type: 'html', updatedAt: 3_000_000, file: join(real, 'page.html').replaceAll('\\', '/'), announcedAt: 1_000 },
+      { path: '@4/summary.md', owner: 'report', kind: 'research', title: 'Speech engines', ext: 'md', type: 'markdown', updatedAt: 2_000_000, file: report.replaceAll('\\', '/'), announcedAt: 1_000 },
     ]);
     expect(list.entry(4)?.path).toBe(report);
     expect(list.entry(6)).toBeNull();
-    expect(EXTERNAL_NAME.test('chat/plan.md')).toBe(false);
+    expect(list.at(report)?.id).toBe(4);
+    expect(list.at(join(real, 'missing.md'))).toBeNull();
+    expect(ARTIFACT_NAME.test('chat/plan.md')).toBe(false);
   });
 
   it('publishes a change, a removal when the file goes and its return, and a file named later', async () => {
@@ -257,9 +94,9 @@ describe('ExternalArtifacts', () => {
     const later = join(real, 'later.png');
 
     writeFileSync(later, '');
-    list.set([{ id: 1, path: file, title: null, kind: null }, { id: 2, path: later, title: null, kind: null }]);
+    list.set([entryOf({ id: 1, path: file }), entryOf({ id: 2, path: later })]);
     expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ path: '@2/later.png', type: 'image', kind: 'later' }) });
-    list.set([{ id: 2, path: later, title: null, kind: null }]);
+    list.set([entryOf({ id: 2, path: later })]);
     expect(changes.at(-1)).toEqual({ path: '@1/notes.md', removed: true });
   });
 
@@ -276,33 +113,33 @@ describe('ExternalArtifacts', () => {
 
   it("reads the artifact's own file and any file under the folder it is in, never .git, a dot or parent segment, a Windows alias, or a link out", async () => {
     const real = realpathSync.native(root);
-    const entry = { id: 1, path: join(real, 'report.html'), title: null, kind: null };
+    const entry = entryOf({ id: 1, path: join(real, 'report.html') });
 
     mkdirSync(join(real, 'report', 'img'), { recursive: true });
     writeFileSync(entry.path, '');
     writeFileSync(join(real, 'report', 'img', 'a.png'), '');
     writeFileSync(join(real, 'secret.txt'), '');
 
-    expect(externalFile(entry, 'report.html')).toBe(entry.path);
-    expect(externalFile(entry, 'report/img/a.png')).toBe(join(real, 'report', 'img', 'a.png'));
+    expect(artifactFile(entry, 'report.html')).toBe(entry.path);
+    expect(artifactFile(entry, 'report/img/a.png')).toBe(join(real, 'report', 'img', 'a.png'));
     // The operator's decision: the whole folder the file is in, as an HTML report's screenshots/ beside it.
-    expect(externalFile(entry, 'secret.txt')).toBe(join(real, 'secret.txt'));
-    expect(externalFile(entry, 'other/a.png')).toBeNull();
-    expect(externalFile(entry, 'report/../secret.txt')).toBeNull();
-    expect(externalFile(entry, '../outside.txt')).toBeNull();
-    expect(externalFile(entry, 'report/.hidden')).toBeNull();
-    expect(externalFile(entry, 'report/img/a.png.')).toBeNull();
-    expect(externalFile(entry, 'report/img/NUL.png')).toBeNull();
+    expect(artifactFile(entry, 'secret.txt')).toBe(join(real, 'secret.txt'));
+    expect(artifactFile(entry, 'other/a.png')).toBeNull();
+    expect(artifactFile(entry, 'report/../secret.txt')).toBeNull();
+    expect(artifactFile(entry, '../outside.txt')).toBeNull();
+    expect(artifactFile(entry, 'report/.hidden')).toBeNull();
+    expect(artifactFile(entry, 'report/img/a.png.')).toBeNull();
+    expect(artifactFile(entry, 'report/img/NUL.png')).toBeNull();
     // A .git folder is never read, by its name or through a junction to it.
     mkdirSync(join(real, '.git'));
     writeFileSync(join(real, '.git', 'config'), '');
     symlinkSync(join(real, '.git'), join(real, 'repo'), 'junction');
-    expect(externalFile(entry, '.git/config')).toBeNull();
-    expect(externalFile(entry, 'repo/config')).toBeNull();
+    expect(artifactFile(entry, '.git/config')).toBeNull();
+    expect(artifactFile(entry, 'repo/config')).toBeNull();
     // An NTFS stream, a backslash or a control character is no file it uses.
-    expect(externalFile(entry, 'report/img/a.png:x')).toBeNull();
-    expect(externalFile(entry, 'report/img\\a.png')).toBeNull();
-    expect(externalFile(entry, 'report/img/\x01a.png')).toBeNull();
+    expect(artifactFile(entry, 'report/img/a.png:x')).toBeNull();
+    expect(artifactFile(entry, 'report/img\\a.png')).toBeNull();
+    expect(artifactFile(entry, 'report/img/\x01a.png')).toBeNull();
 
     // A stem folder that is a junction out of the file's own folder serves nothing of where it leads.
     const away = mkdtempSync(join(tmpdir(), 'artifacts-away-'));
@@ -311,7 +148,7 @@ describe('ExternalArtifacts', () => {
       writeFileSync(join(away, 'keys.json'), '{}');
       rmSync(join(real, 'report'), { recursive: true });
       symlinkSync(away, join(real, 'report'), 'junction');
-      expect(externalFile(entry, 'report/keys.json')).toBeNull();
+      expect(artifactFile(entry, 'report/keys.json')).toBeNull();
 
       // Nor does its version read where the junction leads.
       const { list, changes } = external([entry]);
@@ -355,7 +192,7 @@ describe('ExternalArtifacts', () => {
 
     writeFileSync(file, '# Same');
     utimesSync(file, 3_000, 3_000);
-    list.set([{ id: 1, path: file, title: 'A', kind: 'B:C' }]);
+    list.set([entryOf({ id: 1, path: file, title: 'A', kind: 'B:C' })]);
     await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ title: 'A', kind: 'B:C' }) }));
     expect(list.list()[0]).toMatchObject({ title: 'A', kind: 'B:C' });
   });
@@ -374,5 +211,61 @@ describe('ExternalArtifacts', () => {
     writeFileSync(join(real, 'page', 'img', 'a.png'), 'two, longer');
     await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ path: '@1/page.html' }) }));
     expect(list.list()[0]!.updatedAt).toBeGreaterThan(before);
+  });
+});
+
+describe('an artifact whose folder changes', () => {
+  it('serves nothing once the folder its file was announced in is replaced by a link elsewhere', () => {
+    const real = realpathSync.native(root);
+    const entry = entryOf({ id: 1, path: join(real, 'plans', 'page.html') });
+
+    mkdirSync(join(real, 'plans'));
+    writeFileSync(entry.path, '<title>Page</title>');
+    expect(artifactFile(entry, 'page.html')).toBe(entry.path);
+
+    // The folder moves away and a junction of its name leads to another folder holding a file of the same name.
+    mkdirSync(join(real, 'other'));
+    writeFileSync(join(real, 'other', 'page.html'), 'not the page');
+    rmSync(join(real, 'plans'), { recursive: true });
+    symlinkSync(join(real, 'other'), join(real, 'plans'), 'junction');
+    expect(artifactFile(entry, 'page.html')).toBeNull();
+  });
+
+  it('reads a change scheduled before the entries were read again from the store', async () => {
+    const real = realpathSync.native(root);
+    const file = join(real, 'notes.md');
+
+    writeFileSync(file, '# One');
+    utimesSync(file, 2_000, 2_000);
+
+    const changes: Change[] = [];
+    const list = new AnnouncedArtifacts([entryOf({ id: 1, path: file })], { onChange: (change) => changes.push(change), now: () => 9_000_000, log: () => {}, settleMs: 100, pollMs: 1_000_000, rescanMs: 1_000_000 });
+
+    lists.push(list);
+    writeFileSync(file, '# Two');
+    // Another artifact announced meanwhile: the store's entries come as new objects.
+    list.set([entryOf({ id: 1, path: file }), entryOf({ id: 2, path: join(real, 'missing.md') })]);
+    await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ title: 'Two' }) }));
+  });
+});
+
+describe('AnnouncedArtifacts, announced again', () => {
+  it('publishes a new announcement, title or former name without a new version, and names the former name as `was`', async () => {
+    const real = realpathSync.native(root);
+    const file = join(real, 'notes.md');
+
+    writeFileSync(file, '# Notes');
+    utimesSync(file, 2_000, 2_000);
+
+    const changes: Change[] = [];
+    const list = new AnnouncedArtifacts([entryOf({ id: 1, path: file, legacyName: 'chat/notes.md' })], { onChange: (change) => changes.push(change), now: () => 9_000_000, log: () => {}, settleMs: 20 });
+
+    lists.push(list);
+    expect(list.list()[0]).toMatchObject({ path: '@1/notes.md', owner: 'chat', was: 'chat/notes.md', announcedAt: 1_000, updatedAt: 2_000_000 });
+    list.set([entryOf({ id: 1, path: file, legacyName: 'chat/notes.md', announcedAt: 5_000 })]);
+    expect(changes).toEqual([{ artifact: expect.objectContaining({ path: '@1/notes.md', announcedAt: 5_000, updatedAt: 2_000_000 }) }]);
+    // The same entries again read nothing.
+    list.set([entryOf({ id: 1, path: file, legacyName: 'chat/notes.md', announcedAt: 5_000 })]);
+    expect(changes).toHaveLength(1);
   });
 });

@@ -26,6 +26,7 @@ import {
 import type { CodeModeRunnerDeps } from '../codeMode.js';
 import { conversationRules } from '../conversationRules.js';
 import { heldRecord } from '../record.js';
+import { artifactsDir } from '@volant/core/folders/paths';
 
 const fixture = (name: string): { head: string; text: string } => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'codemode', `${name}.json`), 'utf8')) as { head: string; text: string };
 const ON = fixture('on');
@@ -35,6 +36,8 @@ const SETTINGS = '{"env":{"ANTHROPIC_BASE_URL":"https://api.anthropic.com","ANTH
 const NATIVE = '11111111-2222-3333-4444-555555555555';
 const LAUNCH = 'launch-1';
 const ARTIFACTS = join('D:/w12', '.wip', 'artifacts', 'w12');
+/** Work item 1's artifact folder in D:/work, with the folder set to `.wip/artifacts`. */
+const W1 = join('D:/work', '.wip', 'artifacts', 'w1');
 const RULES = conversationRules(ARTIFACTS);
 const PROMPT = codeModePrompt(ARTIFACTS);
 
@@ -87,6 +90,18 @@ describe('Code Mode command', () => {
 
     expect(env).toEqual({ PATH: 'C:/bin', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: ARTIFACTS });
     expect(codeModeSettings(false)).toBe('{"viewMode":"focus","tui":"default"}');
+  });
+
+  it('sets no CLAUDE_ARTIFACTS_DIR and tells the session to write in its own scratch folder while no artifact folder is set', () => {
+    // Not even one the server inherited, as when a session started it.
+    expect(codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_ARTIFACTS_DIR: 'D:/other/w1' }, LAUNCH, 'claude', null)).not.toHaveProperty('CLAUDE_ARTIFACTS_DIR');
+    expect(codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_ARTIFACTS_DIR: 'D:/other/w1' }, LAUNCH, 'claude', ARTIFACTS)['CLAUDE_ARTIFACTS_DIR']).toBe(ARTIFACTS);
+
+    const scratch = codeModePrompt(null);
+
+    expect(scratch).toContain('With no such place, write it in your own scratch folder, never among the repository\'s tracked files');
+    expect(scratch).not.toContain('CLAUDE_ARTIFACTS_DIR');
+    expect(scratch).toContain('put `[artifact: <path>]` on a line of its own in the reply that presents it');
   });
 
   it('puts an absolute claudePath\'s folder first on PATH', () => {
@@ -156,6 +171,10 @@ describe('Code Mode command', () => {
 
   it('explains where and how to write an artifact, naming the folder and its variable, and not when to write one', () => {
     expect(RULES).toMatch(/\n\n## Artifacts\n/);
+    // Only a file a reply names is listed, so drafts never show; the folder is the default place, not what lists a file.
+    expect(RULES).toContain('The view lists a file only once a reply names it as an artifact');
+    expect(RULES).toContain('put `[artifact: <path>]` on a line of its own in the reply that presents it');
+    expect(RULES).not.toContain('as soon as it is written');
     expect(RULES).toContain(`artifact folder, \`${ARTIFACTS}\` (also in the \`CLAUDE_ARTIFACTS_DIR\` environment variable)`);
     expect(RULES).toContain('they do not say when to write one');
     expect(RULES).toContain('`<owner>/<word>-<slug>.md`');
@@ -207,7 +226,7 @@ describe('Code Mode command', () => {
   });
 
   it('starts with the session ID, permission mode, name, model, contract and settings, and the prompt as one last argument', () => {
-    const action = { permissionMode: 'auto', name: 'Volant Code · #12', model: 'haiku', contract: 'Report with …', prompt: '/fix the bug\nnow', cwd: 'D:/w12', workItemId: 12 } as const;
+    const action = { permissionMode: 'auto', name: 'Volant Code · #12', model: 'haiku', contract: 'Report with …', prompt: '/fix the bug\nnow', artifacts: ARTIFACTS } as const;
 
     expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Volant Code · #12', '--model', 'haiku', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS, '/fix the bug\nnow']);
     expect(codeModeStartArgs({ ...action, model: null }, NATIVE)).not.toContain('--model');
@@ -387,6 +406,7 @@ function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
     environment: { PATH: 'C:/bin' },
     platform: 'linux',
     makeArtifactsDir: (dir) => made.push(dir),
+    artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, '.wip/artifacts'),
     ...extra,
   });
 }
@@ -423,7 +443,7 @@ describe('CodeModeRunner.start', () => {
         label: `Volant Code · #1 ${NATIVE}`,
         owner: { session: 'vc-1', workItemId: 1, key: 'gh 1', nativeSessionId: NATIVE, role: 'agent', launch: LAUNCH },
         file: 'claude',
-        args: codeModeStartArgs(ACTION, NATIVE),
+        args: codeModeStartArgs({ ...ACTION, artifacts: W1 }, NATIVE),
         cwd: 'D:/work',
         env: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') },
         cols: 120,
@@ -432,6 +452,16 @@ describe('CodeModeRunner.start', () => {
     ]);
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(holder.killed).toEqual([]);
+  });
+
+  it('makes no artifact folder and sets no CLAUDE_ARTIFACTS_DIR while none is set', async () => {
+    holder.screens.set('vc-1', ON);
+    marker(NATIVE, { event: 'UserPromptSubmit', launch: LAUNCH });
+
+    await runner({ artifactsDir: () => null }).start(ACTION);
+    expect(made).toEqual([]);
+    expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_ARTIFACTS_DIR');
+    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs(ACTION, NATIVE));
   });
 
   it("fails with Claude's reason and ends the process when Claude starts without Code Mode", async () => {
@@ -465,7 +495,7 @@ describe('CodeModeRunner.start', () => {
 
     expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_AUTH_TOKEN: 'token' } }).start(regular)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH });
     expect(clock).toBe(3_000);
-    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs(regular, NATIVE, false));
+    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ ...regular, artifacts: W1 }, NATIVE, false));
     expect(holder.spawned[0]!.args[holder.spawned[0]!.args.indexOf('--settings') + 1]).toBe(codeModeSettings(false));
     expect(holder.spawned[0]!.env).toEqual({ PATH: 'C:/bin', ANTHROPIC_AUTH_TOKEN: 'token', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') });
     expect(holder.killed).toEqual([]);
@@ -879,7 +909,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3', model: 'haiku' };
 
     expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE));
+    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE));
     expect(holder.spawned[0]!.args.at(-2)).toBe('--settings');
 
     // With a transcript, or for a session started with a prompt, it resumes.
@@ -889,7 +919,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
     // A session without Code Mode starts again without it.
     expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ harnessRecord: heldRecord(false) }), 'auto', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
-    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE, false));
+    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE, false));
     expect(holder.spawned[3]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
   });
 

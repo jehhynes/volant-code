@@ -25,8 +25,9 @@ export type Entry = { type: 'message'; item: Extract<ItemView, { type: 'message'
 
 /**
  * The timeline: withdrawn items and replies that are only a state left out, a rewrite in the place of the reply it rewrote, and each artifact
- * written since the oldest item shown, and within `spans`, after the last item from no later than its write. A session's spans are when it was
- * its work item's session (`shownSpans`), so an artifact shows only in the timeline of the session current when it was last written.
+ * written or announced since the oldest item shown, and within `spans`, after the last item from no later than the later of its write and its
+ * announcement, so a file written last week and announced today shows today. A session's spans are when it was its work item's session
+ * (`shownSpans`), so an artifact shows only in the timeline of the session current then.
  */
 export function timeline(items: readonly ItemView[], artifacts: readonly ArtifactView[], spans: readonly CurrentSpan[] | null = null): Entry[] {
   const within = (at: number): boolean => spans === null || spans.some((span) => at >= span.from && at < (span.to ?? Infinity));
@@ -59,14 +60,15 @@ export function timeline(items: readonly ItemView[], artifacts: readonly Artifac
     entries.push({ type: 'reply', item: shown, earlier });
   }
 
-  const atOf = (entry: Entry): number => (entry.type === 'artifact' ? entry.artifact.updatedAt : entry.item.at);
+  const placedAt = (artifact: ArtifactView): number => Math.max(artifact.updatedAt, artifact.announcedAt ?? 0);
+  const atOf = (entry: Entry): number => (entry.type === 'artifact' ? placedAt(entry.artifact) : entry.item.at);
   const oldest = entries[0] === undefined ? null : atOf(entries[0]);
 
   if (oldest !== null) {
-    for (const artifact of [...artifacts].filter((one) => one.updatedAt >= oldest && within(one.updatedAt)).sort((a, b) => a.updatedAt - b.updatedAt)) {
+    for (const artifact of [...artifacts].filter((one) => placedAt(one) >= oldest && within(placedAt(one))).sort((a, b) => placedAt(a) - placedAt(b))) {
       let at = entries.length;
 
-      while (at > 0 && atOf(entries[at - 1]!) > artifact.updatedAt) {
+      while (at > 0 && atOf(entries[at - 1]!) > placedAt(artifact)) {
         at--;
       }
 

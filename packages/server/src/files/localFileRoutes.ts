@@ -11,7 +11,6 @@ import type { Store } from '../db/store.js';
 import { readInScope, scopeChanged } from '../access/pageScopes.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, mainCheckout, openPageFile, rawMime } from './localFiles.js';
-import { realPath } from './realPath.js';
 import type { LocalOpened } from './localFiles.js';
 
 /**
@@ -21,7 +20,7 @@ import type { LocalOpened } from './localFiles.js';
 export type OpenLocal = (scope: WorkItemScope, target: string, paired: boolean) => Promise<LocalOpened | null>;
 
 export interface PageLocalFilesDeps {
-  store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreesFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'>; conversations: Pick<Store['conversations'], 'externalArtifacts'> };
+  store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreesFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'>; conversations: Pick<Store['conversations'], 'artifacts'> };
   settings(): Settings;
   /** The folders a session's harness keeps its files in, such as its scratchpad. */
   harnessRoots(session: Session): Promise<readonly string[]>;
@@ -45,9 +44,8 @@ export function pageLocalFiles({ store, settings, harnessRoots, volantFolder, ar
     const worktrees = ticketId === undefined ? [] : store.work.worktreesFor(ticketId).map((worktree) => worktree.path);
     // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
     const checkouts = [...worktrees, ...(await Promise.all(worktrees.map((worktree) => mainCheckout(worktree)))), root !== null && 'root' in root ? root.root : null];
-    // Only a file still at its kept real path: one a link has since replaced, or a folder of which, leads elsewhere and is no artifact.
-    const kept = store.conversations.externalArtifacts(scope.workItemId).map((entry) => entry.path);
-    const files = (await Promise.all(kept.map(async (path) => ((await realPath(path)) === path ? path : null)))).filter((path) => path !== null);
+    // Each by its kept real path, so one a link has since replaced, or a folder of which, leads elsewhere and is no artifact (`singleFile`).
+    const files = store.conversations.artifacts(scope.workItemId).map((entry) => entry.path);
 
     return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, harnessRoots), files, never: [volantFolder] }, target, (real) => artifactAt(scope, real));
   };

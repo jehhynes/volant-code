@@ -3,7 +3,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { LimitReading, HarnessRecord, Session } from '@volant/domain/model';
 import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@volant/domain/contract/harness';
-import { artifactsDir } from '@volant/core/folders/paths';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
 import { AppServer, AppServerError, object } from './appServer.js';
@@ -13,6 +12,25 @@ import { answeredSettings, startSettings } from './threadSettings.js';
 import type { ThreadSettings } from './threadSettings.js';
 import { threadOf, threadRecord } from '../sessions/record.js';
 import type { DeliveredInstructions } from '../sessions/record.js';
+
+/**
+ * A thread's config for its artifact folder `dir`, made with a `.gitignore` that ignores everything in it: its shell's `CLAUDE_ARTIFACTS_DIR`,
+ * and, in a writable sandbox, the folder among its writable roots, so one outside the working folder takes writes too. Nothing without one.
+ */
+function artifactsConfig(dir: string | null, permissions: Json): Json {
+  if (dir === null) {
+    return {};
+  }
+
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/.gitignore`, '*\n', { flag: 'wx' });
+  } catch {
+    // Made already, or not makeable: the session makes it when it writes.
+  }
+
+  return { 'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR': dir, ...(permissions['sandbox'] === 'workspace-write' ? { 'sandbox_workspace_write.writable_roots': [dir] } : {}) };
+}
 
 export interface AppServerRunnerDeps {
   appServer: AppServer;
@@ -28,6 +46,8 @@ export interface AppServerRunnerDeps {
   log?(line: string): void;
   created(id: string, threadId: string): void;
   instructions(action: StartAction): string;
+  /** A work item's artifact folder for a thread in `cwd` (`sessions.artifactsFolder`); none when left out or when the setting is empty. */
+  artifactsDir?(cwd: string, workItemId: number): string | null;
   /** `limit`: the usage or rate limit a failed turn stopped at. */
   state(id: string, state: LiveState, detail: string | null, limit?: LimitReading): void;
   /** A reset time for a limit read earlier, from a rate-limit update that came after the failed turn. */
@@ -182,14 +202,12 @@ export class AppServerRunner implements SessionRunner {
     let threadId: string | null = null;
     let attempted = false;
     try {
-      const dir = artifactsDir(action.cwd, action.workItemId);
-      mkdirSync(dir, { recursive: true });
-      try { writeFileSync(`${dir}/.gitignore`, '*\n', { flag: 'wx' }); } catch { /* Already made. */ }
+      const dir = this.deps.artifactsDir?.(action.cwd, action.workItemId) ?? null;
       const permissions = permissionOptions(action.permissionMode);
       const instructions = this.deps.instructions(action);
       const result = await this.deps.appServer.request('thread/start', {
         cwd: action.cwd, ...permissionOptions(action.permissionMode),
-        config: { ...object(permissions['config']), 'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR': dir },
+        config: { ...object(permissions['config']), ...artifactsConfig(dir, permissions) },
         ...(action.model === null ? {} : { model: action.model }),
         developerInstructions: instructions,
       });
@@ -282,7 +300,7 @@ export class AppServerRunner implements SessionRunner {
     const permissions = permissionOptions(options.permissionMode);
     return {
       cwd: session.cwd, ...permissions,
-      config: { ...object(permissions['config']), 'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR': artifactsDir(session.cwd, session.workItemId) },
+      config: { ...object(permissions['config']), ...artifactsConfig(this.deps.artifactsDir?.(session.cwd, session.workItemId) ?? null, permissions) },
     };
   }
 

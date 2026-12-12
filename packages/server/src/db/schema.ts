@@ -92,6 +92,15 @@ export const MIGRATIONS: readonly string[] = [
       '$.from', CASE WHEN json_extract(change, '$.from') IN ('provider-manual', 'provider-auto') THEN 'harness-' || substr(json_extract(change, '$.from'), 10) ELSE json_extract(change, '$.from') END,
       '$.to', CASE WHEN json_extract(change, '$.to') IN ('provider-manual', 'provider-auto') THEN 'harness-' || substr(json_extract(change, '$.to'), 10) ELSE json_extract(change, '$.to') END)
     WHERE json_extract(change, '$.type') = 'field' AND json_extract(change, '$.entity') = 'workItem' AND json_extract(change, '$.field') = 'titleOrigin';`,
+  // 123: every artifact is a file a reply or report announced: the external artifacts become the artifacts, each with when it was last
+  // announced and, for one the artifact folder listed before, its `<owner>/<file>` name there; each existing work item's folder is read once at
+  // start (`announceFolderArtifacts`).
+  `ALTER TABLE externalArtifacts RENAME TO artifacts;
+  ALTER TABLE artifacts ADD COLUMN announcedAt INTEGER NOT NULL DEFAULT 0;
+  UPDATE artifacts SET announcedAt = at;
+  ALTER TABLE artifacts ADD COLUMN legacyName TEXT;
+  CREATE TABLE artifactFolderMoves (workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE);
+  INSERT INTO artifactFolderMoves (workItemId) SELECT id FROM workItems;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -370,15 +379,18 @@ export const SCHEMA = `
   CREATE INDEX statesBySession ON states (sessionId, seq);
   CREATE INDEX statesByWorkItem ON states (workItemId, seq);
 
-  CREATE TABLE externalArtifacts (
+  CREATE TABLE artifacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
     path TEXT NOT NULL,
     title TEXT,
     kind TEXT,
     at INTEGER NOT NULL,
+    announcedAt INTEGER NOT NULL DEFAULT 0,
+    legacyName TEXT,
     UNIQUE (workItemId, path)
   );
+  CREATE TABLE artifactFolderMoves (workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE);
 
   CREATE TABLE checkpoints (
     sessionId TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,

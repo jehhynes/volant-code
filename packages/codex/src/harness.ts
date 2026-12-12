@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { artifactsDir } from '@volant/core/folders/paths';
 import { onPath } from '@volant/core/exec';
 import { observeRunners } from '@volant/domain/harnesses/runner';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
@@ -208,9 +207,12 @@ export interface CodexOptions {
   appServer?: AppServer;
 }
 
-/** What a Codex thread starts with as its instructions: the session's report contract, then the conversation rules with Codex's lines. */
-function codexStartInstructions(action: Pick<StartAction, 'contract' | 'cwd' | 'workItemId'>): string {
-  return `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), CODEX_INSTRUCTIONS.rules)}`;
+/**
+ * What a Codex thread starts with as its instructions: the session's report contract, then the conversation rules with Codex's lines, for the
+ * artifact folder `artifacts`.
+ */
+function codexStartInstructions(action: Pick<StartAction, 'contract'>, artifacts: string | null): string {
+  return `${action.contract}\n\n${conversationRules(artifacts, CODEX_INSTRUCTIONS.rules)}`;
 }
 
 const RESUMING = 'a session is being resumed';
@@ -246,7 +248,8 @@ function createCodex(ports: HarnessPorts<HolderLookup>, options: CodexOptions): 
     saveRecord: (id, harnessRecord) => sessions.update(id, { harnessRecord }),
     log: ports.log,
     created: (id, threadId) => sessions.update(id, { nativeSessionId: threadId, shortId: threadId }),
-    instructions: codexStartInstructions,
+    instructions: (action) => codexStartInstructions(action, ports.artifactsDir(action.cwd, action.workItemId)),
+    artifactsDir: ports.artifactsDir,
     state: (sessionId, state, detail, limit) => ports.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }),
     limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
     now: ports.now,

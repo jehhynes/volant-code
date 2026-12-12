@@ -18,6 +18,8 @@ export interface SessionSettings {
   /** The Node.js that Volant Code's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
   installHooks: boolean;
+  /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for the agent's own scratch folder. */
+  artifactsFolder: string;
   /** Work that would queue without the operator's action, from triage or a schedule, queues; off, it waits in Not started. */
   autoStart: boolean;
 }
@@ -734,6 +736,7 @@ function parseSessions(read: Reader, sessionsIn: Json, harnesses: HarnessDeclara
     concurrency: fieldValue(read, sessionsIn, 'concurrency', 'sessions', declared(SESSIONS_FIELDS, 'concurrency')),
     nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', fieldDefault(declared(SESSIONS_FIELDS, 'nodePath')) as string),
     installHooks: fieldValue(read, sessionsIn, 'installHooks', 'sessions', declared(SESSIONS_FIELDS, 'installHooks')),
+    artifactsFolder: fieldValue(read, sessionsIn, 'artifactsFolder', 'sessions', declared(SESSIONS_FIELDS, 'artifactsFolder')),
     autoStart: fieldValue(read, sessionsIn, 'autoStart', 'sessions', declared(SESSIONS_FIELDS, 'autoStart')),
   } as SessionSettings;
 }

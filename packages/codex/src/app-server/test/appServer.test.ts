@@ -6,7 +6,7 @@ import { AppServerRunner, permissionOptions, threadState } from '../appServerRun
 import type { Session } from '@volant/domain/model';
 import type { StartAction } from '@volant/domain/contract/harness';
 import { PERMISSION_PROMPT } from '../../view.js';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { threadOf, threadRecord } from '../../sessions/record.js';
@@ -131,7 +131,7 @@ describe('Codex app-server runner', () => {
     const state = vi.fn();
     const limitFound = vi.fn();
     const p = peer(handler ?? ((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'idle' } } }));
-    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1 });
+    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', artifactsDir: (cwd, workItemId) => join(cwd, '.wip', 'artifacts', `w${workItemId}`), saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1 });
     const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'plan', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
     return { ...p, runner, session, state, limitFound, action };
   }
@@ -455,6 +455,28 @@ describe('Codex app-server runner', () => {
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(1);
     p.session.nativeSessionId=null;
     await expect(p.runner.configure(p.session)).rejects.toThrow('no thread ID');
+  });
+
+  it('gives a thread no CLAUDE_ARTIFACTS_DIR while no artifact folder is set', async () => {
+    const p=setup();p.runner.deps.artifactsDir=()=>null;await p.runner.start(p.action);
+    const start=p.sent.find(m=>m['method']==='thread/start')!;
+    expect(object(object(start['params'])['config'])).not.toHaveProperty(['shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR']);
+  });
+
+  it('lets a writable thread write its artifact folder, even outside its working folder, and makes the folder on a resume too', async () => {
+    const p=setup();const outside=mkdtempSync(join(tmpdir(), 'vc-artifacts-'));cleanup.push(() => rmSync(outside, { force: true, recursive: true }));
+    p.runner.deps.artifactsDir=(_cwd, id)=>join(outside, `w${id}`);
+    await p.runner.start({ ...p.action, permissionMode: 'dontAsk' });
+    const start=object(object(p.sent.find(m=>m['method']==='thread/start')!['params'])['config']);
+    expect(start).toMatchObject({'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR':join(outside,'w1'),'sandbox_workspace_write.writable_roots':[join(outside,'w1')]});
+    expect(readFileSync(join(outside,'w1','.gitignore'),'utf8')).toBe('*\n');
+    // A read-only thread gets no writable root; a resume after the folder was set elsewhere makes that one.
+    rmSync(join(outside,'w1'),{recursive:true});p.session.state='ended';
+    p.runner.deps.resumeOptions=()=>({permissionMode:'plan'});p.runner.deps.currentInstructions=()=>'contract and rules';
+    await p.runner.configure(p.session);
+    const resume=object(object(p.sent.filter(m=>m['method']==='thread/resume').at(-1)!['params'])['config']);
+    expect(resume).not.toHaveProperty(['sandbox_workspace_write.writable_roots']);
+    expect(readFileSync(join(outside,'w1','.gitignore'),'utf8')).toBe('*\n');
   });
 
   it('leaves a resumed ended thread unjoined, so the next follow rejoins it and the daemon replays pending requests', async () => {

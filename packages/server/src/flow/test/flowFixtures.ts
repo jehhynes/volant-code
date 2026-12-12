@@ -13,7 +13,7 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
       `- ${REPORT} approval ${id} --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.`,
       `  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.`,
       `  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.`,
-      `  - The report is the file holding the text Approve publishes, such as a drafted comment, which the operator opens as an artifact: write it in your artifact folder or name a file written elsewhere. Leave out --report when nothing is drafted.`,
+      `  - The report is the file holding the text Approve publishes, such as a drafted comment, which the operator opens as an artifact, listed by this report: write it where you would write an artifact. Leave out --report when nothing is drafted.`,
     ],
     link: [`- ${REPORT} link ${id} --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.`],
     playbook: [`- ${REPORT} playbook ${id} <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.`],

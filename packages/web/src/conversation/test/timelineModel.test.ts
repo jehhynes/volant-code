@@ -14,6 +14,18 @@ describe('the timeline model', () => {
     expect(awaitingReply(items, session({ state: 'idle' }))).toBe(false);
     expect(awaitingReply([...items, reply('r3', 5, { answers: 'm2' })], session({ state: 'running' }))).toBe(false);
   });
+
+  it('places an artifact at the later of its last write and its latest announcement, so a file written long ago shows where a reply named it', () => {
+    const items = [message('m1', 10), reply('r1', 20), message('m2', 30)];
+    const old = { ...artifact('chat/old.md', 'markdown', 'md'), updatedAt: 1, announcedAt: 1_025 };
+    const order = (list: Parameters<typeof timeline>[1]) => timeline(items, list).map((entry) => (entry.type === 'artifact' ? entry.artifact.path : entry.item.id));
+
+    expect(order([old])).toEqual(['m1', 'r1', 'chat/old.md', 'm2']);
+    // Never announced since, it is older than every item shown, so it shows nowhere.
+    const { announcedAt: _announced, ...unannounced } = old;
+
+    expect(order([unannounced])).toEqual(['m1', 'r1', 'm2']);
+  });
 });
 
 import { showing, message as earlierMessage, artifact as earlierArtifact } from './timelineFixtures.js';

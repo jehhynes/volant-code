@@ -27,7 +27,7 @@ export interface LocalRoots {
   folders: string[];
   /** Extra roots supplied by the sessions’ harnesses, checked again before opening a file. */
   harnessRoots?: () => Promise<readonly string[]>;
-  /** Single files that may be read wherever they are, such as the selected work item's external artifacts, except inside `never`. */
+  /** Single files that may be read wherever they are, by real path, such as the selected work item's artifacts, except inside `never`. */
   files?: string[];
   /** Folders nothing is read from, through `files` or any root, such as the Volant Code folder, which holds the server's keys and sign-ins. */
   never?: string[];
@@ -144,11 +144,12 @@ export function localTarget(target: string, cwd: string | null): string | null {
   return cwd === null ? null : resolve(cwd, path);
 }
 
-/** Whether `real` is one of the roots' single files: a regular file, by real path, outside every `never` folder. */
+/**
+ * Whether `real`, a real path, is one of the roots' single files, each named by its real path, so a file whose path became a link or a folder's
+ * link is none: a regular file outside every `never` folder. Only `real` is read, however many single files there are.
+ */
 async function singleFile(roots: LocalRoots, real: string): Promise<boolean> {
-  const named = await Promise.all((roots.files ?? []).map((one) => realPath(one)));
-
-  if (!named.includes(real) || !(await stat(real).catch(() => null))?.isFile()) {
+  if (!(roots.files ?? []).includes(real) || !(await stat(real).catch(() => null))?.isFile()) {
     return false;
   }
 

@@ -3,7 +3,6 @@ import { createServer as createNetServer } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { MARKER_MS, MARKER_SETTLE_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@volant/claude';
 import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
-import { artifactsDir } from '@volant/core/folders/paths';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
 import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
@@ -807,7 +806,9 @@ describe('Services', () => {
     const { services } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { harnesses: [codex!, eager] });
     const { view, ask } = services.harnesses.get('codex')!.instructions.rules;
 
-    expect(rules).toContain(artifactsDir('D:/git/widgets', 1));
+    // No artifact folder is set by default: the session writes in its own scratch folder.
+    expect(rules).toContain('write it in your own scratch folder');
+    expect(rules).not.toContain('CLAUDE_ARTIFACTS_DIR');
     expect(rules).toContain(view);
     expect(rules).toContain(ask);
   });

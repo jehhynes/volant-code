@@ -60,6 +60,7 @@ async function handoffWorld() {
         { id: 'codex', kind: harnesses.get('codex')!, configured: 'gpt-6-luna', choices: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-unknown', label: 'Unknown' }] },
       ],
       start: (workItemId, prompt, harness, model, made, carried) => h.services.flow.startItemSession(workItemId, prompt, harness, model, made, carried),
+      artifactsDir: () => null,
       now: () => T0,
     }),
     operations: h.store.operations,
@@ -113,9 +114,9 @@ describe('Continue in another harness…', () => {
     expect(started).toMatchObject({ harness: 'codex', kind: 'task' });
     expect((reply.body as { sessionId: string }).sessionId).toBe(started!.id);
 
-    // The file is in the work item's artifact folder, and the new session's first message names it.
-    const artifacts = join(folder, '.wip', 'artifacts', 'w1');
-    const [file] = readdirSync(artifacts);
+    // The file is in the session's handoff folder, with no artifact folder set, and the new session's first message names it.
+    const artifacts = join(folder, '.wip', 'handoffs', 'w1');
+    const [file] = readdirSync(artifacts).filter((name) => !name.startsWith('.'));
     const path = join(artifacts, file!);
     const text = readFileSync(path, 'utf8');
 

@@ -21,7 +21,7 @@ describe('parseSettings', () => {
     expect(read({})).toEqual({
       harness: 'acme',
       harnesses: { acme: { path: 'acme', mode: 'careful', fast: false, model: '' }, beta: { mode: 'careful' } },
-      sessions: { concurrency: 2, nodePath: 'node', installHooks: true, autoStart: true },
+      sessions: { concurrency: 2, nodePath: 'node', installHooks: true, artifactsFolder: '', autoStart: true },
     });
     // Two harnesses declare `mode`; each keeps its own.
     expect(read({ models: { default: { harness: 'beta' } }, harnesses: { acme: { path: '/opt/acme', mode: 'bold', fast: true, model: 'acme-2' }, beta: { mode: 'careful' } } })).toMatchObject({
@@ -93,7 +93,7 @@ describe('parseSettings', () => {
     expect(parseSettings('{}', HARNESSES)).toEqual({
       settings: {
         plugins: [],
-        sessions: { concurrency: 2, nodePath: 'node', installHooks: true, autoStart: true },
+        sessions: { concurrency: 2, nodePath: 'node', installHooks: true, artifactsFolder: '', autoStart: true },
         models: { default: { harness: 'claude' } },
         harnesses: { claude: { model: '', permissionMode: 'auto', mode: 'terminal', path: 'claude', codeMode: false }, codex: { path: 'codex', model: '', permissionMode: 'auto' } },
         triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
@@ -122,7 +122,7 @@ describe('parseSettings', () => {
     const result = parseSettings(
       JSON.stringify({
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js', 'D:/plugins/desk.js'],
-        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, autoStart: false },
+        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' } },
         harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6' } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
@@ -138,7 +138,7 @@ describe('parseSettings', () => {
     expect(result).toEqual({
       settings: {
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js'],
-        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, autoStart: false },
+        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' } },
         harnesses: { claude: { model: 'opus', permissionMode: 'acceptEdits', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true }, codex: { path: '/opt/codex/bin/codex', model: 'gpt-6', permissionMode: 'plan' } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },

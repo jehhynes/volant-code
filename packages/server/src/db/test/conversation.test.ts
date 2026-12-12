@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ConversationQueries, decodeCheckpoint, decodeDismissal, decodeExternalArtifact, decodeMessage, decodeReply, decodeState } from '../conversation.js';
+import { ConversationQueries, decodeCheckpoint, decodeDismissal, decodeArtifact, decodeMessage, decodeReply, decodeState } from '../conversation.js';
 import type { ConversationMessage, ConversationReply } from '../../../../domain/src/conversation/conversation.js';
 import type { Session } from '../../../../domain/src/model.js';
 import { ownersSql } from './owners.js';
@@ -65,14 +65,14 @@ describe('conversation row decoders', () => {
     expect(decodeMessage({ ...MESSAGE_ROW, answers: null })).not.toHaveProperty('answers');
   });
 
-  it('reads a reply, a state, a checkpoint, a dismissal and an external artifact without the columns their models lack', () => {
+  it('reads a reply, a state, a checkpoint, a dismissal and an artifact without the columns their models lack', () => {
     expect(decodeReply(REPLY_ROW)).toEqual({ ord: 8, id: 'r1', sessionId: 's1', workItemId: 1, at: 12, kind: 'reply', answers: 'm1', opening: 'Done.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'u1', seenAt: null, primaryResponse: 'Done.' });
     expect(decodeState(STATE_ROW)).toEqual({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing', body: null, seenAt: 12 });
     // The page receives states in this key order, as before the decoder.
     expect(Object.keys(decodeState(STATE_ROW))).toEqual(['id', 'sessionId', 'workItemId', 'replyId', 'at', 'headline', 'body', 'seenAt']);
     expect(decodeCheckpoint({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: null, lastAt: 9 })).toEqual({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: null, lastAt: 9 });
     expect(decodeDismissal({ replyId: 'r1', slug: 'port-choice', at: 20, afterId: null, reportedIn: 'm1' })).toEqual({ replyId: 'r1', slug: 'port-choice', at: 20, afterId: null, reportedIn: 'm1' });
-    expect(decodeExternalArtifact({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5 })).toEqual({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5 });
+    expect(decodeArtifact({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5, announcedAt: 6, legacyName: 'chat/notes.md' })).toEqual({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5, announcedAt: 6, legacyName: 'chat/notes.md' });
   });
 
   it('refuses a row whose column has the wrong type, naming the table and column', () => {
@@ -86,7 +86,7 @@ describe('conversation row decoders', () => {
     expect(() => decodeState({ ...STATE_ROW, headline: null })).toThrow("A states row's headline is not text.");
     expect(() => decodeCheckpoint({ sessionId: 's1', transcript: 'x', offset: null, lastUuid: null, lastAt: null })).toThrow("A checkpoints row's offset is not a number.");
     expect(() => decodeDismissal({ replyId: 'r1', slug: null, at: 20, afterId: null, reportedIn: null })).toThrow("A questionDismissals row's slug is not text.");
-    expect(() => decodeExternalArtifact({ id: 1, path: 'x', title: 3, kind: null, at: 5 })).toThrow("An externalArtifacts row's title is not text.");
+    expect(() => decodeArtifact({ id: 1, path: 'x', title: 3, kind: null, at: 5, announcedAt: 5, legacyName: null })).toThrow("An artifacts row's title is not text.");
   });
 });
 
@@ -135,8 +135,8 @@ describe('ConversationQueries', () => {
   it("advances a session's revision on each write to its conversation, and every session's when a work item is deleted", () => {
     conversations.addMessage(message('m1', 10));
     conversations.addMessage(message('m2', 10, { sessionId: 's2', workItemId: 2 }));
-    conversations.addExternalArtifact(1, 'D:/acme/notes.md', null, null, 10);
-    conversations.addExternalArtifact(2, 'D:/acme/plan.md', null, null, 10);
+    conversations.announceArtifact(1, 'D:/acme/notes.md', null, null, 10);
+    conversations.announceArtifact(2, 'D:/acme/plan.md', null, null, 10);
 
     const first = conversations.conversationRevision('s1');
 
@@ -150,9 +150,9 @@ describe('ConversationQueries', () => {
     conversations.forgetDeleted();
     expect(conversations.conversationRevision('s2')).not.toBe(other);
     expect(conversations.message('m1')).toBeNull();
-    expect(conversations.externalArtifacts(1)).toEqual([]);
+    expect(conversations.artifacts(1)).toEqual([]);
     expect(conversations.message('m2')?.id).toBe('m2');
-    expect(conversations.externalArtifacts(2).map((one) => one.path)).toEqual(['D:/acme/plan.md']);
+    expect(conversations.artifacts(2).map((one) => one.path)).toEqual(['D:/acme/plan.md']);
   });
 
   it('refuses a message or reply field the table has no column for', () => {

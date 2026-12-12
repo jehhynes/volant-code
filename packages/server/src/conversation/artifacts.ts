@@ -1,17 +1,16 @@
 import type { LogLevel } from '@volant/domain/contract/log';
-import { realInsideSync } from '../files/realPath.js';
+import { realInsideSync, realPathSync, under } from '../files/realPath.js';
 import { readdirSync, readFileSync, realpathSync, statSync, watch } from 'node:fs';
 import type { Dirent, FSWatcher } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
-import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 
 /** How the web page opens an artifact: by its file's extension. */
 export type ArtifactType = 'markdown' | 'html' | 'image' | 'audio' | 'video' | 'file';
 
 /**
- * An artifact of a work item: a file one level down in its artifact folder, `<owner>/<file>`. `path` is that
- * relative name with forward slashes; `updatedAt` is when it or a file it uses last changed, epoch milliseconds.
+ * An artifact of a work item: a file a reply or report announced (`AnnouncedArtifacts`), named `@<id>/<file name>` (`artifactName`).
+ * `updatedAt` is when it or a file it uses last changed, epoch milliseconds.
  */
 export interface Artifact {
   path: string;
@@ -21,14 +20,18 @@ export interface Artifact {
   ext: string;
   type: ArtifactType;
   updatedAt: number;
-  /** For a file outside the artifact folder that an artifact tag named (`ExternalArtifacts`), its real path with forward slashes. */
+  /** Its real path with forward slashes. */
   file?: string;
+  /** When a reply or report last announced it. */
+  announcedAt?: number;
+  /** The name it had in its work item's artifact folder before artifacts were announced, `<owner>/<file>`. */
+  was?: string;
 }
 
 /** A folder segment or file name: no segment starts with a dot, so neither `..` nor a dotfile such as `.gitignore` is an artifact. */
 const SEGMENT = '[\\w-][\\w.-]*';
-/** An artifact's name, `<owner>/<file>`. */
-export const ARTIFACT_NAME = new RegExp(`^${SEGMENT}/${SEGMENT}$`);
+/** A name in a work item's artifact folder before artifacts were announced, `<owner>/<file>`, which the migration reads (`announceFolderArtifacts`). */
+export const FOLDER_NAME = new RegExp(`^${SEGMENT}/${SEGMENT}$`);
 
 const TYPES: Record<string, ArtifactType> = {
   md: 'markdown',
@@ -76,17 +79,88 @@ function contentDigest(path: string, size: number): string | null {
   }
 }
 
+/**
+ * An artifact's kind and title: a Markdown file's front matter `kind` and `title`, else its first `#` heading, an HTML page's `<title>`; the
+ * kind else the file name's first word, as `comparison` of `comparison-speech.md`; the title else the file name without its extension.
+ */
+export function parseArtifact(text: string, name: string): { owner: string; kind: string; title: string } {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+  const meta: Record<string, string> = {};
+
+  for (const line of front?.[1]?.split(/\r?\n/) ?? []) {
+    const field = /^(\w+):\s*(.*?)\s*$/.exec(line);
+
+    if (field !== null) {
+      meta[field[1]!] = field[2]!.replace(/^["']|["']$/g, '');
+    }
+  }
+
+  const body = front === null ? text : text.slice(front[0].length);
+  const [owner = '', file = ''] = name.split('/');
+  const kind = meta['kind'] || /^[a-z]+/i.exec(file)?.[0]?.toLowerCase() || 'note';
+  const title = meta['title'] || /^#\s+(.+)$/m.exec(body)?.[1]?.trim() || /<title>([^<]+)<\/title>/i.exec(body)?.[1]?.trim() || file.replace(/\.[^.]+$/, '');
+
+  return { owner, kind, title };
+}
+
+/** A file a reply or report announced as an artifact of a work item, as the store keeps it: `path` is its real path. */
+export interface AnnouncedEntry {
+  id: number;
+  path: string;
+  title: string | null;
+  kind: string | null;
+  /** When it was last announced. */
+  announcedAt: number;
+  /** Its `<owner>/<file>` name in the artifact folder, for an artifact listed there before artifacts were announced. */
+  legacyName: string | null;
+}
+
+/** An artifact's name, `@<id>/<file name>`, which a file it uses extends, as `@<id>/screenshots/a.png`. */
+export const artifactName = (entry: Pick<AnnouncedEntry, 'id' | 'path'>): string => `@${entry.id}/${basename(entry.path)}`;
+
+/** An artifact's name or the name of a file it uses: the store's ID, and the rest. */
+export const ARTIFACT_NAME = /^@(\d{1,15})\/(.+)$/;
+
+/** Whether a real path lies in or is a `.git` folder, which is never read. */
+export const inGit = (real: string): boolean => real.split(/[\\/]/).some((part) => part.toLowerCase() === '.git');
+
+/**
+ * A segment of an artifact's file, or of a file an artifact uses, as the page names it. It does not start with a dot, end with a dot or a space,
+ * which Windows drops, hold a backslash, a colon (a drive or an NTFS stream) or a control character, or name a Windows device such as `nul.png`;
+ * spaces, `#` and other letters are allowed, as in a screenshot's name.
+ */
+export const ARTIFACT_SEGMENT = /^(?!(?:con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(?:\.|$))[^./\\:\x00-\x1f](?:[^/\\:\x00-\x1f]*[^/\\:\x00-\x1f. ])?$/i;
+
+/**
+ * The real path of an artifact's file or a file it uses: `rest` is a path under the folder the artifact's file is in, the file itself included,
+ * as an HTML page's pictures beside it (the operator's decision). Null for a segment that is no `ARTIFACT_SEGMENT`, so no `..` or dot segment, a
+ * link or junction out of that folder, a `.git` path, or a folder that is no longer the one the file was announced in, by real path, as one a
+ * link or junction has since replaced.
+ */
+export function artifactFile(entry: Pick<AnnouncedEntry, 'path'>, rest: string): string | null {
+  const parts = rest.split('/');
+
+  if (!parts.every((part) => ARTIFACT_SEGMENT.test(part)) || realPathSync(dirname(entry.path)) !== dirname(entry.path)) {
+    return null;
+  }
+
+  // Resolved inside the file's own folder, so a link or junction in it leads nowhere else, and checked against that folder as it was announced,
+  // so a folder replaced between the two reads leads nowhere else either.
+  const real = realInsideSync(dirname(entry.path), parts.join('/'));
+
+  return real === null || inGit(real) || !under(dirname(entry.path), real) ? null : real;
+}
+
+/** The folder of files an artifact uses, `<stem>/` beside its file, by real path inside the file's own folder; null when there is none. */
+const stemFolder = (entry: Pick<AnnouncedEntry, 'path'>): string | null => realInsideSync(dirname(entry.path), basename(entry.path).replace(/\.[^.]+$/, ''));
+
 /** The most files and folders of an artifact's `<stem>/` folder read for its version; a change past them shows only with the artifact's own. */
 const USES_MAX = 500;
 
-/** How a `usesStamp` ends when its folder holds more than `USES_MAX` files and folders. */
-const USES_PAST_MAX = '|…';
-
-/**
- * The names, times and sizes of the files an artifact uses, in `root`, the real path of its `<stem>/` folder, so a change to one is a new
- * version; empty when there is no such folder, and ending in `USES_PAST_MAX` when it holds more than it reads.
- */
-function usesStamp(root: string | null): string {
+/** The names, times and sizes of the files an artifact uses, in its `<stem>/` folder, so a change to one is a new version. */
+function usesStamp(entry: Pick<AnnouncedEntry, 'path'>): string {
+  // Only a folder in the file's own folder by real path, never one a link or junction leads elsewhere.
+  const root = stemFolder(entry);
   const seen: string[] = [];
   let visited = 0;
 
@@ -126,515 +200,173 @@ function usesStamp(root: string | null): string {
 
   walk(root);
 
-  return `${seen.join('|')}${visited > USES_MAX ? USES_PAST_MAX : ''}`;
+  return seen.join('|');
 }
 
-/**
- * An artifact's kind and title: a Markdown file's front matter `kind` and `title`, else its first `#` heading, an HTML page's `<title>`; the
- * kind else the file name's first word, as `comparison` of `comparison-speech.md`; the title else the file name without its extension.
- */
-export function parseArtifact(text: string, name: string): { owner: string; kind: string; title: string } {
-  const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
-  const meta: Record<string, string> = {};
-
-  for (const line of front?.[1]?.split(/\r?\n/) ?? []) {
-    const field = /^(\w+):\s*(.*?)\s*$/.exec(line);
-
-    if (field !== null) {
-      meta[field[1]!] = field[2]!.replace(/^["']|["']$/g, '');
-    }
-  }
-
-  const body = front === null ? text : text.slice(front[0].length);
-  const [owner = '', file = ''] = name.split('/');
-  const kind = meta['kind'] || /^[a-z]+/i.exec(file)?.[0]?.toLowerCase() || 'note';
-  const title = meta['title'] || /^#\s+(.+)$/m.exec(body)?.[1]?.trim() || /<title>([^<]+)<\/title>/i.exec(body)?.[1]?.trim() || file.replace(/\.[^.]+$/, '');
-
-  return { owner, kind, title };
-}
-
-export interface ArtifactFolderDeps {
-  /** An artifact written, rewritten or changed through a file it uses, or removed. */
+export interface AnnouncedArtifactsDeps {
   onChange(change: { artifact: Artifact } | { path: string; removed: true }): void;
   now(): number;
   log(line: string, level?: LogLevel): void;
-  /** How long a file's changes settle before it is read; 150 ms by default. */
-  settleMs?: number;
-  /** How often a missing folder is looked for; a second by default. */
-  lookMs?: number;
-  /** Whether the folder's watch misses what changes as it starts (`watchStartsLate`); this computer's by default. */
-  watchStartsLate?: boolean;
-}
-
-/**
- * A work item's artifact folder, watched recursively: each `<owner>/<file>` is an artifact, and a change under
- * `<owner>/<stem>/`, the folder of files it uses, is a change to it. A folder that does not exist, or is deleted, is looked for each second.
- */
-export class ArtifactFolder {
-  /** Each artifact, with `uses`, the `usesStamp` of the files it uses when last read, so a rescan reads a change its watch missed. */
-  readonly #items = new Map<string, Artifact & Stamped & { uses: string }>();
-  readonly #timers = new Map<string, NodeJS.Timeout>();
-  #watcher: FSWatcher | null = null;
-  #look: NodeJS.Timeout | null = null;
-  #id: string | null = null;
-  #closed = false;
-  /** While the folder is first read, which the owner reads with `list`, nothing is published. */
-  #quiet = true;
-
-  constructor(
-    readonly dir: string,
-    private readonly deps: ArtifactFolderDeps,
-  ) {
-    this.#watch();
-    this.#quiet = false;
-  }
-
-  /** The artifacts, newest first. */
-  list(): Artifact[] {
-    return [...this.#items.values()].map(({ stamp: _stamp, digest: _digest, uses: _uses, ...artifact }) => artifact).sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
-  }
-
-  /** Reads every artifact and the files it uses again, as when the folder appears. */
-  rescan(): void {
-    const done = new Set(this.#items.keys());
-
-    for (const name of done) {
-      this.#scan(name);
-    }
-
-    let owners: string[] = [];
-
-    try {
-      owners = readdirSync(this.dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-    } catch {
-      return;
-    }
-
-    for (const owner of owners) {
-      this.#scanOwner(owner, done);
-    }
-  }
-
-  close(): void {
-    this.#closed = true;
-    this.#watcher?.close();
-    this.#watcher = null;
-
-    if (this.#look !== null) {
-      clearInterval(this.#look);
-      this.#look = null;
-    }
-
-    for (const timer of this.#timers.values()) {
-      clearTimeout(timer);
-    }
-
-    this.#timers.clear();
-  }
-
-  /** Which folder is at `dir`: deleted and made again, it is another one. */
-  #folderId(): string | null {
-    try {
-      const stat = statSync(this.dir, { bigint: true });
-
-      return stat.isDirectory() ? `${stat.dev}:${stat.ino}` : null;
-    } catch {
-      return null;
-    }
-  }
-
-  #watch(): void {
-    this.#id = this.#folderId();
-
-    if (this.#id === null) {
-      this.#lost();
-      return;
-    }
-
-    try {
-      this.#watcher = watch(this.dir, { recursive: true }, (_event, name) => this.#event(name));
-      this.#watcher.on('error', () => this.#lost());
-      this.#watcher.unref();
-    } catch {
-      this.#lost();
-      return;
-    }
-
-    this.rescan();
-
-    // What changed while a late-starting watch started is read once it surely runs.
-    if (this.deps.watchStartsLate ?? watchStartsLate()) {
-      const watcher = this.#watcher;
-      const late = setTimeout(() => !this.#closed && this.#watcher === watcher && this.rescan(), LATE_WATCH_MS);
-
-      late.unref();
-    }
-  }
-
-  /** The folder is gone or cannot be watched: its artifacts are removed, and it is looked for until it is back. */
-  #lost(): void {
-    this.#watcher?.close();
-    this.#watcher = null;
-
-    for (const timer of this.#timers.values()) {
-      clearTimeout(timer);
-    }
-
-    this.#timers.clear();
-
-    for (const name of [...this.#items.keys()]) {
-      this.#items.delete(name);
-      this.deps.onChange({ path: name, removed: true });
-    }
-
-    if (this.#look !== null || this.#closed) {
-      return;
-    }
-
-    this.#look = setInterval(() => {
-      if (this.#folderId() === null) {
-        return;
-      }
-
-      clearInterval(this.#look!);
-      this.#look = null;
-      this.#watch();
-    }, this.deps.lookMs ?? 1_000);
-    this.#look.unref();
-  }
-
-  #event(raw: string | Buffer | null): void {
-    // Windows repeats events for a deleted folder until its watch is closed, even after a folder of the same name is made.
-    if (this.#folderId() !== this.#id) {
-      this.#lost();
-      return;
-    }
-
-    const name = raw?.toString().replaceAll('\\', '/');
-
-    if (name === undefined || name === '') {
-      return;
-    }
-
-    const parts = name.split('/');
-
-    // An owner folder made, renamed or deleted arrives as one event for the folder.
-    if (parts.length === 1) {
-      this.#settle(`owner:${name}`, () => this.#scanOwner(name));
-      return;
-    }
-
-    if (ARTIFACT_NAME.test(name)) {
-      this.#settle(name, () => this.#scan(name));
-    }
-
-    // A file or folder an artifact uses, `<owner>/<stem>/...`, or that folder itself made, renamed or deleted, can change every artifact of
-    // that stem; each is read once, with its own events and its owner's.
-    for (const user of [...this.#items.keys()].filter((key) => key !== name && key.replace(/\.[^./]+$/, '') === `${parts[0]}/${parts[1]}`)) {
-      this.#settle(user, () => {
-        const known = this.#items.get(user);
-
-        this.#scan(user);
-
-        // A change past the files its stamp reads still counts.
-        if (known !== undefined && this.#items.get(user) === known && known.uses.endsWith(USES_PAST_MAX)) {
-          this.#touch(user);
-        }
-      });
-    }
-  }
-
-  /** Runs `then` once a key's changes have settled, since one write arrives as several events. */
-  #settle(key: string, then: () => void): void {
-    clearTimeout(this.#timers.get(key));
-    this.#timers.set(
-      key,
-      setTimeout(() => {
-        this.#timers.delete(key);
-
-        if (!this.#closed) {
-          then();
-        }
-      }, this.deps.settleMs ?? 150),
-    );
-  }
-
-  /** Reads an owner folder's artifacts, known or listed, but none in `done`, which it adds them to. */
-  #scanOwner(owner: string, done = new Set<string>()): void {
-    const scan = (name: string): void => {
-      if (!done.has(name)) {
-        done.add(name);
-        this.#scan(name);
-      }
-    };
-
-    for (const name of [...this.#items.keys()].filter((key) => key.startsWith(`${owner}/`))) {
-      scan(name);
-    }
-
-    let files: string[] = [];
-
-    try {
-      files = readdirSync(join(this.dir, owner));
-    } catch {
-      return;
-    }
-
-    for (const file of files) {
-      if (ARTIFACT_NAME.test(`${owner}/${file}`)) {
-        scan(`${owner}/${file}`);
-      }
-    }
-  }
-
-  /**
-   * Reads one artifact: added or changed when its file or a file it uses did, removed when its file is gone, not a file, or reached through a
-   * link outside. A file whose time, change time and size are the ones read before is unchanged, so a rewrite that keeps the file's time still
-   * counts.
-   */
-  #scan(name: string): void {
-    const real = realInsideSync(this.dir, name);
-    let stat;
-
-    try {
-      stat = real === null ? null : statSync(real);
-    } catch {
-      stat = null;
-    }
-
-    if (stat === null || !stat.isFile()) {
-      if (this.#items.delete(name)) {
-        this.deps.onChange({ path: name, removed: true });
-      }
-
-      return;
-    }
-
-    const known = this.#items.get(name);
-    const stamp = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
-    const uses = this.#uses(name);
-
-    if (known?.stamp === stamp && known.uses === uses) {
-      return;
-    }
-
-    const digest = known?.stamp === stamp ? known.digest : contentDigest(real!, stat.size);
-
-    // The same bytes written again, as a git checkout or rebase does, are not a new version.
-    if (known !== undefined && digest !== null && known.digest === digest && known.uses === uses) {
-      known.stamp = stamp;
-      return;
-    }
-
-    const type = artifactType(name);
-    let text = '';
-
-    if ((type === 'markdown' || type === 'html') && stat.size < TITLE_READ_BYTES) {
-      try {
-        text = readFileSync(real!, 'utf8');
-      } catch {
-        return;
-      }
-    }
-
-    const artifact = { path: name, ...parseArtifact(text, name), ext: extname(name).slice(1).toLowerCase(), type, updatedAt: Math.max(stat.mtimeMs, known?.updatedAt ?? 0), stamp, digest, uses };
-
-    // A rewrite with an older time, as a copy that keeps its time, or a change to a file it uses, still counts as a change.
-    if (known !== undefined && artifact.updatedAt === known.updatedAt) {
-      artifact.updatedAt = Math.max(this.deps.now(), known.updatedAt + 1);
-    }
-
-    this.#items.set(name, artifact);
-    this.#publish(artifact);
-  }
-
-  /** A file the artifact uses changed, past the files its stamp reads. */
-  #touch(name: string): void {
-    const known = this.#items.get(name);
-
-    if (known !== undefined) {
-      known.updatedAt = Math.max(this.deps.now(), known.updatedAt + 1);
-      this.#publish(known);
-    }
-  }
-
-  /** The `usesStamp` of an artifact's `<owner>/<stem>/` folder, by real path inside the artifact folder. */
-  #uses(name: string): string {
-    return usesStamp(realInsideSync(this.dir, name.replace(/\.[^./]+$/, '')));
-  }
-
-  #publish({ stamp: _stamp, digest: _digest, uses: _uses, ...artifact }: Artifact & Stamped & { uses: string }): void {
-    if (!this.#quiet) {
-      this.deps.log(`artifact updated: ${artifact.path}`);
-      this.deps.onChange({ artifact });
-    }
-  }
-}
-
-
-/** A file outside the artifact folder that a reply's artifact tag named, as the store keeps it: `path` is its real path. */
-export interface ExternalEntry {
-  id: number;
-  path: string;
-  title: string | null;
-  kind: string | null;
-}
-
-/** The owner an external artifact shows. */
-export const EXTERNAL_OWNER = 'external';
-
-/**
- * An external artifact's name, `@<id>/<file name>`, which a file it uses extends, as `@<id>/screenshots/a.png`. No owner folder starts with `@`,
- * so it never names an artifact of the folder.
- */
-export const externalName = (entry: ExternalEntry): string => `@${entry.id}/${basename(entry.path)}`;
-
-/** An external artifact's name or the name of a file it uses: the store's ID, and the rest. */
-export const EXTERNAL_NAME = /^@(\d{1,15})\/(.+)$/;
-
-/** Whether `name` names an artifact, of the artifact folder or external, rather than a file path, as an approval's draft did before it was an artifact. */
-export const isArtifactName = (name: string): boolean => ARTIFACT_NAME.test(name) || EXTERNAL_NAME.test(name);
-
-/** Whether a real path lies in or is a `.git` folder, which is never read. */
-export const inGit = (real: string): boolean => real.split(/[\\/]/).some((part) => part.toLowerCase() === '.git');
-
-/**
- * A segment of an artifact's file, or of a file an artifact uses, as the page names it. It does not start with a dot, end with a dot or a space,
- * which Windows drops, hold a backslash, a colon (a drive or an NTFS stream) or a control character, or name a Windows device such as `nul.png`;
- * spaces, `#` and other letters are allowed, as in a screenshot's name.
- */
-export const ARTIFACT_SEGMENT = /^(?!(?:con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(?:\.|$))[^./\\:\x00-\x1f](?:[^/\\:\x00-\x1f]*[^/\\:\x00-\x1f. ])?$/i;
-
-/**
- * The real path of a file an external artifact uses: `rest` is a path under the folder the artifact's file is in, the file itself included,
- * as an HTML page's pictures beside it (the operator's decision). Null for a segment that is no
- * `ARTIFACT_SEGMENT`, so no `..` or dot segment, a link or junction out of that folder, or a `.git` path.
- */
-export function externalFile(entry: ExternalEntry, rest: string): string | null {
-  const parts = rest.split('/');
-
-  if (!parts.every((part) => ARTIFACT_SEGMENT.test(part))) {
-    return null;
-  }
-
-  // Resolved inside the file's own folder, so a link or junction in it leads nowhere else.
-  const real = realInsideSync(dirname(entry.path), parts.join('/'));
-
-  return real === null || inGit(real) ? null : real;
-}
-
-export interface ExternalArtifactsDeps {
-  onChange(change: { artifact: Artifact } | { path: string; removed: true }): void;
-  now(): number;
-  log(line: string, level?: LogLevel): void;
-  /** How often every file is read again, for a change its folder's watch missed; two seconds by default. */
+  /** How often an entry whose folder cannot be watched is read again; two seconds by default. */
   pollMs?: number;
+  /** How often every entry is read again, for a change its watches missed; 30 seconds by default. */
+  rescanMs?: number;
   /** How long a file's changes settle before it is read; 150 ms by default. */
   settleMs?: number;
 }
 
 /**
- * A work item's external artifacts: the files its sessions' artifact tags named, each listed while it is a file
- * at the real path it was named by, with its type by extension, its kind and title from the tag, else as an artifact of the folder, and its
- * time from the file's. Each file's folder is watched, and every file read again every `pollMs`, so a folder that cannot be watched or
- * comes back still updates.
+ * A work item's artifacts: the files its sessions announced, each listed while it is a file at the real path it was announced by, with its type
+ * by extension, its kind and title from the announcement, else from the file, and its time from the file's. The folder of each file is watched,
+ * and each existing `<stem>/` folder of files an artifact uses, recursively, so a change reads only the entries it concerns; an entry whose folder
+ * cannot be watched is read every `pollMs`, and every entry every `rescanMs`, for a change a watch missed, as a deep `<stem>/` change on a system
+ * without recursive watches. So a quiet list of hundreds costs a read of each only every `rescanMs`.
  */
-export class ExternalArtifacts {
-  readonly #items = new Map<number, Artifact & Stamped & { meta: string }>();
-  #entries = new Map<number, ExternalEntry>();
+export class AnnouncedArtifacts {
+  readonly #items = new Map<number, Artifact & Stamped & { meta: string; uses: string }>();
+  #entries = new Map<number, AnnouncedEntry>();
+  /** The watch of each entry's folder (`file:<dir>`) and of each existing `<stem>/` folder (`stem:<dir>`). */
   readonly #watchers = new Map<string, FSWatcher>();
   readonly #timers = new Map<number, NodeJS.Timeout>();
   readonly #poll: NodeJS.Timeout;
+  readonly #rescan: NodeJS.Timeout;
   #closed = false;
   #quiet = true;
 
-  constructor(entries: ExternalEntry[], private readonly deps: ExternalArtifactsDeps) {
+  constructor(entries: AnnouncedEntry[], private readonly deps: AnnouncedArtifactsDeps) {
     this.set(entries);
     this.#quiet = false;
-    this.#poll = setInterval(() => this.#entries.forEach((entry) => this.#scan(entry)), deps.pollMs ?? 2_000);
+    this.#poll = setInterval(() => this.#entries.forEach((entry) => this.#watchers.has(`file:${dirname(entry.path)}`) || this.#scan(entry)), deps.pollMs ?? 2_000);
     this.#poll.unref();
+    this.#rescan = setInterval(() => {
+      this.#entries.forEach((entry) => this.#scan(entry));
+      this.#follow();
+    }, deps.rescanMs ?? 30_000);
+    this.#rescan.unref();
   }
 
-  /** The work item's entries now, as the store lists them: new ones are read, and ones no longer listed removed. */
-  set(entries: ExternalEntry[]): void {
+  /** The work item's entries now, as the store lists them: new or changed ones are read, and ones no longer listed removed. */
+  set(entries: AnnouncedEntry[]): void {
     const next = new Map(entries.map((entry) => [entry.id, entry]));
+    const before = this.#entries;
 
-    for (const id of [...this.#entries.keys()].filter((one) => !next.has(one))) {
+    for (const id of [...before.keys()].filter((one) => !next.has(one))) {
       this.#remove(id);
     }
 
     this.#entries = next;
-    next.forEach((entry) => this.#scan(entry));
+
+    for (const entry of next.values()) {
+      const known = before.get(entry.id);
+
+      if (known === undefined || !this.#items.has(entry.id) || JSON.stringify(known) !== JSON.stringify(entry)) {
+        this.#scan(entry);
+      }
+    }
+
     this.#follow();
   }
 
-  /** The external artifacts, newest first. */
+  /** The artifacts, newest first. */
   list(): Artifact[] {
-    return [...this.#items.values()].map(({ stamp: _stamp, digest: _digest, meta: _meta, ...artifact }: Artifact & Stamped & { meta?: string }) => artifact).sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
+    return [...this.#items.values()].map(({ stamp: _stamp, digest: _digest, meta: _meta, uses: _uses, ...artifact }) => artifact).sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
   }
 
   /** An entry by its ID, while it is listed. */
-  entry(id: number): ExternalEntry | null {
+  entry(id: number): AnnouncedEntry | null {
     return this.#items.has(id) ? (this.#entries.get(id) ?? null) : null;
+  }
+
+  /** The listed entry whose file is at `real`, a real path; null for none. */
+  at(real: string): AnnouncedEntry | null {
+    for (const [id, entry] of this.#entries) {
+      if (entry.path === real && this.#items.has(id)) {
+        return entry;
+      }
+    }
+
+    return null;
   }
 
   close(): void {
     this.#closed = true;
     clearInterval(this.#poll);
+    clearInterval(this.#rescan);
     this.#watchers.forEach((watcher) => watcher.close());
     this.#watchers.clear();
     this.#timers.forEach((timer) => clearTimeout(timer));
     this.#timers.clear();
   }
 
-  /** Watches the folder of each entry's file, and stops watching folders no entry is in. */
+  /** Watches the folder of each entry's file and each existing `<stem>/` folder, and stops watching folders no entry needs. */
   #follow(): void {
-    const dirs = new Set([...this.#entries.values()].map((entry) => dirname(entry.path)));
+    const wanted = new Map<string, { dir: string; recursive: boolean }>();
 
-    for (const [dir, watcher] of this.#watchers) {
-      if (!dirs.has(dir)) {
-        watcher.close();
-        this.#watchers.delete(dir);
+    for (const entry of this.#entries.values()) {
+      wanted.set(`file:${dirname(entry.path)}`, { dir: dirname(entry.path), recursive: false });
+
+      const stem = stemFolder(entry);
+
+      if (stem !== null && !inGit(stem)) {
+        wanted.set(`stem:${stem}`, { dir: stem, recursive: true });
       }
     }
 
-    for (const dir of dirs) {
-      if (this.#watchers.has(dir)) {
+    for (const [key, watcher] of this.#watchers) {
+      if (!wanted.has(key)) {
+        watcher.close();
+        this.#watchers.delete(key);
+      }
+    }
+
+    for (const [key, { dir, recursive }] of wanted) {
+      if (this.#watchers.has(key)) {
         continue;
       }
 
       try {
-        const watcher = watch(dir, (_event, name) => this.#event(dir, name?.toString() ?? null));
+        const watcher = watch(dir, { recursive }, (_event, name) => this.#event(key, dir, name?.toString() ?? null));
 
         watcher.on('error', () => {
           watcher.close();
-          this.#watchers.delete(dir);
+          this.#watchers.delete(key);
         });
         watcher.unref();
-        this.#watchers.set(dir, watcher);
+        this.#watchers.set(key, watcher);
       } catch {
-        // A folder that cannot be watched is still read every `pollMs`.
+        // A folder that cannot be watched is read every `pollMs`, and a `<stem>/` folder every `rescanMs`.
       }
     }
   }
 
-  #event(dir: string, name: string | null): void {
+  /** A change in a watched folder: reads each entry whose file or `<stem>/` folder it touches, once its changes settle. */
+  #event(key: string, dir: string, name: string | null): void {
+    const stem = key.startsWith('stem:');
+
     for (const entry of this.#entries.values()) {
       const file = basename(entry.path);
+      const touched = stem ? stemFolder(entry) === dir : dirname(entry.path) === dir && (name === null || name === file || name === file.replace(/\.[^.]+$/, ''));
 
-      if (dirname(entry.path) === dir && (name === null || name === file || name === file.replace(/\.[^.]+$/, ''))) {
-        clearTimeout(this.#timers.get(entry.id));
-        this.#timers.set(
-          entry.id,
-          setTimeout(() => {
-            this.#timers.delete(entry.id);
-
-            if (!this.#closed && this.#entries.get(entry.id) === entry) {
-              this.#scan(entry);
-            }
-          }, this.deps.settleMs ?? 150),
-        );
+      if (!touched) {
+        continue;
       }
+
+      clearTimeout(this.#timers.get(entry.id));
+      this.#timers.set(
+        entry.id,
+        setTimeout(() => {
+          this.#timers.delete(entry.id);
+
+          // The entry as listed now, which an announcement of another artifact may have read again from the store.
+          const current = this.#entries.get(entry.id);
+
+          if (!this.#closed && current !== undefined && current.path === entry.path) {
+            this.#scan(current);
+            // A `<stem>/` folder made or removed starts or stops its watch.
+            this.#follow();
+          }
+        }, this.deps.settleMs ?? 150),
+      );
     }
   }
 
@@ -647,8 +379,8 @@ export class ExternalArtifacts {
     }
   }
 
-  /** Reads one entry: listed while it is a file at the real path it was named by, outside any `.git` folder; removed otherwise. */
-  #scan(entry: ExternalEntry): void {
+  /** Reads one entry: listed while it is a file at the real path it was announced by, outside any `.git` folder; removed otherwise. */
+  #scan(entry: AnnouncedEntry): void {
     let stat;
 
     try {
@@ -663,19 +395,19 @@ export class ExternalArtifacts {
     }
 
     const known = this.#items.get(entry.id);
-    // Only a folder in the file's own folder by real path, never one a link or junction leads elsewhere.
-    const uses = usesStamp(realInsideSync(dirname(entry.path), basename(entry.path).replace(/\.[^.]+$/, '')));
-    const meta = JSON.stringify([entry.title, entry.kind, uses]);
-    const stamp = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${meta}`;
+    const uses = usesStamp(entry);
+    const meta = JSON.stringify([entry.title, entry.kind, entry.announcedAt, entry.legacyName]);
+    const stamp = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
 
-    if (known?.stamp === stamp) {
+    if (known !== undefined && known.stamp === stamp && known.uses === uses && known.meta === meta) {
       return;
     }
 
-    const digest = contentDigest(entry.path, stat.size);
+    const digest = known !== undefined && known.stamp === stamp ? known.digest : contentDigest(entry.path, stat.size);
+    // The same bytes written again, as a git checkout or rebase does, are not a new version; nor is a new announcement, title or kind alone.
+    const sameBytes = known !== undefined && known.uses === uses && (known.stamp === stamp || (digest !== null && known.digest === digest));
 
-    // The same bytes written again, as a git checkout or rebase does, are not a new version.
-    if (known !== undefined && digest !== null && known.digest === digest && known.meta === meta) {
+    if (sameBytes && known.meta === meta) {
       known.stamp = stamp;
       return;
     }
@@ -692,30 +424,34 @@ export class ExternalArtifacts {
       }
     }
 
-    const read = parseArtifact(text, `${EXTERNAL_OWNER}/${name}`);
+    const owner = entry.legacyName?.split('/')[0] ?? basename(dirname(entry.path));
+    const read = parseArtifact(text, `${owner}/${name}`);
     const artifact = {
-      path: externalName(entry),
-      owner: EXTERNAL_OWNER,
+      path: artifactName(entry),
+      owner,
       kind: entry.kind ?? read.kind,
       title: entry.title ?? read.title,
       ext: extname(name).slice(1).toLowerCase(),
       type,
       updatedAt: Math.max(stat.mtimeMs, known?.updatedAt ?? 0),
       file: entry.path.split(sep).join('/'),
+      announcedAt: entry.announcedAt,
+      ...(entry.legacyName === null ? {} : { was: entry.legacyName }),
       stamp,
       digest,
       meta,
+      uses,
     };
 
     // A rewrite that kept the file's time, or a change to a file it uses, is still a newer version.
-    if (known !== undefined && artifact.updatedAt === known.updatedAt) {
+    if (known !== undefined && !sameBytes && artifact.updatedAt === known.updatedAt) {
       artifact.updatedAt = Math.max(this.deps.now(), known.updatedAt + 1);
     }
 
     this.#items.set(entry.id, artifact);
 
     if (!this.#quiet) {
-      const { stamp: _stamp, digest: _digest, meta: _meta, ...view } = artifact;
+      const { stamp: _stamp, digest: _digest, meta: _meta, uses: _uses, ...view } = artifact;
 
       this.deps.log(`artifact updated: ${entry.path}`);
       this.deps.onChange({ artifact: view });

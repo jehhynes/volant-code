@@ -35,6 +35,7 @@ function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { e
     harnesses: { get: (id) => kinds.get(id) },
     installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [{ id: `${id}-1`, label: `${id}-1` }] })),
     start: async () => ({ refused: 'not started in this test' }),
+    artifactsDir: () => null,
     now: () => T0,
     ...extra,
   });
@@ -81,7 +82,7 @@ describe('Handoffs', () => {
     expect(Math.ceil(lines.slice(0, Number(through)).join('\n').length / 4)).toBeLessThanOrEqual(42_000);
   });
 
-  it('writes each handoff in the same minute to its own file, and refuses when a session started or a copy was made while it read them', async () => {
+  it('writes each handoff in the same minute to its own file, in a folder that ignores itself in git, and refuses when a session started or a copy was made while it read them', async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'volant-handoff-'));
     const prompts: string[] = [];
     const sessions = [{ ...session('s1', 'acme', 'a1'), cwd }];
@@ -95,10 +96,15 @@ describe('Handoffs', () => {
     expect(await twice.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n1' });
     expect(await twice.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n2' });
 
-    const folder = join(cwd, '.wip', 'artifacts', 'w4');
+    // With no artifact folder set, a folder of the session's own, whose .gitignore ignores it.
+    const folder = join(cwd, '.wip', 'handoffs', 'w4');
 
-    expect(readdirSync(folder).sort()).toEqual(['handoff-2026-12-11-1000-2.md', 'handoff-2026-12-11-1000.md']);
-    expect(prompts.map((prompt) => /First read (.+?\.md):/.exec(prompt)![1])).toEqual([join(folder, 'handoff-2026-12-11-1000.md'), join(folder, 'handoff-2026-12-11-1000-2.md')]);
+    expect(readdirSync(folder).sort()).toEqual(['.gitignore', 'handoff-2026-12-11-1000-2.md', 'handoff-2026-12-11-1000.md']);
+    expect(readFileSync(join(folder, '.gitignore'), 'utf8')).toBe('*\n');
+    // With one set, the work item's artifact folder.
+    expect(await handoffs(sessions, said, 1_000, { start, artifactsDir: (at, id) => join(at, 'notes', `w${id}`) }).continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n3' });
+    expect(readdirSync(join(cwd, 'notes', 'w4')).filter((name) => name.startsWith('handoff-'))).toHaveLength(1);
+    expect(prompts.map((prompt) => /First read (.+?\.md):/.exec(prompt)![1])).toEqual([join(folder, 'handoff-2026-12-11-1000.md'), join(folder, 'handoff-2026-12-11-1000-2.md'), join(cwd, 'notes', 'w4', 'handoff-2026-12-11-1000.md')]);
     expect(readFileSync(join(folder, 'handoff-2026-12-11-1000.md'), 'utf8')).toContain('Hi');
 
     // Another page starts a session while the transcript is read: nothing is stopped or started.
@@ -108,10 +114,11 @@ describe('Handoffs', () => {
       harnesses: { get: () => ({ label: 'Acme', exportConversation: async () => (growing.push({ ...session('s2', 'acme', 'a2'), cwd }), said.a1), contextWindow: async () => 1_000 }) as unknown as HarnessKind },
       installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [{ id: 'beta-1', label: 'beta-1' }] }],
       start,
+      artifactsDir: () => null,
       now: () => T0,
     });
 
     expect(await changing.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: "The work item's sessions changed while Volant Code read them. Open Continue in another harness… again." });
-    expect(prompts).toHaveLength(2);
+    expect(prompts).toHaveLength(3);
   });
 });

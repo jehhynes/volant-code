@@ -93,6 +93,10 @@ export interface ArtifactView {
   updatedAt: number;
   /** For a file outside the artifact folder that an artifact tag named, its real path. */
   file?: string;
+  /** When a reply or report last announced it, epoch milliseconds; absent from an older environment. */
+  announcedAt?: number;
+  /** The name it had in the artifact folder before artifacts were announced, `<owner>/<file>`, under which a device may keep its read mark. */
+  was?: string;
 }
 
-export const artifactSchema = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file') });
+export const artifactSchema = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file'), announcedAt: absentOr(numberSchema), was: absentOr(stringSchema) });

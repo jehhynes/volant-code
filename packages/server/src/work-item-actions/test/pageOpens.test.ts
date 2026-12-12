@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listedRow, readModel } from '../../read-model/readModel.js';
 import { approvalOf, item, NOW, snapshot } from '../../test/viewFixtures.js';
-import { join } from 'node:path';
 import { draftFile, pageOpens, rowOpenUrl, tabUrl } from '../pageOpens.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
@@ -13,16 +12,16 @@ describe('page opens', () => {
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft's artifact, never History or Open changes", () => {
     const worktree = { id: 1, ticketId: 1, path: 'D:/git/wt/101', branch: '101', linkedBy: 'report' as const, linkedAt: 0 };
-    const review = rowOf(item(1, { status: 'awaiting-approval', worktrees: [worktree], approval: approvalOf(1, { draft: 'review-pr/review.md' }) }));
+    const review = rowOf(item(1, { status: 'awaiting-approval', worktrees: [worktree], approval: approvalOf(1, { draft: '@3/review.md' }) }));
 
-    expect(review.opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: 'review-pr/review.md' }]);
+    expect(review.opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: '@3/review.md' }]);
     expect(pageOpens(window, '@4/reply.md')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: '@4/reply.md' }]);
     // A draft stored as a file path, whose file was gone at the server's start, opens as that file.
     expect(pageOpens(window, 'D:/r.md')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/r.md' }]);
     expect(pageOpens(window, '/home/ada/r.md')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: '/home/ada/r.md' }]);
 
     // A row with no window, or a window with no workspace file, opens nothing in VS Code, and still opens its report on the page.
-    expect(pageOpens(null, 'chat/reply.md')).toEqual([{ label: 'Open report', icon: 'symbol-file', artifact: 'chat/reply.md' }]);
+    expect(pageOpens(null, '@5/reply.md')).toEqual([{ label: 'Open report', icon: 'symbol-file', artifact: '@5/reply.md' }]);
     expect(pageOpens({ ...window, file: null }, null)).toEqual([]);
     expect(pageOpens(window, '')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }]);
     // A row that is not awaiting approval has no report.
@@ -32,15 +31,14 @@ describe('page opens', () => {
     expect(pageOpens(null, 'D:/r.md', 'D:/other.md')).toEqual([{ label: 'Open report', icon: 'symbol-file', file: 'D:/r.md' }]);
   });
 
-  it("finds a draft artifact's file: an external artifact's kept path by its ID, or its place in the artifact folder of the latest session's folder", () => {
-    const external = [{ id: 3, path: 'D:/elsewhere/notes.md' }, { id: 4, path: 'D:/drafts/reply.md' }];
+  it("finds a draft artifact's file, its kept path by its ID", () => {
+    const artifacts = [{ id: 3, path: 'D:/elsewhere/notes.md' }, { id: 4, path: 'D:/drafts/reply.md' }];
 
-    expect(draftFile('@4/reply.md', 7, 'D:/git/wt', external)).toBe('D:/drafts/reply.md');
-    expect(draftFile('review-pr/review.md', 7, 'D:/git/wt', external)).toBe(join('D:/git/wt', '.wip', 'artifacts', 'w7', 'review-pr', 'review.md'));
-    // An external artifact not kept, a folder artifact with no session folder, or a draft that names no artifact has no file.
-    expect(draftFile('@9/reply.md', 7, 'D:/git/wt', external)).toBeNull();
-    expect(draftFile('review-pr/review.md', 7, null, external)).toBeNull();
-    expect(draftFile('D:/r.md', 7, 'D:/git/wt', external)).toBeNull();
+    expect(draftFile('@4/reply.md', artifacts)).toBe('D:/drafts/reply.md');
+    // An artifact not kept, or a draft that names no artifact, has no file.
+    expect(draftFile('@9/reply.md', artifacts)).toBeNull();
+    expect(draftFile('review-pr/review.md', artifacts)).toBeNull();
+    expect(draftFile('D:/r.md', artifacts)).toBeNull();
   });
 
   it("opens only the row's own http or https ticket URL or link, unchanged but for the URL parser's form", () => {

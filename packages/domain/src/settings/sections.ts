@@ -36,6 +36,14 @@ export const SESSIONS_FIELDS: readonly Field[] = [
   },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
   { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Volant Code’s hooks to each agent’s settings, so the list shows when a session waits for you.', default: true },
+  {
+    key: 'artifactsFolder',
+    label: 'Artifact folder',
+    type: 'text',
+    help: 'Where a session writes an artifact nobody gave a place, such as .wip/artifacts: relative to its working folder, or absolute; each work item writes in w<ID> under it, which ignores itself in git. Empty leaves it to the agent’s own scratch folder. Either way, an artifact lists only once a reply names it.',
+    default: '',
+    hint: 'Agent’s scratch folder',
+  },
 ];
 
 export const TRIAGE_FIELDS: readonly Field[] = [

@@ -67,6 +67,7 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
     values: () => harnessValues(harnesses(), id),
     nodePath: () => sessions().nodePath,
     hooks: () => sessions().installHooks,
+    artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, sessions().artifactsFolder),
     running: () => deps.run.running(),
     idleMs: deps.idleMs,
     sessions: {
@@ -107,7 +108,7 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
     },
     contract: (session) => deps.reports.sessionContract(session),
     // The conversation rules, with the lines of the session's harness.
-    rules: (session) => conversationRules(artifactsDir(session.cwd, session.workItemId), deps.harnesses.get(session.harness)?.instructions.rules),
+    rules: (session) => conversationRules(artifactsDir(session.cwd, session.workItemId, sessions().artifactsFolder), deps.harnesses.get(session.harness)?.instructions.rules),
     holder: (start) => deps.holder.find(start),
     onHolderGone: (listener) => deps.holder.onGone(listener),
     terminals: { screen: (sessionId) => held.screen(sessionId, 0), typedAt: (sessionId) => held.live(sessionId)?.lastInputAt, read: () => held.read() },

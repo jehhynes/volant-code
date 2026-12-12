@@ -115,8 +115,8 @@ export interface ReportReaders {
   /** Whether a fresh read still lists the session's ticket as assigned. */
   stillAssigned(sessionId: string): Promise<boolean>;
   /**
-   * The name of the session's work item's artifact whose file is at `path`: one in its artifact folder, or a file elsewhere, which this makes one
-   * of its external artifacts; or why it is none.
+   * The name of the session's work item's artifact whose file is at `path`, which this announces as an artifact as an artifact tag does; or why
+   * it is none.
    */
   artifact(sessionId: string, path: string): { name: string } | { refused: string };
 }
@@ -253,7 +253,7 @@ const approval = reportTool({
   contract: `- {{report}} approval {{session.id}} --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.
   - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
   - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.
-  - The report is the file holding the text Approve publishes, such as a drafted comment, which the operator opens as an artifact: write it in your artifact folder or name a file written elsewhere. Leave out --report when nothing is drafted.`,
+  - The report is the file holding the text Approve publishes, such as a drafted comment, which the operator opens as an artifact, listed by this report: write it where you would write an artifact. Leave out --report when nothing is drafted.`,
   option: { order: 2, label: 'Approval', help: 'The session can leave a prompt for you to approve, such as one that posts its draft.' },
   // The draft is an artifact of the work item, by name, which Open report opens in its tab.
   check: async (input, sessionId, read) => {

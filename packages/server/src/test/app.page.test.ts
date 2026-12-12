@@ -487,12 +487,18 @@ describe('createServerApp', () => {
     // A page that shows no work item reads nothing; a paired device is told what it may read.
     expect(await routeOf(app, LOCAL_FILE.path)({ path: report }, { key: app.page!.opened(), remote: false })).toEqual(outside);
     expect(await routeOf(app, LOCAL_FILE.path)({ path: join(drafts, 'other.md') }, { key: page, remote: true })).toEqual({ status: 404, body: { error: LOCAL_FILES_PAIRED_ONLY } });
-    // A file that is one of the work item's artifacts says so, once its folder lists it, so the page shows its artifact's tab.
+    // A file that is one of the work item's artifacts says so once it is announced, not before, so the page shows its artifact's tab.
     const plan = join(worktree, '.wip', 'artifacts', 'w1', 'chat', 'plan.md');
 
     mkdirSync(join(plan, '..'), { recursive: true });
     writeFileSync(plan, '# Plan\n');
-    await vi.waitFor(async () => expect((await local(plan)).body).toMatchObject({ kind: 'markdown', artifact: 'chat/plan.md' }), { timeout: 5_000 });
+    expect((await local(plan)).body).not.toHaveProperty('artifact');
+
+    const announcer = Store.open(join(temp.home, '.volant', 'volant.db'));
+
+    announcer.conversations.announceArtifact(1, realpathSync.native(plan), null, null, 1);
+    announcer.close();
+    expect((await local(plan)).body).toMatchObject({ kind: 'markdown', artifact: expect.stringMatching(/^@\d+\/plan\.md$/) });
 
     // A draft a session names inside the Volant Code folder, which holds the server's keys, never opens.
     const keys = join(temp.home, '.volant', 'server-keys.md');

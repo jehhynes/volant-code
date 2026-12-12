@@ -18,6 +18,7 @@ function sessionsFields(state: EditorState): Section[] {
         { ...declaredAt(MODELS_DEFAULT_FIELDS, 'models.default', 'harness'), ...(fallback === undefined ? {} : { placeholder: fallback }), options: harnesses },
         declaredAt(SESSIONS_FIELDS, 'sessions', 'concurrency'),
         declaredAt(SESSIONS_FIELDS, 'sessions', 'autoStart'),
+        declaredAt(SESSIONS_FIELDS, 'sessions', 'artifactsFolder'),
       ],
     },
     ...state.config.harnesses.map((harness) => ({ heading: harnessName(state, harness), fields: harnessFields(state, 'card', harness) })),
