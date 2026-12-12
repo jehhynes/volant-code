@@ -1,6 +1,6 @@
 # Running a project in several environments
 
-This design builds on the architecture [architecture.md](architecture.md) describes, and is being built in the order of [Build order](#build-order): steps 1 to 5 are built (environment IDs and projects, the page's per-environment connection, cross-origin sign-in with the version check, the merged list with alerts across environments and the dialogs' environment switchers, and pairing between environments with the notice), step 6's server side is built (the ticket lookup, the rules of an environment that does not manage a project, the `start-ticket` route that starts a ticket and queues its notice, and the held automatic start) while its page side, Start in… with its default environment and its outcome unknown, is not yet, and [product.md](product.md)'s opening, Scope and Non-goals describe it.
+This design builds on the architecture [architecture.md](architecture.md) describes, and is built in the order of [Build order](#build-order): environment IDs and projects, the page's per-environment connection, cross-origin sign-in with the version check, the merged list with alerts across environments and the dialogs' environment switchers, pairing between environments with the notice, and the ticket lookup with Start in another environment and the held automatic start. [product.md](product.md)'s opening, Scope and Non-goals describe it.
 
 The priority is simplicity. A simpler design that meets the goals replaces this one.
 
@@ -103,7 +103,7 @@ The ticket lookup is a new, optional member of the source interface. Three rules
 - It answers assigned, not assigned or failed, and a failed lookup changes nothing, as a failed poll does. A ticket leaves only on a second lookup that confirms it, as a source confirms with a read of its own before a poll reports a ticket gone.
 - A source without it cannot have its tickets run outside the managing environment, and the page offers no other environment for them.
 
-Different environments can manage different projects. The operator moves a project by changing `managedBy`.
+Different environments can manage different projects. The operator moves a project by changing `managedBy`. Once a second environment runs a project, every environment's definition names the managing environment explicitly: an environment that does not manage the project refuses a start while its own leaves `managedBy` out, and the page offers Start in another environment only while every environment it reaches names the same one, and asks for the missing ones in the list.
 
 What only the managing environment does:
 
@@ -162,7 +162,7 @@ Only a ticket in the assigned state can be started in another environment, and o
 2. That environment looks the ticket up through that source. When the lookup says it is assigned, it arrives there as any ticket does: a work item, a triage unless the operator chose the playbook, then the start under the usual checks, blockers included. When the lookup fails or says otherwise, the environment refuses the start with the reason and keeps nothing.
 3. That environment sends the managing environment its notice.
 
-When the page loses the answer (the connection drops or the request times out), the row shows the start's outcome as unknown, never as failed or not started, and asks that environment again with the same request ID once it is reachable; the answer settles the row. The operator can press Start again only after that.
+When the page loses the answer (the connection drops, the request times out or the server errs, which includes a lookup that failed and kept nothing), the row shows the start's outcome as unknown, never as failed or not started, and the list names it in a notice. The page keeps the request on the device, so a reload keeps it too, and asks that environment again with the same request ID whenever its connection comes back and every 30 seconds while it is live; the answer settles the row. The operator can press Start again only after that. A refusal, such as a lookup that found the ticket no longer assigned, settles it at once and shows the reason.
 
 The merged list shows one row per work item, from the environment that runs it. The managing environment's own work item for the ticket, never started, is removed by the notice. Until the notice arrives the page shows both, and where the managing environment refused the notice it keeps showing both.
 
@@ -177,7 +177,7 @@ With one environment and one project, the page is as it is today: nothing below 
 | List header | A project switcher, shown with more than one project, which marks the projects that have work waiting on the operator. A filter by environment in a menu. The source toggles and the auto-start switch (`sessions.autoStart`) act on the managing environment. An Environments dialog, outside Settings so that a paired device reaches it, to add an environment by its address and pairing code, see each one's state and remove it. |
 | List | A notice for each environment that is unreachable, not paired or incompatible, naming the environment, saying its work items are not shown, and what fixes it, such as which machine to update. Only the page's own environment takes over the page when it cannot be reached. |
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
-| Start | Start keeps one press and uses the default environment, named in its tooltip. Start in… in the row's menu chooses another, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. |
+| Start | Start keeps one press and uses the default environment, named in its tooltip ("Starts in laptop"); Start with guidance… goes there too. The row's menu adds Start in <machine>… for each other environment, the managing one included when another is the default, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. Another environment's form leaves the playbook to its triage unless the operator chooses one. |
 | New session | An environment and a project. The folders, recent folders, harnesses and models the form offers are those of the chosen environment. |
 | Pinned group and icon strip | The open project's pinned work items from every environment. |
 | Dialogs of one environment | Open sessions, the server log, the worktree browser, the terminal host's notice and the update card each belong to one environment, and each has an environment switcher. |
