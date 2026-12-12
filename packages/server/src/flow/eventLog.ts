@@ -5,7 +5,7 @@ import type { HistoryFact, RecordFact } from '@volant/domain/transitions/facts';
 import type { FlowEvent } from './flow.js';
 import { limitFact } from '@volant/domain/transitions/sessionHistory';
 import type { SessionFact } from '@volant/domain/transitions/sessionHistory';
-import { isTileColor } from '@volant/shared/list/workLook';
+import { isTileColor, tileLetter } from '@volant/shared/list/workLook';
 import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommands';
 
 // How the activity log records each event the flow handles: who caused it, what it names, and the History fact of a transition whose fact is
@@ -110,6 +110,7 @@ export function requestFact(event: FlowEvent): HistoryFact | null {
         type: 'customized',
         ...(event.name === undefined ? {} : { name: textOf(event.name) }),
         ...(event.icon === undefined ? {} : { icon: event.icon }),
+        ...(event.letter === undefined ? {} : { letter: event.letter === null ? null : tileLetter(event.letter) || null }),
         ...(event.color === undefined || (event.color !== null && !isTileColor(event.color)) ? {} : { color: event.color }),
         ...(event.pinned === undefined ? {} : { pinned: event.pinned }),
       };

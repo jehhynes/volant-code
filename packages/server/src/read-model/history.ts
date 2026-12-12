@@ -802,6 +802,7 @@ const FIELD_NAMES: Record<PlainField, string> = {
   lastHarnessName: "The harness's title",
   name: 'Name',
   icon: 'Icon',
+  letter: 'Letter',
   color: 'Colour',
   reports: 'Reports offered',
   focus: 'Read first',

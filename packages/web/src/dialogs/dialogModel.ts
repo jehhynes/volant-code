@@ -8,7 +8,7 @@ export type HandoffState = 'loading' | HandoffPreview | { readonly error: string
 
 /**
  * A dialog: a control's form, with what is entered in each field (a text, the chosen value, a wake field's choice: a day's index or `date`
- * for the picked `day`, the chosen handoff target's ID, an icon's or a colour's name or '' for none, or `true` or `false` for a check box) and
+ * for the picked `day`, the chosen handoff target's ID, an icon's or a colour's name or a tile's letter or '' for none, or `true` or `false` for a check box) and
  * the days a wake field offers; `handoff`, for a form with a handoff field, its targets.
  */
 export type FormDialog = {
@@ -37,6 +37,7 @@ function givenValue(field: PageForm['fields'][number]): string {
     case 'wake':
       return '0';
     case 'icon':
+    case 'letter':
     case 'color':
       return field.value ?? '';
     case 'check':
@@ -51,9 +52,9 @@ function changed(field: PageForm['fields'][number], value: string): boolean {
   return field.kind === 'text' || field.kind === 'line' ? value.trim() !== givenValue(field).trim() : value !== givenValue(field);
 }
 
-/** Whether the form sets a work item's look (an icon, a colour or a check box), which goes ahead once any field changed. */
+/** Whether the form sets a work item's look (an icon, a letter, a colour or a check box), which goes ahead once any field changed. */
 function setsLook(form: PageForm): boolean {
-  return form.fields.some((field) => field.kind === 'icon' || field.kind === 'color' || field.kind === 'check');
+  return form.fields.some((field) => field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color' || field.kind === 'check');
 }
 
 /**
@@ -143,9 +144,9 @@ export function formReady(dialog: FormDialog): boolean {
 }
 
 /**
- * What a form sends, each field by its key: a trimmed text, a changed choice, a wake time, the chosen handoff target, an icon or a colour or null
- * for none, and a check box, only those changed in a form that sets a look; null when a picked date is missing or before the first day it can
- * wake on.
+ * What a form sends, each field by its key: a trimmed text, a changed choice, a wake time, the chosen handoff target, an icon, a letter or a
+ * colour or null for none, and a check box, only those changed in a form that sets a look; null when a picked date is missing or before the
+ * first day it can wake on.
  */
 export function formSent(dialog: FormDialog): RowControl | null {
   const sent: RowControl = {};
@@ -174,7 +175,7 @@ export function formSent(dialog: FormDialog): RowControl | null {
       }
     } else if (field.kind === 'handoff') {
       sent[field.key] = value;
-    } else if (field.kind === 'icon' || field.kind === 'color') {
+    } else if (field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color') {
       sent[field.key] = value === '' ? null : value;
     } else if (field.kind === 'check') {
       sent[field.key] = value === 'true';
@@ -186,14 +187,14 @@ export function formSent(dialog: FormDialog): RowControl | null {
   return sent;
 }
 
-/** What a form's clear button sends (`PageForm.clear`): the text box empty and no icon or colour; a check box stays as it is. */
+/** What a form's clear button sends (`PageForm.clear`): the text box empty and no icon, letter or colour; a check box stays as it is. */
 export function formCleared(form: PageForm): RowControl {
   const sent: RowControl = {};
 
   for (const field of form.fields) {
     if (field.kind === 'text' || field.kind === 'line') {
       sent[field.key] = '';
-    } else if (field.kind === 'icon' || field.kind === 'color') {
+    } else if (field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color') {
       sent[field.key] = null;
     }
   }

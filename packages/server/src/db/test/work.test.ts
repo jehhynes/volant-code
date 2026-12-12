@@ -81,6 +81,7 @@ const WORK_ITEM_ROW = {
   model: null,
   name: null,
   icon: null,
+  letter: null,
   color: null,
   pinnedAt: null,
   mode: 'structured',
@@ -326,7 +327,7 @@ describe('WorkQueries', () => {
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7b', 'fix-7b', 'report', 3);
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7c', null, 'report', 4);
 
-    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', harness: null, interactive: false, titleOrigin: null, lastHarnessName: null, model: null, effort: null, speed: null, name: null, icon: null, color: null, pinnedAt: null, mode: null });
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', harness: null, interactive: false, titleOrigin: null, lastHarnessName: null, model: null, effort: null, speed: null, name: null, icon: null, letter: null, color: null, pinnedAt: null, mode: null });
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);

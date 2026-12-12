@@ -199,8 +199,8 @@ describe('the page in use', () => {
     const pin = { id: 'pin', label: 'Pin', icon: 'pin', group: 'notes' as const, form: null };
     const groups = [
       listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 20, questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] }), listRow(6, { title: 'Wait', pinnedAt: 60 })], { title: 'Blocked on you' }),
-      listGroup('review', [listRow(4, { title: 'Pick', pinnedAt: 40, questions: 1 }), listRow(5, { title: 'Look', pinnedAt: 50 })], { title: 'Ready for review' }),
-      listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, tile: { icon: ROCKET, color: 'teal' } })], { title: 'In progress' }),
+      listGroup('review', [listRow(4, { title: 'Pick', pinnedAt: 40, questions: 1 }), listRow(5, { title: 'Look', pinnedAt: 50, tile: { icon: null, letter: 'L', color: 'green' } })], { title: 'Ready for review' }),
+      listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, tile: { icon: ROCKET, letter: null, color: 'teal' } })], { title: 'In progress' }),
       listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 30, band: 'Today' })], { title: 'Done' }),
     ];
 
@@ -243,7 +243,13 @@ describe('the page in use', () => {
     const fixIt = pinned!.querySelector('.row[data-row="item:1"]')!;
     expect(fixIt.querySelector('.row-source > .work-tile')?.className).toBe('work-tile tile-teal row-tile');
     expect(fixIt.querySelector('.row-source .source-logo, .row-source img')).toBeNull();
+    // A letter's tile takes it too, with its letter.
+    expect(pinned!.querySelector('.row[data-row="item:5"] .row-source > .work-tile')?.outerHTML).toBe('<span class="work-tile tile-green row-tile" aria-hidden="true"><span class="work-tile-letter">L</span></span>');
     expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.className).toBe('work-tile tile-teal header-tile');
+    // A letter in place of the icon shows in the header too.
+    source.emit('list', { groups: [...groups.slice(0, 2), listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, tile: { icon: null, letter: 'F', color: 'teal' } })], { title: 'In progress' }), groups[3]!] });
+    await rendered();
+    expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.outerHTML).toBe('<span class="work-tile tile-teal header-tile" aria-hidden="true"><span class="work-tile-letter">F</span></span>');
 
     // Unpinned, a work item's row goes back to its status group.
     source.emit('list', { groups: [listGroup('blocked', [listRow(3, { title: 'Ask', questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }), ...groups.slice(1)] });

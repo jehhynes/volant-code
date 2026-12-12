@@ -73,7 +73,7 @@ describe('History', () => {
 });
 
 describe('customize', () => {
-  const plain: NonNullable<CustomizeRecords['item']> = { id: 3, name: null, icon: null, color: null, pinnedAt: null };
+  const plain: NonNullable<CustomizeRecords['item']> = { id: 3, name: null, icon: null, letter: null, color: null, pinnedAt: null };
   const icons = new Set(['rocket', 'bug']);
   const records = (item: Partial<typeof plain> = {}, pinnedElsewhere = 0): CustomizeRecords => ({ item: { ...plain, ...item }, ticket: { title: 'Badge counts archived threads' }, pinnedElsewhere, isIcon: (name: string) => icons.has(name) });
   const event = (fields: Omit<Parameters<typeof customize>[1], 'type' | 'workItemId'>) => ({ type: 'customize' as const, workItemId: 3, ...fields });
@@ -102,6 +102,15 @@ describe('customize', () => {
     expect(customize(records(), event({ color: 'orange' }), NOW)).toEqual({ refused: 'Choose one of the offered colours.' });
   });
 
+  it('sets a letter of up to two characters in capitals in place of the icon, and an icon in place of the letter', () => {
+    expect(customize(records({ icon: 'rocket' }), event({ icon: null, letter: ' r ' }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: null, letter: 'R' } } }, fact: { type: 'customized', icon: null, letter: 'R' } });
+    expect(customize(records({ icon: 'rocket' }), event({ letter: 'v2x' }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: null, letter: 'V2' } } }, fact: { type: 'customized', icon: null, letter: 'V2' } });
+    expect(customize(records({ letter: 'R' }), event({ icon: 'bug' }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: 'bug', letter: null } } }, fact: { type: 'customized', icon: 'bug', letter: null } });
+    expect(customize(records({ letter: 'R' }), event({ letter: '  ' }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { letter: null } } }, fact: { type: 'customized', letter: null } });
+    expect(customize(records({ letter: 'R' }), event({ letter: 'r' }), NOW)).toEqual({ refused: 'Nothing to change.' });
+    expect(customize(records(), event({ icon: 'bug', letter: 'R' }), NOW)).toEqual({ refused: 'Choose an icon or a letter, not both.' });
+  });
+
   it('changes only the fields given that differ, and refuses when nothing would change', () => {
     expect(customize(records({ name: 'Inbox badge', icon: 'bug' }), event({ name: 'Inbox badge', icon: 'rocket', color: null }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: 'rocket' } } }, fact: { type: 'customized', icon: 'rocket' } });
     expect(customize(records({ icon: 'bug', pinnedAt: NOW - HOUR }), event({ icon: 'bug', pinned: true }), NOW)).toEqual({ refused: 'Nothing to change.' });
@@ -119,5 +128,6 @@ describe('customize', () => {
     expect(operatorActionLine({ type: 'customized', pinned: false }, NOW)).toEqual({ category: 'you', icon: 'pin', text: 'You unpinned it', tone: 'accent' });
     expect(operatorActionLine({ type: 'customized', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed it', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
     expect(operatorActionLine({ type: 'customized', name: null, icon: 'rocket', color: null, pinned: true }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Name: none · Icon: rocket · Colour: none · Pinned', tone: 'accent', says: ['name', 'icon', 'color'] });
+    expect(operatorActionLine({ type: 'customized', icon: null, letter: 'R' }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Icon: none · Letter: R', tone: 'accent', says: ['icon', 'letter'] });
   });
 });

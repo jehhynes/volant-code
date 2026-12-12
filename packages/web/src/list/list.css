@@ -386,9 +386,15 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   :where(html:not(.phone)) .list-header.narrowed :is(button.icon, a.icon, button.actions) { min-width: var(--vc-control-height); }
 }
 
-/* A work item's icon tile (workIcon.tsx): its white icon on its colour, before the title in its row and the conversation's header. */
-.work-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; color: var(--vc-tile-foreground); background: var(--vc-tile-grey); }
+/* A work item's tile (workIcon.tsx): its white icon or letter on its colour, before the title in its row and the conversation's header. Each
+   tile sets its size, which sizes its letter: 58% of its height, 44% for two characters, 62% for an emoji, which draws smaller than a capital. */
+.work-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; container-type: size; color: var(--vc-tile-foreground); background: var(--vc-tile-grey); }
 .work-icon-svg { display: block; flex: none; }
+.work-tile-letter { font-size: 58cqh; font-weight: var(--vc-weight-strong); line-height: 1; white-space: nowrap;
+  &.two { font-size: 44cqh; letter-spacing: -0.03em; }
+  &.emoji { font-size: 62cqh; }
+  &.emoji.two { font-size: 40cqh; letter-spacing: 0; }
+}
 .tile-blue { background: var(--vc-tile-blue); }
 .tile-green { background: var(--vc-tile-green); }
 .tile-amber { background: var(--vc-tile-amber); }

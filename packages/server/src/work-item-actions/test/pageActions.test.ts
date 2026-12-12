@@ -150,7 +150,8 @@ describe('pageActions', () => {
         clear: null,
         fields: [
           { kind: 'line', key: 'text', label: 'Name', text: 'Issue <1>', max: 120 },
-          { kind: 'icon', key: 'icon', label: 'Icon', value: null, shapes: null },
+          { kind: 'icon', key: 'icon', label: 'Tile', value: null, shapes: null },
+          { kind: 'letter', key: 'letter', value: null },
           { kind: 'color', key: 'color', label: 'Colour', value: null },
           { kind: 'check', key: 'pinned', label: 'Pin to the side bar', value: false },
         ],
@@ -159,14 +160,17 @@ describe('pageActions', () => {
 
     const customized = customize(item(2, { status: 'done', doneAt: NOW, name: 'Badge', icon: 'rocket', color: 'green', pinnedAt: NOW }))!.form!;
 
-    expect(customized).toMatchObject({ clear: 'Reset', fields: [{ kind: 'line', text: 'Badge', note: 'Ticket title: Issue <2>' }, { kind: 'icon', value: 'rocket' }, { kind: 'color', value: 'green' }, { kind: 'check', value: true }] });
+    expect(customized).toMatchObject({ clear: 'Reset', fields: [{ kind: 'line', text: 'Badge', note: 'Ticket title: Issue <2>' }, { kind: 'icon', value: 'rocket' }, { kind: 'letter', value: null }, { kind: 'color', value: 'green' }, { kind: 'check', value: true }] });
     expect(customized.fields[1]).toMatchObject({ shapes: expect.arrayContaining([['path', expect.objectContaining({ d: expect.any(String) as unknown })]]) as unknown });
     // An icon alone, or a colour alone, offers Reset too.
     expect(customize(item(3, { status: 'unstarted', color: 'teal' }))?.form?.clear).toBe('Reset');
+    expect(customize(item(3, { status: 'unstarted', letter: 'R' }))?.form?.fields[2]).toEqual({ kind: 'letter', key: 'letter', value: 'R' });
+    expect(customize(item(3, { status: 'unstarted', letter: 'R' }))?.form?.clear).toBe('Reset');
 
     expect(sendsOn(open, 'customize', { text: '  Inbox badge ', icon: 'rocket', color: 'green', pinned: true })).toEqual({ event: { type: 'customize', workItemId: 1, name: 'Inbox badge', icon: 'rocket', color: 'green', pinned: true } });
-    // Reset sends the box empty and no icon or colour, and leaves the pin out; a field not sent stays as it is.
-    expect(sendsOn(open, 'customize', { text: '', icon: null, color: null })).toEqual({ event: { type: 'customize', workItemId: 1, name: null, icon: null, color: null } });
+    expect(sendsOn(open, 'customize', { icon: null, letter: 'R' })).toEqual({ event: { type: 'customize', workItemId: 1, icon: null, letter: 'R' } });
+    // Reset sends the box empty and no icon, letter or colour, and leaves the pin out; a field not sent stays as it is.
+    expect(sendsOn(open, 'customize', { text: '', icon: null, letter: null, color: null })).toEqual({ event: { type: 'customize', workItemId: 1, name: null, icon: null, letter: null, color: null } });
     expect(sendsOn(open, 'customize', {})).toEqual({ event: { type: 'customize', workItemId: 1 } });
 
     // A pool ticket has no work item to customize or pin.

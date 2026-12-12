@@ -94,6 +94,8 @@ export interface WorkItem {
   name?: string | null;
   /** The work item's icon, by its name in the page's icon set (Lucide's); null or absent for none. */
   icon?: string | null;
+  /** The letter its tile shows in place of an icon (`tileLetter`): one or two characters; null or absent for none. Never set with `icon`. */
+  letter?: string | null;
   /** The colour of the work item's icon tile; null or absent for the default, grey. */
   color?: TileColor | null;
   /** When the operator pinned the work item to the side bar, which orders the pinned ones; null or absent while not pinned. */

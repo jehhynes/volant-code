@@ -5,7 +5,7 @@ import { GrowingText } from './grow.js';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
 import { chosenTarget, firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
-import { TILE_COLORS, isTileColor } from '@volant/shared/list/workLook';
+import { TILE_COLORS, defaultLetter, isTileColor } from '@volant/shared/list/workLook';
 import { IconPicker } from '../list/workIcon.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
@@ -101,10 +101,10 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
 
 /**
  * A form's field, each input marked with its index: a choice's list, the main text box, a one-line main text box, which Enter sends with `go`,
- * with its label and note where it has them, an icon picker, a colour's swatches, a check box, or a wake time's days, a picked date and the
+ * with its label and note where it has them, the Tile field with the icon picker and the letter's box, a colour's swatches, a check box, or a wake time's days, a picked date and the
  * choice without one.
  */
-function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number, actions: DialogActions, go: () => void): VNode {
+function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number, actions: DialogActions, go: () => void): VNode | null {
   const value = dialog.values[index]!;
   const at = String(index);
 
@@ -143,8 +143,28 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
   if (field.kind === 'icon') {
     const color = dialog.form.fields.findIndex((one) => one.kind === 'color');
     const chosen = color === -1 ? '' : dialog.values[color]!;
+    const letter = dialog.form.fields.findIndex((one) => one.kind === 'letter');
+    const name = dialog.form.fields.findIndex((one) => one.kind === 'line');
+    const typed = letter === -1 ? '' : dialog.values[letter]!;
 
-    return <IconPicker label={field.label} value={value === '' ? null : value} shapes={field.shapes} color={isTileColor(chosen) ? chosen : null} choose={(name) => actions.enter(index, name ?? '')} />;
+    return (
+      <IconPicker
+        label={field.label}
+        value={value === '' ? null : value}
+        letter={letter === -1 || typed === '' ? null : typed}
+        suggested={name === -1 ? '' : defaultLetter(dialog.values[name]!)}
+        shapes={field.shapes}
+        color={isTileColor(chosen) ? chosen : null}
+        choose={(icon) => actions.enter(index, icon ?? '')}
+        chooseLetter={letter === -1 ? null : (one) => actions.enter(letter, one ?? '')}
+        go={go}
+      />
+    );
+  }
+
+  // The icon's field draws the letter's box, as the Tile field's Letter side.
+  if (field.kind === 'letter') {
+    return null;
   }
 
   if (field.kind === 'color') {

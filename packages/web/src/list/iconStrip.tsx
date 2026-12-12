@@ -68,8 +68,8 @@ export const badgeClass = (tone: StripBadgeTone): string => `icon-strip-badge${t
 const HOLD_MS = 500;
 
 /**
- * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, and the needs-you dot while it needs the operator;
- * a press opens it, a right click or a held touch opens Customize. `active` while it is open.
+ * A pinned work item's button: its tile, its source's logo on the tile while it has no icon or letter, and the needs-you dot while it needs
+ * the operator; a press opens it, a right click or a held touch opens Customize. `active` while it is open.
  */
 function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: RowIcons; onOpen(key: string): void; onCustomize(key: string): void }): VNode {
   const { row } = entry;
@@ -119,7 +119,7 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
       onPointerCancel={release}
       onPointerLeave={release}
     >
-      <WorkTile icon={row.tile?.icon ?? null} color={row.tile?.color ?? null} fallback={<SourceLogo enabled={true} icon={(typeof icons === 'function' ? icons(row) : icons)[row.sourceKind]} />} class="strip-tile" />
+      <WorkTile icon={row.tile?.icon ?? null} letter={row.tile?.letter ?? null} color={row.tile?.color ?? null} fallback={<SourceLogo enabled={true} icon={(typeof icons === 'function' ? icons(row) : icons)[row.sourceKind]} />} class="strip-tile" />
       {pinnedNeedsYou(entry) ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}
     </button>
   );

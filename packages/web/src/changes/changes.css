@@ -316,7 +316,8 @@
 .changes-more-menu { left: auto; right: 4px; width: min(300px, calc(100% - 8px));
   & > .menu-separator { flex: none; }
 }
-/* Diff | File: a segmented control as tall as a bar's dropdown, 34 px drawn in a 44 px target on touch, its shown side selected. */
+/* Diff | File, and Customize's Icon | Letter (list/workIcon.tsx): a segmented control as tall as a bar's dropdown, 34 px drawn in a 44 px
+   target on touch, its shown side selected. */
 .file-toggle { flex: none; display: inline-flex; box-sizing: border-box; height: var(--vc-control-height-compact); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); font-size: var(--vc-text-body); vertical-align: middle;
   & button { position: relative; border: none; padding: 0 calc(var(--vc-space) * 2.5); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer;
     &:first-child { border-top-left-radius: var(--vc-radius-small); border-bottom-left-radius: var(--vc-radius-small); }

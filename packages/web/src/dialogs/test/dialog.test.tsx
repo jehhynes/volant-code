@@ -4,7 +4,7 @@ import { act } from 'preact/test-utils';
 import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
-import { formDialog, withHandoff } from '../dialogModel.js';
+import { formDialog, formSent, withHandoff } from '../dialogModel.js';
 import { customizeAction, customizeForm, mainText, pageForm, ROCKET, snoozeForm } from '../../test/pageFixtures.js';
 import { registerWorkIconLoader } from '../../list/workIcon.js';
 import { rendered } from '../../test/rendered.js';
@@ -154,7 +154,7 @@ describe('the dialogs over the page', () => {
 
     expect(host.querySelector('.dialog-title')?.textContent).toBe('Customize work item');
     expect([box.value, box.getAttribute('aria-label'), document.activeElement === box, box.selectionStart, box.selectionEnd]).toEqual(['Badge', 'Name', true, 0, 5]);
-    expect(texts('.dialog-label')).toEqual(['Name', 'Icon', 'Colour']);
+    expect(texts('.dialog-label')).toEqual(['Name', 'Tile', 'Colour']);
     expect(texts('.dialog-hint')).toEqual(['Ticket title: Fix the inbox badge']);
     // The chosen icon draws from the form's shapes until the icon set loads.
     expect(host.querySelectorAll('.icon-chosen .work-tile.tile-green path')).toHaveLength(1);
@@ -209,15 +209,15 @@ describe('the dialogs over the page', () => {
     expect([...host.querySelectorAll<HTMLElement>('.color-swatch')].map((one) => one.dataset['color'])).toEqual(['blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey']);
     expect(host.querySelector('.color-swatch[aria-checked="true"]')?.getAttribute('data-color')).toBe('green');
     act(() => host.querySelector<HTMLElement>('.color-swatch[data-color="teal"]')!.click());
-    expect(enter).toHaveBeenLastCalledWith(2, 'teal');
+    expect(enter).toHaveBeenLastCalledWith(3, 'teal');
     const pin = host.querySelector<HTMLInputElement>('.dialog-check input[type="checkbox"]')!;
 
     expect([pin.checked, host.querySelector('.dialog-check')?.textContent]).toEqual([true, 'Pin to the side bar']);
     act(() => pin.click());
-    expect(enter).toHaveBeenLastCalledWith(3, 'false');
+    expect(enter).toHaveBeenLastCalledWith(4, 'false');
 
     // Once a field changed, Enter in the name saves the fields changed; Reset clears all but the pin.
-    dialog = { ...dialog, values: ['Inbox', 'bug-off', 'teal', 'true'] };
+    dialog = { ...dialog, values: ['Inbox', 'bug-off', '', 'teal', 'true'] };
     draw(renderDialog(dialog, false, actions));
     expect(host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!.disabled).toBe(false);
     act(() => {
@@ -225,7 +225,7 @@ describe('the dialogs over the page', () => {
     });
     expect(go).toHaveBeenLastCalledWith({ text: 'Inbox', icon: 'bug-off', color: 'teal' });
     act(() => host.querySelector<HTMLElement>('[data-action="dialog-clear"]')!.click());
-    expect(go).toHaveBeenLastCalledWith({ text: '', icon: null, color: null });
+    expect(go).toHaveBeenLastCalledWith({ text: '', icon: null, letter: null, color: null });
 
     // Without a name, an icon or a colour there is nothing to reset.
     const plain = customizeForm('Fix the inbox badge');
@@ -235,6 +235,90 @@ describe('the dialogs over the page', () => {
     expect(texts('.dialog-foot button')).toEqual(['Cancel', 'Save']);
     expect(host.querySelector('.dialog-hint')).toBeNull();
     expect(texts('.icon-chosen-name')).toEqual(['None: the source logo']);
+    unregister();
+  });
+
+  it("switches Customize's Tile between an icon and a letter, starting Letter on the name's first letter, keeping what the tile keeps and saving on Enter", async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ license: 'ISC', icons: { rocket: [ROCKET, 'launch'] } }) }) as unknown as Response);
+    const unregister = registerWorkIconLoader(fetch as unknown as typeof globalThis.fetch);
+    const go = vi.fn();
+    const form = customizeForm('release 4.2', { icon: 'rocket', color: 'green' });
+    let dialog = formDialog('item:1', customizeAction(form), form, 0);
+    const actions = {
+      current: () => ({ dialog, acting: false }),
+      cancel: () => {},
+      go,
+      enter: (index: number, value: string) => {
+        dialog = { ...dialog, values: dialog.values.map((one, at) => (at === index ? value : one)) };
+      },
+      pick: () => {},
+    };
+    const redraw = (): void => draw(renderDialog(dialog, false, actions));
+    const press = (kind: string): void => {
+      act(() => host.querySelector<HTMLElement>(`[data-tile-kind="${kind}"]`)!.click());
+      redraw();
+    };
+    const box = (): HTMLInputElement | null => host.querySelector<HTMLInputElement>('input.tile-letter-input');
+    const type = (text: string): void => {
+      act(() => {
+        box()!.value = text;
+        box()!.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      redraw();
+    };
+    const pressed = (): string[] => [...host.querySelectorAll<HTMLElement>('.tile-kind button')].map((one) => `${one.textContent}:${one.getAttribute('aria-pressed')}`);
+
+    redraw();
+    await act(async () => {
+      await rendered();
+    });
+    expect(pressed()).toEqual(['Icon:true', 'Letter:false']);
+    expect(box()).toBeNull();
+
+    // Letter clears the icon and starts on the name's first letter, in capitals, in a focused box under the one preview tile.
+    press('letter');
+    expect(pressed()).toEqual(['Icon:false', 'Letter:true']);
+    expect(dialog.values.slice(1, 3)).toEqual(['', 'R']);
+    expect([box()!.value, document.activeElement === box(), host.querySelector('.icon-search-input')]).toEqual(['R', true, null]);
+    expect([texts('.icon-chosen-name'), texts('.icon-chosen .work-tile-letter'), host.querySelectorAll('.work-tile').length]).toEqual([['Letter R'], ['R'], 1]);
+    expect(texts('.tile-letter-field .dialog-hint')).toEqual(['One or two characters: a letter, digits or an emoji. Empty shows the source logo.']);
+    expect(host.querySelector(`#${box()!.getAttribute('aria-describedby')!}`)?.className).toBe('dialog-hint');
+
+    // The box keeps two characters in capitals, the third dropped even when the value would not change.
+    type('v2');
+    type('v2x');
+    expect([box()!.value, dialog.values[2]]).toEqual(['V2', 'V2']);
+    expect(formSent(dialog)).toEqual({ icon: null, letter: 'V2' });
+    act(() => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(go).toHaveBeenLastCalledWith({ icon: null, letter: 'V2' });
+    type('');
+    expect([dialog.values[2], texts('.icon-chosen-name')]).toEqual(['', ['None: the source logo']]);
+
+    // Icon brings the icon back and clears the letter; Letter again starts on the name as it is now.
+    press('icon');
+    expect(dialog.values.slice(1, 3)).toEqual(['rocket', '']);
+    dialog = { ...dialog, values: ['Beta', ...dialog.values.slice(1)] };
+    redraw();
+    press('letter');
+    expect(dialog.values.slice(1, 3)).toEqual(['', 'B']);
+
+    // A work item with a letter opens on Letter.
+    const lettered = customizeForm('Fix it', { letter: 'FX', color: 'teal' });
+
+    dialog = formDialog('item:1', customizeAction(lettered), lettered, 0);
+    draw(renderDialog(null, false, actions));
+    redraw();
+    expect([pressed(), box()!.value, texts('.icon-chosen .work-tile.tile-teal .work-tile-letter')]).toEqual([['Icon:false', 'Letter:true'], 'FX', ['FX']]);
+
+    // A form without a letter field, from a server that takes none, has no switch.
+    const older = { ...form, fields: form.fields.filter((field) => field.kind !== 'letter') };
+
+    dialog = formDialog('item:1', customizeAction(older), older, 0);
+    draw(renderDialog(null, false, actions));
+    redraw();
+    expect([pressed(), box()]).toEqual([[], null]);
     unregister();
   });
 

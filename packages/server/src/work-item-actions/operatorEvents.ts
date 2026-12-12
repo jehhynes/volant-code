@@ -22,11 +22,11 @@ export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 
   }
 
   if (body['type'] === 'customize') {
-    const { workItemId, name, icon, color, pinned } = body;
+    const { workItemId, name, icon, letter, color, pinned } = body;
     const optionalText = (value: unknown): boolean => value === undefined || value === null || typeof value === 'string';
 
-    return Number.isInteger(workItemId) && optionalText(name) && optionalText(icon) && optionalText(color) && (pinned === undefined || typeof pinned === 'boolean')
-      ? { type: 'customize', workItemId, ...(name === undefined ? {} : { name }), ...(icon === undefined ? {} : { icon }), ...(color === undefined ? {} : { color }), ...(pinned === undefined ? {} : { pinned }) }
+    return Number.isInteger(workItemId) && optionalText(name) && optionalText(icon) && optionalText(letter) && optionalText(color) && (pinned === undefined || typeof pinned === 'boolean')
+      ? { type: 'customize', workItemId, ...(name === undefined ? {} : { name }), ...(icon === undefined ? {} : { icon }), ...(letter === undefined ? {} : { letter }), ...(color === undefined ? {} : { color }), ...(pinned === undefined ? {} : { pinned }) }
       : null;
   }
 

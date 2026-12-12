@@ -86,8 +86,8 @@ export interface PageRow {
   title: string;
   /** The ticket's title while the work item has a name; left out otherwise. */
   sourceTitle?: string;
-  /** The work item's icon tile, while it has an icon or a colour chosen: its icon's shapes, null for none, and its colour. */
-  tile?: { icon: IconShapes | null; color: TileColor };
+  /** The work item's tile, while it has an icon, a letter or a colour chosen: its icon's shapes or its letter, null for none, and its colour. */
+  tile?: { icon: IconShapes | null; letter: string | null; color: TileColor };
   /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
   pinnedAt?: number;
   /** Line 1: the priority dot's tooltip on a priority ticket, or null, and the time in queue, or the done time on a Done row. */
@@ -293,11 +293,12 @@ export function searchText(entry: Pick<WorkItemView, 'name' | 'ticket' | 'links'
 }
 
 /** A work item row's tile and pin (`PageRow`), each left out when the work item has none. */
-function lookOf(item: Pick<WorkItemView, 'icon' | 'color' | 'pinnedAt'>): Pick<PageRow, 'tile' | 'pinnedAt'> {
+function lookOf(item: Pick<WorkItemView, 'icon' | 'letter' | 'color' | 'pinnedAt'>): Pick<PageRow, 'tile' | 'pinnedAt'> {
   const icon = item.icon == null ? null : workIconShapes(item.icon);
+  const letter = icon === null ? (item.letter ?? null) : null;
 
   return {
-    ...(icon === null && item.color == null ? {} : { tile: { icon, color: item.color ?? DEFAULT_TILE_COLOR } }),
+    ...(icon === null && letter === null && item.color == null ? {} : { tile: { icon, letter, color: item.color ?? DEFAULT_TILE_COLOR } }),
     ...(item.pinnedAt == null ? {} : { pinnedAt: item.pinnedAt }),
   };
 }

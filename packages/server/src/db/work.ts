@@ -153,6 +153,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   speed: optionalText,
   name: optionalText,
   icon: optionalText,
+  letter: optionalText,
   color: optional(oneOf<TileColor>(Object.fromEntries(TILE_COLORS.map((color) => [color, true])) as Record<TileColor, true>)),
   pinnedAt: optionalNumber,
   mode: optional(oneOf<SessionMode>({ terminal: true, structured: true })),

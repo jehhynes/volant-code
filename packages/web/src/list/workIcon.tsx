@@ -1,9 +1,9 @@
-// Work item icons: a work item's tile, its chosen Lucide icon in white on its colour, and Customize's icon picker. A row carries its own
-// icon's shapes, so the page draws tiles without the icon set, which loads only when the picker opens (`loadWorkIcons`).
+// Work item tiles: a work item's tile, its chosen Lucide icon or its letter in white on its colour, and Customize's Tile field. A row carries
+// its own icon's shapes, so the page draws tiles without the icon set, which loads only when the picker opens (`loadWorkIcons`).
 import { h } from 'preact';
 import type { VNode } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { COMMON_ICONS, DEFAULT_TILE_COLOR } from '@volant/shared/list/workLook';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, tileLetter } from '@volant/shared/list/workLook';
 import type { IconShapes, TileColor, WorkIconFile } from '@volant/shared/list/workLook';
 
 /** The icon set's file by the hashed name of the page's build (packages/web/assets.mjs). */
@@ -22,11 +22,19 @@ export function IconSvg({ shapes }: { shapes: IconShapes }): VNode {
   );
 }
 
-/** A tile in `color`: the icon's shapes, else `fallback`, such as a source's logo, else nothing. */
-export function WorkTile({ icon, color, fallback = null, class: classes = '' }: { icon: IconShapes | null; color: TileColor | null; fallback?: VNode | null; class?: string }): VNode {
+/** A tile's letter, sized to the tile (list.css): smaller for two characters, and for an emoji, which draws larger than a letter. */
+function TileLetter({ letter }: { letter: string }): VNode {
+  const two = characters(letter).length > 1;
+  const emoji = /\p{Extended_Pictographic}/u.test(letter);
+
+  return <span class={`work-tile-letter${two ? ' two' : ''}${emoji ? ' emoji' : ''}`}>{letter}</span>;
+}
+
+/** A tile in `color`: the icon's shapes, else its letter, else `fallback`, such as a source's logo, else nothing. */
+export function WorkTile({ icon, letter = null, color, fallback = null, class: classes = '' }: { icon: IconShapes | null; letter?: string | null; color: TileColor | null; fallback?: VNode | null; class?: string }): VNode {
   return (
     <span class={`work-tile tile-${color ?? DEFAULT_TILE_COLOR}${classes === '' ? '' : ` ${classes}`}`} aria-hidden="true">
-      {icon === null ? fallback : <IconSvg shapes={icon} />}
+      {icon !== null ? <IconSvg shapes={icon} /> : letter !== null && letter !== '' ? <TileLetter letter={letter} /> : fallback}
     </span>
   );
 }
@@ -106,15 +114,25 @@ export function iconMatches(icons: WorkIconFile['icons'], query: string): string
 /** The most matches the picker draws; the count says how many there are. */
 const SHOWN_MATCHES = 200;
 
+/** What Customize's Tile field shows: an icon or a letter. */
+type TileKind = 'icon' | 'letter';
+
 /**
- * Customize's icon picker: the chosen icon's tile in `color` with its name, a search over the icons' names and search words, and one grid of
- * None then the common icons, or while searching the matches with their count. `shapes` draws the chosen icon until the set loads, which it
- * starts. The search box keeps focus as the grid changes, and None keeps its button.
+ * Customize's Tile field: the tile in `color` with what it shows, and an Icon | Letter switch. Icon shows a search over the icons' names and
+ * search words, and one grid of None then the common icons, or while searching the matches with their count; Letter shows a box that keeps
+ * what `tileLetter` keeps, where Enter goes ahead with `go`. `shapes` draws the chosen icon until the set loads, which it starts. The search box
+ * keeps focus as the grid changes, and None keeps its button. Switching clears the other side, so the tile shows one: Icon chooses the last
+ * icon, and Letter starts on `suggested`, the name's first letter. Without `chooseLetter`, as from a server that takes no letter, there is no
+ * switch.
  */
-export function IconPicker({ label, value, shapes, color, choose }: { label: string; value: string | null; shapes: IconShapes | null; color: TileColor | null; choose: (name: string | null) => void }): VNode {
+export function IconPicker({ label, value, letter, suggested, shapes, color, choose, chooseLetter, go }: { label: string; value: string | null; letter: string | null; suggested: string; shapes: IconShapes | null; color: TileColor | null; choose: (name: string | null) => void; chooseLetter: ((letter: string | null) => void) | null; go: () => void }): VNode {
   const [file, setFile] = useState<WorkIconFile | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
+  const [kind, setKind] = useState<TileKind>(letter === null || chooseLetter === null ? 'icon' : 'letter');
+  const lastIcon = useRef(value);
+  const letterBox = useRef<HTMLInputElement>(null);
+  const switched = useRef(false);
 
   useEffect(() => {
     let current = true;
@@ -128,8 +146,35 @@ export function IconPicker({ label, value, shapes, color, choose }: { label: str
     };
   }, []);
 
+  useEffect(() => {
+    if (switched.current && kind === 'letter') letterBox.current?.focus();
+    switched.current = false;
+  }, [kind]);
+
+  const show = (next: TileKind): void => {
+    if (next === kind || chooseLetter === null) return;
+    switched.current = true;
+    setKind(next);
+
+    if (next === 'letter') {
+      lastIcon.current = value;
+      choose(null);
+      chooseLetter(suggested === '' ? null : suggested);
+    } else {
+      chooseLetter(null);
+      choose(lastIcon.current);
+    }
+  };
+  // The box shows what the tile keeps as it is typed, but not while an input method composes, which would lose its text.
+  const typed = (box: HTMLInputElement): void => {
+    const kept = tileLetter(box.value);
+
+    box.value = kept;
+    chooseLetter?.(kept === '' ? null : kept);
+  };
   const shapesOf = (name: string): IconShapes | null => file?.icons[name]?.[0] ?? (name === value ? shapes : null);
-  const chosen = value === null ? null : shapesOf(value);
+  const chosen = kind === 'letter' || value === null ? null : shapesOf(value);
+  const shown = kind === 'letter' ? letter : null;
   const cell = (name: string | null): VNode => (
     <button
       key={name ?? ''}
@@ -148,14 +193,51 @@ export function IconPicker({ label, value, shapes, color, choose }: { label: str
   const matches = file === null ? [] : iconMatches(file.icons, query);
   const searching = query.trim() !== '';
 
+  const side = (one: TileKind, text: string): VNode => (
+    <button type="button" data-tile-kind={one} aria-pressed={kind === one} onClick={() => show(one)}>
+      {text}
+    </button>
+  );
+
   return (
     <div class="dialog-field icon-picker">
       <span class="dialog-label">{label}</span>
       <div class="icon-chosen">
-        <WorkTile icon={chosen} color={color} />
-        <span class="icon-chosen-name">{value ?? 'None: the source logo'}</span>
+        <WorkTile icon={chosen} letter={shown} color={color} />
+        <span class="icon-chosen-name">{kind === 'letter' ? (shown === null ? 'None: the source logo' : `Letter ${shown}`) : (value ?? 'None: the source logo')}</span>
+        {chooseLetter === null ? null : (
+          <span class="file-toggle tile-kind" role="group" aria-label="Tile shows">
+            {side('icon', 'Icon')}
+            {side('letter', 'Letter')}
+          </span>
+        )}
       </div>
-      {failed ? (
+      {kind === 'letter' ? (
+        <div class="tile-letter-field">
+          <input
+            ref={letterBox}
+            type="text"
+            class="dialog-input tile-letter-input"
+            aria-label="Letter"
+            aria-describedby="tile-letter-hint"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck={false}
+            value={letter ?? ''}
+            onInput={(event) => {
+              if (!(event as InputEvent).isComposing) typed(event.currentTarget);
+            }}
+            onCompositionEnd={(event) => typed(event.currentTarget)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.isComposing) {
+                event.preventDefault();
+                go();
+              }
+            }}
+          />
+          <span class="dialog-hint" id="tile-letter-hint">One or two characters: a letter, digits or an emoji. Empty shows the source logo.</span>
+        </div>
+      ) : failed ? (
         <p class="dialog-error">The icons did not load.</p>
       ) : file === null ? (
         <p class="icon-loading">Loading icons…</p>

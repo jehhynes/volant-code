@@ -128,9 +128,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -361,9 +366,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -594,9 +604,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -827,9 +842,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -1060,9 +1080,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -1293,9 +1318,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -1526,9 +1556,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -1759,9 +1794,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -1978,9 +2018,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -2211,9 +2256,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -2430,9 +2480,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -2649,9 +2704,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -2882,9 +2942,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -3115,9 +3180,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -3321,9 +3391,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -3554,9 +3629,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -3787,9 +3867,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -4020,9 +4105,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -4253,9 +4343,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -4472,9 +4567,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -4664,9 +4764,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -4897,9 +5002,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",
@@ -5116,9 +5226,14 @@
                 {
                   "kind": "icon",
                   "key": "icon",
-                  "label": "Icon",
+                  "label": "Tile",
                   "value": null,
                   "shapes": null
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
                 },
                 {
                   "kind": "color",

@@ -73,7 +73,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * its source when item numbers are shown, and secondary links (icon-only by default, with numbers when shown), then at its end the playbook unless a stand-in (in italic,
  * without its namespace prefix, full name in tooltip), the comment icon and Returned; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * harness's mark right-aligned (`harnesses`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
- * A work item's icon tile sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
+ * A work item's tile, with its icon or letter, sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
  */
 function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, harnesses, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; harnesses: readonly HarnessDescriptor[]; dot?: boolean | undefined }) {
   const actions = ListActionsContext.use();
@@ -270,7 +270,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {...(logoLink ? ticketOpens : ticketOpens === undefined ? undefined : { onClick: ticketOpens.onClick })}
               >
                 {/* A chosen icon takes the source logo's place, and its link to the ticket. */}
-                {row.tile?.icon == null ? <SourceLogo enabled={true} icon={icon} /> : <WorkTile icon={row.tile.icon} color={row.tile.color} class="row-tile" />}
+                {row.tile?.icon == null && row.tile?.letter == null ? <SourceLogo enabled={true} icon={icon} /> : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />}
                 {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
               </span>
               <span class="row-title">{row.title}</span>

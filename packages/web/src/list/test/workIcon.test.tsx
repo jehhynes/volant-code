@@ -52,7 +52,7 @@ describe('work item icons', () => {
     expect(iconMatches(icons, 'kettle')).toEqual([]);
   });
 
-  it("draws an icon's shapes and nothing else they carry, and a tile in its colour, grey without one, with the fallback while it has no icon", () => {
+  it("draws an icon's shapes and nothing else they carry, and a tile in its colour, grey without one, with its letter or else the fallback while it has no icon", () => {
     const host = draw(
       <IconSvg
         shapes={[
@@ -69,11 +69,20 @@ describe('work item icons', () => {
       <>
         <WorkTile icon={[['path', { d: 'M1 1' }]]} color="teal" class="row-tile" />
         <WorkTile icon={null} color={null} fallback={<i class="logo" />} />
+        <WorkTile icon={null} letter="R" color="green" fallback={<i class="logo" />} />
+        <WorkTile icon={null} letter="V2" color="purple" />
+        <WorkTile icon={null} letter="🚀" color="grey" />
+        <WorkTile icon={null} letter="" color="grey" fallback={<i class="logo" />} />
       </>,
     );
 
+    // A letter takes the fallback's place, sized for two characters or an emoji.
     expect([...tiles.querySelectorAll('.work-tile')].map((one) => [one.className, one.innerHTML.startsWith('<svg') ? 'svg' : one.innerHTML])).toEqual([
       ['work-tile tile-teal row-tile', 'svg'],
+      ['work-tile tile-grey', '<i class="logo"></i>'],
+      ['work-tile tile-green', '<span class="work-tile-letter">R</span>'],
+      ['work-tile tile-purple', '<span class="work-tile-letter two">V2</span>'],
+      ['work-tile tile-grey', '<span class="work-tile-letter emoji">🚀</span>'],
       ['work-tile tile-grey', '<i class="logo"></i>'],
     ]);
   });

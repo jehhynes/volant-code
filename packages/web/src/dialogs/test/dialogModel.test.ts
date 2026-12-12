@@ -65,28 +65,31 @@ describe("a control's form", () => {
   it("starts Customize's fields on the work item's look, goes ahead once one changed, sends each, and resets all but the pin", () => {
     let dialog = open(customizeForm('Badge', { ticketTitle: 'Fix it', icon: 'rocket', color: 'green', pinned: true }));
 
-    expect(dialog.values).toEqual(['Badge', 'rocket', 'green', 'true']);
+    expect(dialog.values).toEqual(['Badge', 'rocket', '', 'green', 'true']);
     expect(formReady(dialog)).toBe(false);
     // Spaces around the name change nothing.
-    dialog = { ...dialog, values: [' Badge ', 'rocket', 'green', 'true'] };
+    dialog = { ...dialog, values: [' Badge ', 'rocket', '', 'green', 'true'] };
     expect(formReady(dialog)).toBe(false);
 
-    for (const values of [['Inbox', 'rocket', 'green', 'true'], ['Badge', '', 'green', 'true'], ['Badge', 'rocket', 'teal', 'true'], ['Badge', 'rocket', 'green', 'false'], ['', 'rocket', 'green', 'true']]) {
+    for (const values of [['Inbox', 'rocket', '', 'green', 'true'], ['Badge', '', '', 'green', 'true'], ['Badge', '', 'B', 'green', 'true'], ['Badge', 'rocket', '', 'teal', 'true'], ['Badge', 'rocket', '', 'green', 'false'], ['', 'rocket', '', 'green', 'true']]) {
       expect(formReady({ ...dialog, values }), values.join()).toBe(true);
     }
 
-    dialog = { ...dialog, values: [' Inbox ', '', 'teal', 'false'] };
+    dialog = { ...dialog, values: [' Inbox ', '', '', 'teal', 'false'] };
     expect(formSent(dialog)).toEqual({ text: 'Inbox', icon: null, color: 'teal', pinned: false });
+    // A letter in place of the icon sends both.
+    expect(formSent({ ...dialog, values: ['Badge', '', 'B', 'green', 'true'] })).toEqual({ icon: null, letter: 'B' });
     // Only the fields changed go, so an unchanged name, even a ticket's title too long to be a name, is left as it is.
-    dialog = { ...dialog, values: [' Badge ', 'rocket', 'teal', 'true'] };
+    dialog = { ...dialog, values: [' Badge ', 'rocket', '', 'teal', 'true'] };
     expect(formSent(dialog)).toEqual({ color: 'teal' });
     const long = open(customizeForm('x'.repeat(150)));
 
-    expect(formSent({ ...long, values: ['x'.repeat(150), 'bug', '', 'true'] })).toEqual({ icon: 'bug', pinned: true });
-    expect(formCleared(dialog.form)).toEqual({ text: '', icon: null, color: null });
+    expect(formSent({ ...long, values: ['x'.repeat(150), 'bug', '', '', 'true'] })).toEqual({ icon: 'bug', pinned: true });
+    expect(formCleared(dialog.form)).toEqual({ text: '', icon: null, letter: null, color: null });
 
-    // A work item with no look starts with no icon, no colour and no pin.
-    expect(open(customizeForm('Fix it')).values).toEqual(['Fix it', '', '', 'false']);
+    // A work item with no look starts with no icon, no letter, no colour and no pin; one with a letter, with it.
+    expect(open(customizeForm('Fix it')).values).toEqual(['Fix it', '', '', '', 'false']);
+    expect(open(customizeForm('Fix it', { letter: 'FX' })).values).toEqual(['Fix it', '', 'FX', '', 'false']);
   });
 
   it('starts a main text box on the text the form gives, and goes ahead with a confirmation at once', () => {

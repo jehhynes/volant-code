@@ -210,9 +210,9 @@ describe('the status icon strip', () => {
     const onOpenPinned = vi.fn();
     const onCustomize = vi.fn();
     const groups = [
-      listGroup('blocked', [listRow(4, { title: 'Ask', pinnedAt: 30, questions: 2, tile: { icon: ROCKET, color: 'teal' } }), listRow(5, { title: 'Failed', pinnedAt: 40, stripe: 'error' })], { title: 'Blocked on you' }),
+      listGroup('blocked', [listRow(4, { title: 'Ask', pinnedAt: 30, questions: 2, tile: { icon: ROCKET, letter: null, color: 'teal' } }), listRow(5, { title: 'Failed', pinnedAt: 40, stripe: 'error', tile: { icon: null, letter: 'V2', color: 'purple' } })], { title: 'Blocked on you' }),
       listGroup('review', [listRow(6, { title: 'Look', pinnedAt: 20 }), listRow(10, { title: 'Check', pinnedAt: 60, questions: 1 })], { title: 'Ready for review' }),
-      listGroup('progress', [listRow(7, { title: 'Busy', pinnedAt: 10, tile: { icon: null, color: 'amber' } }), listRow(8), listRow(11, { title: 'Pick', pinnedAt: 70, questions: 3 })], { title: 'In progress' }),
+      listGroup('progress', [listRow(7, { title: 'Busy', pinnedAt: 10, tile: { icon: null, letter: null, color: 'amber' } }), listRow(8), listRow(11, { title: 'Pick', pinnedAt: 70, questions: 3 })], { title: 'In progress' }),
       listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 50 })], { title: 'Done' }),
     ];
     const host = document.createElement('div');
@@ -237,16 +237,17 @@ describe('the status icon strip', () => {
       'Check · Ready for review · Questions waiting',
       'Pick · In progress · Questions waiting',
     ]);
-    // The tile: its icon in its colour, or its source's logo on its colour or grey.
+    // The tile: its icon or letter in its colour, or its source's logo on its colour or grey.
     expect(pins.map((one) => [one.querySelector('.work-tile')!.className, one.querySelector('.work-tile svg.work-icon-svg') !== null, one.querySelector('.work-tile .source-logo') !== null])).toEqual([
       ['work-tile tile-amber strip-tile', false, true],
       ['work-tile tile-grey strip-tile', false, true],
       ['work-tile tile-teal strip-tile', true, false],
-      ['work-tile tile-grey strip-tile', false, true],
+      ['work-tile tile-purple strip-tile', false, false],
       ['work-tile tile-grey strip-tile', false, true],
       ['work-tile tile-grey strip-tile', false, true],
       ['work-tile tile-grey strip-tile', false, true],
     ]);
+    expect(pins.map((one) => one.querySelector('.work-tile-letter')?.outerHTML ?? null)).toEqual([null, null, null, '<span class="work-tile-letter two">V2</span>', null, null, null]);
     // The amber needs-you dot, with no count, in Blocked on you (failed too) or with a question waiting in any group; none for Ready for review
     // alone, and no other badge.
     expect(pins.map((one) => one.querySelector('.needs-you')?.className ?? null)).toEqual([null, null, 'needs-you needs-you-dot', 'needs-you needs-you-dot', null, 'needs-you needs-you-dot', 'needs-you needs-you-dot']);

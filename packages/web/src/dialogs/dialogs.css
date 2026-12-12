@@ -93,6 +93,11 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
   & > .work-tile { width: 28px; height: 28px; border-radius: calc(var(--vc-roundness) * 2);
     & > .work-icon-svg { width: 18px; height: 18px; }
   }
+  & > .tile-kind { margin-inline-start: auto; }
+}
+/* The Tile field's Letter side: a short box for one or two characters, its hint beside it. */
+.tile-letter-field { display: flex; align-items: center; gap: calc(var(--vc-space) * 3);
+  & > .tile-letter-input { flex: none; width: calc(var(--vc-space) * 16); text-align: center; font-weight: var(--vc-weight-strong); }
 }
 .icon-search { position: relative;
   & > .codicon { position: absolute; inset-block: 0; left: calc(var(--vc-space) * 2.5); display: flex; align-items: center; color: var(--vc-muted); pointer-events: none; }

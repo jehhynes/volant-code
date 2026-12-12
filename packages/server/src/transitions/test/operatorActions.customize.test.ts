@@ -114,7 +114,24 @@ describe('Customize', () => {
     expect(rocket?.icon?.every(([tag, attributes]) => tag === 'path' && typeof attributes['d'] === 'string')).toBe(true);
 
     h.act({ type: 'customize', workItemId: 1, icon: null, color: 'teal' });
-    expect(rowOf(h, 1).tile).toEqual({ icon: null, color: 'teal' });
+    expect(rowOf(h, 1).tile).toEqual({ icon: null, letter: null, color: 'teal' });
+  });
+
+  it('shows a letter on the tile in place of the icon, kept to two characters in capitals, and an icon in place of the letter', () => {
+    const h = new Rig();
+    h.poll(issue('1'));
+    h.act({ type: 'customize', workItemId: 1, icon: 'rocket', color: 'green' });
+
+    h.act({ type: 'customize', workItemId: 1, letter: ' v2x ' });
+    expect(rowOf(h, 1).tile).toEqual({ icon: null, letter: 'V2', color: 'green' });
+    expect(h.item(1)).toMatchObject({ icon: null, letter: 'V2' });
+
+    h.act({ type: 'customize', workItemId: 1, icon: 'bug' });
+    expect(h.item(1)).toMatchObject({ icon: 'bug', letter: null });
+    expect(h.send({ type: 'customize', workItemId: 1, icon: 'rocket', letter: 'R' }).refused).toBe('Choose an icon or a letter, not both.');
+
+    h.act({ type: 'customize', workItemId: 1, icon: null, letter: 'R', color: null });
+    expect(rowOf(h, 1).tile).toEqual({ icon: null, letter: 'R', color: 'grey' });
   });
 
   it('refuses an icon the page has not, and a colour outside the list, and changes nothing', () => {
@@ -170,6 +187,7 @@ describe('Customize', () => {
     h.poll(issue('1'));
     h.act({ type: 'customize', workItemId: 1, pinned: true });
     h.act({ type: 'customize', workItemId: 1, name: 'Release', icon: 'rocket', color: 'green' });
+    h.act({ type: 'customize', workItemId: 1, icon: null, letter: 'r' });
 
     const view = historyView(h.store.ticketHistory(1)!, h.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS);
     const entries = view.sections.flatMap((section) => section.entries).filter((entry) => entry.icon === 'pinned' || entry.icon === 'symbol-color');
@@ -177,6 +195,7 @@ describe('Customize', () => {
     expect(entries.map((entry) => [entry.text, entry.detail, entry.lines])).toEqual([
       ['You pinned it', null, []],
       ['You customized it', 'Name: Release · Icon: rocket · Colour: green', []],
+      ['You customized it', 'Icon: none · Letter: R', []],
     ]);
   });
 });

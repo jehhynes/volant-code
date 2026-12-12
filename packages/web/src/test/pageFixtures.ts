@@ -99,14 +99,15 @@ export const mainText = (text: string | null = null): FormField => ({ kind: 'tex
 export const ROCKET: IconShapes = [['path', { d: 'M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2' }], ['circle', { cx: '12', cy: '12', r: '3' }]];
 /**
  * Customize…'s form for a work item titled `title`, as the server sends it (builtInActions.ts): the ticket's title under the name and Reset
- * while it has a name, an icon or a colour.
+ * while it has a name, an icon, a letter or a colour.
  */
-export const customizeForm = (title: string, look: { ticketTitle?: string; icon?: string; color?: TileColor; pinned?: boolean } = {}): PageForm =>
+export const customizeForm = (title: string, look: { ticketTitle?: string; icon?: string; letter?: string; color?: TileColor; pinned?: boolean } = {}): PageForm =>
   pageForm('Customize work item', 'Save', {
-    clear: look.ticketTitle !== undefined || look.icon !== undefined || look.color !== undefined ? 'Reset' : null,
+    clear: look.ticketTitle !== undefined || look.icon !== undefined || look.letter !== undefined || look.color !== undefined ? 'Reset' : null,
     fields: [
       { kind: 'line', key: 'text', label: 'Name', text: title, max: 120, ...(look.ticketTitle === undefined ? {} : { note: `Ticket title: ${look.ticketTitle}` }) },
-      { kind: 'icon', key: 'icon', label: 'Icon', value: look.icon ?? null, shapes: look.icon === undefined ? null : ROCKET },
+      { kind: 'icon', key: 'icon', label: 'Tile', value: look.icon ?? null, shapes: look.icon === undefined ? null : ROCKET },
+      { kind: 'letter', key: 'letter', value: look.letter ?? null },
       { kind: 'color', key: 'color', label: 'Colour', value: look.color ?? null },
       { kind: 'check', key: 'pinned', label: 'Pin to the side bar', value: look.pinned ?? false },
     ],

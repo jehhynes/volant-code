@@ -399,7 +399,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   const title = selected?.title ?? scope.title;
   const named = titleTooltip({ title, sourceTitle: state.row?.sourceTitle });
   const look = state.row?.tile;
-  const tile = look?.icon == null ? null : <WorkTile icon={look.icon} color={look.color} class="header-tile" />;
+  const tile = look?.icon == null && look?.letter == null ? null : <WorkTile icon={look.icon} letter={look.letter} color={look.color} class="header-tile" />;
   const tooltip = shownName === undefined || shownName === title ? named : `${shownName} · ${named}`;
   // The dropdown and the actions menu close when another work item shows.
   const shown = String(scope.workItemId ?? '');

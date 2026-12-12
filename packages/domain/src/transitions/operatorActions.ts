@@ -3,7 +3,7 @@ import type { Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Comment, Ticket, WorkItem } from '../model.js';
 import { timeAt } from '@volant/shared/time';
-import { isTileColor, MAX_PINNED } from '@volant/shared/list/workLook';
+import { isTileColor, MAX_PINNED, tileLetter } from '@volant/shared/list/workLook';
 import type { TileColor } from '@volant/shared/list/workLook';
 
 /**
@@ -18,10 +18,10 @@ export type RestoreEvent = { type: 'restore'; ticketId: number };
 /** Adds the operator's comment to a work item. */
 export type CommentEvent = { type: 'comment'; workItemId: number; text: string };
 /**
- * Customizes a work item: its name, shown in place of its ticket's title, its icon and its tile's colour, null clearing each, and whether it is
- * pinned to the side bar. A field left out stays as it is.
+ * Customizes a work item: its name, shown in place of its ticket's title, its tile's icon or letter and its colour, null clearing each, and
+ * whether it is pinned to the side bar. A field left out stays as it is.
  */
-export type CustomizeEvent = { type: 'customize'; workItemId: number; name?: string | null; icon?: string | null; color?: string | null; pinned?: boolean };
+export type CustomizeEvent = { type: 'customize'; workItemId: number; name?: string | null; icon?: string | null; letter?: string | null; color?: string | null; pinned?: boolean };
 export type OperatorActionEvent = SnoozeEvent | RestoreEvent | CommentEvent | CustomizeEvent;
 
 /** The longest name a work item takes. */
@@ -38,7 +38,7 @@ export type OperatorActionFact =
   /** `name` null when the name was cleared; recorded by servers before Customize. */
   | { type: 'renamed'; name: string | null }
   /** What a Customize changed, each field only when it changed: null when cleared. */
-  | { type: 'customized'; name?: string | null; icon?: string | null; color?: TileColor | null; pinned?: boolean }
+  | { type: 'customized'; name?: string | null; icon?: string | null; letter?: string | null; color?: TileColor | null; pinned?: boolean }
   | { type: 'moved' }
   | { type: 'position-reset' };
 
@@ -82,7 +82,7 @@ function customizedLine(fact: Extract<OperatorActionFact, { type: 'customized' }
   }
 
   const set = (label: string, value: string | null | undefined): string[] => (value === undefined ? [] : [`${label}: ${value ?? 'none'}`]);
-  const detail = [...set('Name', fact.name), ...set('Icon', fact.icon), ...set('Colour', fact.color), ...(fact.pinned === undefined ? [] : [fact.pinned ? 'Pinned' : 'Unpinned'])].join(' · ');
+  const detail = [...set('Name', fact.name), ...set('Icon', fact.icon), ...set('Letter', fact.letter), ...set('Colour', fact.color), ...(fact.pinned === undefined ? [] : [fact.pinned ? 'Pinned' : 'Unpinned'])].join(' · ');
 
   return { ...you, icon: 'symbol-color', text: 'You customized it', detail, says: fields.filter((field) => field !== 'pinned') };
 }
@@ -133,7 +133,7 @@ export function comment({ item }: { item: Pick<WorkItem, 'id'> | null }, event: 
 }
 
 /** What Customize changes on a work item. */
-export type Look = Pick<WorkItem, 'name' | 'icon' | 'color' | 'pinnedAt'>;
+export type Look = Pick<WorkItem, 'name' | 'icon' | 'letter' | 'color' | 'pinnedAt'>;
 
 /** What Customize reads: the work item and its ticket, or null when it does not exist, how many other work items are pinned, and the icons it takes. */
 export interface CustomizeRecords {
@@ -163,8 +163,8 @@ function nameOf(typed: string | null, title: string): { name: string | null } | 
 }
 
 /**
- * local only; any work item, open or done, takes a name (`nameOf`), one of the icons, one of the tile colours and a pin, which the side bar
- * shows in the order pinned. A pin stays until the operator unpins it; up to `MAX_PINNED` work items are pinned at once. Refused when nothing
+ * local only; any work item, open or done, takes a name (`nameOf`), one of the icons or a letter (`tileLetter`), one of the tile colours and a
+ * pin, which the side bar shows in the order pinned. An icon clears the letter and a letter the icon. A pin stays until the operator unpins it; up to `MAX_PINNED` work items are pinned at once. Refused when nothing
  * would change.
  */
 export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRecords, event: CustomizeEvent, now: number): Outcome<{ workItem: { id: number; patch: Partial<Look> } }, OperatorActionFact> {
@@ -187,12 +187,35 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
     }
   }
 
-  if (event.icon !== undefined && event.icon !== (item.icon ?? null)) {
-    if (event.icon !== null && !isIcon(event.icon)) {
+  let icon = item.icon ?? null;
+  let letter = item.letter ?? null;
+
+  if (event.icon !== undefined) {
+    if (event.icon !== null && event.icon !== icon && !isIcon(event.icon)) {
       return { refused: `There is no icon named ${event.icon}.` };
     }
 
-    patch.icon = fact.icon = event.icon;
+    icon = event.icon;
+    letter = icon === null ? letter : null;
+  }
+
+  if (event.letter !== undefined) {
+    const typed = event.letter === null ? null : tileLetter(event.letter) || null;
+
+    if (typed !== null && event.icon != null) {
+      return { refused: 'Choose an icon or a letter, not both.' };
+    }
+
+    letter = typed;
+    icon = typed === null ? icon : null;
+  }
+
+  if (icon !== (item.icon ?? null)) {
+    patch.icon = fact.icon = icon;
+  }
+
+  if (letter !== (item.letter ?? null)) {
+    patch.letter = fact.letter = letter;
   }
 
   if (event.color !== undefined && event.color !== (item.color ?? null)) {

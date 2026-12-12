@@ -659,7 +659,7 @@ describe('createServerApp', () => {
 
     const page = app.page!.opened();
     const other = app.page!.opened();
-    type Listed = { workItemId: number | null; title: string; sourceTitle?: string; tile?: { icon: unknown[] | null; color: string }; pinnedAt?: number };
+    type Listed = { workItemId: number | null; title: string; sourceTitle?: string; tile?: { icon: unknown[] | null; letter: string | null; color: string }; pinnedAt?: number };
     const listed = async (key: string, id = 1) => ((await routeOf(app, PAGE_LIST.path)({ pageKey: key })).body as { groups: { rows: Listed[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === id)!;
 
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
@@ -669,8 +669,12 @@ describe('createServerApp', () => {
     expect((await listed(other)).tile?.icon?.length).toBeGreaterThan(0);
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'customize', text: 'x'.repeat(121) })).toMatchObject({ status: 409, body: { error: 'Keep the name to 120 characters.' } });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'customize', icon: 'no-such-icon' })).toMatchObject({ status: 409, body: { error: 'There is no icon named no-such-icon.' } });
-    // Reset: the name, the icon and the colour cleared, the pin kept.
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'customize', text: '', icon: null, color: null })).toEqual({ status: 200, body: { done: true } });
+    // A letter in place of the icon.
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a5', workItemId: 1, id: 'customize', icon: null, letter: 'b' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    expect((await listed(other)).tile).toEqual({ icon: null, letter: 'B', color: 'green' });
+    // Reset: the name, the icon, the letter and the colour cleared, the pin kept.
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'customize', text: '', icon: null, letter: null, color: null })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect(await listed(other)).toEqual(expect.not.objectContaining({ sourceTitle: expect.anything() as unknown, tile: expect.anything() as unknown }));
     expect(await listed(other)).toMatchObject({ title: 'Fix the inbox badge', pinnedAt: expect.any(Number) as unknown });

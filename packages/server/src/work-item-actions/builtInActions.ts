@@ -169,8 +169,8 @@ const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', sub
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;
 
 /**
- * Customize…'s form: the work item's shown title in a one-line box, with the ticket's title under it while it has a name, its icon, its tile's
- * colour and its pin; Reset while it has a name, an icon or a colour.
+ * Customize…'s form: the work item's shown title in a one-line box, with the ticket's title under it while it has a name, its tile's icon or
+ * letter, its colour and its pin; Reset while it has a name, an icon, a letter or a colour.
  */
 function customizeForm(item: WorkItemView): ActionForm {
   const named = item.name != null;
@@ -178,17 +178,18 @@ function customizeForm(item: WorkItemView): ActionForm {
   return form({
     question: 'Customize work item',
     action: 'Save',
-    clear: named || item.icon != null || item.color != null ? 'Reset' : null,
+    clear: named || item.icon != null || item.letter != null || item.color != null ? 'Reset' : null,
     fields: [
       { kind: 'line', key: 'text', sets: 'name', label: 'Name', text: shownTitle(item, item.ticket), max: MAX_NAME_CHARS, ...(named ? { note: `Ticket title: ${item.ticket.title}` } : {}) },
-      { kind: 'icon', key: 'icon', sets: 'icon', label: 'Icon', value: item.icon ?? null, shapes: item.icon == null ? null : workIconShapes(item.icon) },
+      { kind: 'icon', key: 'icon', sets: 'icon', label: 'Tile', value: item.icon ?? null, shapes: item.icon == null ? null : workIconShapes(item.icon) },
+      { kind: 'letter', key: 'letter', sets: 'letter', value: item.letter ?? null },
       { kind: 'color', key: 'color', sets: 'color', label: 'Colour', value: item.color ?? null },
       { kind: 'check', key: 'pinned', sets: 'pinned', label: 'Pin to the side bar', value: item.pinnedAt != null },
     ],
   });
 }
 
-/** What Customize… sends: each field the page sent, a blank name, no icon or no colour clearing it; a field left out stays as it is. */
+/** What Customize… sends: each field the page sent, a blank name, no icon, no letter or no colour clearing it; a field left out stays as it is. */
 type Customized = Omit<Extract<RowOperatorEvent, { type: 'customize' }>, 'type' | 'workItemId'>;
 
 /** Pin or Unpin on a work item's row, as its pin is now. */
@@ -294,7 +295,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first.
   flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm('item' in row ? shownTitle(row.item, row.item.ticket) : row.pool.ticket.title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
-  // The work item's name, which it shows in place of its ticket's title, its icon, its tile's colour and its pin to the side bar.
+  // The work item's name, which it shows in place of its ticket's title, its tile's icon or letter and colour, and its pin to the side bar.
   workAction<Customized>('customize', {
     offer: (row) => {
       const item = itemOf(row);
@@ -305,6 +306,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       value: {
         ...(sent.text === undefined ? {} : { name: sent.text?.trim() || null }),
         ...(sent.icon === undefined ? {} : { icon: sent.icon || null }),
+        ...(sent.letter === undefined ? {} : { letter: sent.letter || null }),
         ...(sent.color === undefined ? {} : { color: sent.color || null }),
         ...(sent.pinned == null ? {} : { pinned: sent.pinned }),
       },

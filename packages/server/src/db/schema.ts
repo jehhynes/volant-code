@@ -175,6 +175,8 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE sessions ADD COLUMN speed TEXT;
   ALTER TABLE workItems ADD COLUMN effort TEXT;
   ALTER TABLE workItems ADD COLUMN speed TEXT;`,
+  // 127: the letter a work item's tile shows in place of an icon.
+  'ALTER TABLE workItems ADD COLUMN letter TEXT;',
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -259,7 +261,8 @@ export const SCHEMA = `
     mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured')),
     startRequested INTEGER NOT NULL DEFAULT 0,
     effort TEXT,
-    speed TEXT
+    speed TEXT,
+    letter TEXT
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);

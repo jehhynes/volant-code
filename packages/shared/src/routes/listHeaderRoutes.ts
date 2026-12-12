@@ -25,8 +25,8 @@ export interface PageRow {
   title: string;
   /** The ticket's title while the work item has a name, which the row's tooltip and the header's show under it; left out otherwise. */
   sourceTitle?: string;
-  /** The work item's icon tile, while it has an icon or a colour chosen: its icon's shapes, null for none, and its colour. */
-  tile?: { icon: IconShapes | null; color: TileColor };
+  /** The work item's tile, while it has an icon, a letter or a colour chosen: its icon's shapes or its letter, null for none, and its colour. */
+  tile?: { icon: IconShapes | null; letter: string | null; color: TileColor };
   /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
   pinnedAt?: number;
   /** Line 1: the priority dot's tooltip, or null, and the time at its end. */

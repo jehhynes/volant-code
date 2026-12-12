@@ -8,7 +8,7 @@ import { absentOr, booleanSchema, expecting, integerSchema, isObject, nullOr, nu
 
 /** The longest text a control's input takes from the page, such as an edited prompt. */
 export const MAX_INPUT_CHARS = 100_000;
-/** The longest icon or colour name a control takes. */
+/** The longest icon or colour name, or typed letter, a control takes. */
 const MAX_ICON_NAME_CHARS = 100;
 
 /** A command's answer once the server did it. */
@@ -24,12 +24,13 @@ export const actionIdSchema: Schema<string> = { parse: (value) => (typeof value 
 /** Which action the page runs, by its ID. */
 export type ControlName = { id: string };
 
-/** Snooze's wake time, the text and choice a control with an input asks for, and Customize's icon, colour and pin. */
+/** Snooze's wake time, the text and choice a control with an input asks for, and Customize's icon, letter, colour and pin. */
 export type RowControl = {
   until?: number | null;
   text?: string | null;
   choice?: string | null;
   icon?: string | null;
+  letter?: string | null;
   color?: string | null;
   pinned?: boolean | null;
 };
@@ -39,6 +40,7 @@ const control = {
   text: absentOr(nullOr(textUpTo(MAX_INPUT_CHARS))),
   choice: absentOr(nullOr(stringSchema)),
   icon: absentOr(nullOr(textUpTo(MAX_ICON_NAME_CHARS))),
+  letter: absentOr(nullOr(textUpTo(MAX_ICON_NAME_CHARS))),
   color: absentOr(nullOr(textUpTo(MAX_ICON_NAME_CHARS))),
   pinned: absentOr(nullOr(booleanSchema)),
 };
@@ -53,7 +55,7 @@ export type RowAction = RowControl & ControlName & { scopeGen: number; opId: str
 export const ROW_ACTION: Route<RowAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-action`,
-  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, color?, pinned?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
@@ -69,7 +71,7 @@ export type PoolAction = RowControl & ControlName & { opId: string; ticketId: nu
 export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}pool-action`,
-  input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, color?, pinned?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
@@ -136,7 +138,8 @@ export interface PageAction {
  * Ctrl+Enter sends; a one-line main text box of at most `max` characters, which Enter sends, with its `label` over it when the form has other
  * fields; a choice; a wake time, a day from now, a picked date or none; Continue in another harness…'s harness and model, whose choices and
  * sizes the page asks `handoff-preview` for and which it sends with `handoff` instead of `row-action`; a work item icon by its name, or null for
- * none, with its shapes to draw it before the icon set loads; a tile colour (`TILE_COLORS`), or null for none; or a check box. Each kind but the
+ * none, with its shapes to draw it before the icon set loads, which the page draws with the form's letter field as one Tile field; a tile's
+ * letter, or null for none; a tile colour (`TILE_COLORS`), or null for none; or a check box. Each kind but the
  * two text boxes, and the two choices, has its own key, which `row-action` takes (`RowControl`), so a form holds at most one text box, one
  * choice and one of each other kind.
  */
@@ -147,6 +150,7 @@ export type FormField =
   | { readonly kind: 'wake'; readonly key: 'until'; readonly label: string }
   | { readonly kind: 'handoff'; readonly key: 'choice'; readonly label: string }
   | { readonly kind: 'icon'; readonly key: 'icon'; readonly label: string; readonly value: string | null; readonly shapes: IconShapes | null }
+  | { readonly kind: 'letter'; readonly key: 'letter'; readonly value: string | null }
   | { readonly kind: 'color'; readonly key: 'color'; readonly label: string; readonly value: TileColor | null }
   | { readonly kind: 'check'; readonly key: 'pinned'; readonly label: string; readonly value: boolean };
 
@@ -158,7 +162,7 @@ export interface PageForm {
   readonly action: string;
   /** Whether the action cannot be undone, so its button is drawn in the danger colour. */
   readonly danger: boolean;
-  /** A second button's label, such as Reset, which goes ahead with every field but a check box cleared: the main text box empty, no icon, no colour; null for none. */
+  /** A second button's label, such as Reset, which goes ahead with every field but a check box cleared: the main text box empty, no icon, no letter, no colour; null for none. */
   readonly clear: string | null;
   readonly fields: readonly FormField[];
 }
