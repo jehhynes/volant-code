@@ -208,15 +208,17 @@ export function FileHead(input: HeadInput): VNode {
       <span class={`codicon codicon-${type.icon} artifact-type`} role="img" aria-label={type.label} title={type.label}></span>
       <span class="file-name" title={input.line === null ? full : `${full}:${input.line}`}>
         <span class="artifact-title">{input.title}</span>
-        {/* The path cuts its start, right to left; the path itself reads left to right, so `../a` stays `../a`. */}
+        {/* The path cuts its start, right to left; the path, its line and revision read left to right as one run, so `../a:12 at HEAD` stays in that order. */}
         <span class="file-path">
-          <bdi dir="ltr">{input.path}</bdi>
-          {input.line === null && input.at == null ? null : (
-            <span class="diff-at">
-              {input.line === null ? null : `:${input.line}`}
-              {input.at == null ? null : <span class="diff-from">{input.at}</span>}
-            </span>
-          )}
+          <span class="file-path-run" dir="ltr">
+            <bdi dir="ltr">{input.path}</bdi>
+            {input.line === null && input.at == null ? null : (
+              <span class="diff-at">
+                {input.line === null ? null : `:${input.line}`}
+                {input.at == null ? null : <span class="diff-from">{input.at}</span>}
+              </span>
+            )}
+          </span>
         </span>
       </span>
       {input.changed == null ? null : (

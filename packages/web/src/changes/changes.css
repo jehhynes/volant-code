@@ -392,7 +392,7 @@
    way first, so the file's name takes the row. A phone's file keeps its path in its tooltip, and its tools but Quote are in its ⋯. */
 .diff-view:not(.files-view) > .changes-bar:has(.changes-file-head) .worktree-chip-name, :where(html.phone) .changes-bar:has(.changes-file-head) .worktree-chip-name { display: none; }
 :where(html.phone) .changes-bar:has(.changes-file-head) > .worktree-label { max-width: 35%; }
-:where(html.phone) .changes-file-head .file-path > bdi { display: none; }
+:where(html.phone) .changes-file-head .file-path bdi { display: none; }
 :where(html.phone) .changes-file-head .file-tools > :not([data-action="diff-quote"]) { display: none; }
 /* The file view lies over the bar's stacking context, so the bar rises over it while the file's ⋯ is open. */
 .changes-bar:has(:is(.file-more-anchor, .worktree-chip-anchor)[data-open]) { z-index: calc(var(--vc-z-changes-file) + 1); }

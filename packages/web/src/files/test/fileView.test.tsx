@@ -64,6 +64,8 @@ describe('the file viewer', () => {
     expect(host.querySelector('.artifact-title')!.textContent).toBe('a.ts');
     expect(host.querySelector('.file-path bdi')!.textContent).toBe('src/a.ts');
     expect(host.querySelector('.file-path .diff-at')!.textContent).toBe(':12 at HEAD');
+    // The path, its line and revision are one left-to-right run, so the line follows the path in the right-to-left box that cuts its start.
+    expect(host.querySelector('.file-path > .file-path-run[dir="ltr"]')!.textContent).toBe('src/a.ts:12 at HEAD');
     expect(host.querySelector('.file-name')!.getAttribute('title')).toBe('D:/w/src/a.ts:12');
     expect(host.querySelector('.artifact-age')!.textContent).toBe('5 min ago');
     // Copy path copies the full path; with no other tools there is nothing else.
