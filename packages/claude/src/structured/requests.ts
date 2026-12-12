@@ -1,5 +1,6 @@
 import type { DecisionKind, PermissionAnswer, PermissionRequest } from '@volant/domain/contract/permission';
-import type { NativeRequest, PermissionDecision } from '@volant/shared/routes/sessionRoutes';
+import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
+import type { PermissionDecision } from '@volant/shared/conversation/permission';
 import { requestDetail, requestSummary } from '../terminal/permissions.js';
 import type { ToolRequest } from './stream.js';
 

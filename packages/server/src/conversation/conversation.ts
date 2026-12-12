@@ -19,7 +19,7 @@ import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
-import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModesView, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
+import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
@@ -68,41 +68,10 @@ export const RELOAD_TO_ANSWER = 'Reload the page to answer this prompt.';
 /** How soon messages a provider held, as on a menu in the terminal, are tried again. */
 export const HELD_RETRY_MS = 1_000;
 
-/** How a session shows in a window's Conversation view. */
-export interface SessionView {
+/** How a session shows in a window's Conversation view: the page's view of it, with its provider typed, and whether it is a setup session or a task's. */
+export interface SessionView extends Omit<PageSessionView, 'provider'> {
   provider?: Provider;
-  id: string;
   kind: 'setup' | 'task';
-  title: string;
-  state: 'starting' | 'running' | 'waiting' | 'idle' | 'ended';
-  waitingFor: 'question' | 'permission' | 'start-prompt' | null;
-  launch: string | null;
-  current: boolean;
-  /** `full`: a live conversation; `read-only`: ended or unobserved; `none`: no adapter. */
-  conversation: 'full' | 'read-only' | 'none';
-  reason: string | null;
-  /** What it waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal while the page can read it. */
-  interactions: (NativeRequest | TerminalPrompt)[];
-  /** The tool calls its agents wait on the operator to allow; absent for none. */
-  permissions?: PermissionRequest[];
-  /**
-   * While the session waits for a usage or rate limit to reset: when it resumes, and `retry` when that is the server's
-   * next attempt rather than the reset.
-   */
-  limit: { until: number; retry: boolean; throttle?: boolean } | null;
-  /** The session's context size, null while not known. */
-  context: ContextView | null;
-  /**
-   * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
-   * or null otherwise.
-   */
-  background: BackgroundCounts | null;
-  /** While a turn runs: what it does now, such as the tool it runs, as its adapter reads it live; absent when not known. */
-  activity?: string;
-  /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
-  earlier?: EarlierReply;
-  /** The modes it runs in now, the mode it can switch to and why it cannot switch now, from its provider's view. */
-  modes: SessionModesView;
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */

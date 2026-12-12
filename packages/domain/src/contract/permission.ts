@@ -1,5 +1,5 @@
 import type { MessageHold } from '@volant/shared/routes/conversationRoutes';
-import type { DecisionKind, PermissionCard } from '@volant/shared/routes/sessionRoutes';
+import type { DecisionKind, PermissionCard } from '@volant/shared/conversation/permission';
 
 export type { DecisionKind, MessageHold };
 

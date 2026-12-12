@@ -7,7 +7,7 @@ import { PERMISSION_PROMPT } from '../view.js';
 import type { DecisionKind, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import type { StagedOutcome, StagedScreen, StagedStep } from '@volant/domain/providers/sessionWrites';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
-import type { PermissionDecision } from '@volant/shared/routes/sessionRoutes';
+import type { PermissionDecision } from '@volant/shared/conversation/permission';
 import { decisionIdOf, dialogSteps, readDialog, readPermissionDialog, readPrompt, screenRows } from './prompt.js';
 import type { PermissionDialog, ReadDialog } from './prompt.js';
 

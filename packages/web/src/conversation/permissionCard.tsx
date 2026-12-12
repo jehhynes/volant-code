@@ -5,7 +5,8 @@
  */
 import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { PermissionCard, PermissionDecision, SessionView } from '@volant/shared/routes/sessionRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
 
 /** What a permission card does: answer it, keep its reason as typed, open the Console, and interrupt the turn. */
 export interface PermissionCardActions {

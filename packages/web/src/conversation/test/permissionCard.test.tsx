@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { PermissionCard, SessionView } from '@volant/shared/routes/sessionRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import type { PermissionCard } from '@volant/shared/conversation/permission';
 import { mount } from '../../shell/island.js';
 import { askerText, codeSpans, PermissionCardView, timeLeft } from '../permissionCard.js';
 import type { PermissionCardActions } from '../permissionCard.js';

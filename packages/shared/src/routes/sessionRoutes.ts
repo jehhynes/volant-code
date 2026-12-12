@@ -3,9 +3,12 @@
 // page's scope and 409 for a stale `scopeGen`. The session's input is declared in sessionInputRoutes.ts.
 import { COMMAND_MS, CONTEXT_DETAILS_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
+import { sessionModeSchema } from '../sessionMode.js';
 import type { SessionMode } from '../sessionMode.js';
+import { permissionCardSchema } from '../conversation/permission.js';
+import type { PermissionCard } from '../conversation/permission.js';
 
 /**
  * The context meter's details, which the page asks for on demand (`context-details`): the provider's, and the
@@ -96,41 +99,6 @@ export interface TerminalPrompt {
   title: string;
 }
 
-/** What an answer does to one tool call. Never a change of the session's permission mode. */
-export type DecisionKind = 'allow-once' | 'allow-always' | 'deny';
-
-/** An answer a permission request offers, as its button shows it. */
-export interface PermissionDecision {
-  /** Opaque, unique within the request; the provider keeps what it maps to. */
-  id: string;
-  kind: DecisionKind;
-  /** The button, from the provider: "Allow once", "Allow `node *` in this project", "Deny", "Deny and stop". */
-  label: string;
-  /** For a deny that takes the operator's words: the field's placeholder. */
-  reason?: { placeholder: string };
-}
-
-/** A tool call an agent waits on the operator to allow (design §3), as the page draws it. */
-export interface PermissionCard {
-  id: string;
-  tool: string;
-  /** One line for the card: the command, a file's path, a URL. */
-  summary: string;
-  /** The whole input, such as an edit's diff or a plan; the screen's lines for a prompt the page cannot answer; null when the summary says it all. */
-  detail: string | null;
-  asker: { kind: 'main' } | { kind: 'agent'; label: string };
-  /** Why the agent asked, when its provider says. */
-  why: string | null;
-  since: number;
-  /** When the agent blocks it itself, by the deadline its provider shows; null when it shows none. */
-  expires: number | null;
-  decisions: PermissionDecision[];
-  /** The prompt has choices the card leaves out, such as a change of permission mode, for the "More choices in the Console" note. */
-  more: boolean;
-  /** Null while the page can answer it; else why not, such as that the terminal shows another prompt first. */
-  notNow: string | null;
-}
-
 /** Something a session waits on the operator to answer. */
 export type Interaction = NativeRequest | TerminalPrompt;
 
@@ -141,8 +109,9 @@ const request = viewOf<NativeRequest>({
   id: stringSchema,
   title: stringSchema,
   kind: oneOf('question', 'permission', 'unsupported'),
-  questions: arrayOf(viewOf<NativeRequest['questions'][number]>({ id: stringSchema, question: stringSchema, options: arrayOf(stringSchema) })),
-  decisions: arrayOf(viewOf<NativeRequest['decisions'][number]>({ id: stringSchema, label: stringSchema })),
+  questions: arrayOf(viewOf<NativeRequest['questions'][number]>({ id: stringSchema, question: stringSchema, options: arrayOf(stringSchema), secret: absentOr(booleanSchema), multiple: absentOr(trueSchema) })),
+  decisions: arrayOf(viewOf<NativeRequest['decisions'][number]>({ id: stringSchema, label: stringSchema, reason: absentOr(stringSchema) })),
+  uncertain: absentOr(stringSchema),
 });
 
 const terminalPrompt = viewOf<TerminalPrompt>({ shape: oneOf('terminal-prompt'), title: stringSchema });
@@ -152,7 +121,38 @@ const interaction: Schema<Interaction> = {
   parse: (value) => ((value as { shape?: unknown } | null)?.shape === 'terminal-prompt' ? terminalPrompt.parse(value) : request.parse(value)),
 };
 
-export const sessionSchema = viewOf<SessionView>({ id: stringSchema, state: oneOf(...SESSION_STATES), current: booleanSchema, interactions: arrayOf(interaction) });
+const modes = objectOf<SessionModesView>({ active: arrayOf(sessionModeSchema), switchTo: nullOr(sessionModeSchema), switchRefusal: nullOr(stringSchema) });
+
+/** The modes of a session from a server older than session modes: none known, so the page offers no mode's controls. */
+const NO_MODES: SessionModesView = { active: [], switchTo: null, switchRefusal: null };
+
+const sessionView = viewOf<SessionView>({
+  id: stringSchema,
+  provider: absentOr(stringSchema),
+  title: stringSchema,
+  state: oneOf(...SESSION_STATES),
+  waitingFor: nullOr(oneOf('question', 'permission', 'start-prompt')),
+  launch: nullOr(stringSchema),
+  current: booleanSchema,
+  conversation: oneOf('full', 'read-only', 'none'),
+  reason: nullOr(stringSchema),
+  interactions: arrayOf(interaction),
+  permissions: absentOr(arrayOf(permissionCardSchema)),
+  limit: nullOr(objectOf<NonNullable<SessionView['limit']>>({ until: numberSchema, retry: booleanSchema, throttle: absentOr(booleanSchema) })),
+  context: nullOr(objectOf<ContextView>({ used: numberSchema, window: nullOr(numberSchema), model: nullOr(stringSchema) })),
+  background: nullOr(objectOf<BackgroundCounts>({ agents: numberSchema, shells: numberSchema, other: numberSchema })),
+  activity: absentOr(stringSchema),
+  earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only')),
+  modes,
+});
+
+/**
+ * A session's view, with every field the page reads checked. `permissions` and `modes`, which an older server leaves out, may be absent; absent
+ * modes read as none. Fields a newer server adds are kept.
+ */
+export const sessionSchema: Schema<SessionView> = {
+  parse: (value) => sessionView.parse(isObject(value) && value.modes === undefined ? { ...value, modes: NO_MODES } : value),
+};
 
 /** A read of the page's current session. */
 export type SessionRead = { scopeGen: number; sessionId: string };
