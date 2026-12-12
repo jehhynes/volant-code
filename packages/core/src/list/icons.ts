@@ -97,9 +97,9 @@ export function extraIconFont(dir: string = ICONS_DIR): Buffer {
       // A fixed creation time, so the font changes only with its glyphs.
       ts: 0,
       version: '1.0',
-      copyright: 'Glyphs from Fluent UI System Icons, Copyright (c) 2020 Microsoft Corporation, MIT License; see LICENSE.txt beside this font.',
+      copyright: 'Glyphs from Fluent UI System Icons, Copyright (c) 2020 Microsoft Corporation, MIT License, and Lucide, Copyright (c) 2026 Lucide Icons and Contributors, ISC License; see LICENSE.txt beside this font.',
       description: "Volant Code's icons that Codicons lacks.",
-      url: 'https://github.com/microsoft/fluentui-system-icons',
+      url: 'https://github.com/microsoft/fluentui-system-icons https://lucide.dev',
     }).buffer,
   );
 }

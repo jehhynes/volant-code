@@ -75,6 +75,9 @@ describe('the tab strips', () => {
       ['browser', true, 'Browser', 'Browser'],
       ['console', true, 'Console', 'Console'],
     ]);
+    // Agent is Volant Code's own vc-agent glyph (Lucide's bot), not the codicons robot; Console keeps its codicon.
+    expect(strips[0]!.querySelector('[data-tab="conversation"] .codicon')?.className).toBe('codicon codicon-vc-agent');
+    expect(strips[0]!.querySelector('.codicon-robot')).toBeNull();
     // History's unread dot stays in its name once the label is hidden.
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Agent', 'Files', 'History, unread', 'Browser', 'Console']);
     expect(strips[0]!.querySelector('.changes-tab ~ [data-tab="console"]')).not.toBeNull();

@@ -44,6 +44,7 @@ describe("the page's extra icons", () => {
     expect(Buffer.from(PAGE_ASSETS[ICON_FONT]!.body, 'base64').equals(readFileSync(join(ICONS_DIR, ICON_FONT)))).toBe(true);
     expect(PAGE_ASSETS[ICON_FONT]!.mime).toBe('font/ttf');
     expect(css).toContain('Copyright (c) 2020 Microsoft Corporation');
+    expect(css).toContain('Copyright (c) 2026 Lucide Icons and Contributors');
   });
 
   it('collide with no codicon by name or code point', () => {
@@ -54,6 +55,7 @@ describe("the page's extra icons", () => {
     expect(codes.filter((code) => code >= EXTRA_RANGE.first && code <= EXTRA_RANGE.last)).toEqual([]);
     expect(own).not.toMatch(/\.codicon-vc-/);
     expect(glyphOf('vc-hourglass')).toBe('\u{f700}');
+    expect(glyphOf('vc-agent')).toBe('\u{f702}');
   });
 });
 

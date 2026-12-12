@@ -5,7 +5,7 @@ import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';
 
 /** Agent, first in the conversation's strip; the column's strip has none, as the conversation keeps its own pane beside it. */
 export const conversationStrip: StripKind = {
-  tabs: (context) => (context.layout === 'narrow' ? [fixedTab('conversation', 'Agent', 'robot', context, 0)] : []),
+  tabs: (context) => (context.layout === 'narrow' ? [fixedTab('conversation', 'Agent', 'vc-agent', context, 0)] : []),
 };
 
 /** The conversation's kind: always something to show, named by an address with no tab, which the tab choice chooses; `Pane` shows the timeline. */
