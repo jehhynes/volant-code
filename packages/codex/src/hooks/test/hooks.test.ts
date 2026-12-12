@@ -46,8 +46,9 @@ describe('planCodexHooks', () => {
   });
 
   it('removes the contract entry of another Volant Code folder whose server is gone, and keeps that of a Volant Code folder whose server runs', () => {
-    const gone = 'C:/Temp/vc-live-home-a/.volant';
-    const live = 'D:/acceptance/.volant';
+    // Absolute on the platform running the test, since only an absolute script path names a Volant Code folder.
+    const gone = process.platform === 'win32' ? 'C:/Temp/vc-live-home-a/.volant' : '/tmp/vc-live-home-a/.volant';
+    const live = process.platform === 'win32' ? 'D:/acceptance/.volant' : '/srv/acceptance/.volant';
     const entry = (volantFolder: string) => ({ type: 'command', command: `node "${volantFolder}/contract.mjs"`, timeout: 10 });
     const other = { type: 'command', command: 'node other.js' };
     const file = {

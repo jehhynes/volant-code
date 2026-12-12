@@ -72,8 +72,9 @@ describe('planHooks', () => {
   });
 
   it('removes the entries of another Volant Code folder whose server is gone, and keeps those of a running server and of another tool', () => {
-    const gone = 'C:/Temp/vc-live-home-a/.volant';
-    const live = 'D:/acceptance/.volant';
+    // Absolute on the platform running the test, since only an absolute script path names a Volant Code folder.
+    const gone = process.platform === 'win32' ? 'C:/Temp/vc-live-home-a/.volant' : '/tmp/vc-live-home-a/.volant';
+    const live = process.platform === 'win32' ? 'D:/acceptance/.volant' : '/srv/acceptance/.volant';
     const entry = (script: string) => ({ type: 'command', command: 'node', args: [script], async: true, timeout: 5 });
     const other = entry('C:/Users/me/.other-tool/hook.mjs');
     const existing = {
