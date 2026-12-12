@@ -1,7 +1,7 @@
 import { mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, join } from 'node:path';
-import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
+import { folderEventMeansRemoved, LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 import { pruneMarkers } from './install.js';
 import { prunePermissionLogs } from '../terminal/permissions.js';
 
@@ -30,6 +30,8 @@ export interface MarkerWatchPorts {
   pruneMs?: number;
   /** Whether the watch misses what changes as it starts (`watchStartsLate`); this computer's by default. */
   watchStartsLate?: boolean;
+  /** Whether an event naming the folder itself means it was removed (`folderEventMeansRemoved`); this computer's by default. */
+  folderEventMeansRemoved?: boolean;
   log(line: string, level?: 'warn'): void;
 }
 
@@ -104,6 +106,7 @@ export class MarkerWatch {
     // Windows keeps firing on a removed folder without an error, and a watch does not follow a folder made again at the same path.
     // Linux names the folder itself in the event for its removal, and may give a folder made again at once the same inode.
     const folderId = () => statSync(dir, { bigint: true, throwIfNoEntry: false })?.ino ?? null;
+    const namedMeansRemoved = this.ports.folderEventMeansRemoved ?? folderEventMeansRemoved();
 
     try {
       mkdirSync(dir, { recursive: true });
@@ -114,7 +117,7 @@ export class MarkerWatch {
         }
 
         try {
-          if (name === basename(dir) || folderId() !== id) {
+          if ((namedMeansRemoved && name === basename(dir)) || folderId() !== id) {
             rearm('the activity folder was removed or replaced');
             return;
           }

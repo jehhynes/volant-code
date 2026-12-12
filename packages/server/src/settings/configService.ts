@@ -6,6 +6,7 @@ import type { ProviderDeclarations } from '@volant/domain/contract/provider';
 import type { PluginRegistry, PluginSet } from '../sources/plugins.js';
 import { configOf, filePluginPaths, movedSettings, readSettingsText, repoFolderIssues, settingsPath, writeAtomic } from './config.js';
 import type { Config, SettingsText } from './config.js';
+import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 
 const RELOAD_DEBOUNCE_MS = 300;
 
@@ -41,6 +42,8 @@ export class ConfigService {
   private stopped = false;
   /** Set once this server wrote settings.json with its repo roots moved, so the bell keeps saying so after the reload the write causes. */
   private moved = false;
+  /** The text of settings.json that `open` loaded, or null when it could not be read. */
+  private loadedText: string | null = null;
 
   /** Reads settings.json, moving its old keys once (its repo roots into `repos`, the background's Dim and Blur to the dark scheme's), and puts the plugins it names in force. */
   static async open(deps: ConfigServiceDeps & { plugins: PluginRegistry }): Promise<ConfigService> {
@@ -64,6 +67,7 @@ export class ConfigService {
     const service = new ConfigService(deps, loaded.config);
 
     service.moved = loaded.wrote;
+    service.loadedText = 'text' in read ? read.text : null;
     return service;
   }
 
@@ -99,6 +103,17 @@ export class ConfigService {
   /** Watches settings.json, reloading it a moment after each change. */
   start(): void {
     this.watcher = watch(this.deps.configDir, (_event, file) => file === 'settings.json' && this.reload());
+
+    // A late-starting watch misses a write as it starts, so the file is read once more when it surely runs, and reloaded if it changed.
+    if (watchStartsLate()) {
+      setTimeout(() => {
+        const now = readSettingsText(this.deps.configDir);
+
+        if (!this.stopped && this.reloads === 0 && 'text' in now && now.text !== this.loadedText) {
+          this.reload();
+        }
+      }, LATE_WATCH_MS).unref();
+    }
   }
 
   stop(): void {

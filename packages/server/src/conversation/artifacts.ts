@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, realpathSync, statSync, watch } from 'node:f
 import type { Dirent, FSWatcher } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
+import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 
 /** How the web page opens an artifact: by its file's extension. */
 export type ArtifactType = 'markdown' | 'html' | 'image' | 'audio' | 'video' | 'file';
@@ -108,6 +109,8 @@ export interface ArtifactFolderDeps {
   settleMs?: number;
   /** How often a missing folder is looked for; a second by default. */
   lookMs?: number;
+  /** Whether the folder's watch misses what changes as it starts (`watchStartsLate`); this computer's by default. */
+  watchStartsLate?: boolean;
 }
 
 /**
@@ -202,6 +205,14 @@ export class ArtifactFolder {
     }
 
     this.rescan();
+
+    // What changed while a late-starting watch started is read once it surely runs.
+    if (this.deps.watchStartsLate ?? watchStartsLate()) {
+      const watcher = this.#watcher;
+      const late = setTimeout(() => !this.#closed && this.#watcher === watcher && this.rescan(), LATE_WATCH_MS);
+
+      late.unref();
+    }
   }
 
   /** The folder is gone or cannot be watched: its artifacts are removed, and it is looked for until it is back. */
