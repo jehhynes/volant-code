@@ -2,7 +2,8 @@
  * The web page's console: a held session's terminal drawn with xterm.js from the server's console stream. It shows the
  * session at the size the program draws, scaling its font down until the screen fits the pane, so a console that only watches never
  * re-wraps the screen or changes the session's size, and xterm.js's own scrollbar is its only scroller. Focusing it makes it type: the keys
- * the operator presses go to the session, and the session takes the console's size, so the program redraws for it; blurring it makes it watch again. Mouse reporting stays
+ * the operator presses go to the session, and the session takes the console's size, at least `CONSOLE_MIN_ROWS` rows, so the program redraws for
+ * it; a pane too short for those rows, as over a phone's keyboard, scrolls the screen to the cursor. Blurring it makes it watch again. Mouse reporting stays
  * off, so a pointer over it never types, and the terminal's own answers to the program's queries are never sent.
  */
 
@@ -15,6 +16,8 @@ export interface ConsoleTerm {
   /** Whether the program set application cursor keys (DECCKM), in which the arrows send `ESC O` rather than `ESC [`. */
   readonly modes?: { readonly applicationCursorKeysMode: boolean };
   readonly rows: number;
+  /** The cursor's row from the buffer's live screen, its first row's line, and the first line shown, which is less while the scrollback is scrolled up. */
+  readonly buffer: { readonly active: { readonly cursorY: number; readonly baseY: number; readonly viewportY: number } };
   readonly element: HTMLElement | undefined;
   readonly textarea: HTMLTextAreaElement | undefined;
   options: { fontSize?: number; theme?: Record<string, string>; minimumContrastRatio?: number };
@@ -22,12 +25,15 @@ export interface ConsoleTerm {
   write(data: string): void;
   resize(cols: number, rows: number): void;
   scrollLines(amount: number): void;
+  scrollToBottom(): void;
   reset(): void;
   focus(): void;
   dispose(): void;
   hasSelection(): boolean;
   getSelection(): string;
   onData(listener: (data: string) => void): { dispose(): void };
+  /** Called once the data written so far is parsed, so the cursor is where the program left it. */
+  onWriteParsed(listener: () => void): { dispose(): void };
   attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean): void;
   readonly parser: { registerCsiHandler(id: { prefix?: string; final: string }, callback: (params: Array<number | number[]>) => boolean): { dispose(): void } };
 }
@@ -61,6 +67,11 @@ export interface MountedConsole {
  */
 export const CONSOLE_FONT_PX = 13;
 export const CONSOLE_MIN_FONT_PX = 3;
+/**
+ * The fewest rows the console gives the session while it types: a classic terminal's height. A phone's keyboard leaves a pane of a few rows,
+ * which would push a program's input line off its screen; the console then keeps these rows at its own font and scrolls the screen within the pane.
+ */
+export const CONSOLE_MIN_ROWS = 24;
 // The most characters one `console-input` carries, as its declaration takes; a longer paste goes in order in several.
 export { CONSOLE_INPUT_CHARS };
 /** How long the console waits after its pane resizes before it gives the session its new size while it types. */
@@ -101,11 +112,11 @@ export function fittedFont(area: { width: number; height: number }, size: { cols
   return Math.max(CONSOLE_MIN_FONT_PX, Math.min(CONSOLE_FONT_PX, fits(area.width, size.cols, cell.width), fits(area.height, size.rows, cell.height)));
 }
 
-/** The columns and rows that fill `width` by `height` pixels with cells of the given size at `CONSOLE_FONT_PX`. */
+/** The columns and rows that fill `width` by `height` pixels with cells of the given size at `CONSOLE_FONT_PX`, never fewer than `CONSOLE_MIN_ROWS` rows. */
 export function fittedSize(width: number, height: number, cell: { width: number; height: number }): { cols: number; rows: number } {
   return {
     cols: Math.max(20, Math.min(1000, Math.floor(width / cell.width))),
-    rows: Math.max(5, Math.min(1000, Math.floor(height / cell.height))),
+    rows: Math.max(CONSOLE_MIN_ROWS, Math.min(1000, Math.floor(height / cell.height))),
   };
 }
 
@@ -245,6 +256,12 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   /** The drawing area the console last fitted to, and the size it last gave the session. */
   let fitted: { width: number; height: number } | null = null;
   let sentSize: { cols: number; rows: number } | null = null;
+  /**
+   * Whether the console types in a pane that holds fewer than `CONSOLE_MIN_ROWS` rows at its own font, as over a phone's keyboard: the font
+   * then fits the columns alone, and the screen scrolls within the pane, following the cursor's row while `follow` holds.
+   */
+  let tall = false;
+  let follow = true;
 
   term.open(screen);
 
@@ -300,6 +317,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     host.addEventListener(type, disarm);
   }
 
+  const written = term.onWriteParsed(() => showCursor());
   const keys = term.onData((data) => {
     if (armed > 0 && typing && !ended && !MOUSE_REPORT.test(data)) {
       send(data);
@@ -308,6 +326,14 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
 
   /** Types `data`, with Ctrl if the keys bar holds it. */
   function send(data: string): void {
+    // A key, from the keyboard or the keys bar, brings the cursor's row back into view, as xterm.js scrolls its scrollback back at a key.
+    follow = true;
+
+    if (tall) {
+      term.scrollToBottom();
+      showCursor();
+    }
+
     if (ctrl) {
       data = withCtrl(data);
       holdCtrl(false);
@@ -353,13 +379,85 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   let dragged = 0;
   let rowPx = 1;
   let fling = 0;
+  /** The drawn screen's box and a row's height on it, or null before xterm.js draws it. */
+  const drawnRows = (): { top: number; height: number } | null => {
+    const drawn = term.element?.querySelector<HTMLElement>('.xterm-screen')?.getBoundingClientRect();
+
+    return drawn !== undefined && drawn.height > 0 && term.rows > 0 ? { top: drawn.top, height: drawn.height / term.rows } : null;
+  };
+  const rowHeight = (): number => drawnRows()?.height ?? Math.ceil((term.options.fontSize ?? CONSOLE_FONT_PX) * 1.2);
+  const scrollbackAtEnd = (): boolean => term.buffer.active.viewportY >= term.buffer.active.baseY;
+  /** Where the cursor's row lies in the screen's scrolled content, in pixels, or null while the scrollback hides it. */
+  const cursorSpan = (): { top: number; bottom: number } | null => {
+    const { cursorY, baseY, viewportY } = term.buffer.active;
+    const row = cursorY + baseY - viewportY;
+    const drawn = drawnRows();
+
+    if (drawn === null || row < 0 || row >= term.rows) {
+      return null;
+    }
+
+    const top = drawn.top - screen.getBoundingClientRect().top + screen.scrollTop + row * drawn.height;
+
+    return { top, bottom: top + drawn.height };
+  };
+  const cursorShown = (): boolean => {
+    const span = cursorSpan();
+
+    return span !== null && span.top >= screen.scrollTop && span.bottom <= screen.scrollTop + screen.clientHeight;
+  };
+  /** Scrolls a tall screen just far enough to show the cursor's row, unless the operator scrolled away from it. */
+  const showCursor = (): void => {
+    const span = tall && follow ? cursorSpan() : null;
+
+    if (span === null) {
+      return;
+    }
+
+    if (span.bottom > screen.scrollTop + screen.clientHeight) {
+      screen.scrollTop = Math.ceil(span.bottom - screen.clientHeight);
+    } else if (span.top < screen.scrollTop) {
+      screen.scrollTop = Math.floor(span.top);
+    }
+  };
+  /** Scrolls a tall screen within the pane by `pixels`, later rows positive, as far as it goes, and returns the pixels it did not take. */
+  const scrollScreen = (pixels: number): number => {
+    const before = screen.scrollTop;
+    const next = Math.max(0, Math.min(screen.scrollHeight - screen.clientHeight, before + pixels));
+
+    if (next === before) {
+      return pixels;
+    }
+
+    screen.scrollTop = next;
+    return pixels - (next - before);
+  };
+  /**
+   * Scrolls by `pixels`, later rows positive: the scrollback a row at a time, and while the screen is tall, the screen within the pane as well,
+   * up before the scrollback and down once the scrollback is at its end, so the two read as one and a gesture carries across. The screen follows
+   * the cursor again once the operator scrolls back to it.
+   */
   const scrollPx = (pixels: number): void => {
-    dragged += pixels;
-    const lines = Math.trunc(dragged / rowPx);
+    dragged += tall && pixels < 0 ? scrollScreen(pixels) : pixels;
+    let lines = Math.trunc(dragged / rowPx);
+
+    if (tall && lines > 0) {
+      lines = Math.min(lines, term.buffer.active.baseY - term.buffer.active.viewportY);
+    }
 
     if (lines !== 0) {
       dragged -= lines * rowPx;
       term.scrollLines(lines);
+    }
+
+    if (tall) {
+      // The rest goes to the screen; past its end there is nothing more to show.
+      if (dragged > 0 && scrollbackAtEnd()) {
+        scrollScreen(dragged);
+        dragged = 0;
+      }
+
+      follow = cursorShown();
     }
   };
   const stopFling = (): void => {
@@ -393,10 +491,8 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     touch = first === null ? null : { id: first.identifier, x: first.clientX, y: first.clientY, at: performance.now(), scrolling: null, moves: [] };
 
     if (first !== null) {
-      const drawn = term.element?.querySelector<HTMLElement>('.xterm-screen')?.getBoundingClientRect();
-
       dragged = 0;
-      rowPx = drawn !== undefined && drawn.height > 0 && term.rows > 0 ? drawn.height / term.rows : Math.ceil((term.options.fontSize ?? CONSOLE_FONT_PX) * 1.2);
+      rowPx = rowHeight();
     }
   };
   const touchMove = (event: TouchEvent): void => {
@@ -462,12 +558,27 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   screen.addEventListener('touchmove', touchMove, { passive: false });
   screen.addEventListener('touchend', touchEnd);
   screen.addEventListener('touchcancel', touchEnd);
+  // A wheel over a tall screen scrolls the same way, in place of xterm.js, which would scroll only its scrollback.
+  screen.addEventListener(
+    'wheel',
+    (event) => {
+      if (!tall) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      rowPx = rowHeight();
+      scrollPx(event.deltaY * (event.deltaMode === 1 ? rowPx : event.deltaMode === 2 ? screen.clientHeight : 1));
+    },
+    { capture: true, passive: false },
+  );
 
   /**
    * Keeps the keys bar and the screen above the on-screen keyboard. A phone's browser keeps the page's layout when its keyboard opens and only
    * shrinks the visual viewport, which the page can pan, so the console pads its bottom by how far the bar's bottom lies below the visual
    * viewport's (console.css): the bar rises over the keyboard and the screen above it shrinks, refitting as any pane change does, so the bar
-   * never covers the cursor's line.
+   * never covers the cursor's line. A pane left shorter than `CONSOLE_MIN_ROWS` rows scrolls the screen within it to the cursor's row.
    */
   let lift = 0;
   const viewport = typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : null;
@@ -550,7 +661,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
 
   /**
    * The pane's drawing area: the screen less its padding and xterm.js's scrollbar, which xterm.js draws over the right edge of its screen, as
-   * xterm.js's fit addon counts it. The screen itself never scrolls (console.css), so it has no scrollbars of its own.
+   * xterm.js's fit addon counts it. The screen has no scrollbars of its own (console.css): a tall screen scrolls only from code.
    */
   const area = (): { width: number; height: number } => {
     const style = getComputedStyle(screen);
@@ -565,10 +676,15 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   /**
    * Scales the font so the session's columns and rows fit the pane, never above the console's own size. A smaller font's cells can be
    * larger than the 13 px cell scaled down, so it steps down from the scaled font while the drawn screen is still wider or taller than the pane.
+   * While the console types in a pane shorter than `CONSOLE_MIN_ROWS` rows, only the columns fit, and the screen scrolls to the cursor's row.
    */
   const fit = (): void => {
-    const room = area();
-    let font = fittedFont(room, { cols: term.cols, rows: term.rows }, measure());
+    const pane = area();
+    const cellNow = measure();
+
+    tall = typing && pane.height > 0 && Math.floor(pane.height / cellNow.height) < CONSOLE_MIN_ROWS;
+    const room = tall ? { width: pane.width, height: 0 } : pane;
+    let font = fittedFont(room, { cols: term.cols, rows: term.rows }, cellNow);
 
     if (term.options.fontSize !== font) {
       term.options.fontSize = font;
@@ -585,8 +701,25 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       term.options.fontSize = font;
     }
 
+    if (!tall && screen.scrollTop !== 0) {
+      screen.scrollTop = 0;
+    }
+
     resync();
     drawState();
+
+    // Again once xterm.js has drawn at the new size.
+    if (tall) {
+      showCursor();
+
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (!disposed) {
+            showCursor();
+          }
+        });
+      }
+    }
   };
 
   /** The size the session takes while the console types: the cells that fill the pane at the console's own font. */
@@ -645,8 +778,10 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     sizeWanted = true;
     // The focus border is drawn over the console's box by a pseudo-element, which takes no room. The keys bar a touch screen shows does take
     // room, but it shows here, before `flush` reads the pane's size, so the session is still resized once.
+    follow = true;
     drawState();
     placeKeys();
+    fit();
     void flush();
   };
   const onBlur = (): void => {
@@ -654,7 +789,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     holdCtrl(false);
     lift = 0;
     host.style.removeProperty('--vc-keys-lift');
-    drawState();
+    fit();
     placeAbove();
   };
 
@@ -860,6 +995,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       }
 
       keys.dispose();
+      written.dispose();
       modes.dispose();
       term.dispose();
       host.replaceChildren();

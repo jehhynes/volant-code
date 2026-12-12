@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
-import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, FLING_DECAY, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../console.js';
+import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, CONSOLE_MIN_ROWS, FLING_DECAY, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../console.js';
 import type { ConsoleOptions, ConsoleTerm, MountedConsole, TermOptions } from '../console.js';
 import { startPage } from '../../main.js';
 import { loadConsole } from '../consoleFeature.js';
@@ -51,6 +51,7 @@ class FakeTerm implements ConsoleTerm {
   cols = 80;
   rows = 24;
   modes = { applicationCursorKeysMode: false };
+  readonly buffer = { active: { cursorY: 0, baseY: 0, viewportY: 0 } };
   element: HTMLElement | undefined;
   textarea: HTMLTextAreaElement | undefined;
   options: { fontSize?: number; theme?: Record<string, string>; minimumContrastRatio?: number };
@@ -90,6 +91,11 @@ class FakeTerm implements ConsoleTerm {
 
   scrollLines(amount: number): void {
     this.scrolled.push(amount);
+    this.buffer.active.viewportY = Math.max(0, Math.min(this.buffer.active.baseY, this.buffer.active.viewportY + amount));
+  }
+
+  scrollToBottom(): void {
+    this.buffer.active.viewportY = this.buffer.active.baseY;
   }
 
   focus(): void {
@@ -115,6 +121,19 @@ class FakeTerm implements ConsoleTerm {
 
   attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean): void {
     this.keyHandler = handler;
+  }
+
+  #parsed: Array<() => void> = [];
+
+  onWriteParsed(listener: () => void): { dispose(): void } {
+    this.#parsed.push(listener);
+    return { dispose: () => (this.#parsed = []) };
+  }
+
+  /** What xterm.js does once it parsed a write that left the cursor on `row` of the live screen. */
+  cursorAt(row: number): void {
+    this.buffer.active.cursorY = row;
+    this.#parsed.forEach((listener) => listener());
   }
 
   readonly parser = {
@@ -530,7 +549,10 @@ describe('the console', () => {
     expect(fittedFont({ width: 100, height: 640 }, { cols: 300, rows: 40 }, cell)).toBe(CONSOLE_MIN_FONT_PX);
     expect(fittedFont({ width: 0, height: 0 }, { cols: 80, rows: 24 }, cell)).toBe(CONSOLE_FONT_PX);
     expect(fittedSize(800, 400, { width: 8, height: 16 })).toEqual({ cols: 100, rows: 25 });
-    expect(fittedSize(10, 10, { width: 8, height: 16 })).toEqual({ cols: 20, rows: 5 });
+    // A pane of ten rows, as over a phone's keyboard, still gives the session 24 rows, at the pane's columns.
+    expect(fittedSize(800, 160, { width: 8, height: 16 })).toEqual({ cols: 100, rows: CONSOLE_MIN_ROWS });
+    expect(fittedSize(10, 10, { width: 8, height: 16 })).toEqual({ cols: 20, rows: CONSOLE_MIN_ROWS });
+    expect(CONSOLE_MIN_ROWS).toBe(24);
   });
 });
 
@@ -654,10 +676,18 @@ function laidOut(box: { width: number; height: number }) {
 
   drawn.className = 'xterm-screen';
   term.element!.append(drawn);
-  drawn.getBoundingClientRect = () => ({ width: term.cols * cellWidth(), height: term.rows * cellHeight() }) as DOMRect;
+  // The screen's box from the top of the page, and the drawn screen below its top padding, moved up as far as the screen is scrolled, which a
+  // browser clamps to its content.
+  let scrollTop = 0;
+  const scrollHeight = (): number => Math.max(layout().clientHeight, layout().padY + layout().height);
+
+  drawn.getBoundingClientRect = () => ({ top: parseFloat(screenStyle().paddingTop) - scrollTop, width: term.cols * cellWidth(), height: term.rows * cellHeight() }) as DOMRect;
+  screen.getBoundingClientRect = () => ({ top: 0, height: height() }) as DOMRect;
   Object.defineProperty(screen, 'clientWidth', { get: () => layout().clientWidth });
   Object.defineProperty(screen, 'clientHeight', { get: () => layout().clientHeight });
   Object.defineProperty(screen, 'offsetHeight', { get: () => height() });
+  Object.defineProperty(screen, 'scrollHeight', { get: scrollHeight });
+  Object.defineProperty(screen, 'scrollTop', { get: () => scrollTop, set: (value: number) => (scrollTop = Math.max(0, Math.min(scrollHeight() - layout().clientHeight, value))) });
 
   let reported = '';
   let reports = 0;
@@ -683,7 +713,13 @@ function laidOut(box: { width: number; height: number }) {
     [...scaled].forEach((listener) => listener());
   };
 
-  return { host, term, typed, source, console, settle, refusals, rescale, listeners: () => scaled.length, reports: () => reports, fits: () => layout().width <= layout().clientWidth - layout().padX - XTERM_SCROLLBAR_PX,
+  return { host, term, typed, source, console, settle, refusals, rescale, screen, listeners: () => scaled.length,
+    /** Whether the screen, as scrolled, shows the whole of the live screen's row `row`. */
+    rowShown: (row: number) => {
+      const top = parseFloat(screenStyle().paddingTop) + row * cellHeight();
+
+      return top >= scrollTop && top + cellHeight() <= scrollTop + layout().clientHeight;
+    }, reports: () => reports, fits: () => layout().width <= layout().clientWidth - layout().padX - XTERM_SCROLLBAR_PX,
     /** Whether the drawn screen is no taller than the pane. */
     fitsHeight: () => layout().height <= layout().clientHeight - layout().padY,
     /** The pixels the pane can grow by before it holds another column. */
@@ -1149,6 +1185,9 @@ describe('the console in a laid-out pane', () => {
         expect({ width, height, sent: pane.typed.length }).toEqual({ width, height, sent: 1 });
         expect(pane.term.options.fontSize).toBe(CONSOLE_FONT_PX);
         expect(pane.fits()).toBe(true);
+        // A pane of 24 rows or more shows the whole screen, unscrolled.
+        expect(pane.fitsHeight()).toBe(true);
+        expect(pane.screen.scrollTop).toBe(0);
 
         // A pane that grows short of another column keeps the session's size; one that grows by more gives it the new one, once.
         box.width += pane.spare();
@@ -1218,6 +1257,163 @@ it('scales a screen taller than the pane down until its rows fit, so only xterm.
     expect(boxes()).toEqual(watching);
     expect(pane.typed).toHaveLength(1);
     expect(pane.fitsHeight()).toBe(true);
+    pane.console.dispose();
+  });
+
+  it("keeps 24 rows at its own font while it types over a phone's keyboard, scrolling the screen to follow the cursor's row", async () => {
+    // A phone's pane: 600 px tall, then about ten 16 px rows once the keyboard opens.
+    const box = { width: 390, height: 600 };
+    const pane = laidOut(box);
+
+    pane.source().emit('size', { cols: 120, rows: 40 });
+    await run(pane.settle, 500);
+    pane.term.textarea!.dispatchEvent(new Event('focus'));
+    await run(pane.settle, 1000);
+    expect(pane.typed).toHaveLength(1);
+    const { cols, rows } = pane.typed[0]!.size;
+
+    expect(rows).toBeGreaterThan(CONSOLE_MIN_ROWS);
+    expect(pane.fitsHeight()).toBe(true);
+    box.height = 170;
+    await run(pane.settle, 1000);
+    // The session keeps the columns and takes 24 rows, drawn at the console's own font, which is taller than the pane.
+    expect(pane.typed.map((one) => one.size)).toEqual([{ cols, rows }, { cols, rows: CONSOLE_MIN_ROWS }]);
+    expect(pane.term.rows).toBe(CONSOLE_MIN_ROWS);
+    expect(pane.term.options.fontSize).toBe(CONSOLE_FONT_PX);
+    expect(pane.fits()).toBe(true);
+    expect(pane.fitsHeight()).toBe(false);
+    // The screen scrolls to wherever the program leaves the cursor, down to the last row and back up.
+    expect(pane.rowShown(0)).toBe(true);
+
+    for (const row of [20, 23, 2, 12]) {
+      pane.term.cursorAt(row);
+      expect({ row, shown: pane.rowShown(row) }).toEqual({ row, shown: true });
+    }
+
+    expect(pane.rowShown(23)).toBe(false);
+    // The keyboard closes: the whole screen shows again, unscrolled, and the session takes the pane's rows.
+    box.height = 600;
+    await run(pane.settle, 1000);
+    expect(pane.typed.at(-1)!.size).toEqual({ cols, rows });
+    expect(pane.fitsHeight()).toBe(true);
+    expect(pane.screen.scrollTop).toBe(0);
+    pane.console.dispose();
+  });
+
+  it('watches a 24-row screen in a short pane scaled to fit, as before, once it stops typing', async () => {
+    const box = { width: 390, height: 600 };
+    const pane = laidOut(box);
+
+    pane.term.textarea!.dispatchEvent(new Event('focus'));
+    await run(pane.settle, 500);
+    box.height = 170;
+    await run(pane.settle, 1000);
+    pane.term.cursorAt(20);
+    expect(pane.screen.scrollTop).toBeGreaterThan(0);
+    const sent = pane.typed.length;
+
+    pane.term.textarea!.dispatchEvent(new Event('blur'));
+    await run(pane.settle, 500);
+    expect(pane.term.rows).toBe(CONSOLE_MIN_ROWS);
+    expect(pane.term.options.fontSize).toBeLessThan(CONSOLE_FONT_PX);
+    expect(pane.fitsHeight()).toBe(true);
+    expect(pane.screen.scrollTop).toBe(0);
+    pane.term.cursorAt(22);
+    expect(pane.screen.scrollTop).toBe(0);
+    expect(pane.typed).toHaveLength(sent);
+    pane.console.dispose();
+  });
+
+  it("scrolls a tall screen and then its scrollback by touch or wheel, and follows the cursor again at a key or once scrolled back to it", async () => {
+    const box = { width: 390, height: 600 };
+    const pane = laidOut(box);
+    const { term, screen } = pane;
+    const fire = (type: 'touchstart' | 'touchmove' | 'touchend', y: number): void => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const point = [{ identifier: 0, clientX: 100, clientY: y }];
+
+      Object.defineProperty(event, 'touches', { value: type === 'touchend' ? [] : point });
+      Object.defineProperty(event, 'changedTouches', { value: point });
+      term.element!.dispatchEvent(event);
+    };
+    /** A finger dragged from `from` to `to`, held still before it lifts, so it does not fling. */
+    const drag = async (from: number, to: number): Promise<void> => {
+      fire('touchstart', from);
+      fire('touchmove', to);
+      await vi.advanceTimersByTimeAsync(300);
+      fire('touchend', to);
+    };
+    const scrolled = (): number => term.scrolled.reduce((sum, lines) => sum + lines, 0);
+
+    term.textarea!.dispatchEvent(new Event('focus'));
+    await run(pane.settle, 500);
+    box.height = 170;
+    await run(pane.settle, 1000);
+    // 100 lines of scrollback, scrolled to its end, and the cursor on the input line near the screen's bottom.
+    term.buffer.active.baseY = 100;
+    term.buffer.active.viewportY = 100;
+    term.cursorAt(20);
+    const bottom = screen.scrollTop;
+
+    // A finger moving down shows earlier rows: the screen scrolls up first, and the cursor's row it left stays off screen as output comes.
+    await drag(100, 180);
+    expect(screen.scrollTop).toBe(bottom - 80);
+    expect(scrolled()).toBe(0);
+    term.cursorAt(21);
+    expect(pane.rowShown(21)).toBe(false);
+    // One drag past the screen's top carries on into the scrollback: 3 rows of 16 px past it.
+    await drag(100, 100 + screen.scrollTop + 48);
+    expect(screen.scrollTop).toBe(0);
+    expect(term.buffer.active.viewportY).toBe(97);
+    // One drag back down scrolls the scrollback to its end, then the screen with the rest.
+    await drag(300, 300 - 48 - 50);
+    expect(term.buffer.active.viewportY).toBe(100);
+    expect(screen.scrollTop).toBe(50);
+    term.cursorAt(21);
+    expect(pane.rowShown(21)).toBe(false);
+    // A key follows the cursor again at once, back from the scrollback, though the program writes nothing.
+    await drag(100, 100 + 50 + 32);
+    expect(term.buffer.active.viewportY).toBe(98);
+    term.press('a');
+    expect(term.buffer.active.viewportY).toBe(100);
+    expect(pane.rowShown(21)).toBe(true);
+    // A wheel scrolls the same way, in place of xterm.js, carrying across the screen's top into the scrollback.
+    const up = new WheelEvent('wheel', { deltaY: -(screen.scrollTop + 32), bubbles: true, cancelable: true });
+
+    term.element!.dispatchEvent(up);
+    expect(up.defaultPrevented).toBe(true);
+    expect(screen.scrollTop).toBe(0);
+    expect(term.buffer.active.viewportY).toBe(98);
+    term.cursorAt(22);
+    expect(pane.rowShown(22)).toBe(false);
+    // Scrolled back down to the cursor's row, the screen follows it again.
+    term.element!.dispatchEvent(new WheelEvent('wheel', { deltaY: 1000, bubbles: true, cancelable: true }));
+    expect(term.buffer.active.viewportY).toBe(100);
+    term.cursorAt(23);
+    expect(pane.rowShown(23)).toBe(true);
+    pane.console.dispose();
+  });
+
+  it('stops following the cursor once the scrollback is scrolled so its row leaves the screen, though the screen itself stays', async () => {
+    const box = { width: 390, height: 600 };
+    const pane = laidOut(box);
+    const { term, screen } = pane;
+
+    term.textarea!.dispatchEvent(new Event('focus'));
+    await run(pane.settle, 500);
+    box.height = 170;
+    await run(pane.settle, 1000);
+    term.buffer.active.baseY = 100;
+    term.buffer.active.viewportY = 100;
+    term.cursorAt(6);
+    expect(screen.scrollTop).toBe(0);
+    expect(pane.rowShown(6)).toBe(true);
+    // Four rows into the scrollback by wheel: the cursor's row is drawn four rows lower, below the pane, and output leaves the screen where it is.
+    term.element!.dispatchEvent(new WheelEvent('wheel', { deltaY: -64, bubbles: true, cancelable: true }));
+    expect(term.buffer.active.viewportY).toBe(96);
+    expect(pane.rowShown(10)).toBe(false);
+    term.cursorAt(6);
+    expect(screen.scrollTop).toBe(0);
     pane.console.dispose();
   });
 
