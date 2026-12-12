@@ -74,6 +74,11 @@
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   &:disabled { opacity: 0.6; cursor: default; }
 }
+/* The approval note's Approve: the page's primary button, as the header's main control is outside the phone. */
+.approval-approve { flex: none; min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); cursor: pointer;
+  @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
+  &:disabled { opacity: 0.5; cursor: default; }
+}
 /* The context meter's menu scrolls inside itself where the viewport is short; on a phone it spans the composer, which places it. */
 .context-menu { max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; }
 :where(html.phone) .context-meter { position: static; }

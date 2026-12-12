@@ -326,8 +326,8 @@
 }
 .body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--vc-muted); text-decoration: none; cursor: not-allowed; }
 /* A touch screen's targets are 44 px, each control a target of its own. The tree's rows are the exception (operator decision 2026-11-26):
-   32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target; a commit's chevron
-   alone has an invisible target 44 px wide (.tree-caret). The FILES and
+   32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target, but for a Viewed tick
+   and a `…` menu, which are 44 px wide; a commit's chevron alone has an invisible target 44 px wide (.tree-caret). The FILES and
    COMMITS heads, with the Files shown toggle, stay 44 px, as the tree's other header controls do. */
 @media (hover: none), (pointer: coarse) {
   .tree-item.section, .tree-item.section > .tree-row { min-height: var(--vc-target); }
@@ -336,6 +336,7 @@
   /* The options' count sits inside its button's corner, so no part of the button takes a press outside the box it shows. */
   .tree-options-count { top: 3px; right: 3px; }
   .tree-item:not(.section) :is(.tree-link, .tree-viewed) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: var(--vc-target-small); height: var(--vc-target-small); }
+  .tree-item:not(.section) :is(.tree-more > .tree-link, .tree-viewed) { min-width: var(--vc-target); }
   /* The search field itself is 44 px tall, as the list's is. */
   .tree-search { padding-top: 0; padding-bottom: 0; }
 }

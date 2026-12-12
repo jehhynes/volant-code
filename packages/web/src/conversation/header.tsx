@@ -248,6 +248,43 @@ function Actions({ row, dot, workItem, closeOn }: { row: PageRow | null; dot: Do
 }
 
 /**
+ * The approval note above the composer on a phone, where the header leaves Approve out (header.css): while the work item's main action is
+ * Approve, the approval's summary as line 3 shows it (else the mark's words), Open report when it has a draft, and Approve, which Actions also
+ * holds; both wait, as the menu's do, while a row action runs or the page is offline. Null otherwise.
+ */
+export function ApprovalNote({ row, dot }: { row: PageRow; dot: DotView | null }): VNode | null {
+  const rowActions = RowMenuActionsContext.use();
+  const menuState = rowMenuState(useContext(ListShownContext).acting, dot);
+  const approve = row.actions.find((one) => one.group === 'main' && one.id === 'approve');
+
+  if (approve === undefined) {
+    return null;
+  }
+
+  const key = rowKey(row);
+  const report = row.opens.find((one) => one.artifact !== undefined || one.file !== undefined);
+  // Line 3 ends with the approval's summary and its age (readModel.ts), else the mark's words when it has none.
+  const summary = row.details.at(-1) ?? null;
+
+  return (
+    <div class="session-note approval-note" role="status">
+      <span class="codicon codicon-check state-icon tone-attention" aria-hidden="true"></span>
+      <span class="session-note-text" title={summary?.title ?? undefined}>
+        {summary?.text ?? row.mark?.title ?? 'Waiting for your approval.'}
+      </span>
+      {report === undefined ? null : (
+        <button type="button" class="session-resume" data-action="row-report" disabled={waiting(menuState)} title={offlineTitle(menuState)} onClick={() => rowActions.report(key, report.artifact !== undefined ? { artifact: report.artifact, ...(report.file === undefined ? {} : { file: report.file }) } : { file: report.file! })}>
+          {report.label}
+        </button>
+      )}
+      <button type="button" class="approval-approve" data-action="row-action" data-row={key} data-id={approve.id} disabled={waiting(menuState)} title={offlineTitle(menuState)} onClick={() => rowActions.act(key, approve.id)}>
+        {approve.label}
+      </button>
+    </div>
+  );
+}
+
+/**
  * What the header draws: the selected work item's scope and the session shown, the server's provider descriptors (the list header's) for the
  * sessions' marks, the selected work item's row in the list, which carries its actions, null while the list lacks it, and the connection's dot,
  * none before the page first connected.

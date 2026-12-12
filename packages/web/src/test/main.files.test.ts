@@ -378,6 +378,46 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("shows Approve in a note above the composer on a phone, with Open report and the approval's words, and leaves it to the header elsewhere", async () => {
+    const { page, source } = start();
+    const opens = [{ label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md', file: 'D:/drafts/reply.md' }];
+    const actions = [{ id: 'approve' as const, label: 'Approve', icon: 'check', group: 'main' as const, form: null }];
+    const mark = { kind: 'review' as const, glyph: '\u{ea70}', title: 'Review, then approve' };
+
+    answers['/artifact/'] = { status: 200, body: {}, text: '# Reply' };
+    const details = [{ text: 'Reply is ready to post · 5m', title: null, tone: null }];
+
+    await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, actions, main: 'Approve', mark, details })])], artifacts: [artifact('@1/reply.md', 'markdown', 'md')] });
+    const note = root.querySelector('#note .approval-note')!;
+
+    // Line 3's approval summary, else the mark's words.
+    expect(note.querySelector('.session-note-text')?.textContent).toBe('Reply is ready to post · 5m');
+    expect([...note.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open report', 'Approve']);
+    await click('#note .approval-note [data-action="row-report"]');
+    await flush();
+    expect(root.querySelector<HTMLElement>('.artifact-tab.selected')?.dataset['path']).toBe('@1/reply.md');
+    // The report's tab hides the note, so Approve is a step back to Chat.
+    expect(root.classList.contains('off-conversation')).toBe(true);
+    await click('#head [data-tab="conversation"]');
+    expect(root.classList.contains('off-conversation')).toBe(false);
+    await click('#note .approval-note [data-action="row-action"]');
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 1, id: 'approve' });
+    // Approve is also the Actions menu's first row.
+    await click('button.actions');
+    expect(root.querySelector('.actions-menu .menu-row')?.textContent).toBe('Approve');
+    page.close();
+
+    // Outside the phone's layout the header holds Approve, and no note does.
+    window.innerWidth = 1440;
+    const wide = start();
+
+    await hello(wide.source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, actions, main: 'Approve', mark })])] });
+    expect(root.querySelector('#note .approval-note')).toBeNull();
+    expect(root.querySelector('.header .row-main')?.textContent).toBe('Approve');
+    wide.page.close();
+  });
+
   it("opens another work item's draft by that work item's artifacts, which come with its hello after its scope, not by those of the work item before", async () => {
     window.innerWidth = 1440;
     const { page, source } = start();

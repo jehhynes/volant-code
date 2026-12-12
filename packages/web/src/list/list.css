@@ -184,6 +184,12 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .questions { flex: none; align-self: center; box-sizing: border-box; width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; cursor: pointer;
     @media (hover: hover) { &:hover { opacity: 0.85; } }
     &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; }
+    /* On a touch screen its target is 44 px square and invisible, centred across the mark, since its press does other than the row's; it starts
+       8 px above the mark, just inside the row's top edge, so it takes no press from the row above. */
+    @media (hover: none), (pointer: coarse) {
+      & { position: relative; }
+      &::after { content: ''; position: absolute; top: calc(var(--vc-space) * -2); left: 50%; width: var(--vc-target); height: var(--vc-target); transform: translateX(-50%); }
+    }
   }
 }
 .row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
