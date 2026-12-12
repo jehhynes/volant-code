@@ -274,10 +274,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
     { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
   );
+  /** Whether Settings, Task Manager or the worktree browser takes the work item's place, on every layout. */
+  const away = (): boolean => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen();
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
     { store, moments, requests: timers, post, newOp, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
-    { connection: link, session, tabs, composer, away: () => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen(), parts: () => ({ documents }) },
+    { connection: link, session, tabs, composer, away, parts: () => ({ documents }) },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
@@ -566,7 +568,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     events: window,
     platform: navigator.platform,
     standalone,
-    covered: () => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen() || layers.modal(),
+    covered: () => away() || layers.modal(),
     closeShown: () => tabs.closeShown(),
     signal,
   });
@@ -599,7 +601,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The experimental hold-to-talk button (holdToTalk.tsx), which sends through the composer.
   const holdTalk = holdToTalk(
     { store, Recognition: dictationRecognition(voice.microphone, window), touch: typeof window.matchMedia === 'function' ? window.matchMedia(TOUCH_QUERY) : null, signal },
-    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, tabs, away: () => settingsPane.isOpen() || held.isOpen() || links.pool.row() !== null },
+    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, tabs, away: () => away() || links.pool.row() !== null },
   );
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.

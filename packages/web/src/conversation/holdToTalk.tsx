@@ -90,7 +90,7 @@ export interface HoldOwners {
   readonly conversation: { toEnd(): void };
   /** Whether the Chat tab is chosen. */
   readonly tabs: Pick<TabCommands, 'homeChosen'>;
-  /** Whether Settings, Task Manager or a pool ticket takes the work item's place. */
+  /** Whether Settings, Task Manager, the worktree browser or a pool ticket takes the work item's place. */
   readonly away: () => boolean;
 }
 

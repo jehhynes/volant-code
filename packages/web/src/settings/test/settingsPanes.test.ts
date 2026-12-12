@@ -296,7 +296,7 @@ describe('Settings in app panes', () => {
     }
   });
 
-  it('shows hold-to-talk, and leaves the composer room for it, only while a work item is in view, and ends a hold when Settings or Task Manager takes its place', async () => {
+  it('shows hold-to-talk, and leaves the composer room for it, only while a work item is in view, and ends a hold when Settings, Task Manager or the worktree browser takes its place', async () => {
     window.innerWidth = 1600;
     withSettings();
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
@@ -323,6 +323,7 @@ describe('Settings in app panes', () => {
       for (const [view, open] of [
         ['Settings', '[data-action="icon-strip-settings"]'],
         ['Task Manager', '[data-action="icon-strip-task-manager"]'],
+        ['the worktree browser', '[data-action="icon-strip-worktrees"]'],
       ] as const) {
         // A hold on its way when the view changes ends as when the conversation changes: nothing sent, its words left in the box with why.
         pointer('pointerdown');
