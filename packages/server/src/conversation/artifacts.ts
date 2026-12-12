@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, realpathSync, statSync, watch } from 'node:f
 import type { Dirent, FSWatcher } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
+import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 
 /** How the web page opens an artifact: by its file's extension. */
 export type ArtifactType = 'markdown' | 'html' | 'image' | 'audio' | 'video' | 'file';
@@ -213,6 +214,8 @@ export interface AnnouncedArtifactsDeps {
   rescanMs?: number;
   /** How long a file's changes settle before it is read; 150 ms by default. */
   settleMs?: number;
+  /** Whether a folder's watch misses what changes as it starts (`watchStartsLate`); this computer's by default. */
+  watchStartsLate?: boolean;
 }
 
 /**
@@ -220,7 +223,7 @@ export interface AnnouncedArtifactsDeps {
  * by extension, its kind and title from the announcement, else from the file, and its time from the file's. The folder of each file is watched,
  * and each existing `<stem>/` folder of files an artifact uses, recursively, so a change reads only the entries it concerns; an entry whose folder
  * cannot be watched is read every `pollMs`, and every entry every `rescanMs`, for a change a watch missed, as a deep `<stem>/` change on a system
- * without recursive watches. So a quiet list of hundreds costs a read of each only every `rescanMs`.
+ * without recursive watches; where a watch starts late, the entries a new watch covers are also read `LATE_WATCH_MS` after it starts. So a quiet list of hundreds costs a read of each only every `rescanMs`.
  */
 export class AnnouncedArtifacts {
   readonly #items = new Map<number, Artifact & Stamped & { meta: string; uses: string }>();
@@ -228,6 +231,8 @@ export class AnnouncedArtifacts {
   /** The watch of each entry's folder (`file:<dir>`) and of each existing `<stem>/` folder (`stem:<dir>`). */
   readonly #watchers = new Map<string, FSWatcher>();
   readonly #timers = new Map<number, NodeJS.Timeout>();
+  /** The reads, `LATE_WATCH_MS` after a late-starting watch starts, of the entries it watches. */
+  readonly #late = new Set<NodeJS.Timeout>();
   readonly #poll: NodeJS.Timeout;
   readonly #rescan: NodeJS.Timeout;
   #closed = false;
@@ -296,6 +301,8 @@ export class AnnouncedArtifacts {
     this.#watchers.clear();
     this.#timers.forEach((timer) => clearTimeout(timer));
     this.#timers.clear();
+    this.#late.forEach((timer) => clearTimeout(timer));
+    this.#late.clear();
   }
 
   /** Watches the folder of each entry's file and each existing `<stem>/` folder, and stops watching folders no entry needs. */
@@ -319,6 +326,8 @@ export class AnnouncedArtifacts {
       }
     }
 
+    const started = new Set<string>();
+
     for (const [key, { dir, recursive }] of wanted) {
       if (this.#watchers.has(key)) {
         continue;
@@ -333,9 +342,48 @@ export class AnnouncedArtifacts {
         });
         watcher.unref();
         this.#watchers.set(key, watcher);
+        started.add(key);
       } catch {
         // A folder that cannot be watched is read every `pollMs`, and a `<stem>/` folder every `rescanMs`.
       }
+    }
+
+    // A late-starting watch misses what changes as it starts, as a file removed just after it was announced, so the entries it covers are read
+    // again `LATE_WATCH_MS` later: those it covered as it started, whose `<stem>/` folder may since be gone, and those it covers then.
+    if (started.size > 0 && (this.deps.watchStartsLate ?? watchStartsLate())) {
+      const covers = (entry: AnnouncedEntry): boolean => {
+        const stem = stemFolder(entry);
+
+        return started.has(`file:${dirname(entry.path)}`) || (stem !== null && started.has(`stem:${stem}`));
+      };
+      const covered = new Set([...this.#entries.values()].filter(covers).map((entry) => entry.id));
+      const late = setTimeout(() => {
+        this.#late.delete(late);
+
+        if (this.#closed) {
+          return;
+        }
+
+        let changed = false;
+
+        for (const entry of this.#entries.values()) {
+          if (covered.has(entry.id) || covers(entry)) {
+            const before = this.#items.get(entry.id);
+
+            this.#scan(entry);
+            changed ||= this.#items.get(entry.id) !== before;
+          }
+        }
+
+        // Only a change, as a `<stem>/` folder made, starts more watches, so a watch that keeps failing is retried every `rescanMs`, not every
+        // `LATE_WATCH_MS`.
+        if (changed) {
+          this.#follow();
+        }
+      }, LATE_WATCH_MS);
+
+      late.unref();
+      this.#late.add(late);
     }
   }
 

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { LATE_WATCH_MS } from '@volant/core/watchRules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnnouncedArtifacts, ARTIFACT_NAME, artifactFile, artifactType, parseArtifact } from '../artifacts.js';
 import type { Artifact } from '../artifacts.js';
@@ -246,6 +247,53 @@ describe('an artifact whose folder changes', () => {
     // Another artifact announced meanwhile: the store's entries come as new objects.
     list.set([entryOf({ id: 1, path: file }), entryOf({ id: 2, path: join(real, 'missing.md') })]);
     await vi.waitFor(() => expect(changes.at(-1)).toEqual({ artifact: expect.objectContaining({ title: 'Two' }) }));
+  });
+
+  it('reads the files a late-starting watch covers again LATE_WATCH_MS after it starts, for a change or removal made as it started', () => {
+    const real = realpathSync.native(root);
+    const notes = join(real, 'notes.md');
+    const report = join(real, 'report', 'summary.md');
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+
+    try {
+      const opened = (late: boolean) => {
+        mkdirSync(join(report, '..'), { recursive: true });
+        writeFileSync(notes, '# One');
+        writeFileSync(report, '# Report');
+        utimesSync(notes, 2_000, 2_000);
+
+        const changes: Change[] = [];
+        const list = new AnnouncedArtifacts([entryOf({ id: 1, path: notes })], { onChange: (change) => changes.push(change), now: () => 9_000_000, log: () => {}, watchStartsLate: late });
+
+        lists.push(list);
+        // Announced later, in a folder not yet watched.
+        list.set([entryOf({ id: 1, path: notes }), entryOf({ id: 2, path: report })]);
+        expect(changes).toEqual([{ artifact: expect.objectContaining({ path: '@2/summary.md' }) }]);
+        changes.length = 0;
+        // No watch event reaches the list while the test holds the event loop, as none does from a macOS watch that has not started.
+        writeFileSync(notes, '# Two');
+        utimesSync(notes, 2_500, 2_500);
+        rmSync(report);
+
+        return { list, changes };
+      };
+
+      const late = opened(true);
+
+      vi.advanceTimersByTime(LATE_WATCH_MS - 1);
+      expect(late.changes).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(late.changes).toEqual([{ artifact: expect.objectContaining({ path: '@1/notes.md', title: 'Two' }) }, { path: '@2/summary.md', removed: true }]);
+      late.list.close();
+
+      const live = opened(false);
+
+      vi.advanceTimersByTime(LATE_WATCH_MS);
+      expect(live.changes).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

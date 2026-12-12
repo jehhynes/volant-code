@@ -204,7 +204,8 @@ describe('ConversationService artifacts', () => {
     tag('s2', [{ path: report }]);
     expect(mine.frames).toHaveLength(sent);
     rmSync(report);
-    await vi.waitFor(() => expect(mine.frames.at(-1)).toMatchObject({ type: 'artifact', artifact: { path: '@1/summary.md' }, removed: true }), { timeout: 5_000 });
+    // Not necessarily the last frame: where watches start late, the read of top.md's new size can follow it.
+    await vi.waitFor(() => expect(mine.frames.slice(sent)).toContainEqual(expect.objectContaining({ type: 'artifact', artifact: expect.objectContaining({ path: '@1/summary.md' }), removed: true })), { timeout: 5_000 });
     expect(served('@1/summary.md')).toBeNull();
     service.stop();
   });
