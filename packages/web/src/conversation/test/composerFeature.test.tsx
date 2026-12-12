@@ -13,7 +13,7 @@ import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageF
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
 import { HIDDEN_STOP, NO_RESULT, NO_RESULT_MS, SESSION_STOP } from '../dictation.js';
 import { keepNewDraft } from '../drafts.js';
-import { MIC_LISTENING_TIP, MIC_OFF_TIP, MIC_STARTING_TIP } from '../voiceControls.js';
+import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
@@ -308,7 +308,7 @@ describe('the composer', () => {
     box.setSelectionRange(1, 4, 'backward');
     mic()!.click();
     expect(FakeRecognition.last!.started).toBe(true);
-    expect(mic()!.title).toBe(MIC_STARTING_TIP);
+    expect(mic()!.title).toBe(COMPOSER_MIC_TIPS.starting);
     expect(mic()!.getAttribute('aria-busy')).toBe('true');
 
     FakeRecognition.last!.listen();

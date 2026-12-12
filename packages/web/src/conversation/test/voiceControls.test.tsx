@@ -4,7 +4,7 @@ import { render } from 'preact';
 import { useRef } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { LiveWords, MIC_LISTENING_TIP, MIC_OFF_TIP, MIC_STARTING_TIP, MicButton, useLiveWords } from '../voiceControls.js';
+import { COMPOSER_MIC_TIPS, LiveWords, MIC_LISTENING_TIP, MIC_OFF_TIP, MicButton, useLiveWords } from '../voiceControls.js';
 import type { MicState } from '../voiceControls.js';
 import { html } from '../../test/html.js';
 
@@ -28,7 +28,7 @@ describe('MicButton', () => {
     expect(attr(starting, 'aria-pressed')).toBe('true');
     expect(attr(starting, 'aria-busy')).toBe('true');
     expect(starting).toContain('codicon codicon-mic-filled"');
-    expect(attr(starting, 'title')).toBe(MIC_STARTING_TIP);
+    expect(attr(starting, 'title')).toBe(COMPOSER_MIC_TIPS.starting);
     expect(starting).toContain('class="mic-ring"');
     expect(attr(listening, 'class')).toBe('mic listening');
     expect(attr(listening, 'aria-pressed')).toBe('true');

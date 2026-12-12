@@ -1,0 +1,298 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { failureOf } from '../../connection/request.js';
+import { Store } from '../../shell/store.js';
+import { toast } from '../../shell/toast.js';
+import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
+import { composerFeature, HOLD_OFFLINE } from '../composerFeature.js';
+import { MicGroup } from '../dictation.js';
+import type { DictationEnd } from '../dictation.js';
+import type { PressEnd } from '../pageVoice.js';
+import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
+import { MIC_HOLD_SEND } from '../voiceControls.js';
+
+// Immediates, not timer turns, which the tests' fake timers hold.
+const flush = async () => {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+interface Shown {
+  readonly connected: boolean;
+  readonly session: SessionView | null;
+}
+
+/** A composer whose sends and dictation ends are recorded, with the session shown and the connection in the test's slice. */
+function start() {
+  (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+  const host = document.createElement('div');
+  const toastHost = document.createElement('div');
+  const closing = new AbortController();
+  const store = new Store();
+  const shown = store.own<'shown', Shown>('shown', { connected: true, session: session() });
+  const toastBox = toast(toastHost);
+  const sends: Array<Record<string, unknown>> = [];
+  const reports: Array<{ mic: string; cause: string; press: PressEnd | undefined }> = [];
+  let ops = 0;
+  const route = (declared: { path: string }, body: Record<string, unknown>) => {
+    const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
+
+    if (name !== 'send') {
+      return Promise.resolve({ failed: { status: 404, body: { error: `No answer for ${name}.` }, failure: failureOf(404) } });
+    }
+
+    sends.push(body);
+    return Promise.resolve({ value: sendAnswer(`m${sends.length}`) });
+  };
+  const composer = composerFeature(
+    {
+      store,
+      host,
+      server: {
+        requests: { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>), fetch: vi.fn() },
+        callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
+        callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
+        newOp: () => `op-${++ops}`,
+      },
+      signal: closing.signal,
+      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
+    },
+    {
+      session: { scope: () => scope, session: () => shown.get().session, subscribe: shown.subscribe as never },
+      connection: { connected: () => shown.get().connected, key: () => 'pk', state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
+      selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
+      layout: { listing: () => false, subscribe: () => () => {} },
+      tabs: { homeShown: () => true, homeChosen: () => true, showHome: () => {} },
+      cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
+      parts: () => ({ links: { pool: { row: () => null } } }),
+    },
+  );
+
+  document.body.append(host);
+
+  const box = host.querySelector('textarea')!;
+  const mic = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('button.mic')!;
+  /** A pointer event on the mic at (x, y) at `at` ms; the mic's box is jsdom's empty one at (0, 0), so a point far from it and the press is clearly away. */
+  const pointer = (type: string, x = 0, y = 0, at?: number): boolean => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+
+    Object.defineProperty(event, 'pointerId', { value: 1 });
+    if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
+    return mic().dispatchEvent(event);
+  };
+
+  return {
+    composer,
+    box,
+    mic,
+    pointer,
+    sends,
+    reports,
+    /** The click a browser fires after a pointer's release, or the keyboard's (`detail` 0). */
+    click: (detail: number): boolean => mic().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })),
+    /** Presses the mic and keeps it down past the hold's threshold. */
+    hold: (x = 0, y = 0, at?: number): void => {
+      pointer('pointerdown', x, y, at);
+      vi.advanceTimersByTime(HOLD_PRESS_MS);
+    },
+    /** The line over the mic, or null. */
+    line: (): string | null => host.querySelector('.mic-hold-line')?.textContent ?? null,
+    type: (text: string): void => {
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+    },
+    show: (change: Partial<Shown>): void => shown.set({ ...shown.get(), ...change }),
+    error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
+    close: () => {
+      closing.abort();
+      toastBox.close();
+      host.remove();
+    },
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
+  FakeRecognition.made = [];
+});
+
+describe("the composer's mic, tapped or held", () => {
+  it('names both: tap to turn dictation on or off, hold to talk and send', () => {
+    const { mic, close } = start();
+
+    expect(mic().getAttribute('aria-label')).toMatch(/^Mic off\. Tap to start dictation.* Hold to talk and send the box on release; slide away to keep the words without sending\.$/);
+    expect(mic().title).toMatch(/Tap .*Hold to talk/);
+    close();
+  });
+
+  it('turns dictation on with a tap and off with the next, the click that follows each release changing nothing, and the keyboard still toggles', async () => {
+    const { mic, pointer, click, sends, line, close } = start();
+
+    pointer('pointerdown');
+    expect(FakeRecognition.last!.started).toBe(true);
+    pointer('pointerup');
+    click(1);
+    FakeRecognition.last!.listen();
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    await flush();
+    expect([mic().className, mic().getAttribute('aria-pressed'), line(), FakeRecognition.last!.stopped, FakeRecognition.made.length]).toEqual(['mic listening', 'true', null, false, 1]);
+
+    pointer('pointerdown');
+    pointer('pointerup');
+    click(1);
+    await flush();
+    expect([FakeRecognition.last!.stopped, FakeRecognition.made.length, sends]).toEqual([true, 1, []]);
+    FakeRecognition.last!.end();
+    await flush();
+
+    // Enter or Space on the focused mic.
+    click(0);
+    expect(FakeRecognition.made.length).toBe(2);
+    close();
+  });
+
+  it('dictates into the box while held, says a release sends, and on release sends the whole box once, the words still being heard as they are', async () => {
+    const { mic, hold, pointer, type, box, sends, line, close } = start();
+
+    type('draft');
+    hold();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['fix the', true], ['login', false]);
+    await flush();
+    expect([mic().className, line(), box.value]).toEqual(['mic listening held', MIC_HOLD_SEND, 'draft fix the']);
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['draft fix the login', true]]);
+    expect([box.value, FakeRecognition.last!.aborted, mic().className, line()]).toEqual(['', true, 'mic off', null]);
+    close();
+  });
+
+  it('shows the cancel look slid clearly away, and released there sends nothing, keeps the words in the box and logs the press', async () => {
+    const { mic, hold, pointer, type, box, sends, line, reports, close } = start();
+
+    type('draft');
+    hold(0, 0, 0);
+    FakeRecognition.last!.hear(['scratch that', true], ['too', false]);
+    pointer('pointermove', 100, 100);
+    await flush();
+    expect([mic().className, line()]).toEqual(['mic listening cancel', HOLD_KEEP]);
+    expect(mic().querySelector('.codicon-close')).not.toBeNull();
+
+    // Back over the mic, a release would send again.
+    pointer('pointermove', 10, 10);
+    await flush();
+    expect(line()).toBe(MIC_HOLD_SEND);
+    pointer('pointermove', 100, 100);
+    pointer('pointerup', 100, 100, 500);
+    await flush();
+    expect([box.value, sends, FakeRecognition.last!.aborted, line(), mic().className]).toEqual(['draft scratch that too', [], true, null, 'mic off']);
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that too');
+    expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 500, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
+    close();
+  });
+
+  it('sends the box when held while dictation is on, and slid away from, leaves dictation on as it was', async () => {
+    const { mic, hold, pointer, click, box, sends, line, close } = start();
+
+    click(0);
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['first part', true]);
+    hold();
+    await flush();
+    expect([mic().className, line()]).toEqual(['mic listening held', MIC_HOLD_SEND]);
+    pointer('pointermove', 100, 100);
+    pointer('pointerup', 100, 100);
+    await flush();
+    expect([sends, box.value, mic().className, line(), FakeRecognition.last!.stopped, FakeRecognition.last!.aborted]).toEqual([[], 'first part', 'mic listening', null, false, false]);
+
+    FakeRecognition.last!.heardFrom(1, ['first part', true], ['and the rest', true]);
+    hold();
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['first part and the rest']);
+    expect([box.value, mic().className]).toEqual(['', 'mic off']);
+    close();
+  });
+
+  it('stays held when the browser stops listening, and its release sends the box', async () => {
+    const { mic, hold, pointer, sends, close } = start();
+
+    hold();
+    FakeRecognition.last!.hear(['open the logs', true]);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(mic().className).toBe('mic off held');
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
+    close();
+  });
+
+  it('ends a hold whose dictation stopped unasked, its words in the box with why, and its release sends nothing', async () => {
+    const { mic, hold, pointer, box, sends, error, line, close } = start();
+
+    hold();
+    FakeRecognition.last!.hear(['keep this', true], ['too', false]);
+    FakeRecognition.last!.fail('network');
+    await flush();
+    expect([box.value, error(), mic().className, line()]).toEqual(['keep this too', 'Dictation stopped: the browser could not reach its speech service.', 'mic off', null]);
+    pointer('pointerup');
+    await flush();
+    expect([sends, FakeRecognition.made.length]).toEqual([[], 1]);
+    close();
+  });
+
+  it('stops dictation the press started when the browser takes the touch, before or after it became a hold, keeping its words with why', async () => {
+    for (const held of [false, true]) {
+      const { pointer, box, sends, error, close } = start();
+
+      pointer('pointerdown');
+      if (held) vi.advanceTimersByTime(HOLD_PRESS_MS);
+      FakeRecognition.last!.hear(['and more', false]);
+      pointer('pointercancel');
+      await flush();
+      expect([box.value, error(), sends, FakeRecognition.last!.aborted], `held: ${held}`).toEqual(['and more', holdLost(HOLD_LOST.touch, false), [], true]);
+      close();
+      localStorage.clear();
+    }
+  });
+
+  it('sends nothing when released while the page is offline, and says the words stay in the box', async () => {
+    const { hold, pointer, show, box, sends, error, close } = start();
+
+    hold();
+    FakeRecognition.last!.hear(['while offline', true]);
+    show({ connected: false });
+    pointer('pointerup');
+    await flush();
+    expect([sends, box.value, error()]).toEqual([[], 'while offline', HOLD_OFFLINE]);
+    close();
+  });
+
+  it('ends the hold when the session stops taking messages, so a later press starts a new one', async () => {
+    const { hold, pointer, show, box, sends, close } = start();
+
+    hold();
+    FakeRecognition.last!.hear(['first', true]);
+    FakeRecognition.last!.end();
+    show({ session: session({ conversation: 'none' }) });
+    await flush();
+    expect([document.querySelector('button.mic'), box.value]).toEqual([null, 'first']);
+
+    show({ session: session() });
+    await flush();
+    hold();
+    FakeRecognition.last!.hear(['second', true]);
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['first second']);
+    close();
+  });
+});

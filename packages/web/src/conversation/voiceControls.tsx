@@ -4,22 +4,28 @@
  */
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { HOLD_KEEP } from './pressHold.js';
+import type { PressHandlers } from './pressHold.js';
 
 /** The mic's state: off, starting until the browser listens, or listening. */
 export type MicState = 'off' | 'starting' | 'listening';
 
-/** The mic button's tooltip while it is off. */
-export const MIC_OFF_TIP = 'Start dictation: what you say goes into the box, and you send it.';
-/** The mic button's tooltip from the click until the browser listens. */
+/** What a hold of the composer's mic does, which its tooltips end with. */
+const HOLD_TIP = 'Hold to talk and send the box on release; slide away to keep the words without sending.';
+/** The composer's mic's tooltip while it is off. */
+export const MIC_OFF_TIP = `Tap to start dictation: what you say goes into the box, and you send it. ${HOLD_TIP}`;
+/** A mic button's tooltip from the click until the browser listens. */
 export const MIC_STARTING_TIP = 'Starting the microphone… Click to stop dictation.';
-/** The mic button's tooltip while it listens. */
-export const MIC_LISTENING_TIP = 'Volant Code is taking dictation into the box. Click to stop dictation.';
+/** The composer's mic's tooltip while it listens. */
+export const MIC_LISTENING_TIP = `Volant Code is taking dictation into the box. Tap to stop dictation. ${HOLD_TIP}`;
+/** The line over the composer's mic while a hold of it would send the box on release. */
+export const MIC_HOLD_SEND = 'Release to send';
 
 /** The tooltip of each state of a mic button. */
 export type MicTips = Readonly<Record<MicState, string>>;
 
 /** The composer's mic's tooltips. */
-export const COMPOSER_MIC_TIPS: MicTips = { off: MIC_OFF_TIP, starting: MIC_STARTING_TIP, listening: MIC_LISTENING_TIP };
+export const COMPOSER_MIC_TIPS: MicTips = { off: MIC_OFF_TIP, starting: `Starting the microphone… Tap to stop dictation. ${HOLD_TIP}`, listening: MIC_LISTENING_TIP };
 /** A question card's mic's tooltips: its words go into the Comment field, and nothing goes until you answer. */
 export const CARD_MIC_TIPS: MicTips = {
   off: 'Start dictation: what you say goes into the comment, and you answer.',
@@ -29,21 +35,53 @@ export const CARD_MIC_TIPS: MicTips = {
 
 const NAME: Record<MicState, string> = { off: 'Mic off', starting: 'Starting', listening: 'Listening' };
 
+/** A hold of the composer's mic: its press's handlers, and whether a hold sends the box on release (`held`) or is slid away (`away`); null while none is. */
+export interface MicHold {
+  readonly handlers: PressHandlers;
+  readonly look: 'held' | 'away' | null;
+  /** Whether a click is a press's own, which the handlers already handled. */
+  owns(event: MouseEvent): boolean;
+}
+
 /**
  * A mic button: an outlined mic while off; while on, a filled mic in the accent colour on the pressed background, ringed by a turning arc while
  * it starts and pulsing while it listens. A click turns dictation on while it is off (`start`), else off (`stop`). The state's name leads the
- * accessible name.
+ * accessible name. With `hold`, the press is its own: a tap turns dictation on or off, and a hold shows a line over the button with what its
+ * release does, and slid away, a close mark.
  */
-export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS }: { state: MicState; start(): void; stop(): void; tips?: MicTips }) {
+export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold }: { state: MicState; start(): void; stop(): void; tips?: MicTips; hold?: MicHold }) {
   const tip = tips[state];
+  const look = hold?.look ?? null;
 
   return (
-    <button class={`mic ${state}`} type="button" title={tip} aria-label={`${NAME[state]}. ${tip}`} aria-pressed={state === 'off' ? 'false' : 'true'} aria-busy={state === 'starting' ? 'true' : undefined} onClick={state === 'off' ? start : stop}>
-      <span class="mic-glyph">
-        <span class={`codicon codicon-${state === 'off' ? 'mic' : 'mic-filled'}`} aria-hidden="true"></span>
-        {state === 'starting' ? <span class="mic-ring" aria-hidden="true"></span> : null}
-      </span>
-    </button>
+    <>
+      {look === null ? null : (
+        <span class={`mic-hold-line ${look}`} role="status">
+          {look === 'away' ? <span class="codicon codicon-close" aria-hidden="true"></span> : null}
+          {look === 'away' ? HOLD_KEEP : MIC_HOLD_SEND}
+        </span>
+      )}
+      <button
+        class={`mic ${state}${look === null ? '' : look === 'away' ? ' cancel' : ' held'}`}
+        type="button"
+        title={tip}
+        aria-label={`${NAME[state]}. ${tip}`}
+        aria-pressed={state === 'off' && look === null ? 'false' : 'true'}
+        aria-busy={state === 'starting' ? 'true' : undefined}
+        {...hold?.handlers}
+        onClick={(event) => {
+          if (hold?.owns(event) !== true) {
+            if (state === 'off') start();
+            else stop();
+          }
+        }}
+      >
+        <span class="mic-glyph">
+          <span class={`codicon codicon-${look === 'away' ? 'close' : state === 'off' && look === null ? 'mic' : 'mic-filled'}`} aria-hidden="true"></span>
+          {state === 'starting' && look !== 'away' ? <span class="mic-ring" aria-hidden="true"></span> : null}
+        </span>
+      </button>
+    </>
   );
 }
 

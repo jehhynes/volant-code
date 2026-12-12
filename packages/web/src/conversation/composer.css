@@ -175,7 +175,19 @@
 /* The mic button, the composer's and a question card's, a ghost icon while off: an outlined mic. While on it takes the selected tint and border,
    on hover too, which keep it apart from the filled send button, and a filled mic, ringed by a turning arc while it starts and pulsing while it
    listens. */
-.composer-mic { display: flex; flex: none; }
+.composer-mic { position: relative; display: flex; flex: none; }
+/* The composer's mic is pressed and held as the hold-to-talk button is (composerFeature.tsx): the press is its alone, with no scrolling,
+   text selection or long-press menu. Held, it keeps its on look and a ring around it; slid away, the cancel look: a close mark in the error
+   colour. Its line says what the release does: left of the mic, over the footer's free room; on a phone, whose composer is one row, above
+   the composer, ending at the mic's right edge. */
+.composer-mic .mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  &.held { box-shadow: inset 0 0 0 1px var(--vc-selected), 0 0 0 calc(var(--vc-space) * 1) color-mix(in srgb, var(--vc-selected) 35%, transparent); }
+  &.cancel { color: var(--vc-error); background: var(--vc-raised); box-shadow: inset 0 0 0 1px var(--vc-error); }
+}
+.mic-hold-line { position: absolute; right: calc(100% + var(--vc-space) * 2); top: 50%; transform: translateY(-50%); z-index: var(--vc-z-bar-menu); display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-pill); color: var(--vc-foreground); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover); white-space: nowrap; pointer-events: none; user-select: none; -webkit-user-select: none;
+  &.away { border-color: var(--vc-error); color: var(--vc-error); }
+  :where(html.phone) & { right: 0; top: auto; bottom: calc(100% + var(--vc-space) * 3); transform: none; }
+}
 .mic { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; color: var(--vc-foreground); background: transparent; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   &.off { color: var(--vc-muted);

@@ -11,7 +11,8 @@ import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
 import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
-import { HOLD_BELOW, HOLD_CANCEL, HOLD_CANCEL_PX, HOLD_KEEP, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
+import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
+import { HOLD_CANCEL_PX, HOLD_KEEP, HOLD_LOST, holdLost } from '../pressHold.js';
 import type { PressEnd } from '../pageVoice.js';
 
 // Immediates, not timer turns: a timer turn takes about 15 ms on Windows, and many times that on a busy machine.

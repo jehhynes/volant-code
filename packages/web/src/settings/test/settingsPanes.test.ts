@@ -5,7 +5,8 @@ import { conversationEntry, LIST_HASH, settingsEntry } from '../../shell/route.j
 import { scope, session } from '../../test/pageFixtures.js';
 import { rendered } from '../../test/rendered.js';
 import { config } from './settingsConfig.js';
-import { HOLD_LOST, holdLost, TOUCH_QUERY } from '../../conversation/holdToTalk.js';
+import { TOUCH_QUERY } from '../../conversation/holdToTalk.js';
+import { HOLD_LOST, holdLost } from '../../conversation/pressHold.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 
 describe('Settings in app panes', () => {
