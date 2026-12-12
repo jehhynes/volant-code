@@ -219,7 +219,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     pageRow(snapshot, entry, group, now, windows, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null, linkKinds, actions);
 
   return {
-    ...noticesOf(snapshot),
+    ...noticesOf(snapshot, now),
     groups: keys.map((key) => ({ key, title: GROUP_TITLES[key], glyph: GROUP_GLYPHS[key], empty: GROUP_EMPTY[key] ?? null, rows: groups[key].map(row(key)) })),
     sources: sourceGroups(snapshot.sourceStates),
     repos: snapshot.repos,

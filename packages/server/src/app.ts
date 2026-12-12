@@ -15,6 +15,8 @@ import type { PageConsole } from './sessions/console.js';
 
 export interface PageAppDeps {
   access: Store['access'];
+  /** The link routes other environments call; none without it. */
+  link?: PageRoutes['link'];
   /** This environment's ID. */
   environment?(): string;
   now(): number;
@@ -65,6 +67,7 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
       scopes,
       console: (scope, send, end) => deps.pageConsole.open(scope, send, end),
       browser: { iframeEnabled: deps.iframeEnabled, download: (origin) => browserExtensionZip(join(deps.volantFolder, 'web'), origin) },
+      ...(deps.link === undefined ? {} : { link: deps.link }),
     },
     attachPageUrl: (url) => deps.address.attach(url),
     attachRemote: (changed) => deps.remote.onChange(changed),

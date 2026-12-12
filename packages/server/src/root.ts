@@ -23,6 +23,13 @@ import { Activity, tracker } from './activity.js';
 import type { Contributions } from './contributions.js';
 import { pageApp } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
+import { LinkAccess } from './access/linkAccess.js';
+import { keptWhois, tailscaleWhois } from './access/linkCaller.js';
+import { tailscaleCli } from './access/tailscale.js';
+import { linkCommands } from './link/linkCommands.js';
+import { linkRoutes } from './link/linkRoutes.js';
+import { LinkSender } from './link/linkSender.js';
+import type { LinkPost } from './link/linkSender.js';
 import { environmentIdentity, readMachineId } from './environment/identity.js';
 import { PageAddress } from './access/pageAddress.js';
 import { PageScopes } from './access/pageScopes.js';
@@ -385,6 +392,8 @@ export interface AppOptions {
   launch?: Launcher;
   /** Shows needs-you system notifications; tests replace it. */
   notifier?: SystemNotifier;
+  /** How this server posts to another environment's link routes; tests replace it. */
+  linkPost?: LinkPost;
 }
 
 /**
@@ -472,6 +481,24 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The page's events, which every feature sends through.
   const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now });
   const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => pageEvents.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => pageEvents.notify(key, NOTICE, { notice }) });
+  // The link between environments: the projects this environment manages, the grants it gives other environments and the notices it sends
+  // the environments that manage its other projects.
+  const managed = (): string[] => Object.entries(settings().projects).filter(([, project]) => project.managedBy === null || project.managedBy.id === environment.id).map(([key]) => key);
+  const linkAccess = new LinkAccess(store.link, () => environment.id, now);
+  const linkSender = new LinkSender({ store: store.link, environment: () => environment.id, projects: () => settings().projects, now, log, changed: () => builder.schedule(), track: (work) => activity.run('notices are being sent', work), ...(options.linkPost === undefined ? {} : { post: options.linkPost }) });
+  const link = linkRoutes({
+    access: linkAccess,
+    environment: () => environment.id,
+    remote: () => remote.current(),
+    whois: keptWhois((address) => tailscaleWhois(exec, tailscaleCli(), address), now),
+    managed,
+    hasSource: (name) => settings().sources[name] !== undefined,
+    operations: store.operations,
+    withAssignment: (url, apply) => sources.withAssignment(url, apply),
+    claim: (event, done) => flow.send(event, (result) => done(result.notice!)).notice!,
+    transaction: (fn) => store.transaction(fn),
+    now,
+  });
   // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
   const linkStates = new LinkStates({
     codeHosts,
@@ -482,7 +509,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     log,
   });
   const builder = new SnapshotBuilder({
-    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries() }),
+    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries(), link: linkSender.view() }),
     defect,
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, registered.all(), defect);
@@ -657,6 +684,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   services.start();
   linkStates.start();
   conversation.start();
+  linkSender.start();
 
   // How a command that starts a session shows it on the page that sent it.
   const pageShows = {
@@ -686,6 +714,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current()),
+    ...linkCommands({ access: linkAccess, sender: linkSender, remote: () => remote.current(), managed }),
     ...newSessionRoutes({
       harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
       folderRoots: () => folderRootsOf(store.pageState.recentFolders(), views().snapshot),
@@ -782,7 +811,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     routes,
     activity,
-    ...pageApp({ access: store.access, environment: () => environment.id, now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+    ...pageApp({ access: store.access, link, environment: () => environment.id, now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), now }),
     busy: () => store.sessions.activeSessions().length > 0,
@@ -795,6 +824,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       config.stop();
       services.stop();
       linkStates.stop();
+      void linkSender.stop();
       remote.stop();
 
       await closeWhenQuiet({

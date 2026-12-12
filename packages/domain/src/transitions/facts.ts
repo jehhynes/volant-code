@@ -85,6 +85,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'pool-retriaged':
     case 'claim-released':
     case 'claim-reported':
+    case 'environment-claimed':
     case 'ticket-reported':
       return assignmentLine(fact, context.ticketId, context.key);
     case 'triaged':

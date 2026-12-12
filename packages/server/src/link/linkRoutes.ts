@@ -1,0 +1,228 @@
+// The managing side of the link between environments (docs/multi-environment.md § The link between servers): another environment pairs with
+// this one, asks it to prove the pairing's secret, and sends it notices, each a claim from that environment.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { REFUSAL } from '@volant/shared/routes/route';
+import { PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
+import type { Protocol } from '@volant/shared/routes/pageRoutes';
+import { LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR } from '@volant/shared/routes/linkRoutes';
+import type { NoticeAnswer, NoticeInput } from '@volant/shared/routes/linkRoutes';
+import type { AssignmentLookup } from '@volant/domain/contract/source';
+import type { Schema } from '@volant/shared/routes/schema';
+import { linkProof } from '../access/linkAccess.js';
+import type { LinkAccess, LinkCallerIdentity } from '../access/linkAccess.js';
+import { linkCaller } from '../access/linkCaller.js';
+import type { WhoIsReader } from '../access/linkCaller.js';
+import type { RemoteAccess } from '../access/pageAccess.js';
+import type { EnvironmentClaimEvent } from '../transitions/claimStore.js';
+import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
+import type { Operations } from '../routes/operations.js';
+import { failed, json, readJson } from '../routes/jsonReplies.js';
+
+/** The operation a notice is recorded under, per sending environment and request ID. */
+export const NOTICE_COMMAND = 'link-notice';
+
+/** A link route's answer. */
+export interface LinkReply {
+  status: number;
+  body: unknown;
+}
+
+export interface LinkRoutesDeps {
+  access: LinkAccess;
+  /** This environment's ID. */
+  environment(): string;
+  remote(): RemoteAccess;
+  whois: WhoIsReader;
+  /** The projects this environment manages now: those whose `managedBy` names it or is left out. */
+  managed(): string[];
+  /** Whether this environment has a source by this name configured. */
+  hasSource(name: string): boolean;
+  operations: Operations;
+  /** Reads the ticket's current assignment through the source that holds it and applies `apply` before the source's next read (`SourcesService.withAssignment`). */
+  withAssignment<T>(url: string, apply: (name: string, lookup: Exclude<AssignmentLookup, { error: string }>) => T): Promise<{ value: T } | { error: string }>;
+  /** Applies another environment's claim in one store transaction; `done` runs with its answer inside it. */
+  claim(event: EnvironmentClaimEvent, done: (answer: NoticeAnswer) => void): NoticeAnswer;
+  /** Records a notice's answer that no claim applied, in a transaction of its own. */
+  transaction(fn: () => void): void;
+  now(): number;
+}
+
+/** Why two sides' protocols do not work together, naming the computer to update; null when they fit. */
+export function incompatible(mine: Protocol, theirs: Protocol, theirMachine: string): string | null {
+  const fit = protocolFit(mine, theirs);
+
+  return fit === 'fits' ? null : fit === 'environment' ? `${theirMachine} runs an older Volant Code. Update Volant Code on ${theirMachine}.` : `${theirMachine} runs a newer Volant Code than this computer. Update Volant Code on this computer.`;
+}
+
+const refusal = (status: number, error: string, code?: string): LinkReply => ({ status, body: code === undefined ? { error } : { error, code } });
+
+/**
+ * The link routes. Each call is admitted by `linkCaller` before its body counts: through `tailscale serve`, from another machine of the
+ * tailnet that Tailscale names. Pairing uses up a link code; the challenge answers only the machine a grant was given to; the notice takes the
+ * grant's token, and its sender is the grant's, never the message's.
+ */
+export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMessage, response: ServerResponse, path: string): void } {
+  // A notice being applied, by its operation, so a repeat sent meanwhile shares its answer.
+  const running = new Map<string, { input: string; reply: Promise<LinkReply> }>();
+
+  const pair = (caller: LinkCallerIdentity, input: typeof LINK_PAIR.input extends Schema<infer T> ? T : never): LinkReply => {
+    const own = deps.environment();
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
+
+    if (input.manager !== own) {
+      return refusal(409, `This is environment ${own}, not ${input.manager}. Check the project's managing environment in Settings › Projects.`);
+    }
+
+    if (input.environment === own) {
+      return refusal(409, 'An environment does not pair with itself.');
+    }
+
+    if (unfit !== null) {
+      return refusal(409, unfit, REFUSAL.incompatible);
+    }
+
+    const projects = deps.access.use(input.code, caller.host);
+
+    if (projects === null) {
+      return refusal(403, 'That code is wrong or has expired. Take a new one from Pair an environment in Settings › Devices on the managing environment.', REFUSAL.wrongCode);
+    }
+
+    if (!projects.includes(input.project)) {
+      return refusal(403, `That code does not cover project ${input.project}; this environment manages ${projects.join(', ') || 'no project'}.`);
+    }
+
+    const { token, grant } = deps.access.grant(input.environment, caller, projects);
+
+    return { status: 200, body: { environment: own, protocol: PROTOCOL, token, secret: grant.secret, projects } };
+  };
+
+  const challenge = (caller: LinkCallerIdentity, input: typeof LINK_CHALLENGE.input extends Schema<infer T> ? T : never): LinkReply => {
+    const own = deps.environment();
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
+
+    if (input.manager !== own) {
+      return refusal(409, `This is environment ${own}, not ${input.manager}.`);
+    }
+
+    if (unfit !== null) {
+      return refusal(409, unfit, REFUSAL.incompatible);
+    }
+
+    const grant = deps.access.grantOf(input.environment, caller);
+
+    if (grant === null) {
+      return refusal(401, 'This environment holds no pairing with that environment from this machine. Pair again.', REFUSAL.linkRevoked);
+    }
+
+    return { status: 200, body: { protocol: PROTOCOL, proof: linkProof(grant.secret, { manager: own, sender: grant.sender, origin: `https://${caller.host}`, nonce: input.nonce, protocol: PROTOCOL }) } };
+  };
+
+  const notice = (caller: LinkCallerIdentity, input: NoticeInput): Promise<LinkReply> => {
+    const grant = deps.access.holder(input.token, caller);
+
+    if (grant === null) {
+      return Promise.resolve(refusal(401, 'This environment no longer holds that pairing. Pair again.', REFUSAL.linkRevoked));
+    }
+
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
+
+    if (unfit !== null) {
+      return Promise.resolve(refusal(409, unfit, REFUSAL.incompatible));
+    }
+
+    if (!grant.projects.includes(input.project)) {
+      return Promise.resolve(refusal(403, `The pairing does not cover project ${input.project}.`));
+    }
+
+    // A repeat answers as the first did, whatever changed since; one with other details is refused.
+    const { token: _token, protocol: _protocol, ...payload } = input;
+    const key = operationKey(`environment:${grant.sender}`, NOTICE_COMMAND, input.requestId, payload);
+    const id = `${key.actor}\n${key.opId}`;
+    const earlier = running.get(id);
+
+    if (earlier !== undefined) {
+      return earlier.input === key.input ? earlier.reply : Promise.resolve(refusal(409, OPERATION_REUSED));
+    }
+
+    const answered = repeated<NoticeAnswer>(deps.operations, key);
+
+    if (answered !== null) {
+      return Promise.resolve(answered);
+    }
+
+    if (!deps.managed().includes(input.project)) {
+      return Promise.resolve(refusal(409, `This environment does not manage project ${input.project}.`));
+    }
+
+    if (!deps.hasSource(input.source)) {
+      return Promise.resolve(refusal(409, `This environment has no source named ${input.source}.`));
+    }
+
+    const recorded = (answer: NoticeAnswer): void => record(deps.operations, key, answer, deps.now());
+    const work = deps
+      .withAssignment(input.url, (name, lookup): NoticeAnswer => {
+        if (name !== input.source || lookup.ticket.sourceKey !== input.sourceKey) {
+          const answer: NoticeAnswer = { answer: 'refused', reason: `This environment holds ${input.url} under another source or key.` };
+
+          deps.transaction(() => recorded(answer));
+          return answer;
+        }
+
+        const { open: _open, ...ticket } = lookup.ticket;
+
+        return deps.claim({ type: 'environment-claim', environment: grant.sender, machine: grant.machine, source: name, ...ticket, key: input.key, current: lookup.ticket.open ? lookup.assignmentKey : null }, recorded);
+      })
+      .then((result): LinkReply => ('error' in result ? refusal(503, `The ticket's assignment could not be read: ${result.error}`) : { status: 200, body: result.value }))
+      .finally(() => running.delete(id));
+
+    running.set(id, { input: key.input, reply: work });
+    return work;
+  };
+
+  return {
+    answer(request, response, path) {
+      const route = path === LINK_PAIR.path ? LINK_PAIR : path === LINK_CHALLENGE.path ? LINK_CHALLENGE : path === LINK_NOTICE.path ? LINK_NOTICE : null;
+
+      if (request.method !== 'POST' || route === null) {
+        request.resume();
+        json(response, 404, { error: 'not found' });
+        return;
+      }
+
+      linkCaller(request.headers, request.socket.remoteAddress, deps.remote(), deps.whois)
+        .then(async (caller): Promise<LinkReply> => {
+          if ('refused' in caller) {
+            request.resume();
+            return refusal(403, caller.refused, REFUSAL.address);
+          }
+
+          if (!/^application\/json\b/.test(request.headers['content-type'] ?? '')) {
+            request.resume();
+            return refusal(415, 'Send JSON.');
+          }
+
+          const body = await readJson(request);
+
+          if (route === LINK_PAIR) {
+            const input = LINK_PAIR.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : pair(caller, input.value);
+          }
+
+          if (route === LINK_CHALLENGE) {
+            const input = LINK_CHALLENGE.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : challenge(caller, input.value);
+          }
+
+          const input = LINK_NOTICE.input.parse(body);
+
+          return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : notice(caller, input.value);
+        })
+        .then(
+          (reply) => json(response, reply.status, reply.body),
+          (error: unknown) => failed(response, error),
+        );
+    },
+  };
+}

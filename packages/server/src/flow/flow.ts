@@ -29,8 +29,9 @@ import { applyDelete } from '../transitions/deletionStore.js';
 import type { DeleteEvent } from '@volant/domain/transitions/deletion';
 import type { StopTarget } from '@volant/domain/contract/harness';
 import { applySessionReport } from '../reports/reportsStore.js';
-import { applyClaim, releaseUnownedClaims } from '../transitions/claimStore.js';
-import type { ClaimEvent } from '../transitions/claimStore.js';
+import { applyClaim, applyEnvironmentClaim, releaseUnownedClaims } from '../transitions/claimStore.js';
+import type { ClaimEvent, EnvironmentClaimEvent } from '../transitions/claimStore.js';
+import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import type { AdhocEvent, ConversationTitleEvent } from '@volant/domain/transitions/adhoc';
 import { applyConversationTitle, applyNewSession } from '../transitions/adhocStore.js';
 import type { Store } from '../db/store.js';
@@ -62,6 +63,7 @@ export type ReportInput = { kind: string } & Record<string, unknown>;
 export type FlowEvent =
   | AssignmentEvent
   | ClaimEvent
+  | EnvironmentClaimEvent
   | { type: 'poll-failed'; source: string; error: string }
   | TriageEvent
   | StartEvent
@@ -110,6 +112,8 @@ export interface FlowResult {
   refused: string | null;
   /** What the event made: the work item of a prompt, New session or Run now, or the session New session in this work item… started. */
   made?: Made;
+  /** What another environment's notice did. */
+  notice?: NoticeAnswer;
 }
 
 /** Decides what one event changes and which actions the server runs. Call it inside one store transaction. */
@@ -158,7 +162,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       store.recordFact(fact);
     }
 
-    return { actions: flow.actions, refused: null, ...(flow.made === null ? {} : { made: flow.made }) };
+    return { actions: flow.actions, refused: null, ...(flow.made === null ? {} : { made: flow.made }), ...(flow.notice === null ? {} : { notice: flow.notice }) };
   } finally {
     store.endEvent();
   }
@@ -171,6 +175,8 @@ class Flow {
   fact: HistoryFact | null = null;
   /** What the event made, for the command that sent it. */
   made: Made | null = null;
+  /** What another environment's notice did, for the route that received it. */
+  notice: NoticeAnswer | null = null;
   /** What the areas' writes read besides the store, adding the actions they ask for to this event's. */
   readonly writes: ObservationContext;
 
@@ -208,6 +214,13 @@ class Flow {
         return applyPoll(store, event, writes);
       case 'claim':
         return refuseWith(applyClaim(store, event, now));
+      case 'environment-claim': {
+        const { answer, fact } = applyEnvironmentClaim(store, event, now);
+
+        this.notice = answer;
+        this.fact = fact;
+        return;
+      }
       case 'poll-failed':
         return;
       case 'tick':

@@ -1,3 +1,4 @@
+import type { LinkPeerView } from '@volant/shared/routes/linkRoutes';
 import type { HarnessDeclarations, HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Approval, Comment, Link, Harness, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
@@ -28,6 +29,8 @@ import type { KeyLabels, RepoKeys } from './rows.js';
 /** What the runtime holds in memory that a snapshot shows; structured-cloneable, so a worker can take it as one message. */
 export interface SnapshotInputs {
   settings: Settings;
+  /** The projects this environment runs and another environment manages, with their pairings and waiting notices. */
+  link?: LinkPeerView[];
   playbooks: Array<[string, Playbook]>;
   settingsError: string | null;
   playbookErrors: Array<{ name: string; error: string }>;
@@ -146,6 +149,8 @@ export interface Snapshot {
   namespaces: Record<string, string>;
   /** The folder holding settings.json. */
   configDir: string;
+  /** The projects this environment runs and another environment manages, with their pairings and waiting notices; absent with none. */
+  link?: LinkPeerView[];
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
   /** How rows shorten other repositories' keys. */
   repoKeys: RepoKeys;
@@ -335,6 +340,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name) })),
     namespaces: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, source.namespace])),
     configDir: inputs.configDir,
+    ...(inputs.link === undefined || inputs.link.length === 0 ? {} : { link: inputs.link }),
     errors: {
       settings: settingsError,
       playbooks: playbookErrors.map((entry) => `${entry.name}: ${entry.error}`),

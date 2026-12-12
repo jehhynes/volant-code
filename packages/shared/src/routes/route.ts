@@ -77,6 +77,10 @@ export const REFUSAL = {
   worktreeGone: 'worktree-gone',
   /** A pairing code that is wrong or has expired (403). */
   wrongCode: 'wrong-code',
+  /** A link token this environment no longer holds, as after Devices revoked it (401). */
+  linkRevoked: 'link-revoked',
+  /** Another environment whose protocol does not fit this one's (409); the text names the computer to update. */
+  incompatible: 'incompatible',
   /** A switch of a session's mode that would end background work the operator has not agreed to end (409); the text names the work. */
   backgroundWork: 'background-work',
 } as const;

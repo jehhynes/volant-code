@@ -10,6 +10,7 @@ import { ConversationQueries } from './conversation.js';
 import { ClaimQueries } from './claims.js';
 import { ScheduleStateQueries } from './scheduleStates.js';
 import { EnvironmentQueries } from './environment.js';
+import { LinkQueries } from './link.js';
 import { OperationQueries } from './operations.js';
 import { AccessQueries } from './access.js';
 import { PageStateQueries } from './pageState.js';
@@ -142,6 +143,7 @@ export class Store {
   readonly schedules: ScheduleStateQueries;
   /** This environment's ID. */
   readonly environment: EnvironmentQueries;
+  readonly link: LinkQueries;
   /** The event whose changes are recorded; its ID is null until it is stored, and `writes` counts its recorded writes. */
   #event: (EventRecord & { id: number | null; fact: boolean; writes: number }) | null = null;
 
@@ -162,6 +164,7 @@ export class Store {
     this.operations = new OperationQueries(db);
     this.schedules = new ScheduleStateQueries(db);
     this.environment = new EnvironmentQueries(db);
+    this.link = new LinkQueries(db);
   }
 
   /**

@@ -12,9 +12,9 @@ export interface Protocol {
 }
 
 /** This build's protocol, the page's and the server's alike. */
-export const PROTOCOL: Protocol = { version: 2, oldest: 2, capabilities: [] };
+export const PROTOCOL: Protocol = { version: 2, oldest: 2, capabilities: ['notice'] };
 
-const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSchema, oldest: integerSchema, capabilities: arrayOf(stringSchema) });
+export const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSchema, oldest: integerSchema, capabilities: arrayOf(stringSchema) });
 
 /**
  * Whether two sides' protocols work together, or which side is too old: `environment` when the environment's version is below the page's oldest,

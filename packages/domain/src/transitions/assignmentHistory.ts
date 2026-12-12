@@ -13,6 +13,8 @@ export type AssignmentFact =
   | { type: 'claim-released'; released: { ticketId: number; reason: 'unassigned' | 'reassigned' }[] }
   /** A session reported that it claims the ticket's assignment, or released it. */
   | { type: 'claim-reported'; release: boolean }
+  /** Another environment's notice claimed the ticket's assignment (docs/multi-environment.md § The link between servers), and what it did. */
+  | { type: 'environment-claimed'; machine: string; outcome: 'applied' | 'refused' | 'stale'; reason: string | null }
   /**
    * A ticket report an earlier server took: the source's ticket and the playbook it names; `from`: the ad-hoc ticket the
    * work moved from, null for a report that moved nothing, such as a retry after a lost reply.
@@ -43,6 +45,12 @@ export function assignmentLine(fact: AssignmentFact, ticketId: number, key: Tick
     }
     case 'claim-reported':
       return { category: 'report', icon: 'issues', text: fact.release ? 'Released the claim' : 'Claimed the assignment' };
+    case 'environment-claimed':
+      return fact.outcome === 'applied'
+        ? { category: 'ticket', icon: 'issues', text: `Assignment claimed by environment ${fact.machine}`, says: ['claimKey'] }
+        : fact.outcome === 'stale'
+          ? { category: 'ticket', icon: 'issues', text: `Environment ${fact.machine} claimed an earlier assignment; nothing changed` }
+          : { category: 'ticket', icon: 'issues', text: `Environment ${fact.machine} works on it too`, ...(fact.reason === null ? {} : { detail: fact.reason }) };
     // The ticket's own field changes are the move itself, so the entry lists none.
     case 'ticket-reported': {
       const target = `${key({ source: fact.source, sourceKey: fact.sourceKey })}${fact.playbook ? ` as ${fact.playbook}` : ''}`;

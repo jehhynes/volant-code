@@ -13,7 +13,7 @@ import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommand
 
 const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'pick-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'customize']);
 
-const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
+const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'environment-claim', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
 
 /**
  * Whether the event is logged even when it changes nothing, because it records a request, a report or an outcome: a stop that ended a
@@ -178,7 +178,7 @@ export function recordRequest(store: Store, fact: HistoryFact | null): void {
 /** The ticket, work item and session an event names, when it names one that exists. */
 function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId' | 'workItemId' | 'sessionId'> {
   const none = { ticketId: null, workItemId: null, sessionId: null };
-  if (event.type === 'claim') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
+  if (event.type === 'claim' || event.type === 'environment-claim') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
   const ofItem = (workItemId: number | null, sessionId: string | null = null) => {
     const item = workItemId === null ? null : store.work.workItem(workItemId);
     return item === null ? none : { ticketId: item.ticketId, workItemId: item.id, sessionId };

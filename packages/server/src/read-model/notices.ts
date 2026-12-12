@@ -238,10 +238,33 @@ export function noticeHash(text: string): string {
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** The bell's notices and one-time notices the snapshot holds. */
-export function noticesOf(snapshot: Snapshot): { notices: Notice[]; info: InfoNotice[] } {
+export function noticesOf(snapshot: Snapshot, now: number): { notices: Notice[]; info: InfoNotice[] } {
   const holder = holderNotices(snapshot);
 
-  return { notices: [...errorNotices(snapshot), ...movedNotices(snapshot), ...setupNotices(snapshot), ...orphanNotices(snapshot.held ?? []), ...holder.notices], info: holder.info };
+  return { notices: [...errorNotices(snapshot), ...movedNotices(snapshot), ...setupNotices(snapshot), ...linkNotices(snapshot, now), ...orphanNotices(snapshot.held ?? []), ...holder.notices], info: holder.info };
+}
+
+/** How long a notice waits unanswered before the bell says so. */
+export const NOTICE_LATE_MS = 10 * 60_000;
+
+/**
+ * The link's notices: a project this environment runs and another manages, with no pairing that covers it, so its notices wait; and one whose
+ * oldest notice got no answer for `NOTICE_LATE_MS`, with how long and why.
+ */
+export function linkNotices(snapshot: Pick<Snapshot, 'link'>, now: number): Notice[] {
+  return (snapshot.link ?? []).flatMap((peer): Notice[] => {
+    const where = `environment ${peer.manager}${peer.address === null ? '' : ` at ${peer.address}`}`;
+
+    if (!peer.paired) {
+      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `${peer.project}: not paired with its managing ${where}, so it is not told of work started here. Pair in Settings › Projects.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } }];
+    }
+
+    const minutes = peer.waitingSince === null ? 0 : Math.floor((now - peer.waitingSince) / 60_000);
+
+    return peer.waitingSince !== null && now - peer.waitingSince >= NOTICE_LATE_MS
+      ? [{ id: `link:waiting:${peer.project}:${peer.manager}`, class: 'transient', text: `${peer.project}: ${plural(peer.waiting, 'notice has', 'notices have')} waited ${String(minutes)} minutes for ${where}${peer.lastError === null ? '.' : `: ${peer.lastError}`}`, dismiss: 'memory' }]
+      : [];
+  });
 }
 
 /**

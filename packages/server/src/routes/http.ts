@@ -10,6 +10,7 @@ import type { Access, ArtifactRoute, ControlRoute } from '@volant/shared/routes/
 import { CONSOLE_STREAM } from '@volant/shared/routes/sessionInputRoutes';
 import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PAIR_PAGE, PAGE_PING, PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { PAGE_STREAM } from '@volant/shared/routes/pageEvents';
+import { LINK_PATHS } from '@volant/shared/routes/linkRoutes';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
@@ -81,6 +82,8 @@ export interface PageRoutes {
   console?(scope: WorkItemScope & { sessionId: string }, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void };
   /** What the page's own routes need of the browser extension. */
   browser?: PageBrowser;
+  /** The link routes other environments call through `tailscale serve`, answered before the page's sign-in; none without it. */
+  link?: { answer(request: IncomingMessage, response: ServerResponse, path: string): void };
 }
 
 /** Whether the page lets the extension frame it, and the extension's download. */
@@ -225,7 +228,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     ...(options.onRestart === undefined ? [] : [handleRoute(RESTART, async () => options.onRestart!())]),
   ];
   // The router answers a page's pairing itself (`pairPage`), before any sign-in.
-  const isDeclared = (path: string): boolean => path === PAGE_PAIR_PAGE.path || routes.has(path) || streamRoutes.has(path) || controlRoutes.has(path) || artifactRoutes.some((one) => one.route.path === path);
+  const isDeclared = (path: string): boolean => path === PAGE_PAIR_PAGE.path || LINK_PATHS.includes(path) || routes.has(path) || streamRoutes.has(path) || controlRoutes.has(path) || artifactRoutes.some((one) => one.route.path === path);
 
   for (const handler of [...(options.routes ?? []), ...lifecycleRoutes, ...pageRoutes]) {
     if (isDeclared(handler.route.path)) {
@@ -258,12 +261,18 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     // A post with the page's cookie, or a declared upload, and without the server token is the page's: one of its commands, or 404.
     const pagePost = request.method === 'POST' && request.headers.authorization === undefined && (request.headers.cookie !== undefined || upload !== null);
 
-    if (page === undefined || (!isPageRoute && !pagePost) || controlRoutes.has(path)) {
+    if (page === undefined || (!isPageRoute && !pagePost && !(page.link !== undefined && LINK_PATHS.includes(path))) || controlRoutes.has(path)) {
       return false;
     }
 
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('X-Content-Type-Options', 'nosniff');
+
+    // Another environment's server, which holds no page sign-in: the link routes check their caller themselves.
+    if (page.link !== undefined && LINK_PATHS.includes(path)) {
+      page.link.answer(request, response, path);
+      return true;
+    }
 
     // Another name for this machine, as a DNS rebinding attack uses, never reaches the page, nor a proxied request that does not come from an
     // allowed remote host and login over HTTPS. The port is the one the request came in on.

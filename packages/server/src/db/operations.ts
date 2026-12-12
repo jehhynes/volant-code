@@ -23,7 +23,8 @@ export class OperationQueries {
   constructor(db: DatabaseSync) {
     this.#find = db.prepare('SELECT input, result FROM operations WHERE actor = ? AND command = ? AND opId = ?');
     this.#save = db.prepare('INSERT INTO operations (actor, command, opId, input, result, at) VALUES (?, ?, ?, ?, ?, ?)');
-    this.#trim = db.prepare('DELETE FROM operations WHERE at < ?');
+    // Another environment's notice is answered once for as long as it may be sent again, so its answer is never dropped.
+    this.#trim = db.prepare("DELETE FROM operations WHERE at < ? AND command != 'link-notice'");
     this.#settle = db.prepare('UPDATE operations SET result = ? WHERE actor = ? AND command = ? AND opId = ?');
   }
 

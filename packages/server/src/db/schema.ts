@@ -101,6 +101,69 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE artifacts ADD COLUMN legacyName TEXT;
   CREATE TABLE artifactFolderMoves (workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE);
   INSERT INTO artifactFolderMoves (workItemId) SELECT id FROM workItems;`,
+  // 124: the link between environments (docs/multi-environment.md § The link between servers): a claim held by another environment in place
+  // of a session; the grants this environment gave other environments and the pairings it holds with managing environments; the notices it
+  // queues for them; and the environment each ticket was last worked in by a notice.
+  `CREATE TABLE claimsNext (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticketId INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    sessionId TEXT,
+    workItemId INTEGER,
+    playbook TEXT,
+    environment TEXT,
+    UNIQUE (ticketId, key),
+    CHECK ((environment IS NULL AND sessionId IS NOT NULL AND workItemId IS NOT NULL AND playbook IS NOT NULL) OR (environment IS NOT NULL AND sessionId IS NULL AND workItemId IS NULL AND playbook IS NULL))
+  );
+  INSERT INTO claimsNext (id, ticketId, key, at, sessionId, workItemId, playbook) SELECT id, ticketId, key, at, sessionId, workItemId, playbook FROM claims;
+  DROP TABLE claims;
+  ALTER TABLE claimsNext RENAME TO claims;
+  CREATE TABLE linkGrants (
+    tokenHash TEXT PRIMARY KEY,
+    issuer TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    machine TEXT NOT NULL,
+    login TEXT,
+    projects TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    usedAt INTEGER NOT NULL,
+    UNIQUE (issuer, sender)
+  );
+
+  CREATE TABLE linkPeers (
+    self TEXT NOT NULL,
+    manager TEXT NOT NULL,
+    address TEXT NOT NULL,
+    token TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    projects TEXT NOT NULL,
+    pairedAt INTEGER NOT NULL,
+    PRIMARY KEY (self, manager)
+  );
+
+  CREATE TABLE linkNotices (
+    requestId TEXT PRIMARY KEY,
+    self TEXT NOT NULL,
+    project TEXT NOT NULL,
+    source TEXT NOT NULL,
+    sourceKey TEXT NOT NULL,
+    url TEXT NOT NULL,
+    key TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    answer TEXT,
+    answeredAt INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    lastError TEXT
+  );
+  CREATE INDEX linkNoticesWaiting ON linkNotices (self, createdAt) WHERE answer IS NULL;
+
+  CREATE TABLE ticketWork (
+    ticketId INTEGER PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -460,10 +523,12 @@ export const SCHEMA = `
     ticketId INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
     key TEXT NOT NULL,
     at INTEGER NOT NULL,
-    sessionId TEXT NOT NULL,
-    workItemId INTEGER NOT NULL,
-    playbook TEXT NOT NULL,
-    UNIQUE (ticketId, key)
+    sessionId TEXT,
+    workItemId INTEGER,
+    playbook TEXT,
+    environment TEXT,
+    UNIQUE (ticketId, key),
+    CHECK ((environment IS NULL AND sessionId IS NOT NULL AND workItemId IS NOT NULL AND playbook IS NOT NULL) OR (environment IS NOT NULL AND sessionId IS NULL AND workItemId IS NULL AND playbook IS NULL))
   );
 
   CREATE TABLE events (
@@ -486,5 +551,51 @@ export const SCHEMA = `
     machine TEXT,
     createdAt INTEGER NOT NULL,
     copiedFrom TEXT
+  );
+
+  CREATE TABLE linkGrants (
+    tokenHash TEXT PRIMARY KEY,
+    issuer TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    machine TEXT NOT NULL,
+    login TEXT,
+    projects TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    usedAt INTEGER NOT NULL,
+    UNIQUE (issuer, sender)
+  );
+
+  CREATE TABLE linkPeers (
+    self TEXT NOT NULL,
+    manager TEXT NOT NULL,
+    address TEXT NOT NULL,
+    token TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    projects TEXT NOT NULL,
+    pairedAt INTEGER NOT NULL,
+    PRIMARY KEY (self, manager)
+  );
+
+  CREATE TABLE linkNotices (
+    requestId TEXT PRIMARY KEY,
+    self TEXT NOT NULL,
+    project TEXT NOT NULL,
+    source TEXT NOT NULL,
+    sourceKey TEXT NOT NULL,
+    url TEXT NOT NULL,
+    key TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    answer TEXT,
+    answeredAt INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    lastError TEXT
+  );
+  CREATE INDEX linkNoticesWaiting ON linkNotices (self, createdAt) WHERE answer IS NULL;
+
+  CREATE TABLE ticketWork (
+    ticketId INTEGER PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    at INTEGER NOT NULL
   );
 `;
