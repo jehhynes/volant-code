@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
 import { serverRecordPath } from '@volant/core/folders/paths';
 import { describe, expect, it } from 'vitest';
+import { USAGE } from '../cli.js';
 import { home, useTestHome, start, startWith } from './serverProcess.js';
 
 useTestHome();
@@ -161,9 +162,21 @@ describe('server entry point', () => {
     }
   });
 
-  it('refuses a command it does not have, such as the removed attach, without starting a server', async () => {
-    expect(await start('attach', 's1').exited).toMatchObject({ code: 1, stderr: 'server.js has no command attach.\n' });
+  it('refuses a command or flag it does not have, such as the removed attach or --bogus, with the usage and without starting a server', async () => {
+    for (const args of [['attach', 's1'], ['--bogus'], ['--stop-now']]) {
+      expect(await start(...args).exited).toMatchObject({ code: 2, stdout: '', stderr: `Unknown option: ${args[0]}\n\n${USAGE}` });
+    }
+
+    expect(await start('start', '--homee=x').exited).toMatchObject({ code: 1, stdout: '' });
     expect(existsSync(serverRecordPath(home))).toBe(false);
+  });
+
+  it('prints the usage for help, --help and -h, and for --help after a command, without starting a server', async () => {
+    for (const args of [['help'], ['--help'], ['-h'], ['--page-port=0', '--help'], ['report', '--help'], ['start', '-h']]) {
+      expect(await start(...args).exited).toMatchObject({ code: 0, stdout: USAGE, stderr: '' });
+    }
+
+    expect(readdirSync(home)).toEqual([]);
   });
 
   it('lists and stops held sessions through the server, with exit codes for usage, refusal and nothing answering', async () => {

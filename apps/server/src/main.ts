@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { parseInvocation, USAGE } from './cli.js';
 import { dirname, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
@@ -601,23 +602,28 @@ let writeError = (text: string): void => {
 async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
-  if (argv[0] === 'report' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
+  const invocation = parseInvocation(argv);
+
+  if (invocation.kind === 'help') {
+    process.stdout.write(USAGE);
+
+    return 0;
+  }
+
+  if (invocation.kind === 'unknown') {
+    process.stderr.write(`Unknown option: ${invocation.option}\n\n${USAGE}`);
+
+    return 2;
+  }
+
+  if (invocation.kind === 'command') {
     // A session runs `<home folder>/.volant/server.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
-    const rest = argv.slice(1).filter((argument) => !argument.startsWith('--home'));
+    const rest = argv.slice(1).filter((argument) => argument !== '--home' && !argument.startsWith('--home='));
 
     const commands = { report, holder, web, restart, start, autostart, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
 
-    return commands[argv[0] as keyof typeof commands](home, rest);
-  }
-
-  // Serving takes only --name=value flags, so a word is a command this bundle does not have, which must not start a server.
-  const unknown = argv.find((argument) => !argument.startsWith('--'));
-
-  if (unknown !== undefined) {
-    process.stderr.write(`server.js has no command ${unknown}.\n`);
-
-    return 1;
+    return commands[invocation.command](home, rest);
   }
 
   const home = flag(argv, 'home') || homedir();
