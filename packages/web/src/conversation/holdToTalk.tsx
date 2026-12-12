@@ -1,18 +1,6 @@
-// The experimental hold-to-talk button (`web.holdToTalk`): on a touch screen with speech recognition, a round mic in the screen's bottom right
-// corner, where a right thumb rests on a tablet held in both hands, while a work item is in view and the composer is hidden, as on another tab
-// or under the maximized column: not on the phone's list, Task Manager, Settings, the worktree browser or a pool ticket, nor while the composer
-// shows, on any layout, as while another work item opens, whose own mic is then the only one. A press anywhere in the invisible zone around it (composer.css) holds it. Held, it
-// takes dictation with the browser's speech recognition (dictation.ts) and shows the words on a line beside it; released, it sends them alone
-// through the composer's Send path to the work item shown once every word is final; slid clearly away (`HOLD_CANCEL_PX`, pressHold.ts, whose
-// press the composer's mic shares), it drops them. While the work item cannot take the words (a session that takes no message, the
-// composer's last dictated words not yet in) it stays in its corner, dimmed, and a press says why instead of listening.
-// Only this module writes the `holdToTalk` slice. One dictation at a time: a hold ends when another of the page's mics starts.
-// A hold that ends before its release, other than by sliding off, as when the composer comes to show, sends nothing and puts its words below
-// its work item's draft, with why.
-// The hold-to-talk key (`web.holdToTalkKey`, Ctrl+Space by default) holds the same way on any device with speech recognition, the button on or
-// not, while a work item is in view and the focus is not in another text field, a menu, a dialog or the console (`keyFree`): while the composer
-// shows, it holds the composer's mic, whose tap and hold it shares; otherwise its words show on the button's line, drawn alone without the
-// button, and go alone. Esc cancels, dropping the words, and a tap turns the composer's dictation on, as the mic's tap does.
+// The experimental hold-to-talk button (`web.holdToTalk`) and key (`web.holdToTalkKey`): held, they dictate (dictation.ts); released, the words
+// go through the composer's Send path. A hold keeps the work item and session it started in, so its words never go to one opened meanwhile.
+// Only this module writes the `holdToTalk` slice; one dictation runs at a time across the page's mics. See docs/product.md for the gestures.
 import { parseKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 import type { VNode } from 'preact';
@@ -102,8 +90,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, mic: 'off', ...IDLE });
   const voice = composer.voice;
   const set = (change: Partial<HoldState>): void => slice.set({ ...slice.get(), ...change });
-  /** The work item and session a hold started in, which its words go to; null while idle. */
-  /** The work item a hold started in, by its key (`itemKey`), and its session. */
+  /** The work item a hold started in, by its key (`itemKey`), and its session, which its words go to; null while idle. */
   let target: { workItemId: string; sessionId: string } | null = null;
   /** Whether the recognition has not ended yet, and why it stopped when the operator did not ask, until its end is handled. */
   let running = false;
