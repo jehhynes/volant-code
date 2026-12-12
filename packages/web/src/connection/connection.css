@@ -12,7 +12,7 @@
 }
 .conn-banner-text { flex: 1; min-width: 0; }
 .conn-banner button, .conn-update button, .conn-primary { font: inherit; border: 0; border-radius: var(--vc-radius-control); padding: var(--vc-button-padding-y) var(--vc-button-padding-x-compact); color: var(--vc-button-foreground); background: var(--vc-button); cursor: pointer; text-decoration: none; }
-.conn-banner button:hover, .conn-update button:hover, .conn-primary:hover { background: var(--vc-button-hover); }
+@media (hover: hover) { .conn-banner button:hover, .conn-update button:hover, .conn-primary:hover { background: var(--vc-button-hover); } }
 /* Outside the phone's layout the conversation's banner says it for both, since the list and the conversation show side by side. */
 :where(html:not(.phone)) .side > .conn-banner-host { display: none; }
 #root.stale #list, #root.stale #panel, #root.stale .detail-body { opacity: 0.6; }

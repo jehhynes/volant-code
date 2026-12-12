@@ -138,7 +138,7 @@ describe('the theme copy', () => {
     const dim = BACKGROUND_FIELDS.find((field) => field.key === 'dim')!.default as number;
     // A typical image's light and dark areas once blurred, a bright sky and a night scene, and the extremes, a white and a black image.
     const images = { bright: '#c8c8c8', dark: '#282828', white: '#ffffff', black: '#000000' };
-    const hover = /html\.page-background \.row:hover \{ --vc-row-muted: color-mix\(in srgb, var\(--vc-muted\) (\d+)%, var\(--vc-foreground\)\); \}/.exec(stylesheet(PAGE_ASSETS['page.css']!.body));
+    const hover = /@media \(hover: hover\) \{ html\.page-background \.row:hover \{ --vc-row-muted: color-mix\(in srgb, var\(--vc-muted\) (\d+)%, var\(--vc-foreground\)\); \}/.exec(stylesheet(PAGE_ASSETS['page.css']!.body));
     /** Two #rrggbb colours mixed in sRGB, `share` of the first. */
     const mix = (first: string, second: string, share: number): string =>
       `#${[1, 3, 5].map((at) => Math.round(parseInt(first.slice(at, at + 2), 16) * share + parseInt(second.slice(at, at + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
@@ -193,7 +193,7 @@ describe('the theme copy', () => {
     expect(css).not.toMatch(/page-background[^{]*tree-open/);
     expect(css).toMatch(/\.tm-table thead th \{[^}]*background: var\(--vc-bar-background\)/);
     // The hovered row's lighter grey is for the image only; without one the hover is unchanged.
-    expect([...css.matchAll(/\n([^{}\n]*\.row:hover[^{}\n]*)\{[^}]*--vc-row-muted/g)].map((rule) => rule[1]!.trim())).toEqual(['html.page-background .row:hover']);
+    expect([...css.matchAll(/(?:\n|@media \(hover: hover\) \{ )([^{}\n]*\.row:hover[^{}\n]*)\{[^}]*--vc-row-muted/g)].map((rule) => rule[1]!.trim())).toEqual(['html.page-background .row:hover']);
   });
 
   it("makes light's bars and list more opaque than its conversation over the background image, and a dark scheme's panes more than a light one's", () => {

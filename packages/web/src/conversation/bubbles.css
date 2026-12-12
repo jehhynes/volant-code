@@ -29,7 +29,8 @@
 /* Above a message that answered a question card: a quoted line per question answered, which goes to the card. Each line keeps to one line, the
    question giving way before the answer. */
 .answer-ref { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.25); box-sizing: border-box; max-width: 100%; margin: 0 0 var(--vc-space) auto; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); border: none; border-left: 2px solid var(--vc-border); border-radius: var(--vc-radius-small); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-em-meta); text-align: left; cursor: pointer;
-  &:hover, &:focus-visible { color: var(--vc-foreground); background: var(--vc-toolbar-hover); outline: none; }
+  &:focus-visible { color: var(--vc-foreground); background: var(--vc-toolbar-hover); outline: none; }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); outline: none; } }
 }
 .answer-ref-line { display: flex; gap: var(--vc-gap-icon); min-width: 0; white-space: nowrap; }
 .answer-ref-mark { flex: none; }
@@ -38,7 +39,8 @@
 
 /* A card's link to the message that answered it, at the end of its footer. */
 .question-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: 60%; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-em-meta); cursor: pointer;
-  &:hover, &:focus-visible { text-decoration: underline; outline: none; background: var(--vc-toolbar-hover); }
+  &:focus-visible { text-decoration: underline; outline: none; background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { text-decoration: underline; outline: none; background: var(--vc-toolbar-hover); } }
   & > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* A card superseded by a later reply can no longer be answered, and is dimmed. */

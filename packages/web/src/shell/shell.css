@@ -111,7 +111,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--vc-roundness); background: var(--vc-scrollbar) padding-box; }
-::-webkit-scrollbar-thumb:hover { background-color: var(--vc-scrollbar-hover); }
+@media (hover: hover) { ::-webkit-scrollbar-thumb:hover { background-color: var(--vc-scrollbar-hover); } }
 ::-webkit-scrollbar-thumb:active { background-color: var(--vc-scrollbar-active); }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: var(--vc-scrollbar) transparent; }
@@ -132,7 +132,8 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
    Artifacts column. */
 .sash { --vc-sash: 4px; display: none; flex: none; position: relative; z-index: var(--vc-z-sash); width: var(--vc-sash); margin: 0 calc(var(--vc-sash) / -2); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s;
-  &:hover, &.dragging, &:focus-visible { background: var(--vc-active); outline: none; }
+  &.dragging, &:focus-visible { background: var(--vc-active); outline: none; }
+  @media (hover: hover) { &:hover { background: var(--vc-active); outline: none; } }
   &.dragging { transition: none; }
 }
 /* While a popup menu (menu.tsx's data-open) or a dialog is open, the sashes take no pointer, so a press beside the popup closes it instead of
@@ -143,7 +144,7 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 }
 :where(html:not(.phone)) .side-sash { display: block; }
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
-button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); }
+@media (hover: hover) { button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); } }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
 /* A toggle that is on, the composer's mic's look: the selected tint and a 1 px ring in the selected colour, an inset shadow, or the control's
    own border where it has one all round, so no toggle changes size. The first rule weighs as its heaviest selector, above each control's own
@@ -162,7 +163,9 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 .scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end) + var(--vc-update-space, 0px)); touch-action: pan-y pinch-zoom;
   /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
      so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
-     everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
+     everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. It sets nothing visible, so
+     it stays outside @media (hover: hover), where touch screens need it. */
+  /* stylelint-disable-next-line volant/hover-in-hover-media */
   & :hover { --vc-touch-target: 1; }
   @media (max-width: 600px) {
     /* A narrow screen gives the conversation its width: less padding round the panes' content. */
@@ -241,7 +244,7 @@ html.page-background {
   & .body.md-doc th { background: var(--vc-hover); }
   & { --vc-selection-inactive: var(--vc-selection-inactive-translucent); }
   /* A hovered row's metadata takes the selected row's lighter grey, readable over the image. */
-  & .row:hover { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); }
+  @media (hover: hover) { & .row:hover { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); } }
   /* Opaque over the image: menus and popovers, which drop their glass, our messages' bubble, tinted over the conversation's colour, and History's sticky toolbar. */
   & :is(.glass, .question-waiting, .qc-menu, .folder-menu) { background: var(--glass-fill); }
   & { --vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) calc(var(--vc-tint) * 15 / 14), var(--vc-chat-background)); }

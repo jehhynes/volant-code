@@ -15,10 +15,12 @@
    160 px and never wider than the view, anchored under the button that opens it and overlapping what is below; 13 px single-line rows in normal
    weight with a gutter for a check mark, a muted note at the right, a rounded highlight inset from the edges, and separators inset from both. */
 .menu-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height-large)); margin: 0; padding: 0 calc(var(--vc-space) * 4) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; white-space: nowrap; cursor: pointer;
-  &:hover, &:focus { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
+  &:focus { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
+  @media (hover: hover) { &:hover { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); } }
   &:disabled { cursor: default; opacity: 0.5; }
   &.submenu-row { padding-left: calc(var(--vc-space) * 4); }
-  &:hover .menu-note, &:focus .menu-note { color: inherit; opacity: 0.8; }
+  &:focus .menu-note { color: inherit; opacity: 0.8; }
+  @media (hover: hover) { &:hover .menu-note { color: inherit; opacity: 0.8; } }
   &[aria-haspopup] > .codicon { margin-left: auto; }
 }
 .menu-gutter { display: flex; flex: none; align-items: center; justify-content: center; width: 28px;

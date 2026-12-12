@@ -54,7 +54,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &::-webkit-search-cancel-button { display: none; }
 }
 .search-range, .search-end button.link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); cursor: pointer; min-height: var(--vc-target, auto); }
-.search-range:hover, .search-end button.link:hover { color: var(--vc-link-hover); text-decoration: underline; }
+@media (hover: hover) { .search-range:hover, .search-end button.link:hover { color: var(--vc-link-hover); text-decoration: underline; } }
 .search-end { padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); }
 .search-none, .search-note { margin: 0 0 var(--vc-space); color: var(--vc-muted); }
 .search-links { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 3); }
@@ -94,7 +94,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .notice-text { margin: 0; overflow-wrap: anywhere; }
 .notice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--vc-space) * 3); margin: calc(var(--vc-space) * 0.5) 0 0; color: var(--vc-muted); }
 .notice-link { display: inline-flex; align-items: center; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  &:hover { color: var(--vc-link-hover); text-decoration: underline; }
+  @media (hover: hover) { &:hover { color: var(--vc-link-hover); text-decoration: underline; } }
   @media (hover: none), (pointer: coarse) { justify-content: center; }
 }
 @media (hover: none), (pointer: coarse) {
@@ -122,7 +122,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
    top of the list while the group's rows scroll under it, until the next group's header pushes it up; mixed with the list's background, so the
    bar is opaque and rows do not show through it. Rows and their menus scroll to below it. */
 .group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--group-head-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x) var(--vc-row-padding-y) calc(var(--vc-space) * 1.5); border: none; background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 10 / 14), var(--vc-content)); color: var(--vc-foreground); text-align: left; cursor: pointer;
-  &:hover { background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 16 / 14), var(--vc-content)); }
+  @media (hover: hover) { &:hover { background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 16 / 14), var(--vc-content)); } }
   & .group-icon { font-size: var(--vc-icon-large); }
 }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
@@ -135,7 +135,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }
 /* Done's date bands: a muted label with its count and a rule, no tint or stripe, which opens or closes its rows. */
 .band-head { display: flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; width: 100%; margin-top: calc(var(--vc-space) * 1.5); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; background: transparent; color: var(--vc-muted); font-size: var(--vc-text-secondary); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-  &:hover { background: var(--vc-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
 }
 .band-title { font-weight: var(--vc-weight-strong); }
 .band-count { margin-left: calc(var(--vc-space) * 0.5); }
@@ -149,8 +149,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.stripe-warning::before { background: var(--vc-status-warning); }
   &.stripe-error::before { background: var(--vc-status-error); }
   &.stripe-turn::before { background: var(--vc-status-turn); }
-  &:hover { background: var(--vc-hover);
-    & .row-source .priority { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--vc-hover), var(--vc-content)); }
+  @media (hover: hover) {
+    &:hover { background: var(--vc-hover);
+      & .row-source .priority { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--vc-hover), var(--vc-content)); }
+    }
   }
   /* The selected row: the selection colour and its stripe the full height; no outline, so only a keyboard focus draws the focus ring. */
   &.selected { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); background: var(--vc-row-selected);
@@ -168,7 +170,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
     & .source-logo { flex: none; width: 14px; height: 14px; }
     & svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }
     &:is([data-action], .clickable) { cursor: pointer;
-      &:hover { opacity: 0.78; }
+      @media (hover: hover) { &:hover { opacity: 0.78; } }
     }
     &:focus-visible { outline-offset: 1px; }
   }
@@ -176,7 +178,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   /* Questions waiting on the operator, after the title: a "?" in the needs-you badge, never a count (the operator's decision, 2026-12-11); its
      click opens the work item at its card. */
   & .questions { flex: none; align-self: center; box-sizing: border-box; width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; cursor: pointer;
-    &:hover { opacity: 0.85; }
+    @media (hover: hover) { &:hover { opacity: 0.85; } }
     &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; }
   }
 }
@@ -211,8 +213,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
     /* A key's source label, such as `gh`, which its icon stands for: hidden from view, read with its number. */
     & .key-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: pre; }
     &[data-action] { cursor: pointer;
-      &:hover { background: var(--vc-toolbar-hover);
-        & .row-link-text { text-decoration: underline; }
+      @media (hover: hover) {
+        &:hover { background: var(--vc-toolbar-hover);
+          & .row-link-text { text-decoration: underline; }
+        }
       }
     }
   }
@@ -285,9 +289,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .icon-strip-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); width: 100%; }
 .icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: calc(var(--vc-font-size) * 24 / 13); line-height: 1; }
-  &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
   &.empty { opacity: 0.45;
-    &:hover { opacity: 0.85; }
+    @media (hover: hover) { &:hover { opacity: 0.85; } }
   }
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); }
 }
@@ -324,7 +328,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :where(html.phone) #root:not(.work-item-open) > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
 .bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--vc-space) * 0.5); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: var(--vc-space) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: calc(var(--vc-font-size) * 20 / 13); line-height: 1; }
-  &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); font-weight: var(--vc-weight-strong); }
 }
 .bottom-bar-label { font-size: var(--vc-text-caption); line-height: 1.2; white-space: nowrap; }
@@ -345,9 +349,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
    keyboard focus shows the focus outline, only a pointer that can hover tints the row, in the list's hover grey, and a tap leaves no highlight
    (the operator's decision). */
 :is(.source-menu, .more-source) .menu-row { -webkit-tap-highlight-color: transparent;
-  &:is(:hover, :focus) { outline: none; background: transparent; color: inherit; }
+  &:focus { outline: none; background: transparent; color: inherit; }
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+  @media (hover: hover) { &:hover { outline: none; background: var(--vc-hover); color: inherit; } }
 }
 .list-row { position: relative; }
 /* A row's menu is fixed to the viewport, placed at its row (`placeRowMenus`, list/listFeature.ts), so the list's scroll box does not clip it; the list rises

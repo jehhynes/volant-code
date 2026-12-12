@@ -14,7 +14,7 @@
     @container (max-width: 479px) { & button[data-action="changes-wrap"] { order: 1; } }
   }
   & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
-    &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); }
+    @media (hover: hover) { &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); } }
     &:disabled { cursor: default; opacity: 0.6; }
   }
   @media (hover: none), (pointer: coarse) {
@@ -29,7 +29,8 @@
   }
 }
 .changes-goto { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 var(--vc-button-padding-x-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; cursor: pointer;
-  &:hover, &.open { background: var(--vc-toolbar-hover); }
+  &.open { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   & .codicon { font-size: var(--vc-icon); }
   & .codicon-chevron-down { font-size: var(--vc-icon-small); }
 }
@@ -40,14 +41,15 @@
 }
 /* After Files, the way back (a file shown, then a range other than every change), then what the diffs compare, cut to its share of the bar. */
 .changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 calc(var(--vc-space) * 0.5) 0 calc(var(--vc-space) * 1.5); color: var(--vc-foreground);
   & .codicon { flex: none; font-size: var(--vc-icon); }
 }
 .changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
-  &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
+  &:focus-visible { background: var(--vc-hover); outline: none; }
+  @media (hover: hover) { &:hover { background: var(--vc-hover); outline: none; } }
   & .codicon { flex: none; font-size: var(--vc-icon); }
 }
 .menu-option-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -57,7 +59,8 @@
 @media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 calc(var(--vc-space) * 1.5); } } }
 .changes-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 0 var(--vc-end); list-style: none;
   & button.change-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
-    &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
+    &:focus-visible { background: var(--vc-hover); outline: none; }
+    @media (hover: hover) { &:hover { background: var(--vc-hover); outline: none; } }
   }
 }
 .change-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; height: var(--vc-target, var(--vc-row-height)); padding: 0 calc(var(--vc-space) * 1.5) 0 var(--vc-row-padding-x); border-radius: var(--vc-radius-control); white-space: nowrap;
@@ -104,11 +107,11 @@
 .diff-from { color: var(--vc-muted); }
 .diff-at { font-family: var(--diffs-font-family); }
 .diff-back { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); margin-right: calc(var(--vc-space) * 0.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 /* Wrap at the end of the file view's header, which covers the bar's. */
 .diff-wrap { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 /* viewer.ts reads the diff's line height with getComputedStyle; registered as a length, it computes to pixels though it derives from
    --vc-font-size. */
@@ -135,7 +138,7 @@
 .vc-loading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A file's collapse chevron, before its name; a collapsed file's header expands it too. */
 .diff-chevron { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, calc(var(--vc-space) * 5)); height: var(--vc-target, calc(var(--vc-space) * 5)); margin-right: calc(var(--vc-space) * 0.5); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; pointer-events: auto;
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 @media (hover: none), (pointer: coarse) { .change-viewed input, .diff-viewed input { width: 20px; height: 20px; } .diff-viewed { justify-content: center; } }
 /* The tree beside the diffs (changesTree.tsx): pinned in a column of its own the splitter sizes, or a flyout over the diffs from the bar's
@@ -145,7 +148,7 @@
 .diff-view.tree-pinned { display: grid; grid-template-columns: var(--tree-width, 300px) 4px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   & > .changes-tree { display: flex; grid-column: 1; grid-row: 1 / 3; border-right: 1px solid var(--vc-border); }
   & > .tree-splitter { display: block; grid-column: 2; grid-row: 1 / 3; cursor: col-resize; touch-action: none;
-    &:hover { background: var(--vc-active); }
+    @media (hover: hover) { &:hover { background: var(--vc-active); } }
   }
   & > .changes-bar { grid-column: 3; grid-row: 1; }
   & > .diff-host { grid-column: 3; grid-row: 2; }
@@ -159,7 +162,8 @@
 }
 .tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--vc-end, calc(var(--vc-space) * 2)); }
 .changes-tree-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  &:hover, &.open { background: var(--vc-toolbar-hover); }
+  &.open { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .tree-head { display: flex; align-items: flex-start; gap: var(--vc-space); padding: calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); }
 .tree-names { flex: 1; min-width: 0; }
@@ -184,15 +188,17 @@
   & > .menu { left: auto; right: 0; min-width: 0; }
 }
 .tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-row-height); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  &:hover, &[aria-expanded="true"] { background: var(--vc-toolbar-hover); }
+  &[aria-expanded="true"] { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
 .tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-row-height); padding: 0 var(--vc-row-padding-x) 0 calc(var(--vc-row-padding-x) + var(--depth, 0) * var(--vc-space) * 3.5);
-  &:hover { background: var(--vc-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
   /* No focus outline: a row reached by the keyboard shows as hovered instead. */
   &:has(:focus-visible) { background: var(--vc-hover); }
   &.selected { background: var(--vc-selection-inactive); color: var(--vc-selection-foreground);
-    &:hover, &:focus-within { background: var(--vc-selection); }
+    &:focus-within { background: var(--vc-selection); }
+    @media (hover: hover) { &:hover { background: var(--vc-selection); } }
   }
   &.commit .tree-label { flex: 1 1 auto; }
   &.commit .tree-sub { flex: none; }
@@ -205,10 +211,9 @@
     &.base, &.default-branch { border-top: 1px dashed var(--vc-border); }
     &.above { opacity: 0.85; }
   }
-  &:not(:hover):not(:focus-within) .tree-link.icon { visibility: hidden;
-    @media (hover: none), (pointer: coarse) { visibility: visible; }
-  }
   @media (hover: hover) and (pointer: fine) {
+    /* A row's link icons show only while the pointer is over it or it holds the focus; a touch screen always shows them. */
+    &:not(:hover):not(:focus-within) .tree-link.icon { visibility: hidden; }
     /* A row keeps one height whether its controls or its age show. */
     & { height: var(--vc-row-height);
       /* A commit's age sits at the row's end, and its menu takes its place on hover, so the subject keeps the room. */
@@ -253,13 +258,14 @@
 .tree-link { flex: none; padding: calc(var(--vc-space) * 0.5) 0 calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap;
   &:disabled { color: var(--vc-disabled); text-decoration: none; cursor: default; }
   &.icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-row-height); height: calc(var(--vc-space) * 5); padding: 0; border-radius: var(--vc-radius-control); text-decoration: none; color: var(--vc-muted);
-    &:hover { background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
+    @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); color: var(--vc-foreground); } }
   }
 }
 .tree-more { position: relative; flex: none; display: inline-flex; align-items: center; }
 .tree-menu { position: absolute; z-index: var(--vc-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
   & button { min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
-    &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
+    &:focus-visible { background: var(--vc-hover); outline: none; }
+    @media (hover: hover) { &:hover { background: var(--vc-hover); outline: none; } }
     &:disabled { opacity: 0.5; cursor: default; }
   }
 }
@@ -336,7 +342,8 @@
 
 /* The worktree chip in the Changes bar (tree not pinned) and the Files bar (always, with two or more worktrees). */
 .worktree-chip { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height-compact); padding: 0 var(--vc-gap-inline); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-secondary); white-space: nowrap; cursor: pointer;
-  &:hover, &.open { background: var(--vc-hover); }
+  &.open { background: var(--vc-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
   & .worktree-chip-name { overflow: hidden; text-overflow: ellipsis; }
   & .codicon { font-size: var(--vc-icon); color: var(--vc-muted); }
 }

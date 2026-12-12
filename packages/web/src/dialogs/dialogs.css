@@ -39,7 +39,7 @@
 .dialog-titles > .dialog-title { margin: 0; }
 .dialog-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); font-size: var(--vc-text-secondary); }
 .dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer;
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--vc-space) * 4) var(--vc-dialog-padding-x) var(--vc-dialog-padding-x);
   & > :last-child { margin-bottom: 0; }
@@ -63,10 +63,10 @@
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vc-gap-stack); }
 .dialog-button { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x); font: inherit; border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto);
   &.primary { background: var(--vc-button); color: var(--vc-button-foreground);
-    &:hover { background: var(--vc-button-hover); }
+    @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
   }
   &.secondary { background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground);
-    &:hover { background: var(--vc-button-secondary-hover); }
+    @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   }
   &:disabled { opacity: 0.5; cursor: default; }
 }
@@ -74,7 +74,7 @@
 .dialog-button.dialog-clear { margin-inline-end: auto; }
 /* A destructive confirm's action: Delete, Stop session, Stop a held session. */
 .dialog-button.primary.danger { background: var(--vc-danger); border-color: var(--vc-danger); color: var(--vc-danger-foreground);
-  &:hover { background: var(--vc-danger-hover); border-color: var(--vc-danger-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-danger-hover); border-color: var(--vc-danger-hover); } }
 }
 /* On a phone a dialog spans the width at the bottom, clear of the top safe area, and its last part ends above the home indicator's inset. */
 :where(html.phone) .dialog-backdrop { align-items: flex-end; padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
@@ -104,7 +104,7 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
 .icon-choice { display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1; min-height: var(--vc-target, 36px); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   & > .work-icon-svg { width: 20px; height: 20px; }
   &.none { font-size: var(--vc-text-secondary); color: var(--vc-muted); }
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   &.on { border-color: var(--vc-focus); background: var(--vc-selected-background); }
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 }

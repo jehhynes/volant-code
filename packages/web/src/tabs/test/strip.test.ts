@@ -203,7 +203,7 @@ describe('the tab strip on a narrow screen', () => {
   });
 
   it('keeps the strip background on a focused or pressed maximize button instead of the chosen tab\'s', () => {
-    expect(css).toContain('.tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--vc-tab-strip); }');
+    expect(css).toContain('.tab.panel-max, .tab.panel-max:focus, .tab.panel-max:active { background: var(--vc-tab-strip); }');
     expect(css).toContain('@media (hover: hover) { .tab.panel-max:hover { background: var(--vc-toolbar-hover); } }');
     // The keyboard's focus shows as the outline every tab has.
     expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--vc-focus);');

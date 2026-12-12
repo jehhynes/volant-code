@@ -23,12 +23,14 @@
 }
 .qc-menu-anchor { position: relative; flex: none; margin-left: auto; }
 .qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
-.qc-menu-button:hover, .qc-menu-button:focus-visible { outline: none; background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
+.qc-menu-button:focus-visible { outline: none; background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
+@media (hover: hover) { .qc-menu-button:hover { outline: none; background: var(--vc-toolbar-hover); color: var(--vc-foreground); } }
 .qc-menu { position: absolute; z-index: var(--vc-z-popover); top: 100%; right: 0; margin-top: var(--vc-space); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover); white-space: nowrap;
   /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
   &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--vc-space); }
   & button { display: block; width: 100%; padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-    &:hover, &:focus-visible { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
+    &:focus-visible { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
+    @media (hover: hover) { &:hover { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); } }
   }
 }
 /* The topic is a label, not a link: the description colour at full strength, 4.5:1 or more on the card in both themes. */
@@ -46,7 +48,7 @@
 :is(.qc-context, .qc-desc) li > p { margin: 0; }
 .qc-options { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); }
 .qc-option { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 3); box-sizing: border-box; width: 100%; margin: 0; padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-container); background: color-mix(in srgb, var(--vc-content, transparent) 60%, transparent); color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
-  &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); }
+  @media (hover: hover) { &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); } }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
   /* The chosen option's border is a pixel thicker, and its padding a pixel less, so its content stays where it was. */
   &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--vc-space) * 2.5 - var(--vc-hairline)) calc(var(--vc-space) * 3 - var(--vc-hairline)); background: color-mix(in srgb, var(--qc-accent) var(--vc-tint), transparent); }
@@ -92,15 +94,16 @@
   & + .qc-primary { margin-left: 0; }
 }
 .qc-primary { margin-left: auto; padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); font: inherit; font-weight: var(--vc-weight-strong); cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
-  &:hover:not(:disabled) { background: var(--vc-button-hover); }
+  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
 }
 .qc-secondary { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
-  &:hover:not(:disabled) { background: var(--vc-button-secondary-hover); }
+  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-secondary-hover); } }
 }
 /* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */
 .qc-primary:disabled, .qc-secondary:disabled { opacity: 0.5; border-color: transparent; cursor: default; }
 .qc-link { padding: 0; border: none; background: transparent; color: var(--vc-link, var(--qc-accent)); font: inherit; cursor: pointer;
-  &:hover, &:focus-visible { outline: none; text-decoration: underline; }
+  &:focus-visible { outline: none; text-decoration: underline; }
+  @media (hover: hover) { &:hover { outline: none; text-decoration: underline; } }
 }
 .qc-settled { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); margin: calc(var(--vc-space) * 0.5) 0 0; padding: 0; font-size: var(--vc-em-detail); list-style: none; }
 .qc-open-card .qc-settled, .question-card.qc:not(.qc-settled-card) .qc-settled { padding-top: var(--vc-card-padding-y); border-top: 1px solid var(--qc-border); }
@@ -120,7 +123,8 @@
 .qc-answered .qc-row-detail { display: inline; color: var(--vc-foreground); font-weight: var(--vc-weight-strong); }
 /* The link between a card and its answer, at the right of the card's header and of the Answers bubble's, alike in both. */
 .qc-cross-link { flex: none; margin-left: auto; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
-  &:hover, &:focus-visible { outline: none; text-decoration: underline; }
+  &:focus-visible { outline: none; text-decoration: underline; }
+  @media (hover: hover) { &:hover { outline: none; text-decoration: underline; } }
 }
 /* The Answers bubble: an answer message, its tag hidden, a line per question, "Short question: Choice". Its box matches the card's corners,
    padding and border, without the tail corner of our other messages. */
@@ -147,7 +151,7 @@
 .question-text { font-weight: var(--vc-weight-medium); }
 .question-options { display: flex; flex-direction: column; gap: var(--vc-gap-tight); }
 .question-option { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font-size: var(--vc-em-secondary); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-  &:hover:not(:disabled) { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-toolbar-hover); } }
   &:disabled { cursor: default; }
   &.dimmed { opacity: 0.6; }
   /* The letter and its period in a column of their own, so a wrapped line starts under the option's text, and the mark centred on the first line

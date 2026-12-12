@@ -16,7 +16,7 @@
 .tabs { --vc-tab-label-max: 100px; --vc-tab-label-least: 44px; }
 .tab { --vc-tab-pad: calc(var(--vc-space) * 3.5); --vc-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--vc-tab-pad) + 23px + var(--vc-tab-label-least)); max-width: max-content; position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); overflow: hidden; height: var(--vc-bar-height); margin-bottom: calc(-1 * var(--vc-hairline)); padding: 0 var(--vc-tab-pad); border: none; border-top: 1px solid transparent; border-right: 1px solid var(--vc-tab-divider); border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-strip); color: var(--vc-muted); font-size: var(--vc-text-body); cursor: pointer; white-space: nowrap; min-height: var(--vc-target, auto);
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-  &:hover { color: var(--vc-foreground); background: var(--vc-tab-surface); }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-tab-surface); } }
   &.selected { color: var(--vc-foreground); background: var(--vc-tab-surface); border-top-color: var(--vc-tab-accent); border-bottom-color: var(--vc-tab-surface); }
   /* An artifact's tab has its kind's icon, its title cut with an ellipsis, and a close mark. */
   &:has(> .tab-close) { min-width: calc(var(--vc-tab-pad) + 23px + var(--vc-tab-label-least) + var(--vc-tab-close-room)); }
@@ -30,7 +30,8 @@
      margins cancel its width and the gap before it, so it reaches 4 px past the icon and changes neither the tab's width nor
      where its label or close mark sits. */
   & :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 calc(-1 * var(--vc-space)) 0 calc(var(--vc-space) - var(--vc-gap-inline) - var(--vc-unread-dot)); box-shadow: 0 0 0 1.5px var(--vc-tab-strip); }
-  &:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); }
+  &:is(.selected, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); }
+  @media (hover: hover) { &:hover :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); } }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen a close mark is a 44 px target, its glyph as before, reaching to the tab's end. */
     --vc-tab-close-room: 50px;
@@ -52,7 +53,7 @@
 }
 .tab .codicon { flex: none; font-size: var(--vc-icon); }
 .tab-close { display: flex; flex: none; align-items: center; margin-right: calc(var(--vc-gap-inline) - var(--vc-tab-pad)); justify-content: center; width: var(--vc-target, calc(var(--vc-space) * 5)); height: var(--vc-target, calc(var(--vc-space) * 5)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; cursor: pointer;
-  &:hover { background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 15 / 14), transparent); }
+  @media (hover: hover) { &:hover { background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 15 / 14), transparent); } }
   @media (hover: none), (pointer: coarse) { margin-right: calc(-1 * var(--vc-tab-pad)); border-radius: 0; }
 }
 /* More, its icon alone, at the strip's end after its tabs, while some tabs do not fit or some artifacts are closed, opening a menu of them. It and
@@ -79,7 +80,7 @@
 .tab.panel-max { flex: none; min-width: var(--vc-target, 0); max-width: none; justify-content: center; margin-left: auto; padding: 0 var(--vc-button-padding-x-compact); border-right: none; cursor: pointer; }
 /* The maximize button is no tab: it keeps the strip's background when focused or pressed, so it never looks chosen, shows the focus outline
    alone for the keyboard, and takes an icon button's hover where the pointer can hover. */
-.tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--vc-tab-strip); }
+.tab.panel-max, .tab.panel-max:focus, .tab.panel-max:active { background: var(--vc-tab-strip); }
 @media (hover: hover) { .tab.panel-max:hover { background: var(--vc-toolbar-hover); } }
 /* A link tab's icon: its link's glyph, drawn as a codicon class draws it, so the tab's text stays its label, in its pill's colour; a source's
    mark at a tab icon's size. */

@@ -8,7 +8,8 @@
 .folder-menu, .folder-browser { list-style: none; }
 .folder-group { padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); font-size: var(--vc-text-caption); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .folder-row { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
-  &:hover, &:focus-visible { background: var(--vc-hover); }
+  &:focus-visible { background: var(--vc-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
   &[aria-selected="true"] { background: var(--vc-selection); color: var(--vc-selection-foreground); }
   &.browse { border-top: 1px solid var(--vc-raised-border, transparent); color: var(--vc-link); }
 }

@@ -7,7 +7,7 @@
   /* Every link in Markdown, a web page's, a file's or a place's in the text, is the theme's link colour, visited or not, always underlined, with the
      focus ring on keyboard focus. */
   & a, & a:visited { color: var(--vc-link); text-decoration: underline; }
-  & a:hover { color: var(--vc-link-hover); }
+  @media (hover: hover) { & a:hover { color: var(--vc-link-hover); } }
   & a:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; border-radius: var(--vc-radius-small); }
   & a.path-link { cursor: default; }
   & code { font-family: var(--vc-code-font); font-size: var(--vc-em-code); color: var(--vc-inline-code); background: var(--vc-inline-code-background); border-radius: var(--vc-radius-mark); padding: calc(var(--vc-space) * 0.5) var(--vc-space);
@@ -85,9 +85,11 @@
 .reply .body .picture.thumb:not(.broken) { cursor: zoom-in; transition: border-color 0.12s, box-shadow 0.12s;
   & > img { outline: none; transition: filter 0.12s; }
   &::after { content: "\eb81"; /* codicon zoom-in */ position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--vc-radius-control); background: var(--vc-picture-mark); color: var(--vc-picture-mark-foreground); font: var(--vc-icon)/1 codicon; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
-  &:hover { border-color: var(--vc-muted); box-shadow: var(--vc-shadow-popover);
-    & > img { filter: brightness(1.04); }
-    &::after { opacity: 1; }
+  @media (hover: hover) {
+    &:hover { border-color: var(--vc-muted); box-shadow: var(--vc-shadow-popover);
+      & > img { filter: brightness(1.04); }
+      &::after { opacity: 1; }
+    }
   }
   &:has(> img:focus-visible) { outline: 2px solid var(--vc-focus); outline-offset: 2px;
     &::after { opacity: 1; }
@@ -102,7 +104,8 @@
   }
 }
 .copy { display: inline-flex; padding: var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; opacity: 0; }
-.code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }
+.copy:focus-visible { opacity: 1; }
+@media (hover: hover) { .code-block:hover > .copy, .reply:hover .meta .copy { opacity: 1; } }
 .copy.copied { opacity: 1; color: var(--vc-success); }
 .body blockquote.markdown-alert { margin: 0 0 1em; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); border-left: 0.25em solid var(--vc-alert); background: none; color: inherit;
   & > :first-child { margin-top: 0; }

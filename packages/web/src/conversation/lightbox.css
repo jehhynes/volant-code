@@ -7,7 +7,7 @@
 .lightbox-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-width: 36px; height: 36px; padding: 0 calc(var(--vc-space) * 2.5); border: none; border-radius: calc(var(--vc-space) * 11); background: var(--vc-lightbox-control); color: var(--vc-lightbox-foreground); font: inherit; cursor: pointer;
   &.square { width: 36px; padding: 0; }
   & .codicon { font-size: var(--vc-icon-large); }
-  &:hover { background: var(--vc-lightbox-control-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-lightbox-control-hover); } }
   &:focus-visible { outline: 2px solid var(--vc-accent-bright-dark); outline-offset: 2px; }
 }
 .lightbox-stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }

@@ -10,7 +10,7 @@
   &:focus-within { border-color: var(--vc-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-focus) calc(var(--vc-tint) * 12 / 14), transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
   & textarea { padding: var(--vc-card-padding-y) var(--vc-card-padding-x); }
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
-    &:hover:not(:disabled) { background: var(--vc-button-hover); }
+    @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
   }
 }
 .composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); }
@@ -20,7 +20,7 @@
 .composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-inline); min-width: 0; max-width: 100%; margin-left: auto; }
 .composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .composer-tool { color: var(--vc-muted); background: transparent; font: inherit;
-  &:hover:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
 }
 .composer-tool:disabled, .composer .send:disabled { cursor: not-allowed; opacity: 0.4; }
 .composer-tool .codicon, .composer .send .codicon { font-size: var(--vc-icon-large); }
@@ -44,9 +44,9 @@
 .context-heading { margin-top: calc(var(--vc-space) * 1.5); font-size: var(--vc-em-meta); letter-spacing: 0.04em; text-transform: uppercase; }
 .context-error { color: var(--vc-error); }
 .context-action { padding: var(--vc-button-padding-y) var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary, transparent); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto);
-  &:hover { background: var(--vc-button-secondary-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   &.primary { color: var(--vc-button-foreground); background: var(--vc-button);
-    &:hover { background: var(--vc-button-hover); }
+    @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
   }
 }
 /* While the card that can be answered is out of view: how many of its questions wait, 8 px over the composer and any line above it, in the
@@ -71,7 +71,7 @@
 }
 /* A secondary button, so the header's main control stays the page's one primary button. */
 .session-resume { flex: none; min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
-  &:hover { background: var(--vc-button-secondary-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   &:disabled { opacity: 0.6; cursor: default; }
 }
 /* The context meter's menu scrolls inside itself where the viewport is short; on a phone it spans the composer, which places it. */
@@ -132,7 +132,7 @@
 .attachment { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: min(240px, 100%); min-width: 0; padding: 0 0 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-badge); color: var(--vc-badge-foreground); font-size: var(--vc-em-secondary); }
 .attachment-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-target-small, calc(var(--vc-space) * 5.5)); height: var(--vc-target-small, calc(var(--vc-space) * 5.5)); padding: 0; border: none; border-radius: calc(var(--vc-roundness) * 0.75); background: transparent; color: inherit; cursor: pointer;
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .attach-input { display: none; }
 .composer-menu { position: absolute; z-index: var(--vc-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: calc(var(--vc-space) * 2); max-height: min(300px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
@@ -177,9 +177,9 @@
    listens. */
 .composer-mic { display: flex; flex: none; }
 .mic { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; color: var(--vc-foreground); background: transparent; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  &:hover { background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   &.off { color: var(--vc-muted);
-    &:hover { color: var(--vc-foreground); }
+    @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
   }
   &[aria-pressed="true"] { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: inset 0 0 0 1px var(--vc-selected); }
   &.starting .codicon-mic-filled { opacity: 0.6; }

@@ -22,7 +22,7 @@
 .meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
 .meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  &:hover { text-decoration: underline; }
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
 }
 .day { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-secondary);
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
@@ -91,7 +91,7 @@
 }
 .request-actions { display: flex; gap: var(--vc-gap-stack); flex-wrap: wrap; }
 .request-button { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
-  &:hover { background: var(--vc-button-secondary-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
 }
 /* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a 20 px gutter for the
    replies' dots, a shallower list indent, and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging
@@ -107,7 +107,7 @@
 .prompt-screen { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); max-height: 40vh; overflow: auto; border-radius: var(--vc-radius-control); background: var(--vc-terminal-background); color: var(--vc-terminal-foreground); font-family: var(--vc-code-font, monospace); font-size: calc(var(--vc-font-size) * 12 / 13); line-height: 1.35; white-space: pre; }
 .prompt-options { display: flex; flex-direction: column; gap: var(--vc-space); }
 .prompt-option { display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-button-padding-y) var(--vc-button-padding-x-compact); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); text-align: left; cursor: pointer;
-  &:hover { background: var(--vc-hover); }
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
   &.current { border-color: var(--vc-selected); }
   &.secondary { display: inline-flex; background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); }
   &:disabled { opacity: 0.5; cursor: default; }
