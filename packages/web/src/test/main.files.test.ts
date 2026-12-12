@@ -8,7 +8,6 @@ import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, NO_FILE_POLL, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { resetFileIcons } from '../files/fileIcons.js';
-import { ICONS_WAIT_MS } from '../files/markdownWindow.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -75,7 +74,7 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan\n\n[page](p.html) [notes](plan/notes.txt) [up](../x.md) [web](https://example.com/a) [uri](file:///D:/w/src/a.ts#L3)\n\n| a | b |\n|---|---|\n| 1 | 2 |' };
-    // The file type icons' mapping, held until the window opens.
+    // The file type icons' mapping, held until just before the window opens.
     let iconsIn: () => void = () => {};
     const icons = { source: 'test', file: 0, fileNames: {}, fileExtensions: { md: 1 }, languageIds: {}, languages: { names: {}, extensions: {}, patterns: [] }, icons: [0, 1].map((at) => [String.fromCharCode(0xe000 + at), '#ffffff', '#000000']) };
 
@@ -163,18 +162,16 @@ describe('the page in use', () => {
     xterm.href = `${location.origin}/page/${PAGE_ASSETS['xterm.css']!.hashed}`;
     document.head.append(xterm);
     onTestFinished(() => [...stylesheets, xterm].forEach((sheet) => sheet.remove()));
-    const popup = { opener: window, location: { replace: vi.fn() } };
-    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     let blob: Blob | null = null;
 
     Object.assign(URL, { createObjectURL: vi.fn((value: Blob) => ((blob = value), 'blob:x')), revokeObjectURL: vi.fn() });
-    await click('[data-action="artifact-window"]');
-    // While the icons load, the window opens at once, as the click allows, without a way back to the page, and shows the document once they have loaded.
-    expect([opened.mock.calls, popup.opener, popup.location.replace.mock.calls]).toEqual([[['', '_blank']], null, []]);
     iconsIn();
     await flush();
     await flush();
-    expect(popup.location.replace).toHaveBeenCalledWith('blob:x');
+    await click('[data-action="artifact-window"]');
+    // The window opens without a way back to the page.
+    expect(opened.mock.calls).toEqual([['blob:x', '_blank', 'noopener']]);
 
     const html = await blob!.text();
 
@@ -265,38 +262,6 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('shows a Markdown window with the generic icon when the file type icons stall', async () => {
-    resetFileIcons();
-
-    const { page, source } = start();
-
-    answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
-    answers['/page/file-icons.json'] = { status: 200, body: {}, wait: new Promise<void>(() => {}) };
-    onTestFinished(resetFileIcons);
-    await hello(source);
-    await click('#head .artifact-tab[data-path="chat/plan.md"]');
-    await flush();
-    await flush();
-
-    const popup = { opener: window, location: { replace: vi.fn() } };
-    let blob: Blob | null = null;
-
-    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-    Object.assign(URL, { createObjectURL: vi.fn((value: Blob) => ((blob = value), 'blob:x')), revokeObjectURL: vi.fn() });
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    await click('[data-action="artifact-window"]');
-    expect(opened.mock.calls).toEqual([['', '_blank']]);
-    vi.advanceTimersByTime(ICONS_WAIT_MS - 1);
-    expect(popup.location.replace).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(popup.location.replace).toHaveBeenCalledWith('blob:x');
-
-    const head = new DOMParser().parseFromString(await blob!.text(), 'text/html').querySelector('.artifact-head')!;
-
-    expect(head.firstElementChild!.className).toBe('codicon codicon-file artifact-type');
-    vi.useRealTimers();
-    page.close();
-  });
 
   it("draws a reply's pictures from the files its links open, through the local file route, and a note for one the server refuses", async () => {
     const { page, source } = start();

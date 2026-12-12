@@ -142,8 +142,6 @@ interface Loader {
 let loader: Loader | null = null;
 let map: FileIconMap | null = null;
 let loading = false;
-/** The load on its way, which settles once the mapping has loaded or failed to. */
-let pending: Promise<void> | null = null;
 const cache = new Map<string, string>();
 /** The icons drawn before the mapping loaded, each drawn again once it has. */
 const waiting = new Set<() => void>();
@@ -176,7 +174,6 @@ export function resetFileIcons(): void {
   loader = null;
   map = null;
   loading = false;
-  pending = null;
   cache.clear();
   waiting.clear();
   document.querySelectorAll('style[data-file-icons]').forEach((style) => style.remove());
@@ -238,11 +235,7 @@ export function fileIconClass(file: string): string | null {
   if (map === null) {
     if (!loading && loader !== null) {
       loading = true;
-      const run: Promise<void> = load(loader).finally(() => {
-        if (pending === run) pending = null;
-      });
-
-      pending = run;
+      void load(loader);
     }
 
     return null;
@@ -258,13 +251,9 @@ export function fileIconClass(file: string): string | null {
   return classes;
 }
 
-/** The load of the mapping while it is on its way, settled once it has loaded or failed to; null while none is. */
-export const fileIconsLoading = (): Promise<void> | null => pending;
-
 /**
  * A file's type icon by its path or name, as VS Code's Explorer draws it, drawn again once the mapping loads, so an icon under a part of the page
- * that is not redrawn shows it too. Named for screen readers by `name` where nothing around it names the file's type, and then carrying its
- * path, by which a Markdown window picks its icon (markdownWindow.ts); else hidden from them.
+ * that is not redrawn shows it too. Named for screen readers by `name` where nothing around it names the file's type; else hidden from them.
  */
 export function FileIcon({ path, name, className }: { path: string; name?: string; className?: string }): VNode {
   const classes = fileIconClass(path);
@@ -285,5 +274,5 @@ export function FileIcon({ path, name, className }: { path: string; name?: strin
 
   const shown = `${classes ?? 'codicon codicon-file'}${className === undefined ? '' : ` ${className}`}`;
 
-  return name === undefined ? <span class={shown} aria-hidden="true"></span> : <span class={shown} role="img" aria-label={name} title={name} data-file={path}></span>;
+  return name === undefined ? <span class={shown} aria-hidden="true"></span> : <span class={shown} role="img" aria-label={name} title={name}></span>;
 }
