@@ -1,47 +1,18 @@
 // @vitest-environment node
 // The hold-to-talk zone laid out by a real browser: the whole page (fixtures/holdZonePage.ts) with the page's own stylesheets, on a touch
 // screen at a desktop's, a Surface's, a tablet's and a phone's sizes. jsdom lays nothing out, so this is where the zone's box is measured.
-import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { join } from 'node:path';
 import esbuild from 'esbuild';
-import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
+import { launchChromium } from '../../test/chromium.js';
 
 interface Box {
   readonly left: number;
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
-}
-
-/** Playwright's own Chromium, or another revision it downloaded, or the Chrome or Edge installed, as GitHub's runners have. */
-async function launch(): Promise<Browser> {
-  const pinned = chromium.executablePath();
-  let revision = dirname(pinned);
-
-  while (!/[/\\]chromium-\d+$/.test(revision) && dirname(revision) !== revision) revision = dirname(revision);
-
-  const cached =
-    dirname(revision) !== revision && existsSync(dirname(revision))
-      ? readdirSync(dirname(revision))
-          .filter((name) => /^chromium-\d+$/.test(name))
-          .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
-          .map((name) => join(dirname(revision), name, relative(revision, pinned)))
-      : [];
-  const file = [process.env['VOLANT_CHROME'], pinned, ...cached].find((one) => one !== undefined && existsSync(one));
-  const tried: string[] = [];
-
-  for (const options of [...(file === undefined ? [] : [{ executablePath: file }]), { channel: 'chrome' }, { channel: 'msedge' }]) {
-    try {
-      return await chromium.launch({ ...options, headless: true });
-    } catch (error) {
-      tried.push(`${JSON.stringify(options)}: ${(error as Error).message.split('\n')[0]}`);
-    }
-  }
-
-  throw new Error(`The hold-to-talk layout check needs Chromium, Chrome or Edge. Set VOLANT_CHROME or run npx playwright-core install chromium.\n${tried.join('\n')}`);
 }
 
 const overlaps = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -66,7 +37,7 @@ beforeAll(async () => {
   const css = ['theme.css', 'page.css'].map((name) => PAGE_ASSETS[name]!.body).join('\n');
 
   html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>html, body { height: 100%; margin: 0; }</style><style>${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
-  browser = await launch();
+  browser = await launchChromium('hold-to-talk layout check');
 }, 120_000);
 
 afterAll(async () => {

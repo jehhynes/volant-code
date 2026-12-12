@@ -106,7 +106,9 @@ export function markdownClick(
   webLinks = true,
   onCopied?: (button: HTMLElement, text: string) => void,
 ): boolean {
-  const target = event.target as HTMLElement;
+  const pressed = event.target as HTMLElement;
+  // A press on a thumbnail's tile around a smaller picture, or on its zoom mark, is a press on its picture.
+  const target = pressed.matches('.picture.thumb') ? (pressed.querySelector<HTMLElement>(':scope > img[data-action="picture"]') ?? pressed) : pressed;
   const found = target.closest<HTMLElement>('[data-action]');
   const control = found !== null && holder.contains(found) ? found : null;
 

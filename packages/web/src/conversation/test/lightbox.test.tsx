@@ -268,13 +268,9 @@ describe("a reply's thumbnails and lightbox, as styled", () => {
     expect(block('.reply .body p.pictures')).toContain('display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2);');
   });
 
-  it('draws a thumbnail 160 px tall, 104 px in a conversation under 600 px wide, up to 2:1 on the code block fill, never cropped', () => {
-    const thumbnail = block('.reply .body .picture:not(.broken)');
-
-    expect(thumbnail).toContain('--thumb-h: 160px;');
-    expect(thumbnail).toContain('height: var(--thumb-h); max-width: calc(var(--thumb-h) * 2);');
-    expect(thumbnail).toContain('background: var(--vc-code-block);');
-    expect(css).toMatch(/& > img \{ display: block; height: 100%; width: auto; max-width: calc\(var\(--thumb-h\) \* 2 - 2px\); object-fit: contain; \}\n {2}@container conversation \(max-width: 600px\) \{ --thumb-h: 104px; \}/);
+  // The tile's size and how a picture sizes in it are measured in a real browser (pictureSize.int.test.ts).
+  it('draws a thumbnail tile on the code block fill', () => {
+    expect(block('.reply .body .picture:not(.broken)')).toContain('background: var(--vc-code-block);');
   });
 
   it('marks a thumbnail button with a zoom-in cursor, a hover border and shadow, a focus outline and a press', () => {

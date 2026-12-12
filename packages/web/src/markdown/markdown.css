@@ -30,6 +30,10 @@
   & th { text-wrap: balance; }
   & blockquote { margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3); border-left: 3px solid var(--vc-border); background: var(--vc-quote); }
   & img, & video, & svg, & iframe { max-width: 100%; }
+  /* A picture with its size given, as GitHub pastes one, keeps its shape when the width shrinks it. */
+  & img[width] { height: auto; }
+  /* One given only a height keeps its shape inside the box the width leaves it. */
+  & img[height]:not([width]) { object-fit: contain; }
   &.md-doc { font-size: var(--vc-text-document); line-height: 1.55;
     & p, & ul, & ol { margin: 1em 0; }
     & ul, & ol { padding-inline-start: calc(var(--vc-space) * 8); }
@@ -74,10 +78,11 @@
 /* A reply's pictures (`replyPictures` in markdown.ts): a paragraph of pictures alone lays its thumbnails side by side, wrapping; a picture
    inside a sentence stays in the text's flow as the same thumbnail. */
 .reply .body p.pictures { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: calc(var(--vc-space) * 1.5) 0; }
-/* A thumbnail: 160 px tall, 104 px in a conversation under 600 px wide, in the picture's own shape up to 2:1; a wider picture fits inside a
-   320 x 160 tile on the code block's fill, never cropped. */
-.reply .body .picture:not(.broken) { --thumb-h: 160px; position: relative; display: inline-flex; flex: none; box-sizing: border-box; height: var(--thumb-h); max-width: calc(var(--thumb-h) * 2); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); overflow: hidden; background: var(--vc-code-block);
-  & > img { display: block; height: 100%; width: auto; max-width: calc(var(--thumb-h) * 2 - 2px); object-fit: contain; }
+/* A thumbnail: a tile 160 px tall, 104 px in a conversation under 600 px wide, and at least as wide, holding the picture in its own shape up to
+   2:1; a wider picture fits inside a 320 x 160 tile. A picture smaller than the tile keeps its own size, centred on the code block's fill,
+   never enlarged or cropped. */
+.reply .body .picture:not(.broken) { --thumb-h: 160px; position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; height: var(--thumb-h); min-width: var(--thumb-h); max-width: calc(var(--thumb-h) * 2); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); overflow: hidden; background: var(--vc-code-block);
+  & > img { display: block; width: auto; height: auto; max-width: calc(var(--thumb-h) * 2 - 2px); max-height: 100%; }
   @container conversation (max-width: 600px) { --thumb-h: 104px; }
 }
 /* A thumbnail outside a link is the button that opens the reply's pictures (lightbox.tsx): a zoom mark at its top right on hover and focus,

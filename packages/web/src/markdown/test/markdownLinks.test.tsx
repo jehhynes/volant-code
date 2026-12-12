@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { worktreeMarkdown } from '../../changes/changesMarkdown.js';
 import { COPIED_MS } from '../../shell/clipboard.js';
 import { mount, unmount } from '../../shell/island.js';
-import { renderMarkdown } from '../markdown.js';
+import { renderMarkdown, renderReply } from '../markdown.js';
 import { MarkdownBody, MarkdownLinksContext } from '../markdownLinks.js';
 import type { MarkdownLinks } from '../markdownLinks.js';
 import { trusted } from '../trusted.js';
@@ -307,5 +307,15 @@ describe('Markdown output (markdownLinks.tsx)', () => {
 
   it('throws when drawn without the page\'s links, so a part that draws Markdown cannot leave its links dead', () => {
     expect(() => mount(document.createElement('div'), <MarkdownBody class="body">x</MarkdownBody>)).toThrow('Markdown output drawn outside its provider');
+  });
+
+  it("opens a reply's picture from a press on its tile around it, as from one on the picture", () => {
+    const { host, links } = draw(trusted(renderReply('![Badge](badge.png)', 'p', (path) => `/raw/${path}`)));
+    const picture = host.querySelector<HTMLImageElement>('img[data-action="picture"]')!;
+
+    press(picture.parentElement!);
+    press(picture);
+    expect(links.openPicture).toHaveBeenNthCalledWith(1, picture);
+    expect(links.openPicture).toHaveBeenNthCalledWith(2, picture);
   });
 });
