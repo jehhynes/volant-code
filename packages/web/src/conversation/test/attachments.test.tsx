@@ -5,7 +5,7 @@ import type { Attached } from '../attachments.js';
 import { Store } from '../../shell/store.js';
 import { OTHER, pageKey } from '../../test/pageKeys.js';
 
-const file = (id: number, name: string, path: string | null, image = false): Attached => ({ id, name, path, image, abort: null });
+const file = (id: number, name: string, path: string | null, image = false): Attached => ({ id, name, path, image, abort: null, preview: null });
 /** Draws the chips into host's list, which it answers. */
 const drawChips = (host: HTMLElement, files: Attached[], onRemove: (id: number) => void): HTMLElement => {
   mount(host, <AttachedFiles files={files} onRemove={onRemove} />);
@@ -208,6 +208,53 @@ describe('attachment uploads', () => {
 
     next.load(4);
     expect(next.of(4)).toEqual([]);
+  });
+
+  it("previews a file the server took as a picture in its chip, which opens the picture viewer, and frees the preview when the chip goes", async () => {
+    localStorage.clear();
+    const made: string[] = [];
+    const freed: string[] = [];
+    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      made.push(`blob:page/${made.length + 1}`);
+      return made.at(-1)!;
+    });
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void freed.push(url));
+
+    try {
+      // The server reads the file's bytes: the PNG pasted with no type is a picture, the text file named .png is not.
+      const fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const text = await (init!.body as Blob).text();
+
+        return new Response(JSON.stringify({ path: `C:/Temp/${text}`, image: text === 'picture' }), { status: 200 });
+      });
+      const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, vi.fn());
+
+      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png'), new File(['notes'], 'notes.png', { type: 'image/png' })]);
+      expect(made).toHaveLength(0);
+      const host = document.createElement('div');
+
+      drawChips(host, [...files.of(1)], () => {});
+      expect(host.querySelector('img')).toBeNull();
+      await vi.waitFor(() => expect(files.of(1).every((one) => one.path !== null)).toBe(true));
+      drawChips(host, [...files.of(1)], () => {});
+      const preview = host.querySelector<HTMLImageElement>('.attachment-preview')!;
+
+      expect([preview.getAttribute('src'), preview.alt, preview.dataset['action']]).toEqual(['blob:page/1', 'shot.png', 'view-picture']);
+      expect(host.querySelectorAll('.attachment-preview')).toHaveLength(1);
+      expect(freed).toEqual([]);
+
+      expect(files.remove(1, files.of(1)[0]!.id)).toBe(true);
+      expect(freed).toEqual(['blob:page/1']);
+
+      // A picture sent with a message frees its preview too.
+      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'again.png', { type: 'image/png' })]);
+      await vi.waitFor(() => expect(made).toHaveLength(2));
+      files.sent(1, files.of(1));
+      expect(freed).toEqual(['blob:page/1', 'blob:page/2']);
+    } finally {
+      create.mockRestore();
+      revoke.mockRestore();
+    }
   });
 
   it('keeps a file the server is still taking out of what the device keeps', () => {

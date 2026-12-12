@@ -182,6 +182,11 @@ describe('the page in use', () => {
     expect(html).toContain(`src="${location.origin}/v1/conversation/artifact/pk/chat/plan/pic.png"`);
     expect(html).toContain(`href="${location.origin}/v1/conversation/artifact/pk/chat/p.html"`);
     expect(html).not.toContain('data-action="artifact"');
+    // The window has no picture viewer, so its pictures are not buttons.
+    const windowPicture = openedPage.querySelector('img[src$="plan/pic.png"]')!;
+
+    expect(['data-action', 'role', 'tabindex'].map((name) => windowPicture.hasAttribute(name))).toEqual([false, false, false]);
+    expect(windowPicture.parentElement!.classList.contains('thumb')).toBe(false);
 
     // A link to another artifact opens it in place.
     answers['/artifact/'] = { status: 200, body: {}, text: '[page](p.html)' };

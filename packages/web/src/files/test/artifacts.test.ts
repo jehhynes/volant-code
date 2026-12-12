@@ -42,14 +42,15 @@ describe('artifacts', () => {
     expect(root.querySelector('.artifact-kind')).toBeNull();
   });
 
-  it('opens a page or an SVG artifact in a sandboxed frame with an opaque origin, and media in the page', () => {
+  it('opens a page artifact in a sandboxed frame with an opaque origin, and an SVG, which runs no script as a picture, and media in the page', () => {
     const page = drawArtifact(pageArtifact('chat/p.html', 'html', 'html'));
     const svg = drawArtifact(pageArtifact('chat/p.svg', 'image', 'svg'));
 
     expect(page).toContain('sandbox="allow-scripts"');
     expect(page).not.toContain('allow-same-origin');
     expect(page).toContain(`src="${artifactUrl(pageKey('key'), 'chat/p.html')}?v=1500"`);
-    expect(svg).toContain('<iframe');
+    expect(svg).not.toContain('<iframe');
+    expect(svg).toContain(`<img class="media" alt="chat/p.svg" src="${artifactUrl(pageKey('key'), 'chat/p.svg')}?v=1500"`);
     expect(drawArtifact(pageArtifact('chat/p.png', 'image', 'png'))).toContain('<img class="media"');
     expect(drawArtifact(pageArtifact('chat/v.mp4', 'video', 'mp4'))).toContain('<video');
     // Only a file of another kind is a download, in place of a preview.

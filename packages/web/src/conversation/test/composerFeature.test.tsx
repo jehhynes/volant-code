@@ -276,7 +276,8 @@ describe('the composer', () => {
 
     arrive(new Response(JSON.stringify({ path: 'C:\\Temp\\shot.png', image: true }), { status: 200 }));
     await vi.waitFor(() => expect(chips().map((chip) => chip.title)).toEqual(['shot.png']));
-    expect(chips()[0]!.querySelector('.codicon')!.className).toBe('codicon codicon-file-media');
+    // A pasted picture shows its preview in place of an icon.
+    expect(chips()[0]!.querySelector<HTMLImageElement>('img.attachment-preview')!.alt).toBe('shot.png');
     expect(send().disabled).toBe(false);
 
     // A second file, removed before it arrives: its chip goes, and its upload ends.
@@ -1229,7 +1230,7 @@ describe('New session in this work item…', () => {
 });
 
 describe('attaching files from the composer', () => {
-  const chipNames = (host: HTMLElement) => [...host.querySelectorAll('.attachment')].map((chip) => [chip.querySelector('.attachment-name')?.textContent, chip.querySelector('.codicon')?.className]);
+  const chipNames = (host: HTMLElement) => [...host.querySelectorAll('.attachment')].map((chip) => [chip.querySelector('.attachment-name')?.textContent, chip.querySelector(':scope > .codicon, :scope > img.attachment-preview')?.className]);
   const pick = (host: HTMLElement, files: File[]) => {
     const picker = host.querySelector<HTMLInputElement>('input.attach-input')!;
 
@@ -1273,7 +1274,7 @@ describe('attaching files from the composer', () => {
     uploads[0]!.answer(200, { path: 'C:\\Temp\\volant-pasted\\attached-1-notes_one.txt', image: false });
     uploads[1]!.answer(200, { path: 'C:\\Temp\\volant-pasted\\pasted-1.png', image: true });
     await flush();
-    expect(chipNames(composer)).toEqual([['notes one.txt', 'codicon codicon-file'], ['shot.png', 'codicon codicon-file-media']]);
+    expect(chipNames(composer)).toEqual([['notes one.txt', 'codicon codicon-file'], ['shot.png', 'attachment-preview']]);
     expect(send.disabled).toBe(false);
 
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

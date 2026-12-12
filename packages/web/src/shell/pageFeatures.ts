@@ -285,8 +285,24 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
   const layers = pageLayers({ root, toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog, side: shell.side }, { parts: () => ({ list: listView }) });
-  // A reply's pictures over the page (lightbox.tsx), whose Open in tab opens a picture's file as the reply's link to it does.
+  // The picture viewer over the page (lightbox.tsx), whose Open in tab opens a reply's picture's file as the reply's link to it does.
   const pictures = lightbox({ host: shell.lightbox, layers, openFile: (target) => documents.openFileLink(target), phone: () => isPhone(), signal });
+  // A file's picture, in a file tab, an artifact's tab or the Changes and Files tabs (`view-picture`, fileRenderers.tsx), opens alone in the
+  // viewer on a press, or on Enter or Space while it has the focus.
+  const viewPicture = (target: EventTarget | null): boolean => {
+    const picture = target instanceof HTMLImageElement && target.matches('img[data-action="view-picture"]') ? target : null;
+
+    if (picture !== null) pictures.openOne(picture);
+    return picture !== null;
+  };
+  root.addEventListener('click', (event) => void viewPicture(event.target), { signal });
+  root.addEventListener(
+    'keydown',
+    (event) => {
+      if ((event.key === 'Enter' || event.key === ' ') && !event.ctrlKey && !event.metaKey && !event.altKey && viewPicture(event.target)) event.preventDefault();
+    },
+    { signal },
+  );
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
     { store, post, signal, now: () => deps.now(), statesHost },

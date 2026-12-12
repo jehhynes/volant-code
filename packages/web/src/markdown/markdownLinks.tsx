@@ -17,8 +17,8 @@ export interface MarkdownLinks {
   openArtifact(path: string): void;
   /** A web link; true when the page opened it itself, false to leave it to the browser. */
   openWebLink(url: string, name: string): boolean;
-  /** A reply's thumbnail (`picture`): the reply's pictures over the page, from this one. */
-  openPicture(thumbnail: HTMLImageElement): void;
+  /** A picture outside a link (`picture`), a reply's thumbnail or a document's picture: its reply's or document's pictures in the viewer, from this one. */
+  openPicture(picture: HTMLImageElement): void;
 }
 
 /** The links of the page that draws Markdown output. */
@@ -171,7 +171,7 @@ export function markdownClick(
 }
 
 /**
- * Enter on a focused link to a place in the same Markdown or to a path follows it, as a click does, and Enter or Space on a reply's thumbnail
+ * Enter on a focused link to a place in the same Markdown or to a path follows it, as a click does, and Enter or Space on a picture
  * opens it, each going no further, as to a question card's Enter.
  */
 export function markdownKey(event: KeyboardEvent): void {

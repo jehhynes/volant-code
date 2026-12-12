@@ -101,6 +101,8 @@
   }
   &:active { transform: scale(0.985); }
 }
+/* A document's picture outside a link opens the picture viewer, as a reply's thumbnail does. */
+.md-doc .picture.thumb:not(.broken) > img { cursor: zoom-in; }
 /* A picture the page cannot show keeps its note, centred in a row of thumbnails. */
 .reply .body p.pictures > .picture.broken { align-self: center; }
 .code-block { position: relative;

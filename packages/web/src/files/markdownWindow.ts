@@ -14,6 +14,11 @@ export function openMarkdownWindow(button: HTMLElement): void {
   const copy = doc.cloneNode(true) as HTMLElement;
 
   copy.querySelectorAll('.copy').forEach((button) => button.remove());
+  // The window has no picture viewer, so its pictures are pictures, not buttons.
+  copy.querySelectorAll<HTMLElement>('img[data-action="picture"]').forEach((node) => {
+    for (const name of ['data-action', 'data-target', 'role', 'tabindex']) node.removeAttribute(name);
+    node.parentElement?.classList.remove('thumb');
+  });
   // A blob: document has no base for the page's own paths, so its pictures and links name the server in full.
   copy.querySelectorAll<HTMLElement>('[src^="/"], [href^="/"]').forEach((node) => {
     for (const name of ['src', 'href']) {

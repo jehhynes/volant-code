@@ -209,6 +209,6 @@ describe('the file viewer', () => {
 
     // Non-code file tabs keep the header pinned and scroll media and notes inside .file-body rather than .scroll.framed.
     expect(filesCss).toMatch(/\.scroll\.framed \{[^}]*overflow: hidden;/);
-    expect(filesCss).toMatch(/\.file-viewer > \.file-body:is\(\[data-mode="image"\], \[data-mode="audio"\], \[data-mode="video"\], \[data-mode="note"\]\) \{[^}]*overflow: hidden auto;/);
+    expect(filesCss).toMatch(/\.file-viewer > \.file-body:is\(\[data-mode="image"\], \[data-mode="svg"\], \[data-mode="audio"\], \[data-mode="video"\], \[data-mode="note"\]\) \{[^}]*overflow: hidden auto;/);
   });
 });

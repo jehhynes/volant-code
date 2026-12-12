@@ -486,6 +486,17 @@ describe('local file tabs', () => {
     expect(localGets()[2]).toBe(localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a.png'));
     expect(tabs()).toEqual([['review.md', false], ['a.png', true]]);
     expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a.png', true));
+    // The picture opens alone in the picture viewer, by a press or by Enter, with no tab to open it in, since it is in one.
+    const lightbox = () => root.querySelector<HTMLElement>('#lightbox > .lightbox');
+
+    root.querySelector<HTMLElement>('.file-viewer img.media')!.click();
+    expect(lightbox()!.querySelector('.lightbox-slide img')!.getAttribute('src')).toBe(localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a.png', true));
+    expect(lightbox()!.querySelector('.lightbox-button.open')).toBeNull();
+    lightbox()!.querySelector<HTMLElement>('.lightbox-button.close')!.click();
+    expect(lightbox()).toBeNull();
+    root.querySelector<HTMLElement>('.file-viewer img.media')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(lightbox()).not.toBeNull();
+    lightbox()!.querySelector<HTMLElement>('.lightbox-button.close')!.click();
 
     // Closing the tab shown shows its neighbour, and closing the last leaves the file tabs.
     root.querySelector<HTMLElement>('.local-tab.selected [data-action="local-close"]')!.click();

@@ -205,7 +205,7 @@ describe('GitHub-flavoured Markdown', () => {
     }
 
     // A quote in a value cannot leave the attribute.
-    expect(img('<img src=\'x.png" onerror="alert(1)\'>')!.getAttributeNames().sort()).toEqual(['alt', 'data-picture', 'loading', 'src']);
+    expect(img('<img src=\'x.png" onerror="alert(1)\'>')!.getAttributeNames().sort()).toEqual(['alt', 'data-action', 'data-picture', 'data-target', 'loading', 'role', 'src', 'tabindex', 'title']);
     // Only a <p> or <div> with no attributes but align is dropped; any other stays text.
     expect(renderMarkdown('<p align="center">\n<img src="x.png">\n</p>', base)).not.toContain('&lt;p');
     expect(renderInline('<div class="x">a')).toBe('&lt;div class=&quot;x&quot;&gt;a');
@@ -523,11 +523,17 @@ describe('renderReply', () => {
     expect(reply('![a](a.png "x data-thumb=&quot;&quot;")').querySelector('img')!.title).toBe('x data-thumb=""');
   });
 
-  it("draws no thumbnails in Markdown that is not a reply's, as an artifact's", () => {
-    const html = renderMarkdown('![a](a.png) ![b](b.png)', (src) => `/raw?path=${src}`);
+  it("draws no row of thumbnails in Markdown that is not a reply's, as an artifact's, but each picture outside a link opens the viewer", () => {
+    const host = document.createElement('div');
 
-    expect(html).not.toContain('pictures');
-    expect(html).not.toContain('role="button"');
-    expect(html).not.toContain('data-thumb');
+    host.innerHTML = String(renderMarkdown('![a](a.png) ![b](b.png) [![c](c.png)](c.md)', (src) => `/raw?path=${src}`));
+
+    expect(host.querySelector('p.pictures')).toBeNull();
+    expect(host.innerHTML).not.toContain('data-thumb');
+    expect([...host.querySelectorAll('img')].map((one) => [one.alt, one.dataset['action'] ?? null, one.getAttribute('role')])).toEqual([
+      ['a', 'picture', 'button'],
+      ['b', 'picture', 'button'],
+      ['c', null, null],
+    ]);
   });
 });

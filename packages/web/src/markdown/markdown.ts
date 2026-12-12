@@ -545,7 +545,7 @@ function pairTags(children: Token[]): void {
 // Last, so a heading's anchor sees its emoji drawn, as GitHub's leaves them out.
 markdown.core.ruler.push('gfm_finish', finish);
 
-/** What marks a picture a reply's thumbnail until `linkify` draws it: the last attribute of its `<img>`. */
+/** What marks a picture that opens the picture viewer until `linkify` draws it: the last attribute of its `<img>`. */
 const THUMB = ' data-thumb=""';
 
 const isPicture = (token: Token): boolean => token.type === 'image' || (token.type === 'html_inline' && (token.meta as { picture?: boolean } | null)?.picture === true);
@@ -554,14 +554,10 @@ const isGap = (token: Token): boolean => token.type === 'softbreak' || token.typ
 const onlyPictures = (inline: Token | undefined): boolean => inline?.type === 'inline' && inline.children !== null && inline.children.some(isPicture) && inline.children.every((child) => isPicture(child) || isGap(child));
 
 /**
- * In a reply (`env.reply`): each picture outside a link is a thumbnail that opens the reply's pictures (`THUMB`), and a paragraph of
- * pictures alone is a row of them (`p.pictures`), one row for consecutive ones. A picture inside a link stays the link's.
+ * Each picture outside a link opens the picture viewer (`THUMB`); a picture inside a link stays the link's. In a reply (`env.reply`) each is a
+ * thumbnail, and a paragraph of pictures alone is a row of them (`p.pictures`), one row for consecutive ones.
  */
-function replyPictures(state: StateCore): void {
-  if ((state.env as { reply?: boolean } | null)?.reply !== true) {
-    return;
-  }
-
+function pictures(state: StateCore): void {
   const tokens = state.tokens;
 
   for (const token of tokens) {
@@ -576,6 +572,10 @@ function replyPictures(state: StateCore): void {
         child.content = `${child.content.slice(0, -1)}${THUMB}>`;
       }
     }
+  }
+
+  if ((state.env as { reply?: boolean } | null)?.reply !== true) {
+    return;
   }
 
   for (let index = 0; index < tokens.length; index++) {
@@ -597,7 +597,7 @@ function replyPictures(state: StateCore): void {
   }
 }
 
-markdown.core.ruler.push('reply_pictures', replyPictures);
+markdown.core.ruler.push('pictures', pictures);
 
 const defaultFence = markdown.renderer.rules.fence!;
 
@@ -635,7 +635,7 @@ markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${COP
  * conversation fits and a long document is rendered each time rather than kept.
  */
 const rendered = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
-/** `renderReply`'s HTML by its text, with no place, apart from `rendered`, whose HTML draws no thumbnails. */
+/** `renderReply`'s HTML by its text, with no place, apart from `rendered`, whose HTML draws no thumbnails or rows of them. */
 const replies = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
 /** `renderReply`'s HTML by its place and text. */
 const placed = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
@@ -675,7 +675,7 @@ export function renderMarkdown(text: string, base?: (path: string) => string | n
 }
 
 /**
- * A conversation reply's Markdown: as `renderMarkdown` draws it, with its pictures as thumbnails (`replyPictures`). With a `place`, its
+ * A conversation reply's Markdown: as `renderMarkdown` draws it, with its pictures as thumbnails (`pictures`). With a `place`, its
  * pictures' sources that are not on the web are resolved by `base`, which resolves them there; only a text with such a picture is rendered
  * again, and kept by `place` and its text, so a conversation's replies cost what they did and a reply's HTML changes with the folder its
  * pictures are read in. With none, every picture not on the web is drawn as its note alone.
@@ -771,7 +771,7 @@ function linkify(html: string, base?: (path: string) => string | null, link?: (h
  * A picture in its frame (`.picture`), with a note in its place, shown by the page when it cannot show the picture (`watchPictures`): when the
  * source names no file the page may read (`to` null), the server refuses or lacks it, or it is on the web, which the page's CSP blocks. The
  * note names the picture by its alt text or file name, gives its source as a tooltip, and opens a web picture in a browser tab. A reply's
- * picture marked a thumbnail (`THUMB`) is a button named as the note names it. `src`, `alt` and `rest` are markdown-it's escaped attributes;
+ * picture marked for the viewer (`THUMB`) is a button named as the note names it. `src`, `alt` and `rest` are markdown-it's escaped attributes;
  * `to` is escaped.
  */
 function picture(to: string | null, src: string, alt: string, rest: string): string {
@@ -787,7 +787,7 @@ function picture(to: string | null, src: string, alt: string, rest: string): str
     return `<span class="picture broken">${note}</span>`;
   }
 
-  // A reply's thumbnail is a button that opens the reply's pictures over the page, its file the target a link to it opens; a web picture,
+  // A picture for the viewer is a button that opens it over the page, its file the target a link to it opens; a web picture,
   // which the page's CSP blocks, is not one.
   const button = thumb && !webLink(src) ? ` role="button" tabindex="0" data-action="picture" data-target="${src}"${/ title="/.test(own) ? '' : ` title="${named}"`}` : '';
 

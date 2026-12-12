@@ -136,6 +136,8 @@
 }
 .attachment { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: min(240px, 100%); min-width: 0; padding: 0 0 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-badge); color: var(--vc-badge-foreground); font-size: var(--vc-em-secondary); }
 .attachment-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A picture's preview in its chip, the chip's height, in its own shape up to 2:1; it opens the picture viewer. */
+.attachment-preview { flex: none; display: block; height: calc(var(--vc-space) * 5); max-width: calc(var(--vc-space) * 10); object-fit: cover; border-radius: var(--vc-radius-small); cursor: zoom-in; }
 .attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-target-small, calc(var(--vc-space) * 5.5)); height: var(--vc-target-small, calc(var(--vc-space) * 5.5)); padding: 0; border: none; border-radius: calc(var(--vc-roundness) * 0.75); background: transparent; color: inherit; cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }

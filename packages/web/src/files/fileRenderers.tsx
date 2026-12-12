@@ -28,7 +28,13 @@ export interface FileRenderer {
   body?(input: BodyInput): VNode;
 }
 
-/** A page or an SVG, in a frame sandboxed to scripts with an opaque origin, so its scripts reach neither the page nor the network. */
+/**
+ * A picture, an SVG artifact's too, which runs none of its scripts drawn as one; a press or Enter opens it in the picture viewer
+ * (`view-picture`, pageFeatures.ts).
+ */
+const picture = ({ name, rawUrl }: BodyInput): VNode => <img class="media" alt={name} src={rawUrl} role="button" tabIndex={0} title="Open in the picture viewer" data-action="view-picture" />;
+
+/** A page, in a frame sandboxed to scripts with an opaque origin, so its scripts reach neither the page nor the network. */
 const frame = ({ name, rawUrl }: BodyInput): VNode => <iframe class="artifact-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" src={rawUrl} title={name}></iframe>;
 
 /** The renderers by the kind a reader names. */
@@ -40,10 +46,10 @@ export const FILE_RENDERERS = {
     source: true,
     body: ({ html }) => <MarkdownBody class="artifact-doc md-doc body">{html === undefined ? <p class="empty">Loading…</p> : html === null ? <p class="empty">This file could not be read.</p> : trusted(html)}</MarkdownBody>,
   },
-  image: { label: 'Picture', icon: 'file-media', raw: true, body: ({ name, rawUrl }) => <img class="media" alt={name} src={rawUrl} /> },
+  image: { label: 'Picture', icon: 'file-media', raw: true, body: picture },
   pdf: { label: 'PDF', icon: 'file-pdf', raw: true, body: ({ name, rawUrl }) => <iframe class="artifact-frame artifact-pdf" referrerpolicy="no-referrer" src={rawUrl} title={name}></iframe> },
   html: { label: 'HTML page', icon: 'globe', raw: true, body: frame },
-  svg: { label: 'Picture', icon: 'file-media', raw: true, body: frame },
+  svg: { label: 'Picture', icon: 'file-media', raw: true, body: picture },
   audio: { label: 'Recording', icon: 'unmute', raw: true, body: ({ rawUrl }) => <audio class="media" controls preload="metadata" src={rawUrl}></audio> },
   video: { label: 'Video', icon: 'device-camera-video', raw: true, body: ({ rawUrl }) => <video class="media" controls preload="metadata" src={rawUrl}></video> },
   none: { label: 'Other file', icon: 'file-binary' },

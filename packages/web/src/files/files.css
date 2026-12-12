@@ -9,7 +9,7 @@
 }
 .file-tools { flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.5); }
 .file-viewer > .file-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
-  &:is([data-mode="image"], [data-mode="audio"], [data-mode="video"], [data-mode="note"]) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+  &:is([data-mode="image"], [data-mode="svg"], [data-mode="audio"], [data-mode="video"], [data-mode="note"]) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 }
 .file-body > .diff-view.local-code { flex: 1; height: auto; min-height: 0; }
 .file-body > .empty { padding: 0 calc(var(--vc-space) * 3); }
@@ -44,6 +44,8 @@ body.artifact-window { display: flex; flex-direction: column; background: var(--
   & > .artifact-view { height: 100%; }
 }
 .media { display: block; max-width: 100%; margin: calc(var(--vc-space) * 4) auto; }
+/* A file's picture opens the picture viewer (fileRenderers.tsx). */
+img.media[data-action="view-picture"] { cursor: zoom-in; }
 :where(html:not(.phone)) .detail .artifact-list { max-width: none; }
 :where(html:not(.phone)) .detail .artifact-doc { --vc-doc-width: 100%; }
 .scroll.framed { display: flex; flex-direction: column; overflow: hidden; padding: 0 0 var(--vc-end); }

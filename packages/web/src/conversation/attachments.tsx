@@ -22,6 +22,11 @@ export interface Attached {
   readonly path: string | null;
   readonly image: boolean;
   readonly abort: AbortController | null;
+  /**
+   * A picture's preview, an address of its bytes in this page, made once the server took it as a picture and released when its chip goes; null
+   * for any other file and for a picture kept from before a reload, whose bytes the page no longer has.
+   */
+  readonly preview: string | null;
 }
 
 type Kept = Record<string, Array<{ name: string; path: string; image: boolean }>>;
@@ -51,7 +56,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
 
     next.set(
       workItemId,
-      (Array.isArray(stored) ? stored : []).filter((one) => typeof one?.name === 'string' && typeof one.path === 'string').map((one) => ({ id: ++attachedId, name: one.name, path: one.path, image: one.image === true, abort: null })),
+      (Array.isArray(stored) ? stored : []).filter((one) => typeof one?.name === 'string' && typeof one.path === 'string').map((one) => ({ id: ++attachedId, name: one.name, path: one.path, image: one.image === true, abort: null, preview: null })),
     );
     slice.set(next);
   };
@@ -73,6 +78,10 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
 
     // Best effort: a device that cannot store them, such as one out of space, still sends the files; they are only lost on a reload.
     device.writeJson(ATTACHMENTS, all);
+  };
+  /** Lets the page free a chip's preview once the chip goes. */
+  const release = (entry: Attached): void => {
+    if (entry.preview !== null) URL.revokeObjectURL(entry.preview);
   };
   /** Sends one file to the server for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
   const upload = async (workItemId: number, key: PageKey, scopeGen: number, file: File, entry: Attached): Promise<void> => {
@@ -118,10 +127,14 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
     }
 
     if (error !== null) {
+      release(entry);
       put(workItemId, list.filter((one) => one.id !== entry.id));
       refused(workItemId, error);
     } else {
-      put(workItemId, list.map((one) => (one.id === entry.id ? { ...one, ...taken!, abort: null } : one)));
+      // The server reads what the file is from its bytes; only a picture it took gets a preview.
+      const preview = taken!.image && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null;
+
+      put(workItemId, list.map((one) => (one.id === entry.id ? { ...one, ...taken!, abort: null, preview } : one)));
     }
   };
 
@@ -156,7 +169,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
           continue;
         }
 
-        added.push({ entry: { id: ++attachedId, name, path: null, image: file.type.startsWith('image/'), abort: new AbortController() }, file });
+        added.push({ entry: { id: ++attachedId, name, path: null, image: file.type.startsWith('image/'), abort: new AbortController(), preview: null }, file });
       }
 
       if (added.length > 0) {
@@ -179,12 +192,15 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
       }
 
       entry.abort?.abort();
+      release(entry);
       put(workItemId, of(workItemId).filter((one) => one.id !== id));
       return true;
     },
     /** Drops the files a sent message carried; files attached while it was sent stay. */
     sent(workItemId: number, files: readonly Attached[]): void {
       load(workItemId);
+
+      for (const one of of(workItemId).filter((kept) => files.some((sent) => sent.id === kept.id))) release(one);
       put(workItemId, of(workItemId).filter((one) => !files.some((sent) => sent.id === one.id)));
     },
   };
@@ -192,13 +208,20 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
 
 export type Attachments = ReturnType<typeof attachments>;
 
-/** One attached file: a spinner while the server takes it, then a file or picture icon, its name, and a button that removes it. */
+/**
+ * One attached file: a spinner while the server takes it, then a picture's preview, which opens it in the picture viewer (`view-picture`,
+ * pageFeatures.ts), or a file or picture icon; its name; and a button that removes it.
+ */
 function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }) {
   const icon = file.path === null ? 'loading codicon-modifier-spin' : file.image ? 'file-media' : 'file';
 
   return (
     <span class="attachment" role="listitem" data-attachment={file.id} title={file.path === null ? `Attaching ${file.name}…` : file.name}>
-      <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+      {file.path !== null && file.preview !== null ? (
+        <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} title={`Open ${file.name} in the picture viewer`} data-action="view-picture" draggable={false} />
+      ) : (
+        <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+      )}
       <span class="attachment-name">{file.name}</span>
       <button type="button" class="attachment-remove" aria-label={`Remove ${file.name}`} onClick={() => onRemove(file.id)}>
         <span class="codicon codicon-close" aria-hidden="true"></span>

@@ -1,9 +1,9 @@
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { Markup, renderReply } from '../../markdown/markdown.js';
+import { Markup, renderMarkdown, renderReply } from '../../markdown/markdown.js';
 import { modalLayers } from '../../shell/layers.js';
-import { lightbox, replyPictures } from '../lightbox.js';
+import { lightbox, pictureGroup } from '../lightbox.js';
 import type { Lightbox } from '../lightbox.js';
 
 describe("a reply's lightbox", () => {
@@ -65,7 +65,7 @@ describe("a reply's lightbox", () => {
 
     // One the page could not load, as `watchPictures` marks it.
     first![3]!.parentElement!.classList.add('broken');
-    expect(replyPictures(first![1]!).map((img) => img.alt)).toEqual(['Light', 'Dark', 'Contrast']);
+    expect(pictureGroup(first![1]!).map((img) => img.alt)).toEqual(['Light', 'Dark', 'Contrast']);
 
     first![1]!.focus();
     await act(() => box.open(first![1]!));
@@ -160,9 +160,9 @@ describe("a reply's lightbox", () => {
     const [pictures] = draw('![A](a.png)\n\n<details>\n<summary>More</summary>\n\n![Hidden](h.png)\n\n</details>');
 
     expect(pictures!.map((img) => img.alt)).toEqual(['A', 'Hidden']);
-    expect(replyPictures(pictures![0]!).map((img) => img.alt)).toEqual(['A']);
+    expect(pictureGroup(pictures![0]!).map((img) => img.alt)).toEqual(['A']);
     page.querySelector('details')!.open = true;
-    expect(replyPictures(pictures![0]!).map((img) => img.alt)).toEqual(['A', 'Hidden']);
+    expect(pictureGroup(pictures![0]!).map((img) => img.alt)).toEqual(['A', 'Hidden']);
   });
 
   describe('on a phone', () => {
@@ -243,6 +243,223 @@ describe("a reply's lightbox", () => {
       await pointer('pointerup', 20, 300);
       expect(count()).toBe('1 of 2');
       expect(shown()!.classList.contains('dragging')).toBe(false);
+    });
+  });
+
+  /** A pointer event of `type` on the stage, by finger `id`, of `pointerType`. */
+  const finger = (type: string, id: number, x: number, y: number, pointerType = 'touch') =>
+    act(() => void shown()!.querySelector('.lightbox-stage')!.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, isPrimary: id === 1, pointerType, bubbles: true })));
+  const zoom = () => shown()!.querySelector('.lightbox-zoom')!.textContent;
+  const transform = () => shown()!.querySelector<HTMLImageElement>('.lightbox-slide:not([aria-hidden]) img')!.style.transform;
+
+  it("opens a Markdown document's pictures, stepping through the document's, with no Open in tab, and a file's picture alone", async () => {
+    page.innerHTML = `<div class="artifact-doc md-doc body">${Markup.html(renderMarkdown('![A](a.png)\n\n[![Linked](l.png)](l.md)\n\n![B](b.png)', (src) => `/doc/${src}`))}</div><img class="media" alt="shot.png" src="/raw/shot.png" data-action="view-picture">`;
+    const pictures = [...page.querySelectorAll<HTMLImageElement>('.md-doc img[data-action="picture"]')];
+
+    // A picture inside a link stays the link's.
+    expect(pictures.map((img) => img.alt)).toEqual(['A', 'B']);
+    await act(() => box.open(pictures[1]!));
+    expect(count()).toBe('2 of 2');
+    expect(shown()!.querySelector('.open')).toBeNull();
+    await key('Escape');
+
+    await act(() => box.openOne(page.querySelector<HTMLImageElement>('img.media')!));
+    expect(shown()!.classList.contains('single')).toBe(true);
+    expect(caption()).toBe('shot.png');
+    expect(shown()!.querySelector('.open')).toBeNull();
+  });
+
+  it('zooms by + and -, and the buttons, back to fit by 0 or Fit, shows the zoom, and while zoomed takes the arrows to pan, not to step', async () => {
+    const [pictures] = draw('![A](a.png) ![B](b.png)');
+
+    await act(() => box.open(pictures![0]!));
+    expect(zoom()).toBe('');
+    expect(button('.zoom-out').disabled).toBe(true);
+    await key('+');
+    expect(zoom()).toBe('150%');
+    expect(shown()!.classList.contains('zoomed')).toBe(true);
+    await key('ArrowRight');
+    expect(count()).toBe('1 of 2');
+    await press(button('.zoom-in'));
+    expect(zoom()).toBe('225%');
+    await key('-');
+    expect(zoom()).toBe('150%');
+    await key('0');
+    expect(zoom()).toBe('');
+    expect(transform()).toBe('');
+    await press(button('.zoom-in'));
+    await press(button('.zoom-fit'));
+    expect(zoom()).toBe('');
+    // At fit the arrows step again, and a step opens the next picture at fit.
+    await key('+');
+    await key('0');
+    await key('ArrowRight');
+    expect(count()).toBe('2 of 2');
+    await key('+');
+    await key('ArrowLeft');
+    expect(count()).toBe('2 of 2');
+    await key('0');
+    await key('ArrowLeft');
+    expect(count()).toBe('1 of 2');
+    expect(zoom()).toBe('');
+  });
+
+  it('zooms in at a double tap on the picture and back to fit at the next, and not at a double tap beside it', async () => {
+    const [pictures] = draw('![A](a.png)');
+
+    await act(() => box.open(pictures![0]!));
+    const img = shown()!.querySelector<HTMLImageElement>('.lightbox-slide img')!;
+    const tap = async (on: Element) => {
+      for (const type of ['pointerdown', 'pointerup']) await act(() => void on.dispatchEvent(new PointerEvent(type, { clientX: 100, clientY: 100, pointerId: 5, isPrimary: true, pointerType: 'touch', bubbles: true })));
+    };
+
+    await tap(img);
+    expect(zoom()).toBe('');
+    await tap(img);
+    expect(zoom()).toBe('250%');
+    // The double click the browser makes from a finger's taps is not a second toggle.
+    await act(() => void img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+    expect(zoom()).toBe('250%');
+    await tap(img);
+    await tap(img);
+    expect(zoom()).toBe('');
+    await tap(shown()!.querySelector('.lightbox-stage')!);
+    await tap(shown()!.querySelector('.lightbox-stage')!);
+    expect(zoom()).toBe('');
+  });
+
+  it("zooms at a mouse's double click on the picture", async () => {
+    const [pictures] = draw('![A](a.png)');
+
+    await act(() => box.open(pictures![0]!));
+    const img = shown()!.querySelector<HTMLImageElement>('.lightbox-slide img')!;
+
+    for (const type of ['pointerdown', 'pointerup']) await act(() => void img.dispatchEvent(new PointerEvent(type, { clientX: 100, clientY: 100, pointerId: 1, isPrimary: true, pointerType: 'mouse', bubbles: true })));
+    await act(() => void img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+    expect(zoom()).toBe('250%');
+  });
+
+  it('takes no gesture from a press on an arrow, and disables the arrows while zoomed, so a click on one neither steps nor closes', async () => {
+    const [pictures] = draw('![A](a.png) ![B](b.png)');
+
+    await act(() => box.open(pictures![0]!));
+    await key('+');
+    expect(button('.next').disabled).toBe(true);
+    await act(() => void button('.next').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, bubbles: true })));
+    await act(() => void button('.next').dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, bubbles: true })));
+    await press(button('.next'));
+    expect(shown()).not.toBeNull();
+    expect(count()).toBe('1 of 2');
+  });
+
+  it('takes a drag and then one tap as no double tap', async () => {
+    const [pictures] = draw('![A](a.png)');
+
+    await act(() => box.open(pictures![0]!));
+    const img = shown()!.querySelector<HTMLImageElement>('.lightbox-slide img')!;
+    const on = (type: string, x: number) => act(() => void img.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 100, pointerId: 7, isPrimary: true, pointerType: 'touch', bubbles: true })));
+
+    await on('pointerdown', 250);
+    await on('pointermove', 100);
+    await on('pointerup', 100);
+    await on('pointerdown', 100);
+    await on('pointerup', 100);
+    expect(zoom()).toBe('');
+  });
+
+  it('returns to fit on a resize and drops the pan under way, the finger still down moving nothing until it lifts', async () => {
+    const [pictures] = draw('![A](a.png)');
+
+    await act(() => box.open(pictures![0]!));
+    await key('+');
+    await finger('pointerdown', 1, 100, 100, 'mouse');
+    await act(() => void window.dispatchEvent(new Event('resize')));
+    expect(zoom()).toBe('');
+    await finger('pointermove', 1, 160, 100, 'mouse');
+    expect(zoom()).toBe('');
+    expect(transform()).toBe('');
+    await finger('pointerup', 1, 160, 100, 'mouse');
+  });
+
+  it("never pairs a mouse press with a finger as a pinch, and closes on a click beside the picture after one on it", async () => {
+    const [pictures] = draw('![A](a.png)');
+
+    await act(() => box.open(pictures![0]!));
+    const img = shown()!.querySelector<HTMLImageElement>('.lightbox-slide img')!;
+
+    // A mouse press on the fitted picture, released over the bar, then one finger's drag: no pinch.
+    await act(() => void img.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, bubbles: true })));
+    await finger('pointerdown', 2, 200, 100);
+    await finger('pointermove', 2, 300, 100);
+    await finger('pointerup', 2, 300, 100);
+    expect(zoom()).toBe('');
+    expect(transform()).toBe('');
+
+    await press(img);
+    expect(shown()).not.toBeNull();
+    await press(shown()!.querySelector('.lightbox-bar')!);
+    expect(shown()).toBeNull();
+  });
+
+  describe('on a phone, zoomed or pinching', () => {
+    beforeEach(() => {
+      phone = true;
+    });
+
+    it('takes a second finger as a pinch, ending a swipe under way, and the pinch neither steps nor closes', async () => {
+      const [pictures] = draw('![A](a.png) ![B](b.png)');
+
+      await act(() => box.open(pictures![0]!));
+      await finger('pointerdown', 1, 100, 300);
+      await finger('pointermove', 1, 40, 300);
+      expect(shown()!.querySelector<HTMLElement>('.lightbox-track')!.style.transform).toContain('-60px');
+      await finger('pointerdown', 2, 200, 300);
+      expect(shown()!.querySelector<HTMLElement>('.lightbox-track')!.style.transform).toBe('translateX(calc(0% + 0px))');
+      // The fingers spread to twice as far apart: twice fit.
+      await finger('pointermove', 1, -40, 300);
+      await finger('pointermove', 2, 280, 300);
+      expect(zoom()).toBe('200%');
+      await finger('pointerup', 2, 280, 300);
+      // The finger left after the pinch pans nothing and swipes nothing.
+      await finger('pointermove', 1, -200, 300);
+      await finger('pointerup', 1, -200, 300);
+      await press(shown()!.querySelector('.lightbox-stage')!);
+      expect(shown()).not.toBeNull();
+      expect(count()).toBe('1 of 2');
+      expect(zoom()).toBe('200%');
+    });
+
+    it('springs back to fit from a pinch below it, without closing', async () => {
+      const [pictures] = draw('![A](a.png)');
+
+      await act(() => box.open(pictures![0]!));
+      await finger('pointerdown', 1, 100, 300);
+      await finger('pointerdown', 2, 200, 300);
+      await finger('pointermove', 1, 130, 300);
+      await finger('pointermove', 2, 170, 300);
+      expect(transform()).toContain('scale(0.8)');
+      await finger('pointerup', 1, 130, 300);
+      await finger('pointerup', 2, 170, 300);
+      expect(shown()).not.toBeNull();
+      expect(zoom()).toBe('');
+      expect(transform()).toBe('');
+    });
+
+    it('takes a drag on a zoomed picture to pan it, not to step or to close', async () => {
+      const [pictures] = draw('![A](a.png) ![B](b.png)');
+
+      await act(() => box.open(pictures![0]!));
+      await key('+');
+      for (const [dx, dy] of [[-120, 0], [0, 200]] as const) {
+        await finger('pointerdown', 1, 100, 300);
+        await finger('pointermove', 1, 100 + dx, 300 + dy);
+        await finger('pointerup', 1, 100 + dx, 300 + dy);
+        await press(shown()!.querySelector('.lightbox-stage')!);
+      }
+
+      expect(shown()).not.toBeNull();
+      expect(count()).toBe('1 of 2');
+      expect(shown()!.querySelector<HTMLElement>('.lightbox-track')!.style.transform).toBe('translateX(calc(0% + 0px))');
     });
   });
 
