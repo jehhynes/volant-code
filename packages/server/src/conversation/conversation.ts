@@ -4,7 +4,7 @@ import type { ConversationMessage, ConversationReply, ConversationState, Message
 import type { Provider, Session } from '@volant/domain/model';
 import type { ProviderSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/provider';
 import type { Store } from '../db/store.js';
-import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { artifactsDir } from '@volant/core/folders/paths';
@@ -21,7 +21,8 @@ import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModesView, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
-import { ConversationLog } from './conversationLog.js';
+import { ConversationLog, settleDelivery } from './conversationLog.js';
+import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
 import type { ConversationDeps } from './conversationLog.js';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
 import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
@@ -322,7 +323,7 @@ export interface ConversationQuestions {
 
 export interface ConversationServiceDeps {
   /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
-  adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog): ReadonlyMap<string, ConversationAdapter>;
+  adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog, delivery: ConversationPorts['delivery']): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
     ConversationDeps['store'] &
     Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'externalArtifacts' | 'addExternalArtifact'>;
@@ -389,7 +390,7 @@ export class ConversationService {
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const log = (this.#noteLog = (session: Session): ConversationLog =>
       new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) }));
-    this.#adapters = deps.adapters?.(changed, log, log) ?? new Map();
+    this.#adapters = deps.adapters?.(changed, log, log, (sessionId, ids, evidence) => this.delivery(sessionId, ids, evidence)) ?? new Map();
 
     for (const message of deps.conversations.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
@@ -679,6 +680,15 @@ export class ConversationService {
     if (session === null || this.#closed) return;
     this.#noteLog(session).note(endNote(request, end), null, endNoteKey(sessionId, request.id));
     this.sessionsChanged();
+  }
+
+  /** What a provider saw of a message the server sent (`ConversationPorts.delivery`): settles its delivery and tells the windows once. */
+  delivery(sessionId: string, ids: readonly string[], evidence: DeliveryEvidence): void {
+    if (this.#closed) return;
+
+    for (const message of settleDelivery(this.deps.conversations, sessionId, ids, evidence)) {
+      this.#changed(sessionId, { type: 'message', message });
+    }
   }
 
   undelivered(id: string, error: string): void {
@@ -1678,15 +1688,10 @@ export class ConversationService {
       return;
     }
 
-    if (outcome.delivery === 'uncertain') {
-      this.deps.conversations.updateMessage(id, { delivery: 'uncertain', error: outcome.error });
-      this.#changed(message.sessionId, { type: 'message', message: this.deps.conversations.message(id)! });
-      return;
-    }
-
     // A sent message waits for its provider confirmation.
-    this.deps.conversations.updateMessage(id, { delivery: 'sent', error: null });
-    this.#changed(message.sessionId, { type: 'message', message: this.deps.conversations.message(id)! });
+    for (const settled of settleDelivery(this.deps.conversations, message.sessionId, [id], outcome.delivery === 'uncertain' ? { kind: 'uncertain', error: outcome.error } : { kind: 'sent' })) {
+      this.#changed(message.sessionId, { type: 'message', message: settled });
+    }
   }
 
   /** Ends the send of each typed message this server is sending, by message ID, once its outcome is in. */

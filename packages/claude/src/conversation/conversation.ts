@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { ConversationMessage, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationChange, ConversationStore, ReplyBlock, SessionLog, Via } from '@volant/domain/contract/conversation';
+import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
 import { parseReply, stripAside } from '@volant/shared/conversation/replyTags';
 import { stripMessageTags } from '@volant/shared/conversation/messageTags';
 import { ScreenHold } from './screenHold.js';
@@ -21,6 +22,8 @@ export interface SessionConversationDeps {
   now(): number;
   newId(): string;
   onChange(change: ConversationChange): void;
+  /** What the reader saw of a message the server sent to this session, from which the server settles its delivery and tells the windows. */
+  delivery(messageIds: readonly string[], evidence: DeliveryEvidence): void;
   log(line: string, level?: LogLevel): void;
   hold?: HoldOptions;
 }
@@ -304,11 +307,12 @@ export class SessionConversation {
       for (const message of this.deps.store.typedAwaitingTranscript(this.sessionId)) {
         // One still being typed goes to whichever transcript is current, so its paste time still places it.
         if (message.delivery !== 'open' && (copied || !CLEAR.test(message.text.trim()))) {
-          this.deps.store.updateMessage(message.id, { pastedAt: null, provisional: false, ...(message.delivery === 'sent' ? { delivery: 'unconfirmed' as const, error: UNCONFIRMED } : {}) });
-
+          // A sent one changes in the server's one write, so a stop between two writes never leaves it sent with no paste time to match.
           if (message.delivery === 'sent') {
             this.#logUnconfirmed(message, 'its session moved to another transcript');
-            this.deps.onChange({ type: 'message', message: this.deps.store.message(message.id)! });
+            this.deps.delivery([message.id], { kind: 'unconfirmed', error: UNCONFIRMED, moved: true });
+          } else {
+            this.deps.store.updateMessage(message.id, { pastedAt: null, provisional: false });
           }
         }
       }
@@ -396,13 +400,7 @@ export class SessionConversation {
    */
   accept(messageId: string): void {
     this.#accepted.add(messageId);
-
-    const message = this.deps.store.message(messageId);
-
-    if (message !== null && message.sessionId === this.sessionId && message.delivery !== 'sent' && message.transcriptUuid === null) {
-      this.deps.store.updateMessage(messageId, { delivery: 'sent', error: null });
-      this.deps.onChange({ type: 'message', message: this.deps.store.message(messageId)! });
-    }
+    this.deps.delivery([messageId], { kind: 'accepted' });
   }
 
   /** Messages the structured stream accepted, which wait for their transcript line however long the CLI keeps them queued. */
@@ -504,9 +502,8 @@ export class SessionConversation {
    */
   #unconfirm(messages: ConversationMessage[], why: string): void {
     for (const message of messages.filter((one) => one.delivery === 'sent' && !this.#accepted.has(one.id))) {
-      this.deps.store.updateMessage(message.id, { delivery: 'unconfirmed', error: UNCONFIRMED, provisional: false });
       this.#logUnconfirmed(message, why);
-      this.deps.onChange({ type: 'message', message: this.deps.store.message(message.id)! });
+      this.deps.delivery([message.id], { kind: 'unconfirmed', error: UNCONFIRMED });
     }
   }
 
@@ -719,8 +716,7 @@ export class SessionConversation {
       if (typed.length > 0) {
         for (const message of typed.filter((one) => one.delivery !== 'sent')) {
           // An unconfirmed one queued after all waits last again, as Claude has not received it yet.
-          this.deps.store.updateMessage(message.id, { delivery: 'sent', error: null, provisional: true });
-          this.deps.onChange({ type: 'message', message: this.deps.store.message(message.id)! });
+          this.deps.delivery([message.id], { kind: 'queued' });
         }
 
         return;
@@ -747,11 +743,9 @@ export class SessionConversation {
       const exact = entry.uuid === null ? null : this.deps.store.message(`m-${entry.uuid}`);
 
       if (exact !== null && exact.sessionId === this.sessionId && exact.origin !== 'terminal') {
-        this.deps.store.updateMessage(exact.id, { at: entry.at, transcriptUuid: entry.uuid, provisional: false, delivery: 'sent', error: null });
-        this.deps.store.placeLast(exact.id);
         this.#lastMessage = exact.id;
         this.#messageLine(entry.uuid!, exact.id);
-        this.deps.onChange({ type: 'message', message: this.deps.store.message(exact.id)! });
+        this.deps.delivery([exact.id], { kind: 'transcript', at: entry.at, transcriptUuid: entry.uuid });
         return;
       }
 
@@ -768,11 +762,6 @@ export class SessionConversation {
           'a message typed after it reached the transcript first',
         );
 
-        for (const message of typed) {
-          this.deps.store.updateMessage(message.id, { at: entry.at, transcriptUuid: entry.uuid, provisional: false, delivery: 'sent', error: null });
-          this.deps.store.placeLast(message.id);
-        }
-
         const last = typed.at(-1)!;
 
         this.#lastMessage = last.id;
@@ -781,9 +770,11 @@ export class SessionConversation {
           this.#messageLine(entry.uuid, last.id);
         }
 
-        for (const message of typed) {
-          this.deps.onChange({ type: 'message', message: this.deps.store.message(message.id)! });
-        }
+        // Together and in paste order, so each takes its place after the one before it before any is shown.
+        this.deps.delivery(
+          typed.map((message) => message.id),
+          { kind: 'transcript', at: entry.at, transcriptUuid: entry.uuid },
+        );
 
         return;
       }

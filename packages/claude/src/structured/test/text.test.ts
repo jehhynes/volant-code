@@ -6,7 +6,7 @@ import type { Session } from '@volant/domain/model';
 import { heldRecord } from '../../sessions/record.js';
 import { ClaudeConversationAdapter } from '../../conversation/adapter.js';
 import { SessionConversation } from '../../conversation/conversation.js';
-import { MemoryConversations, RecordingLog } from '../../conversation/test/fakes.js';
+import { MemoryConversations, RecordingLog, settling } from '../../conversation/test/fakes.js';
 import { ClaudeTranscripts, TranscriptFile } from '../../transcript/file.js';
 import { StructuredInput } from '../input.js';
 import { LIVE_TEXT_MS, StructuredSessions } from '../live.js';
@@ -51,7 +51,7 @@ function setup(store = new MemoryConversations(), holder = new ReplayHolder('mul
   let clock = 1_000;
   const timers: Array<{ run: () => void; live: boolean }> = [];
   const log = new RecordingLog(store, 's1', 1);
-  const conversation = new SessionConversation('s1', 1, { store, sessionLog: log, now: () => clock, newId: () => String(Math.random()), onChange: () => {}, log: () => {} });
+  const conversation = new SessionConversation('s1', 1, { store, sessionLog: log, now: () => clock, newId: () => String(Math.random()), onChange: () => {}, delivery: (ids, evidence) => void store.settle('s1', ids, evidence), log: () => {} });
   const sessions = new StructuredSessions({
     holder: async () => ({ holder: holder.access() }),
     session: () => stored,
@@ -312,6 +312,7 @@ describe("Claude's adapter for a structured session", () => {
         now: () => 1_000,
         newId: () => String(Math.random()),
         sessionLog: (one) => new RecordingLog(store, one.id, one.workItemId),
+        delivery: settling(store),
         viewChanged: () => void changed++,
         structured: { sessions, input },
         log: () => {},

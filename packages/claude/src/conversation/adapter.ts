@@ -93,6 +93,8 @@ export interface ClaudeConversationDeps {
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** A message counted as sent that its structured leg dropped before Claude took it. */
   undelivered?(messageId: string, error: string): void;
+  /** What a session's readers saw of a message the server sent, from which the server settles its delivery. */
+  delivery: ConversationPorts['delivery'];
   /** What the page shows of a session from the adapter changed: its native requests or its activity. */
   viewChanged?(): void;
   /** Structured legs: their streams and what writes to them. */
@@ -462,6 +464,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
           now: this.deps.now,
           newId: this.deps.newId,
           onChange: (change) => this.changed(session.id, change),
+          delivery: (messageIds, evidence) => this.deps.delivery(session.id, messageIds, evidence),
           log: this.deps.log,
         }),
         workItemId: session.workItemId,

@@ -12,7 +12,7 @@ import { PROCESS_ENDED } from '../../structured/live.js';
 import { MAY_COVER } from '../../structured/requests.js';
 import { WITHDRAWN } from '../../structured/stream.js';
 import { recordedUuid, setup, tick } from '../../structured/test/leg.js';
-import { MemoryConversations, RecordingLog } from './fakes.js';
+import { MemoryConversations, RecordingLog, settling } from './fakes.js';
 import { HolderError } from '@volant/holder';
 
 const REPO = 'C:\\work\\repo';
@@ -49,6 +49,7 @@ async function asking(answering?: (line: Record<string, unknown>, holder: Return
       newId: () => 'id',
       log: () => {},
       sessionLog: (session) => new RecordingLog(conversations, session.id, session.workItemId),
+      delivery: settling(conversations),
       structured: { sessions: leg.sessions, input: leg.input },
       permissionEnded: (sessionId, request, end) => ended.push([sessionId, request, end]),
     },

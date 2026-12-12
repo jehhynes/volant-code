@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { afterEach, expect, it } from 'vitest';
 import type { Session } from '@volant/domain/model';
-import { ConversationLog } from '../conversationLog.js';
+import { ConversationLog, settleDelivery } from '../conversationLog.js';
 import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@volant/claude';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
@@ -51,6 +51,7 @@ it(`reads a ${BACKLOG_MB} MB backlog to its last reply without holding up other 
       newId: () => String(++id),
       log: () => {},
       sessionLog: (session) => new ConversationLog(session.id, session.workItemId, { store: store.conversations, now: () => Date.now(), newId: () => String(++id), log: () => {}, onChange: () => {} }),
+      delivery: (sessionId, messageIds, evidence) => void settleDelivery(store.conversations, sessionId, messageIds, evidence),
     },
     () => {},
   );
@@ -122,6 +123,7 @@ it(`stores thousands of short replies without holding up other work longer than 
       newId: () => String(++id),
       log: () => {},
       sessionLog: (session) => new ConversationLog(session.id, session.workItemId, { store: store.conversations, now: () => Date.now(), newId: () => String(++id), log: () => {}, onChange: () => {} }),
+      delivery: (sessionId, messageIds, evidence) => void settleDelivery(store.conversations, sessionId, messageIds, evidence),
     },
     () => {},
   );
@@ -192,6 +194,7 @@ it(`rebuilds the reply index after a restart from the transcript's last 8 MB and
         newId: () => String(++id),
         log: () => {},
         sessionLog: (session) => new ConversationLog(session.id, session.workItemId, { store: store.conversations, now: () => Date.now(), newId: () => String(++id), log: () => {}, onChange: () => {} }),
+        delivery: (sessionId, messageIds, evidence) => void settleDelivery(store.conversations, sessionId, messageIds, evidence),
       },
       () => {},
     );

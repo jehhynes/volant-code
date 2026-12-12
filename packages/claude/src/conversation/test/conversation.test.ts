@@ -7,7 +7,7 @@ import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, UNCONFIRMED, typ
 import type { SessionConversationDeps } from '../conversation.js';
 import { TranscriptFile } from '../../transcript/file.js';
 import type { ScreenRead } from '../../terminal/screen.js';
-import { MemoryConversations, RecordingLog } from './fakes.js';
+import { MemoryConversations, RecordingLog, settling } from './fakes.js';
 import type { LogCall } from './fakes.js';
 
 let dir: string;
@@ -26,10 +26,11 @@ afterEach(() => {
 });
 
 /** A reader of a session over `store`, with the server's log of the session, which records what the reader publishes and withdraws. */
-function reader(store: MemoryConversations, sessionId: string, workItemId: number, deps: Omit<SessionConversationDeps, 'store' | 'sessionLog'>): { conversation: SessionConversation; log: RecordingLog } {
+function reader(store: MemoryConversations, sessionId: string, workItemId: number, deps: Omit<SessionConversationDeps, 'store' | 'sessionLog' | 'delivery'>): { conversation: SessionConversation; log: RecordingLog } {
   const log = new RecordingLog(store, sessionId, workItemId);
+  const delivery = settling(store, (_session, change) => deps.onChange(change));
 
-  return { conversation: new SessionConversation(sessionId, workItemId, { ...deps, store, sessionLog: log }), log };
+  return { conversation: new SessionConversation(sessionId, workItemId, { ...deps, store, sessionLog: log, delivery: (ids, evidence) => delivery(sessionId, ids, evidence) }), log };
 }
 
 /** A log's calls in short: `publish <via> [<replaced>] [in place] answers <message>: <text>`, `withdraw <id>` and `note <text>`. */

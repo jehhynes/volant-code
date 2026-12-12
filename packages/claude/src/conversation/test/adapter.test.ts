@@ -8,7 +8,7 @@ import type { ClaudeConversationDeps } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
 import { heldRecord } from '../../sessions/record.js';
 import { projectSlug } from '../../sessions/transcript.js';
-import { MemoryConversations, RecordingLog } from './fakes.js';
+import { MemoryConversations, RecordingLog, settling } from './fakes.js';
 
 let dir: string;
 let conversations: MemoryConversations;
@@ -58,6 +58,7 @@ function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = 
       providerTitle: (_workItemId, title) => titles.push(title),
       log: (line) => logs.push(line),
       sessionLog: (session) => sessionLogs[sessionLogs.push(new RecordingLog(conversations, session.id, session.workItemId)) - 1]!,
+      delivery: settling(conversations),
     },
     () => {},
   );

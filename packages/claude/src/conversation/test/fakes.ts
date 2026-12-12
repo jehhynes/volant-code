@@ -1,5 +1,7 @@
 import type { ConversationMessage, ConversationReply, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
-import type { ConversationStore, ReplyBlock, ReplyCopy, SessionLog } from '@volant/domain/contract/conversation';
+import type { ConversationChanged, ConversationStore, ReplyBlock, ReplyCopy, SessionLog } from '@volant/domain/contract/conversation';
+import { deliveryPatch } from '@volant/domain/conversation/delivery';
+import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
 
 /** A conversation item as the server's conversation lists it. */
 export type Item = ({ type: 'message' } & ConversationMessage) | ({ type: 'reply' } & ConversationReply);
@@ -34,6 +36,26 @@ export class MemoryConversations implements ConversationStore {
 
   message(id: string): ConversationMessage | null {
     return this.messages.get(id) ?? null;
+  }
+
+  /** Applies a provider's evidence of messages' delivery by the server's rule (`deliveryPatch`), in order; the messages it changed, once all are. */
+  settle(sessionId: string, ids: readonly string[], evidence: DeliveryEvidence): ConversationMessage[] {
+    const changed = ids.filter((id) => {
+      const message = this.message(id);
+      const settled = message === null ? null : deliveryPatch(message, sessionId, evidence);
+
+      if (settled !== null) {
+        this.updateMessage(id, settled.patch);
+
+        if (settled.place) {
+          this.placeLast(id);
+        }
+      }
+
+      return settled !== null;
+    });
+
+    return changed.map((id) => this.message(id)!);
   }
 
   messageByTranscriptUuid(sessionId: string, uuid: string): ConversationMessage | null {
@@ -194,4 +216,13 @@ export class RecordingLog implements SessionLog {
     this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
     return id;
   }
+}
+
+/** The server's delivery port over `store`: settles each report by the server's rule and tells `changed` of each message it changed. */
+export function settling(store: MemoryConversations, changed: ConversationChanged = () => {}): (sessionId: string, ids: readonly string[], evidence: DeliveryEvidence) => void {
+  return (sessionId, ids, evidence) => {
+    for (const message of store.settle(sessionId, ids, evidence)) {
+      changed(sessionId, { type: 'message', message });
+    }
+  };
 }

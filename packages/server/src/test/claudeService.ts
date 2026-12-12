@@ -56,7 +56,7 @@ export function claudeService(deps: ClaudeServiceDeps): ConversationService {
     work: store.work,
     questions,
     titles: deps.titles ?? new Map([['claude', new ClaudeTitles({ transcripts, now: deps.now })]]),
-    adapters: (changed, sink, sessionLog) => new Map<string, ConversationAdapter>([['claude', new ClaudeConversationAdapter({ ...deps, transcripts, sessionLog }, changed)], ...(deps.adapters?.(changed, sink, sessionLog) ?? [])]),
+    adapters: (changed, sink, sessionLog, delivery) => new Map<string, ConversationAdapter>([['claude', new ClaudeConversationAdapter({ ...deps, transcripts, sessionLog, delivery }, changed)], ...(deps.adapters?.(changed, sink, sessionLog, delivery) ?? [])]),
   });
 
   deps.pageEvents.register(questions);

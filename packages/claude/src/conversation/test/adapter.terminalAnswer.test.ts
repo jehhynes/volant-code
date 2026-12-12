@@ -9,7 +9,7 @@ import { ClaudeConversationAdapter } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
 import { heldRecord } from '../../sessions/record.js';
 import type { TerminalPermissions } from '../../terminal/permissions.js';
-import { MemoryConversations, RecordingLog } from './fakes.js';
+import { MemoryConversations, RecordingLog, settling } from './fakes.js';
 
 let dir: string;
 
@@ -68,6 +68,7 @@ function answering(options: { stall?: boolean; prompt?: string; refuseAfter?: nu
       newId: () => 'id',
       log: () => {},
       sessionLog: (one) => new RecordingLog(conversations, one.id, one.workItemId),
+      delivery: settling(conversations),
       terminalPermissions: tracker,
     },
     () => {},

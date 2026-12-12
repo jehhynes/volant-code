@@ -1,4 +1,5 @@
 import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '../conversation/conversation.js';
+import type { DeliveryEvidence } from '../conversation/delivery.js';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
@@ -12,7 +13,8 @@ export type ReplyBlock = { uuid: string | null; text: string };
 export interface ConversationStore {
   /** Adds a message to a session's conversation; false, storing nothing, for a session no longer stored. */
   addMessage(message: Omit<ConversationMessage, 'ord'>): boolean;
-  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt' | 'launch'>>): void;
+  /** Changes a message's other fields; its delivery only the server settles, from what the provider reports (`ConversationPorts.delivery`). */
+  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'pastedAt'>>): void;
   message(id: string): ConversationMessage | null;
   /** The message a transcript line added; of messages typed as one, which share the line, the last. */
   messageByTranscriptUuid(sessionId: string, uuid: string): ConversationMessage | null;
@@ -272,6 +274,11 @@ export interface ConversationPorts {
   viewChanged(): void;
   /** A permission request of the session ended (design §3.3): the server releases the messages it held and notes the end in the conversation. */
   permissionEnded(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
+  /**
+   * What the provider saw of messages of the session the server sent, such as that its agent accepted one or the transcript line that confirms
+   * messages typed as one: the server settles their delivery from it (`deliveryPatch`), stores every change, then tells the windows once each.
+   */
+  delivery(sessionId: string, messageIds: readonly string[], evidence: DeliveryEvidence): void;
   /**
    * A message the provider counted as sent was dropped before its agent took it, as a queued message cancelled by a Stop: it leaves the
    * conversation, its answers reopen and its text goes back to the composers showing the session, as for a message not sent.

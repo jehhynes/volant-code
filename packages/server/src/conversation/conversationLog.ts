@@ -1,5 +1,7 @@
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ConversationReply } from '@volant/domain/conversation/conversation';
+import type { ConversationMessage, ConversationReply } from '@volant/domain/conversation/conversation';
+import { deliveryPatch } from '@volant/domain/conversation/delivery';
+import type { DeliveryFact } from '@volant/domain/conversation/delivery';
 import type { ConversationChange, ConversationSink, ReplyCopy, SessionLog, Via } from '@volant/domain/contract/conversation';
 import type { ConversationQueries } from '../db/conversation.js';
 import { parseReply } from '@volant/shared/conversation/replyTags';
@@ -12,6 +14,34 @@ export interface ConversationDeps {
   newId(): string;
   onChange(change: ConversationChange): void;
   log(line: string, level?: LogLevel): void;
+}
+
+/**
+ * Settles the delivery of messages of one session from one fact (`deliveryPatch`), such as a transcript line that messages typed as one share: stores
+ * each change, in order, moving a message after every item before it when its transcript line was just read. The server's one writer of a
+ * message's delivery; returns the messages it changed as stored once all are, for its caller to tell the windows.
+ */
+export function settleDelivery(store: Pick<ConversationQueries, 'message' | 'updateMessage' | 'placeLast'>, sessionId: string, messageIds: readonly string[], fact: DeliveryFact): ConversationMessage[] {
+  const changed: string[] = [];
+
+  for (const id of messageIds) {
+    const message = store.message(id);
+    const settled = message === null ? null : deliveryPatch(message, sessionId, fact);
+
+    if (settled === null) {
+      continue;
+    }
+
+    store.updateMessage(id, settled.patch);
+
+    if (settled.place) {
+      store.placeLast(id);
+    }
+
+    changed.push(id);
+  }
+
+  return changed.flatMap((id) => store.message(id) ?? []);
 }
 
 /** Shared conversation storage, reply tags, states and rewrites. Native IDs make history replay idempotent. */
@@ -28,8 +58,7 @@ export class ConversationLog implements ConversationSink, SessionLog {
     if (existing !== null) { this.#lastMessage = existing.id; return; }
     const sent = clientId === null ? null : this.deps.store.message(clientId);
     if (sent !== null && sent.sessionId === this.sessionId) {
-      this.deps.store.updateMessage(sent.id, { at, transcriptUuid: nativeId, provisional: false, delivery: 'sent', error: null });
-      this.deps.store.placeLast(sent.id);
+      settleDelivery(this.deps.store, this.sessionId, [sent.id], { kind: 'transcript', at, transcriptUuid: nativeId });
       this.#lastMessage = sent.id;
     } else {
       this.#lastMessage = `m-${this.deps.newId()}`;

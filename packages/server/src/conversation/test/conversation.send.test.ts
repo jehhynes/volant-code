@@ -7,7 +7,7 @@ import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation
 import { Store } from '../../db/store.js';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session as StoredSession } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, DeliveryOutcome } from '@volant/domain/contract/conversation';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@volant/claude';
 import { HolderError } from '@volant/holder';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
@@ -821,6 +821,100 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     service.stop();
     expect(resolved).toEqual([['m-first', 'first'], ['m-second', 'second']]);
     expect(store.conversations.message('m-first')?.delivery).toBe('sent');
+  });
+
+  it("settles a message's delivery from its provider's evidence once, whether the agent's acceptance comes before or after the send's outcome", async () => {
+    const outcomes: Array<(outcome: DeliveryOutcome) => void> = [];
+    let delivery: ConversationPorts['delivery'] = () => {
+      throw new Error('no delivery port yet');
+    };
+    const adapter = {
+      poll: async () => undefined,
+      readEnded: () => undefined,
+      send: (_session: StoredSession, _message: ConversationMessage, _text: string, done: (outcome: DeliveryOutcome) => void) => void outcomes.push(done),
+      commands: () => [],
+      cannotSend: () => null,
+      close: () => undefined,
+    } as unknown as ConversationAdapter;
+    const { service, store, open, body } = setupSend(new FakeHeld(), { adapters: (_changed, _sink, _log, port) => ((delivery = port), new Map([['codex', adapter]])) });
+
+    store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
+    const mine = open(2);
+    const shown = (id: string) => mine.frames.filter((frame) => frame.type === 'message' && (frame.message as { id: string }).id === id).map((frame) => (frame.message as { delivery: string }).delivery);
+    const sent = async (opId: string, text: string): Promise<string> => {
+      await sendVia(service, body(mine.key, { opId, text }));
+      await settled(() => expect(outcomes).toHaveLength(opId === 'op-a' ? 1 : 2));
+      return store.conversations.messageByOpId('s2', opId)!.id;
+    };
+
+    // Acceptance first: sent at once, and the send's outcome after it changes nothing.
+    const first = await sent('op-a', 'First');
+    const before = shown(first).length;
+
+    delivery('s2', [first], { kind: 'accepted' });
+    expect(store.conversations.message(first)).toMatchObject({ delivery: 'sent', error: null });
+    expect(shown(first).slice(before)).toEqual(['sent']);
+    outcomes[0]!({ delivery: 'uncertain', error: 'The agent did not confirm the message.' });
+    expect(store.conversations.message(first)).toMatchObject({ delivery: 'sent', error: null });
+    expect(shown(first).slice(before)).toEqual(['sent']);
+    // A report naming another session, or saying again what is stored, changes nothing.
+    delivery('s1', [first], { kind: 'unconfirmed', error: 'Not seen.' });
+    delivery('s2', [first], { kind: 'accepted' });
+    expect(shown(first).slice(before)).toEqual(['sent']);
+
+    // The send's outcome first: uncertain, which the agent's acceptance then settles as sent.
+    const second = await sent('op-b', 'Second');
+    const earlier = shown(second).length;
+
+    outcomes[1]!({ delivery: 'uncertain', error: 'The agent did not confirm the message.' });
+    expect(store.conversations.message(second)).toMatchObject({ delivery: 'uncertain' });
+    delivery('s2', [second], { kind: 'accepted' });
+    expect(store.conversations.message(second)).toMatchObject({ delivery: 'sent', error: null });
+    expect(shown(second).slice(earlier)).toEqual(['uncertain', 'sent']);
+
+    // Their transcript line, which both share, confirms them together in order; the same report again moves and tells nothing.
+    const line = { kind: 'transcript', at: NOW + 9, transcriptUuid: 'turn-1' } as const;
+    const ord = (id: string) => store.conversations.conversation('s2', null, 10).items.find((one) => one.id === id)!.ord;
+
+    delivery('s2', [first, second], line);
+    expect([store.conversations.message(first), store.conversations.message(second)]).toMatchObject([{ transcriptUuid: 'turn-1', provisional: false }, { transcriptUuid: 'turn-1', provisional: false }]);
+    expect(ord(first)).toBeLessThan(ord(second));
+    const frames = mine.frames.length;
+    const order = [ord(first), ord(second)];
+
+    delivery('s2', [first], line);
+    expect([ord(first), ord(second)]).toEqual(order);
+    expect(mine.frames).toHaveLength(frames);
+    service.stop();
+  });
+
+  it("keeps the transcript's confirmation of a message a stopped server left open when its provider's recovery then finds no proof", async () => {
+    let delivery: ConversationPorts['delivery'] = () => {
+      throw new Error('no delivery port yet');
+    };
+    const adapter = {
+      poll: async () => undefined,
+      readEnded: () => undefined,
+      send: () => undefined,
+      resolve: (message: ConversationMessage, _text: string, done: (outcome: DeliveryOutcome) => void) => {
+        // Its history shows the message while the recovery runs, which still ends without proof of its own.
+        delivery(message.sessionId, [message.id], { kind: 'transcript', at: NOW + 5, transcriptUuid: 'turn-1' });
+        done({ delivery: 'uncertain', error: 'Not in its history.' });
+      },
+      commands: () => [],
+      cannotSend: () => null,
+      close: () => undefined,
+    } as unknown as ConversationAdapter;
+    const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: (_changed, _sink, _log, port) => ((delivery = port), new Map([['codex', adapter]])) });
+
+    store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
+    store.conversations.addMessage({ id: 'm-left', sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed', text: 'left', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-left', pastedAt: NOW, launch: 'launch-1' });
+
+    const { service, pageEvents } = make();
+
+    pageEvents.open(pageOn(scopes, view.view, 2), () => undefined);
+    await settled(() => expect(store.conversations.message('m-left')).toMatchObject({ delivery: 'sent', error: null, transcriptUuid: 'turn-1', provisional: false, at: NOW + 5 }));
+    service.stop();
   });
 
   it('says why a session takes no message from the page, as send refuses it, and nothing for one that takes one', async () => {
