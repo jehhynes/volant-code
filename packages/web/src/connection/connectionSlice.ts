@@ -28,26 +28,29 @@ export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'e
   readonly signal: AbortSignal;
 }
 
-const viewOf = (connection: Connection): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
+const viewOf = (connection: Connection): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update, outdated: connection.outdated, local: connection.local });
 
 /**
- * Adds the connections slice to the store, with one connection for each of `environments`, and gives each connection's selectors and
- * operations, in the order of `environments`.
+ * Adds the connections slice to the store: a connection for each environment the page adds, kept by its address until it is removed, each
+ * with its selectors and operations.
  */
-export function connectionSlices(store: Store, environments: readonly Environment[], deps: ConnectionSliceDeps) {
+export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
   const slice = store.own<'connections', ReadonlyMap<string, PageConnection>>('connections', new Map());
 
   /** The connection to one environment, kept in the slice under its address. */
   const connectionOf = (environment: Environment) => {
     const update = (change: (before: PageConnection) => PageConnection): void => {
-      const next = new Map(slice.get());
+      const before = slice.get().get(environment.address);
 
-      next.set(environment.address, change(next.get(environment.address)!));
-      slice.set(next);
+      // A removed connection changes nothing.
+      if (before !== undefined) {
+        slice.set(new Map(slice.get()).set(environment.address, change(before)));
+      }
     };
     const connection: Connection = new Connection({
       ...deps,
       environment,
+      expectedId: environment.id,
       open: () => deps.open(environment),
       event: (type, data) => deps.event(environment, type, data),
       changed: () => {
@@ -55,7 +58,9 @@ export function connectionSlices(store: Store, environments: readonly Environmen
         update((before) => ({ ...before, view: viewOf(connection), connected: connection.usable }));
       },
     });
-    const own = (): PageConnection => slice.get().get(environment.address)!;
+    // A removed connection is closed, so only a caller holding it reads its last state.
+    let last: PageConnection | undefined;
+    const own = (): PageConnection => (last = slice.get().get(environment.address) ?? last)!;
 
     slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null }));
 
@@ -83,8 +88,8 @@ export function connectionSlices(store: Store, environments: readonly Environmen
       connected: (): boolean => own().connected,
       /** The page key the environment gave, with the environment, so whatever is built from it reaches that environment. */
       key: (): PageKey | null => own().key,
-      /** Whether the page is on the environment's computer, which may pair devices and open VS Code. */
-      local: (): boolean => environment.local,
+      /** Whether the page is the environment's own page on its computer, which may pair devices and open VS Code: as its server last said, else by the page's address. */
+      local: (): boolean => own().view.local ?? environment.local,
       /** Runs `listener` after each change of this connection, its page key or whether commands can go. */
       subscribe: (listener: () => void): (() => void) =>
         slice.subscribe((next, before) => {
@@ -107,7 +112,19 @@ export function connectionSlices(store: Store, environments: readonly Environmen
     };
   };
 
-  return environments.map((environment) => connectionOf(environment));
+  return {
+    /** A connection to `environment`, not started. */
+    add: (environment: Environment) => connectionOf(environment),
+    /** Forgets a closed connection's entry. */
+    remove: (environment: Environment): void => {
+      const next = new Map(slice.get());
+
+      next.delete(environment.address);
+      slice.set(next);
+    },
+    /** Runs `listener` after each change of any connection, and when one is added or removed. */
+    subscribe: (listener: () => void): (() => void) => slice.subscribe(() => listener()),
+  };
 }
 
-export type ConnectionSlice = ReturnType<typeof connectionSlices>[number];
+export type ConnectionSlice = ReturnType<ReturnType<typeof connectionSlices>['add']>;

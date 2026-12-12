@@ -2,7 +2,8 @@
 // paired device. The page owns its stream: it closes it on any error and opens a new one with backoff, never leaving it to the browser's own
 // reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped server behave the same. It never reloads the page.
 
-import { PAGE_PING } from '@volant/shared/routes/pageRoutes';
+import { PAGE_PING, PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
+import type { PagePing } from '@volant/shared/routes/pageRoutes';
 import { credentialsOf, environmentUrl } from './environment.js';
 import type { Environment } from './environment.js';
 
@@ -12,8 +13,13 @@ import type { Environment } from './environment.js';
  * - `reconnecting`: lost under {@link GRACE_MS} ago; nothing the operator sees changes.
  * - `offline`: lost for longer, or never connected within {@link GRACE_MS} of the start.
  * - `signedOut`: the server answers, but this browser's sign-in is gone.
+ * - `incompatible`: another environment answers with a protocol outside this page's window, or this page's is outside its window.
+ * - `otherEnvironment`: another environment's address answers with another environment's ID.
  */
-export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'signedOut';
+export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'signedOut' | 'incompatible' | 'otherEnvironment';
+
+/** Which computer to update for an incompatible environment: that environment's, or the one that served this page. */
+export type Outdated = 'environment' | 'page';
 
 /** How long a lost connection may come back before the page says it is offline. */
 export const GRACE_MS = 4_000;
@@ -53,6 +59,8 @@ export interface ConnectionDeps {
   random?(): number;
   /** The build of the server that served the page, or null when unknown. */
   build: string | null;
+  /** The ID the device paired another environment's address with; null for the page's own environment, whose ID is not checked. */
+  expectedId?: string | null;
   /** The state, `update` or `nextAt` changed. */
   changed(): void;
 }
@@ -69,6 +77,12 @@ export class Connection {
   update = false;
   /** When the next attempt runs, or null while none waits. */
   nextAt: number | null = null;
+  /** For an incompatible environment, which computer to update. */
+  outdated: Outdated | null = null;
+  /** Whether the server said the page is on its computer, its own page there; null before it answered. */
+  local: boolean | null = null;
+  /** The environment's ID as its server last gave it; null before it answered. */
+  environmentId: string | null = null;
   #source: Stream | null = null;
   #attempts = 0;
   #retry: unknown = null;
@@ -83,9 +97,22 @@ export class Connection {
     this.since = deps.now();
   }
 
-  /** Opens the stream; the page is offline if no `hello` comes within {@link GRACE_MS}. */
+  /**
+   * Opens the stream; the page is offline if no `hello` comes within {@link GRACE_MS}. Another environment's stream opens only after its ping
+   * has said which environment answers and that its protocol fits.
+   */
   start(): void {
-    this.#open();
+    if (this.deps.environment.own) {
+      this.#open();
+
+      // Whether a page at a tailnet name is this computer's own, which only its server can tell.
+      if (!this.deps.environment.local) {
+        this.#ask(false);
+      }
+    } else {
+      this.#attempt();
+    }
+
     this.#startGrace();
     this.#watchLater();
   }
@@ -113,7 +140,7 @@ export class Connection {
    * and a lost one is tried at once.
    */
   wake(): void {
-    if (this.#closed || this.state === 'signedOut') {
+    if (this.#closed || this.#stopped()) {
       return;
     }
 
@@ -131,7 +158,7 @@ export class Connection {
 
   /** Asks the server whether this browser is still signed in, as after a 401, leaving a live stream open unless it is not. */
   check(): void {
-    if (!this.#closed && this.state !== 'signedOut') {
+    if (!this.#closed && !this.#stopped()) {
       this.#ask(false);
     }
   }
@@ -142,7 +169,7 @@ export class Connection {
       return Promise.resolve(true);
     }
 
-    if (this.state === 'offline' || this.state === 'signedOut' || this.#closed) {
+    if (this.state === 'offline' || this.#stopped() || this.#closed) {
       return Promise.resolve(false);
     }
 
@@ -251,7 +278,7 @@ export class Connection {
 
   /** Waits the backoff's next wait, then tries. */
   #later(): void {
-    if (this.#retry !== null || this.#asking || this.state === 'signedOut') {
+    if (this.#retry !== null || this.#asking || this.#stopped()) {
       return;
     }
 
@@ -292,7 +319,7 @@ export class Connection {
 
     const abort = new AbortController();
     const timer = this.deps.setTimeout(() => abort.abort(), PING_TIMEOUT_MS);
-    const done = (answer: { build: string; signedIn: boolean } | null): void => {
+    const done = (answer: PagePing | null): void => {
       this.deps.clearTimeout(timer);
       this.#asking = false;
 
@@ -310,12 +337,28 @@ export class Connection {
         this.deps.changed();
       }
 
-      if (answer.signedIn === false) {
+      const local = answer.signedIn ? (answer.local ?? null) : null;
+
+      if (local !== this.local) {
+        this.local = local;
+        this.deps.changed();
+      }
+
+      this.environmentId = answer.environment ?? null;
+
+      // Another environment is checked before anything goes to it: its ID, then its protocol (the page's own is today's Update ready).
+      const fit = this.deps.environment.own ? 'fits' : protocolFit(PROTOCOL, answer.protocol ?? null);
+      const expected = this.deps.expectedId ?? null;
+      // A server older than the version check names neither its ID nor its protocol: it is incompatible, not another environment.
+      const stop: ConnectionState | null = fit !== 'fits' ? 'incompatible' : !this.deps.environment.own && expected !== null && answer.environment !== expected ? 'otherEnvironment' : answer.signedIn === false ? 'signedOut' : null;
+
+      if (stop !== null) {
+        this.outdated = fit === 'fits' ? null : fit;
         this.#drop();
         this.#clearRetry();
         this.deps.clearTimeout(this.#grace);
         this.#grace = null;
-        this.#set('signedOut');
+        this.#set(stop);
         this.#settle();
         return;
       }
@@ -339,7 +382,7 @@ export class Connection {
 
   /** After a sign-in check, a stream lost while it ran, whose attempt the check held back, gets its attempt. */
   #resumeAfterCheck(open: boolean): void {
-    if (open || (this.#source === null && this.#retry === null && this.state !== 'live' && this.state !== 'signedOut')) {
+    if (open || (this.#source === null && this.#retry === null && this.state !== 'live' && !this.#stopped())) {
       this.#later();
     }
   }
@@ -356,6 +399,11 @@ export class Connection {
 
       this.#watchLater();
     }, WATCH_EVERY_MS);
+  }
+
+  /** Signed out, incompatible or another environment: nothing more goes to the server until the page reloads or the operator acts. */
+  #stopped(): boolean {
+    return this.state === 'signedOut' || this.state === 'incompatible' || this.state === 'otherEnvironment';
   }
 
   #set(state: ConnectionState): void {

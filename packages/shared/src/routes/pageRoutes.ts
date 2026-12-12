@@ -21,7 +21,8 @@ const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSc
  * `page` when the page's is below the environment's oldest. An environment that states no protocol is older than every page that checks one.
  */
 export function protocolFit(page: Protocol, environment: Protocol | null): 'fits' | 'environment' | 'page' {
-  if (environment === null || environment.version < page.oldest) {
+  // A declaration whose oldest is past its version is malformed, read as too old.
+  if (environment === null || environment.oldest > environment.version || environment.version < page.oldest) {
     return 'environment';
   }
 

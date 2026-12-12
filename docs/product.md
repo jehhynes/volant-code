@@ -1,10 +1,10 @@
 # Volant Code
 
-Volant Code is a control plane for one developer's coding agents. Its server runs on the operator's machine, while its web UI can be accessed locally or remotely from paired devices. It ingests tickets assigned to the operator (and unclaimed tickets from configured pools), triages each into a playbook, launches and observes background sessions in the provider CLIs (the agent harnesses), and presents all work on one web UI.
+Volant Code is a control plane for one developer's coding agents. Its server runs on each of the operator's machines that runs it, an environment, and its web UI, opened on any paired device, reaches every environment the device added ([multi-environment.md](multi-environment.md)). It ingests tickets assigned to the operator (and unclaimed tickets from configured pools), triages each into a playbook, launches and observes background sessions in the provider CLIs (the agent harnesses), and presents all work on one web UI.
 
 ## Scope
 
-- **One developer, local-first.** Volant Code runs on the operator's machine (Windows, Linux or macOS) with local state and no accounts, team views, or hosted service. Paired devices may reach the page over the operator's tailnet.
+- **One developer, local-first.** Volant Code runs on the operator's machines (Windows, Linux or macOS), each an environment with its own local state, and no accounts, team views, or hosted service. Paired devices, and one environment's page reaching another, stay within the operator's tailnet.
 - **Read-only toward sources and git.** Volant Code reads ticket sources and inspects git worktrees, but never writes to sources or changes git state. Only the skills that sessions run make external or repository changes.
 - **Control plane, not harness.** The provider CLIs (`claude`, `codex`) are the agent harnesses. Volant Code is the control plane that starts and observes sessions it creates, and never discovers or adopts sessions started elsewhere.
 - **Worktrees tracked, not managed.** Skills create worktrees and the operator removes them; Volant Code only links and reads them.
@@ -19,7 +19,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 ## Non-goals
 
 - Writing to ticket sources (status moves, comments, assignments, labels, or claims) or changing git state (commits, branches, fetches, or worktree creation/removal).
-- Multi-user operation, team boards, accounts, shared state, or cloud/remote execution.
+- Multi-user operation, team boards, accounts, a shared store, or cloud execution; environments share nothing but the page that reaches them and the notice ([multi-environment.md](multi-environment.md)).
 - Answering a session's permission prompts or questions on the operator's behalf.
 - Inferring state it did not observe (such as stuck-session heuristics) or silently retrying failed work.
 - Reproducing a source's full ticket UI; Volant Code links out or embeds it alongside the conversation.

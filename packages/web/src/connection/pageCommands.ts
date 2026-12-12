@@ -23,10 +23,15 @@ export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'e
    * `pageKey` posts with that key instead.
    */
   const post = async (name: string, body: Record<string, unknown> | (() => Record<string, unknown>), options: CommandOptions = {}): Promise<Answer> => {
-    const offline = link.state();
+    const state = link.state();
 
-    if (offline === 'offline' || offline === 'signedOut') {
-      return { status: 0, body: { error: offline === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: offline === 'offline' ? 'network' : 'signedOut' };
+    if (state === 'offline' || state === 'signedOut') {
+      return { status: 0, body: { error: state === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: state === 'offline' ? 'network' : 'signedOut' };
+    }
+
+    // Another environment takes commands only once its handshake said which environment answers and that its protocol fits.
+    if (state === 'incompatible' || state === 'otherEnvironment' || (!link.environment.own && state === 'connecting')) {
+      return { status: 0, body: { error: FAILURE_TEXT.refused }, failure: 'refused' };
     }
 
     const op = options.opId ?? newOp();

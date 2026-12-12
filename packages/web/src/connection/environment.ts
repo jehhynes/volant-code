@@ -8,8 +8,10 @@ export interface Environment {
   readonly address: string;
   /** It served this page. */
   readonly own: boolean;
-  /** The page runs on its computer, at a loopback address, so it may pair devices and open VS Code there. */
+  /** The page runs on its computer, at a loopback address, so it may pair devices and open VS Code there; its server's ping may say so too. */
   readonly local: boolean;
+  /** The ID it answered when this device paired with it; null for the page's own environment, which is not checked. */
+  readonly id: string | null;
 }
 
 /** The page key an environment's stream gave, valid only at that environment. */
@@ -22,12 +24,12 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost']);
 
 /** The environment that served the page at `location`; `local` overrides the loopback test, as a test's page does. */
 export function ownEnvironment(location: { origin: string; hostname: string }, local?: boolean): Environment {
-  return { address: location.origin, own: true, local: local ?? LOOPBACK.has(location.hostname) };
+  return { address: location.origin, own: true, local: local ?? LOOPBACK.has(location.hostname), id: null };
 }
 
-/** Another environment, at its address. The page is never on its computer: one environment runs per computer. */
-export function otherEnvironment(address: string): Environment {
-  return { address, own: false, local: false };
+/** Another environment, at its address, paired as the environment with `id`. The page is never on its computer: one environment runs per computer. */
+export function otherEnvironment(address: string, id: string | null = null): Environment {
+  return { address, own: false, local: false, id };
 }
 
 /** The URL of a path at the environment: the path itself for the page's own, else the path at the environment's address. */

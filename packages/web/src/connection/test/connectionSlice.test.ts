@@ -3,9 +3,11 @@ import { Store } from '../../shell/store.js';
 import { GRACE_MS } from '../connection.js';
 import type { Stream } from '../connection.js';
 import { connectionSlices } from '../connectionSlice.js';
+import type { ConnectionSlice } from '../connectionSlice.js';
 import { ownEnvironment } from '../environment.js';
 import type { Environment } from '../environment.js';
 import { OTHER } from '../../test/pageKeys.js';
+import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 
 /** A stream whose events and failure the test sends. */
 class FakeStream implements Stream {
@@ -23,7 +25,7 @@ class FakeStream implements Stream {
 }
 
 /** A connection slice over fake streams, a clock and timers run by hand; the page's `hello` handler takes each hello's key, as the page does. */
-function harness(local = true, environments: (own: Environment) => Environment[] = (own) => [own]) {
+function harness(local = true, environments: (own: Environment) => Environment[] = (own) => [own], ping: ((url: string) => unknown) | null = null) {
   let now = 0;
   const timers: Array<{ at: number; run: () => void; id: number }> = [];
   let ids = 0;
@@ -38,7 +40,8 @@ function harness(local = true, environments: (own: Environment) => Environment[]
 
   const opened: Array<{ environment: Environment; stream: FakeStream }> = [];
   const credentials: Array<RequestCredentials | undefined> = [];
-  const links = connectionSlices(new Store(), environments(ownEnvironment({ origin: 'http://127.0.0.1:47600', hostname: '127.0.0.1' }, local)), {
+  const links: ConnectionSlice[] = [];
+  const slices = connectionSlices(new Store(), {
     open: (environment) => {
       const stream = new FakeStream();
 
@@ -58,7 +61,7 @@ function harness(local = true, environments: (own: Environment) => Environment[]
     fetch: (url, init) => {
       asked.push(url);
       credentials.push(init.credentials);
-      return Promise.reject(new TypeError('Failed to fetch'));
+      return ping === null ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve({ ok: true, json: async () => ping(url) });
     },
     now: () => now,
     setTimeout: (run, ms) => {
@@ -75,6 +78,8 @@ function harness(local = true, environments: (own: Environment) => Environment[]
     reload: () => undefined,
     signal: ended.signal,
   });
+
+  links.push(...environments(ownEnvironment({ origin: 'http://127.0.0.1:47600', hostname: '127.0.0.1' }, local)).map((environment) => slices.add(environment)));
 
   const link = links[0]!;
 
@@ -124,9 +129,11 @@ describe('the connection slice', () => {
 
     link.start();
     streams[0]!.emit('hello', { key: 'k1' });
-    expect(asked).toEqual([]);
-    link.check();
+    // A page off the loopback asks at once whether it is this computer's own, which only its server can tell.
     expect(asked).toHaveLength(1);
+    await Promise.resolve();
+    link.check();
+    expect(asked).toHaveLength(2);
     expect(link.local()).toBe(false);
     expect(harness(true).link.local()).toBe(true);
     link.close();
@@ -167,15 +174,18 @@ describe('the connection slice', () => {
     link.close();
   });
 
-  it("keeps each environment's connection apart: its own stream, state, page key and listeners, and its sign-in check at its own address", () => {
-    const { links, opened, asked, credentials } = harness(true, (own) => [own, OTHER]);
-    const [own, other] = links as [(typeof links)[number], (typeof links)[number]];
+  it("keeps each environment's connection apart: its own stream, state, page key and listeners, and its sign-in check at its own address", async () => {
+    const { links, opened, asked, credentials } = harness(true, (own) => [own, OTHER], () => ({ build: 'b1', signedIn: true, protocol: PROTOCOL }));
+    const [own, other] = links as [ConnectionSlice, ConnectionSlice];
     let otherChanges = 0;
 
     other.subscribe(() => otherChanges++);
     own.start();
     other.start();
-    expect(opened.map((one) => one.environment)).toEqual([own.environment, OTHER]);
+    // Another environment's stream opens only once its ping answered.
+    expect(opened.map((one) => one.environment)).toEqual([own.environment]);
+    await vi.waitFor(() => expect(opened.map((one) => one.environment)).toEqual([own.environment, OTHER]));
+    otherChanges = 0;
     opened[0]!.stream.emit('hello', { key: 'same' });
     expect([own.state(), other.state(), other.key()]).toEqual(['live', 'connecting', null]);
     expect(otherChanges).toBe(0);
@@ -187,8 +197,8 @@ describe('the connection slice', () => {
 
     own.check();
     other.check();
-    expect(asked).toEqual(['/page/ping', 'https://laptop.example.ts.net/page/ping']);
-    expect(credentials).toEqual(['same-origin', 'include']);
+    expect(asked).toEqual(['https://laptop.example.ts.net/page/ping', '/page/ping', 'https://laptop.example.ts.net/page/ping']);
+    expect(credentials).toEqual(['include', 'same-origin', 'include']);
     own.close();
     other.close();
   });

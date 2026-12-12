@@ -2,7 +2,7 @@
 // page's place when it never connected or is signed out, and the Update ready card. Nothing changes during the grace period.
 import type { VNode } from 'preact';
 import { timeAt } from '@volant/shared/time';
-import type { ConnectionState } from './connection.js';
+import type { ConnectionState, Outdated } from './connection.js';
 
 /** How long offline before the dot turns from amber to grey. */
 export const GREY_MS = 60_000;
@@ -14,6 +14,10 @@ export interface ConnectionView {
   readonly lastLiveAt: number | null;
   readonly nextAt: number | null;
   readonly update: boolean;
+  /** For an incompatible environment, which computer to update. */
+  readonly outdated: Outdated | null;
+  /** Whether the server said the page is on its computer; null before it answered. */
+  readonly local: boolean | null;
 }
 
 /** The dot's colour and words: none before the page first connected. */

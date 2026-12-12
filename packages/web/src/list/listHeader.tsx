@@ -200,6 +200,8 @@ interface MoreActions {
   poll(): void;
   /** Opens Volant Code in the extension's host; left out where More actions does not offer it. */
   openInExtension?: (() => void) | undefined;
+  /** Opens the Environments dialog. */
+  environments(): void;
 }
 
 /**
@@ -229,6 +231,7 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
       </li>
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
+      <MoreRow action="list-environments" icon="server-environment" label="Environments…" run={actions.environments} />
       {actions.openInExtension === undefined ? null : <MoreRow action="list-open-in-extension" icon="link-external" label="Open in the extension" run={actions.openInExtension} />}
     </ul>
   );
@@ -263,6 +266,8 @@ export interface ListHeaderProps {
    * where it is not offered (`Links.hostLaunch`).
    */
   openInExtension?: (() => Promise<string | null>) | undefined;
+  /** More actions' Environments…: the environments this page reaches. */
+  openEnvironments(): void;
 }
 
 /**
@@ -271,7 +276,7 @@ export interface ListHeaderProps {
  * is open. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings, openInExtension }: ListHeaderProps) {
+export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
@@ -393,6 +398,7 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
                     turn,
                     toggleItemNumbers,
                     poll: then(poll),
+                    environments: then(openEnvironments),
                     ...(openInExtension === undefined ? {} : { openInExtension: then(() => launchHost(openInExtension)) }),
                   }}
                 />

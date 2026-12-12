@@ -26,7 +26,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
 
   it('counts down to the next attempt each second while offline, in its banners on a page that was live and its screen on one that never was', async () => {
     vi.useFakeTimers();
-    const never = harness({ state: 'offline', since: 0, lastLiveAt: null, nextAt: 5_000, update: false });
+    const never = harness({ state: 'offline', since: 0, lastLiveAt: null, nextAt: 5_000, update: false, outdated: null, local: null });
     const status = () => never.hosts.connection.querySelector('.conn-screen-status')?.textContent;
 
     expect(status()).toBe('Trying again in 5 s.');
@@ -36,7 +36,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
     expect(status()).toBe('Trying again in 4 s.');
     never.end();
 
-    const was = harness({ state: 'offline', since: 0, lastLiveAt: 0, nextAt: 3_000, update: false });
+    const was = harness({ state: 'offline', since: 0, lastLiveAt: 0, nextAt: 3_000, update: false, outdated: null, local: null });
     const retry = () => was.hosts.banners.map((one) => one.querySelector('.conn-retry')?.getAttribute('title'));
 
     expect(retry()).toEqual(['Trying again in 3 s.', 'Trying again in 3 s.']);
@@ -46,7 +46,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
     expect(retry()).toEqual(['Trying again in 2 s.', 'Trying again in 2 s.']);
 
     // Live again: no banner, no class, and no count goes on.
-    was.clock.view = { state: 'live', since: 1_000, lastLiveAt: 1_000, nextAt: null, update: false };
+    was.clock.view = { state: 'live', since: 1_000, lastLiveAt: 1_000, nextAt: null, update: false, outdated: null, local: null };
     was.redraw();
     expect(was.hosts.banners.every((one) => one.childElementCount === 0)).toBe(true);
     expect(was.root.classList.contains('stale')).toBe(false);
@@ -55,7 +55,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
   });
 
   it("gives the panes room for Update ready and the toast its top, again as what is at the screen's bottom moves it, and none once it goes", async () => {
-    const page = harness({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: true });
+    const page = harness({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: true, outdated: null, local: null });
     const card = page.hosts.connection.querySelector<HTMLElement>('.conn-update')!;
     let cardTop = 700;
 
@@ -75,7 +75,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
     await vi.waitFor(() => expect(page.root.style.getPropertyValue('--vc-update-top')).toBe('200px'));
     document.documentElement.style.removeProperty('--vc-console-keys-top');
 
-    page.clock.view = { state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: false };
+    page.clock.view = { state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: false, outdated: null, local: null };
     page.redraw();
     expect([page.root.style.getPropertyValue('--vc-update-space'), page.root.style.getPropertyValue('--vc-update-top')]).toEqual(['0px', '']);
     page.end();

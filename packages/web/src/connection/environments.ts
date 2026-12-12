@@ -1,5 +1,6 @@
 // The page's environments (docs/multi-environment.md § The page and its environments): for each, its connection, which owns its stream
-// (connectionSlice.ts), and its commands (pageCommands.ts), so every request about a work item goes to the environment that holds it.
+// (connectionSlice.ts), and its commands (pageCommands.ts), so every request about a work item goes to the environment that holds it. The page's
+// own environment is always first; the device adds and removes others (deviceEnvironments.ts).
 import { connectionSlices } from './connectionSlice.js';
 import type { ConnectionSlice, ConnectionSliceDeps } from './connectionSlice.js';
 import { environmentUrl, streamInit } from './environment.js';
@@ -25,26 +26,55 @@ export interface EnvironmentsDeps extends Omit<ConnectionSliceDeps, 'open'> {
   requests: RequestDeps;
 }
 
-/** The page's environments, the page's own first: a connection and commands for each. */
-export function pageEnvironments(store: Store, environments: readonly Environment[], deps: EnvironmentsDeps) {
-  const links = connectionSlices(store, environments, {
+/** The page's environments: its own, given first, and those added. */
+export function pageEnvironments(store: Store, [ownEnvironment, ...others]: readonly [Environment, ...Environment[]], deps: EnvironmentsDeps) {
+  const slices = connectionSlices(store, {
     ...deps,
     open: (environment) => new deps.EventSource(environmentUrl(environment, deps.installed() ? `${EVENTS_PATH}&installed=1` : EVENTS_PATH), streamInit(environment)),
   });
-  const clients: readonly EnvironmentClient[] = links.map((link) => ({ environment: link.environment, link, ...pageCommands(deps.requests, link, () => deps.now()) }));
-  const own = clients.find((client) => client.environment.own);
+  const clientOf = (environment: Environment): EnvironmentClient => {
+    const link = slices.add(environment);
 
-  if (own === undefined) {
-    throw new Error("The page's own environment is missing.");
-  }
+    return { environment, link, ...pageCommands(deps.requests, link, () => deps.now()) };
+  };
+  const own = clientOf(ownEnvironment);
+  const clients: EnvironmentClient[] = [own, ...others.map(clientOf)];
+  let started = false;
 
   return {
     /** The environment that served the page. */
     own,
-    all: (): readonly EnvironmentClient[] => clients,
+    /** Every environment, the page's own first. */
+    all: (): readonly EnvironmentClient[] => [...clients],
     /** The environment at `address`, or null when the page does not reach it. */
     of: (address: string): EnvironmentClient | null => clients.find((client) => client.environment.address === address) ?? null,
-    start: (): void => clients.forEach((client) => client.link.start()),
+    /** Reaches another environment from now on, started when the page is. */
+    add: (environment: Environment): EnvironmentClient => {
+      const client = clientOf(environment);
+
+      clients.push(client);
+      if (started) client.link.start();
+      return client;
+    },
+    /** Stops reaching another environment: its stream, timers and page key end. The page's own cannot be removed. */
+    remove: (address: string): void => {
+      const at = clients.findIndex((client) => client.environment.address === address && !client.environment.own);
+
+      if (at !== -1) {
+        const [client] = clients.splice(at, 1);
+
+        client!.link.close();
+        slices.remove(client!.environment);
+      }
+    },
+    /** Runs `listener` after each change of any environment's connection, and when one is added or removed. */
+    subscribe: slices.subscribe,
+    start: (): void => {
+      started = true;
+      clients.forEach((client) => client.link.start());
+    },
     close: (): void => clients.forEach((client) => client.link.close()),
   };
 }
+
+export type PageEnvironments = ReturnType<typeof pageEnvironments>;

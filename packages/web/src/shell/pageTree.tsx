@@ -59,6 +59,9 @@ import type { WorkItemTabs } from './workItemTabs.js';
 import { createPortal, Fragment, h } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
+import { EnvironmentNotices } from '../list/environmentsDialog.js';
+import type { EnvironmentsDialog } from '../list/environmentsDialog.js';
+import type { PageEnvironments } from '../connection/environments.js';
 
 /** The hosts the tree draws into through portals. */
 export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk' | 'statesDialog'>;
@@ -66,6 +69,8 @@ export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'toast'> & {
   readonly dialogs: HeaderDialog;
+  readonly environmentsDialog: EnvironmentsDialog;
+  readonly environments: PageEnvironments;
   readonly post: Post;
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
   /** The worktree browser, in the list's column and the conversation's place while open. */
@@ -149,7 +154,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** The list's header and its dialogs for the server's latest header and list. */
   const listHeaderTree = (): ComponentChild[] => [
     createPortal(
-      h(ListHeader, {
+      h(Fragment, null, h(ListHeader, {
         list: listed,
         connection: link,
         now: ports.now(),
@@ -167,10 +172,13 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         toast: header.toast,
         settings: header.settings,
         openInExtension: owners.links.hostLaunch() ?? undefined,
+        openEnvironments: header.environmentsDialog.open,
       }),
+      // Each added environment that is not live, under the list header (environmentsDialog.tsx).
+      h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open })),
       hosts.sideHead,
     ),
-    createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local() }), hosts.listDialog),
+    createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local(), environmentsDialog: header.environmentsDialog, environments: header.environments }), hosts.listDialog),
   ];
   /**
    * Shows a work item's current session: the dropdown's row or the note's button of the shown work item shows it in place, from an earlier
@@ -256,7 +264,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     if (settingsOpen) {
       return [
         createPortal(barFrame(header.settings.SideHead()), hosts.sideHead),
-        createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local() }), hosts.listDialog),
+        createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local(), environmentsDialog: header.environmentsDialog, environments: header.environments }), hosts.listDialog),
         createPortal(barFrame(header.settings.MainHead()), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),

@@ -15,6 +15,8 @@ import type { HeaderDialogKind } from '../../list/headerDialog.js';
 import { newSession } from '../../list/newSession.js';
 import { restartHolder } from '../../list/holderRestart.js';
 import { Store } from '../../shell/store.js';
+import type { EnvironmentsDialog } from '../../list/environmentsDialog.js';
+import type { PageEnvironments } from '../../connection/environments.js';
 
 describe('the dialogs over the page', () => {
   let host: HTMLElement;
@@ -285,7 +287,7 @@ describe('the dialogs over the page', () => {
     const post = async () => ({ status: 200, body: {} });
     const signal = new AbortController().signal;
     const dialogs = headerDialog(store);
-    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), restart: restartHolder(store, post, dialogs), header: null, local: true };
+    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, environmentsDialog: {} as unknown as EnvironmentsDialog, environments: {} as unknown as PageEnvironments };
 
     for (const kind of tools) {
       dialogs.open(kind);

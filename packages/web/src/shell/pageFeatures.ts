@@ -1,10 +1,14 @@
 // The page's slices and features, built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
+import { decodePageEvent } from '@volant/shared/routes/pageEvents';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
 import { ownEnvironment } from '../connection/environment.js';
 import { pageEnvironments } from '../connection/environments.js';
+import type { EnvironmentClient } from '../connection/environments.js';
+import { keptEnvironments } from '../connection/deviceEnvironments.js';
+import { environmentsDialog } from '../list/environmentsDialog.js';
 import { upload } from '../connection/call.js';
 import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
 import { consoleFeature } from '../console/consoleFeature.js';
@@ -80,6 +84,23 @@ import { EVENTS } from './streamEvents.js';
 import { toast } from './toast.js';
 import { holdViewport } from './viewportHold.js';
 import { workItemTabs } from './workItemTabs.js';
+
+/** Another environment's stream event: its `hello` gives its connection its page key; false for a `hello` the page cannot read. */
+export function otherHello(client: EnvironmentClient | null, type: string, raw: string): boolean {
+  if (type !== 'hello' || client === null) {
+    return true;
+  }
+
+  const decoded = decodePageEvent(type, raw);
+
+  // A hello the page cannot read, or one without a page key, leaves the connection as it was, so it does not go live on it.
+  if (decoded === null || 'error' in decoded || decoded.value.type !== 'hello' || typeof decoded.value.key !== 'string') {
+    return false;
+  }
+
+  client.link.hello(decoded.value.key);
+  return true;
+}
 
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
@@ -183,14 +204,17 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
   const reloadFailedFonts = fontReloader(document);
   let wasLive = false;
-  // The page's environments (environments.ts): today only the one that served the page. Its connection owns its stream, says whether the
-  // page is live, offline or signed out, and holds its page key; its commands carry that key and an `opId` (pageCommands.ts).
-  const environments = pageEnvironments(store, [ownEnvironment(location, deps.local)], {
+  // The page's environments (environments.ts): the one that served the page and those this device added (deviceEnvironments.ts). Each
+  // connection owns its stream, says whether the environment is live, offline, signed out or incompatible, and holds its page key; its
+  // commands carry that key and an `opId` (pageCommands.ts).
+  const environments = pageEnvironments(store, [ownEnvironment(location, deps.local), ...keptEnvironments(device)], {
     EventSource: deps.EventSource,
     installed: () => standalone(),
     requests: timers,
     events: EVENTS,
-    event: (_environment, type, raw) => hooks.event(type, raw),
+    // The page's own environment's events reach the page; another's `hello` gives its connection its page key, and its other events wait for
+    // the merged list (build step 4).
+    event: (environment, type, raw) => (environment.own ? hooks.event(type, raw) : otherHello(environments.of(environment.address), type, raw)),
     fetch: (url, init) => deps.fetch(url, init),
     now: () => deps.now(),
     setTimeout: (run, ms) => setTimeout(run, ms),
@@ -488,6 +512,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
   });
   const holderRestart = restartHolder(store, post, headerDialogs);
+  // The Environments dialog (environmentsDialog.tsx): the environments this page reaches, added by address and pairing code.
+  const environmentsView = environmentsDialog(store, { environments, storage: device, requests: timers, dialogs: headerDialogs });
   // The worktree browser (worktreeBrowser.tsx): its list in the page's store, its Changes and Files in a store of their own.
   const worktreeView = worktreeBrowser(store, browseStore, {
     requests: timers,
@@ -677,7 +703,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     consoles,
     resuming,
     settings: settingsPane,
-    header: { search, dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, post: post, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
+    header: { search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, post: post, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
     documents,
     list: listView,
     interactions: asked,

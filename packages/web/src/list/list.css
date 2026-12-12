@@ -398,3 +398,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-tile { width: 18px; height: 18px; border-radius: var(--vc-radius-mark);
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
+
+/* An added environment that is not live, under the list header. */
+.environment-notices { margin: 0; padding: 0 var(--vc-space) var(--vc-space); list-style: none; font-size: var(--vc-text-secondary); color: var(--vc-muted); }

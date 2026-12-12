@@ -476,7 +476,7 @@ describe('the list header', () => {
     await hello(source);
     await click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
-    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Show item numbers', '-', 'Check sources now']);
+    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Show item numbers', '-', 'Check sources now', 'Environments…']);
     // The source rows are for a phone and a header too narrow for the icons: page.css hides them outside the phone's layout while the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
@@ -487,7 +487,7 @@ describe('the list header', () => {
 
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
     await rendered();
-    expect(menuRows()).toEqual(['Show item numbers', '-', 'Check sources now']);
+    expect(menuRows()).toEqual(['Show item numbers', '-', 'Check sources now', 'Environments…']);
 
     // Check sources now polls; the server's refusal shows in the toast.
     answers['/page-poll'] = { status: 409, body: { error: 'Every source is off.' } };

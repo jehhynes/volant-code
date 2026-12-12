@@ -1,6 +1,6 @@
 # Running a project in several environments
 
-This is a proposal that builds on the architecture [architecture.md](architecture.md) describes. None of it is built, and [product.md](product.md) excludes it today: its opening and its Scope say the server runs on the operator's machine, with local state, and its Non-goals exclude shared state and remote execution. Adopting this proposal changes those statements and adds requirements; until then it binds nothing.
+This design builds on the architecture [architecture.md](architecture.md) describes, and is being built in the order of [Build order](#build-order): steps 1 to 3 are built (environment IDs and projects, the page's per-environment connection, and cross-origin sign-in with the version check), and [product.md](product.md)'s opening, Scope and Non-goals describe it.
 
 The priority is simplicity. A simpler design that meets the goals replaces this one.
 
