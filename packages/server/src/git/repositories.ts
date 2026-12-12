@@ -36,19 +36,24 @@ const LIST_TIMEOUT_MS = 15_000;
 /**
  * The worktree browser's bound: the repositories in Settings › Repositories, each listed with `git worktree list`, grouped by git's common
  * directory so two entries of one repository list once. A listing is kept {@link ALLOWED_MS} to answer whether a folder is one of their
- * worktrees, listed again once on a miss; a change of Settings drops it.
+ * worktrees, listed again once on a miss; a change of Settings' repositories drops it.
  */
 export class Repositories {
-  #listed: { at: number; listed: Listed } | null = null;
+  /** The kept listing, with the `#bound` of the Settings it listed. */
+  #listed: { at: number; listed: Listed; bound: string } | null = null;
   /** The common-directory reads running, by folder. */
   readonly #reading = new Map<string, Promise<string | null>>();
-  #listing: Promise<Listed> | null = null;
+  /** The listing running, with the `#bound` of the Settings it lists. */
+  #listing: { promise: Promise<Listed>; bound: string } | null = null;
   /** Each folder's git common directory, which never changes for a folder. */
   readonly #common = new Map<string, string | null>();
-  /** Bumped by each change of Settings, so a listing that started before it is not kept. */
-  #generation = 0;
 
   constructor(private readonly deps: RepositoriesDeps) {}
+
+  /** What of Settings bounds the browser: each repository's name and folder, in order. */
+  #bound(): string {
+    return JSON.stringify(this.deps.repos().map(({ name, folder }) => [name, folder]));
+  }
 
   #key(path: string): string {
     return pathKeyOn(this.deps.platform)(path);
@@ -58,37 +63,47 @@ export class Repositories {
     return this.deps.git ?? nodeGit;
   }
 
-  /** Settings changed: the kept listing no longer bounds the browser. */
+  /**
+   * Settings were reloaded: a kept listing of other repositories no longer bounds the browser. A reload that keeps the repositories, as of
+   * another setting, keeps the listing, so a read running meanwhile is not refused when it checks again. A listing of other repositories
+   * still running is no longer shared, so the next read lists Settings' repositories at once.
+   */
   invalidate(): void {
-    this.#generation++;
-    this.#listed = null;
-    this.#listing = null;
+    const bound = this.#bound();
+
+    if (this.#listed !== null && this.#listed.bound !== bound) {
+      this.#listed = null;
+    }
+
+    if (this.#listing !== null && this.#listing.bound !== bound) {
+      this.#listing = null;
+    }
   }
 
   /** Lists the repositories and their worktrees now; a listing already running is shared. */
   list(): Promise<Listed> {
     if (this.#listing !== null) {
-      return this.#listing;
+      return this.#listing.promise;
     }
 
-    const generation = this.#generation;
+    const bound = this.#bound();
     const listing: Promise<Listed> = this.#list().then((listed): Listed | Promise<Listed> => {
       // Settings changed while git listed: the answer is the new Settings' listing, never the old one's.
-      if (generation !== this.#generation) {
-        if (this.#listing === listing) {
+      if (bound !== this.#bound()) {
+        if (this.#listing?.promise === listing) {
           this.#listing = null;
         }
 
         return this.list();
       }
 
-      this.#listed = { at: this.deps.now(), listed };
+      this.#listed = { at: this.deps.now(), listed, bound };
       return listed;
     });
 
-    this.#listing = listing;
+    this.#listing = { promise: listing, bound };
     void listing.finally(() => {
-      if (this.#listing === listing) {
+      if (this.#listing?.promise === listing) {
         this.#listing = null;
       }
     });

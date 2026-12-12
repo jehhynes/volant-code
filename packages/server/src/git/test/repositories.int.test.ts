@@ -54,7 +54,7 @@ describe('Repositories', () => {
     expect(await repos.repoName(`${root}-zeta`)).toBe(root.split('/').at(-1));
   });
 
-  it('answers whether a folder is one of their worktrees from a listing under 30 s old, lists again on a miss, and forgets the listing when Settings change', gitTimeout, async () => {
+  it('answers whether a folder is one of their worktrees from a listing under 30 s old, lists again on a miss, and forgets the listing when Settings change its repositories', gitTimeout, async () => {
     const app = makeRepo({ 'a.txt': 'a\n' });
     const root = slashes(app.root);
     let now = 0;
@@ -72,6 +72,11 @@ describe('Repositories', () => {
 
     now += ALLOWED_MS;
     expect(repos.allowed(root)).toBeNull();
+    expect(repos.listed(root)).toBe(root);
+
+    // A reload of Settings that keeps the repositories, as of another setting, keeps the listing.
+    listed = [{ name: 'acme/app', folder: app.root }];
+    repos.invalidate();
     expect(repos.listed(root)).toBe(root);
 
     // Settings without the repository take its worktrees out of the bound at once.
