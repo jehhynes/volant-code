@@ -231,7 +231,7 @@ export function claudeProvider(deps: {
     classify: (input, settings) => classify({ ...input, claudePath: claudeSettings(settings).claudePath, settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => {
-      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage, structured: { sessions: streams, input } }, changed);
+      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage, structured: { sessions: streams, input }, terminalPermissions: permissions }, changed);
     },
     switchMode: (action, settle, operation) => switches.switchMode(action, settle, operation),
     start: (action) => runner.start(action),

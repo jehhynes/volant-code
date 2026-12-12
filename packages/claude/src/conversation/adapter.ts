@@ -6,11 +6,12 @@ import { sessionName } from '@volant/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { joinMessages, pasteText, SessionInput, stepsText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
-import { promptInput, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
+import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
 import { SessionCommands } from '../transcript/commands.js';
 import { TranscriptContext, transcriptDetails } from '../transcript/context.js';
@@ -91,6 +92,9 @@ export interface ClaudeConversationDeps {
   viewChanged?(): void;
   /** Structured legs: their streams and what writes to them. */
   structured?: { sessions: StructuredSessions; input: StructuredInput };
+  /** Terminal launches' permission requests (design §5), whose ends it notes through `permissionEnded`. */
+  terminalPermissions?: TerminalPermissions;
+  permissionEnded?: ConversationPorts['permissionEnded'];
   log(line: string, level?: LogLevel): void;
 }
 
@@ -122,6 +126,8 @@ export function sentLine(steps: InputSteps, now: number): { line: string; level:
 /** Claude's transcript, screen and guarded terminal input, isolated from the shared conversation service. */
 export class ClaudeConversationAdapter implements ConversationAdapter {
   readonly #readers = new Map<string, Reader>();
+  /** A terminal launch's permission requests, as cards the page answers by the keys the server presses (design §5, §6.2). */
+  readonly permissions?: PermissionRequests;
   readonly #inputs = new Map<string, SessionInput>();
   readonly #commands = new Map<string, SessionCommands>();
   /** Each shown session's context reading. */
@@ -130,6 +136,10 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   #closed = false;
   constructor(private readonly deps: ClaudeConversationDeps, private readonly changed: ConversationChanged) {
     this.#ansiTheme = ansiTheme(deps.claudeConfig);
+    const ended = deps.permissionEnded;
+
+    if (ended !== undefined) deps.terminalPermissions?.listen((sessionId, request, end) => ended(sessionId, request, end), () => deps.viewChanged?.());
+    if (deps.terminalPermissions !== undefined) this.permissions = this.#permissions(deps.terminalPermissions);
     deps.structured?.sessions.listen({
       accepted: (sessionId, uuid) => this.#withReader(sessionId, (reader) => reader.conversation.accept(`m-${uuid}`)),
       dropped: (sessionId, uuid) => {
@@ -177,6 +187,28 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   pasteText(text: string): string { return pasteText(text); }
   /** Claude Code's input box takes messages pasted together as one text. */
   joinMessages(texts: readonly string[]): string { return joinMessages(texts); }
+  /** A terminal session's screen as an answer reads it, with the permission dialog it shows. */
+  #answerRead(session: Session) {
+    return async () => {
+      const snapshot = await this.deps.screen(session.id, 0).catch(() => null);
+
+      if (snapshot === null) return null;
+      const rows = await screenRows(snapshot);
+
+      return { rows, rev: snapshot.rev, keyAt: snapshot.keyAt, dialog: readPermissionDialog(rows, this.deps.now()) };
+    };
+  }
+  #permissions(tracker: TerminalPermissions): PermissionRequests {
+    return {
+      open: (session) => (isStructured(session) ? [] : tracker.cards(session)),
+      blocker: (session) => (isStructured(session) ? null : tracker.blocker(session)),
+      answer: (session, id, answer, from) => {
+        if (isStructured(session)) return Promise.reject(new Error('This session has no permission prompts.'));
+        return tracker.answer(session, id, answer, from, this.#answerRead(session));
+      },
+      screen: (session) => (isStructured(session) ? Promise.resolve(null) : tracker.screen(this.#answerRead(session))),
+    };
+  }
   /** Permission prompts, questions and start prompts read from the session's screen. */
   readonly prompts: TerminalPrompts = {
     read: async (session) => {
@@ -191,6 +223,22 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     },
     keys: promptInput,
     same: samePrompt,
+    // A permission dialog of a launch with a permission log is answered through its card.
+    isPermission: (session, prompt) => {
+      const dialog = readDialog(prompt.lines);
+      // A menu whose first option is a Yes may be a permission dialog with its header cut off.
+      const clipped = dialog === null && /^Yes\b/.test(prompt.options[0]?.label ?? '');
+
+      // ExitPlanMode keeps its question handling, so its prompt keys still answer it.
+      if ((dialog === null && !clipped) || dialog?.tool === 'ExitPlanMode') return false;
+
+      try {
+        return this.deps.terminalPermissions?.view(session) != null;
+      } catch {
+        // A log that cannot be read may track it: the card decides, never a key from an old page.
+        return true;
+      }
+    },
   };
   cannotSend(session: Session): string | null { return isStructured(session) ? null : this.deps.input.cannotType(); }
   close(): void {

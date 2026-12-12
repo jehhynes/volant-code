@@ -597,8 +597,10 @@ export class ConversationService {
     // Native requests come from a session in structured mode, and a prompt in the terminal from one in terminal mode, only when its adapter reads the prompts its sessions show.
     const requests = runsIn(shown, 'structured') ? adapter?.requests : undefined;
     const prompts = runsIn(shown, 'terminal') && adapter?.prompts !== undefined ? shown.pending : [];
-    const interactions = [...(requests?.call(adapter, session) ?? []), ...prompts];
     const permissions = adapter?.permissions?.open(session) ?? [];
+    // A permission prompt the session waits on shows as its card, not as a prompt in its terminal; a question it waits on keeps its prompt.
+    const carded = permissions.length > 0 && shown.waitsOn === 'permission';
+    const interactions = [...(requests?.call(adapter, session) ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
     const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }) };
     // An adapter with native requests says why the session cannot take a message now.

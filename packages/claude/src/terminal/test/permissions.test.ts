@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -100,6 +100,16 @@ describe('permissionState', () => {
     // Nor does an earlier request of the same tool, of this session ID or the one before a /clear, stand for it.
     const earlier = launchPermissions('L', 'native-1', [{ ...mainAsk, at: 500 }, { ...mainAsk, sid: 'native-0' }, { e: 'left', id: 'L:0', how: 'answered-elsewhere', at: 600 }]);
     expect(permissionState(waiting, marker({}), earlier)).toEqual(waiting);
+  });
+});
+
+describe('permissionState with a question in the foreground', () => {
+  it('keeps the question’s own wait, so its prompt shows, while a background request is open', () => {
+    const question = { state: 'waiting' as const, detail: 'question' };
+    const view = launchPermissions('L', 'native-1', [subagentAsk]);
+
+    expect(permissionState(question, undefined, view)).toEqual(question);
+    expect(permissionState({ state: 'running', detail: null }, undefined, view)).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
   });
 });
 
@@ -314,5 +324,252 @@ describe('prunePermissionLogs', () => {
 
     expect(prunePermissionLogs(folder, new Set(['running']), Date.now())).toEqual({ removed: 1, failed: 0 });
     expect(['running', 'ended', 'fresh'].map((launch) => existsSync(permissionLogPath(folder, launch)))).toEqual([true, false, true]);
+  });
+});
+
+describe('TerminalPermissions cards and answers', () => {
+  /** A tracker over a log that takes notes from its first line, with a screen the test sets and the ends it tells. */
+  function cardTracker(lines: object[], restarted?: string) {
+    const folder = restarted ?? mkdtempSync(join(tmpdir(), 'volant-permissions-'));
+    let now = 2_000;
+    let shown: string | null = '';
+    const session = { id: 's1', launchId: 'L', nativeSessionId: 'native-1', state: 'waiting' } as Session;
+    const ended: Array<[string, string, unknown]> = [];
+    // The decisions a card offered, kept for answers sent once it offers none.
+    const seen = new Map<string, string>();
+
+    if (restarted === undefined) {
+      folders.push(folder);
+      createPermissionLog(folder, 'L');
+      writeFileSync(permissionLogPath(folder, 'L'), [{ e: 'notes' }, ...lines].map((line) => `${JSON.stringify(line)}\n`).join(''));
+    }
+
+    const snapshot = () => (shown === null ? null : { data: shown, cols: 120, rows: 40, keyAt: null });
+    const permissions = new TerminalPermissions({ volantFolder: folder, session: () => session, screen: async () => snapshot(), now: () => now, changed: () => {} });
+    const read = async () => {
+      const shot = snapshot();
+
+      if (shot === null) return null;
+      const { readPermissionDialog, screenRows } = await import('../prompt.js');
+      const rows = await screenRows(shot);
+
+      return { rows, rev: 7, keyAt: null, dialog: readPermissionDialog(rows, now) };
+    };
+
+    permissions.listen((sessionId, request, end) => ended.push([sessionId, request.id, end]));
+
+    return {
+      folder,
+      permissions,
+      session,
+      ended,
+      read,
+      show: (value: string | null) => (shown = value),
+      at: (time: number) => (now = time),
+      refresh: () => permissions.refresh('s1'),
+      cards: () => permissions.cards(session),
+      /** The ID of the shown card's decision of a kind. */
+      decision: (kind: string) => {
+        const found = permissions.cards(session).flatMap((card) => card.decisions).find((one) => one.kind === kind)?.id ?? seen.get(kind)!;
+
+        seen.set(kind, found);
+        return found;
+      },
+      log: () => readFileSync(permissionLogPath(folder, 'L'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>),
+    };
+  }
+
+  it('makes the request the dialog shows answerable, with its options as decisions, and keeps another queued behind it', async () => {
+    const t = cardTracker([subagentAsk, mainAsk]);
+
+    expect(t.cards().map((card) => card.notNow)).toEqual(['Reading the terminal…', 'Reading the terminal…']);
+    t.show(MAIN_DIALOG);
+    await t.refresh();
+
+    const [queued, shown] = t.cards();
+
+    expect(queued).toMatchObject({ id: 'L:1', asker: { kind: 'agent', label: 'general-purpose agent' }, notNow: 'Claude shows one prompt at a time; this one comes after the one on screen.', decisions: [] });
+    expect(shown).toMatchObject({ id: 'L:2', tool: 'Bash', summary: 'node -e "console.log(1)"', asker: { kind: 'main' }, notNow: null, more: true });
+    expect(shown!.decisions).toEqual([
+      { id: expect.stringMatching(/^1:/), kind: 'allow-once', label: 'Allow once' },
+      { id: expect.stringMatching(/^2:/), kind: 'allow-always', label: 'Allow `node *` in this project' },
+      { id: expect.stringMatching(/^4:/), kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+    ]);
+    expect(t.permissions.blocker(t.session)).toEqual({ requestId: 'L:1' });
+    t.permissions.close();
+  });
+
+  it('offers no answer for a dialog it does not recognise, two identical requests, or a screen it cannot read', async () => {
+    const t = cardTracker([mainAsk]);
+
+    t.show(MAIN_DIALOG.replace('4. No', '4. Maybe later'));
+    await t.refresh();
+    expect(t.cards()[0]).toMatchObject({ notNow: 'Volant Code does not recognise this prompt; answer in the Console.', decisions: [] });
+    expect(t.cards()[0]!.detail).toContain('Maybe later');
+
+    const twice = cardTracker([mainAsk, mainAsk]);
+
+    twice.show(MAIN_DIALOG);
+    await twice.refresh();
+    expect(twice.cards().map((card) => card.notNow)).toEqual(['Two identical requests are open; answer in the Console.', 'Two identical requests are open; answer in the Console.']);
+
+    t.show(null);
+    await t.refresh();
+    expect(t.cards()[0]!.notNow).toBe('The terminal cannot be read now; answer in the Console.');
+    t.permissions.close();
+    twice.permissions.close();
+  });
+
+  it('claims a request for an answer, notes the end once it took, and never notes it again', async () => {
+    const t = cardTracker([mainAsk]);
+
+    t.show(MAIN_DIALOG);
+    await t.refresh();
+
+    const out = await t.permissions.answer(t.session, 'L:1', { decision: t.decision('deny'), reason: 'Use pnpm' }, 'Phone', t.read);
+
+    expect(out).toMatchObject({ out: 'keys', steps: [{ data: '\u001b[B\u001b[B\u001b[B' }, { data: '\t' }, { data: '\u001b[200~Use pnpm\u001b[201~' }, { data: '\r' }] });
+    expect(t.cards()[0]!.notNow).toBe('Volant Code is answering this prompt.');
+    await expect(t.permissions.answer(t.session, 'L:1', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow('Volant Code is answering this prompt.');
+
+    // The keys all took; the dialog redraws for a moment, so the answer waits until it stays gone.
+    if (out.out === 'keys') out.wrote('confirmed');
+    // The read the answer starts, of the dialog still on screen.
+    await t.refresh();
+    expect(t.cards()[0]!.notNow).toBe('Volant Code is answering this prompt.');
+    expect(t.permissions.blocker(t.session)).toEqual({ requestId: 'L:1' });
+    t.show('done\r\n');
+    t.at(2_500);
+    await t.refresh();
+    t.show(MAIN_DIALOG);
+    t.at(2_800);
+    await t.refresh();
+    expect(t.ended).toEqual([]);
+    t.show('done\r\n');
+    t.at(3_000);
+    await t.refresh();
+    t.at(3_000 + LEFT_MS);
+    await t.refresh();
+    expect(t.cards()).toEqual([]);
+    expect(t.ended).toEqual([['s1', 'L:1', { how: 'answered', kind: 'deny', from: 'Phone' }]]);
+    t.permissions.state(t.session, undefined, null);
+    expect(t.ended).toHaveLength(1);
+    expect(t.log().filter((line) => line['e'] === 'noted')).toEqual([{ e: 'noted', id: 'L:1' }]);
+    t.permissions.close();
+  });
+
+  it('never presses a request again whose answer stopped partway, a restart included, and releases one it wrote nothing to', async () => {
+    const t = cardTracker([mainAsk]);
+
+    t.show(MAIN_DIALOG);
+    await t.refresh();
+
+    const none = await t.permissions.answer(t.session, 'L:1', { decision: t.decision('allow-once') }, 'Phone', t.read);
+
+    if (none.out === 'keys') none.wrote('none');
+    expect(t.cards()[0]!.notNow).toBeNull();
+
+    const partial = await t.permissions.answer(t.session, 'L:1', { decision: t.decision('deny') }, 'Phone', t.read);
+
+    if (partial.out === 'keys') partial.wrote('partial');
+    expect(t.cards()[0]!.notNow).toBe("Volant Code's answer stopped partway; finish it in the Console.");
+    await expect(t.permissions.answer(t.session, 'L:1', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow();
+
+    // A claim a restart cut off, with no word of how its keys went, counts as stopped partway.
+    const cut = cardTracker([{ ...mainAsk, at: 900 }]);
+
+    cut.show(MAIN_DIALOG);
+    await cut.refresh();
+    await cut.permissions.answer(cut.session, 'L:1', { decision: cut.decision('allow-once') }, 'Phone', cut.read);
+    cut.permissions.close();
+
+    const after = cardTracker([], cut.folder);
+
+    after.show(MAIN_DIALOG);
+    await after.refresh();
+    expect(after.cards()[0]!.notNow).toBe("Volant Code's answer stopped partway; finish it in the Console.");
+    t.permissions.close();
+    after.permissions.close();
+  });
+
+  it('keeps a card Console-only when the dialog cannot be told to be its request, and refuses a decision whose option changed', async () => {
+    const cut = cardTracker([{ ...mainAsk, input: null }]);
+
+    cut.show(MAIN_DIALOG);
+    await cut.refresh();
+    expect(cut.cards()[0]).toMatchObject({ notNow: 'Volant Code cannot tell this prompt is the request it logged; answer in the Console.', decisions: [] });
+
+    // A logged command that is only the start of the one on screen.
+    const prefix = cardTracker([{ ...mainAsk, input: { command: 'node -e' } }]);
+
+    prefix.show(MAIN_DIALOG);
+    await prefix.refresh();
+    expect(prefix.cards()[0]!.notNow).toBe('Volant Code cannot tell this prompt is the request it logged; answer in the Console.');
+    prefix.permissions.close();
+
+    const t = cardTracker([mainAsk]);
+
+    t.show(MAIN_DIALOG);
+    await t.refresh();
+    // The same digit now saves a broader rule; and a Deny loses its field.
+    const always = t.decision('allow-always');
+    const deny = t.decision('deny');
+
+    t.show(MAIN_DIALOG.replace(/tab to amend · /i, ''));
+    await expect(t.permissions.answer(t.session, 'L:1', { decision: deny, reason: 'Use pnpm' }, 'Phone', t.read)).rejects.toThrow('This prompt has changed; answer the card again.');
+
+    t.show(MAIN_DIALOG.replace('node *', 'node -e *'));
+    await expect(t.permissions.answer(t.session, 'L:1', { decision: always }, 'Phone', t.read)).rejects.toThrow('This prompt has changed; answer the card again.');
+    cut.permissions.close();
+    t.permissions.close();
+  });
+
+  it("holds nothing for a session that ended, and lets an unreadable log's failure reach the queue", async () => {
+    const t = cardTracker([mainAsk]);
+
+    expect(t.permissions.blocker(t.session)).toEqual({ requestId: 'L:1' });
+    Object.assign(t.session, { state: 'ended' });
+    expect(t.permissions.blocker(t.session)).toBeNull();
+    expect(t.cards()).toEqual([]);
+    Object.assign(t.session, { state: 'waiting' });
+    rmSync(permissionLogPath(t.folder, 'L'));
+    mkdirSync(permissionLogPath(t.folder, 'L'));
+    expect(() => t.permissions.blocker(t.session)).toThrow();
+    t.permissions.close();
+  });
+
+  it('tells the conversation view once the card can be answered, and not again for the same dialog', async () => {
+    const t = cardTracker([mainAsk]);
+    const viewChanged = vi.fn();
+
+    t.permissions.listen(() => {}, viewChanged);
+    t.show(MAIN_DIALOG);
+    await t.refresh();
+    await t.refresh();
+    expect(viewChanged).toHaveBeenCalledTimes(1);
+    t.show(null);
+    await t.refresh();
+    expect(viewChanged).toHaveBeenCalledTimes(2);
+    t.permissions.close();
+  });
+
+  it('refuses an answer once the screen shows another request', async () => {
+    const t = cardTracker([subagentAsk, mainAsk]);
+
+    t.show(MAIN_DIALOG);
+    await t.refresh();
+    t.show(SUBAGENT_DIALOG);
+    await expect(t.permissions.answer(t.session, 'L:2', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow('This prompt has changed; answer the card again.');
+    expect(t.log().some((line) => line['e'] === 'claim')).toBe(false);
+    t.permissions.close();
+  });
+
+  it('notes each end of a request asked after the log took notes, and none of one asked before', () => {
+    const t = cardTracker([]);
+
+    writeFileSync(permissionLogPath(t.folder, 'L'), [mainAsk, { e: 'notes' }, subagentAsk, { e: 'left', id: 'L:0', how: 'gone', at: 2_000 }, { e: 'left', id: 'L:2', how: 'withdrawn', at: 2_000 }].map((line) => `${JSON.stringify(line)}\n`).join(''));
+    t.permissions.state(t.session, undefined, null);
+    expect(t.ended).toEqual([['s1', 'L:2', { how: 'withdrawn', why: 'The agent was stopped.' }]]);
+    t.permissions.close();
   });
 });

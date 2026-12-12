@@ -19,7 +19,7 @@ import { PagePrompts } from '../terminalPrompts.js';
 useTempDir();
 
 /** World's work items with a page, a conversation service over Claude's adapter, and the page's terminal prompts read through it, as the server wires them. */
-function setup() {
+function setup({ permissionCards = false } = {}) {
   const store = migrated.open();
   const view = world();
   let keys = 0;
@@ -28,7 +28,12 @@ function setup() {
   const pageEvents = pageEventsOf(scopes);
   const providerView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_PROVIDERS, session);
   const service = claudeService({ providerView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
-  const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => service.prompts(session), input: held, now: () => NOW, sleep: async () => {}, log: () => {} }), scopes);
+  const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => {
+    const read = service.prompts(session);
+
+    // As for a launch whose permission prompts show as cards.
+    return read === undefined || !permissionCards ? read : { ...read, isPermission: () => true };
+  }, input: held, now: () => NOW, sleep: async () => {}, log: () => {} }), scopes);
 
   stored(store, view);
   scopes.update(view.view);
@@ -45,6 +50,20 @@ function setup() {
 }
 
 describe('PagePrompts', () => {
+  it('refuses a key from a page of an older build on a prompt this build answers through its permission card', async () => {
+    const { store, prompts, openPage, held, scopes, select } = setup({ permissionCards: true });
+    const page = openPage();
+
+    select(scopes, page.key, { workItemId: 3 });
+    held.shown = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
+    store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+
+    const shown = ((await promptVia(prompts, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
+
+    expect(await promptKeyVia(prompts, { pageKey: page.key, scopeGen: 1, opId: 'k', sessionId: 's3', launch: null, prompt: shown.id, key: '1' })).toEqual({ status: 409, body: { error: 'Reload the page to answer this prompt.' } });
+    expect(held.writes).toEqual([]);
+  });
+
   it("shows the page its session's permission prompt from the screen and presses only that prompt's keys, under the input reservation", async () => {
     const { pageEvents, store, prompts, openPage, held, scopes, select } = setup();
     const page = openPage();

@@ -213,3 +213,187 @@ export async function screenRows(snapshot: { data: string; cols: number; rows: n
 export function promptKeyData(key: PromptKey): string {
   return key === 'escape' ? '\u001b' : key === 'next' ? '\u001b[C' : key;
 }
+
+/** What an option of a permission dialog does, as the page's card offers it; `left-out` options change the session's mode or are unmeasured. */
+export type DialogOptionKind = 'allow-once' | 'allow-always' | 'deny' | 'deny-field' | 'left-out';
+
+/** An option of a permission dialog, with the card's label for one the card offers. */
+export interface DialogOption {
+  key: string;
+  kind: DialogOptionKind;
+  /** The screen's label. */
+  shown: string;
+  /** The card's label; empty for one left out. */
+  label: string;
+  selected: boolean;
+}
+
+/** A permission dialog as the card reads it: its options when every one is known, its countdown, and an identity a cursor or a ticking clock does not change. */
+export interface ReadDialog extends PermissionDialog {
+  /** Null when an option is one the classifier does not know: then no option is offered. */
+  options: DialogOption[] | null;
+  /** Whether Tab opens a field for the words of the option under the cursor ("tab to amend"). */
+  amend: boolean;
+  /** When Claude blocks the request itself, by its countdown; null when it shows none. */
+  expires: number | null;
+  identity: string;
+  /** The dialog's lines, from the rule above its header. */
+  lines: string[];
+}
+
+const COUNTDOWN = /block this request in (\d+):(\d\d)/i;
+
+/** Each option the classifier knows (Claude Code 2.1.346), by its screen label: its kind and the card's label. */
+function optionOf(shown: string): { kind: DialogOptionKind; label: string } | null {
+  const rule = /^Yes, and don[’']t ask again for: (.+)$/.exec(shown);
+  const host = /^Yes, and don[’']t ask again for (\S+)$/.exec(shown);
+
+  if (shown === 'Yes') return { kind: 'allow-once', label: 'Allow once' };
+  if (rule !== null) return { kind: 'allow-always', label: `Allow \`${rule[1]}\` in this project` };
+  if (/^Yes, and don[’']t ask again for this tool in this project$/.test(shown)) return { kind: 'allow-always', label: 'Allow this tool in this project' };
+  if (host !== null) return { kind: 'allow-always', label: `Allow fetches from \`${host[1]}\` in this project` };
+  // Where Claude keeps the folder is not measured, and the others change the session's mode.
+  if (/^Yes, and always allow access to .+ from this project$/.test(shown) || /^Yes, and switch to (auto mode|accept edits)\b/.test(shown)) return { kind: 'left-out', label: '' };
+  if (shown === 'No') return { kind: 'deny', label: 'Deny' };
+  if (shown === 'No, and tell Claude what to do differently') return { kind: 'deny-field', label: 'Deny' };
+
+  return null;
+}
+
+/** Whether a line of a dialog is one of its footer's hints, not an option's text. */
+const FOOTER = /esc to cancel|tab to amend|ctrl\+/i;
+
+/** The lines under each option that are not another option, its footer or blank: an option whose label wraps has some. */
+function continuations(lines: readonly string[], key: string): string[] {
+  // The option's own row is the last with its digit: a numbered list in the call above comes first.
+  const at = lines.map((line) => optionKey(line)).lastIndexOf(key);
+  const below: string[] = [];
+
+  for (const line of at === -1 ? [] : lines.slice(at + 1)) {
+    if (line.trim() === '' || optionKey(line) !== null || FOOTER.test(line)) break;
+    below.push(line.trim());
+  }
+
+  return below;
+}
+
+function optionKey(line: string): string | null {
+  return /^\s*(?:[❯>]\s*)?(\d)\.\s/.exec(line)?.[1] ?? null;
+}
+
+/**
+ * An option's decision ID for the card: its digit with what it does, whether it takes words, and the dialog as the card showed it, cursor
+ * included, so a stale card's ID never names an option the digit now shows differently, nor a dialog whose cursor moved.
+ */
+export function decisionIdOf(option: Pick<DialogOption, 'key' | 'kind' | 'label'>, dialog: Pick<ReadDialog, 'amend' | 'identity'>): string {
+  return `${option.key}:${promptId([option.kind, option.label, String(option.kind === 'deny-field' || (option.kind === 'deny' && dialog.amend)), dialog.identity]).slice(0, 12)}`;
+}
+
+/** The permission dialog the rows show, classified for the card, or null when they show none. */
+export function readPermissionDialog(rows: readonly string[], now: number): ReadDialog | null {
+  const dialog = readDialog(rows);
+  const menu = dialog === null ? null : readMenu(rows);
+
+  if (dialog === null || menu === null) {
+    return null;
+  }
+
+  const lines = menu.prompt.lines;
+  const options = menu.prompt.options.map((option) => {
+    const known = optionOf(option.label);
+
+    // A label that wraps is not read whole, so its rule could be broader than the card would say.
+    return known === null || continuations(lines, option.key).length > 0 ? null : { key: option.key, kind: known.kind, shown: option.label, label: known.label, selected: option.selected };
+  });
+  const countdown = lines.map((line) => COUNTDOWN.exec(line)).find((match) => match !== null);
+  // The countdown's clock does not make it another dialog; the cursor does, as keys go by where it is.
+  const identity = promptId(lines.map((line) => line.replace(COUNTDOWN, 'block this request in -')));
+
+  return {
+    ...dialog,
+    options: options.length === 0 || options.some((option) => option === null) ? null : (options as DialogOption[]),
+    amend: lines.some((line) => /\btab to amend\b/i.test(line)),
+    expires: countdown == null ? null : now + (Number(countdown[1]) * 60 + Number(countdown[2])) * 1000,
+    identity,
+    lines,
+  };
+}
+
+/** The fixed words a Deny with an empty field sends. */
+export const EMPTY_DENY = 'The operator denied this in Volant Code.';
+
+/** The words field's placeholder, which Claude shows in a No's label until words are typed. */
+const PLACEHOLDER = 'and tell Claude what to do differently';
+
+/** One key or text to write, and how the screen shows it took. */
+export interface DialogStep {
+  data: string;
+  took(rows: readonly string[]): boolean | 'ambiguous';
+}
+
+/**
+ * The steps that answer a dialog with one of its options, each checked on the screen before the next (design §6.2), while `same` says the dialog
+ * is still the request's. An allow presses the option's digit and took once the dialog left. A Deny moves the cursor to the option, opens its words
+ * field (Tab on a plain No), pastes the words, checks the field holds exactly them, and presses Enter, which took once the dialog left. The
+ * tracker confirms the answer only once the dialog stays gone (`TerminalPermissions.refresh`).
+ */
+export function dialogSteps(dialog: ReadDialog, option: DialogOption, words: string, same: (dialog: ReadDialog) => boolean): DialogStep[] {
+  const read = (rows: readonly string[]) => {
+    const now = readPermissionDialog(rows, 0);
+
+    return now !== null && same(now) ? now : null;
+  };
+  const left: DialogStep['took'] = (rows) => read(rows) === null;
+  // The option under the cursor, as the screen draws it now: only the one to answer, with its own label or, once its field opened, a No.
+  const selected = (rows: readonly string[]) => (read(rows) === null ? null : (readPrompt(rows)?.options.find((one) => one.selected) ?? null));
+  const labelled = (dialog.options ?? []).filter((one) => one.shown === option.shown).length > 1;
+
+  // A No with no field to open takes no words.
+  if (option.kind === 'allow-once' || option.kind === 'allow-always' || (option.kind === 'deny' && !dialog.amend)) {
+    return [{ data: option.key, took: left }];
+  }
+
+  const steps: DialogStep[] = [];
+  const from = (dialog.options ?? []).findIndex((one) => one.selected);
+  const to = (dialog.options ?? []).findIndex((one) => one.key === option.key);
+
+  if (from !== to) {
+    steps.push({
+      data: (to > from ? '\u001b[B' : '\u001b[A').repeat(Math.abs(to - from)),
+      took: (rows) => {
+        if (labelled) return 'ambiguous';
+        const now = selected(rows);
+
+        return now?.key === option.key && now.label === option.shown;
+      },
+    });
+  }
+
+  if (option.kind === 'deny') {
+    // Tab turns "No" into "No, and tell Claude what to do differently", its empty words field.
+    steps.push({ data: '\t', took: (rows) => { const now = selected(rows); return now?.key === option.key && fieldValue(rows, option.key) === ''; } });
+  }
+
+  const text = words.replace(/\s*\r?\n\s*/g, ' ').trim() || EMPTY_DENY;
+  const bare = (value: string) => value.replace(/\s+/g, '');
+
+  steps.push({ data: `\u001b[200~${text}\u001b[201~`, took: (rows) => selected(rows)?.key === option.key && bare(fieldValue(rows, option.key) ?? '') === bare(text) });
+  steps.push({ data: '\r', took: left });
+
+  return steps;
+}
+
+/**
+ * The words in an option's field: what follows "No, " on its line and the lines it wraps onto; empty while the field shows its placeholder; null
+ * when the option is not an open field.
+ */
+function fieldValue(rows: readonly string[], key: string): string | null {
+  const lines = readMenu(rows)?.prompt.lines ?? [];
+  const line = lines.filter((one) => optionKey(one) === key).at(-1);
+  const head = line === undefined ? null : /^\s*(?:[❯>]\s*)?\d\.\s+No, (.*)$/.exec(line.trimEnd());
+
+  if (head == null) return null;
+  const value = [head[1]!, ...continuations(lines, key)].join(' ').trim();
+
+  return value === PLACEHOLDER ? '' : value;
+}
