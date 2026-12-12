@@ -1,9 +1,10 @@
 // The web settings slice: the settings the server sends the page in its `hello` and each `settings` event,
 // Fold reply details (`web.foldReplyDetails`), Show message times and notes (`web.messageTimes`), embedded link tabs (`web.iframeBrowser`) and
-// Hold to talk (`web.holdToTalk`), the colour scheme (`web.appearance.scheme`) and each colour scheme's background image (`web.background.<scheme>`
+// Hold to talk (`web.holdToTalk`) and its key (`web.holdToTalkKey`), the colour scheme (`web.appearance.scheme`) and each colour scheme's background image (`web.background.<scheme>`
 // and the image's version). Only this module writes it.
 import type { PageBackgrounds, PageEvent } from '@volant/shared/routes/pageEvents';
 import type { SchemeChoice } from '@volant/shared/settings/backgroundScheme';
+import { DEFAULT_HOLD_KEY } from '@volant/shared/settings/keyCombo';
 import type { Store } from '../shell/store.js';
 
 export interface WebSettings {
@@ -11,6 +12,8 @@ export interface WebSettings {
   readonly messageTimes: boolean;
   readonly iframeBrowser: boolean;
   readonly holdToTalk: boolean;
+  /** The key held to talk, such as `Ctrl+Space`. */
+  readonly holdToTalkKey: string;
   /** The colour scheme the page shows; null until the server names it, while the page keeps the one boot.js set. */
   readonly scheme: SchemeChoice | null;
   /** Each scheme's background image's Dim, Blur and version; null until the server names them. */
@@ -19,7 +22,7 @@ export interface WebSettings {
 
 /** Adds the web settings slice to the store and gives its selectors and the page's writes from its stream. */
 export function webSettings(store: Store) {
-  const slice = store.own<'webSettings', WebSettings>('webSettings', { foldReplyDetails: false, messageTimes: false, iframeBrowser: false, holdToTalk: false, scheme: null, background: null });
+  const slice = store.own<'webSettings', WebSettings>('webSettings', { foldReplyDetails: false, messageTimes: false, iframeBrowser: false, holdToTalk: false, holdToTalkKey: DEFAULT_HOLD_KEY, scheme: null, background: null });
 
   return {
     // ---- Selectors ----
@@ -30,6 +33,8 @@ export function webSettings(store: Store) {
     iframeBrowser: (): boolean => slice.get().iframeBrowser,
     /** Whether the hold-to-talk button is on. */
     holdToTalk: (): boolean => slice.get().holdToTalk,
+    /** The key held to talk. */
+    holdToTalkKey: (): string => slice.get().holdToTalkKey,
     /** The colour scheme the page shows, or null before the server named it. */
     scheme: (): SchemeChoice | null => slice.get().scheme,
     /** Each scheme's background image's Dim, Blur and version, or null before the server named them. */
@@ -46,6 +51,7 @@ export function webSettings(store: Store) {
           messageTimes: event.settings?.messageTimes ?? now.messageTimes,
           iframeBrowser: event.settings?.iframeBrowser === true,
           holdToTalk: event.settings?.holdToTalk === true,
+          holdToTalkKey: event.settings?.holdToTalkKey ?? now.holdToTalkKey,
           scheme: event.settings?.scheme ?? now.scheme,
           background: event.settings?.background ?? now.background,
         });
@@ -55,6 +61,7 @@ export function webSettings(store: Store) {
           messageTimes: event.settings?.messageTimes === true,
           iframeBrowser: event.settings?.iframeBrowser === true,
           holdToTalk: event.settings?.holdToTalk === true,
+          holdToTalkKey: event.settings?.holdToTalkKey ?? DEFAULT_HOLD_KEY,
           scheme: event.settings?.scheme ?? 'system',
           background: event.settings?.background ?? null,
         });

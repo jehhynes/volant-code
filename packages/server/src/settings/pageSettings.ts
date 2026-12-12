@@ -10,6 +10,7 @@ function viewSettings(web: WebSettings, images: Readonly<Record<BackgroundScheme
     messageTimes: web.messageTimes,
     iframeBrowser: web.iframeBrowser,
     holdToTalk: web.holdToTalk,
+    holdToTalkKey: web.holdToTalkKey,
     scheme: web.appearance.scheme,
     background: { light: { ...web.background.light, image: images.light }, dark: { ...web.background.dark, image: images.dark } },
   };

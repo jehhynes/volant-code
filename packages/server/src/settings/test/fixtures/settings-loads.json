@@ -46,6 +46,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -136,6 +137,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -209,6 +211,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -285,6 +288,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -373,6 +377,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -461,6 +466,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -536,6 +542,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -613,6 +620,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -689,6 +697,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -765,6 +774,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -843,6 +853,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -921,6 +932,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -1052,6 +1064,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -1247,6 +1260,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },
@@ -1374,6 +1388,7 @@
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
           "appearance": {
             "scheme": "system"
           },

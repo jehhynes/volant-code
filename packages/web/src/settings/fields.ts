@@ -2,7 +2,7 @@ import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme'
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
 import type { EditorState } from './settingsModel.js';
 
-type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt';
+type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key';
 
 export interface FieldOption {
   value: string;

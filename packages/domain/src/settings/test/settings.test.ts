@@ -48,7 +48,7 @@ describe('parseSettings', () => {
         schedules: {},
         projects: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
       },
       warnings: [],
     });
@@ -75,7 +75,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       }), PROVIDERS
     );
 
@@ -99,7 +99,7 @@ describe('parseSettings', () => {
         projects: {},
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       },
       warnings: [],
     });
@@ -115,6 +115,21 @@ describe('parseSettings', () => {
     expect(fold({})).toBe(false);
     expect(fold({ foldReplyDetails: true })).toBe(true);
     expect(fold({ foldReplyDetails: 'yes' })).toEqual(['web.foldReplyDetails must be true or false.']);
+  });
+
+  it('reads the hold-to-talk key in its usual form, and refuses one that types, that the page keeps for itself, or that names no key', () => {
+    const read = (holdToTalkKey: unknown) => parseSettings(JSON.stringify({ web: { holdToTalkKey } }), PROVIDERS);
+    const refused = 'web.holdToTalkKey must be a key with Ctrl, Alt or Meta, such as Ctrl+Space, or an F-key; not Enter, Esc, Tab, Backspace or Alt+Space.';
+
+    for (const [given, taken] of [['F8', 'F8'], ['cmd+space', 'Meta+Space'], ['Alt+Shift+1', 'Alt+Shift+1'], ['Control+Option+Backquote', 'Ctrl+Alt+Backquote']]) {
+      expect(read(given), given).toMatchObject({ settings: { web: { holdToTalkKey: taken } } });
+    }
+
+    for (const given of ['Space', 'K', 'Shift+K', 'Ctrl+Enter', 'Ctrl+Escape', 'Ctrl+Tab', 'Alt+Space', 'Ctrl', 'Ctrl+Ctrl+K', 'Hyper+K', '', 'Ctrl+Space+K', 'Alt+Ctrl']) {
+      expect(read(given), given).toEqual({ errors: [refused] });
+    }
+
+    expect(read(5)).toEqual({ errors: ['web.holdToTalkKey must be a string.'] });
   });
 
   it('refuses a web port outside 0 to 65535 and other web keys', () => {

@@ -24,7 +24,7 @@ describe('PageSettings', () => {
   it("puts the page's view settings, and only those, in each hello", () => {
     const { open } = setup();
 
-    expect(open('p1')[0]!['settings']).toEqual({ foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, scheme: 'dark', background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: null } } });
+    expect(open('p1')[0]!['settings']).toEqual({ foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Space', scheme: 'dark', background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: null } } });
   });
 
   it("sends every page its view settings as they are now on a reload, and its Settings settings-reloaded", () => {

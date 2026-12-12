@@ -4,7 +4,7 @@
  */
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { HOLD_KEEP } from './pressHold.js';
+import { HOLD_KEEP, KEY_CANCEL_HINT } from './pressHold.js';
 import type { PressHandlers } from './pressHold.js';
 
 /** The mic's state: off, starting until the browser listens, or listening. */
@@ -20,6 +20,8 @@ export const MIC_STARTING_TIP = 'Starting the microphone… Click to stop dictat
 export const MIC_LISTENING_TIP = `Volant Code is taking dictation into the box. Tap to stop dictation. ${HOLD_TIP}`;
 /** The line over the composer's mic while a hold of it would send the box on release. */
 export const MIC_HOLD_SEND = 'Release to send';
+/** The line over the composer's mic while the hold-to-talk key holds it. */
+export const MIC_KEY_SEND = `${MIC_HOLD_SEND}. ${KEY_CANCEL_HINT}`;
 
 /** The tooltip of each state of a mic button. */
 export type MicTips = Readonly<Record<MicState, string>>;
@@ -35,10 +37,13 @@ export const CARD_MIC_TIPS: MicTips = {
 
 const NAME: Record<MicState, string> = { off: 'Mic off', starting: 'Starting', listening: 'Listening' };
 
-/** A hold of the composer's mic: its press's handlers, and whether a hold sends the box on release (`held`) or is slid away (`away`); null while none is. */
+/**
+ * A hold of the composer's mic: its press's handlers, and whether a hold sends the box on release (`held`, or `key` held with the hold-to-talk
+ * key) or is slid away (`away`); null while none is.
+ */
 export interface MicHold {
   readonly handlers: PressHandlers;
-  readonly look: 'held' | 'away' | null;
+  readonly look: 'held' | 'away' | 'key' | null;
   /** Whether a click is a press's own, which the handlers already handled. */
   owns(event: MouseEvent): boolean;
 }
@@ -58,7 +63,7 @@ export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold }
       {look === null ? null : (
         <span class={`mic-hold-line ${look}`} role="status">
           {look === 'away' ? <span class="codicon codicon-close" aria-hidden="true"></span> : null}
-          {look === 'away' ? HOLD_KEEP : MIC_HOLD_SEND}
+          {look === 'away' ? HOLD_KEEP : look === 'key' ? MIC_KEY_SEND : MIC_HOLD_SEND}
         </span>
       )}
       <button

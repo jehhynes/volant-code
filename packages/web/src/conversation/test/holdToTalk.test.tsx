@@ -12,7 +12,8 @@ import { composerFeature } from '../composerFeature.js';
 import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
-import { HOLD_CANCEL_PX, HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
+import { HOLD_CANCEL_PX, HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
+import { MIC_KEY_SEND } from '../voiceControls.js';
 import type { PressEnd } from '../pageVoice.js';
 import { pageKey } from '../../test/pageKeys.js';
 
@@ -43,18 +44,23 @@ interface Options {
   composerShown?: boolean;
   /** Whether the page has the phone's layout, whose Chat tab hides the button; otherwise a wider one. */
   phone?: boolean;
+  /** `web.holdToTalkKey`. */
+  key?: string;
 }
 
 /**
  * The hold-to-talk button over a real composer, which sends its words: the session and the connection in the test's slices, the button drawn
  * again on each change of them, of the setting and of the composer, as the page's tree draws it. Each send is recorded.
  */
-function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, key = 'Ctrl+Space' }: Options = {}) {
   if (recognition) {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
   }
 
   const composerHost = document.createElement('div');
+
+  // The page's composer host, whose box the hold-to-talk key works in.
+  composerHost.id = 'composer';
   const holdHost = document.createElement('div');
   const toastHost = document.createElement('div');
   const closing = new AbortController();
@@ -124,7 +130,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
       signal: closing.signal,
     },
-    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, tabs: { homeChosen: () => chat }, away: () => away },
+    { settings: { holdToTalk: () => setting.get().on, holdToTalkKey: () => key }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, tabs: { homeChosen: () => chat }, away: () => away },
   );
   const draw = (): void => mount(holdHost, h(hold.Button, { covered }));
 
@@ -1082,5 +1088,321 @@ describe('the hold-to-talk button', () => {
 
     expect(pointer('contextmenu')).toBe(false);
     close();
+  });
+});
+
+/** Ctrl+Space, the default hold-to-talk key. */
+const CTRL_SPACE = { code: 'Space', key: ' ', ctrlKey: true };
+
+/** A key event at the focused element, which bubbles to the window; false when a handler prevented its default. */
+const key = (type: 'keydown' | 'keyup', init: KeyboardEventInit, at?: number): boolean => {
+  const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+
+  if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
+  return (document.activeElement ?? document.body).dispatchEvent(event);
+};
+
+describe('the hold-to-talk key', () => {
+  it('holds on a device with no touch screen and the button off: while the composer is hidden, its words show on a line alone and go alone on release', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { line, button, sends, type, box, close } = start({}, { on: false, touch: false });
+
+    type('a draft');
+    expect(key('keydown', CTRL_SPACE)).toBe(false);
+    await flush();
+    expect(button()).toBeNull();
+    expect(line()!.className).toBe('hold-talk-line held alone');
+    expect(line()!.textContent).toBe(`${HOLD_LISTENING}${KEY_CANCEL_HINT}`);
+
+    // The held key's repeats neither type nor scroll, and change nothing.
+    expect(key('keydown', { ...CTRL_SPACE, repeat: true })).toBe(false);
+    expect(FakeRecognition.made.length).toBe(1);
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['check the logs', true]);
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    await flush();
+    expect(line()!.textContent).toBe(`check the logs${KEY_CANCEL_HINT}`);
+
+    // Space released before Ctrl ends the hold.
+    expect(key('keyup', { code: 'Space', key: ' ', ctrlKey: true })).toBe(false);
+    FakeRecognition.last!.end();
+    await flush();
+    expect([sends.map((one) => one['text']), box.value, line()]).toEqual([['check the logs'], 'a draft', null]);
+    close();
+  });
+
+  it('drops the words on Esc while held, sending nothing, and leaves a later Esc to the page', async () => {
+    const { line, sends, box, type, reports, close } = start({}, { touch: false });
+
+    type('a draft');
+    key('keydown', CTRL_SPACE, 0);
+    FakeRecognition.last!.hear(['scratch that', true]);
+    await flush();
+    expect(key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true }, 900)).toBe(false);
+    await flush();
+    expect([sends, box.value, line(), FakeRecognition.last!.aborted]).toEqual([[], 'a draft', null, true]);
+    expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 900, movedPx: 0, offPx: 0 } }]);
+    key('keyup', { code: 'Space', key: ' ' });
+    expect(key('keydown', { code: 'Escape', key: 'Escape' })).toBe(true);
+    await flush();
+    expect(sends).toEqual([]);
+    close();
+  });
+
+  it('turns the composer\'s dictation on with a tap while the composer is hidden, which shows it, sending nothing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { composer, line, sends, close } = start({}, { touch: false, composerShown: false });
+
+    expect(composer.hidden()).toBe(true);
+    key('keydown', CTRL_SPACE);
+    vi.advanceTimersByTime(HOLD_PRESS_MS - 100);
+    key('keyup', CTRL_SPACE);
+    await flush();
+    expect([composer.dictating(), composer.hidden(), line(), sends]).toEqual([true, false, null, []]);
+    close();
+  });
+
+  it('ends a hold when the window loses focus, its words below the draft with why, and its later release sends nothing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { box, sends, error, close } = start({}, { touch: false });
+
+    key('keydown', CTRL_SPACE);
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    FakeRecognition.last!.hear(['half a thought', true]);
+    window.dispatchEvent(new Event('blur'));
+    await flush();
+    expect([box.value, error(), FakeRecognition.last!.aborted]).toEqual(['half a thought', holdLost(HOLD_LOST.blur, true), true]);
+    key('keyup', CTRL_SPACE);
+    await flush();
+    expect(sends).toEqual([]);
+    close();
+  });
+
+  it('says why instead of listening while the session takes no message', async () => {
+    const { toastBox, line, close } = start({ session: session({ conversation: 'none' }) }, { touch: false });
+
+    expect(key('keydown', CTRL_SPACE)).toBe(false);
+    await flush();
+    expect([FakeRecognition.made.length, line(), toastBox.current()?.text]).toEqual([0, null, HOLD_WHY.noMessage]);
+    close();
+  });
+
+  it('is ignored in another text field, the console, a menu or a dialog, while an input method composes, and for other modifiers', async () => {
+    const { line, close } = start({}, { touch: false });
+    const other = document.createElement('input');
+    const terminal = document.createElement('div');
+    const menu = document.createElement('ul');
+    const dialog = document.createElement('div');
+    const list = document.querySelector<HTMLElement>('#composer-list')!;
+
+    terminal.className = 'xterm';
+    terminal.append(document.createElement('textarea'));
+    menu.setAttribute('role', 'menu');
+    dialog.setAttribute('role', 'dialog');
+    dialog.append(document.createElement('button'));
+    document.body.append(other, terminal, dialog);
+
+    const tries: Array<[string, () => void, () => void, KeyboardEventInit]> = [
+      ['another text field', () => other.focus(), () => other.blur(), CTRL_SPACE],
+      ['the console', () => terminal.querySelector('textarea')!.focus(), () => terminal.querySelector('textarea')!.blur(), CTRL_SPACE],
+      ['an open menu', () => document.body.append(menu), () => menu.remove(), CTRL_SPACE],
+      ['a dialog', () => dialog.querySelector('button')!.focus(), () => dialog.querySelector('button')!.blur(), CTRL_SPACE],
+      ["the composer's open list", () => (list.hidden = false), () => (list.hidden = true), CTRL_SPACE],
+      ['an input method composing', () => {}, () => {}, { ...CTRL_SPACE, isComposing: true }],
+      ['an input method key', () => {}, () => {}, { ...CTRL_SPACE, keyCode: 229 } as KeyboardEventInit],
+      ['Ctrl+Shift+Space', () => {}, () => {}, { ...CTRL_SPACE, shiftKey: true }],
+      ['Space alone', () => {}, () => {}, { code: 'Space', key: ' ' }],
+    ];
+
+    for (const [where, enter, leave, init] of tries) {
+      enter();
+      expect(key('keydown', init), where).toBe(true);
+      key('keyup', init);
+      await flush();
+      expect([FakeRecognition.made.length, line()], where).toEqual([0, null]);
+      leave();
+    }
+
+    other.remove();
+    terminal.remove();
+    dialog.remove();
+    close();
+  });
+
+  it("holds with the key Settings names in place of Ctrl+Space, and keeps its events from the page's other key handlers", async () => {
+    const { line, close } = start({}, { touch: false, key: 'F8' });
+    const heard: string[] = [];
+    const listen = (event: KeyboardEvent) => void heard.push(`${event.type} ${event.code}`);
+
+    document.addEventListener('keydown', listen);
+    document.addEventListener('keyup', listen);
+    expect(key('keydown', CTRL_SPACE)).toBe(true);
+    expect(FakeRecognition.made.length).toBe(0);
+    expect(key('keydown', { code: 'F8', key: 'F8' })).toBe(false);
+    expect(key('keydown', { code: 'F8', key: 'F8', repeat: true })).toBe(false);
+    await flush();
+    expect(line()!.textContent).toBe(`${HOLD_LISTENING}${KEY_CANCEL_HINT}`);
+    key('keyup', { code: 'F8', key: 'F8' });
+    expect(heard).toEqual(['keydown Space']);
+    document.removeEventListener('keydown', listen);
+    document.removeEventListener('keyup', listen);
+    close();
+  });
+
+  it('leaves Esc to the page once another mic ended the hold', async () => {
+    const { line, composer, close } = start({}, { touch: false });
+
+    key('keydown', CTRL_SPACE);
+    await flush();
+    expect(line()).not.toBeNull();
+    composer.dictate();
+    await flush();
+    expect(line()).toBeNull();
+    expect(key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true })).toBe(true);
+    key('keyup', CTRL_SPACE);
+    close();
+  });
+
+  it('says why instead of listening while another work item opens, though the composer still shows', async () => {
+    const { cover, toastBox, close } = start({}, { touch: false, composerShown: true, phone: false });
+
+    cover(HOLD_WHY.opening);
+    expect(key('keydown', CTRL_SPACE)).toBe(false);
+    key('keyup', CTRL_SPACE);
+    await flush();
+    expect([FakeRecognition.made.length, toastBox.current()?.text]).toEqual([0, HOLD_WHY.opening]);
+    close();
+  });
+
+  describe('while the composer shows', () => {
+    it('holds its mic, with or without the box focused: the words go into the box, the line says Esc cancels, and releasing Ctrl sends the whole box', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { type, box, sends, mic, line, close } = start({}, { touch: false, composerShown: true, phone: false });
+
+      type('draft');
+      box.focus();
+      expect(key('keydown', CTRL_SPACE)).toBe(false);
+      vi.advanceTimersByTime(HOLD_PRESS_MS);
+      FakeRecognition.last!.listen();
+      FakeRecognition.last!.hear(['fix the login', true]);
+      await flush();
+      expect([box.value, document.querySelector('.mic-hold-line')!.textContent, mic().className, line()]).toEqual(['draft fix the login', MIC_KEY_SEND, 'mic listening held', null]);
+      expect(key('keyup', { code: 'ControlLeft', key: 'Control' })).toBe(false);
+      await flush();
+      expect([sends.map((one) => one['text']), box.value]).toEqual([['draft fix the login'], '']);
+
+      // The box need not have the focus.
+      box.blur();
+      type('second');
+      key('keydown', CTRL_SPACE);
+      vi.advanceTimersByTime(HOLD_PRESS_MS);
+      FakeRecognition.last!.hear(['message', true]);
+      key('keyup', CTRL_SPACE);
+      await flush();
+      expect(sends.map((one) => one['text'])).toEqual(['draft fix the login', 'second message']);
+      close();
+    });
+
+    it('puts the box back as it was before the hold on Esc, sending nothing and stopping dictation', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { type, box, sends, composer, close } = start({}, { touch: false, composerShown: true, phone: false });
+
+      type('draft');
+      key('keydown', CTRL_SPACE);
+      vi.advanceTimersByTime(HOLD_PRESS_MS);
+      FakeRecognition.last!.hear(['never mind', true], ['this', false]);
+      await flush();
+      expect(box.value).toBe('draft never mind');
+      key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true });
+      await flush();
+      expect([box.value, composer.get().live, composer.dictating(), sends, document.querySelector('.mic-hold-line')]).toEqual(['draft', '', false, [], null]);
+      expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft');
+      key('keyup', CTRL_SPACE);
+      await flush();
+      expect(sends).toEqual([]);
+      close();
+    });
+
+    it('is a tap released at 299 ms and a hold at 300 ms, timed from the first keydown with no key repeat', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { type, sends, composer, close } = start({}, { touch: false, composerShown: true, phone: false });
+
+      type('draft');
+      key('keydown', CTRL_SPACE);
+      vi.advanceTimersByTime(299);
+      key('keyup', CTRL_SPACE);
+      FakeRecognition.last!.listen();
+      await flush();
+      expect([composer.dictating(), sends]).toEqual([true, []]);
+      // A tap turns dictation off again.
+      key('keydown', CTRL_SPACE);
+      key('keyup', CTRL_SPACE);
+      await flush();
+      expect(composer.dictating()).toBe(false);
+
+      key('keydown', CTRL_SPACE);
+      vi.advanceTimersByTime(300);
+      key('keyup', CTRL_SPACE);
+      await flush();
+      expect(sends.map((one) => one['text'])).toEqual(['draft']);
+      close();
+    });
+
+    it("keeps the mic's pointer press from taking over the key's, so the box is sent once, on the key's release", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { type, sends, mic, close } = start({}, { touch: false, composerShown: true, phone: false });
+      const press = (type: string): void => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+
+        Object.defineProperty(event, 'pointerId', { value: 7 });
+        mic().dispatchEvent(event);
+      };
+
+      type('draft');
+      key('keydown', CTRL_SPACE);
+      press('pointerdown');
+      vi.advanceTimersByTime(300);
+      FakeRecognition.last!.hear(['now', true]);
+      press('pointerup');
+      await flush();
+      expect(sends).toEqual([]);
+      key('keyup', CTRL_SPACE);
+      await flush();
+      expect(sends.map((one) => one['text'])).toEqual(['draft now']);
+      close();
+    });
+
+    it('keeps the key from typing when Ctrl is released first, until the key itself is released', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { type, box, sends, close } = start({}, { touch: false, composerShown: true, phone: false });
+
+      type('draft');
+      box.focus();
+      key('keydown', CTRL_SPACE);
+      vi.advanceTimersByTime(300);
+      expect(key('keyup', { code: 'ControlLeft', key: 'Control' })).toBe(false);
+      await flush();
+      expect(sends.map((one) => one['text'])).toEqual(['draft']);
+      expect(key('keydown', { code: 'Space', key: ' ', repeat: true })).toBe(false);
+      expect(key('keyup', { code: 'Space', key: ' ' })).toBe(false);
+      expect(key('keydown', { code: 'Space', key: ' ' })).toBe(true);
+      close();
+    });
+
+    it('turns dictation on with a tap, as the mic does, and off with the next', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { composer, sends, close } = start({}, { touch: false, composerShown: true, phone: false });
+
+      key('keydown', CTRL_SPACE);
+      key('keyup', CTRL_SPACE);
+      FakeRecognition.last!.listen();
+      await flush();
+      expect(composer.dictating()).toBe(true);
+      key('keydown', CTRL_SPACE);
+      key('keyup', CTRL_SPACE);
+      await flush();
+      expect([composer.dictating(), sends]).toEqual([false, []]);
+      close();
+    });
   });
 });

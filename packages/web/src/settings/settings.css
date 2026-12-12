@@ -164,6 +164,8 @@
 .settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control);
   /* A number field fits "Default: " and its value; its unit follows it. */
   &.numeric { width: calc(13ch + 14px); }
+  /* A key field takes key presses, not typing, so it shows no caret. */
+  &.settings-key { cursor: pointer; caret-color: transparent; }
 }
 .settings-text:focus, .settings-select:focus { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 textarea.settings-text { width: 100%; max-width: none; }

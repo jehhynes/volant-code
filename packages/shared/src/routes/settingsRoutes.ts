@@ -82,7 +82,7 @@ export function clone<T extends Json | undefined>(value: T): T {
 }
 
 /** The field types the editor draws: all but `map`. */
-const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select'];
+const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select', 'key'];
 
 /** The declared fields as the server sent them, leaving out one the editor cannot draw, such as a map. */
 function drawnFields(value: unknown): Field[] {

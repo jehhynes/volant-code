@@ -1,6 +1,8 @@
 // A press that holds a mic, which the hold-to-talk button (holdToTalk.tsx) and the composer's mic (composerFeature.tsx) share: the pointer
 // that pressed, where and when, whether it slid clearly away (`HOLD_CANCEL_PX`), whether it lasted past `HOLD_PRESS_MS`, and how it ended,
-// for the log line of the dictation end it causes (`PressEnd`).
+// for the log line of the dictation end it causes (`PressEnd`). The hold-to-talk key (`keyHold`) is the same press made with a key.
+import { matchesKeyCombo } from '@volant/shared/settings/keyCombo';
+import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 import type { PressEnd } from './pageVoice.js';
 
 /**
@@ -15,6 +17,7 @@ export const HOLD_KEEP = 'Release to keep without sending';
 /** Why a hold ended before its release, which {@link holdLost} says. */
 export const HOLD_LOST = {
   hidden: 'the page went into the background',
+  blur: 'the window lost focus',
   touch: 'the browser took the touch',
   otherMic: 'another mic started',
   offline: 'the connection to Volant Code was lost',
@@ -162,3 +165,191 @@ export function pressHold(calls: PressCalls) {
 }
 
 export type PressHandlers = ReturnType<typeof pressHold>['handlers'];
+
+/** The line while the hold-to-talk key is held, which Esc cancels. */
+export const KEY_CANCEL_HINT = 'Esc to cancel';
+/** Why a key's hold ended before its release: the window lost focus or the page went into the background, so its release may never come. */
+export type KeyLost = 'blur' | 'hidden';
+
+/** What a hold of the hold-to-talk key tells the mic it holds: a press shorter than `HOLD_PRESS_MS` is a tap. */
+export interface KeyCalls {
+  /** The key went down: true takes the press. */
+  down(): boolean;
+  /** The key is still down `HOLD_PRESS_MS` after it went down: the press is a hold. */
+  held(): void;
+  /** The key or one of its modifiers was released. */
+  up(end: PressEnd): void;
+  /** Whether the hold is still the press's: false once another mic or a lost target ended it, so Esc goes to the page again. */
+  active(): boolean;
+  /** Esc was pressed while the key was down. */
+  cancel(end: PressEnd): void;
+  lost(end: PressEnd, cause: KeyLost): void;
+}
+
+export interface KeyHoldPorts {
+  /** The key combination held to talk, null with none. */
+  combo(): KeyCombo | null;
+  /** The mic a press of the key holds, chosen as the key goes down; null leaves the key to the page. */
+  pick(event: KeyboardEvent): KeyCalls | null;
+  readonly window: Pick<Window, 'addEventListener'>;
+  readonly document: Pick<Document, 'addEventListener' | 'visibilityState'>;
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Holds a mic with a key combination: the first keydown, not its repeats, starts the press, which is a hold once it lasts `HOLD_PRESS_MS`, so
+ * the OS's key repeat delay does not matter. The release of its key or of one of its modifiers ends it; Esc cancels it; the window losing focus
+ * or the page going into the background ends it too, since the release may then never come. Keys an input method composes with are its own.
+ */
+export function keyHold({ combo, pick, window: view, document: page, signal }: KeyHoldPorts): void {
+  let press: { calls: KeyCalls; at: number; combo: KeyCombo } | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The code of a key whose press ended while it is still down, as when Ctrl was released first, so its repeats do not type. */
+  let stillDown: string | null = null;
+
+  /** Ends the press under way, giving it and how it ended at `at`. */
+  const done = (at: number): { calls: KeyCalls; end: PressEnd } | null => {
+    const was = press;
+
+    press = null;
+    clearTimeout(timer);
+    timer = undefined;
+    return was === null ? null : { calls: was.calls, end: { ms: Math.max(0, at - was.at), movedPx: 0, offPx: 0 } };
+  };
+  /** Keeps a key event the press claims from the browser and from the page's other key handlers, such as the list's F8. */
+  const claim = (event: KeyboardEvent): void => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  view.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
+
+      if (event.code === stillDown && event.repeat) {
+        claim(event);
+        return;
+      }
+
+      if (press !== null) {
+        if (event.key === 'Escape' && press.calls.active()) {
+          claim(event);
+          // The key, still down, may go on repeating until its own release.
+          stillDown = press.combo.code;
+          const was = done(event.timeStamp)!;
+
+          was.calls.cancel(was.end);
+        } else if (event.code === press.combo.code) {
+          // The held key's repeats neither type nor scroll.
+          claim(event);
+        }
+
+        return;
+      }
+
+      const wanted = combo();
+
+      if (event.repeat || wanted === null || !matchesKeyCombo(event, wanted)) {
+        return;
+      }
+
+      const calls = pick(event);
+
+      if (calls === null) {
+        return;
+      }
+
+      claim(event);
+
+      if (!calls.down()) {
+        return;
+      }
+
+      press = { calls, at: event.timeStamp, combo: wanted };
+      stillDown = null;
+      timer = setTimeout(() => {
+        timer = undefined;
+        press?.calls.held();
+      }, HOLD_PRESS_MS);
+    },
+    { capture: true, signal },
+  );
+  view.addEventListener(
+    'keyup',
+    (event) => {
+      if (event.code === stillDown) {
+        stillDown = null;
+        claim(event);
+        return;
+      }
+
+      const held = press?.combo;
+
+      if (held === undefined) {
+        return;
+      }
+
+      const own = event.code === held.code;
+      const released = own || (held.ctrl && !event.ctrlKey) || (held.alt && !event.altKey) || (held.shift && !event.shiftKey) || (held.meta && !event.metaKey);
+
+      if (released) {
+        claim(event);
+        // A modifier released first ends the hold; the key, still down, may go on repeating until its own release.
+        stillDown = own ? null : held.code;
+        const was = done(event.timeStamp)!;
+
+        was.calls.up(was.end);
+      }
+    },
+    { capture: true, signal },
+  );
+
+  const lose = (cause: KeyLost, at: number): void => {
+    const was = done(at);
+
+    stillDown = null;
+    was?.calls.lost(was.end, cause);
+  };
+
+  view.addEventListener('blur', (event) => lose('blur', event.timeStamp), { signal });
+  page.addEventListener('visibilitychange', (event) => page.visibilityState === 'hidden' && lose('hidden', event.timeStamp), { signal });
+  signal.addEventListener('abort', () => done(0));
+}
+
+/** Input types that take no typing, so the hold-to-talk key works while one has focus. */
+const NOT_TYPED = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
+
+/**
+ * Whether the hold-to-talk key may act where the focus is: not while a menu, a modal dialog or the composer's `@` or `/` list is open, nor
+ * with focus in a dialog, the console (whose terminal takes Ctrl+Space), or a text field other than the composer's box.
+ */
+export function keyFree(page: Pick<Document, 'activeElement' | 'body' | 'querySelector'>): boolean {
+  if (page.querySelector('[aria-modal="true"], [role="menu"], [data-menu][data-open], dialog[open], #composer-list:not([hidden])') !== null) {
+    return false;
+  }
+
+  const focused = page.activeElement;
+
+  if (focused === null || focused === page.body) {
+    return true;
+  }
+
+  if (focused.closest('.xterm, [role="dialog"], dialog') !== null) {
+    return false;
+  }
+
+  if (focused.closest('#composer') !== null) {
+    return true;
+  }
+
+  const typed =
+    focused.tagName === 'TEXTAREA' || focused.tagName === 'SELECT' || (focused.tagName === 'INPUT' && !NOT_TYPED.has((focused as HTMLInputElement).type)) || (focused as HTMLElement).isContentEditable === true;
+
+  return !typed;
+}
+
+/** Why a key's hold ended before its release, which {@link holdLost} says. */
+export const keyLostWhy = (cause: KeyLost): string => (cause === 'blur' ? HOLD_LOST.blur : HOLD_LOST.hidden);

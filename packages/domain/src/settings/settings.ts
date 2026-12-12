@@ -2,6 +2,7 @@ import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme, SchemeChoice } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
 import type { Issue } from '@volant/shared/settings/issue';
+import { formatKeyCombo, keyComboRefusal, parseKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { ProviderDeclarations } from '../contract/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
@@ -88,6 +89,8 @@ export interface ViewSettings {
   messageTimes: boolean;
   /** Hold to talk (`web.holdToTalk`). */
   holdToTalk: boolean;
+  /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
+  holdToTalkKey: string;
   /** The colour scheme the page shows (`web.appearance.scheme`). */
   scheme: SchemeChoice;
   /** Each colour scheme's background image: its Dim and Blur (`web.background.<scheme>`), and its version, or null with none. */
@@ -132,6 +135,8 @@ export interface WebSettings {
   foldReplyDetails: boolean;
   /** The experimental hold-to-talk mic button on a touch screen; off by default. */
   holdToTalk: boolean;
+  /** The key held to talk, `Ctrl+Space` by default. */
+  holdToTalkKey: string;
   /** The colour scheme every device shows. */
   appearance: AppearanceSettings;
   /** How each colour scheme's background image, when one is set, shows behind the page on every device. */
@@ -411,6 +416,19 @@ class Reader {
     return value;
   }
 
+  /** A key combination that can hold to talk (`keyComboRefusal`), written in its usual form, such as `Ctrl+Space`. */
+  keyCombo(section: Json, key: string, path: string, fallback: string): string {
+    const value = this.string(section, key, path, fallback);
+    const refusal = keyComboRefusal(value);
+
+    if (refusal !== null) {
+      this.fail(`${path}.${key}`, `${path}.${key} ${refusal}`);
+      return fallback;
+    }
+
+    return formatKeyCombo(parseKeyCombo(value)!);
+  }
+
   /** A non-empty string naming an executable. */
   path(section: Json, key: string, path: string, fallback: string): string {
     const value = section[key];
@@ -569,6 +587,8 @@ function fieldValue(read: Reader, section: Json, key: string, path: string, fiel
       return read.stringMap(section, key, path);
     case 'path':
       return read.path(section, key, path, fallback as string);
+    case 'key':
+      return read.keyCombo(section, key, path, fallback as string);
     case 'select':
       return read.choice(section, key, path, field.options ?? [], fallback as string);
     case 'text':

@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../fields.js';
+import { KEY_HINT } from '../fieldRows.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
 import { OUTSIDE_HOST_HELP } from '../pages/embeddedBrowser.js';
@@ -134,7 +135,7 @@ describe('Settings on the web page', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)'] });
+    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
@@ -214,6 +215,26 @@ describe('Settings on the web page', () => {
       start().pane.open();
       await settle();
     }
+  });
+
+  it('records the hold-to-talk key from the keys pressed in its field, keeps Tab for moving the focus, and empties it with Backspace for the default', async () => {
+    await opened();
+    await go('display');
+
+    const control = field<HTMLInputElement>('web.holdToTalkKey');
+    const press = (init: KeyboardEventInit): boolean => control.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+    const drafted = () => getAt(named('page-settings-check').at(-1)?.body['settings'] as never, 'web.holdToTalkKey');
+
+    expect([control.value, control.readOnly, control.placeholder]).toEqual(['', true, `${KEY_HINT}. Default: Ctrl+Space`]);
+    // A modifier alone waits for its key.
+    expect(press({ key: 'Control', code: 'ControlLeft', ctrlKey: true })).toBe(false);
+    expect(press({ key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true })).toBe(false);
+    await settle(CHECK_DELAY_MS);
+    expect([control.value, drafted()]).toEqual(['Ctrl+Shift+K', 'Ctrl+Shift+K']);
+    expect([press({ key: 'Tab', code: 'Tab' }), press({ key: 'Tab', code: 'Tab', shiftKey: true })]).toEqual([true, true]);
+    expect(press({ key: 'Backspace', code: 'Backspace' })).toBe(false);
+    await settle(CHECK_DELAY_MS);
+    expect([control.value, drafted()]).toEqual(['', undefined]);
   });
 
   it('checks the draft 250 ms after the last edit, shows each error on its field and the page in the navigation, and refuses to save while one stands', async () => {

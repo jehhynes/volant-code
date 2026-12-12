@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
+import { formatKeyCombo, keyComboOf } from '@volant/shared/settings/keyCombo';
 import type { Field, FieldView } from './fields.js';
 import { HelpTip } from './helpTip.js';
 import type { NewNameView } from './settingsPage.js';
@@ -144,6 +145,10 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
     return <textarea id={id} class={`settings-text ${field.kind}`} aria-describedby={described} rows={rows} placeholder={hintOf(field)} value={value} onInput={(event) => on.edit(field, (event.currentTarget as HTMLTextAreaElement).value)}></textarea>;
   }
 
+  if (field.kind === 'key') {
+    return <KeyInput field={field} id={id} described={described} value={value} on={on} />;
+  }
+
   const numeric = field.kind === 'integer';
   const box = (
     <input
@@ -170,6 +175,49 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
         {field.unit}
       </span>
     </span>
+  );
+}
+
+/** What a key field says while empty, before its default. */
+export const KEY_HINT = 'Press keys';
+
+/**
+ * A key combination's field: it shows the combination and takes the next one pressed in it. Tab, Shift+Tab and Esc keep their use, moving focus
+ * and closing Settings; Backspace or Delete alone empties it, so the default applies.
+ */
+function KeyInput({ field, id, described, value, on }: { field: Field; id: string; described: string | undefined; value: string; on: Handlers }) {
+  return (
+    <input
+      type="text"
+      id={id}
+      class="settings-text settings-key"
+      aria-describedby={described}
+      placeholder={field.placeholder === undefined ? KEY_HINT : `${KEY_HINT}. Default: ${field.placeholder}`}
+      value={value}
+      readOnly
+      spellcheck={false}
+      onKeyDown={(event) => {
+        const bare = !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
+        const tab = event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey;
+
+        if (tab || (bare && event.key === 'Escape') || event.isComposing || event.keyCode === 229) {
+          return;
+        }
+
+        event.preventDefault();
+
+        if (bare && (event.key === 'Backspace' || event.key === 'Delete')) {
+          on.edit(field, '');
+          return;
+        }
+
+        const combo = keyComboOf(event);
+
+        if (combo !== null && !event.repeat) {
+          on.edit(field, formatKeyCombo(combo));
+        }
+      }}
+    />
   );
 }
 

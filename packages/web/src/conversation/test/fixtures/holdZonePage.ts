@@ -1,6 +1,7 @@
-// The page for holdZone.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over a fake server that opens
-// one work item with a session that takes messages and turns hold-to-talk on. The browser's own touch emulation decides whether the button
-// shows; a browser with no speech recognition gets one that never starts, since the test only lays the page out.
+// The page for holdZone.int.test.ts and holdKey.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over
+// a fake server that opens one work item with a session that takes messages and turns hold-to-talk on. The browser's own touch emulation
+// decides whether the button shows; a browser with no speech recognition gets one that never starts, since the layout test only lays the page
+// out. Opened with `?speech=fake`, the page gets a recognition the test drives (`window.heard`), and records each message sent (`window.sent`).
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
@@ -50,14 +51,46 @@ const answer = (url: string): unknown => {
       return { commands: [] };
     case 'prompt':
       return { prompt: null };
+    case 'send':
+      return { message: { type: 'message', id: `m${sent.length}`, sessionId: 's', workItemId: 1, at: 2_000, ord: 100, provisional: true, withdrawn: false, origin: 'typed', text: '', delivery: 'open', error: null } };
     default:
       return {};
   }
 };
 
-const recognizing = window as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+const recognizing = window as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown; heard?: (words: string, final: boolean) => void; sent?: unknown[]; listening?: () => number };
+/** The bodies of the messages sent. */
+const sent: unknown[] = [];
 
-if (recognizing.SpeechRecognition === undefined && recognizing.webkitSpeechRecognition === undefined) {
+recognizing.sent = sent;
+
+if (new URLSearchParams(location.search).get('speech') === 'fake') {
+  /** The recognitions started and not ended; `heard` gives the newest one words. */
+  const going: Array<{ onstart: (() => void) | null; onresult: ((event: unknown) => void) | null; onend: (() => void) | null }> = [];
+
+  recognizing.SpeechRecognition = class {
+    onstart: (() => void) | null = null;
+    onresult: ((event: unknown) => void) | null = null;
+    onend: (() => void) | null = null;
+
+    start(): void {
+      going.push(this);
+      setTimeout(() => this.onstart?.(), 0);
+    }
+
+    stop(): void {
+      this.abort();
+      setTimeout(() => this.onend?.(), 0);
+    }
+
+    abort(): void {
+      going.splice(going.indexOf(this), 1);
+    }
+  };
+  recognizing.webkitSpeechRecognition = undefined;
+  recognizing.heard = (words, final) => going.at(-1)?.onresult?.({ resultIndex: 0, results: [{ isFinal: final, 0: { transcript: words } }] });
+  recognizing.listening = () => going.length;
+} else if (recognizing.SpeechRecognition === undefined && recognizing.webkitSpeechRecognition === undefined) {
   recognizing.SpeechRecognition = class {
     start(): void {}
     stop(): void {}
@@ -66,7 +99,10 @@ if (recognizing.SpeechRecognition === undefined && recognizing.webkitSpeechRecog
 }
 
 startPage(document.getElementById('root')!, {
-  fetch: (async (url: string) => new Response(JSON.stringify(answer(url)), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
+  fetch: (async (url: string, init?: RequestInit) => {
+    if (url.split('?')[0]!.endsWith('/send')) sent.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify(answer(url)), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch,
   linkKinds: LINK_KINDS,
   EventSource: Source as unknown as typeof EventSource,
   now: Date.now,

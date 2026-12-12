@@ -44,6 +44,8 @@ export interface PageSettings {
   messageTimes?: boolean;
   iframeBrowser?: boolean;
   holdToTalk?: boolean;
+  /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
+  holdToTalkKey?: string;
   /** The colour scheme the page shows (`web.appearance.scheme`). */
   scheme?: SchemeChoice;
   background?: PageBackgrounds;
@@ -54,6 +56,7 @@ const settings = objectOf<PageSettings>({
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
   holdToTalk: absentOr(booleanSchema),
+  holdToTalkKey: absentOr(stringSchema),
   scheme: absentOr(oneOf<SchemeChoice>(...SCHEME_CHOICES)),
   background: absentOr(objectOf<PageBackgrounds>({ light: pageBackground, dark: pageBackground })),
 });

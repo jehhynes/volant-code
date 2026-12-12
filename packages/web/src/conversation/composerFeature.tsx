@@ -32,7 +32,8 @@ import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
 import { quietVoice } from './pageVoice.js';
-import { HOLD_LOST, holdLost, pressHold } from './pressHold.js';
+import { HOLD_LOST, holdLost, keyLostWhy, pressHold } from './pressHold.js';
+import type { KeyCalls } from './pressHold.js';
 import type { PageVoice, PressEnd } from './pageVoice.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { appendWords, joinWords } from './voiceControls.js';
@@ -68,8 +69,11 @@ export interface ComposerState {
   readonly errors: ReadonlyMap<number, string>;
   /** Messages given back while the composer was sending. */
   readonly held: readonly Held[];
-  /** A hold of the mic: `held`, its release sends the box; `away`, slid clearly away, its release keeps the words unsent; null while none is. */
-  readonly micHold: 'held' | 'away' | null;
+  /**
+   * A hold of the mic: `held`, its release sends the box; `away`, slid clearly away, its release keeps the words unsent; `key`, held with the
+   * hold-to-talk key, its release sends the box and Esc cancels; null while none is.
+   */
+  readonly micHold: 'held' | 'away' | 'key' | null;
 }
 
 /** What the composer is given from outside the page's state. */
@@ -507,9 +511,17 @@ export function composerFeature(
   };
   /**
    * The mic's press under way: whether dictation was on when it pressed, the work item and session it pressed in, whose box its release sends,
-   * and whether it is still a tap, became a hold of the box, or is over, its hold ended before its release; null with none.
+   * and whether it is still a tap, became a hold of the box, or is over, its hold ended before its release; whether the hold-to-talk key
+   * pressed, and the box's text before the press, which Esc puts back; null with none.
    */
-  let micPressed: { readonly on: boolean; readonly workItemId: number | null; readonly sessionId: string | null; phase: 'tap' | 'hold' | 'over' } | null = null;
+  let micPressed: {
+    readonly on: boolean;
+    readonly workItemId: number | null;
+    readonly sessionId: string | null;
+    phase: 'tap' | 'hold' | 'over';
+    readonly key: boolean;
+    readonly before: { readonly text: string; readonly dictated: boolean };
+  } | null = null;
   /** Whether the work item or session shown is no longer the one a press of the mic pressed in. */
   const micMoved = (press: { workItemId: number | null; sessionId: string | null }): boolean => shown() !== press.workItemId || (session.session()?.id ?? null) !== press.sessionId;
   /**
@@ -538,6 +550,108 @@ export function composerFeature(
     micHoldEnded();
   };
   /**
+   * The mic's press began, by a pointer or by the hold-to-talk key (`key`): true takes it. A press of one never takes over the other's, so a
+   * timer, release or cancel acts only on the press that started it (`ours`).
+   */
+  const micDown = (key: boolean): boolean => {
+    // A second press during a hold changes nothing; a pointer's press whose release never came gives way to a new pointer's.
+    if (slice.get().micHold !== null || (micPressed !== null && (key || micPressed.key))) {
+      return false;
+    }
+
+    const workItemId = shown();
+    const before = { text: text(), dictated: workItemId !== null && isDictated(workItemId) };
+    const on = slice.get().dictation !== 'off';
+
+    if (!on) {
+      startDictation();
+
+      if (slice.get().dictation === 'off') {
+        return false;
+      }
+    }
+
+    micPressed = { on, workItemId, sessionId: session.session()?.id ?? null, phase: 'tap', key, before };
+    return true;
+  };
+  /** Whether the press under way is the pointer's or, with `key`, the hold-to-talk key's. */
+  const ours = (key: boolean): boolean => micPressed !== null && micPressed.key === key;
+  /** Not while another hold, the hold-to-talk button's, dictates into the box, or a message is on its way; then the press stays a tap. */
+  const micHeld = (away: boolean, key: boolean): void => {
+    if (!ours(key) || micPressed?.phase !== 'tap') {
+      return;
+    }
+
+    if (slice.get().dictation === 'off') {
+      micPressed.phase = 'over';
+    } else if (holding === null && !slice.get().sending) {
+      micPressed.phase = 'hold';
+      holding = { ended: micHoldEnded };
+      set({ micHold: away ? 'away' : micPressed.key ? 'key' : 'held' });
+    }
+  };
+  const micUp = (away: boolean, end: PressEnd, key: boolean): void => {
+    if (!ours(key)) {
+      return;
+    }
+
+    const press = micPressed;
+
+    micPressed = null;
+
+    if (press === null || press.phase === 'over') {
+      return;
+    }
+
+    // A tap: dictation the press started stays on, and dictation on before it stops.
+    if (press.phase === 'tap') {
+      if (press.on && slice.get().dictation !== 'off') dictation.stop();
+      return;
+    }
+
+    set({ micHold: null });
+
+    // The session changed under the hold, which the box's words were not meant for: nothing is sent, and the words stay in the box.
+    if (!away && micMoved(press)) {
+      holdFinish('lost-target', holdLost(HOLD_LOST.moved, false), end);
+    } else if (!away) {
+      if (!connection.connected() && (text().trim() !== '' || slice.get().live.trim() !== '')) showError(HOLD_OFFLINE);
+      void holdSend();
+    } else if (press.on) {
+      // Slid away from a hold while dictation was on before it: dictation goes on.
+      if (holding?.ended === micHoldEnded) holding = null;
+    } else {
+      holdFinish('cancel', null, end);
+    }
+  };
+  /**
+   * The press ended before its release (`cause`, `why`): nothing is sent, and dictation the press started stops, its words kept in the box,
+   * saying why; dictation on before it goes on.
+   */
+  const micLost = (end: PressEnd, cause: string, why: string, key: boolean): void => {
+    if (!ours(key)) {
+      return;
+    }
+
+    const press = micPressed;
+
+    micPressed = null;
+
+    if (press === null || press.phase === 'over') {
+      return;
+    }
+
+    set({ micHold: null });
+
+    if (press.on) {
+      if (holding?.ended === micHoldEnded) holding = null;
+    } else if (press.phase === 'hold') {
+      holdFinish(cause, holdLost(why, false), end);
+    } else {
+      dictation.finish(cause, holdLost(why, false));
+    }
+  };
+  /**
    * The mic's press, which it shares with the hold-to-talk button: a tap turns dictation on or off; a press held past `HOLD_PRESS_MS` is a
    * hold, which dictates into the box as the button's hold does and sends the whole box on its release; slid clearly away, its release sends
    * nothing and leaves the words in the box. Dictation starts as the press does, so no word is lost before it is a hold. A hold while dictation
@@ -545,96 +659,65 @@ export function composerFeature(
    */
   const micPress = pressHold({
     disc: (zone) => zone,
-    down: () => {
-      // A second press during a hold changes nothing.
-      if (slice.get().micHold !== null) {
-        return false;
-      }
-
-      const on = slice.get().dictation !== 'off';
-
-      if (!on) {
-        startDictation();
-
-        if (slice.get().dictation === 'off') {
-          return false;
-        }
-      }
-
-      micPressed = { on, workItemId: shown(), sessionId: session.session()?.id ?? null, phase: 'tap' };
-      return true;
-    },
-    // Not while another hold, the hold-to-talk button's, dictates into the box, or a message is on its way; then the press stays a tap.
-    held: (away) => {
-      if (micPressed?.phase !== 'tap') {
-        return;
-      }
-
-      if (slice.get().dictation === 'off') {
-        micPressed.phase = 'over';
-      } else if (holding === null && !slice.get().sending) {
-        micPressed.phase = 'hold';
-        holding = { ended: micHoldEnded };
-        set({ micHold: away ? 'away' : 'held' });
-      }
-    },
+    down: () => micDown(false),
+    held: (away) => micHeld(away, false),
     slid: (away) => {
-      if (micPressed?.phase === 'hold' && slice.get().micHold !== (away ? 'away' : 'held')) {
+      if (ours(false) && micPressed?.phase === 'hold' && slice.get().micHold !== (away ? 'away' : 'held')) {
         set({ micHold: away ? 'away' : 'held' });
       }
     },
-    up: (away, end) => {
-      const press = micPressed;
-
-      micPressed = null;
-
-      if (press === null || press.phase === 'over') {
-        return;
-      }
-
-      // A tap: dictation the press started stays on, and dictation on before it stops.
-      if (press.phase === 'tap') {
-        if (press.on && slice.get().dictation !== 'off') dictation.stop();
-        return;
-      }
-
-      set({ micHold: null });
-
-      // The session changed under the hold, which the box's words were not meant for: nothing is sent, and the words stay in the box.
-      if (!away && micMoved(press)) {
-        holdFinish('lost-target', holdLost(HOLD_LOST.moved, false), end);
-      } else if (!away) {
-        if (!connection.connected() && (text().trim() !== '' || slice.get().live.trim() !== '')) showError(HOLD_OFFLINE);
-        void holdSend();
-      } else if (press.on) {
-        // Slid away from a hold while dictation was on before it: dictation goes on.
-        if (holding?.ended === micHoldEnded) holding = null;
-      } else {
-        holdFinish('cancel', null, end);
-      }
-    },
-    // The browser took the press: nothing is sent, and dictation the press started stops, its words kept in the box, saying why; dictation on
-    // before it goes on.
-    lost: (end, cause) => {
-      const press = micPressed;
-
-      micPressed = null;
-
-      if (press === null || press.phase === 'over') {
-        return;
-      }
-
-      set({ micHold: null });
-
-      if (press.on) {
-        if (holding?.ended === micHoldEnded) holding = null;
-      } else if (press.phase === 'hold') {
-        holdFinish(cause, holdLost(HOLD_LOST.touch, false), end);
-      } else {
-        dictation.finish(cause, holdLost(HOLD_LOST.touch, false));
-      }
-    },
+    up: (away, end) => micUp(away, end, false),
+    // The browser took the press.
+    lost: (end, cause) => micLost(end, cause, HOLD_LOST.touch, false),
   }) satisfies Omit<MicHold, 'look'>;
+  /**
+   * The mic's press made with the hold-to-talk key, while the composer shows: the same tap and hold, but Esc cancels, stopping dictation with
+   * nothing added and putting back the box's text from before the press.
+   */
+  const micKey: KeyCalls = {
+    down: () => micShown() && micDown(true),
+    held: () => micHeld(false, true),
+    up: (end) => micUp(false, end, true),
+    // A tap whose dictation already ended, as when another mic started, has nothing left for Esc to cancel.
+    active: () => ours(true) && micPressed?.phase !== 'over' && !(micPressed?.phase === 'tap' && slice.get().dictation === 'off'),
+    cancel: (end) => {
+      if (!ours(true)) {
+        return;
+      }
+
+      const press = micPressed;
+
+      micPressed = null;
+
+      if (press === null || press.phase === 'over') {
+        return;
+      }
+
+      set({ micHold: null });
+
+      if (holding?.ended === micHoldEnded) {
+        holding.press = end;
+      }
+
+      dictation.abort('cancel');
+
+      // A hold whose dictation the browser already ended has no end to come.
+      if (holding?.ended === micHoldEnded) {
+        holding = null;
+      }
+
+      const workItemId = shown();
+
+      if (!micMoved(press) && workItemId !== null) {
+        keepDictated(workItemId, press.before.dictated);
+        set({ text: press.before.text });
+        editing.changed(press.before.text);
+        list.close();
+        keep();
+      }
+    },
+    lost: (end, cause) => micLost(end, cause, keyLostWhy(cause), true),
+  };
   /** The mic starts dictation; not while a message is on its way, whose box empties once it is taken. */
   const startDictation = (): void => {
     if (slice.get().sending) {
@@ -878,6 +961,10 @@ export function composerFeature(
     },
     holdSend,
     holdFinish,
+    /** The mic's press made with the hold-to-talk key while the composer shows. */
+    micKey,
+    /** Starts dictation into the box, as a tap of the mic does. */
+    dictate: (): void => startDictation(),
     /** Whether the session shown takes a message: Send's condition, which the hold-to-talk button shares. */
     talks,
     hidden,

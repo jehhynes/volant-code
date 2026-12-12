@@ -6,8 +6,8 @@ export interface Field {
   /** Its key under its owner's section, with `.` for a nested key, such as `project.owner` or `codex.permissionMode`. */
   key: string;
   label: string;
-  /** `path` is text that cannot be empty, such as an executable. */
-  type: 'text' | 'integer' | 'boolean' | 'list' | 'map' | 'path' | 'select';
+  /** `path` is text that cannot be empty, such as an executable; `key` a key combination, such as `Ctrl+Space`, which Settings records from a key press. */
+  type: 'text' | 'integer' | 'boolean' | 'list' | 'map' | 'path' | 'select' | 'key';
   help?: string;
   /** The value when the key is unset: shown as `Default: <value>` in an empty field, a checkbox's state, or a list's lines. */
   default?: string | number | boolean | readonly string[];
