@@ -168,6 +168,13 @@ export const MIGRATIONS: readonly string[] = [
   // that a work item's triage carries out.
   `ALTER TABLE tickets ADD COLUMN keyed INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE workItems ADD COLUMN startRequested INTEGER NOT NULL DEFAULT 0;`,
+  // 126: what a session launched with (the model asked for, the ID passed, effort and speed), and a work item's pending effort and speed.
+  `ALTER TABLE sessions ADD COLUMN requested TEXT;
+  ALTER TABLE sessions ADD COLUMN launched TEXT;
+  ALTER TABLE sessions ADD COLUMN effort TEXT;
+  ALTER TABLE sessions ADD COLUMN speed TEXT;
+  ALTER TABLE workItems ADD COLUMN effort TEXT;
+  ALTER TABLE workItems ADD COLUMN speed TEXT;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -250,7 +257,9 @@ export const SCHEMA = `
     color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey')),
     pinnedAt INTEGER,
     mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured')),
-    startRequested INTEGER NOT NULL DEFAULT 0
+    startRequested INTEGER NOT NULL DEFAULT 0,
+    effort TEXT,
+    speed TEXT
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);
@@ -372,7 +381,11 @@ export const SCHEMA = `
     turnAt INTEGER,
     harnessRecord TEXT,
     currentAt INTEGER NOT NULL DEFAULT 0,
-    currents TEXT NOT NULL DEFAULT '[]'
+    currents TEXT NOT NULL DEFAULT '[]',
+    requested TEXT,
+    launched TEXT,
+    effort TEXT,
+    speed TEXT
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);

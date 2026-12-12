@@ -11,6 +11,8 @@ import { validBaseName } from '../git/baseName.js';
 import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 import type { Harness } from '../model.js';
+import { GENERATIONS } from '@volant/shared/models';
+import type { Generations } from '@volant/shared/models';
 import type { SourceIdentity } from '../contract/source.js';
 
 export interface SessionSettings {
@@ -27,6 +29,8 @@ export interface SessionSettings {
 /** `models`: the default harness, which playbook and ad-hoc sessions run in unless a playbook names its own. */
 export interface ModelSettings {
   default: { harness: Harness };
+  /** Which generations Models shown offers: each family's newest, or every one. */
+  generations: Generations;
 }
 
 export interface TriageSettings {
@@ -444,7 +448,7 @@ class Reader {
   }
 
   /** An object whose values are strings, such as labels by repository. */
-  stringMap(section: Json, key: string, path: string): Record<string, string> {
+  stringMap(section: Json, key: string, path: string, values?: readonly string[]): Record<string, string> {
     const value = section[key];
 
     if (value === undefined) {
@@ -453,6 +457,13 @@ class Reader {
 
     if (!isObject(value) || Object.values(value).some((one) => typeof one !== 'string')) {
       this.fail(`${path}.${key}`, `${path}.${key} must be an object of strings.`);
+      return {};
+    }
+
+    const bad = values === undefined ? undefined : Object.entries(value).find(([, one]) => !values.includes(one as string));
+
+    if (bad !== undefined) {
+      this.fail(`${path}.${key}.${bad[0]}`, `${path}.${key}.${bad[0]} must be one of ${values!.join(', ')}.`);
       return {};
     }
 
@@ -690,7 +701,7 @@ function fieldValue(read: Reader, section: Json, key: string, path: string, fiel
     case 'list':
       return read.strings(section, key, path, fallback as string[]);
     case 'map':
-      return read.stringMap(section, key, path);
+      return read.stringMap(section, key, path, field.options);
     case 'path':
       return read.path(section, key, path, fallback as string);
     case 'key':
@@ -745,7 +756,7 @@ function parseSessions(read: Reader, sessionsIn: Json, harnesses: HarnessDeclara
 function parseModels(read: Reader, modelsIn: Json, sessionsIn: Json, harnesses: HarnessDeclarations): ModelSettings {
   const ids = harnesses.map(([id]) => id);
 
-  read.unknown(modelsIn, ['default'], 'models');
+  read.unknown(modelsIn, ['default', 'generations'], 'models');
 
   const defaults = read.section(modelsIn, 'default', 'models.default');
 
@@ -760,7 +771,7 @@ function parseModels(read: Reader, modelsIn: Json, sessionsIn: Json, harnesses: 
   // No registered harness leaves the harness empty, unless the file names one.
   const harness = ids.length === 0 && section[key] === undefined ? '' : read.choice(section, key, path, ids, ids[0] ?? '');
 
-  return { default: { harness } };
+  return { default: { harness }, generations: read.choice(modelsIn, 'generations', 'models', GENERATIONS, 'newest') as Generations };
 }
 
 /**

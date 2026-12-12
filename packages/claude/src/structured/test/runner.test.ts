@@ -10,7 +10,7 @@ import { session, setup, tick } from './leg.js';
 
 const ACTION: StartAction = {
   sessionId: 's1', workItemId: 1, harness: 'claude', cwd: 'C:/work/repo', prompt: 'Say hello in exactly three words.', contract: 'Report.', name: 'Task 1',
-  permissionMode: 'auto', model: null, mode: 'structured', nativeSessionId: 'native-1', launchId: 'L1', harnessRecord: heldRecord(false, 'structured'),
+  permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'structured', nativeSessionId: 'native-1', launchId: 'L1', harnessRecord: heldRecord(false, 'structured'),
 };
 
 type Spawned = { holder: HolderAccess } | { error: string; mayRun?: true };

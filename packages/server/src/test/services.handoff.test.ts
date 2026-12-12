@@ -56,8 +56,8 @@ async function handoffWorld() {
       harnesses,
       // Both CLIs as installed, as the harness list finds them on the operator's computer.
       installed: async () => [
-        { id: 'claude', kind: harnesses.get('claude')!, configured: '', choices: [{ id: 'opus', label: 'opus' }] },
-        { id: 'codex', kind: harnesses.get('codex')!, configured: 'gpt-6-luna', choices: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-unknown', label: 'Unknown' }] },
+        { id: 'claude', kind: harnesses.get('claude')!, configured: '', choices: [{ id: 'opus', label: 'opus' }], list: null },
+        { id: 'codex', kind: harnesses.get('codex')!, configured: 'gpt-6-luna', choices: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-unknown', label: 'Unknown' }], list: null },
       ],
       start: (workItemId, prompt, harness, model, made, carried) => h.services.flow.startItemSession(workItemId, prompt, harness, model, made, carried),
       artifactsDir: () => null,

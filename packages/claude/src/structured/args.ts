@@ -1,6 +1,6 @@
 import type { PermissionMode } from '@volant/domain/model';
 import type { StartAction } from '@volant/domain/contract/harness';
-import { codeModeSettings } from '../sessions/codeMode.js';
+import { codeModeSettings, effortArgs } from '../sessions/codeMode.js';
 import { conversationRules } from '../sessions/conversationRules.js';
 
 /**
@@ -19,7 +19,7 @@ export function structuredPrompt(artifacts: string | null): string {
 }
 
 /** A structured start under a known session ID, with its contract appended; it waits for its first message on stdin. */
-export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract'> & { artifacts?: string | null }, nativeSessionId: string, codeMode: boolean): string[] {
+export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract'> & { effort?: string | null; artifacts?: string | null }, nativeSessionId: string, codeMode: boolean): string[] {
   return [
     ...STREAM,
     '--session-id',
@@ -28,6 +28,7 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
     action.permissionMode,
     ...(action.name === '' ? [] : ['-n', action.name]),
     ...(action.model === null ? [] : ['--model', action.model]),
+    ...effortArgs(action.effort),
     '--append-system-prompt',
     `${action.contract}\n\n${structuredPrompt(action.artifacts ?? null)}`,
     '--settings',
@@ -35,7 +36,7 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
   ];
 }
 
-/** A structured resume; as a terminal resume, it passes no `--model`, so Claude keeps the session's. */
-export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode: boolean): string[] {
-  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, '--append-system-prompt', structuredPrompt(artifacts), '--settings', codeModeSettings(codeMode)];
+/** A structured resume; as a terminal resume, it passes no `--model`, so Claude keeps the session's, and the effort it launched with. */
+export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode: boolean, effort: string | null = null): string[] {
+  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...effortArgs(effort), '--append-system-prompt', structuredPrompt(artifacts), '--settings', codeModeSettings(codeMode)];
 }

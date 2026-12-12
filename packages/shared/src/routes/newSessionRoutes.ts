@@ -1,4 +1,6 @@
 import { acceptingOlderHarness } from './olderNames.js';
+import { modelProviderSchema, shownModelSchema } from '../models.js';
+import type { ModelProvider, ShownModel } from '../models.js';
 import { HARNESS_STATUSES } from './harnessRoutes.js';
 import type { HarnessStatus } from './harnessRoutes.js';
 // The New session form's routes: the harnesses a session can start in, the folders it can run in, a new session or task, and a
@@ -15,7 +17,7 @@ export interface HarnessList {
   defaultHarness: string;
   harnesses: HarnessDescriptor[];
   models: Record<string, string>;
-  modelChoices: Record<string, ModelChoice[]>;
+  modelChoices: Record<string, ModelOption[]>;
   /** For each harness whose modes switch, the mode its setting gives new sessions, which the form's Mode select starts at; null for any other. */
   modes: Record<string, { default: SessionMode } | null>;
   /** Why no harness is offered, when none is installed. */
@@ -26,6 +28,8 @@ export interface HarnessList {
   unavailable?: Record<string, string>;
   /** Each offered harness's status, so the form falls back to a Ready one; absent from an earlier build. */
   statuses?: Record<string, HarnessStatus>;
+  /** Each offered harness's model list with Models shown applied, for the model selector; absent from an earlier build and before detection read one. */
+  lists?: Record<string, { ownProvider?: string; providers: ModelProvider[]; models: ShownModel[] }>;
 }
 
 export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
@@ -36,12 +40,13 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
     defaultHarness: stringSchema,
     harnesses: arrayOf(objectOf<HarnessDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })) })),
     models: recordOf(stringSchema),
-    modelChoices: recordOf(arrayOf(objectOf<ModelChoice>({ id: stringSchema, label: stringSchema }))),
+    modelChoices: recordOf(arrayOf(objectOf<ModelOption>({ id: stringSchema, label: stringSchema }))),
     modes: recordOf(nullOr(objectOf<{ default: SessionMode }>({ default: sessionModeSchema }))),
     error: absentOr(stringSchema),
     warnings: absentOr(recordOf(stringSchema)),
     unavailable: absentOr(recordOf(stringSchema)),
     statuses: absentOr(recordOf(oneOf(...HARNESS_STATUSES))),
+    lists: absentOr(recordOf(objectOf<NonNullable<HarnessList['lists']>[string]>({ ownProvider: absentOr(stringSchema), providers: arrayOf(modelProviderSchema), models: arrayOf(shownModelSchema) }))),
   }),
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
@@ -99,6 +104,9 @@ export type NewSessionRun = 'now' | 'queue' | 'wait';
 /** A model chosen for a new session: a name of up to 200 characters, or null, also when left out, for its harness's configured one. */
 const modelSchema: Schema<string | null> = { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) };
 
+/** An effort or speed chosen for a new session: a name of up to 40 characters; absent, also when null, for the inherited one. */
+const levelSchema: Schema<string | undefined> = { parse: (value) => (value === undefined || value === null ? { value: undefined } : typeof value === 'string' && value.trim() !== '' && value.length <= 40 ? { value } : { error: 'Expected an effort or speed.' }) };
+
 export type NewSession = {
   /** The form's operation ID, the same for its retries, so the server creates once. */
   opId: string;
@@ -111,6 +119,9 @@ export type NewSession = {
   run: NewSessionRun;
   /** The mode of its session, for a harness whose modes switch; left out for its setting's. */
   mode?: SessionMode;
+  /** The effort and speed of `model`; left out for the inherited ones. */
+  effort?: string;
+  speed?: string;
 };
 
 export interface NewSessionMade {
@@ -128,7 +139,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
   input: acceptingOlderHarness(expecting(
-    'Expected {opId, folder, harness, model?, prompt?, run?, mode?}.',
+    'Expected {opId, folder, harness, model?, effort?, speed?, prompt?, run?, mode?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
       folder: stringSchema,
@@ -137,6 +148,8 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : textUpTo(MAX_MESSAGE_CHARS).parse(value)) },
       run: { parse: (value) => (value === undefined || value === null ? { value: 'now' } : oneOf<NewSessionRun>('now', 'queue', 'wait').parse(value)) },
       mode: absentOr(sessionModeSchema),
+      effort: levelSchema,
+      speed: levelSchema,
     }),
   )),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
@@ -162,6 +175,9 @@ export type ItemSession = {
   model?: string | null;
   /** The new session's mode, for a harness whose modes switch; left out for its setting's. */
   mode?: SessionMode;
+  /** The effort and speed of the session's model; left out for the inherited ones. */
+  effort?: string;
+  speed?: string;
 };
 
 /**
@@ -174,8 +190,8 @@ export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: s
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-session`,
   input: acceptingOlderHarness(expecting(
-    'Expected {pageKey, scopeGen, opId, text, harness?, model?, mode?}.',
-    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema) }),
+    'Expected {pageKey, scopeGen, opId, text, harness?, model?, effort?, speed?, mode?}.',
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), effort: levelSchema, speed: levelSchema }),
   )),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },
@@ -201,7 +217,7 @@ export interface HarnessDescriptor {
 }
 
 /** A model the New session form's Model list offers: what is sent, and what it shows. */
-export interface ModelChoice {
+export interface ModelOption {
   id: string;
   label: string;
 }

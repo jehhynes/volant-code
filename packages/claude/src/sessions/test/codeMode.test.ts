@@ -243,6 +243,14 @@ describe('Code Mode command', () => {
     expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', '{"viewMode":"focus","tui":"default"}']);
   });
 
+  it('starts and resumes with the effort the session launched with, and none for the model default', () => {
+    const start = codeModeStartArgs({ permissionMode: 'auto', name: '', model: 'opus', effort: 'xhigh', contract: 'C', prompt: '' }, NATIVE);
+
+    expect(start.slice(start.indexOf('--model'), start.indexOf('--model') + 4)).toEqual(['--model', 'opus', '--effort', 'xhigh']);
+    expect(codeModeStartArgs({ permissionMode: 'auto', name: '', model: null, effort: null, contract: 'C', prompt: '' }, NATIVE)).not.toContain('--effort');
+    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low').slice(0, 6)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--effort', 'low']);
+  });
+
 });
 
 describe('codeModeEvidence', () => {
@@ -361,6 +369,8 @@ const ACTION: StartAction = {
   name: 'Volant Code · #1',
   permissionMode: 'auto',
   model: 'haiku',
+  effort: null,
+  speed: null,
   mode: 'terminal',
   nativeSessionId: NATIVE,
   launchId: LAUNCH,

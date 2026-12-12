@@ -179,7 +179,7 @@ describe('session harness metadata', () => {
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     await app.services.detection.all();
-    expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ status: 200, body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
+    expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ status: 200, body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([expect.objectContaining({ id: expect.stringMatching(/^claude-/) })]) } } });
     const before = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ body: { defaultHarness: 'codex' } });
     // A page of an earlier build asks at the list's earlier path, which answers the same.
@@ -255,7 +255,7 @@ describe('session harness metadata', () => {
     await app.services.detection.all();
     expect(await routeOf(app, HARNESS_LIST.path)({})).toEqual({
       status: 200,
-      body: { defaultHarness: 'claude', harnesses: [], models: {}, modelChoices: {}, modes: {}, warnings: {}, unavailable: { claude: 'Claude is not installed.', codex: 'Codex is not installed.' }, statuses: {}, error: 'Neither Claude nor Codex is installed.' },
+      body: { defaultHarness: 'claude', harnesses: [], models: {}, modelChoices: {}, modes: {}, warnings: {}, unavailable: { claude: 'Claude is not installed.', codex: 'Codex is not installed.' }, statuses: {}, lists: {}, error: 'Neither Claude nor Codex is installed.' },
     });
     const missing = (label: string) => ({ label, reason: `${label} is not installed.` });
     expect([noneOffered([]), noneOffered([missing('Claude')]), noneOffered(['Ada', 'Ben', 'Claude'].map(missing))]).toEqual(['No harness is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);

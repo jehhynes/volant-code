@@ -339,3 +339,15 @@ button.settings-harness-head { width: 100%; min-height: 44px; border: 0; border-
 .settings-harness-switch { align-items: center; justify-content: center; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); cursor: pointer;
   &:has(input:focus-visible) .settings-switch-track { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
 }
+/* A card's Models section: a row per model, its name and note beside its switch, under a head per model provider when it has several. */
+.settings-models { padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); }
+.settings-models-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--vc-space) calc(var(--vc-space) * 2); padding-bottom: var(--vc-space); }
+.settings-models-heading { font-weight: var(--vc-weight-strong); }
+.settings-models-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2); margin: 0 0 var(--vc-space); }
+.settings-models-group + .settings-models-group { margin-top: calc(var(--vc-space) * 2); }
+.settings-model { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: calc(var(--vc-space) * 2);
+  &.hidden .settings-model-name { color: var(--vc-muted); }
+}
+.settings-model-provider { border-bottom: 1px solid var(--vc-border); & .settings-model-name { font-weight: var(--vc-weight-strong); } }
+.settings-model-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--vc-space) * 2); min-width: 0; overflow-wrap: anywhere; }
+.settings-model-note { display: inline; }

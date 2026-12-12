@@ -51,7 +51,7 @@ describe('Store', () => {
     store.close();
 
     const raw = new DatabaseSync(path);
-    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 125 });
+    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 126 });
     expect(raw.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' });
     raw.close();
 
@@ -60,7 +60,7 @@ describe('Store', () => {
     reopened.close();
   });
 
-  it('migrates a database the removed migrations left at version 112 to version 125, keeping its rows, and gives its work items no name, icon, colour, pin or mode', () => {
+  it('migrates a database the removed migrations left at version 112 to version 126, keeping its rows, and gives its work items no name, icon, colour, pin or mode', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 112);
@@ -77,10 +77,10 @@ describe('Store', () => {
     expect(store.work.workItem(1)?.name).toBe('Mine');
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
   });
 
-  it("migrates a database at version 113 to version 125, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
+  it("migrates a database at version 113 to version 126, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS[0]!}`);
@@ -98,7 +98,7 @@ describe('Store', () => {
     expect(store.work.pinnedWorkItems()).toEqual([1]);
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
 
     // The column takes only a tile colour.
     const after = new DatabaseSync(path);
@@ -106,7 +106,7 @@ describe('Store', () => {
     after.close();
   });
 
-  it('migrates a database at version 114 to version 125, keeping its work items, and takes a mode of the two session modes only', () => {
+  it('migrates a database at version 114 to version 126, keeping its work items, and takes a mode of the two session modes only', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 114, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 2).join(' ')}`);
@@ -122,14 +122,14 @@ describe('Store', () => {
     expect(store.work.workItem(1)?.mode).toBe('structured');
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
 
     const after = new DatabaseSync(path);
     expect(() => after.exec("UPDATE workItems SET mode = 'both'")).toThrow(/CHECK constraint failed/);
     after.close();
   });
 
-  it('migrates a database at version 115 to version 125, making each session current once, from its start, so the work item keeps its latest-started session', () => {
+  it('migrates a database at version 115 to version 126, making each session current once, from its start, so the work item keeps its latest-started session', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 115, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 3).join(' ')}`);
@@ -154,10 +154,10 @@ describe('Store', () => {
     expect(store.sessions.sessionsAmong([1]).map((one) => one.id)).toEqual(['later', 'first']);
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
   });
 
-  it('migrates a database at version 116 to version 125, clearing the error a turn that ended without a done report left and keeping every other', () => {
+  it('migrates a database at version 116 to version 126, clearing the error a turn that ended without a done report left and keeping every other', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 116, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 4).join(' ')}`);
@@ -176,10 +176,10 @@ describe('Store', () => {
     ]);
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
   });
 
-  it("migrates a database at version 117 to version 125: each ticket's worktree is the first of its list, linked when its latest worktree report or link was, and viewed ticks move to that worktree", () => {
+  it("migrates a database at version 117 to version 126: each ticket's worktree is the first of its list, linked when its latest worktree report or link was, and viewed ticks move to that worktree", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 117, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 5).join(' ')}`);
@@ -213,10 +213,10 @@ describe('Store', () => {
     expect(store.work.worktreesFor(1).map((one) => one.path)).toEqual(['D:/wt/1b', 'D:/wt/1']);
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
   });
 
-  it("migrates a database at version 118 to version 125, keeping each work item's pick and seen stamps, with no worktree's base changed", () => {
+  it("migrates a database at version 118 to version 126, keeping each work item's pick and seen stamps, with no worktree's base changed", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 118, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 6).join(' ')}`);
@@ -235,7 +235,7 @@ describe('Store', () => {
     expect(store.pageState.worktreeView(1)).toEqual({ pick: 'D:/wt/a', seen: new Map([['D:/wt/a', 's1'], ['D:/wt/b', 's2']]), bases: new Map() });
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
   });
 
   it('leaves a database at version 113 unchanged when the migration to 114 fails', () => {
@@ -253,7 +253,7 @@ describe('Store', () => {
     rmSync(path);
   });
 
-  it("migrates a database at version 121 to version 125, naming each work item's and session's harness, title origins, continuations and History's field changes", () => {
+  it("migrates a database at version 121 to version 126, naming each work item's and session's harness, title origins, continuations and History's field changes", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 121, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 9).join(' ')}`);
@@ -273,7 +273,7 @@ describe('Store', () => {
     raw.close();
 
     Store.open(path).close();
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
 
     const after = new DatabaseSync(path);
     expect(after.prepare('SELECT id, harness, lastHarnessName, titleOrigin FROM workItems ORDER BY id').all()).toEqual([
@@ -303,7 +303,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it("migrates a database at version 123 to version 125, keeping each session's claim, and takes another environment's claim in its place", () => {
+  it("migrates a database at version 123 to version 126, keeping each session's claim, and takes another environment's claim in its place", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 123, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 11).join(' ')}`);
@@ -320,7 +320,7 @@ describe('Store', () => {
     expect([store.claims.owner(2, 'k2'), store.claims.environmentOf(2, 'k2'), store.claims.forTicket(2)]).toEqual([null, 'env-b', []]);
     store.close();
 
-    expect(version(path)).toBe(125);
+    expect(version(path)).toBe(126);
 
     // A claim names a session or an environment, never both or neither.
     const after = new DatabaseSync(path);
@@ -329,7 +329,26 @@ describe('Store', () => {
     after.close();
   });
 
-  it('opens a database at version 125 as it is', () => {
+  it('migrates a database at version 125 to version 126, its sessions and work items with no recorded model choice', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 125, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 13).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, sourceId, title, url, assigned, repoRoot) VALUES (1, 'github', '1', NULL, 'One', 'u', 1, '');
+      INSERT INTO workItems (ticketId, status, createdAt, model) VALUES (1, 'running', 5, 'opus');
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'D:/x', 'running', 5, 5, 0);`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.work.workItem(1)).toMatchObject({ model: 'opus', effort: null, speed: null });
+    expect(store.sessions.session('s1')).toMatchObject({ requested: null, launched: null, effort: null, speed: null });
+    store.close();
+    expect(version(path)).toBe(126);
+  });
+
+  it('opens a database at version 126 as it is', () => {
     const path = join(dir, 'volant.db');
 
     migrated.write(path);
@@ -341,7 +360,7 @@ describe('Store', () => {
     Store.open(path).close();
 
     const after = new DatabaseSync(path);
-    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([125, objects]);
+    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([126, objects]);
     after.close();
   });
 
@@ -362,7 +381,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 125. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 126. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -378,8 +397,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 125. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [126, 'The database is schema version 126, and this build needs version 125. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 126. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [127, 'The database is schema version 127, and this build needs version 126. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -401,17 +420,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 125\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 126\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-125 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-126 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 125, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 126, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.

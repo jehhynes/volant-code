@@ -1,0 +1,132 @@
+// Models as harnesses offer them, the preferences that choose one, and what a session launched with.
+import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, recordOf, stringSchema } from './routes/schema.js';
+import type { Schema } from './routes/schema.js';
+
+/** A model as a preference names it: a pinned ID (an alias or a custom ID included), the newest of a family, or the harness's own default. */
+export type ModelRef = { id: string } | { follow: string } | 'default';
+
+/** A stored preference: a session's own choice, a playbook's, triage's or a harness's default. Each absent field inherits. */
+export interface ModelPreference {
+  harness?: string;
+  model?: ModelRef;
+  effort?: string;
+  speed?: string;
+}
+
+/** A company that makes models, declared by the harness modules that list its models. */
+export interface ModelProvider {
+  id: string;
+  label: string;
+}
+
+/** A model as one harness offers it. `id` is opaque and the harness's own; shared code never parses it. */
+export interface HarnessModel {
+  harness: string;
+  id: string;
+  /** The ID launched per effort, where the harness's IDs name the effort. */
+  launch?: Record<string, string>;
+  label: string;
+  /** A key shared by the same model in several harnesses, only where the module has verified the match. */
+  model?: string;
+  /** Its `ModelProvider` ID; absent when the module cannot place it. */
+  provider?: string;
+  /** Its family, such as `opus`, for generations and following the newest. */
+  family?: string;
+  generation?: string;
+  /** A native alias that follows its family's newest, such as Claude's `opus`. */
+  alias?: boolean;
+  /** False for image and other models not for coding; null when unknown, which counts as coding. */
+  coding: boolean | null;
+  contextWindow?: number;
+  /** The efforts it takes, lowest first; empty when it takes none. */
+  efforts: string[];
+  defaultEffort?: string;
+  /** Its speeds, `standard` first, or none when it has one. */
+  speeds: string[];
+  /** A speed's label where it is not the speed itself, such as `priority` → Fast. */
+  speedLabels?: Record<string, string>;
+  /** The speed it runs at when none is asked for, where the harness names one, such as Codex's `priority`. */
+  defaultSpeed?: string;
+  /** The harness's own default model. */
+  isDefault: boolean;
+  /** Where the entry came from: the harness's list, the module's catalog, or a settings value no list has. */
+  from: 'listed' | 'catalog' | 'configured';
+  /** The harness hides it from its own picker. */
+  hidden: boolean;
+  /** Served by the harness's own sign-in or by a configured endpoint; null when unknown. */
+  via: 'sign-in' | 'endpoint' | null;
+}
+
+/** A harness's model list: where it came from, when it was read, and why its last read failed, if it did. */
+export interface HarnessModels {
+  from: 'listed' | 'catalog';
+  at: number;
+  models: HarnessModel[];
+  providers: ModelProvider[];
+  error?: string;
+}
+
+/** What a session launched with: its harness, what was asked for, the ID passed (null for the harness's default), its effort and speed. */
+export interface ModelChoice {
+  harness: string;
+  requested: ModelRef;
+  launched: string | null;
+  effort: string | null;
+  speed: string | null;
+}
+
+/**
+ * What decides whether a harness model shows: an alias, which lists never show; not for coding; hidden by its harness; the operator's switch
+ * on it or on its model provider; served through an endpoint by another company; an older generation; the newest; every generation shown.
+ */
+export const SHOWN_RULES = ['alias', 'not-coding', 'harness-hidden', 'you', 'provider', 'endpoint', 'older', 'newest', 'every'] as const;
+export type ShownRule = (typeof SHOWN_RULES)[number];
+
+export type ShownModel = HarnessModel & { shown: boolean; rule: ShownRule };
+
+/** The speed of a harness model's standard tier, which asks for no faster one. */
+export const STANDARD_SPEED = 'standard';
+
+/** `models.generations`: show only each family's newest, or every generation. */
+export const GENERATIONS = ['newest', 'every'] as const;
+export type Generations = (typeof GENERATIONS)[number];
+
+/** A switch's stored value on a harness model or a model provider; absent means the rule below decides. */
+export const SHOWN_VALUES: readonly string[] = ['shown', 'hidden'];
+
+const harnessModelSchema = objectOf<HarnessModel>({
+  harness: stringSchema,
+  id: stringSchema,
+  launch: absentOr(recordOf(stringSchema)),
+  label: stringSchema,
+  model: absentOr(stringSchema),
+  provider: absentOr(stringSchema),
+  family: absentOr(stringSchema),
+  generation: absentOr(stringSchema),
+  alias: absentOr(booleanSchema),
+  coding: nullOr(booleanSchema),
+  contextWindow: absentOr(numberSchema),
+  efforts: arrayOf(stringSchema),
+  defaultEffort: absentOr(stringSchema),
+  speeds: arrayOf(stringSchema),
+  speedLabels: absentOr(recordOf(stringSchema)),
+  defaultSpeed: absentOr(stringSchema),
+  isDefault: booleanSchema,
+  from: oneOf('listed', 'catalog', 'configured'),
+  hidden: booleanSchema,
+  via: nullOr(oneOf('sign-in', 'endpoint')),
+});
+
+export const shownModelSchema: Schema<ShownModel> = {
+  parse: (value) => {
+    const model = harnessModelSchema.parse(value);
+
+    if ('error' in model) return model;
+
+    const extra = objectOf<{ shown: boolean; rule: ShownRule }>({ shown: booleanSchema, rule: oneOf(...SHOWN_RULES) }).parse(value);
+
+    return 'error' in extra ? extra : { value: { ...model.value, ...extra.value } };
+  },
+};
+
+export const modelProviderSchema = objectOf<ModelProvider>({ id: stringSchema, label: stringSchema });

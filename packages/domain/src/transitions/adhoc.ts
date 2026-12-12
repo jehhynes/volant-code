@@ -12,10 +12,10 @@ import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 export const NEW_SESSION_TITLE = 'New session';
 
 /** `start` queues the work item to run now; otherwise it waits `unstarted` for Start. */
-/** `mode`: the mode of the work item's next work session, for a harness whose modes switch (`workItems.mode`). */
-export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: string | null; mode?: SessionMode };
+/** `mode`: the mode of the work item's next work session, for a harness whose modes switch (`workItems.mode`). `effort`, `speed`: the model's, null or absent for the inherited ones. */
+export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: string | null; effort?: string | null; speed?: string | null; mode?: SessionMode };
 /** A standalone session, empty or with `prompt` as its first message. */
-export type NewSessionEvent = { type: 'new-session'; repoRoot: string; harness?: Harness; model?: string | null; prompt?: string; mode?: SessionMode };
+export type NewSessionEvent = { type: 'new-session'; repoRoot: string; harness?: Harness; model?: string | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode };
 /** A title for a standalone session's conversation: its harness's, as `origin` says, or its first message's when absent. */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent;
@@ -69,6 +69,8 @@ export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocIns
     item: {
       interactive,
       model: null,
+      effort: null,
+      speed: null,
       playbook: null,
       ...(harness === undefined ? {} : { harness }),
       status,
@@ -97,7 +99,7 @@ export interface AdhocRecords {
 
 export interface AdhocChanges {
   insert: AdhocInsert;
-  /** Written to the work item after its insert, as a change of its own in History: the operator's model, and a standalone session's title origin. */
+  /** Written to the work item after its insert, as a change of its own in History: the operator's model with its effort and speed, and a standalone session's title origin. */
   set: Partial<NewWorkItem> | null;
 }
 
@@ -106,8 +108,8 @@ function modelRefusal(model: string | null | undefined): string | null {
   return model != null && (model.trim() === '' || model.length > 200) ? 'Choose a model name under 200 characters.' : null;
 }
 
-function modelSet(model: string | null | undefined, mode?: SessionMode): Partial<NewWorkItem> {
-  return { ...(model != null ? { model: model.trim() } : {}), ...(mode === undefined ? {} : { mode }) };
+function modelSet({ model, effort, speed, mode }: Pick<PromptEvent, 'model' | 'effort' | 'speed' | 'mode'>): Partial<NewWorkItem> {
+  return { ...(model != null ? { model: model.trim() } : {}), ...(effort != null ? { effort: effort.trim() } : {}), ...(speed != null ? { speed: speed.trim() } : {}), ...(mode === undefined ? {} : { mode }) };
 }
 
 /** a typed prompt becomes an ad-hoc ticket in the chosen repository, titled by its first line. */
@@ -122,7 +124,7 @@ export function prompt({ key, harnessRefusal }: AdhocRecords, event: PromptEvent
 
   const insert = adhocInsert(key, { prompt: event.prompt, title, repoRoot: event.repoRoot, status: event.start === true ? 'queued' : 'unstarted', harness: event.harness }, now);
 
-  return { changes: { insert, set: event.model != null || event.mode !== undefined ? modelSet(event.model, event.mode) : null }, fact: { type: 'adhoc-created' } };
+  return { changes: { insert, set: event.model != null || event.effort != null || event.speed != null || event.mode !== undefined ? modelSet(event) : null }, fact: { type: 'adhoc-created' } };
 }
 
 /**
@@ -140,7 +142,7 @@ export function newSession({ key, harnessRefusal }: AdhocRecords, event: NewSess
   const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
   const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', harness: event.harness, interactive: true }, now);
 
-  return { changes: { insert, set: { ...modelSet(event.model, event.mode), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
+  return { changes: { insert, set: { ...modelSet(event), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }
 
 export interface TitleRecords {

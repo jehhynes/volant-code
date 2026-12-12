@@ -4,6 +4,7 @@ import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { Field } from '@volant/shared/settings/field';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
+import { SHOWN_VALUES } from '@volant/shared/models';
 import type { Session, SessionMode } from '../model.js';
 import type { Settings } from '../settings/settings.js';
 
@@ -18,6 +19,34 @@ export function programFields(name: string): Field[] {
     { key: ENABLED_KEY, label: 'On', type: 'boolean', default: true, help: `Offer ${name} for new work when it is installed.` },
     { key: PATH_KEY, label: `${name} path`, type: 'text', default: '', hint: 'Found by detection', help: 'Its full path, when Volant Code should not look for it itself.', advanced: true },
   ];
+}
+
+/** The keys of every harness's effort, speed and Models shown switches, by model ID and by model provider ID. */
+export const EFFORT_KEY = 'effort';
+export const SPEED_KEY = 'speed';
+export const MODELS_KEY = 'models';
+export const PROVIDERS_KEY = 'providers';
+/** The key of the model each harness declares, as text: an ID, or empty for its CLI's default. */
+export const MODEL_KEY = 'model';
+
+/** The fields every harness declares for its models: its default effort and speed, and its Models shown switches, which only the cards and settings.json set. */
+export function modelFields(): Field[] {
+  return [
+    { key: EFFORT_KEY, label: 'Effort', type: 'text', default: '', hint: "The model's default" },
+    { key: SPEED_KEY, label: 'Speed', type: 'text', default: '', hint: "The model's default" },
+    { key: PROVIDERS_KEY, label: 'Model providers shown', type: 'map', options: SHOWN_VALUES },
+    { key: MODELS_KEY, label: 'Models shown', type: 'map', options: SHOWN_VALUES },
+  ];
+}
+
+/**
+ * The settings a harness's detection reads, as one key: all but its switch and its model settings, so changing those never detects it again.
+ * The server's reload and the page's wait after a save both compare it.
+ */
+export function detectionInputs(values: HarnessValues): string {
+  const skipped = new Set([ENABLED_KEY, MODEL_KEY, EFFORT_KEY, SPEED_KEY, MODELS_KEY, PROVIDERS_KEY]);
+
+  return JSON.stringify(Object.entries(values).filter(([key]) => !skipped.has(key)).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 /** Whether harness `id`'s switch is on in its values. */

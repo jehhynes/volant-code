@@ -27,7 +27,7 @@ export type WorkItemCommandEvent =
    * `carried`: Continue in another harness…, which also stops the work item's own sessions that have not ended, in any state, and records what
    * it carried to `label`, the harness's label.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
+  | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: string; effort?: string; speed?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
   /** The operator's reply in an earlier session of the work item: it becomes the work item's session before the reply is sent to it. */
   | { type: 'pick-session'; workItemId: number; sessionId: string };
 
@@ -239,6 +239,9 @@ export interface ItemSessionChanges {
   prompt: string;
   harness: Harness;
   model: string | null;
+  /** The effort and speed chosen with the model; null for the inherited ones. */
+  effort: string | null;
+  speed: string | null;
   /** The new session's mode, kept on the work item for it (`workItems.mode`); null for its harness's setting. */
   mode: SessionMode | null;
   reopened: { patch: Partial<NewWorkItem> } | null;
@@ -308,7 +311,7 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
   const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED } } : null;
   const held = item.status === 'done' ? approval?.state === 'kept' : returnsToApproval(item, approval);
 
-  return { changes: { prompt, harness: event.harness ?? harness, model: textOf(event.model), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
+  return { changes: { prompt, harness: event.harness ?? harness, model: textOf(event.model), effort: textOf(event.effort), speed: textOf(event.speed), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
 }
 
 export interface PickSessionRecords {

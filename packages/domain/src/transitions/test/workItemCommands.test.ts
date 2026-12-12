@@ -136,9 +136,10 @@ describe('New session in this work item…', () => {
   const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, harness: 'claude', itemSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
 
   it('starts with the trimmed message in the chosen harness, else the work item’s, and the trimmed model and the mode chosen, else none', () => {
-    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'claude', model: null, mode: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, harness: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: null, mode: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, harness: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: 'gpt-5.5', mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'claude', model: null, effort: null, speed: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, harness: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: null, effort: null, speed: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, harness: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: 'gpt-5.5', effort: null, speed: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, harness: 'codex', effort: ' high ', speed: 'fast' })).toMatchObject({ changes: { effort: 'high', speed: 'fast' } });
     expect(itemSession(records(), { ...ASK, harness: 'kite', mode: 'structured' })).toMatchObject({ changes: { harness: 'kite', mode: 'structured' } });
   });
 

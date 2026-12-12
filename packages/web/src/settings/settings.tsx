@@ -2,7 +2,7 @@ import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
-import { ENABLED_KEY } from '@volant/domain/harnesses/harness';
+import { detectionInputs } from '@volant/domain/harnesses/harness';
 import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import { call, type Called } from '../connection/call.js';
@@ -400,20 +400,20 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   /**
-   * After a save: each harness whose settings other than its switch changed is detected again once the server reads the file, so it shows
-   * Checking from now until a newer result comes.
+   * After a save: each harness whose settings that detection reads changed (`detectionInputs`) is detected again once the server reads the
+   * file, so it shows Checking from now until a newer result comes.
    */
   const awaitDetection = (current: EditorState, sent: JsonObject): void => {
     // Each declared field's value with its default applied, as the server compares them, so writing or removing a default changes nothing.
     const inputs = (id: string, value: Json | undefined): string =>
-      JSON.stringify(
-        (current.config.harnessSettings[id]?.fields ?? [])
-          .filter((field) => field.key !== ENABLED_KEY)
-          .map((field) => {
+      detectionInputs(
+        Object.fromEntries(
+          (current.config.harnessSettings[id]?.fields ?? []).map((field) => {
             const set = isObject(value) ? value[field.key] : undefined;
 
             return [field.key, set === undefined || set === null ? (field.default ?? null) : set];
           }),
+        ),
       );
 
     for (const id of current.config.harnesses) {
@@ -1021,6 +1021,22 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       state.harnessStatus.pathShown.add(harness);
       view.typing.delete(`harnesses.${harness}.path`);
       state.setDraft(setAt(value, `harnesses.${harness}.path`, path));
+      edited();
+    },
+    // Model IDs hold dots, so the whole map is one value at its path.
+    setShown: (harness, map, key, shown) => {
+      const value = state?.value ?? null;
+
+      if (state === null || value === null) return;
+
+      const path = `harnesses.${harness}.${map}`;
+      const before = getAt(value, path);
+      const next: JsonObject = isObject(before) ? { ...before } : {};
+
+      if (shown === null) delete next[key];
+      else next[key] = shown;
+
+      state.setDraft(setAt(value, path, Object.keys(next).length === 0 ? undefined : next));
       edited();
     },
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),

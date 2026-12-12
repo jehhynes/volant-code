@@ -1,11 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import type { HarnessState, HarnessStatus } from '@volant/shared/routes/harnessRoutes';
-import { MODELS_DEFAULT_FIELDS } from '@volant/domain/settings/sections';
-import { ENABLED_KEY, PATH_KEY } from '@volant/domain/harnesses/harness';
+import { MODELS_DEFAULT_FIELDS, MODELS_FIELDS } from '@volant/domain/settings/sections';
+import { EFFORT_KEY, ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY, SPEED_KEY } from '@volant/domain/harnesses/harness';
+import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
+import { GENERATIONS, type Generations, type HarnessModel, STANDARD_SPEED, type ShownModel } from '@volant/shared/models';
 import { timeAt } from '@volant/shared/time';
 import { HarnessMark } from '../../shell/harnessIcons.js';
 import { FieldRow, inputId } from '../fieldRows.js';
-import { type Field, type FieldView, type Section, type SectionView, declaredAt, declaredField, defaultHarness, getAt, harnessName } from '../fields.js';
+import { type Field, type FieldOption, type FieldView, type Section, type SectionView, declaredAt, declaredField, defaultHarness, getAt, harnessName, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { item, named, settingsPage, type SettingsPage } from '../settingsPage.js';
 import type { Handlers, View } from '../settingsView.js';
@@ -81,9 +83,44 @@ const overridden = (state: EditorState, id: string): boolean => {
   return typeof saved === 'string' && saved.trim() !== '';
 };
 
-/** A harness's declared fields on its card, in declaration order; the local-only ones (its path, Code Mode) only on this computer. */
+/**
+ * The choices of a harness's effort or speed: the model's default, then each one the harness's listed models take, in list order, then a value
+ * the draft or the file holds that none takes, so it is not lost. None when the list offers none and none is set.
+ */
+function modelOptions(state: EditorState, id: string, key: string, path: string): FieldOption[] {
+  const models: readonly HarnessModel[] = stateOf(state, id)?.models?.models ?? [];
+  const labels = new Map<string, string>();
+
+  for (const model of models) {
+    for (const value of key === EFFORT_KEY ? model.efforts : model.speeds) {
+      if (!labels.has(value)) labels.set(value, key === SPEED_KEY ? (model.speedLabels?.[value] ?? (value === STANDARD_SPEED ? 'Standard' : value)) : value);
+    }
+  }
+
+  for (const set of [getAt(state.value ?? {}, path), getAt(state.config.settings.value, path)]) {
+    if (typeof set === 'string' && set !== '' && !labels.has(set)) labels.set(set, set);
+  }
+
+  return labels.size === 0 ? [] : [{ value: '', label: "The model's default" }, ...[...labels].map(([value, label]) => ({ value, label }))];
+}
+
+/**
+ * A harness's declared fields on its card, in declaration order; the local-only ones (its path, Code Mode) only on this computer. Effort and
+ * speed are selects of what its list offers, shown only when it offers some; its Models shown maps are not fields (the Models section).
+ */
 function cardFields(state: EditorState, id: string): Field[] {
-  return (state.config.harnessSettings[id]?.fields ?? []).filter((entry) => state.local || entry.advanced !== true).map((entry) => declaredField(entry, `harnesses.${id}.${entry.key}`));
+  return (state.config.harnessSettings[id]?.fields ?? [])
+    .filter((entry) => state.local || entry.advanced !== true)
+    .flatMap((entry) => {
+      const path = `harnesses.${id}.${entry.key}`;
+      const field = declaredField(entry, path);
+
+      if (entry.key !== EFFORT_KEY && entry.key !== SPEED_KEY) return [field];
+
+      const options = modelOptions(state, id, entry.key, path);
+
+      return options.length === 0 ? [] : [{ ...field, kind: 'select' as const, options }];
+    });
 }
 
 const cardSection = (state: EditorState, id: string): Section => ({ heading: harnessName(state, id), block: 'harness', harness: id, fields: cardFields(state, id) });
@@ -101,6 +138,7 @@ function harnessSections(state: EditorState, page: string): Section[] {
   return [
     { heading: '', block: 'harness-head', fields: [{ ...declaredAt(MODELS_DEFAULT_FIELDS, 'models.default', 'harness'), ...(fallback === undefined ? {} : { placeholder: fallback }), options }] },
     ...state.config.harnesses.map((harness) => cardSection(state, harness)),
+    { heading: '', fields: [declaredAt(MODELS_FIELDS, 'models', 'generations')] },
   ];
 }
 
@@ -116,8 +154,11 @@ export const HARNESSES: SettingsPage = {
   pages: () => [HARNESSES_PAGE],
   parent: (page) => (page.startsWith(PREFIX) ? HARNESSES_PAGE : null),
   sections: harnessSections,
-  // A harness's page edits the same paths as the harnesses' page, so the navigation marks the entry by them.
-  paths: (state) => harnessSections(state, HARNESSES_PAGE).flatMap((section) => section.fields.map((field) => field.path)),
+  // A harness's page edits the same paths as the harnesses' page, so the navigation marks the entry by them; the cards' model switches have no field.
+  paths: (state) => [
+    ...harnessSections(state, HARNESSES_PAGE).flatMap((section) => section.fields.map((field) => field.path)),
+    ...state.config.harnesses.flatMap((id) => [`harnesses.${id}.${MODELS_KEY}`, `harnesses.${id}.${PROVIDERS_KEY}`]),
+  ],
   view: (state, page) => {
     const id = named(page, PREFIX);
 
@@ -191,16 +232,20 @@ function Fact({ label, children }: { label: string; children: ComponentChildren 
   );
 }
 
+function CheckAgain({ state, id, found, on }: { state: EditorState; id: string; found: HarnessState; on: Handlers }) {
+  return (
+    <button type="button" class="dialog-button secondary" title={`Look for ${found.program.name} again`} disabled={state.harnessStatus.busy} onClick={() => on.checkHarnesses(id)}>
+      Check again
+    </button>
+  );
+}
+
 const RUNS: Record<NonNullable<HarnessState['runs']>, string> = { together: 'Terminal and structured together', switch: 'Terminal or structured, chosen per session', terminal: 'Terminal only', structured: 'Structured only' };
 
 /** What detection found of a harness, as the card's rows for its status, with the commands and buttons that fix what keeps it from running. */
 function Facts({ state, id, status, found, setPath, on }: { state: EditorState; id: string; status: HarnessStatus; found: HarnessState; setPath: ComponentChildren; on: Handlers }) {
   const name = found.program.name;
-  const checkAgain = (
-    <button type="button" class="dialog-button secondary" title={`Look for ${name} again`} disabled={state.harnessStatus.busy} onClick={() => on.checkHarnesses(id)}>
-      Check again
-    </button>
-  );
+  const checkAgain = <CheckAgain state={state} id={id} found={found} on={on} />;
   const program = (
     <Fact label="Program">
       {found.path === undefined ? null : <span class="settings-harness-path">{found.path}</span>}
@@ -369,6 +414,7 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
       {shownSettings.map((field) => (
         <FieldRow field={field} view={view} on={on} />
       ))}
+      {full && status !== null && found?.models !== undefined ? <Models state={state} id={id} found={found} on={on} /> : null}
     </div>
   );
 }
@@ -382,5 +428,134 @@ function HarnessSwitch({ shown, name, on }: { shown: FieldView; name: string; on
       <input type="checkbox" role="switch" id={id} checked={shown.checked} aria-label={`${name} on`} onChange={(event) => on.edit(shown.field, '', (event.currentTarget as HTMLInputElement).checked)} />
       <span class="settings-switch-track" aria-hidden="true"></span>
     </label>
+  );
+}
+
+/** The draft's `models.generations`, else its default. */
+function generations(state: EditorState): Generations {
+  const set = getAt(state.value ?? {}, 'models.generations');
+
+  return GENERATIONS.find((one) => one === set) ?? 'newest';
+}
+
+/** A model or provider switch: a label, so a press on the drawn switch flips it, with a touch target as the card head's On switch has. */
+function ShownSwitch({ checked, label, disabled = false, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label class="settings-switch settings-harness-switch">
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} aria-label={label} onChange={(event) => onChange((event.currentTarget as HTMLInputElement).checked)} />
+      <span class="settings-switch-track" aria-hidden="true"></span>
+    </label>
+  );
+}
+
+function Reset({ title, onClick }: { title: string; onClick: () => void }) {
+  return (
+    <button type="button" class="settings-link" title={title} onClick={onClick}>
+      Reset
+    </button>
+  );
+}
+
+/**
+ * A harness's Models section: its listed models but aliases, as Models shown decides them from the draft's switches, so a change shows before
+ * Save; grouped by model provider when the list has more than one. A model not for coding or that the harness hides shows its switch disabled,
+ * since no switch shows it. A list whose read failed shows why, with Check again.
+ */
+function Models({ state, id, found, on }: { state: EditorState; id: string; found: HarnessState; on: Handlers }) {
+  const list = found.models!;
+  const name = harnessName(state, id);
+  const draft = getAt(state.value ?? {}, `harnesses.${id}`);
+  const switches = shownSwitches(isObject(draft) ? draft : {});
+  const rows = modelsShown(list.models, switches, generations(state), found.ownProvider).filter((model) => model.rule !== 'alias');
+  const providerLabel = (provider: string | undefined): string => list.providers.find((one) => one.id === provider)?.label ?? provider ?? 'Other';
+  const grouped = list.providers.length > 1;
+  const known = new Set(list.providers.map((one) => one.id));
+  const groups = grouped
+    ? [
+        ...list.providers.map((provider) => ({ provider: provider.id as string | undefined, label: provider.label, models: rows.filter((model) => model.provider === provider.id) })),
+        { provider: undefined, label: 'Other', models: rows.filter((model) => model.provider === undefined || !known.has(model.provider)) },
+      ].filter((group) => group.models.length > 0)
+    : [{ provider: undefined, label: '', models: rows }];
+
+  const row = (model: ShownModel) => {
+    const eligible = model.rule !== 'not-coding' && model.rule !== 'harness-hidden';
+    const notes = [
+      ...(model.isDefault ? [`${name} default`] : []),
+      ...(model.rule === 'older' ? ['older generation'] : []),
+      ...(model.rule === 'endpoint' ? ['through your endpoint'] : []),
+      ...(model.rule === 'not-coding' ? ['not for coding'] : []),
+      ...(model.rule === 'harness-hidden' ? [`hidden in ${name}`] : []),
+      ...(model.rule === 'provider' ? [`${model.shown ? 'shown' : 'hidden'} with ${providerLabel(model.provider)}`] : []),
+      ...(model.rule === 'you' ? [`${model.shown ? 'shown' : 'hidden'} by you`] : []),
+    ];
+
+    return (
+      <div class={`settings-model${model.shown ? '' : ' hidden'}`} data-model={model.id}>
+        <span class="settings-model-text">
+          <span class="settings-model-name">{model.label}</span>
+          {notes.length === 0 ? null : (
+            <span class="settings-help settings-model-note">
+              {notes.join(' · ')}
+              {model.rule === 'you' ? (
+                <>
+                  {' · '}
+                  <Reset title={`Let the rules decide whether ${model.label} shows`} onClick={() => on.setShown(id, 'models', model.id, null)} />
+                </>
+              ) : null}
+            </span>
+          )}
+        </span>
+        <ShownSwitch checked={model.shown} label={`Show ${model.label}`} disabled={!eligible} onChange={(checked) => on.setShown(id, 'models', model.id, checked ? 'shown' : 'hidden')} />
+      </div>
+    );
+  };
+
+  return (
+    <div class="settings-models" data-key={`models-${id}`}>
+      <div class="settings-models-head">
+        <span class="settings-models-heading">Models</span>
+        <span class="settings-help">
+          {rows.filter((model) => model.shown).length} of {rows.length} shown
+        </span>
+      </div>
+      {list.error === undefined ? null : (
+        <p class="settings-models-error">
+          <span class="settings-harness-warning" role="alert">
+            {list.error}
+          </span>
+          <CheckAgain state={state} id={id} found={found} on={on} />
+        </p>
+      )}
+      {groups.map((group) => {
+        const provider = group.provider;
+        const set = provider === undefined ? undefined : switches.providers[provider];
+
+        return (
+          <div class="settings-models-group" data-provider={provider ?? ''}>
+            {group.label === '' ? null : (
+              <div class="settings-model settings-model-provider">
+                <span class="settings-model-text">
+                  <span class="settings-model-name">{group.label}</span>
+                  {set === undefined ? null : (
+                    <span class="settings-help settings-model-note">
+                      {set === 'shown' ? 'shown' : 'hidden'} by you ·{' '}
+                      <Reset title={`Let each ${group.label} model's rule decide whether it shows`} onClick={() => on.setShown(id, 'providers', provider!, null)} />
+                    </span>
+                  )}
+                </span>
+                {provider === undefined ? null : (
+                  <ShownSwitch
+                    checked={set === undefined ? group.models.some((model) => model.shown) : set === 'shown'}
+                    label={`Show ${group.label} models`}
+                    onChange={(checked) => on.setShown(id, 'providers', provider, checked ? 'shown' : 'hidden')}
+                  />
+                )}
+              </div>
+            )}
+            {group.models.map(row)}
+          </div>
+        );
+      })}
+    </div>
   );
 }

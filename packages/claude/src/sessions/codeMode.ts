@@ -125,7 +125,7 @@ export function codeModeSettings(codeMode = true): string {
  * own API settings.
  */
 export function codeModeStartArgs(
-  action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt'> & { artifacts?: string | null },
+  action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt'> & { effort?: string | null; artifacts?: string | null },
   nativeSessionId: string,
   codeMode = true,
 ): string[] {
@@ -136,6 +136,7 @@ export function codeModeStartArgs(
     action.permissionMode,
     ...(action.name === '' ? [] : ['-n', action.name]),
     ...(action.model === null ? [] : ['--model', action.model]),
+    ...effortArgs(action.effort),
     '--append-system-prompt',
     `${action.contract}\n\n${codeModePrompt(action.artifacts ?? null)}`,
     '--settings',
@@ -144,18 +145,24 @@ export function codeModeStartArgs(
   ];
 }
 
+/** Claude's `--effort` for an effort, or none for the model's default. */
+export function effortArgs(effort: string | null | undefined): string[] {
+  return effort == null || effort === '' ? [] : ['--effort', effort];
+}
+
 /**
  * A promptless resume, which reads as idle until the operator types. Claude resends the start's system prompt until a
  * compaction, which renders it again from this process's flags, so the resume appends `codeModePrompt`; the contract hook
- * restores the contract after a compaction. It passes no `--model`, so Claude keeps the model the session last ran with. `codeMode` false
- * resumes one that ran without Code Mode.
+ * restores the contract after a compaction. It passes no `--model`, so Claude keeps the model the session last ran with, and the effort it
+ * launched with, which Claude takes from each process's flags. `codeMode` false resumes one that ran without Code Mode.
  */
-export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode = true): string[] {
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode = true, effort: string | null = null): string[] {
   return [
     '--resume',
     nativeSessionId,
     '--permission-mode',
     permissionMode,
+    ...effortArgs(effort),
     '--append-system-prompt',
     codeModePrompt(artifacts),
     '--settings',
@@ -417,7 +424,7 @@ export class CodeModeRunner implements SessionRunner {
    * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,
@@ -432,8 +439,8 @@ export class CodeModeRunner implements SessionRunner {
     const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
     const codeMode = heldOf(session)?.codeMode !== false;
     const args = again
-      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: fresh.model, contract: fresh.contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
-      : codeModeResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode);
+      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: fresh.model, effort: session.effort ?? null, contract: fresh.contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
+      : codeModeResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode, session.effort ?? null);
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 
     if ('error' in spawned) {

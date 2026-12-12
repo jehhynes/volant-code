@@ -33,7 +33,7 @@ function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { e
   return new Handoffs({
     sessionsFor: () => sessions,
     harnesses: { get: (id) => kinds.get(id) },
-    installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [{ id: `${id}-1`, label: `${id}-1` }] })),
+    installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [{ id: `${id}-1`, label: `${id}-1` }], list: null })),
     start: async () => ({ refused: 'not started in this test' }),
     artifactsDir: () => null,
     now: () => T0,
@@ -112,7 +112,7 @@ describe('Handoffs', () => {
     const changing = new Handoffs({
       sessionsFor: () => [...growing],
       harnesses: { get: () => ({ label: 'Acme', exportConversation: async () => (growing.push({ ...session('s2', 'acme', 'a2'), cwd }), said.a1), contextWindow: async () => 1_000 }) as unknown as HarnessKind },
-      installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [{ id: 'beta-1', label: 'beta-1' }] }],
+      installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [{ id: 'beta-1', label: 'beta-1' }], list: null }],
       start,
       artifactsDir: () => null,
       now: () => T0,

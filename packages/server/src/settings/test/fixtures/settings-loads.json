@@ -15,7 +15,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -24,13 +25,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -115,7 +124,8 @@
         "models": {
           "default": {
             "harness": "codex"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -124,13 +134,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "/opt/claude/bin/claude",
-            "codeMode": true
+            "codeMode": true,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "/opt/codex/bin/codex",
             "model": "gpt-6",
-            "permissionMode": "plan"
+            "permissionMode": "plan",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -198,7 +216,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -207,13 +226,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -284,7 +311,8 @@
         "models": {
           "default": {
             "harness": "codex"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -293,13 +321,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "bypassPermissions"
+            "permissionMode": "bypassPermissions",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -382,7 +418,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -391,13 +428,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -479,7 +524,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -488,13 +534,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -564,7 +618,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -573,13 +628,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -651,7 +714,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -660,13 +724,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -737,7 +809,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -746,13 +819,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -820,7 +901,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -829,13 +911,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -908,7 +998,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -917,13 +1008,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -996,7 +1095,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -1005,13 +1105,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -1137,7 +1245,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -1146,13 +1255,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -1342,7 +1459,8 @@
         "models": {
           "default": {
             "harness": "codex"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -1351,13 +1469,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {
@@ -1479,7 +1605,8 @@
         "models": {
           "default": {
             "harness": "claude"
-          }
+          },
+          "generations": "newest"
         },
         "harnesses": {
           "claude": {
@@ -1488,13 +1615,21 @@
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false
+            "codeMode": false,
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto"
+            "permissionMode": "auto",
+            "effort": "",
+            "speed": "",
+            "models": {},
+            "providers": {}
           }
         },
         "triage": {

@@ -149,6 +149,8 @@ const WORK_ITEM: Columns<WorkItem> = {
   titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true })),
   lastHarnessName: optionalText,
   model: optionalText,
+  effort: optionalText,
+  speed: optionalText,
   name: optionalText,
   icon: optionalText,
   color: optional(oneOf<TileColor>(Object.fromEntries(TILE_COLORS.map((color) => [color, true])) as Record<TileColor, true>)),

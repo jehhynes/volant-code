@@ -1,3 +1,4 @@
+import type { ModelRef } from '@volant/shared/models';
 import type { DoneReason } from '@volant/shared/list/marks';
 import type { TileColor } from '@volant/shared/list/workLook';
 import type { SessionMode } from '@volant/shared/sessionMode';
@@ -84,6 +85,9 @@ export interface WorkItem {
   interactive?: boolean;
   /** Model chosen when this interactive work item was created; null uses the harness default. */
   model?: string | null;
+  /** The effort and speed chosen with `model`, its pending choice until a session takes it; null for the inherited ones. */
+  effort?: string | null;
+  speed?: string | null;
   titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | null;
   lastHarnessName?: string | null;
   /** The operator's name for the work item, shown in place of its ticket's title (`shownTitle`); null or absent shows the ticket's title. */
@@ -254,6 +258,12 @@ export interface Session {
   lastTree?: Array<{ pid: number; created: string }> | null;
   /** The session started without a first message, so it reads as idle once it starts. */
   promptless?: boolean;
+  /** The model asked for at its start; null or absent for a session from before choices were recorded. */
+  requested?: ModelRef | null;
+  /** The model ID passed at its start, null for the harness's default, and the effort and speed passed, null for none. */
+  launched?: string | null;
+  effort?: string | null;
+  speed?: string | null;
   /** The usage or rate limit the session's last turn stopped at, until a new turn starts. Absent reads as none. */
   rateLimit?: SessionLimit | null;
   /**

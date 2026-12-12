@@ -957,7 +957,9 @@ describe('Settings on the web page', () => {
       const { pane } = await opened();
       await go('harnesses');
 
-      type('harnesses.claude.model', 'opus');
+      const mode = field<HTMLSelectElement>('harnesses.claude.permissionMode');
+      mode.value = 'plan';
+      mode.dispatchEvent(new Event('change', { bubbles: true }));
       host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
       await settle();
       // The read after the save came before the server read the file, so its result is the one from before.
@@ -997,6 +999,147 @@ describe('Settings on the web page', () => {
       reply({ status: 200, body: { harnesses: [harness('claude', { status: 'signed-out', detected: 'signed-out', signedIn: false, signIn: null, checkedAt: 3_000 }), harness('codex', {})] } });
       await settle();
       expect(card('claude').querySelector('.settings-harness-status')?.textContent).toBe('Signed out');
+    });
+
+    describe('Models', () => {
+      const model = (id: string, patch: Record<string, unknown>) => ({
+        harness: 'codex', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch,
+      });
+      const listed = (models: unknown[], providers: unknown[], patch: Record<string, unknown> = {}) => ({ ownProvider: 'openai', models: { from: 'listed', at: 1_000, providers, models, ...patch } });
+      const openai = { id: 'openai', label: 'OpenAI' };
+      const google = { id: 'google', label: 'Google' };
+      const models = (id: string) => [...card(id).querySelectorAll<HTMLElement>('.settings-models-group')].map((group) => [
+        group.dataset['provider'],
+        [...group.querySelectorAll<HTMLElement>('.settings-model:not(.settings-model-provider)')].map((row) => [row.querySelector('.settings-model-name')!.textContent, row.querySelector('.settings-model-note')?.textContent ?? '', row.querySelector('input')!.checked]),
+      ]);
+      const toggle = (id: string, model: string) => card(id).querySelector<HTMLElement>(`[data-model="${model}"] .settings-switch-track`)!.click();
+      const save = () => host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+
+      it('lists the models ungrouped with one provider, noting the default, older generations, the endpoint and the switches set by you', async () => {
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-5.0': 'shown' } } } }) };
+        answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
+          model('gpt', { alias: true, family: 'gpt' }),
+          model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', isDefault: true, provider: 'openai' }),
+          model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' }),
+          model('gpt-5.0', { label: 'GPT 5.0', family: 'gpt', provider: 'openai' }),
+          model('cyber', { label: 'Cyber', coding: false, provider: 'openai' }),
+          model('hid', { label: 'Hid', hidden: true, provider: 'openai' }),
+        ], [openai]))] } };
+        await opened();
+        await go('harnesses');
+
+        expect(models('codex')).toEqual([['', [
+          ['GPT 6.2', 'Codex default', true],
+          ['GPT 6.1', 'older generation', false],
+          ['GPT 5.0', 'shown by you · Reset', true],
+          ['Cyber', 'not for coding', false],
+          ['Hid', 'hidden in Codex', false],
+        ]]]);
+        expect(card('codex').querySelector<HTMLInputElement>('[data-model="cyber"] input')!.disabled).toBe(true);
+        expect(card('codex').querySelector('.settings-models-head')!.textContent).toBe('Models2 of 5 shown');
+
+        // Every generation shows from the draft before Save.
+        const generations = field<HTMLSelectElement>('models.generations');
+        expect(generations.closest('.settings-harness')).toBeNull();
+        generations.value = 'every';
+        generations.dispatchEvent(new Event('change', { bubbles: true }));
+        await settle();
+        expect(models('codex')[0]![1]).toContainEqual(['GPT 6.1', '', true]);
+      });
+
+      it('groups by provider when the list has two, and hides another company’s models through your endpoint', async () => {
+        answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
+          model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', via: 'endpoint' }),
+          model('gemini-4', { label: 'Gemini 4', family: 'gemini', provider: 'google', via: 'endpoint' }),
+          model('local', { label: 'Local' }),
+        ], [openai, google]))] } };
+        await opened();
+        await go('harnesses');
+
+        expect(models('codex')).toEqual([
+          ['openai', [['GPT 6.2', '', true]]],
+          ['google', [['Gemini 4', 'through your endpoint', false]]],
+          ['', [['Local', '', true]]],
+        ]);
+        expect(texts('[data-key="harness-codex"] .settings-model-provider .settings-model-name')).toEqual(['OpenAI', 'Google', 'Other']);
+
+        // A provider's switch writes the providers map; its models follow before Save.
+        card('codex').querySelector<HTMLElement>('[data-provider="google"] .settings-model-provider .settings-switch-track')!.click();
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.providers')).toEqual({ google: 'shown' });
+        expect(models('codex')[1]).toEqual(['google', [['Gemini 4', 'shown with Google', true]]]);
+        expect(card('codex').querySelector('[data-provider="google"] .settings-model-provider .settings-model-note')!.textContent).toBe('shown by you · Reset');
+        expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
+        buttonIn('[data-provider="google"] .settings-model-provider', 'Reset').click();
+        await settle();
+        expect(models('codex')[1]).toEqual(['google', [['Gemini 4', 'through your endpoint', false]]]);
+        expect(host.querySelector('.settings-status')?.textContent ?? '').toBe('');
+      });
+
+      it('writes the whole models map for a dotted ID, Reset removes it, and a save of switches alone leaves the card Ready', async () => {
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-5.0': 'hidden' } } } }) };
+        answers['page-settings-save'] = (body) => {
+          answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: body['value'], error: null } }) };
+          return { status: 200, body: { saved: true, version: 'v2' } };
+        };
+        answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
+          model('gpt-6.1-sol', { label: 'GPT 6.1 Sol', family: 'gpt-sol', provider: 'openai' }),
+          model('gpt-6.0-sol', { label: 'GPT 6.0 Sol', family: 'gpt-sol', provider: 'openai' }),
+          model('gpt-5.0', { label: 'GPT 5.0', family: 'gpt', provider: 'openai' }),
+        ], [openai]))] } };
+        await opened();
+        await go('harnesses');
+
+        toggle('codex', 'gpt-6.0-sol');
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.models')).toEqual({ 'gpt-5.0': 'hidden', 'gpt-6.0-sol': 'shown' });
+        expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).not.toBeNull();
+        expect(models('codex')[0]![1]).toContainEqual(['GPT 6.0 Sol', 'shown by you · Reset', true]);
+
+        buttonIn('[data-model="gpt-5.0"]', 'Reset').click();
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.models')).toEqual({ 'gpt-6.0-sol': 'shown' });
+        expect(models('codex')[0]![1]).toContainEqual(['GPT 5.0', '', true]);
+
+        save();
+        await settle();
+        expect(named('page-settings-save').at(-1)!.body['value']).toEqual({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-6.0-sol': 'shown' } } } });
+        expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
+        expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).toBeNull();
+
+        // Resetting the last switch removes the map, and the harness's object with it.
+        buttonIn('[data-model="gpt-6.0-sol"]', 'Reset').click();
+        await settle(CHECK_DELAY_MS);
+        save();
+        await settle();
+        expect(named('page-settings-save').at(-1)!.body['value']).toEqual({ sessions: { installHooks: false } });
+        expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
+      });
+
+      it('offers effort and speed from the list, keeping a saved value no model takes, and shows a failed read with Check again', async () => {
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { effort: 'turbo' } } }) };
+        answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', listed([], [], { error: 'model/list did not answer.' })), harness('codex', listed([
+          model('a', { provider: 'openai', efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' } }),
+          model('b', { provider: 'openai', efforts: ['medium', 'high'] }),
+        ], [openai]))] } };
+        await opened();
+        await go('harnesses');
+
+        const options = (path: string) => [...field<HTMLSelectElement>(path).options].map((one) => [one.value, one.textContent]);
+        expect(options('harnesses.codex.effort')).toEqual([['', "The model's default"], ['low', 'low'], ['high', 'high'], ['medium', 'medium'], ['turbo', 'turbo']]);
+        expect(field<HTMLSelectElement>('harnesses.codex.effort').value).toBe('turbo');
+        expect(options('harnesses.codex.speed')).toEqual([['', "The model's default"], ['standard', 'Standard'], ['priority', 'Fast']]);
+        // Claude's list offers none, so neither shows; its maps are never fields.
+        expect(card('claude').querySelector('[data-path="harnesses.claude.effort"]')).toBeNull();
+        expect(card('claude').querySelector('[data-path="harnesses.claude.speed"]')).toBeNull();
+        expect(host.querySelector('[data-path="harnesses.codex.models"]')).toBeNull();
+        expect(host.querySelector('[data-path="harnesses.codex.providers"]')).toBeNull();
+
+        expect(card('claude').querySelector('.settings-models-error')!.textContent).toBe('model/list did not answer.Check again');
+        buttonIn('[data-key="harness-claude"] .settings-models-error', 'Check again').click();
+        await settle();
+        expect(named('harnesses/status').at(-1)!.body).toEqual({ refresh: 'all', harness: 'claude' });
+      });
     });
 
     it('reads the status again after a reload while another page showed', async () => {

@@ -24,6 +24,19 @@ export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
 /** `models.default`'s keys. `harness`'s choices are the registered harnesses. */
 export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label: 'Default harness', type: 'select', help: 'The harness playbook and ad-hoc sessions run in.' }];
 
+/** `models`' own keys besides `default`. */
+export const MODELS_FIELDS: readonly Field[] = [
+  {
+    key: 'generations',
+    label: 'Generations, for every harness',
+    type: 'select',
+    default: 'newest',
+    options: ['newest', 'every'],
+    optionLabels: { newest: 'Newest generation of each family', every: 'Every generation' },
+    help: "Image models and each harness's hidden models never show. A hidden model still runs where a playbook or a default names it.",
+  },
+];
+
 /** The `sessions` keys every harness shares; each harness declares its own under `harnesses.<id>`. */
 export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },

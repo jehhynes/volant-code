@@ -4,7 +4,9 @@ import type { ProgramLookup, ProgramQuery } from '@volant/core/program';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import type { HarnessStates } from '@volant/shared/routes/harnessRoutes';
 import { declared } from '../../routes/test/declared.js';
-import { HarnessDetection, harnessStatusRoutes } from '../detection.js';
+import { HarnessDetection, MODELS_MS, harnessStatusRoutes } from '../detection.js';
+import type { DetectionDeps } from '../detection.js';
+import type { HarnessModel, HarnessModels } from '@volant/shared/models';
 
 const ACME_PATH = '/opt/acme/bin/acme';
 const BETA_PATH = '/opt/beta/bin/beta';
@@ -24,7 +26,7 @@ function deferred<T>() {
  * Two harnesses, Acme and Beta, whose lookups find each on PATH, or at its override, and whose `detect` answers as `answers` holds for it, or
  * waits on a promise the test settles when `answers` holds one.
  */
-function setup() {
+function setup(models?: DetectionDeps['models']) {
   const values = new Map<string, HarnessValues>([
     ['acme', { enabled: true, path: '' }],
     ['beta', { enabled: true, path: '' }],
@@ -60,6 +62,7 @@ function setup() {
     env: { PATH: '/usr/bin' },
     osHome: '/home/me',
     find,
+    ...(models === undefined ? {} : { models, generations: () => 'newest' as const }),
     changed,
     launchChanged,
     now: () => now,
@@ -443,5 +446,138 @@ describe('harnessStatusRoutes', () => {
 
     expect(local.harnesses.map(({ path }) => path)).toEqual([ACME_PATH, BETA_PATH]);
     expect(remote.harnesses.every((state) => !('path' in state))).toBe(true);
+  });
+});
+
+describe('model lists', () => {
+  const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'acme', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
+  const list = (at: number, ...ids: string[]): HarnessModels => ({ from: 'listed', at, models: ids.map((id, index) => model(id, { family: 'a', generation: String(9 - index) })), providers: [] });
+
+  it('reads a list as part of a run, Checking until it settles, and shows it with Models shown applied', async () => {
+    const read = deferred<HarnessModels>();
+    const models = vi.fn<NonNullable<DetectionDeps['models']>>(async (id) => (id === 'acme' ? read.promise : list(1, 'b-1')));
+    const { detection, values } = setup(models);
+    values.set('acme', { enabled: true, path: '', models: { 'a-1': 'shown' } });
+
+    const run = detection.refresh('acme');
+    await vi.waitFor(() => expect(models).toHaveBeenCalledWith('acme', expect.anything()));
+    expect(detection.status('acme')).toBe('checking');
+    expect(detection.modelList('acme')).toBeNull();
+
+    read.resolve(list(5, 'a-2', 'a-1', 'a-0'));
+    await run;
+    expect(detection.status('acme')).toBe('ready');
+    expect(detection.states(true)[0]!.models).toMatchObject({ from: 'listed', at: 5, models: [{ id: 'a-2', shown: true, rule: 'newest' }, { id: 'a-1', shown: true, rule: 'you' }, { id: 'a-0', shown: false, rule: 'older' }] });
+  });
+
+  it('keeps the last list with the error when a read fails or is slow, and reads none for a harness that cannot run', async () => {
+    vi.useFakeTimers();
+    const models = vi.fn<NonNullable<DetectionDeps['models']>>().mockResolvedValueOnce(list(1, 'a-1')).mockRejectedValueOnce(new Error('down')).mockReturnValueOnce(new Promise(() => {}));
+    const { detection, answers } = setup(models);
+
+    await detection.refresh('acme');
+    await detection.refresh('acme');
+    expect(detection.modelList('acme')).toMatchObject({ models: [{ id: 'a-1' }], error: 'Its models could not be read.' });
+
+    const slow = detection.refresh('acme');
+    await vi.advanceTimersByTimeAsync(MODELS_MS);
+    await slow;
+    expect(detection.modelList('acme')).toMatchObject({ models: [{ id: 'a-1' }], error: 'Its models did not answer in time.' });
+
+    answers.set('beta', { error: 'Beta did not answer --version.' });
+    await detection.refresh('beta');
+    expect(models).not.toHaveBeenCalledWith('beta', expect.anything());
+    expect(detection.states(true)[1]).not.toHaveProperty('models');
+  });
+
+  it('detects and lists the new path when it is saved during a list read, keeping no list read from the old one', async () => {
+    const first = deferred<HarnessModels>();
+    const models = vi.fn<NonNullable<DetectionDeps['models']>>().mockResolvedValueOnce(list(1, 'a-1')).mockReturnValueOnce(first.promise).mockRejectedValueOnce(new Error('down'));
+    const { detection, values, detect } = setup(models);
+
+    await detection.refresh('acme');
+
+    const run = detection.refresh('acme');
+
+    await vi.waitFor(() => expect(models).toHaveBeenCalledTimes(2));
+
+    const before = new Map(values);
+
+    values.set('acme', { enabled: true, path: '/custom/acme' });
+    detection.reload((id) => before.get(id)!);
+    first.resolve(list(2, 'old'));
+    await run;
+
+    expect(detect('acme').mock.calls.at(-1)![0].file).toBe('/custom/acme');
+    expect(detection.status('acme')).toBe('ready');
+    expect(detection.launch('acme').file).toBe('/custom/acme');
+    expect(detection.modelList('acme')).toMatchObject({ models: [], error: 'Its models could not be read.' });
+  });
+
+  it('tells the queue when a refresh of a Ready harness starts and ends its list read, showing Checking meanwhile', async () => {
+    const second = deferred<HarnessModels>();
+    const models = vi.fn<NonNullable<DetectionDeps['models']>>().mockResolvedValueOnce(list(1, 'a-1')).mockReturnValueOnce(second.promise);
+    const { detection, changed } = setup(models);
+
+    await detection.refresh('acme');
+    changed.mockClear();
+
+    const run = detection.refresh('acme');
+
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+    expect(detection.status('acme')).toBe('checking');
+    expect(detection.states(true)[0]).toMatchObject({ detected: 'checking', detectedReason: 'Checking Acme.' });
+
+    second.resolve(list(2, 'a-1'));
+    await run;
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(detection.states(true)[0]).toMatchObject({ detected: 'ready', detectedReason: null });
+  });
+
+  it('reads no list for a harness that is off, and reads it once the harness is switched on', async () => {
+    const read = deferred<HarnessModels>();
+    const models = vi.fn<NonNullable<DetectionDeps['models']>>(() => read.promise);
+    const { detection, values, detect } = setup(models);
+
+    values.set('acme', { enabled: false, path: '' });
+    await detection.refresh('acme');
+    expect(models).not.toHaveBeenCalled();
+    expect(detection.states(true)[0]).not.toHaveProperty('models');
+
+    const before = new Map(values);
+
+    values.set('acme', { enabled: true, path: '' });
+    detection.reload((id) => before.get(id)!);
+    await vi.waitFor(() => expect(models).toHaveBeenCalledTimes(1));
+    expect(detection.status('acme')).toBe('checking');
+
+    read.resolve(list(3, 'a-1'));
+    await detection.refresh('acme');
+    expect(detect('acme')).toHaveBeenCalledTimes(1);
+    expect(detection.status('acme')).toBe('ready');
+    expect(detection.states(true)[0]!.models).toMatchObject({ at: 3, models: [{ id: 'a-1' }] });
+  });
+
+  it('logs a failed read with its message and answers an error that names no path', async () => {
+    const { detection, log } = setup(async () => {
+      throw new Error(`spawn ${ACME_PATH} ENOENT`);
+    });
+
+    await detection.refresh('acme');
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(ACME_PATH), 'warn');
+    expect(JSON.stringify(detection.states(false))).not.toContain(ACME_PATH);
+    expect(detection.states(false)[0]!.models).toMatchObject({ error: 'Its models could not be read.' });
+  });
+
+  it('does not detect again when only a model setting changes', async () => {
+    const { detection, values, detect } = setup(async () => list(1));
+    await detection.all();
+    const before = values.get('acme')!;
+
+    values.set('acme', { ...before, model: 'a-1', effort: 'high', speed: 'fast', models: { 'a-1': 'hidden' }, providers: { x: 'shown' } });
+    detection.reload(() => before);
+    expect(detection.status('acme')).toBe('ready');
+    expect(detect('acme')).toHaveBeenCalledTimes(1);
   });
 });

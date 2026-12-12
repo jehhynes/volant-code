@@ -90,6 +90,8 @@ export interface Handlers {
   showHarnessPath(harness: string): void;
   /** Sets a harness's path to the program detection found. */
   useHarnessPath(harness: string, path: string): void;
+  /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
+  setShown(harness: string, map: 'models' | 'providers', key: string, shown: 'shown' | 'hidden' | null): void;
 }
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, harnesses: [], harnessLabels: {}, harnessSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };

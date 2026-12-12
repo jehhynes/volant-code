@@ -89,13 +89,22 @@ describe('parseSettings', () => {
     expect(withCurrentKeys({ sessions: { acmePath: 'x' }, harnesses: 'none' }, STUB_HARNESSES)).toEqual({ sessions: { acmePath: 'x' }, harnesses: 'none' });
   });
 
+  it('refuses a Models shown switch other than shown or hidden, and generations other than newest or every', () => {
+    expect(parseIssues(JSON.stringify({ harnesses: { codex: { models: { 'gpt-6.1-sol': 'maybe' } } }, models: { generations: 'all' } }), HARNESSES)).toMatchObject({
+      errors: expect.arrayContaining([
+        expect.objectContaining({ path: 'harnesses.codex.models.gpt-6.1-sol', message: 'harnesses.codex.models.gpt-6.1-sol must be one of shown, hidden.' }),
+        expect.objectContaining({ path: 'models.generations' }),
+      ]),
+    });
+  });
+
   it('fills defaults for an empty object', () => {
     expect(parseSettings('{}', HARNESSES)).toEqual({
       settings: {
         plugins: [],
         sessions: { concurrency: 2, nodePath: 'node', installHooks: true, artifactsFolder: '', autoStart: true },
-        models: { default: { harness: 'claude' } },
-        harnesses: { claude: { model: '', permissionMode: 'auto', mode: 'terminal', enabled: true, path: '', codeMode: false }, codex: { enabled: true, path: '', model: '', permissionMode: 'auto' } },
+        models: { default: { harness: 'claude' }, generations: 'newest' },
+        harnesses: { claude: { model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto', mode: 'terminal', enabled: true, path: '', codeMode: false }, codex: { enabled: true, path: '', model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto' } },
         triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
         repos: [],
         sources: {},
@@ -123,8 +132,8 @@ describe('parseSettings', () => {
       JSON.stringify({
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js', 'D:/plugins/desk.js'],
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, artifactsFolder: '.wip/artifacts', autoStart: false },
-        models: { default: { harness: 'codex' } },
-        harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6' } },
+        models: { default: { harness: 'codex' }, generations: 'every' },
+        harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', effort: 'high', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true, models: { 'claude-opus-5': 'shown' } }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6', speed: 'priority', providers: { google: 'hidden' } } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
@@ -139,8 +148,8 @@ describe('parseSettings', () => {
       settings: {
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js'],
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, artifactsFolder: '.wip/artifacts', autoStart: false },
-        models: { default: { harness: 'codex' } },
-        harnesses: { claude: { model: 'opus', permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', permissionMode: 'plan' } },
+        models: { default: { harness: 'codex' }, generations: 'every' },
+        harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'plan' } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {

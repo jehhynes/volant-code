@@ -13,6 +13,7 @@ import type { ThreadSettings } from './threadSettings.js';
 import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { threadOf, threadRecord } from '../sessions/record.js';
 import type { DeliveredInstructions } from '../sessions/record.js';
+import { STANDARD_SPEED } from '@volant/shared/models';
 
 /**
  * A thread's config for its artifact folder `dir`, made with a `.gitignore` that ignores everything in it: its shell's `CLAUDE_ARTIFACTS_DIR`,
@@ -208,8 +209,10 @@ export class AppServerRunner implements SessionRunner {
       const instructions = this.deps.instructions(action);
       const result = await this.deps.appServer.request('thread/start', {
         cwd: action.cwd, ...permissionOptions(action.permissionMode),
-        config: { ...object(permissions['config']), ...artifactsConfig(dir, permissions) },
+        config: { ...object(permissions['config']), ...artifactsConfig(dir, permissions), ...(action.effort == null ? {} : { model_reasoning_effort: action.effort }) },
         ...(action.model === null ? {} : { model: action.model }),
+        // A standard speed sends no tier; for a model that defaults to a faster tier, how Codex spells "no tier" is not yet checked.
+        ...(action.speed == null || action.speed === STANDARD_SPEED ? {} : { serviceTier: action.speed }),
         developerInstructions: instructions,
       });
       const native = object(result['thread'])['id'];

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fieldDefaults } from '@volant/domain/settings/settings';
 import type { ClassifyInput, Exec, HarnessValues } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
-import { CLAUDE, claudeLaunch, claudeModelChoices, claudeHarness, claudeReconcile, claudeStopTarget } from '../harness.js';
+import { CLAUDE, claudeLaunch, claudeHarness, claudeReconcile, claudeStopTarget } from '../harness.js';
 import { CLAUDE_SETTINGS } from '../settings.js';
 import type { ClaudeRunnerPorts } from '../harness.js';
 import type { HeldResumePorts } from '../sessions/heldResume.js';
@@ -28,26 +28,17 @@ const runners = (held: object = {}) => ({ held, nodePath: () => 'node', launch: 
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
 const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.volant' };
 
-describe('model choices', () => {
-  it("offers Claude's aliases, then its configured model and each other model settings.json names, once", () => {
-    const choices = claudeModelChoices(settings({ model: 'claude-opus-4-1' }), ['sonnet', 'claude-haiku-4-5', '', ' claude-opus-4-1 ']);
-
-    // Claude Code's aliases and their 1M-context variants.
-    expect(choices.map((one) => one.id)).toEqual(['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]', 'claude-opus-4-1', 'claude-haiku-4-5']);
-    expect(choices[0]).toEqual({ id: 'opus', label: 'opus' });
-  });
-});
-
 describe('claudeHarness', () => {
-  it("names Claude, offers its configured model with the choices, and runs triage with the launch detection found and Claude's settings", async () => {
+  it("names Claude, lists its catalog's models, and runs triage with the launch detection found and Claude's settings", async () => {
     const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: OUTPUT, stderr: '', missing: false, timedOut: false }));
     const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
 
     expect(CLAUDE.label).toBe('Claude');
     expect(CLAUDE.icon).toMatch(/^M[0-9.]/);
-    const models = await harness.models(settings({ model: 'claude-opus-4-1' }), ['claude-haiku-4-5']);
-    expect(models.configured).toBe('claude-opus-4-1');
-    expect(models.choices.map((one) => one.id)).toEqual(expect.arrayContaining(['claude-opus-4-1', 'claude-haiku-4-5']));
+    const models = await harness.models(settings({ model: 'claude-opus-4-1' }));
+    expect(models.from).toBe('catalog');
+    expect(models.models.map((one) => one.id)).toEqual(expect.arrayContaining(['opus', 'claude-opus-5-5', 'claude-haiku-4-5']));
+    expect(CLAUDE.ownProvider).toBe('anthropic');
     expect(await harness.classify(INPUT, settings({}))).toMatchObject({ playbook: 'dev:develop' });
     expect(exec.mock.calls[0]![0]).toBe('custom-claude');
   });

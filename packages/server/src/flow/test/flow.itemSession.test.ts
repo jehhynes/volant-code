@@ -104,6 +104,15 @@ describe("New session in this work item… in a work item", () => {
     expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'In Codex', harness: 'codex' })).model).toBe('gpt-picked');
   });
 
+  it("starts in the chosen effort and speed, which a standalone session's work item keeps for its first start", () => {
+    const h = new Rig({ settings: settings({}) });
+
+    h.modelLists.set('codex', { from: 'listed', at: 0, providers: [], models: [{ harness: 'codex', id: 'gpt-picked', label: 'GPT', coding: true, efforts: ['low', 'high'], speeds: ['standard', 'fast'], isDefault: false, from: 'listed', hidden: false, via: 'sign-in' }] });
+    expect(only(h.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: 'gpt-picked', effort: 'low', speed: 'fast', prompt: 'Hello' }), 'start-session')).toMatchObject({ model: 'gpt-picked', effort: 'low', speed: 'fast' });
+    h.store.sessions.updateSession('s1', { state: 'idle' });
+    expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Again', harness: 'codex', model: 'gpt-picked', effort: 'high' }))).toMatchObject({ model: 'gpt-picked', effort: 'high' });
+  });
+
   it("stops the work item's session in a turn with Stop first, and starts the new session when sent again once that one ended", () => {
     const h = new Rig();
     const { task } = developed(h);

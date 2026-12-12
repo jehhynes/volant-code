@@ -74,7 +74,7 @@ describe('Code Mode sessions', () => {
 
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
     store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', harness: 'gemini', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
-    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'gemini', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal' });
+    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'gemini', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'terminal' });
 
     expect(codeMode.starts).toEqual([]);
     expect(JSON.stringify(store.sessions.session('s9'))).toContain('The session could not start: gemini is not a harness.');
@@ -89,7 +89,7 @@ describe('Code Mode sessions', () => {
     const session = { id: 's9', workItemId: 1, kind: 'task' as const, harness: 'claude' as const, cwd: 'D:/git/widgets', state: 'starting' as const, stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, harnessRecord: heldRecord(true), launchId: null };
 
     store.sessions.insertSession(session);
-    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal', harnessRecord: heldRecord(true) });
+    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'terminal', harnessRecord: heldRecord(true) });
 
     expect(codeMode.starts).toEqual(['s9']);
     expect(store.sessions.session('s9')).toMatchObject({ state: 'running', nativeSessionId: 's9-native', launchId: 's9-launch' });
@@ -836,7 +836,7 @@ describe('Code Mode sessions', () => {
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
     store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, harnessRecord: heldRecord(true), launchId: null });
 
-    const start = services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal', harnessRecord: heldRecord(true) });
+    const start = services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'terminal', harnessRecord: heldRecord(true) });
 
     expect(services.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     await new Promise((resolve) => setImmediate(resolve));

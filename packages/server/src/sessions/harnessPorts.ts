@@ -107,7 +107,10 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
       const defaults = launchOptions(settings, native ? playbook : null, session.kind, session.harness, deps.harnesses.get(session.harness)?.settings);
       const name = sessionName(session.kind, item, store.work.ticket(item.ticketId)!);
 
-      return { permissionMode: defaults.permissionMode, model: (native && playbook === null ? item.model : null) ?? defaults.model, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
+      // A session that recorded its choice starts again with the model it launched with; one from before that, with today's.
+      const model = session.requested != null ? (session.launched ?? null) : ((native && playbook === null ? item.model : null) ?? defaults.model);
+
+      return { permissionMode: defaults.permissionMode, model, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
     },
     contract: (session) => deps.reports.sessionContract(session),
     // The conversation rules, with the lines of the session's harness.

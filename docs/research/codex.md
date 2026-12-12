@@ -115,3 +115,11 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
   - The npm shim `codex.cmd` runs `"%_prog%" "%dp0%\node_modules\@openai\codex\bin\codex.js" %*`, where `_prog` is the shim folder's `node.exe` or `node`; Node's `spawn` cannot run it without a shell.
 - **Not measured:** the API-key sign-in's wording (`Logged in using an API key - …`, from Codex's source), which Volant Code reads as the method only.
 - **Used by:** [packages/codex/src/program.ts](../../packages/codex/src/program.ts), [packages/core/src/program.ts](../../packages/core/src/program.ts).
+
+## M191. Codex's model list and model provider, live, 2026-12-12
+
+- **Versions:** Codex CLI 0.177.1, Windows 11 Pro 10.0.26300.
+- **Method:** `codex app-server --listen stdio://` with a scratch `CODEX_HOME` and no sign-in, driven by a probe script in the session scratch folder; `initialize`, then `model/list` with `includeHidden: true` and `limit: 100`, and `modelProvider/list`. No daemon was started and no turn ran. The answers are recorded in `packages/codex/src/test/fixtures/model-list.json`.
+- **Result:** `model/list` answered without a sign-in: 14 models in one page (`nextCursor: null`), GPT 6.2 Sol (`isDefault`) to GPT 5.5, and four hidden ones (two Daybreak models with `modelSpecialty: "cyber"`, `codex-auto-review`). Each lists `supportedReasoningEfforts` (`low` to `ultra`, or to `max`), `defaultReasoningEffort`, and `serviceTiers: [{ id: "priority", name: "Fast", description: "2x speed, increased usage" }]`; GPT 6 Sol and Luna have `defaultServiceTier: "priority"`, the others null. Older models name their successor in `upgrade`. `modelProvider/list` answered one provider, `openai`, as `defaultProviderId`, with this machine's `baseUrl` (a local endpoint set in the environment).
+- **Not verified:** a signed-in home's list; a home whose `config.toml` sets another `model_provider`; how a thread start asks for no tier on a model whose default tier is `priority`; whether effort and tier survive a cold `thread/resume`.
+- **Current use:** Codex's `models()` (`packages/codex/src/models.ts`): IDs, labels, efforts, speeds, hidden, not for coding when `modelSpecialty` is set, and served through an endpoint when the default provider is not `openai` or its base URL is not OpenAI's own.

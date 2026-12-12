@@ -6,7 +6,7 @@ import { fieldDefaults } from '@volant/domain/settings/settings';
 import type { ClassifyInput, Exec, HarnessValues } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { CODEX_SETTINGS } from '../settings.js';
-import { CODEX, CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexHarness, codexStopTarget, withConfigured } from '../harness.js';
+import { CODEX, codexLaunch, codexHarness, codexStopTarget } from '../harness.js';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../harness.js';
 import type { ThreadResumePorts } from '../app-server/threadResume.js';
 import type { CodexStopPorts } from '../app-server/threadStop.js';
@@ -29,55 +29,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('model choices', () => {
-  it("lists Codex's models through every page of model/list, without hidden ones, labelled by their display names", async () => {
+describe('codexHarness', () => {
+  it("lists Codex's models through every page of model/list, hidden ones included, each time it is asked", async () => {
     const asked: unknown[] = [];
     const pages: Record<string, unknown> = {
       first: { data: [{ id: 'a', model: 'gpt-6.2-sol', displayName: 'GPT-6.2 Sol', hidden: false }, { id: 'h', model: 'gpt-old', displayName: 'Old', hidden: true }], nextCursor: 'two' },
       two: { data: [{ id: 'gpt-mini', model: '', displayName: '' }], nextCursor: null },
     };
-    const appServer = { request: async (method: string, params: Record<string, unknown> = {}) => (asked.push([method, params]), pages[(params['cursor'] as string | undefined) ?? 'first'] as never) };
-
-    expect(await codexModelChoices(appServer)).toEqual([{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }, { id: 'gpt-mini', label: 'gpt-mini' }]);
-    expect(asked).toEqual([['model/list', {}], ['model/list', { cursor: 'two' }]]);
-  });
-
-  it('throws when model/list fails, which leaves the configured Codex model alone', async () => {
-    await expect(codexModelChoices({ request: async () => Promise.reject(new Error('unknown method')) })).rejects.toThrow('unknown method');
-    expect(withConfigured([], 'gpt-6.2-sol')).toEqual([{ id: 'gpt-6.2-sol', label: 'gpt-6.2-sol' }]);
-    expect(withConfigured([{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }], ' gpt-6.2-sol ')).toEqual([{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }]);
-    expect(withConfigured([], '')).toEqual([]);
-  });
-});
-
-describe('codexHarness', () => {
-  const list = { data: [{ model: 'gpt-6.2-sol', displayName: 'GPT-6.2 Sol' }] };
-
-  it('asks for the model list once, and again after a failure', async () => {
-    const request = vi.fn<(method: string) => Promise<unknown>>().mockRejectedValueOnce(new Error('not ready')).mockResolvedValue(list);
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: request as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
+    const request = async (method: string, params: Record<string, unknown> = {}) => (asked.push([method, params]), (method === 'model/list' ? pages[(params['cursor'] as string | undefined) ?? 'first'] : { data: [] }) as never);
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
 
     expect(CODEX.label).toBe('Codex');
     expect(CODEX.icon).toMatch(/^M[0-9.]/);
-    expect(await harness.models(settings('gpt-custom'), [])).toEqual({ configured: 'gpt-custom', choices: [{ id: 'gpt-custom', label: 'gpt-custom' }] });
-    expect(await harness.models(settings(''), [])).toEqual({ configured: '', choices: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] });
-    expect(await harness.models(settings(''), [])).toEqual({ configured: '', choices: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] });
-    expect(request).toHaveBeenCalledTimes(2);
-  });
-
-  it('offers the configured model alone when the list is slow, and the list once it arrives', async () => {
-    vi.useFakeTimers();
-    let answer: (value: unknown) => void = () => {};
-    const request = vi.fn(() => new Promise((done) => (answer = done)));
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: request as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
-
-    const slow = harness.models(settings('gpt-custom'), []);
-    await vi.advanceTimersByTimeAsync(CODEX_MODELS_MS);
-    expect(await slow).toEqual({ configured: 'gpt-custom', choices: [{ id: 'gpt-custom', label: 'gpt-custom' }] });
-
-    answer(list);
-    expect(await harness.models(settings(''), [])).toEqual({ configured: '', choices: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] });
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(CODEX.ownProvider).toBe('openai');
+    expect((await harness.models(settings(''))).models.map((one) => [one.id, one.label, one.hidden])).toEqual([['gpt-6.2-sol', 'GPT-6.2 Sol', false], ['gpt-old', 'Old', true], ['gpt-mini', 'gpt-mini', false]]);
+    await harness.models(settings(''));
+    expect(asked.filter((entry) => (entry as [string])[0] === 'model/list')).toEqual([['model/list', { includeHidden: true }], ['model/list', { includeHidden: true, cursor: 'two' }], ['model/list', { includeHidden: true }], ['model/list', { includeHidden: true, cursor: 'two' }]]);
+    await expect(codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: async () => Promise.reject(new Error('unknown method')), close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } }).models(settings(''))).rejects.toThrow('unknown method');
   });
 
   it("runs triage with the launch detection found, its environment and Codex's config.toml", async () => {

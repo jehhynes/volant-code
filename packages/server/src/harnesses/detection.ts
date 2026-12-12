@@ -5,22 +5,30 @@ import type { HarnessValues } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { harnessStatus, startAllowed, statusReason } from '@volant/domain/harnesses/detection';
 import type { DetectionResult } from '@volant/domain/harnesses/detection';
-import { ENABLED_KEY, harnessEnabled, pathOverride } from '@volant/domain/harnesses/harness';
+import { detectionInputs, harnessEnabled, pathOverride } from '@volant/domain/harnesses/harness';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
+import type { Generations, HarnessModels } from '@volant/shared/models';
+import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
 import type { HarnessState, HarnessStatus } from '@volant/shared/routes/harnessRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
-/** The settings a detection reads, all but the switch, as one key. */
-function inputsOf(values: HarnessValues): string {
-  return JSON.stringify(Object.entries(values).filter(([key]) => key !== ENABLED_KEY).sort(([a], [b]) => a.localeCompare(b)));
-}
+const inputsOf = detectionInputs;
+
+/** How a result's program runs, to compare; null when it found none. */
+const launchOf = (result: DetectionResult | undefined): string | null => (result !== undefined && 'found' in result ? JSON.stringify(result.found.launch) : null);
 
 /** Whether a path setting replaces detection's own lookup: set, and not the bare command (`findProgram`). */
 const overrides = (path: string, command: string): boolean => path.trim() !== '' && path.trim() !== command;
 
 /** How old a result may be before the Settings page's open detects again. */
 export const STALE_MS = 10 * 60_000;
+
+/** How long a detection run waits for a harness's model list. */
+export const MODELS_MS = 5_000;
+
+/** The statuses whose harness may run, so detection reads its model list. */
+const LISTED: ReadonlySet<HarnessStatus> = new Set(['ready', 'signed-out']);
 
 export interface DetectionDeps {
   /** The registered harnesses' declarations, by ID, in registration order. */
@@ -31,6 +39,10 @@ export interface DetectionDeps {
   env: Readonly<Record<string, string | undefined>>;
   /** The operator's home folder, from which the modules' known locations are read. */
   osHome: string;
+  /** Reads a harness's model list under its settings (`HarnessKind.models`); without it, no list is read. */
+  models?(id: string, values: HarnessValues): Promise<HarnessModels>;
+  /** `models.generations`, which Models shown applies. */
+  generations?(): Generations;
   /** A test's lookup in place of the file system's. */
   find?(query: Parameters<typeof findProgram>[0], env: Readonly<Record<string, string | undefined>>): Promise<ProgramLookup>;
   /** Something a status depends on changed: the queue and the rows read the statuses again. */
@@ -48,6 +60,12 @@ export interface DetectionDeps {
 export class HarnessDetection {
   readonly #results = new Map<string, DetectionResult>();
   readonly #runs = new Map<string, Promise<void>>();
+  /** Each harness's last model list, kept when a later read fails, with that read's error. */
+  readonly #lists = new Map<string, HarnessModels>();
+  /** The result each harness's list was read under, so a failed read keeps a list only for the same launch. */
+  readonly #listedUnder = new Map<string, DetectionResult>();
+  /** The harnesses whose run has its result and reads its model list; they show Checking until it settles. */
+  readonly #listing = new Set<string>();
 
   constructor(private readonly deps: DetectionDeps) {}
 
@@ -69,6 +87,11 @@ export class HarnessDetection {
 
   /** Detects one harness again, or joins the run in progress. */
   refresh(id: string): Promise<void> {
+    return this.#run(id);
+  }
+
+  /** Starts a run, or joins the one in progress; `known` is a result to read the list under in place of detecting again. */
+  #run(id: string, known?: DetectionResult): Promise<void> {
     const running = this.#runs.get(id);
 
     if (running !== undefined) return running;
@@ -77,7 +100,7 @@ export class HarnessDetection {
 
     if (declaration === undefined) return Promise.resolve();
 
-    const run = this.#detect(id, declaration).finally(() => this.#runs.delete(id));
+    const run = this.#detect(id, declaration, known).finally(() => this.#runs.delete(id));
 
     this.#runs.set(id, run);
     return run;
@@ -85,7 +108,7 @@ export class HarnessDetection {
 
   /** Waits up to `ms` for a harness still checking to get its first result, detecting it when no run has begun. */
   async settled(id: string, ms: number): Promise<void> {
-    if (this.#results.has(id)) return;
+    if (this.#results.has(id) && !this.#listing.has(id)) return;
 
     const running = this.refresh(id);
 
@@ -98,14 +121,23 @@ export class HarnessDetection {
   status(id: string): HarnessStatus {
     const declaration = this.#declaration(id);
 
-    return declaration === undefined ? 'not-found' : harnessStatus(harnessEnabled(this.deps.values(id)), this.#results.get(id) ?? null, declaration.program.minVersion);
+    if (declaration === undefined) return 'not-found';
+
+    const status = harnessStatus(harnessEnabled(this.deps.values(id)), this.#results.get(id) ?? null, declaration.program.minVersion);
+
+    return status !== 'off' && this.#listing.has(id) ? 'checking' : status;
+  }
+
+  /** The harness's model list as its last detection read it; null before the first read, or for a harness that cannot run. */
+  modelList(id: string): HarnessModels | null {
+    return this.#lists.get(id) ?? null;
   }
 
   /** Why work in the harness waits or is refused, naming it; null when Ready. */
   reason(id: string): string | null {
     const declaration = this.#declaration(id);
 
-    return declaration === undefined ? `${id} is not a harness.` : statusReason(declaration.label, this.status(id), this.#results.get(id) ?? null, declaration.program.minVersion);
+    return declaration === undefined ? `${id} is not a harness.` : statusReason(declaration.label, this.status(id), this.#listing.has(id) ? null : (this.#results.get(id) ?? null), declaration.program.minVersion);
   }
 
   /** Why a manual start in the harness is refused by its status, naming it; null when it may start. */
@@ -157,6 +189,7 @@ export class HarnessDetection {
       const result = this.#results.get(id) ?? null;
       const found = result !== null && 'found' in result ? result.found : null;
       const path = found?.path ?? (result !== null && !('found' in result) ? result.path : null) ?? null;
+      const detected = this.#listing.has(id) ? 'checking' : harnessStatus(true, result, program.minVersion);
 
       return {
         id,
@@ -169,13 +202,14 @@ export class HarnessDetection {
         signIn: result !== null && 'detection' in result && result.detection.signedIn === true ? (result.detection.method ?? null) : null,
         enabled: harnessEnabled(this.deps.values(id)),
         checkedAt: result?.at ?? null,
-        detected: harnessStatus(true, result, program.minVersion),
-        detectedReason: statusReason(label, harnessStatus(true, result, program.minVersion), result, program.minVersion),
+        detected,
+        detectedReason: statusReason(label, detected, result, program.minVersion),
         signedIn: result !== null && 'detection' in result ? result.detection.signedIn : null,
         override: overrides(pathOverride(this.deps.values(id)), program.command),
         ...(result !== null && 'missing' in result ? { missing: result.missing } : {}),
         mark: { label, icon, ...(color === undefined ? {} : { color }) },
         runs: modes.run === 'only' ? modes.mode : modes.run,
+        ...this.#shown(id, declaration, result),
         program: {
           name: program.name,
           install: program.install,
@@ -189,15 +223,23 @@ export class HarnessDetection {
   /**
    * A settings change: a changed switch changes the status at once; a harness whose other settings changed, such as its path or one its sign-in
    * reads, is Checking until it is detected again, since its last result may no longer hold. The queue reads the statuses again once the run
-   * ends, even when its result is the same, as a status may have waited on it.
+   * ends, even when its result is the same, as a status may have waited on it. A harness switched on reads the list it skipped while off.
    */
   reload(before: (id: string) => HarnessValues): void {
     for (const [id] of this.deps.harnesses()) {
-      if (harnessEnabled(before(id)) !== harnessEnabled(this.deps.values(id))) {
+      const enabled = harnessEnabled(this.deps.values(id));
+
+      if (harnessEnabled(before(id)) !== enabled) {
         this.deps.changed();
       }
 
-      if (inputsOf(before(id)) !== inputsOf(this.deps.values(id))) {
+      if (inputsOf(before(id)) === inputsOf(this.deps.values(id))) {
+        const result = this.#results.get(id);
+
+        if (enabled && !harnessEnabled(before(id)) && result !== undefined && this.#listedUnder.get(id) !== result) {
+          void this.#run(id, result);
+        }
+      } else {
         // Checking at once, so nothing starts on the old result meanwhile.
         this.#results.delete(id);
         this.deps.changed();
@@ -213,19 +255,53 @@ export class HarnessDetection {
     return this.deps.harnesses().find(([one]) => one === id)?.[1];
   }
 
-  /** Detects the harness until a run ends with the settings it started with, so a path saved during a run is the one detected. */
-  async #detect(id: string, declaration: HarnessDeclaration): Promise<void> {
+  /**
+   * Detects the harness, then reads its model list while it is on and may run, until both end with the settings the run started with, so a
+   * path saved during a run is the one detected and listed.
+   */
+  async #detect(id: string, declaration: HarnessDeclaration, known?: DetectionResult): Promise<void> {
     const before = this.#key(id);
     const launch = JSON.stringify(this.foundLaunch(id));
+    const read = this.deps.models;
     let result: DetectionResult;
-    let inputs: string;
 
-    do {
-      inputs = inputsOf(this.deps.values(id));
-      result = await this.#once(declaration, this.deps.values(id));
-    } while (inputs !== inputsOf(this.deps.values(id)));
+    for (;;) {
+      const inputs = inputsOf(this.deps.values(id));
 
-    this.#results.set(id, result);
+      result = known ?? (await this.#once(declaration, this.deps.values(id)));
+      known = undefined;
+
+      if (inputs !== inputsOf(this.deps.values(id))) continue;
+
+      this.#results.set(id, result);
+
+      if (read === undefined || !harnessEnabled(this.deps.values(id)) || !LISTED.has(harnessStatus(true, result, declaration.program.minVersion))) break;
+
+      // The queue reads the statuses on entry and exit, as a refresh with the same result ends with the key it began with.
+      this.#listing.add(id);
+      this.deps.changed();
+
+      let list: HarnessModels | undefined;
+      let current = false;
+
+      try {
+        list = await this.#list(id, read, result);
+      } finally {
+        current = inputs === inputsOf(this.deps.values(id));
+
+        if (!current) {
+          this.#results.delete(id);
+        } else if (list !== undefined) {
+          this.#lists.set(id, list);
+          this.#listedUnder.set(id, result);
+        }
+
+        this.#listing.delete(id);
+        this.deps.changed();
+      }
+
+      if (current) break;
+    }
 
     if (this.#key(id) !== before) {
       this.deps.log(`harnesses: ${id} is ${this.status(id)}${'detection' in result ? ` (${result.detection.version ?? 'no version'})` : ''}`);
@@ -259,6 +335,39 @@ export class HarnessDetection {
     }
 
     return result;
+  }
+
+  /**
+   * Reads the harness's model list under `result`, waiting up to `MODELS_MS`. A failed or slow read keeps the last list when it was read under the
+   * same launch, else none, with an error that names no path; the log has the read's own message.
+   */
+  async #list(id: string, read: NonNullable<DetectionDeps['models']>, result: DetectionResult): Promise<HarnessModels> {
+    const slow = new Error('It did not answer in time.');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      return await Promise.race([read(id, this.deps.values(id)), new Promise<never>((_, reject) => (timer = setTimeout(() => reject(slow), MODELS_MS)))]);
+    } catch (error) {
+      const last = launchOf(this.#listedUnder.get(id)) === launchOf(result) ? this.#lists.get(id) : undefined;
+
+      this.deps.log(`harnesses: ${id}'s models could not be read: ${(error as Error).message}`, 'warn');
+
+      return { from: last?.from ?? 'listed', models: last?.models ?? [], providers: last?.providers ?? [], at: this.deps.now(), error: error === slow ? 'Its models did not answer in time.' : 'Its models could not be read.' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The harness's model list as the route answers it, with Models shown applied, while it may run. */
+  #shown(id: string, declaration: HarnessDeclaration, result: DetectionResult | null): Pick<HarnessState, 'ownProvider' | 'models'> {
+    const list = this.#lists.get(id);
+    const own = declaration.ownProvider === undefined ? {} : { ownProvider: declaration.ownProvider };
+
+    if (list === undefined || !harnessEnabled(this.deps.values(id)) || !LISTED.has(harnessStatus(true, result, declaration.program.minVersion))) return own;
+
+    const models = modelsShown(list.models, shownSwitches(this.deps.values(id)), this.deps.generations?.() ?? 'newest', declaration.ownProvider);
+
+    return { ...own, models: { from: list.from, at: list.at, ...(list.error === undefined ? {} : { error: list.error }), providers: list.providers, models } };
   }
 
   /** What a change of the harness's result shows as: its status, reason and launch. */

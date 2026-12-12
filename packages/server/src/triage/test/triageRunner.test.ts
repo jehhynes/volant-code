@@ -27,7 +27,7 @@ function triage(source: Partial<Source> | undefined, options: { now?: () => numb
     detection: options.detection ?? { settled: async () => {}, status: () => 'ready', reason: () => null },
     sources: { source: (name) => (name === 'github' && source !== undefined ? (source as Source) : undefined) },
     harnesses,
-    settings: () => ({ models: { default: { harness: 'acme' } }, harnesses: {} }),
+    settings: () => ({ models: { default: { harness: 'acme' }, generations: 'newest' }, harnesses: {} }),
     cwd: 'D:/volant',
     send: (event) => sent.push(event),
     stopped: options.stopped ?? (() => false),

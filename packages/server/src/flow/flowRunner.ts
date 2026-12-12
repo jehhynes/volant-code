@@ -62,7 +62,7 @@ export interface FlowRunnerDeps {
   /** Whether the resume guard holds leftover pids for the session, which Stop ends. */
   guarded(sessionId: string): boolean;
   /** Each harness's status as detection last found it, which starts check. */
-  detection: Pick<HarnessDetection, 'status' | 'reason' | 'waits'>;
+  detection: Pick<HarnessDetection, 'status' | 'reason' | 'waits' | 'modelList'>;
   activity: Pick<Activity, 'whenResumed'>;
   track: Track;
   /** Whether the server stopped, so a conversation read that ends later applies nothing. */
@@ -130,12 +130,12 @@ export class FlowRunner {
 
   /**
    * Starts a new session of the work item with the operator's first message, as New session in this work item… does, with `model` when not
-   * null: the session, or why not. `made` runs with the session in the event's transaction. A session of the ticket in a turn is stopped first,
+   * null and the effort and speed in `levels`: the session, or why not. `made` runs with the session in the event's transaction. A session of the ticket in a turn is stopped first,
    * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause. With `carried`,
    * Continue in another harness…'s, the work item's own sessions that have not ended are stopped too.
    */
-  async startItemSession(workItemId: number, prompt: string, harness: string | undefined, model: string | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode): Promise<{ sessionId: string } | { refused: string }> {
-    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(harness === undefined ? {} : { harness }), ...(model === null ? {} : { model }), ...(mode === undefined ? {} : { mode }), ...(carried === undefined ? {} : { carried }) };
+  async startItemSession(workItemId: number, prompt: string, harness: string | undefined, model: string | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode, levels: { effort?: string; speed?: string } = {}): Promise<{ sessionId: string } | { refused: string }> {
+    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(harness === undefined ? {} : { harness }), ...(model === null ? {} : { model }), ...levels, ...(mode === undefined ? {} : { mode }), ...(carried === undefined ? {} : { carried }) };
     let stops: Promise<string | null>[] = [];
     const first = this.itemSession(event, made, (stopping) => {
       // Before the stops run, so no result is missed.
@@ -385,6 +385,8 @@ export class FlowRunner {
           return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? SESSION_ENDED : null);
         },
         harnessSettings: (harness) => harnesses.get(harness)?.settings,
+        modelList: (harness) => this.deps.detection.modelList(harness),
+        log: (line, level) => this.deps.log(line, level),
         instructions: (harness) => harnesses.get(harness)?.instructions,
         questionCard: (sessionId) => questionCardOpen(store, sessionId),
         resuming: (sessionId) => this.deps.lanes.resuming(sessionId),

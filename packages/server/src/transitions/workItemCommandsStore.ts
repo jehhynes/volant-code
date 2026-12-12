@@ -195,7 +195,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
     return outcome;
   }
 
-  const { prompt, harness, model, mode, reopened, approval, stop } = outcome.changes;
+  const { prompt, harness, model, effort, speed, mode, reopened, approval, stop } = outcome.changes;
   // Continue in another harness… stops a working session first, so it takes only a Ready harness.
   const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? context.interactiveRefusal(harness) ?? freshRefusal(store, context, item!);
 
@@ -220,7 +220,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
     store.work.updateWorkItem(item!.id, { mode });
   }
 
-  const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, harness, model });
+  const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, harness, model, effort, speed });
 
   if (reopened !== null) {
     store.work.updateWorkItem(event.workItemId, reopened.patch);

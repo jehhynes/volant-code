@@ -49,7 +49,7 @@ class Run {
   constructor(readonly store: Store = migrated.open()) {}
 
   send(event: FlowEvent): void {
-    this.store.transaction(() => handle(this.store, event, { now: this.now, harnessWaits: {}, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
+    this.store.transaction(() => handle(this.store, event, { now: this.now, harnessWaits: {}, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
   }
 
   history(): TicketHistory {
@@ -128,7 +128,7 @@ describe('History model', () => {
   it('says when a schedule came due and when its open run kept it from making another', () => {
     const store = migrated.open();
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repo: 'widgets', every: 'day', day: null, at: 10 * 60 } } };
-    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, harnessWaits: {}, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
+    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, harnessWaits: {}, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
 
     tick(T0);
     tick(T0 + 61 * MINUTE);
@@ -146,7 +146,7 @@ describe('History model', () => {
     const cleanup = { playbook: 'dev:question', repo: 'widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };
-      store.transaction(() => handle(store, { type: 'tick' }, { now, harnessWaits: {}, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
+      store.transaction(() => handle(store, { type: 'tick' }, { now, harnessWaits: {}, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
     };
 
     tick(T0, { cleanup });

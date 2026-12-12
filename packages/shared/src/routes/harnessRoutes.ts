@@ -2,6 +2,8 @@
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+import { modelProviderSchema, shownModelSchema } from '../models.js';
+import type { ModelProvider, ShownModel } from '../models.js';
 
 /**
  * What detection last found for a harness: Ready, Not found, Outdated (older than the oldest version its module supports), Signed out, Off (the
@@ -44,7 +46,22 @@ export interface HarnessState {
   runs?: 'together' | 'switch' | 'terminal' | 'structured';
   /** Its program's name and the commands that install, update and sign in to it, as the operator runs them. */
   program: { name: string; install: { url: string; command?: string }; update?: string; signIn?: string };
+  /** The model provider its own sign-in serves. Absent from an earlier build, and for a harness that declares none. */
+  ownProvider?: string;
+  /** Its model list as its last detection read it, with Models shown applied; absent while it cannot run, and from an earlier build. */
+  models?: HarnessModelList;
 }
+
+/** A harness's model list on the page: where it came from, when it was read, why its last read failed, and each model with whether it shows. */
+export interface HarnessModelList {
+  from: 'listed' | 'catalog';
+  at: number;
+  error?: string;
+  providers: ModelProvider[];
+  models: ShownModel[];
+}
+
+export const harnessModelListSchema = objectOf<HarnessModelList>({ from: oneOf('listed', 'catalog'), at: numberSchema, error: absentOr(stringSchema), providers: arrayOf(modelProviderSchema), models: arrayOf(shownModelSchema) });
 
 export interface HarnessStates {
   harnesses: HarnessState[];
@@ -82,6 +99,8 @@ export const harnessStateSchema = objectOf<HarnessState>({
     update: absentOr(stringSchema),
     signIn: absentOr(stringSchema),
   }),
+  ownProvider: absentOr(stringSchema),
+  models: absentOr(harnessModelListSchema),
 });
 
 /** Each registered harness as detection found it, after detecting again as `refresh` asks; answers once that detection ends. */

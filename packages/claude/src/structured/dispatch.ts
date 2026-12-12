@@ -64,7 +64,7 @@ export class ClaudeRunner implements SessionRunner {
   }
 
   resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,

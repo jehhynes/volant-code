@@ -1,5 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { DoneCheck, HarnessRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '@volant/domain/model';
+import type { ModelRef } from '@volant/shared/models';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { insertRow, updateRow } from './work.js';
@@ -26,6 +27,10 @@ function isHarnessRecord(value: unknown): value is HarnessRecord {
 
 function isTree(value: unknown): value is Array<{ pid: number; created: string }> {
   return Array.isArray(value) && value.every((entry: unknown) => isRecord(entry) && typeof entry['pid'] === 'number' && typeof entry['created'] === 'string');
+}
+
+function isModelRef(value: unknown): value is ModelRef {
+  return value === 'default' || (isRecord(value) && Object.keys(value).length === 1 && (typeof value['id'] === 'string' || typeof value['follow'] === 'string'));
 }
 
 function isLimit(value: unknown): value is SessionLimit {
@@ -63,6 +68,10 @@ const SESSION: Columns<Session> = {
   launchId: optionalText,
   lastTree: optional(json(isTree, 'a JSON process tree')),
   promptless: flag,
+  requested: optional(json(isModelRef, 'a JSON model reference')),
+  launched: optionalText,
+  effort: optionalText,
+  speed: optionalText,
   rateLimit: optional(json(isLimit, 'a JSON limit')),
   currentAt: number,
   currents: json((value): value is number[] => Array.isArray(value) && value.every((one) => typeof one === 'number'), 'a JSON list of times'),

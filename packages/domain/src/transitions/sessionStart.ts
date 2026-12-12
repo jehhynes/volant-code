@@ -7,6 +7,8 @@ import type { ReportTool } from '../reports/reports.js';
 import type { StartAction } from '../contract/harness.js';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import { returnsToApproval } from './approval.js';
+import type { ModelPreference } from '@volant/shared/models';
+import { EFFORT_KEY, SPEED_KEY } from '../harnesses/harness.js';
 import { restoreApproval, status } from './observation.js';
 import type { SessionStep } from './observation.js';
 
@@ -145,6 +147,26 @@ export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: P
     permissionMode: own?.permissionMode ?? setting(harness?.launch.permissionMode),
     model: own?.model ?? (setting(harness?.launch.model) || null),
   };
+}
+
+/**
+ * The model preferences a session of this kind starts from after any fresh or pending choice, first wins: a task session's playbook's model,
+ * then the settings of harness `id` (its model at the key its declaration `harness` names, its effort and speed).
+ */
+export function modelLayers(settings: Pick<Settings, 'harnesses'>, playbook: Playbook | null, kind: SessionKind, id: string, harness: HarnessSettings | undefined): ModelPreference[] {
+  const own = kind === 'task' && playbook?.kind === 'task' ? playbook : null;
+  const values = settings.harnesses[id] ?? {};
+  const text = (key: string | undefined): string => {
+    const value = key === undefined ? undefined : values[key];
+
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const model = text(harness?.launch.model);
+
+  return [
+    own?.model == null ? {} : { model: { id: own.model } },
+    { ...(model === '' ? {} : { model: { id: model } }), ...(text(EFFORT_KEY) === '' ? {} : { effort: text(EFFORT_KEY) }), ...(text(SPEED_KEY) === '' ? {} : { speed: text(SPEED_KEY) }) },
+  ];
 }
 
 /** The template variables of a session's prompt but its ID, from its ticket, the ticket's repository, its triage's context and the report command. */

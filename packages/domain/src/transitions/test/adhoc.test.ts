@@ -35,6 +35,12 @@ describe('a typed prompt', () => {
     expect(outcome).toMatchObject({ changes: { insert: { item: { status: 'queued', harness: 'codex', queuedAt: NOW, runStartedAt: NOW } }, set: { model: 'gpt-5' } } });
   });
 
+  it("sets the model's trimmed effort and speed after the insert, and inserts neither when absent", () => {
+    expect(prompt(OPEN, { type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/app', effort: ' high ', speed: 'fast' }, NOW)).toMatchObject({ changes: { insert: { item: { model: null, effort: null, speed: null } }, set: { effort: 'high', speed: 'fast' } } });
+    expect(prompt(OPEN, { type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/app', effort: null, speed: null }, NOW)).toMatchObject({ changes: { set: null } });
+    expect(newSession(OPEN, { type: 'new-session', repoRoot: 'D:/scratch', model: 'gpt-5.5', effort: 'xhigh' }, NOW)).toMatchObject({ changes: { set: { model: 'gpt-5.5', effort: 'xhigh' } } });
+  });
+
   it("refuses the harness first, then the model, an empty prompt and a missing repo", () => {
     const event = { type: 'adhoc', prompt: ' ', repoRoot: '', model: ' ' } as const;
 

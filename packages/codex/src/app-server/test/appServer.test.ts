@@ -160,6 +160,20 @@ describe('Codex app-server runner', () => {
     expect(await p.runner.installHooks()).toBeNull(); expect(p.runner.markers([]).size).toBe(0);
   });
 
+  it('starts a thread with its effort in the config beside the sandbox keys, and a faster service tier, but none for standard', async () => {
+    const p = setup();
+    await p.runner.start({ ...p.action, effort: 'xhigh', speed: 'priority' });
+    const params = p.sent.find(m => m['method'] === 'thread/start')?.['params'] as Json;
+    expect(params).toMatchObject({ serviceTier: 'priority', config: { model_reasoning_effort: 'xhigh' } });
+    expect(Object.keys(params['config'] as Json).length).toBeGreaterThan(1);
+
+    const q = setup();
+    await q.runner.start({ ...q.action, effort: null, speed: 'standard' });
+    const plain = q.sent.find(m => m['method'] === 'thread/start')?.['params'] as Json;
+    expect(plain).not.toHaveProperty('serviceTier');
+    expect(plain['config']).not.toHaveProperty('model_reasoning_effort');
+  });
+
   it('leaves a promptless thread idle and refuses unsupported modes', async () => {
     const p = setup();
     expect(await p.runner.start({ ...p.action, permissionMode: 'manual' })).toEqual({ error: 'Codex cannot use permission mode manual.' });

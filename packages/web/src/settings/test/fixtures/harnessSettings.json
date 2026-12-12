@@ -9,6 +9,38 @@
         "hint": "Claude's default"
       },
       {
+        "key": "effort",
+        "label": "Effort",
+        "type": "text",
+        "default": "",
+        "hint": "The model's default"
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "type": "text",
+        "default": "",
+        "hint": "The model's default"
+      },
+      {
+        "key": "providers",
+        "label": "Model providers shown",
+        "type": "map",
+        "options": [
+          "shown",
+          "hidden"
+        ]
+      },
+      {
+        "key": "models",
+        "label": "Models shown",
+        "type": "map",
+        "options": [
+          "shown",
+          "hidden"
+        ]
+      },
+      {
         "key": "permissionMode",
         "label": "Permission mode",
         "type": "select",
@@ -103,6 +135,38 @@
         "type": "text",
         "default": "",
         "hint": "Codex's default"
+      },
+      {
+        "key": "effort",
+        "label": "Effort",
+        "type": "text",
+        "default": "",
+        "hint": "The model's default"
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "type": "text",
+        "default": "",
+        "hint": "The model's default"
+      },
+      {
+        "key": "providers",
+        "label": "Model providers shown",
+        "type": "map",
+        "options": [
+          "shown",
+          "hidden"
+        ]
+      },
+      {
+        "key": "models",
+        "label": "Models shown",
+        "type": "map",
+        "options": [
+          "shown",
+          "hidden"
+        ]
       },
       {
         "key": "permissionMode",

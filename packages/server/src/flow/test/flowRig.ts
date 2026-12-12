@@ -1,3 +1,4 @@
+import type { HarnessModels } from '@volant/shared/models';
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
 import type { ModeSupport, HarnessInstructions, SessionLaunch } from '../../../../domain/src/contract/harness.js';
@@ -60,7 +61,7 @@ export function settings(
   return {
     plugins: [],
     sessions: { ...DEFAULT_SETTINGS.sessions, ...patch.sessions },
-    models: { default: { harness: patch.harness ?? DEFAULT_SETTINGS.models.default.harness } },
+    models: { default: { harness: patch.harness ?? DEFAULT_SETTINGS.models.default.harness }, generations: DEFAULT_SETTINGS.models.generations },
     harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, ...patch.harnesses?.[id] }])),
     triage: { ...DEFAULT_SETTINGS.triage, ...patch.triage },
     repos: patch.repos ?? [
@@ -101,6 +102,10 @@ export class Rig {
   readonly #harnesses = builtInSessions(() => this.settings.sessions.installHooks);
   /** Sessions whose conversation holds an unanswered question card, as the server reads it. */
   readonly questionCards = new Set<string>();
+  /** Each harness's model list, which starts resolve against; none by default. */
+  readonly modelLists = new Map<string, HarnessModels>();
+  /** What starts logged. */
+  readonly logs: string[] = [];
   /** The sessions the server's resume guard holds leftover pids for. */
   readonly guarded = new Set<string>();
   /** Folders a test removed: a worktree here no longer counts as linked nor takes a session; every other folder exists. */
@@ -148,7 +153,7 @@ export class Rig {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (harness) => this.#harnesses[harness]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), instructions: (harness) => this.instructions(harness), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
+      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (harness) => this.#harnesses[harness]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), modelList: (harness) => this.modelLists.get(harness) ?? null, log: (line) => this.logs.push(line), instructions: (harness) => this.instructions(harness), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
     );
   }
 

@@ -2,7 +2,8 @@ import type { Immediacy, LimitReading, HarnessRecord, Session, SessionMode, Sess
 import type { Field } from '@volant/shared/settings/field';
 import type { ConversationHarness } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
-import type { ModelChoice, HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessModels } from '@volant/shared/models';
 import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { FocusPage } from './source.js';
@@ -172,6 +173,8 @@ export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   environment?: readonly string[];
   /** Its program; the server finds it, from `harnesses.<id>.path` or its own lookup, and gives every run of it the launch it found (`HarnessPorts.launch`). */
   program: HarnessProgram;
+  /** The model provider its own sign-in serves, such as `anthropic`; another company's models it serves through a configured endpoint are hidden by default. */
+  ownProvider?: string;
 }
 
 /**
@@ -250,10 +253,10 @@ export interface HarnessKind extends HarnessDeclaration {
   /** Stops the timers and watches it started and closes its connections, once no operation of the server uses them; never ends a session. */
   close(): void;
   /**
-   * Its configured model, '' for its CLI's default, and the New session form's choices; `named` holds the other models settings.json
-   * names that may be its own: the triage model and its task playbooks' models, without those another registered harness owns.
+   * Its models, read through its program or from its own catalog, under its settings `values`; each family newest first. Rejects when the list
+   * cannot be read.
    */
-  models(settings: HarnessValues, named: readonly string[]): Promise<{ configured: string; choices: ModelChoice[] }>;
+  models(values: HarnessValues): Promise<HarnessModels>;
   /** Triage in its CLI. */
   classify(input: ClassifyInput, settings: HarnessValues): Promise<ClassifyResult>;
   /** Its choices for a new session in `mode`, with `newUuid` for the IDs it picks; no side effect. */
@@ -377,7 +380,11 @@ export type StartAction = {
   contract: string;
   name: string;
   permissionMode: PermissionMode;
+  /** The model ID it starts with; null for its harness's default. */
   model: string | null;
+  /** The effort and speed it starts with, from the harness model's own lists; null for the model's defaults. A `standard` speed asks for no faster tier. */
+  effort: string | null;
+  speed: string | null;
   /** The mode it starts in: one of its harness's modes, and for `together`, `structured`, which drives it. */
   mode: SessionMode;
 } & SessionLaunch;
@@ -474,7 +481,7 @@ export interface SessionRunner {
    * confirm the spawn, which may have run.
    */
   resumeHeld?(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort'>,
     permissionMode: PermissionMode,
     label: string,
     launchId?: string,
@@ -540,7 +547,10 @@ export interface TitleReader {
 /** What a resume of a session starts with from its work item, as its start had them. */
 export interface ResumeLaunch {
   permissionMode: PermissionMode;
-  /** The model a promptless session's fresh start takes: the work item's, or the default one. A resume passes none, so the CLI keeps the session's. */
+  /**
+   * The model a promptless session's fresh start takes: the one the session launched with, or for a session from before choices were recorded,
+   * the work item's or the default one. A resume passes none, so the CLI keeps the session's.
+   */
   model: string | null;
   /** The holder's label for the session. */
   label: string;

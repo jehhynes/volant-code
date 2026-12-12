@@ -1,6 +1,6 @@
 // The Model list of the New session form and of New session in this work item…'s draft: Default, the harness's choices and Other…, which
 // shows a text box for the model's name.
-import type { ModelChoice, HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { ModelOption, HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { OTHER_MODEL } from './newSession.js';
 
 /** What a Model list shows: the harness chosen, the harnesses installed, each one's configured model and choices, and the model chosen. */
@@ -9,7 +9,7 @@ export interface ModelShown {
   readonly installed: ReadonlyArray<Readonly<HarnessDescriptor>> | null;
   /** Each harness's configured model, which Default names. */
   readonly models: Readonly<Record<string, string>>;
-  readonly choices: Readonly<Record<string, ReadonlyArray<Readonly<ModelChoice>>>>;
+  readonly choices: Readonly<Record<string, ReadonlyArray<Readonly<ModelOption>>>>;
   /** '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
   readonly model: string;
   readonly otherModel: string;

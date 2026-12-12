@@ -1,6 +1,6 @@
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
-import { programFields } from '@volant/domain/harnesses/harness';
+import { modelFields, programFields } from '@volant/domain/harnesses/harness';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
 import type { SessionMode } from '@volant/shared/sessionMode';
 
@@ -11,6 +11,7 @@ export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'ma
 export const CLAUDE_SETTINGS: HarnessSettings = {
   fields: [
     { key: 'model', label: 'Model', type: 'text', default: '', hint: "Claude's default" },
+    ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
     // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).
     { key: 'mode', label: 'Mode', type: 'select', default: 'terminal', options: SESSION_MODES, help: 'New Claude sessions run in this mode. A session keeps its mode until you switch it on its Console tab.' },
@@ -46,10 +47,15 @@ export function claudeMode(values: HarnessValues): SessionMode {
   return SESSION_MODES.find((one) => one === values['mode']) ?? 'terminal';
 }
 
-/** Claude Code's stable model aliases, which follow each new model version. */
-export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
+/** The families Claude Code has an alias for, in its order; each alias follows its family's newest model. */
+export const CLAUDE_ALIAS_FAMILIES = ['fable', 'opus', 'sonnet', 'haiku'];
 
-/** Whether a model name is Claude's: a full Claude model name or one of Claude Code's aliases. */
+/** Claude Code's stable model aliases, with the 1M-context ones. */
+export const CLAUDE_ALIASES = [...CLAUDE_ALIAS_FAMILIES, 'opus[1m]', 'sonnet[1m]'];
+
+const OWNED = new RegExp(`^(claude(?:-|$)|(?:${CLAUDE_ALIAS_FAMILIES.join('|')})(?:\\[|$))`);
+
+/** Whether a model name is Claude's: a full Claude model name or one of Claude Code's aliases, with or without a context suffix such as `[1m]`. */
 export function claudeOwnsModel(model: string): boolean {
-  return /^(claude(?:-|$)|sonnet(?:\[|$)|opus(?:\[|$)|haiku(?:\[|$))/.test(model.toLowerCase());
+  return OWNED.test(model.toLowerCase());
 }

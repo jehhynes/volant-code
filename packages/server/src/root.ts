@@ -248,6 +248,13 @@ export function composeServices(parts: ServiceParts): Services {
     exec: parts.exec,
     env: parts.env,
     osHome: parts.osHome,
+    // Registered below, before the first run reads a list.
+    models: (id, values) => {
+      const kind = harnesses.get(id);
+
+      return kind === undefined ? Promise.reject(new Error(`${id} is not registered.`)) : kind.models(values);
+    },
+    generations: () => config.current().settings.models.generations,
     // A status change re-runs the queue; one before the services start is applied when they do.
     changed: () => {
       changed();
@@ -783,7 +790,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       handoffs: new Handoffs({
         sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId),
         harnesses: registered,
-        installed: () => installedHarnesses(registered, () => config.current(), (id) => startAllowed(services.detection.status(id), 'continue')),
+        installed: () => installedHarnesses(registered, () => config.current(), (id) => startAllowed(services.detection.status(id), 'continue'), (id) => services.detection.modelList(id)),
         start: (workItemId, prompt, harness, model, made, carried) => flow.startItemSession(workItemId, prompt, harness, model, made, carried),
         artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, settings().sessions.artifactsFolder),
         now,

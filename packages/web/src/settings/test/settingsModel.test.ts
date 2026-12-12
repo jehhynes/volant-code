@@ -40,9 +40,11 @@ describe('the Settings model (settingsModel.ts)', () => {
     };
     const state = new EditorState(parseConfig(config({ harnesses: { acme: { mode: 'bold' } } }, { harnesses: ['acme'], harnessLabels: { acme: 'Acme' }, harnessSettings: { acme } })));
     const modes = [{ value: 'careful', label: 'careful' }, { value: 'bold', label: 'bold' }];
-    const [head, card, ...rest] = pageSections(state, 'harnesses');
+    const [head, card, generations, ...rest] = pageSections(state, 'harnesses');
 
     expect(rest).toEqual([]);
+    // Below the cards: the generations every harness's Models shown takes.
+    expect(generations!.fields.map((field) => field.path)).toEqual(['models.generations']);
     expect(head!.fields[0]).toMatchObject({ path: 'models.default.harness', placeholder: 'acme', options: [{ value: 'acme', label: 'Acme' }] });
     // The card holds every field the harness declares; its local-only ones (`advanced`) only on this computer's page.
     expect(card).toEqual({

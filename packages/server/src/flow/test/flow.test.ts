@@ -170,6 +170,8 @@ describe('triage', () => {
       name: 'volant · dev:question · github 1',
       permissionMode: 'plan',
       model: 'opus',
+      effort: null,
+      speed: null,
       mode: 'terminal',
       harnessRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',

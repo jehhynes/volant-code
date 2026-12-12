@@ -1,4 +1,4 @@
-import type { ClassifyInput, HarnessValues, StartAction, StopAction, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
+import type { ClassifyInput, StartAction, StopAction, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
 import type { PolledTicket, SourcePlugin } from '@volant/domain/contract/source';
 import type { Session } from '@volant/domain/model';
 import type { ConversationPorts } from '@volant/domain/contract/conversation';
@@ -62,7 +62,7 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
     },
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => {},
-    models: async (settings: HarnessValues) => ({ configured: settings['model'] as string, choices: [{ id: 'acme-small', label: 'Acme small' }] }),
+    models: async () => ({ from: 'listed', at: 0, providers: [], models: [{ harness: 'acme', id: 'acme-small', label: 'Acme small', coding: true, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in' }] }),
     classify: async (input) => {
       script.classified.push(input);
       return { playbook: 'desk:fix', immediacy: null, severity: null, focus: null };
@@ -204,7 +204,7 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     // New session offers Acme alone, as the default, with its configured model and its choices.
     expect(await routeOf(app, HARNESS_LIST.path)({ pageKey: page })).toEqual({
       status: 200,
-      body: { defaultHarness: 'acme', harnesses: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }] }, modes: { acme: null }, warnings: {}, unavailable: {}, statuses: { acme: 'ready' } },
+      body: { defaultHarness: 'acme', harnesses: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }, { id: 'acme-large', label: 'acme-large' }] }, lists: { acme: { providers: [], models: [expect.objectContaining({ id: 'acme-small', shown: true, rule: 'newest' })] } }, modes: { acme: null }, warnings: {}, unavailable: {}, statuses: { acme: 'ready' } },
     });
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'claude', prompt: 'Hello' })).toEqual({ status: 400, body: { error: 'Choose Acme.' } });
 

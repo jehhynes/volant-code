@@ -139,8 +139,8 @@ describe("the New session form's routes", () => {
     expect(created.at(-1)).toMatchObject({ kind: 'task', prompt: 'Later', start: false, model: 'opus' });
     // A task needs a message; bad fields, a harness that is not registered, a missing or relative folder and the flow's refusal create nothing.
     expect(await answer(NEW_SESSION.path, { opId: 's5', folder, harness: 'claude', prompt: ' ', run: 'wait' })).toEqual({ status: 400, body: { error: 'A task needs a first message.' } });
-    for (const bad of [{ run: 'later' }, { model: ' ' }, { model: 'm'.repeat(201) }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
-      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, prompt?, run?, mode?}.', code: 'invalid-input' } });
+    for (const bad of [{ run: 'later' }, { model: ' ' }, { model: 'm'.repeat(201) }, { effort: ' ' }, { effort: 'e'.repeat(41) }, { speed: 7 }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
+      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, effort?, speed?, prompt?, run?, mode?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     // A folder deleted after the form listed it, and a file, are each refused in the words a start and a resume use.
@@ -157,6 +157,39 @@ describe("the New session form's routes", () => {
     expect(created).toHaveLength(6);
     expect(shown).toHaveLength(5);
     expect([harnessChoiceError([]), harnessChoiceError(['Claude']), harnessChoiceError(['Ada', 'Ben', 'Claude'])]).toEqual(['No harness is registered.', 'Choose Claude.', 'Choose Ada, Ben or Claude.']);
+  });
+
+  it("passes the form's effort and speed to the session or task, and keys a repeat by them only when sent", async () => {
+    const levels: unknown[] = [];
+    const { answer, store } = setup({
+      newStandalone: (_folder, _harness, _model, _prompt, made, _mode, chosen) => {
+        levels.push(chosen);
+        made(60 + levels.length);
+        return { workItemId: 60 + levels.length };
+      },
+      newTask: (_folder, _harness, _model, _prompt, _start, made, _mode, chosen) => {
+        levels.push(chosen);
+        made(60 + levels.length);
+        return { workItemId: 60 + levels.length };
+      },
+    });
+    const folder = join(dir, 'work');
+
+    mkdirSync(folder, { recursive: true });
+
+    const real = realpathSync.native(folder);
+
+    expect(await answer(NEW_SESSION.path, { opId: 'e1', folder, harness: 'codex', model: 'gpt-5.5', effort: ' high ', speed: 'fast' })).toMatchObject({ status: 200, body: { workItemId: 61 } });
+    expect(await answer(NEW_SESSION.path, { opId: 'e2', folder, harness: 'codex', prompt: 'Sweep', run: 'queue', effort: 'low', speed: null })).toMatchObject({ status: 200, body: { workItemId: 62 } });
+    expect(levels).toEqual([{ effort: 'high', speed: 'fast' }, { effort: 'low' }]);
+    // The same opId with another effort, or without it, is another request.
+    expect((await answer(NEW_SESSION.path, { opId: 'e1', folder, harness: 'codex', model: 'gpt-5.5', effort: 'low', speed: 'fast' })).status).toBe(409);
+    expect((await answer(NEW_SESSION.path, { opId: 'e1', folder, harness: 'codex', model: 'gpt-5.5' })).status).toBe(409);
+    expect(await answer(NEW_SESSION.path, { opId: 'e1', folder, harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast' })).toMatchObject({ status: 200, body: { workItemId: 61 } });
+    // A send from a page that sends neither, stored under the key it had before they could be chosen, answers a retry with its work item.
+    record(store.operations, operationKey('sign-in-a', 'new-session', 'old', [folder, 'codex', null, null, 'now']), { workItemId: 9, folder: real, run: 'now' }, 1);
+    expect(await answer(NEW_SESSION.path, { opId: 'old', folder, harness: 'codex' })).toEqual({ status: 200, body: { workItemId: 9, folder: real, run: 'now' } });
+    expect(levels).toHaveLength(2);
   });
 
   it('keeps a paired device to folders in the recent folders, repo roots and worktrees, and lists folders without dot folders, build output or links out', async () => {
@@ -328,6 +361,43 @@ describe("the New session form's routes", () => {
     record(store.operations, operationKey('sign-in', 'new-conversation', 'old', [3, 'Hi', 'codex']), { workItemId: 3, sessionId: 'old-1' }, 1);
     expect(await ask({ opId: 'old', harness: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'old-1' } });
     expect(made).toHaveLength(2);
+  });
+
+  it("starts New session in this work item…'s session with the draft's effort and speed, once per opId and choice", async () => {
+    const made: unknown[] = [];
+    let scopes: PageScopes | null = null;
+    const { answer, store } = setup({
+      newItemSession: async (_workItemId, _prompt, _harness, _model, recorded, _mode, levels) => {
+        made.push(levels);
+        recorded(`new-${made.length}`);
+        return { sessionId: `new-${made.length}` };
+      },
+      actor: () => 'sign-in',
+      show: (key, workItemId) => void scopes!.select(key, workItemId),
+    });
+    const view = world();
+
+    scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => 'pk' });
+    stored(store, view);
+    scopes.update(view.view);
+
+    const page = scopes.openPage();
+
+    scopes.select(page, 3);
+
+    const ask = (body: Record<string, unknown>) => answer(PAGE_SESSION.path, { pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, text: 'Hi', harness: 'codex', ...body }, { key: page, scopes: scopes! });
+
+    expect((await ask({ opId: 'e', effort: 'x'.repeat(41) })).status).toBe(400);
+    expect((await ask({ opId: 'e', speed: '' })).status).toBe(400);
+    expect(await ask({ opId: 'e', effort: 'xhigh' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(await ask({ opId: 'f', model: 'gpt-5.5', speed: 'fast' })).toMatchObject({ status: 200 });
+    expect(await ask({ opId: 'g' })).toMatchObject({ status: 200 });
+    expect(made).toEqual([{ effort: 'xhigh' }, { speed: 'fast' }, {}]);
+    // A retry with the same effort answers the first session; another effort, or none, under the same opId is refused.
+    expect(await ask({ opId: 'e', effort: 'xhigh' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect((await ask({ opId: 'e', effort: 'low' })).status).toBe(409);
+    expect((await ask({ opId: 'e' })).status).toBe(409);
+    expect(made).toHaveLength(3);
   });
 
   it('answers a retry sent while the start waits for the sessions it stopped with that start, and refuses its opId with other details', async () => {

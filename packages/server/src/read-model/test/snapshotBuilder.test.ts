@@ -45,7 +45,7 @@ describe('buildSnapshot', () => {
 
   it("carries the registered harnesses, and names each work item's harness: its latest session's, else the one it starts in", () => {
     const store = storeWithItem();
-    const codex = { ...inputs(), settings: { ...inputs().settings, models: { default: { harness: 'codex' } } } };
+    const codex = { ...inputs(), settings: { ...inputs().settings, models: { ...inputs().settings.models, default: { harness: 'codex' } } } };
 
     try {
       expect(buildSnapshot(store, inputs(), BUILT_IN_HARNESSES).harnesses.map((one) => one.id)).toEqual(['claude', 'codex']);
