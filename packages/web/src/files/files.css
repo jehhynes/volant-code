@@ -1,4 +1,4 @@
-/* Files and artifacts (files/): the file viewer, the artifact list, an artifact's or a file's head and body, and a Markdown artifact in a window of its own. */
+/* Files and artifacts (files/): the file viewer, the timeline's artifact card, an artifact's or a file's head and body, and a Markdown artifact in a window of its own. */
 /* The file viewer (fileView.tsx): its head names the file, its title then its path cut from the start, muted, so the name stays; its body fills
    the rest, code edge to edge. */
 .file-name { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: var(--vc-gap-inline); overflow: hidden;
@@ -14,9 +14,7 @@
 .file-body > .diff-view.local-code { flex: 1; height: auto; min-height: 0; }
 .file-body > .empty { padding: 0 calc(var(--vc-space) * 3); }
 /* Why a file does not show, such as a paired device's refusal, in line with the head. */
-/* The artifact list. */
-.artifact-list { max-width: 900px; margin: 0 auto; }
-.artifact-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--vc-space); }
+/* An artifact's card in the timeline (timeline.tsx). */
 .artifact-open { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); background: transparent; color: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
 }
@@ -46,11 +44,5 @@ body.artifact-window { display: flex; flex-direction: column; background: var(--
 .media { display: block; max-width: 100%; margin: calc(var(--vc-space) * 4) auto; }
 /* A file's picture opens the picture viewer (fileRenderers.tsx). */
 img.media[data-action="view-picture"] { cursor: zoom-in; }
-:where(html:not(.phone)) .detail .artifact-list { max-width: none; }
 :where(html:not(.phone)) .detail .artifact-doc { --vc-doc-width: 100%; }
 .scroll.framed { display: flex; flex-direction: column; overflow: hidden; padding: 0 0 var(--vc-end); }
-/* The Artifacts tab's Archived row, which shows or hides the artifacts archived on this device under it. */
-.artifact-archived { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; border: none; border-radius: var(--vc-radius-container); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); background: transparent; color: var(--vc-muted); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
-  & .count { padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-caption); background: color-mix(in srgb, var(--vc-foreground) 10%, transparent); color: var(--vc-foreground); }
-}

@@ -12,7 +12,7 @@ import { usePanePlace, useScrollPlace } from '../shell/panes.js';
 import { useSlice } from '../shell/store.js';
 import type { Readable, Store } from '../shell/store.js';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
-import { artifactFileSpec, renderArtifacts } from './artifacts.js';
+import { artifactFileSpec } from './artifacts.js';
 import { FileViewer } from './fileView.js';
 import type { FileViews } from './fileView.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath } from './localLinks.js';
@@ -25,8 +25,8 @@ export const ARTIFACT_DOCS_KEPT = 8;
 
 export interface ArtifactReader {
   /**
-   * The Artifacts tab's pane for a work item: the chosen artifact in the file viewer, its document back at the place it was left in, else the
-   * list of artifacts, as before the page has a key.
+   * The Artifacts tab's pane for a work item: the chosen artifact in the file viewer, its document back at the place it was left in; a note
+   * before the page has a key. The tab shows only while an artifact is chosen (`artifactsKind`), so none chosen draws nothing.
    */
   Pane(props: { chosen: ArtifactView | undefined; workItemId: number | null }): ComponentChild;
   /** Whether an artifact shows as code: text, data and code, or Markdown showing its source. */
@@ -42,17 +42,15 @@ type Doc = { readonly updatedAt: number; readonly html: Markup | null | undefine
 /**
  * The artifacts' reader, which adds the `artifactDocs` slice: the latest version of each open artifact's document, read with `fetch` by the page
  * key (`link`) for the work item the session shows (`session`) from the artifacts' slice, shown by the file viewer (`views`); a document comes
- * back to the place this tab kept for it (`useScrollPlace`). `open` opens an artifact's tab from the Artifacts tab's list.
+ * back to the place this tab kept for it (`useScrollPlace`).
  */
 export function artifactReader(
   store: Store,
   fetch: typeof globalThis.fetch,
-  now: () => number,
   views: FileViews,
-  artifacts: Pick<ArtifactsSlice, 'list' | 'dir' | 'archived'>,
+  artifacts: Pick<ArtifactsSlice, 'list' | 'dir'>,
   link: { key(): PageKey | null },
   session: { scope(): ScopeView | null },
-  open: (path: string) => void,
 ): ArtifactReader {
   /** Each open artifact's Markdown markup by its path and version (null when it could not be read or is code, undefined while it loads). */
   const docs = store.own<'artifactDocs', ReadonlyMap<string, Doc>>('artifactDocs', new Map());
@@ -155,8 +153,12 @@ export function artifactReader(
       chosen !== undefined && !asCode && (!read(chosen) || (current && doc?.html !== undefined)),
     );
 
-    if (chosen === undefined || key === null) {
-      return renderArtifacts(artifacts.list(), now(), open, artifacts.archived());
+    if (chosen === undefined) {
+      return null;
+    }
+
+    if (key === null) {
+      return h('p', { class: 'empty' }, 'Connecting to the server…');
     }
 
     return h(FileViewer, {

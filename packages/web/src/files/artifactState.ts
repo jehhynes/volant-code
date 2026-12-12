@@ -102,8 +102,8 @@ export function byActivity<A extends ArtifactView>(artifacts: readonly A[], open
 }
 
 /**
- * The artifacts by their last change or announcement (`changedAt`), the latest first, then by name: the one order of the artifact tabs, More's
- * artifact rows and the Artifacts tab's list. An opening does not move one (operator decision 2026-12-12).
+ * The artifacts by their last change or announcement (`changedAt`), the latest first, then by name: the one order of the artifact tabs and More's
+ * artifact rows. An opening does not move one (operator decision 2026-12-12).
  */
 export function byChange<A extends ArtifactView>(artifacts: readonly A[]): A[] {
   return latestFirst(artifacts, changedAt);

@@ -40,12 +40,10 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
 
         return text === undefined ? new Response('', { status: 404 }) : new Response(text, { status: 200 });
       }) as typeof fetch,
-      () => 2_000,
       new FileViews(store, { loadDiff: async () => null, now: () => 2_000 }, { quote: () => {} }, { scope: () => now.scope }),
-      { list: () => now.artifacts, dir: () => 'D:/w/.wip', archived: () => new Set() },
+      { list: () => now.artifacts, dir: () => 'D:/w/.wip' },
       { key: () => keyOf(now.key) },
       { scope: () => now.scope },
-      () => {},
     );
     // The documents' changes, after each of which the page draws.
     const changed = vi.fn();
@@ -140,7 +138,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     host.remove();
   });
 
-  it('says a document could not be read, shows text artifacts as code, and lists the artifacts before the page has a key', async () => {
+  it('says a document could not be read, shows text artifacts as code, and waits for a page key', async () => {
     const { reader, now, host, tree, show } = build({});
 
     show(artifact('chat/plan.md'));
@@ -152,8 +150,9 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
 
     now.key = null;
     show(artifact('chat/plan.md'));
-    // Changed at the same time, they list by name.
-    expect([...host.querySelectorAll('.artifact-list .artifact-title')].map((one) => one.textContent)).toEqual(['chat/other.md', 'chat/plan.md']);
+    expect(host.textContent).toBe('Connecting to the server…');
+    show(undefined);
+    expect(host.textContent).toBe('');
     mount(tree, null);
     host.remove();
   });

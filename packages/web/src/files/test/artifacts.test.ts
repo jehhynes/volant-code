@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderArtifacts, artifactFileSpec } from '../artifacts.js';
+import { artifactFileSpec } from '../artifacts.js';
 import { h } from 'preact';
 import { FileViewer, FileViews } from '../fileView.js';
 import { Store } from '../../shell/store.js';
@@ -7,18 +7,10 @@ import { artifactUrl } from '../artifactFiles.js';
 import { markdownBody } from '../../markdown/markdown.js';
 import type { Markup } from '../../markdown/markdown.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
-import { html } from '../../test/html.js';
 import { artifact as pageArtifact, showPane } from '../../test/pageFixtures.js';
 import { OTHER, pageKey } from '../../test/pageKeys.js';
 
 const artifact = (path: string, type: ArtifactView['type'], patch: Partial<ArtifactView> = {}): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: 'Rollout steps', ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt: 1_000, ...patch });
-const parse = (markup: string): HTMLElement => {
-  const root = document.createElement('div');
-
-  root.innerHTML = markup;
-
-  return root;
-};
 /** An open artifact as the file viewer draws it into a pane of its own. */
 const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined; text?: string | null }, now = 1500): string => {
   const pane = document.createElement('div');
@@ -30,37 +22,6 @@ const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined
 };
 
 describe('artifacts', () => {
-
-  it('shows an artifact\'s type, icon, title and age instead of its kind in the Artifacts tab', () => {
-    const root = parse(html(renderArtifacts([artifact('chat/plan.pdf', 'file')], 1_000 + 4 * 60_000, () => {})));
-    const open = root.querySelector('.artifact-open')!;
-
-    expect(open.querySelector('.artifact-type.codicon-file-pdf')!.getAttribute('aria-label')).toBe('PDF');
-    expect(open.querySelector('.artifact-title')!.textContent).toBe('Rollout steps');
-    expect(open.querySelector('.artifact-age')!.textContent).toBe('4 min ago');
-    expect(open.textContent).not.toContain('plan');
-    expect(root.querySelector('.artifact-kind')).toBeNull();
-  });
-
-  it("lists the artifacts in More's order, the latest change or announcement first, the archived ones under Show more in the same order", () => {
-    const MIN = 60_000;
-    const list = [artifact('@1/a.md', 'markdown', { updatedAt: 1_000 }), artifact('@2/b.md', 'markdown', { updatedAt: 1_000 + MIN }), artifact('@3/c.md', 'markdown', { updatedAt: 1_000, announcedAt: 1_000 + 2 * MIN }), artifact('@4/d.md', 'markdown', { updatedAt: 500 }), artifact('@5/e.md', 'markdown', { updatedAt: 900 })];
-    const root = parse(html(renderArtifacts(list, 1_000 + 5 * MIN, () => {}, new Set(['@4/d.md', '@5/e.md'])), '[data-action="archived-artifacts"]'));
-
-    expect([...root.querySelectorAll<HTMLElement>('.artifact-list button')].map((one) => one.dataset['path'] ?? one.getAttribute('aria-label'))).toEqual(['@3/c.md', '@2/b.md', '@1/a.md', 'Show less, 2', '@5/e.md', '@4/d.md']);
-    // The announced c is aged by its announcement.
-    expect(root.querySelector('[data-path="@3/c.md"] .artifact-age')!.textContent).toBe('3 min ago');
-  });
-
-  it('lists the archived artifacts under a collapsed Archived row, which shows them once pressed', () => {
-    const list = [artifact('@1/new.md', 'markdown'), artifact('@2/old.md', 'markdown'), artifact('@3/older.md', 'markdown')];
-    const rows = (markup: string) => [...parse(markup).querySelectorAll<HTMLElement>('.artifact-list button')].map((one) => one.dataset['path'] ?? one.getAttribute('aria-label'));
-
-    expect(rows(html(renderArtifacts(list, 1_000, () => {}, new Set(['@2/old.md', '@3/older.md']))))).toEqual(['@1/new.md', 'Show more, 2']);
-    expect(rows(html(renderArtifacts(list, 1_000, () => {}, new Set(['@2/old.md', '@3/older.md'])), '[data-action="archived-artifacts"]'))).toEqual(['@1/new.md', 'Show less, 2', '@2/old.md', '@3/older.md']);
-    expect(rows(html(renderArtifacts(list, 1_000, () => {})))).toEqual(['@1/new.md', '@2/old.md', '@3/older.md']);
-  });
-
   it('opens a page artifact in a sandboxed frame with an opaque origin, and an SVG, which runs no script as a picture, and media in the page', () => {
     const page = drawArtifact(pageArtifact('chat/p.html', 'html', 'html'));
     const svg = drawArtifact(pageArtifact('chat/p.svg', 'image', 'svg'));

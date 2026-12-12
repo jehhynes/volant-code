@@ -152,7 +152,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     inView: () => document.visibilityState === 'visible' && fileShown(),
   });
   // An artifact's reader, which draws the artifact chosen, and the file tabs' places.
-  const reader = artifactReader(store, timedFetch(ports.requests, READ_MS), () => ports.now(), views, artifacts, link, session, (path) => openArtifactTab(path));
+  const reader = artifactReader(store, timedFetch(ports.requests, READ_MS), views, artifacts, link, session);
 
   const artifactsTab: TabKind = artifactsKind({
     artifacts: artifacts.list,

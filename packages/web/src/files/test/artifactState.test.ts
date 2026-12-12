@@ -80,7 +80,7 @@ describe('the artifacts by activity', () => {
     expect(byActivity(list, undefined).map((one) => one.path)).toEqual(['chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
   });
 
-  it('orders them for the strip, More and the Artifacts tab by the later of their change and their announcement alone, then by name', () => {
+  it('orders them for the strip and More by the later of their change and their announcement alone, then by name', () => {
     const list = [0, 1, 2, 3, 4].map((index): ArtifactView => ({ ...artifact(index), updatedAt: 100 + index }));
     const announced = list.map((one) => (one.path === 'chat/a1.md' ? { ...one, announcedAt: 500 } : one));
 

@@ -409,6 +409,9 @@ describe('the page in use', () => {
     answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
     source.emit('artifact', { artifact: { path: '@1/reply.md' }, removed: true });
     await flush();
+    // The column shows Changes in its place, never an empty Artifacts pane.
+    expect(root.querySelector('#detail .tab.selected')?.classList.contains('changes-tab')).toBe(true);
+    expect(root.querySelector('#detail .artifact-tab')).toBeNull();
     await click('button.actions');
     await click('.actions-menu [data-action="row-report"]');
     await flush();
