@@ -6,7 +6,7 @@
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { timeAt } from '@volant/shared/time';
-import type { MessageView } from '@volant/shared/routes/conversationRoutes';
+import type { MessageHold, MessageView } from '@volant/shared/routes/conversationRoutes';
 import { COPIED_MS } from '../shell/clipboard.js';
 import { fullTime } from '../shell/formatTime.js';
 
@@ -51,10 +51,19 @@ export function voiceMark(item: { origin: string }, details: boolean): VNode | n
 }
 
 /**
- * A message's mark for an uncertain or unconfirmed delivery, for its meta line; null otherwise. An unconfirmed one offers Send again
+ * A message's mark for a held, uncertain or unconfirmed delivery, for its meta line; null otherwise. An unconfirmed one offers Send again
  * (`resend`), which puts its text back in the composer and sends nothing; without `resend` it offers none.
  */
 export function deliveryMark(item: MessageView, resend?: () => void): VNode | null {
+  if (item.delivery === 'open' && item.hold !== undefined) {
+    return (
+      <span class="delivery held" role="status">
+        <span class="codicon codicon-watch" aria-hidden="true"></span>
+        <span>{holdText(item.hold)}</span>
+      </span>
+    );
+  }
+
   if (item.delivery === 'unconfirmed') {
     return (
       <>
@@ -75,6 +84,18 @@ export function deliveryMark(item: MessageView, resend?: () => void): VNode | nu
       uncertain
     </span>
   ) : null;
+}
+
+/** Why an unsent message waits, as its meta line says it. */
+export function holdText(hold: MessageHold): string {
+  switch (hold.on) {
+    case 'permission':
+      return 'Waits for your answer to the permission prompt';
+    case 'queue':
+      return 'Waits behind your earlier message';
+    default:
+      return `Waits: ${hold.reason}`;
+  }
 }
 
 /** The copy button under a reply, shown on hover or focus; it copies the reply's text and briefly confirms when copied. */

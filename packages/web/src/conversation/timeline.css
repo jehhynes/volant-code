@@ -21,6 +21,10 @@
 }
 .meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
+/* A held message's reason may be long, so it shortens rather than pushing the time off the line. */
+.meta .delivery.held { flex: 0 1 auto; min-width: 0; color: var(--vc-muted);
+  & > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+}
 .meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { text-decoration: underline; } }
 }

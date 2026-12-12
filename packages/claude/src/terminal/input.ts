@@ -1,6 +1,7 @@
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
+import type { MessageHold } from '@volant/domain/contract/permission';
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
 /**
  * Typing a message into a held session: one input transaction per
@@ -433,7 +434,7 @@ export async function pasteAndSubmit(text: string, io: SubmitIo, options: Submit
  * What became of a typed message: `sent` once the transcript has it, or when the input box no longer holds it after an Enter; `not-sent` when nothing was typed,
  * or when Claude Code did not take it, with why.
  */
-export type InputOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string };
+export type InputOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string } | { delivery: 'held'; hold: MessageHold };
 
 /** When each step of one input transaction happened, in epoch milliseconds, for its timing line. */
 export interface InputSteps {
@@ -545,6 +546,10 @@ interface Transaction {
   combine: string | undefined;
   check(): string | null;
   reserve: SessionInputDeps['reserve'];
+  /** What holds its messages back now, such as an open permission request, checked under the reservation before typing. */
+  blocked?(): MessageHold | null;
+  /** Its place in the session's queue, which tells whether it was queued behind a transaction that was held. */
+  seq: number;
   /** Its text is fixed: the paste is about to be written, or it ended without one. */
   started: boolean;
   run: Promise<void>;
@@ -557,6 +562,15 @@ interface Transaction {
  */
 export class SessionInput {
   #tail: Promise<void> = Promise.resolve();
+  /** The last transaction's `seq`. */
+  #seq = 0;
+  /**
+   * The last `seq` queued when a transaction was held: those up to it, queued behind the held one, are held too, so the server's queue sends them
+   * again in their order, never before it.
+   */
+  #heldThrough = 0;
+  /** The reason the last message was held for, as logged. */
+  #holdLogged: string | null = null;
   /** The last transaction queued, which a new message may join until it starts. */
   #open: Transaction | null = null;
   /** The last screen read and what it showed, since polling while a message waits mostly reads an unchanged screen, and each replay waits on a timer. */
@@ -585,7 +599,7 @@ export class SessionInput {
   send(
     text: string,
     done: (outcome: InputOutcome) => void,
-    guard: Partial<Pick<SessionInputDeps, 'check' | 'reserve'>> & { pasting?(at: number): void; command?: boolean; steps?(steps: InputSteps): void; combine?: string } = {},
+    guard: Partial<Pick<SessionInputDeps, 'check' | 'reserve'>> & { pasting?(at: number): void; command?: boolean; steps?(steps: InputSteps): void; combine?: string; blocked?(): MessageHold | null } = {},
   ): Promise<void> {
     const message: QueuedMessage = { text, done, queuedAt: this.deps.now(), ...(guard.pasting === undefined ? {} : { pasting: guard.pasting }), ...(guard.steps === undefined ? {} : { steps: guard.steps }) };
     const command = guard.command === true;
@@ -601,7 +615,7 @@ export class SessionInput {
     }
 
     const steps: InputSteps = { queuedAt: message.queuedAt, startedAt: 0, readyAt: null, waited: null, reads: 0, readMs: 0, pastedAt: null, echoAt: null, missed: null, enterAt: null, enters: 0, confirmedAt: null };
-    const transaction: Transaction = { messages: [message], command, combine: guard.combine, check: guard.check ?? this.deps.check, reserve: guard.reserve ?? this.deps.reserve, started: false, run: Promise.resolve() };
+    const transaction: Transaction = { messages: [message], command, combine: guard.combine, check: guard.check ?? this.deps.check, reserve: guard.reserve ?? this.deps.reserve, ...(guard.blocked === undefined ? {} : { blocked: guard.blocked }), seq: ++this.#seq, started: false, run: Promise.resolve() };
     const report = (outcome: InputOutcome): void => {
       transaction.started = true;
 
@@ -811,9 +825,11 @@ export class SessionInput {
 
   /**
    * Waits until typing would disturb nothing, then holds the reservation; a refusal or an ended session means nothing was typed. The first
-   * message to a launch also waits for its input box, for at most `INPUT_BOX_WAIT_MS` while no menu shows, as a menu waits on the operator.
+   * message to a launch also waits for its input box, for at most `INPUT_BOX_WAIT_MS` while no menu shows. What waits on the operator, a menu or
+   * the operator's draft in the input box, or what `holds` names under the reservation, such as an open permission request, does not wait here:
+   * the messages go back to the server's queue as held, with why (design §7).
    */
-  async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps): Promise<Reservation> {
+  async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps, holds?: () => MessageHold | null): Promise<Reservation | { held: MessageHold }> {
     let logged: string | null = null;
     let boxSince = this.deps.now();
 
@@ -830,9 +846,22 @@ export class SessionInput {
       const box = this.#awaitsBox(screen, readIn);
       const blocked = blockedBy(screen, keyAt, now) ?? box;
 
-      if (screen.menu) {
-        boxSince = now;
-      } else if (box !== null && now - boxSince >= INPUT_BOX_WAIT_MS) {
+      const operator = screen.menu ? 'a menu is open in the terminal' : screen.draft !== '' ? "the terminal's input box holds a draft" : null;
+
+      if (operator !== null) {
+        // Once per reason, as the server's queue tries again each second. Never the draft's text: it is the operator's, and the log is readable
+        // from a paired device.
+        if (operator !== this.#holdLogged) {
+          this.#holdLogged = operator;
+          this.deps.log(`session ${this.sessionId}: your message waits: ${operator}`);
+        }
+
+        return { held: { on: 'session', reason: operator } };
+      }
+
+      this.#holdLogged = null;
+
+      if (box !== null && now - boxSince >= INPUT_BOX_WAIT_MS) {
         this.deps.log(`session ${this.sessionId}: a message was not typed: Claude Code did not show its input box within ${INPUT_BOX_WAIT_MS / 1000} seconds`, 'warn');
         return { refused: INPUT_BOX_MISSING };
       }
@@ -846,15 +875,22 @@ export class SessionInput {
 
         // The reservation may have waited for an end or a resume, so the screen is read again under it.
         let still: string | null;
+        let hold: MessageHold | null;
 
         try {
           const againIn = this.deps.launch?.() ?? null;
           const again = await this.#screen(steps);
 
           still = check() ?? blockedBy(again.screen, again.keyAt, this.deps.now()) ?? this.#awaitsBox(again.screen, againIn);
+          hold = still === null ? (holds?.() ?? null) : null;
         } catch (error) {
           reservation.release();
           throw error;
+        }
+
+        if (hold !== null) {
+          reservation.release();
+          return { held: hold };
         }
 
         if (still === null) {
@@ -876,18 +912,27 @@ export class SessionInput {
 
   async #type(transaction: Transaction, steps: InputSteps): Promise<InputOutcome> {
     const { reserve } = transaction;
-    let ready: Reservation;
+    let ready: Reservation | { held: MessageHold };
 
     steps.startedAt = this.deps.now();
 
+    if (transaction.seq <= this.#heldThrough) {
+      return { delivery: 'held', hold: { on: 'queue' } };
+    }
+
     try {
-      ready = await this.#ready(transaction.check, reserve, steps);
+      ready = await this.#ready(transaction.check, reserve, steps, transaction.blocked);
     } catch (error) {
       return { delivery: 'not-sent', error: (error as Error).message };
     }
 
     if ('refused' in ready) {
       return { delivery: 'not-sent', error: ready.refused };
+    }
+
+    if ('held' in ready) {
+      this.#heldThrough = this.#seq;
+      return { delivery: 'held', hold: ready.held };
     }
 
     // Every write goes only while the transaction still holds the session's lane.

@@ -61,6 +61,14 @@ export class StructuredInput {
         return;
       }
 
+      // An open permission prompt holds the message, which Claude would otherwise queue behind it.
+      const hold = guard.blocked?.() ?? null;
+
+      if (hold !== null) {
+        done({ delivery: 'held', hold });
+        return;
+      }
+
       const uuid = messageUuid(message.id);
 
       // Stored before the write, so a restart during it leaves a message `resolve` settles as uncertain, never one it may send again.

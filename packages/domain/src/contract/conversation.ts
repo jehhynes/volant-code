@@ -3,7 +3,7 @@ import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { LogLevel } from './log.js';
-import type { AnswerOut, AnswerScreen, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
+import type { AnswerOut, AnswerScreen, MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
 
 /** The lines of a reply read from one API message, which Claude Code writes one per content block. */
 export type ReplyBlock = { uuid: string | null; text: string };
@@ -61,8 +61,11 @@ export type Via = ConversationReply['source'];
  */
 export type Reservation = { current(): boolean; release(): void } | { refused: string };
 
-/** What became of a message the server handed a provider. */
-export type DeliveryOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string } | { delivery: 'uncertain'; error: string };
+/**
+ * What became of a message the server handed a provider. `held`: the provider wrote nothing, because what it checked under its reservation holds
+ * the message back, and hands it back to the server's queue (design §7).
+ */
+export type DeliveryOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string } | { delivery: 'uncertain'; error: string } | { delivery: 'held'; hold: MessageHold };
 
 /** A typed message's steps, as its provider describes them for the server log once its outcome is known. */
 export interface DeliverySteps {
@@ -84,6 +87,11 @@ export interface SendGuard {
   /** Messages with the same value may be delivered as one. */
   combine?: string;
   steps?(steps: DeliverySteps): void;
+  /**
+   * What holds the message back now, such as an open permission request, which the provider checks under its reservation immediately before
+   * writing; with one, it writes nothing and settles the message `held`.
+   */
+  blocked?(): MessageHold | null;
 }
 
 /** The server's checks around a message a stopped server left open, which the provider settles without sending it again. */

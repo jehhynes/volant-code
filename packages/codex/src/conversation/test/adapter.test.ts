@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session } from '@volant/domain/model';
 import type { ConversationPorts, ConversationSink, DeliveryOutcome } from '@volant/domain/contract/conversation';
+import type { MessageHold } from '@volant/domain/contract/permission';
 import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
@@ -77,8 +78,8 @@ function setup(sessions: Session[] = [thread()]) {
     messages.set(id, added);
     return added;
   };
-  const send = (session: Session, sent: ConversationMessage, text: string, guard: { check?: () => string | null; command?: boolean } = {}) =>
-    new Promise<DeliveryOutcome>((done) => adapter.send(session, sent, text, done, { check: guard.check ?? (() => null), reserve: async () => ({ current: () => true, release: () => {} }), ...(guard.command === undefined ? {} : { command: guard.command }) }));
+  const send = (session: Session, sent: ConversationMessage, text: string, guard: { check?: () => string | null; command?: boolean; blocked?: () => MessageHold | null } = {}) =>
+    new Promise<DeliveryOutcome>((done) => adapter.send(session, sent, text, done, { check: guard.check ?? (() => null), reserve: async () => ({ current: () => true, release: () => {} }), ...(guard.command === undefined ? {} : { command: guard.command }), ...(guard.blocked === undefined ? {} : { blocked: guard.blocked }) }));
 
   return { adapter, appServer, runner, stored, messages, written, logs, titles, message, send, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
 }
@@ -243,6 +244,25 @@ describe("Codex's conversation adapter", () => {
     c.stored.set('s1', thread({ releasing: true }));
     expect(await c.send(thread(), c.message('m6'), 'hi')).toEqual({ delivery: 'not-sent', error: 'This session is being released. Open it again before sending.' });
     expect(c.runner.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds a message while an approval is open, and when one opens while the connection is awaited, with nothing dispatched or marked pasted', async () => {
+    const c = setup();
+    const hold: MessageHold = { on: 'permission', requestId: 'c:1' };
+
+    expect(await c.send(thread(), c.message('m1'), 'hello', { blocked: () => hold })).toEqual({ delivery: 'held', hold });
+    expect(c.runner.send).not.toHaveBeenCalled();
+
+    // The runner checks again at its dispatch, as the app-server does once its connection is ready; the approval opened meanwhile.
+    let open = false;
+
+    c.runner.send.mockImplementationOnce(async (...args: unknown[]) => {
+      open = true;
+      const why = (args[5] as () => string | null)();
+      if (why !== null) throw new AppServerError(why, false, true);
+    });
+    expect(await c.send(thread(), c.message('m2'), 'hello', { blocked: () => (open ? hold : null) })).toEqual({ delivery: 'held', hold });
+    expect(c.messages.get('m2')?.pastedAt).toBeNull();
   });
 
   it("settles a send whose answer was lost from the thread's history, and leaves it uncertain when the history does not have it", async () => {

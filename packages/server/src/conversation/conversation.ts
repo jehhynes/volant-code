@@ -26,7 +26,7 @@ import type { ConversationDeps } from './conversationLog.js';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
 import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
-import type { ConversationHistoryRequest, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
+import type { ConversationHistoryRequest, MessageHold, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
 import type { RequestAnswer, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
@@ -64,6 +64,8 @@ export const CONVERSATION_POLL_MS = 300;
 export const PAGE_ITEMS = 100;
 /** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
 export const RELOAD_TO_ANSWER = 'Reload the page to answer this prompt.';
+/** How soon messages a provider held, as on a menu in the terminal, are tried again. */
+export const HELD_RETRY_MS = 1_000;
 
 /** How a session shows in a window's Conversation view. */
 export interface SessionView {
@@ -103,7 +105,7 @@ export interface SessionView {
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
-export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers'>;
+export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers'> & { hold?: MessageHold };
 /**
  * `provisional`: not in the transcript yet, so placed by when it was first seen (`inTranscript`); `unread`: it counts as unread and the operator
  * has not seen it.
@@ -456,6 +458,13 @@ export class ConversationService {
       this.#timer = null;
     }
 
+    clearTimeout(this.#retry ?? undefined);
+    this.#retry = null;
+    // Messages still queued stay open in the store, which the next server settles as not sent with their text back.
+    this.#waiting.clear();
+    this.#starts.clear();
+    this.#holds.clear();
+
     for (const folder of [...this.#artifacts.values(), ...this.#external.values()]) {
       folder.close();
     }
@@ -694,7 +703,7 @@ export class ConversationService {
       return;
     }
 
-    const item = change.type === 'message' ? itemView({ type: 'message', ...change.message }) : itemView({ type: 'reply', ...change.reply });
+    const item = change.type === 'message' ? this.#messageView(change.message) : itemView({ type: 'reply', ...change.reply });
     const keys = new Set(this.deps.pageScopes.showing(sessionId));
 
     if (change.type === 'message' && change.message.delivery !== 'not-sent' && !change.message.withdrawn && change.message.workItemId !== null) {
@@ -1024,7 +1033,7 @@ export class ConversationService {
     return {
       scope: view,
       sessions: session === null ? [] : [session],
-      items: page.items.filter((item) => !item.withdrawn).map(itemView),
+      items: page.items.filter((item) => !item.withdrawn).map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))),
       more: page.more,
       state,
       unread,
@@ -1191,6 +1200,8 @@ export class ConversationService {
   /** Sends each window its current session again when its state changed, which the header's icon shows. */
   sessionsChanged(): void {
     this.#sendSessions();
+    // A permission request that ended, or a view that changed, may let held messages go.
+    this.#pumpAll();
 
     // A state reported with `report stage`, or a newer session, which makes the state shown old.
     this.#stateChanged(this.deps.pageEvents.keys());
@@ -1392,11 +1403,18 @@ export class ConversationService {
       pasting: (at) => this.deps.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),
+      blocked: () => this.#blocked(sessionId),
       // Messages for the same launch may be typed as one; the usage limit's continue text has a guard of its own, so it goes alone.
       ...(options.guard === undefined ? { combine: toLaunch ?? '' } : {}),
     });
 
-    // The send runs until its outcome, so a server restart waits for it; one the paused server refuses is not sent.
+    // The send runs until its outcome, so a server restart waits for it; one the paused server refuses is not sent. A message that waits in the
+    // session's queue is not in it: it starts once nothing holds it back.
+    let started = false;
+    const start = (): void => {
+    const again = started;
+
+    started = true;
     const sending = this.deps.activity.run(
       'a message is being sent',
       () =>
@@ -1427,7 +1445,10 @@ export class ConversationService {
           // to the session as it stands, resuming it if it ended.
           const ending = this.deps.ending?.(sessionId) ?? null;
 
-          if (ending === null) {
+          if (again) {
+            // A held message goes again to the launch it was given to, never resuming a session that ended meanwhile.
+            deliver(this.deps.sessions.session(sessionId) ?? session, this.deps.conversations.message(message.id)?.launch ?? launch);
+          } else if (ending === null) {
             go(session);
           } else {
             void ending.then(() => go(this.deps.sessions.session(sessionId) ?? session));
@@ -1436,8 +1457,135 @@ export class ConversationService {
     );
 
     sending.catch((error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: (error as Error).message }));
+    };
+
+    this.#starts.set(message.id, start);
+    this.#waiting.set(sessionId, [...(this.#waiting.get(sessionId) ?? []), message.id]);
+    this.#pump(sessionId);
 
     return message;
+  }
+
+  /** What holds the session's messages back now: an open permission request of its provider, or one whose answer has not settled; null for none. */
+  #blocked(sessionId: string): MessageHold | null {
+    const session = this.deps.sessions.session(sessionId);
+    let blocker: { requestId: string } | null;
+
+    try {
+      blocker = session === null ? null : (this.#adapter(session)?.permissions?.blocker(session) ?? null);
+    } catch (error) {
+      // What cannot be read might be an open request, so the messages wait and are tried again.
+      this.deps.log(`session ${sessionId}: its permission requests could not be read: ${plainError(error)}`, 'warn');
+      return { on: 'session', reason: 'its permission requests cannot be read' };
+    }
+
+    return blocker === null ? null : { on: 'permission', requestId: blocker.requestId };
+  }
+
+  /**
+   * Starts the session's waiting messages, in the order they were sent, once nothing holds them back (design §7); until then the first shows its
+   * hold and the others that they wait behind it. While the server is paused for a restart, they start once it resumes.
+   */
+  #pump(sessionId: string): void {
+    // While the server is paused, one wake-up per session pumps the queue as it stands when the pause ends, so the messages stay in it, in order.
+    if (this.#closed || this.#wakes.has(sessionId) || (this.#waiting.get(sessionId) ?? []).length === 0) {
+      return;
+    }
+
+    this.#wakes.add(sessionId);
+    this.deps.activity.whenResumed(() => {
+      this.#wakes.delete(sessionId);
+      this.#release(sessionId);
+    });
+  }
+
+  /** Starts every waiting message of the session, in the order they were sent, unless something holds them back. */
+  #release(sessionId: string): void {
+    if (this.#closed) {
+      return;
+    }
+
+    // A message that left the conversation meanwhile, as one retention pruned, is dropped: it is never sent without its row.
+    const ids = (this.#waiting.get(sessionId) ?? [])
+      .map((id) => this.deps.conversations.message(id))
+      .filter((message): message is ConversationMessage => message !== null && message.delivery === 'open' && !message.withdrawn)
+      .sort((a, b) => a.ord - b.ord)
+      .map((message) => message.id);
+
+    for (const id of this.#waiting.get(sessionId) ?? []) {
+      if (!ids.includes(id)) this.#forget(id);
+    }
+
+    if (ids.length === 0) {
+      this.#waiting.delete(sessionId);
+      return;
+    }
+
+    const blocked = this.#blocked(sessionId);
+
+    if (blocked !== null) {
+      this.#waiting.set(sessionId, ids);
+      ids.forEach((id, index) => this.#hold(id, index === 0 ? blocked : { on: 'queue' }));
+      this.#retryLater();
+      return;
+    }
+
+    // A message its provider held keeps its reason until its provider says otherwise.
+    this.#waiting.delete(sessionId);
+
+    for (const id of ids) {
+      this.#starts.get(id)?.();
+    }
+  }
+
+  /** Drops what the server keeps of a message that is no longer waiting to be sent. */
+  #forget(id: string): void {
+    this.#starts.delete(id);
+    this.#holds.delete(id);
+  }
+
+  #pumpAll(): void {
+    for (const sessionId of [...this.#waiting.keys()]) {
+      this.#pump(sessionId);
+    }
+  }
+
+  /** Tries the waiting messages again in a second, as for a menu the terminal's guard waits on, which no event of the server's announces. */
+  #retryLater(): void {
+    if (this.#retry === null && !this.#closed) {
+      this.#retry = setTimeout(() => {
+        this.#retry = null;
+        this.#pumpAll();
+      }, HELD_RETRY_MS);
+    }
+  }
+
+  /** Shows a waiting message's hold to every window showing its session. */
+  #hold(id: string, hold: MessageHold | null): void {
+    const before = this.#holds.get(id);
+
+    if (JSON.stringify(before ?? null) === JSON.stringify(hold)) {
+      return;
+    }
+
+    if (hold === null) {
+      this.#holds.delete(id);
+    } else {
+      this.#holds.set(id, hold);
+    }
+
+    const message = this.deps.conversations.message(id);
+
+    if (message !== null) {
+      this.#changed(message.sessionId, { type: 'message', message });
+    }
+  }
+
+  /** A message as the windows show it, with its hold while it waits. */
+  #messageView(message: ConversationMessage): MessageView {
+    const hold = this.#holds.get(message.id);
+
+    return { ...itemView({ type: 'message', ...message }), ...(hold === undefined ? {} : { hold }) };
   }
 
   /**
@@ -1467,6 +1615,22 @@ export class ConversationService {
 
     if (this.#closed) return;
     const message = this.deps.conversations.message(id);
+
+    // Its provider wrote nothing and gave it back: it waits in its session's queue again, before any message sent after it.
+    if (outcome.delivery === 'held') {
+      if (message !== null && message.delivery === 'open' && !message.withdrawn) {
+        this.#waiting.set(message.sessionId, [...(this.#waiting.get(message.sessionId) ?? []), id]);
+        this.#hold(id, outcome.hold);
+        this.#retryLater();
+      } else {
+        this.#forget(id);
+      }
+
+      return;
+    }
+
+    this.#hold(id, null);
+    this.#starts.delete(id);
 
     const sender = this.#senders.get(id);
 
@@ -1525,6 +1689,15 @@ export class ConversationService {
 
   /** Ends the send of each typed message this server is sending, by message ID, once its outcome is in. */
   readonly #sending = new Map<string, () => void>();
+  /** Each unwritten message's send, by message ID, which starts again after its provider held it, until another outcome. */
+  readonly #starts = new Map<string, () => void>();
+  /** The messages waiting in each session's queue, by session ID, in the order they were sent (design §7). */
+  readonly #waiting = new Map<string, string[]>();
+  /** What holds each waiting message back, by message ID, as the windows show it. */
+  readonly #holds = new Map<string, MessageHold>();
+  /** The sessions whose queue waits for the server's pause to end. */
+  readonly #wakes = new Set<string>();
+  #retry: NodeJS.Timeout | null = null;
   /** Each typed message's input steps, from its typing's end until its outcome is logged. */
   readonly #steps = new Map<string, DeliverySteps>();
   readonly #repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
@@ -1585,7 +1758,7 @@ export class ConversationService {
   history({ sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
     const page = this.deps.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
 
-    return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map(itemView), more: page.more } };
+    return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))), more: page.more } };
   }
 
   /**

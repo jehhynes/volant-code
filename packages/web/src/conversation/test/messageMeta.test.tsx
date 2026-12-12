@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COPIED_MS } from '../../shell/clipboard.js';
 import { mount, unmount } from '../../shell/island.js';
-import { CopyReply, MetaLine, stamped, voiceMark } from '../messageMeta.js';
+import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from '../messageMeta.js';
+import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { html } from '../../test/html.js';
 
 afterEach(() => {
@@ -26,6 +27,17 @@ describe('the message meta line the web page draws', () => {
     expect(voiceMark({ origin: 'voice' }, false)).toBeNull();
     expect(voiceMark({ origin: 'typed' }, true)).toBeNull();
     expect(html(voiceMark({ origin: 'voice' }, true))).toBe('<span class="voice-mark" title="Dictated"><span class="codicon codicon-mic" aria-hidden="true"></span><span>dictated</span></span>');
+  });
+
+  it("says why an unsent message waits, and nothing once it is no longer open", () => {
+    const message = { type: 'message', id: 'm-1', delivery: 'open' } as MessageView;
+    const text = (hold: NonNullable<MessageView['hold']>) => html(deliveryMark({ ...message, hold }));
+
+    expect(text({ on: 'permission', requestId: 'L:1' })).toBe('<span class="delivery held" role="status"><span class="codicon codicon-watch" aria-hidden="true"></span><span>Waits for your answer to the permission prompt</span></span>');
+    expect(text({ on: 'queue' })).toContain('<span>Waits behind your earlier message</span>');
+    expect(text({ on: 'session', reason: 'a menu is open in the terminal' })).toContain('<span>Waits: a menu is open in the terminal</span>');
+    expect(deliveryMark({ ...message, delivery: 'sent', hold: { on: 'queue' } })).toBeNull();
+    expect(deliveryMark(message)).toBeNull();
   });
 
   it('shows the copied indicator on CopyReply when copying succeeds, resets on repeat clicks, and stays unchanged on failure', async () => {

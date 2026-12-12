@@ -665,7 +665,8 @@ export class ConversationQueries implements ConversationStore {
     }
 
     const bind = { id: sessionId, place: number.read(kept['place'], 'messages', 'place'), ord: number.read(kept['ord'], 'messages', 'ord') };
-    const older = (place: string): string => `sessionId = :id AND (${place} < :place OR (${place} = :place AND ord < :ord))`;
+    // A message not yet written stays: the server's queue still holds it, and sends it only while its row is there.
+    const older = (place: string): string => `sessionId = :id AND (${place} < :place OR (${place} = :place AND ord < :ord))${place === MESSAGE_PLACE ? " AND delivery IS NOT 'open'" : ''}`;
 
     if (this.beforePrune !== null) {
       const items: ConversationItem[] = [

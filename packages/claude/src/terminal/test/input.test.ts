@@ -605,24 +605,23 @@ describe('SessionInput', () => {
       expect(state.blankAtWrite).toEqual([false, false]);
     });
 
-    it('gives up after INPUT_BOX_WAIT_MS without its input box, typing nothing, but waits on a menu as long as it shows', async () => {
-      const { session, state, deps, input } = launched();
+    it('hands a message back held on a menu at once, and gives up after INPUT_BOX_WAIT_MS without its input box, typing nothing', async () => {
+      const { session, state, input } = launched();
       const outcomes: InputOutcome[] = [];
-      const sleep = deps.sleep;
 
-      // A menu shows for longer than the box wait, then goes, and the box never shows.
+      // A menu waits on the operator, so the server's queue keeps the message meanwhile.
       session.menu = true;
-      deps.sleep = async (ms) => {
-        await sleep(ms);
-        session.menu &&= session.clock < T0 + 2 * INPUT_BOX_WAIT_MS;
-      };
       await input.send('Fix the build', (outcome) => outcomes.push(outcome));
+      expect(outcomes).toEqual([{ delivery: 'held', hold: { on: 'session', reason: 'a menu is open in the terminal' } }]);
+      expect(session.clock).toBe(T0);
 
-      expect(outcomes).toEqual([{ delivery: 'not-sent', error: INPUT_BOX_MISSING }]);
+      // The menu goes, and the box never shows.
+      session.menu = false;
+      await input.send('Fix the build', (outcome) => outcomes.push(outcome));
+      expect(outcomes.at(-1)).toEqual({ delivery: 'not-sent', error: INPUT_BOX_MISSING });
       expect(session.writes).toEqual([]);
       expect(state.blankReads).toBeGreaterThan(0);
-      // The wait counted from the menu's end, about INPUT_BOX_WAIT_MS before it gave up.
-      expect(session.clock).toBeGreaterThan(T0 + 2.5 * INPUT_BOX_WAIT_MS);
+      expect(session.clock).toBeGreaterThanOrEqual(T0 + INPUT_BOX_WAIT_MS);
     });
   });
 
@@ -798,42 +797,69 @@ describe('SessionInput', () => {
     expect(session.writes.filter((data) => data === CLEAR_LINE)).toHaveLength(1);
   });
 
-  it('waits while a menu is open or a draft is in the box, and types nothing once the session can no longer take it', async () => {
+  it('hands a message back held while a menu is open or a draft is in the box, typing nothing and taking no lane, and types it when sent again', async () => {
     const session = new FakeSession();
     let why: string | null = null;
     const { deps, reservations, logs } = session.deps({ check: () => why });
     const outcomes: InputOutcome[] = [];
+    const input = new SessionInput('s1', deps);
 
     session.menu = true;
-
-    const sending = new SessionInput('s1', deps).send('Hello', (outcome) => outcomes.push(outcome));
-
-    // Waiting on the menu, as it logs, with nothing typed.
-    await vi.waitFor(() => expect(logs).toEqual(['session s1: your message waits: a menu is open']));
-    expect(session.writes).toEqual([]);
-    why = 'The session has ended. Open it in the terminal to resume it.';
-    await sending;
-    expect(outcomes).toEqual([{ delivery: 'not-sent', error: 'The session has ended. Open it in the terminal to resume it.' }]);
+    await input.send('Hello', (outcome) => outcomes.push(outcome));
+    expect(outcomes).toEqual([{ delivery: 'held', hold: { on: 'session', reason: 'a menu is open in the terminal' } }]);
+    expect(logs).toEqual(['session s1: your message waits: a menu is open in the terminal']);
     expect(session.writes).toEqual([]);
     expect(reservations.taken).toBe(0);
-    expect(logs).toEqual(['session s1: your message waits: a menu is open']);
+
+    // A session that can no longer take it refuses it before the screen is read.
+    why = 'The session has ended. Open it in the terminal to resume it.';
+    await input.send('Hello', (outcome) => outcomes.push(outcome));
+    expect(outcomes.at(-1)).toEqual({ delivery: 'not-sent', error: 'The session has ended. Open it in the terminal to resume it.' });
 
     const drafted = new FakeSession();
     const draftOutcomes: InputOutcome[] = [];
     const draftDeps = drafted.deps();
+    const draftInput = new SessionInput('s1', draftDeps.deps);
 
     drafted.box = 'typed by hand';
-
-    const waiting = new SessionInput('s1', draftDeps.deps).send('Hello', (outcome) => draftOutcomes.push(outcome));
-
-    // The log comes after the first screen read, which replays the screen on a real timer.
-    await vi.waitFor(() => expect(draftDeps.logs).toEqual(['session s1: your message waits: the input box holds a draft']), { timeout: 4_000 });
+    await draftInput.send('Hello', (outcome) => draftOutcomes.push(outcome));
+    expect(draftOutcomes).toEqual([{ delivery: 'held', hold: { on: 'session', reason: "the terminal's input box holds a draft" } }]);
     // The draft is the operator's text, so the log never holds it.
     expect(draftDeps.logs.join('\n')).not.toContain('typed by hand');
     expect(drafted.writes).toEqual([]);
     drafted.box = '';
-    await waiting;
-    expect(draftOutcomes).toEqual([{ delivery: 'sent' }]);
+    await draftInput.send('Hello', (outcome) => draftOutcomes.push(outcome));
+    expect(draftOutcomes.at(-1)).toEqual({ delivery: 'sent' });
+  });
+
+  it('hands a message back held when `blocked` names a hold under the reservation, releasing it with nothing typed, and once when it throws', async () => {
+    const session = new FakeSession();
+    const { deps, reservations } = session.deps();
+    const outcomes: InputOutcome[] = [];
+    const input = new SessionInput('s1', deps);
+
+    await input.send('Hello', (outcome) => outcomes.push(outcome), { blocked: () => ({ on: 'permission', requestId: 'L:1' }) });
+    expect(outcomes).toEqual([{ delivery: 'held', hold: { on: 'permission', requestId: 'L:1' } }]);
+    expect(reservations).toEqual({ taken: 1, released: 1 });
+
+    await input.send('Hello', (outcome) => outcomes.push(outcome), { blocked: () => { throw new Error('unreadable log'); } });
+    expect(outcomes.at(-1)).toEqual({ delivery: 'not-sent', error: 'unreadable log' });
+    expect(session.writes).toEqual([]);
+    expect(reservations).toEqual({ taken: 2, released: 2 });
+  });
+
+  it('logs a hold once while its reason stays, as the server tries again each second', async () => {
+    const session = new FakeSession();
+    const { deps, logs } = session.deps();
+    const input = new SessionInput('s1', deps);
+
+    session.menu = true;
+    await input.send('Hello', () => {});
+    await input.send('Hello', () => {});
+    session.menu = false;
+    session.box = 'typed by hand';
+    await input.send('Hello', () => {});
+    expect(logs).toEqual(['session s1: your message waits: a menu is open in the terminal', "session s1: your message waits: the terminal's input box holds a draft"]);
   });
 
   it('types nothing when the reservation is refused, and releases a reservation whose screen changed meanwhile', async () => {
@@ -943,15 +969,21 @@ describe('SessionInput joining queued messages', () => {
     });
 
     expect(input.pending).toBe(3);
-    await vi.waitFor(() => expect(logs).toContain('session s1: your message waits: the input box holds a draft'), { timeout: 4_000 });
-    session.box = '';
     await Promise.all(sending);
+    // Held together on the draft; the server's queue sends them again, in order, once the box is empty.
+    expect(outcomes).toEqual(['0 held', '1 held', '2 held']);
+    outcomes.length = 0;
+    pasted.length = 0;
+    steps.length = 0;
+    logs.length = 0;
+    session.box = '';
+    await Promise.all(['First thought', '/compact is a word here', '[voice] dictated after'].map((text, index) => input.send(text, (outcome) => outcomes.push(`${index} ${outcome.delivery}`), { combine: 'L1', pasting: (at) => pasted.push([text, at]), steps: (reported) => steps.push([text, reported]) })));
 
     expect(session.writes).toEqual(['\u001b[200~First thought\n\n\\/compact is a word here\n\n[voice] dictated after\u001b[201~', '\r']);
     expect(outcomes).toEqual(['0 sent', '1 sent', '2 sent']);
     expect(new Set(pasted.map(([, at]) => at)).size).toBe(1);
     expect(pasted.map(([text]) => text)).toEqual(['First thought', '/compact is a word here', '[voice] dictated after']);
-    expect(steps.map(([, one]) => one.queuedAt)).toEqual([T0 + 100, T0 + 200, T0 + 300]);
+    expect(steps.map(([, one]) => one.queuedAt)).toEqual([T0 + 300, T0 + 300, T0 + 300]);
     expect(steps.every(([, one]) => one.enters === 1 && one.confirmedAt !== null)).toBe(true);
     expect(logs.filter((line) => line.includes('joins'))).toEqual([
       'session s1: a new message joins the message waiting to be typed, to go as one',
@@ -988,7 +1020,7 @@ describe('SessionInput joining queued messages', () => {
     session.runsCommands = true;
     session.box = 'typed by hand';
 
-    const sending = sendAll(input, outcomes, [
+    const messages: Parameters<typeof sendAll>[2] = [
       ['/compact keep the plan', { command: true, combine: 'L1' }],
       ['after the command'],
       ['/clear', { command: true, combine: 'L1' }],
@@ -998,11 +1030,15 @@ describe('SessionInput joining queued messages', () => {
       [long],
       ['too much now'],
       ['joins this one'],
-    ]);
+    ];
 
-    await vi.waitFor(() => expect(logs).toContain('session s1: your message waits: the input box holds a draft'), { timeout: 4_000 });
+    // The first is held on the draft, and every one queued behind it with it, so none goes before it.
+    await Promise.all(sendAll(input, outcomes, messages));
+    expect(outcomes.every((one) => one.endsWith(' held'))).toBe(true);
+    expect(logs).toContain("session s1: your message waits: the terminal's input box holds a draft");
+    outcomes.length = 0;
     session.box = '';
-    await Promise.all(sending);
+    await Promise.all(sendAll(input, outcomes, messages));
 
     expect(session.writes.filter((write) => write !== '\r')).toEqual([
       '\u001b[200~/compact keep the plan\u001b[201~',

@@ -103,6 +103,13 @@ describe('conversation store', () => {
     store.conversations.addReply(reply('again', 1001));
     expect(pruned).toEqual([['s1', 'r0'], ['s1', 'r1']]);
 
+    // A message not yet written stays, as the server's queue still holds it.
+    store.conversations.addMessage({ id: 'm-open', sessionId: 's1', workItemId: 1, at: 0, origin: 'typed', text: 'queued', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op', pastedAt: null });
+    for (let index = 0; index < CONVERSATION_RETENTION; index++) {
+      store.conversations.addReply(reply(`later${index}`, 2000 + index));
+    }
+    expect(store.conversations.message('m-open')?.delivery).toBe('open');
+
     expect(store.conversations.questionCarry('s1')).toEqual([]);
     store.conversations.setQuestionCarry('s1', [{ key: 'reply:r0#port-choice', state: 'open' }]);
     expect(store.conversations.questionCarry('s1')).toEqual([{ key: 'reply:r0#port-choice', state: 'open' }]);

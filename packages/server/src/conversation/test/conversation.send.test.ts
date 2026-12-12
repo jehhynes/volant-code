@@ -183,14 +183,17 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     expect(busyWith(activity)).toEqual([]);
 
+    // A message sent while paused waits in its session's queue, which the restart does not wait for, and goes once the pause ends.
     const paused = activity.pause();
 
     expect(await sendVia(service, body(mine.key, { opId: 'op-2', text: 'Later' }))).toMatchObject({ status: 200, body: { message: { id: 'm-2', delivery: 'open' } } });
-    await settled(() => expect(store.conversations.message('m-2')).toBeNull());
+    await new Promise((done) => setTimeout(done, 20));
+    expect(busyWith(activity)).toEqual([]);
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
     paused.resume();
 
-    expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
-    expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'not-sent', error: 'The server is restarting onto a new build; try again in a few seconds.' } });
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r', '\u001b[200~Later\u001b[201~', '\r']);
   });
 
   it("takes back a sent message its agent dropped before reading it (G-D): it leaves the conversation and its text goes back to the composer", async () => {
@@ -539,13 +542,17 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('types nothing when the session ends while the message waits on a menu, and says why', async () => {
-    const { service, held, open, body, view, store, logs } = setupSend();
+    const { service, held, open, body, view, store, logs, activity } = setupSend();
     const { key, frames } = open(2);
 
     held.menu = true;
     await sendVia(service, body(key));
-    await settled(() => expect(logs).toContain('session s2: your message waits: a menu is open'));
+    await settled(() => expect(logs).toContain('session s2: your message waits: a menu is open in the terminal'));
+    // The page sees why it waits.
+    await settled(() => expect(frames.at(-1)).toMatchObject({ type: 'message', message: { id: 'm-1', delivery: 'open', hold: { on: 'session', reason: 'a menu is open in the terminal' } } }));
+    expect(busyWith(activity)).toEqual([]);
     store.sessions.updateSession('s2', { state: 'ended' });
+    service.sessionsChanged();
     await settled(() => expect(store.conversations.message('m-1')).toBeNull());
 
     // It leaves the conversation; its last event tells the window why, with its text, so the composer can take it back.

@@ -7,7 +7,9 @@ import { PERMISSION_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../../access/pageScopes.js';
 import { PermissionAnswers } from '../permissions.js';
-import { setupSend, useTempDir } from './conversationFixtures.js';
+import { settled, setupSend, useTempDir } from './conversationFixtures.js';
+import { sendVia } from './sessionRouteCalls.js';
+import { busyWith } from '../../test/helpers.js';
 
 const session = { id: 's1', workItemId: 1, launchId: 'L', state: 'waiting' } as Session;
 const scope = { key: 'page-1', sessionId: 's1', workItemId: 1, recheck: () => null, follow: () => scope } as unknown as SessionScope;
@@ -151,5 +153,126 @@ describe("the conversation service's permission notes", () => {
     service.permissionEnded('s2', request, { how: 'answered-elsewhere', where: 'the Console' });
 
     expect(store.conversations.latestReplies('s2', 10).filter((reply) => reply.kind === 'note').map((reply) => reply.opening)).toEqual(['Answered in the Console: Bash: `npm test`.']);
+  });
+});
+
+describe('messages held while a permission request is open', () => {
+  useTempDir();
+
+  /** A send setup whose terminal adapter has permission requests, the open one named by `blocking`, which the test changes. */
+  function holding() {
+    const sent = setupSend();
+    const adapter = sent.service.adapter(sent.store.sessions.session('s2')!)!;
+    const state = { blocking: 'L:1' as string | null, blockerCalls: 0, openAt: null as number | null };
+
+    (adapter as { permissions?: PermissionRequests }).permissions = {
+      open: () => [],
+      blocker: () => {
+        state.blockerCalls++;
+        // From the given call on, as a prompt that opens while the attempt waits for the lane.
+        if (state.openAt !== null && state.blockerCalls >= state.openAt) return { requestId: 'L:2' };
+        return state.blocking === null ? null : { requestId: state.blocking };
+      },
+      answer: async () => ({ out: 'written' }),
+    };
+
+    return { ...sent, state };
+  }
+
+  it('holds each message unwritten, the first on the request and the next behind it, shows it to a page that opens later, and sends them in order after the end', async () => {
+    const { service, held, open, body, store, activity, state } = holding();
+    const { key, frames } = open(2);
+
+    await sendVia(service, body(key));
+    await sendVia(service, body(key, { opId: 'op-2', text: 'And the tests' }));
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', hold: { on: 'queue' } } }));
+    expect(frames.filter((frame) => frame.type === 'message').map((frame) => (frame as unknown as { message: { id: string; hold?: unknown } }).message)).toContainEqual(expect.objectContaining({ id: 'm-1', hold: { on: 'permission', requestId: 'L:1' } }));
+    // The hold takes neither the lane nor the restart's wait.
+    expect(held.reservations).toEqual([]);
+    expect(busyWith(activity)).toEqual([]);
+
+    const later = open(2);
+
+    expect(later.frames[0]).toMatchObject({ type: 'hello', items: [{ id: 'm-1', hold: { on: 'permission', requestId: 'L:1' } }, { id: 'm-2', hold: { on: 'queue' } }] });
+
+    state.blocking = null;
+    service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\n\nAnd the tests\u001b[201~', '\r']);
+    expect(frames.filter((frame) => frame.type === 'message').at(-1)).not.toHaveProperty('message.hold');
+  });
+
+  it('keeps messages queued across a pause in the order they were sent, and sends them once it ends', async () => {
+    const { service, held, open, body, store, activity, state } = holding();
+    const { key, frames } = open(2);
+
+    state.blocking = null;
+    held.menu = true;
+    await sendVia(service, body(key));
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', hold: { on: 'session' } } }));
+
+    const paused = activity.pause();
+
+    await sendVia(service, body(key, { opId: 'op-2', text: 'And the tests' }));
+    held.menu = false;
+    service.sessionsChanged();
+    // A send that started would be a running operation, which this waits for.
+    await activity.settled();
+    expect(held.writes).toEqual([]);
+    paused.resume();
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\n\nAnd the tests\u001b[201~', '\r']);
+  });
+
+  it('writes nothing for a queued message once the service stops, leaving it open for the next server', async () => {
+    const { service, held, open, body, store, activity, questions } = holding();
+    const { key } = open(2);
+    const paused = activity.pause();
+
+    await sendVia(service, body(key));
+    questions.stop();
+    await service.stop();
+    paused.resume();
+    // A send that started would be a running operation, which this waits for.
+    await activity.settled();
+    expect(held.writes).toEqual([]);
+    expect(store.conversations.message('m-1')?.delivery).toBe('open');
+  });
+
+  it('holds messages, and tries again, while the requests cannot be read', async () => {
+    const { service, held, open, body, store, state } = holding();
+    const { key, frames } = open(2);
+    const adapter = service.adapter(store.sessions.session('s2')!)!;
+    let broken = true;
+    const blocker = adapter.permissions!.blocker;
+
+    adapter.permissions!.blocker = (session) => {
+      if (broken) throw new Error('log unreadable');
+      return blocker(session);
+    };
+    await sendVia(service, body(key));
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', hold: { on: 'session', reason: 'its permission requests cannot be read' } } }));
+    expect(held.writes).toEqual([]);
+    broken = false;
+    state.blocking = null;
+    service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+  });
+
+  it('hands a message back to the queue when a request opens while its attempt waits for the lane, and sends it once after', async () => {
+    const { service, held, open, body, store, state } = holding();
+    const { key, frames } = open(2);
+
+    // The queue lets it go; the check under the reservation finds the new request.
+    state.blocking = null;
+    state.openAt = 2;
+    await sendVia(service, body(key));
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', delivery: 'open', hold: { on: 'permission', requestId: 'L:2' } } }));
+    expect(held.writes).toEqual([]);
+
+    state.openAt = null;
+    service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
   });
 });

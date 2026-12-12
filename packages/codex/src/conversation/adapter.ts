@@ -2,6 +2,7 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { MessageHold } from '@volant/domain/contract/permission';
 import type { ContextParts, ContextView, NativeRequest, ProviderContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
@@ -14,6 +15,8 @@ import { isThread } from '../view.js';
 
 /** How long an interrupt waits for Codex to report its turn completed. */
 export const INTERRUPT_MS = 30_000;
+/** Why a dispatch was refused for a hold; the message goes back to the server's queue, never shown as an error. */
+const HELD = 'A permission request holds this message.';
 const UNKNOWN = 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.';
 /**
  * The decisions Volant Code offers on an approval, by its method and the `availableDecisions` entry, a decision's name, with their labels; Codex
@@ -341,9 +344,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
       if ('refused' in reservation) { done({ delivery: 'not-sent', error: reservation.refused }); return; }
       const held = reservation;
       // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch, or a Stop take the lane.
-      const check = (): string | null => (held.current() ? null : SUPERSEDED) ?? guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
+      const refused = (): string | null => (held.current() ? null : SUPERSEDED) ?? guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
+      // An open approval, or a turn its Deny and stop cancelled that has not ended, holds the message, checked again at each dispatch.
+      const holding: { hold: MessageHold | null } = { hold: null };
+      const check = (): string | null => refused() ?? ((holding.hold = guard.blocked?.() ?? null) === null ? null : HELD);
       try {
         const why = check();
+        if (holding.hold !== null) { done({ delivery: 'held', hold: holding.hold }); return; }
         if (why !== null) { done({ delivery: 'not-sent', error: why }); return; }
         if (guard.command === true && text.trim() === '/compact') {
           await this.deps.runner.configure(session, check);
@@ -363,6 +370,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
         await this.deps.runner.send(session.nativeSessionId!, message.id, text, attachments, undefined, check);
         done({ delivery: 'sent' });
       } catch (error) {
+        if (holding.hold !== null && error instanceof AppServerError && error.notSent) {
+          this.deps.store.conversations.updateMessage(message.id, { pastedAt: null });
+          done({ delivery: 'held', hold: holding.hold }); return;
+        }
         if (error instanceof AppServerError && (error.refused || error.notSent)) { done({ delivery: 'not-sent', error: error.message }); return; }
         await this.#settle(message, done);
       } finally { held.release(); }
