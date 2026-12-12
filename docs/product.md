@@ -37,6 +37,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 - **Visible failure, no silent retries.** Every failure appears on its work item with its cause.
 - **Never cut off work.** Stop a session only when the operator asks or when the idle timeout allows. Never kill a session for hitting a usage or rate limit.
 - **Simple first.** Prefer the simplest behavior that keeps common work correct.
+- **Lasting answers over transient ones.** Offer the operator answers that cut repeat prompts, such as a permission rule kept where the agent saves it, rather than ones discarded with the session that ask again; the aim is fewer touches of the control plane (operator decision 2026-12-12).
 - **A bar navigates; one menu holds the rest.** A toolbar is one row at every width and holds what is shown and how to move through it; settings and rare actions go into one menu at its end, which counts the settings on that hide content. Every button in a bar that opens a menu takes one dropdown style: 24 px with a mouse, 34 px drawn in a 44 px target on touch, 13 px text and the dropdown border, so a border means "opens a menu" (operator decision 2026-12-12).
 - **Show each fact once, with one word per concept.** Avoid repeating group info on rows or icon meaning in text. Use consistent terms across the product (sentence case, no contractions).
 

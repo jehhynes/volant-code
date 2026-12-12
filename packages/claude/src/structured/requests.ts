@@ -9,11 +9,6 @@ type Json = Record<string, unknown>;
 export const DENIED = 'The operator denied this in Volant Code.';
 /** The message Keep planning sends. */
 export const KEEP_PLANNING = 'The operator wants to keep planning.';
-/**
- * Whether a permission card whose rules Claude would keep in a file also offers them for this session only, written nowhere (design open
- * question 5, built as its recommendation until the operator decides).
- */
-export const SESSION_ALLOW = true;
 /** The note on another open card of the same tool and suggestions after the operator saved their rules. */
 export const MAY_COVER = 'The rule you just saved may cover this.';
 /** Why a request may have been asked when auto mode could not check the call itself. */
@@ -130,9 +125,6 @@ function lastingLabel(suggestions: readonly Lasting[]): string {
   return `Allow ${list([...places].map(([place, kept]) => `${list(kept)} ${PLACES[place]!}`))}`;
 }
 
-/** The suggestions with every destination made the session, so Claude keeps them for this session and writes no file. */
-const forSession = (suggestions: readonly Lasting[]): Lasting[] => suggestions.map((one) => ({ ...one, destination: 'session' }));
-
 /** A request's suggestion set, so other open requests with the same tool and set are known when its rules are saved. */
 export function lastingKey(request: ToolRequest): string | null {
   const offered = lasting(request);
@@ -140,7 +132,7 @@ export function lastingKey(request: ToolRequest): string | null {
   return offered.length === 0 ? null : JSON.stringify([request.toolName, offered]);
 }
 
-/** The answers a permission request offers: allow once, its suggestions kept (for the session too, by `SESSION_ALLOW`), and Deny with words. */
+/** The answers a permission request offers: allow once, its suggestions kept where Claude says, and Deny with words. */
 function decisions(request: ToolRequest): PermissionDecision[] {
   if (request.toolName === 'ExitPlanMode') {
     return [
@@ -151,10 +143,8 @@ function decisions(request: ToolRequest): PermissionDecision[] {
 
   const offered = lasting(request);
   const always: PermissionDecision[] = offered.length === 0 ? [] : [{ id: 'always', kind: 'allow-always', label: lastingLabel(offered) }];
-  // One button when Claude already keeps every rule for the session only.
-  const session: PermissionDecision[] = SESSION_ALLOW && offered.some((one) => one.destination !== 'session') ? [{ id: 'session', kind: 'allow-always', label: lastingLabel(forSession(offered)) }] : [];
 
-  return [{ id: 'allow', kind: 'allow-once', label: 'Allow once' }, ...session, ...always, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } }];
+  return [{ id: 'allow', kind: 'allow-once', label: 'Allow once' }, ...always, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } }];
 }
 
 /** A structured request's permission ID: unique in the session, since a launch's request IDs are never reused. */
@@ -242,7 +232,7 @@ export function answerLine(request: ToolRequest, answer: unknown): object {
 
 /**
  * The `control_response` giving a permission request the operator's answer (design §6.1): Allow once; its suggestions as `updatedPermissions`,
- * the whole set, never a mode change, kept where Claude offered or for the session only; or Deny with the operator's words after the fixed
+ * the whole set as Claude offered it, never a mode change; or Deny with the operator's words after the fixed
  * message's opening (§16 q7). Throws for a decision it does not offer.
  */
 export function permissionLine(request: ToolRequest, answer: PermissionAnswer): object {
@@ -262,7 +252,5 @@ export function permissionLine(request: ToolRequest, answer: PermissionAnswer): 
     return respond(request, { behavior: 'allow', updatedInput: input });
   }
 
-  const offered = lasting(request);
-
-  return respond(request, { behavior: 'allow', updatedInput: input, updatedPermissions: answer.decision === 'session' ? forSession(offered) : offered });
+  return respond(request, { behavior: 'allow', updatedInput: input, updatedPermissions: lasting(request) });
 }

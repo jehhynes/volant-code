@@ -75,7 +75,7 @@ async function asking(answering?: (line: Record<string, unknown>, holder: Return
 }
 
 describe("a structured leg's permission requests as permission cards (design §6.1)", () => {
-  it("shows two subagents' requests at once, each with its asker, why, and its suggestions for the session and as Claude keeps them", async () => {
+  it("shows two subagents' requests at once, each with its asker, why, and its suggestions kept where Claude says", async () => {
     const { permissions, stored, responses } = await asking();
     const [a, b] = permissions.open(stored());
 
@@ -92,7 +92,6 @@ describe("a structured leg's permission requests as permission cards (design §6
       expires: null,
       decisions: [
         { id: 'allow', kind: 'allow-once', label: 'Allow once' },
-        { id: 'session', kind: 'allow-always', label: `Allow \`echo a *\` and the folder \`${REPO}\` for this session` },
         { id: 'always', kind: 'allow-always', label: `Allow \`echo a *\` in this project and the folder \`${REPO}\` for this session` },
         { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
       ],
@@ -114,13 +113,13 @@ describe("a structured leg's permission requests as permission cards (design §6
     expect(responses()).toEqual([{ behavior: 'deny', message: 'The operator denied this in Volant Code: Use the file name sc.txt instead.' }]);
     expect(permissions.open(stored()).map((one) => one.id)).toEqual([a!.id]);
 
-    await permissions.answer(stored(), a!.id, { decision: 'session' }, 'Desktop', guard);
-    // The whole set goes back, every destination made the session, so Claude writes no settings file.
+    await permissions.answer(stored(), a!.id, { decision: 'always' }, 'Desktop', guard);
+    // The whole set goes back as Claude offered it.
     expect(responses()[1]).toEqual({
       behavior: 'allow',
       updatedInput: { command: 'echo a > sa.txt', description: 'Write a into sa.txt' },
       updatedPermissions: [
-        { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'echo a *' }], behavior: 'allow', destination: 'session' },
+        { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'echo a *' }], behavior: 'allow', destination: 'localSettings' },
         { type: 'addDirectories', directories: [REPO], destination: 'session' },
       ],
     });
@@ -147,7 +146,7 @@ describe("a structured leg's permission requests as permission cards (design §6
     const other = permissions.open(stored()).find((one) => one.id === 'L1:same-set');
 
     expect(other).toMatchObject({ why: `This command requires approval ${MAY_COVER}`, notNow: null });
-    expect(other!.decisions.map((one) => one.id)).toEqual(['allow', 'session', 'always', 'deny']);
+    expect(other!.decisions.map((one) => one.id)).toEqual(['allow', 'always', 'deny']);
 
     // A request of the same set Claude asks after the rule was saved is its own.
     holder.emit({ type: 'control_request', request_id: 'after', request: { ...request.request, tool_use_id: 'toolu_echo_a_after' } });

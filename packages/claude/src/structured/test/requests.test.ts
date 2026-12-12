@@ -66,7 +66,7 @@ const node = asked('Bash', { command: 'node -e "console.log(5)"', description: '
 });
 
 describe('a structured permission request as its card (design §3, §6.1)', () => {
-  it('names the call, who asks and why, and offers allow once, its rule for the session and in the project, and Deny with words', () => {
+  it('names the call, who asks and why, and offers allow once, its rule kept where Claude says, and Deny with words', () => {
     expect(card(node)).toEqual({
       id: 'L1:r1',
       tool: 'Bash',
@@ -78,7 +78,6 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
       expires: null,
       decisions: [
         { id: 'allow', kind: 'allow-once', label: 'Allow once' },
-        { id: 'session', kind: 'allow-always', label: 'Allow `node -e "console.log(5)"` for this session' },
         { id: 'always', kind: 'allow-always', label: 'Allow `node -e "console.log(5)"` in this project' },
         { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
       ],
@@ -87,11 +86,10 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
     });
   });
 
-  it('sends the whole suggestion set back as updatedPermissions, kept where Claude offered or rewritten to the session, and never a mode change', () => {
+  it('sends the whole suggestion set back as updatedPermissions as Claude offered it, and never a mode change', () => {
     const offered = node.request['permission_suggestions'];
 
     expect(response(node, 'always').response).toEqual({ behavior: 'allow', updatedInput: node.request['input'], updatedPermissions: offered });
-    expect(response(node, 'session').response['updatedPermissions']).toEqual([{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'node -e "console.log(5)"' }], behavior: 'allow', destination: 'session' }]);
     expect(response(node, 'allow').response).toEqual({ behavior: 'allow', updatedInput: node.request['input'] });
 
     const withMode = asked('Write', { file_path: 'new.txt', content: 'hi' }, { permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] });
@@ -100,7 +98,7 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
     expect(() => response(withMode, 'always')).toThrow('Choose one of the offered answers.');
   });
 
-  it('names each rule and folder with where it is kept, and shows one button when every one is kept for the session already', () => {
+  it('names each rule and folder with where Claude keeps it, the session included', () => {
     const mixed = asked('Bash', { command: 'echo a > sa.txt' }, {
       permission_suggestions: [
         { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'echo a *' }], behavior: 'allow', destination: 'localSettings' },
@@ -114,10 +112,7 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
       ],
     });
 
-    expect(card(mixed).decisions.filter((one) => one.kind === 'allow-always').map((one) => one.label)).toEqual([
-      'Allow `echo a *` and the folder `C:\\work\\repo` for this session',
-      'Allow `echo a *` in this project and the folder `C:\\work\\repo` for this session',
-    ]);
+    expect(card(mixed).decisions.filter((one) => one.kind === 'allow-always').map((one) => one.label)).toEqual(['Allow `echo a *` in this project and the folder `C:\\work\\repo` for this session']);
     expect(card(folder).decisions).toEqual([
       { id: 'allow', kind: 'allow-once', label: 'Allow once' },
       { id: 'always', kind: 'allow-always', label: 'Allow the folder `C:\\work\\repo` for this session' },

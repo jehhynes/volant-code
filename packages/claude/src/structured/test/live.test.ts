@@ -71,7 +71,7 @@ describe('a structured leg followed through the holder', () => {
 
     const id = live.reader.open()[0]!.requestId;
 
-    expect(card(live)).toMatchObject({ id: `L1:${id}`, tool: 'Bash', summary: 'echo hi > out.txt', decisions: [{ id: 'allow', label: 'Allow once' }, { id: 'session' }, { id: 'always' }, { id: 'deny', label: 'Deny' }] });
+    expect(card(live)).toMatchObject({ id: `L1:${id}`, tool: 'Bash', summary: 'echo hi > out.txt', decisions: [{ id: 'allow', label: 'Allow once' }, { id: 'always' }, { id: 'deny', label: 'Deny' }] });
     expect(stored()).toMatchObject({ state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([]);
 
@@ -202,7 +202,7 @@ describe('a structured leg reattached after a server restart (G-R, D1)', () => {
 
     await vi.waitFor(() => expect(live.uncertain).toBeNull());
     expect(live.reader.open().map((one) => one.requestId)).toEqual([request['request_id']]);
-    expect(card(live).decisions).toHaveLength(4);
+    expect(card(live).decisions).toHaveLength(3);
     expect(writes.every((one) => !one.includes('control_response'))).toBe(true);
   });
 
