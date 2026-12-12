@@ -83,6 +83,7 @@ import { serverLogRoute } from './log/serverLogRoute.js';
 import { installedHarnesses, harnessListRoutes } from './new-session/harnessList.js';
 import { Handoffs } from './handoff/handoff.js';
 import { handoffRoutes } from './handoff/handoffRoutes.js';
+import { startDraftRoutes } from './work-item-actions/startDraftRoute.js';
 import { folderRootsOf, sameSessionFolder } from './new-session/folders.js';
 import { flowWork, newSessionRoutes } from './new-session/newSession.js';
 import { computerPlaces } from './files/places.js';
@@ -788,6 +789,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       operations: store.operations,
       actor: (key) => scopes.signInOf(key),
       now,
+    }),
+    ...startDraftRoutes({
+      config: () => config.current(),
+      workItem: (id) => store.work.workItem(id),
+      ticket: (id) => store.work.ticket(id),
+      triageContext: (workItemId) => store.work.triagesFor(workItemId).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '',
+      report: () => services.reports.reportCommand(),
     }),
     ...handoffRoutes({
       handoffs: new Handoffs({

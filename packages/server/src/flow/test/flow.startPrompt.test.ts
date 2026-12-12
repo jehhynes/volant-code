@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { ownPrompt } from '../../../../domain/src/list/group.js';
-import { Rig, issue } from './flowRig.js';
+import { Rig, issue, playbooks } from './flowRig.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions).toHaveLength(1);
@@ -39,12 +39,24 @@ describe('Start with prompt…', () => {
     }
   });
 
-  it("refuses a prompt for a work item that runs its playbook's, and neither starts nor changes it", () => {
-    const h = new Rig();
-    h.triaged(h.poll(issue('1'))[0], 'dev:question');
+  it("runs Start's edited prompt in place of the playbook's template for the next task session only, through setup and a failed start", () => {
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
+    h.triaged(h.poll(issue('1'))[0], 'dev:build');
 
-    expect(h.send({ type: 'start', workItemId: 1, prompt: 'Do something else' }).refused).toBe("The work item runs its playbook's prompt.");
-    expect(h.item(1)).toMatchObject({ status: 'unstarted', taskPrompt: null });
+    const setup = only(h.act({ type: 'start', workItemId: 1, prompt: ' /plan-feature 1 --small ' }), 'start-session');
+    expect(setup).toMatchObject({ kind: 'setup', prompt: '/init-worktree 1' });
+    h.report(h.started(setup), { kind: 'worktree', path: 'D:/wt/1', branch: '1-x' });
+
+    const task = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
+    expect(task).toMatchObject({ kind: 'task', prompt: '/plan-feature 1 --small' });
+    h.act({ type: 'session-start-failed', sessionId: task.sessionId, message: 'Workspace not trusted' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', startPrompt: '/plan-feature 1 --small' });
+
+    const again = only(h.act({ type: 'retry', workItemId: 1 }), 'start-session');
+    expect(again).toMatchObject({ kind: 'task', prompt: '/plan-feature 1 --small' });
+    h.started(again);
+    expect(h.item(1).startPrompt).toBeNull();
+    expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')).toMatchObject({ fact: { type: 'started', prompt: '/plan-feature 1 --small' } });
   });
 
   it('shows the prompt in History for a work item without a playbook only', () => {

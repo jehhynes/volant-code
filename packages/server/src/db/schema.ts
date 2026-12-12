@@ -184,6 +184,8 @@ export const MIGRATIONS: readonly string[] = [
   // 129: a page sign-in's name the operator gave its device, null for its label, and whether the device may use the page.
   `ALTER TABLE pageSessions ADD COLUMN name TEXT;
   ALTER TABLE pageSessions ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;`,
+  // 130: the prompt Start edited for a playbook's next task session.
+  'ALTER TABLE workItems ADD COLUMN startPrompt TEXT;',
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -270,7 +272,8 @@ export const SCHEMA = `
     effort TEXT,
     speed TEXT,
     letter TEXT,
-    startChoice TEXT
+    startChoice TEXT,
+    startPrompt TEXT
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);

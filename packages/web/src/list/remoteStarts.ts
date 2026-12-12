@@ -23,6 +23,9 @@ export interface RemoteStartsDeps {
   open(workItemId: number, id: string): void;
 }
 
+/** What came of a start: done, refused with why, or unknown. */
+export type RemoteOutcome = { readonly done: true } | { readonly refused: string } | { readonly unknown: string };
+
 /** Whether a failed answer came from the environment, which then started nothing: any 4xx, or 503 while its server restarts. */
 const refused = (status: number): boolean => (status >= 400 && status < 500) || status === 503;
 
@@ -30,7 +33,8 @@ const refused = (status: number): boolean => (status >= 400 && status < 500) || 
 export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
   const slice = store.own<'remoteStarts', readonly RemoteStart[]>('remoteStarts', []);
   const done = (opId: string): void => slice.set(slice.get().filter((one) => one.input.opId !== opId));
-  const lost = (start: RemoteStart): void => deps.toast.show(`${start.machine} did not answer; its list shows whether the work started.`, 'warning');
+  const lostText = (start: RemoteStart): string => `${start.machine} did not answer; its list shows whether the work started.`;
+  const lost = (start: RemoteStart): void => deps.toast.show(lostText(start), 'warning');
 
   return {
     // ---- Selectors ----
@@ -40,38 +44,49 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
     of: (project: string, url: string): RemoteStart | null => slice.get().find((one) => one.input.project === project && one.input.url === url) ?? null,
 
     // ---- Commands ----
-    /** Sends a start to its environment once; its work item opens when it answers, and a refusal or no answer shows in a toast. */
-    start: (start: RemoteStart): void => {
+    /**
+     * Sends a start to its environment once; its work item opens when it answers, and a refusal or no answer shows in a toast. Answers what came
+     * of it: done, refused with why, or unknown, as when no answer came.
+     */
+    start: async (start: RemoteStart): Promise<RemoteOutcome> => {
       // Start is withheld from the row while one is out, so a second press of the ticket sends nothing.
       if (slice.get().some((one) => one.input.project === start.input.project && one.input.url === start.input.url)) {
-        return;
+        return { refused: `A start of ${start.ref} is already on its way.` };
       }
 
       const asked = deps.send(start.destination, start.input);
 
       if (asked === null) {
-        deps.toast.show(`${start.machine} is not connected, so ${start.ref} did not start.`, 'warning');
-        return;
+        const why = `${start.machine} is not connected, so ${start.ref} did not start.`;
+
+        deps.toast.show(why, 'warning');
+        return { refused: why };
       }
 
       slice.set([...slice.get(), start]);
-      void asked.then(
-        (answer) => {
-          done(start.input.opId);
 
-          if ('value' in answer) {
-            deps.open(answer.value.workItemId, start.destination);
-          } else if (refused(answer.failed.status)) {
-            deps.toast.show(`${start.machine} did not start ${start.ref}: ${String(answer.failed.body['error'] ?? `status ${answer.failed.status}`)}`, 'warning');
-          } else {
-            lost(start);
-          }
-        },
-        () => {
-          done(start.input.opId);
-          lost(start);
-        },
-      );
+      try {
+        const answer = await asked;
+
+        done(start.input.opId);
+
+        if ('value' in answer) {
+          deps.open(answer.value.workItemId, start.destination);
+          return { done: true };
+        }
+
+        if (refused(answer.failed.status)) {
+          const why = `${start.machine} did not start ${start.ref}: ${String(answer.failed.body['error'] ?? `status ${answer.failed.status}`)}`;
+
+          deps.toast.show(why, 'warning');
+          return { refused: why };
+        }
+      } catch {
+        done(start.input.opId);
+      }
+
+      lost(start);
+      return { unknown: lostText(start) };
     },
   };
 }

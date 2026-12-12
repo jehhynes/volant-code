@@ -1,0 +1,72 @@
+// The page's `start-draft` route: the choices of the shown work item's start draft, and the prompt a playbook would send for it, filled as its
+// task session's start fills it (startsStore.ts).
+import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
+import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
+import type { Settings } from '@volant/domain/settings/settings';
+import type { Ticket, WorkItem } from '@volant/domain/model';
+import { repoOf } from '@volant/domain/git/repo';
+import { renderTaskPrompt } from '@volant/domain/settings/template';
+import { preference, templateValues } from '@volant/domain/transitions/sessionStart';
+import { handleWorkItemRoute } from '../routes/routeHandler.js';
+import type { RouteHandler } from '../routes/routeHandler.js';
+
+export interface StartDraftDeps {
+  config(): { settings: Settings; playbooks: ReadonlyMap<string, Playbook> };
+  workItem(id: number): WorkItem | null;
+  ticket(id: number): Ticket | null;
+  /** The context of the work item's latest triage that chose a playbook; '' for none. */
+  triageContext(workItemId: number): string;
+  /** The report command a session's prompt names. */
+  report(): string;
+}
+
+/** The start draft of a work item waiting for Start, with `asked`'s prompt (triage's for null); why not, else. */
+export function startDraft(deps: StartDraftDeps, workItemId: number, asked: string | null): StartDraft | { refused: string } {
+  const item = deps.workItem(workItemId);
+  const ticket = item === null ? null : deps.ticket(item.ticketId);
+
+  if (item === null || ticket === null || item.status !== 'unstarted') {
+    return { refused: 'The work item is not waiting for Start.' };
+  }
+
+  const { settings, playbooks } = deps.config();
+  const fallback = settings.models.default.harness;
+  const runAs = (name: string) => {
+    const playbook = taskPlaybook(playbooks, name);
+
+    return preference(playbook?.model, playbook?.effort, playbook?.speed, playbook?.harness ?? fallback);
+  };
+
+  if (item.playbook === null) {
+    return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), prompt: null };
+  }
+
+  const choices = playbookChoices(item.playbook, ticket.source, playbooks);
+  const names = choices.length === 0 ? [item.playbook] : choices;
+  const name = asked ?? item.playbook;
+  const playbook = names.includes(name) ? taskPlaybook(playbooks, name) : null;
+
+  if (playbook === null) {
+    return { refused: `${name} is not a playbook this work item can run.` };
+  }
+
+  const rendered = renderTaskPrompt(playbook.template, templateValues(ticket, repoOf(settings, ticket), deps.triageContext(item.id), deps.report()));
+
+  if ('error' in rendered) {
+    return { refused: `Playbook ${playbook.name}: ${rendered.error}` };
+  }
+
+  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, prompt: rendered.text };
+}
+
+export function startDraftRoutes(deps: StartDraftDeps): RouteHandler[] {
+  return [
+    handleWorkItemRoute(START_DRAFT, async ({ playbook }, { workItemId }) => {
+      const draft = startDraft(deps, workItemId, playbook);
+
+      return 'refused' in draft ? { status: 409, body: { error: draft.refused } } : { status: 200, body: draft };
+    }),
+  ];
+}

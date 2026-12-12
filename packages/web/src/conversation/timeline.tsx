@@ -353,6 +353,8 @@ export interface TimelineData {
   readonly messageTimes: boolean;
   readonly asker: string;
   readonly drafting: boolean;
+  /** A not-started work item's line: what Start runs, and how to add guidance; null otherwise (startDraft.tsx). */
+  readonly start?: string | null;
   readonly prompt: ShownPrompt | null;
   /** The environment and session what is typed belongs to, so a card or request of another with the same ID is drawn anew. */
   readonly owner: string | null;
@@ -412,7 +414,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   }
 
   if (state.session === null) {
-    return <p class="empty">No session yet. Messages appear here once the work item's session starts.</p>;
+    return state.start == null ? <p class="empty">No session yet. Messages appear here once the work item's session starts.</p> : <p class="empty start-summary">{state.start}</p>;
   }
 
   const entries = timeline(state.items, state.artifacts, shownSpans(state));

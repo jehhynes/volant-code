@@ -76,6 +76,11 @@ const type = (selector: string, text: string) =>
   });
 
 describe('ModelPicker', () => {
+  it('reads as its inherited label alone while the inherited choice names no harness yet, as a playbook another environment chooses', () => {
+    show({ inherited: { label: "Playbook's default", choice: {} }, readOnly: 'Chosen there.' });
+    expect(field()).toBe("Playbook's default");
+  });
+
   it('opens on a search box, the inherited row, the harness default with a chip per harness, and the models under their providers', () => {
     show();
     expect(field()).toBe("Default: Claude's default in Claude");

@@ -290,7 +290,7 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
       insert: newWorkItem(ticket.id, now, { playbook: chosen ?? triaged, status: 'queued', guidance, queuedAt: now, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { startChoice: event.choice }) }),
       triages: records.triages.map((triage) => triage.id),
     },
-    fact: { type: 'picked', playbook: chosen, guidance },
+    fact: { type: 'picked', playbook: chosen, guidance, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { choice: event.choice }) },
   };
 }
 

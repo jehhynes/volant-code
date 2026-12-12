@@ -114,7 +114,7 @@ export interface WorkItemView extends WorkItem {
   waits: QueueWait[];
   /** The operator can reopen it. */
   reopenable: boolean;
-  /** The playbooks Start with guidance… offers an `unstarted` work item, its own among them; empty otherwise. */
+  /** The playbooks a start of an `unstarted` work item may choose, its own among them; empty otherwise. */
   playbookChoices: string[];
   /** What another environment needs to start it (`PageRow.startElsewhere`); left out where it cannot start elsewhere. */
   startElsewhere?: StartElsewhere;
@@ -146,7 +146,7 @@ export interface PoolView {
   links: Link[];
   /** Started done work items for the ticket with the latest triage's playbook or one it is a return of; above 0 the list marks it Returned. */
   returned: number;
-  /** The playbooks Start with guidance… offers, the triage's among them. */
+  /** The playbooks a pick may choose, the triage's among them. */
   playbookChoices: string[];
   /** The repository its work would be in (`ticketRepository`), which line 2 names; null when not known. */
   repository: TicketRepository | null;

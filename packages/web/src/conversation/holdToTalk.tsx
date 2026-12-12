@@ -74,7 +74,9 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk' | 'holdToTalkKey'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'dictate'>;
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'dictate'> & {
+    readonly start: Pick<ComposerFeature['start'], 'holds' | 'words'>;
+  };
   readonly layout: Pick<PageLayoutSlice, 'listing'>;
   readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
@@ -90,7 +92,10 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, mic: 'off', ...IDLE });
   const voice = composer.voice;
   const set = (change: Partial<HoldState>): void => slice.set({ ...slice.get(), ...change });
-  /** The work item a hold started in, by its key (`itemKey`), and its session, which its words go to; null while idle. */
+  /**
+   * The work item a hold started in, by its key (`itemKey`), and its session, which its words go to, or '' for its start draft, whose box takes
+   * them unsent; null while idle.
+   */
   let target: { workItemId: string; sessionId: string } | null = null;
   /** Whether the recognition has not ended yet, and why it stopped when the operator did not ask, until its end is handled. */
   let running = false;
@@ -165,6 +170,13 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       return;
     }
 
+    // A start draft's words go into its box, which shows; no press starts a draft the operator cannot see.
+    if (to.sessionId === '') {
+      reset();
+      if (!composer.start.words(to.workItemId, words)) composer.giveBack(to.workItemId, words, HOLD_KEPT, true);
+      return;
+    }
+
     reset();
     set({ phase: 'sending' });
     conversation.toEnd();
@@ -219,7 +231,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   const moved = (to: { workItemId: string; sessionId: string }): boolean => {
     const shown = session.scope()?.workItemId;
 
-    return shown == null || composer.keyOf(shown) !== to.workItemId || session.session()?.id !== to.sessionId;
+    return shown == null || composer.keyOf(shown) !== to.workItemId || (session.session()?.id ?? '') !== to.sessionId;
   };
   /** Whether the composer shows, on any layout, whose own mic then takes the button's place. */
   const composerShows = (): boolean => !layout.listing() && !composer.hidden();
@@ -235,11 +247,20 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
    */
   const reason = (): string | null => {
     const shown = session.session();
+    const scoped = session.scope()?.workItemId;
+    // A not-started work item's start draft takes the words into its box.
+    const starting = shown === null && scoped != null && composer.start.holds(composer.keyOf(scoped));
 
     return cover !== null
       ? cover
       : !connection.connected()
         ? HOLD_WHY.offline
+        : starting
+          ? composer.dictating() || composer.micHeld()
+            ? HOLD_WHY.composerMic
+            : target !== null && moved(target)
+              ? HOLD_WHY.moved
+              : null
         : shown === null
           ? HOLD_WHY.noSession
           : shown.conversation !== 'full'
@@ -261,11 +282,11 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     const scope = session.scope();
     const shown = session.session();
 
-    if (scope?.workItemId == null || shown === null) {
+    if (scope?.workItemId == null || (shown === null && !composer.start.holds(composer.keyOf(scope.workItemId)))) {
       return;
     }
 
-    target = { workItemId: composer.keyOf(scope.workItemId), sessionId: shown.id };
+    target = { workItemId: composer.keyOf(scope.workItemId), sessionId: shown?.id ?? '' };
     said = null;
     voice.mics.claim(yieldMic);
     running = true;

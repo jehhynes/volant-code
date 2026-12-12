@@ -167,7 +167,16 @@ describe('History model', () => {
     ]);
   });
 
-  it("shows an ad-hoc work item's prompt, the edited one after Start with prompt…, and no prompt for a playbook's or a new session", () => {
+  it("words a start's model choice after its playbook, before its guidance", () => {
+    const run = new Run();
+
+    run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
+    run.send({ type: 'start', workItemId: 1, guidance: 'Be brief.', choice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
+
+    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You started it, in codex with gpt-9 · high, with guidance', detail: 'Be brief.' });
+  });
+
+  it("shows an ad-hoc work item's prompt, the edited one after an edited start, and no prompt for a playbook's or a new session", () => {
     const run = new Run();
 
     run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });

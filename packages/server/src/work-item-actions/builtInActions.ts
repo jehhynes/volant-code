@@ -21,8 +21,7 @@ type Fields = Record<string, string | number | null | ModelPreference>;
 type Offered = Omit<ActionOffer, 'main' | 'icon'> & { icon: ControlIcon };
 
 /**
- * The row's main action, which it shows as its button, on a Blocked on you, Ready for review or Unstarted row: Start, or Start with prompt… for
- * an ad-hoc or task work item, Approve, or Retry; a pool ticket's Start once triage chose a playbook, or Triage again after a failed
+ * The row's main action, which it shows as its button, on a Blocked on you, Ready for review or Unstarted row: Start, Approve, or Retry; a pool ticket's Start once triage chose a playbook, or Triage again after a failed
  * triage. None while the session waits in its terminal, which the operator answers there.
  */
 function mainOf(row: ActionRow): string | null {
@@ -37,7 +36,7 @@ function mainOf(row: ActionRow): string | null {
     return null;
   }
 
-  return item.status === 'unstarted' ? (ownPrompt(item) === null ? 'start' : 'start-with-prompt') : item.status === 'awaiting-approval' ? 'approve' : retries(item) ? 'retry' : null;
+  return item.status === 'unstarted' ? 'start' : item.status === 'awaiting-approval' ? 'approve' : retries(item) ? 'retry' : null;
 }
 
 /**
@@ -83,6 +82,18 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
   return { value };
 }
 
+/**
+ * What Start takes from a work item's start draft, which has no form: the box's text as guidance, or an edited prompt in its place, and the
+ * playbook chosen over triage's; each left out when not sent.
+ */
+function draftInput(sent: RowControl): Fields {
+  return {
+    ...(sent.text?.trim() ? { guidance: sent.text } : {}),
+    ...(sent.prompt == null ? {} : { prompt: sent.prompt }),
+    ...(sent.choice == null ? {} : { playbook: sent.choice }),
+  };
+}
+
 /** A form that asks `question` and goes ahead with `action`, with no subtitle, detail or fields unless given. */
 const form = (asks: Pick<ActionForm, 'question' | 'action'> & Partial<ActionForm>): ActionForm => ({ subtitle: null, detail: null, danger: false, clear: null, fields: [], ...asks });
 
@@ -101,7 +112,7 @@ function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event
       return offered === null ? null : { ...offered, main: mainOf(row) === id };
     },
     input: (sent, offer) => {
-      const read = formInput(sent, offer);
+      const read = offer.form == null && starts ? { value: draftInput(sent) } : formInput(sent, offer);
 
       return starts && 'value' in read && sent.model != null && Object.keys(sent.model).length > 0 ? { value: { ...read.value, choice: sent.model } } : read;
     },
@@ -218,30 +229,10 @@ const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !=
 /** The built-in work item actions, in the row menu's order within each group. */
 export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   flowAction('start', (row) => (itemOf(row)?.status === 'unstarted' || picks(row) ? { label: 'Start', icon: 'play', group: 'work' } : null), startEvent, true),
-  // Start, after the page asks for guidance, and for the playbook when there is another.
+  // A pool ticket's Start, after the page asks for guidance, and for the playbook when there is another; a work item's start draft takes both.
   flowAction(
     'start-with-guidance',
-    (row) => {
-      const item = itemOf(row);
-
-      if (item !== null) {
-        return item.status === 'unstarted' && ownPrompt(item) === null ? { label: 'Start with guidance…', icon: 'comment', group: 'work', form: guidance(item.playbook, item.playbookChoices) } : null;
-      }
-
-      return picks(row) && 'pool' in row ? { label: 'Start with guidance…', icon: 'comment', group: 'work', form: guidance(row.pool.triage?.playbook ?? null, row.pool.playbookChoices) } : null;
-    },
-    startEvent,
-    true,
-  ),
-  // Start, after the operator reads and edits the prompt of an ad-hoc or task work item, which later starts keep.
-  flowAction(
-    'start-with-prompt',
-    (row) => {
-      const item = itemOf(row);
-      const prompt = item?.status === 'unstarted' ? ownPrompt(item) : null;
-
-      return prompt === null ? null : { label: 'Start with prompt…', icon: 'edit', group: 'work', form: form({ question: 'Start with prompt', detail: 'The session runs this prompt. Volant Code keeps your changes for later starts.', action: 'Start', fields: [mainText('prompt', prompt)] }) };
-    },
+    (row) => (picks(row) && 'pool' in row ? { label: 'Start with guidance…', icon: 'comment', group: 'work', form: guidance(row.pool.triage?.playbook ?? null, row.pool.playbookChoices) } : null),
     startEvent,
     true,
   ),

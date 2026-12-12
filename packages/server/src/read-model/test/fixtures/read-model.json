@@ -1316,31 +1316,10 @@
           "dim": false,
           "actions": [
             {
-              "id": "start-with-prompt",
-              "label": "Start with prompt…",
-              "icon": "edit",
-              "group": "main",
-              "form": {
-                "subtitle": null,
-                "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
-                "danger": false,
-                "clear": null,
-                "fields": [
-                  {
-                    "kind": "text",
-                    "key": "text",
-                    "text": "Tidy the docs"
-                  }
-                ],
-                "question": "Start with prompt",
-                "action": "Start"
-              }
-            },
-            {
               "id": "start",
               "label": "Start",
               "icon": "play",
-              "group": "work",
+              "group": "main",
               "form": null
             },
             {
@@ -1462,7 +1441,7 @@
               }
             }
           ],
-          "main": "Start with prompt…",
+          "main": "Start",
           "opens": [],
           "search": "Tidy the docs · scratch 1 · ad-hoc · Not started",
           "band": null,
@@ -1474,7 +1453,8 @@
           "order": [
             2,
             1795021200000
-          ]
+          ],
+          "adhocPrompt": "Tidy the docs"
         },
         {
           "workItemId": 12,
@@ -1857,38 +1837,6 @@
               "icon": "play",
               "group": "main",
               "form": null
-            },
-            {
-              "id": "start-with-guidance",
-              "label": "Start with guidance…",
-              "icon": "comment",
-              "group": "work",
-              "form": {
-                "subtitle": null,
-                "detail": "Volant Code adds your guidance to the end of the session's prompt.",
-                "danger": false,
-                "clear": null,
-                "fields": [
-                  {
-                    "kind": "choice",
-                    "key": "choice",
-                    "label": "Playbook",
-                    "value": "dev:fix",
-                    "values": [
-                      "dev:fix",
-                      "dev:old",
-                      "dev:release"
-                    ]
-                  },
-                  {
-                    "kind": "text",
-                    "key": "text",
-                    "text": null
-                  }
-                ],
-                "question": "Start with guidance",
-                "action": "Start"
-              }
             },
             {
               "id": "mark-done",

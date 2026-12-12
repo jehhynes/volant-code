@@ -73,8 +73,10 @@ function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
   const { value, inherited, harnesses, scope, variant = 'field' } = props;
   const shown = effective(value, inherited, scope, props.defaults);
   const text = choiceText(shown, harnesses);
-  // An inherited harness default already reads as its label, as "Codex's default".
-  const from = isEmpty(value) && inherited !== null && inherited.label !== text.model ? `${inherited.label}: ` : '';
+  // An inherited harness default already reads as its label, as "Codex's default"; one whose harness is not known yet, as a playbook another
+  // environment chooses, reads as its label alone.
+  const unknown = isEmpty(value) && inherited !== null && shown.harness === undefined;
+  const from = !unknown && isEmpty(value) && inherited !== null && inherited.label !== text.model ? `${inherited.label}: ` : '';
 
   const warning = props.warning ?? text.note;
 
@@ -84,7 +86,7 @@ function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
       <span class={`mp-closed-text${from === '' ? '' : ' inherited'}`}>
         {props.before === undefined ? null : <span class="mp-before">{props.before} → </span>}
         {from}
-        {text.model}
+        {unknown ? inherited!.label : text.model}
         {text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
         {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
       </span>

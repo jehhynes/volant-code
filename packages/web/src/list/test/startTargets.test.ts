@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageHeader, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
-import { placeOf, startTargets, withStarts } from '../startTargets.js';
+import { startTargets, withStarts } from '../startTargets.js';
 import type { ProjectEnvironment } from '../startTargets.js';
 import { listRow, mainText, pageForm } from '../../test/pageFixtures.js';
 
@@ -49,31 +49,21 @@ describe('where a row of the managing environment may start its ticket', () => {
     expect(startTargets(row({ workItemId: null }), 'desk', [desk, laptop])).toBeNull();
   });
 
-  it("names Start's place in its tooltip, sends Start with guidance… there, and adds no control for another place", () => {
+  it("names Start's place in its tooltip and adds no control for another place", () => {
     const actions = [start, guided];
     const shown = withStarts(row({ actions, workedIn: 'laptop' }), startTargets(row({ workedIn: 'laptop' }), 'desk', [desk, laptop]), null);
 
-    expect(shown.startTitle).toBe('Starts in laptop');
-    expect(shown.actions.map((one) => [one.id, one.label])).toEqual([
-      ['start', 'Start'],
-      ['start-in:laptop', 'Start with guidance…'],
-    ]);
-    // Another environment's form leaves the playbook to its triage unless one is chosen.
-    expect(shown.actions[1]!.form?.fields[0]).toEqual({ kind: 'choice', key: 'choice', label: 'Playbook', value: 'Chosen by triage in laptop', values: ['Chosen by triage in laptop', 'dev:build', 'dev:fix'] });
-    expect(placeOf(shown.startIn, 'start')?.id).toBe('laptop');
-    expect(placeOf(shown.startIn, 'start-in:laptop')?.id).toBe('laptop');
-    expect(placeOf(shown.startIn, 'start-in:desk')).toBeNull();
+    expect([shown.startTitle, shown.startIn?.default.id, shown.actions]).toEqual(['Starts in laptop', 'laptop', actions]);
 
     const atDesk = withStarts(row({ actions }), startTargets(row(), 'desk', [desk, laptop]), null);
 
-    expect(atDesk.actions).toEqual(actions);
-    expect(atDesk.startTitle).toBe('Starts in desk');
+    expect([atDesk.startTitle, atDesk.actions]).toEqual(['Starts in desk', actions]);
   });
 
   it('withholds every Start of a ticket whose start is out, and says where it went', () => {
     const choice = startTargets(row(), 'desk', [desk, laptop]);
     const out = withStarts(row({ actions: [start, guided, { id: 'snooze', label: 'Snooze…', icon: 'bell', group: 'state', form: null }], main: 'start' }), choice, 'laptop');
 
-    expect([out.actions.map((one) => one.id), out.main, out.details.map((one) => [one.text, one.tone])]).toEqual([['snooze'], null, [['Starting in laptop…', 'dim']]]);
+    expect([out.actions.map((one) => one.id), out.main, out.details.map((one) => [one.text, one.tone])]).toEqual([['start-with-guidance', 'snooze'], null, [['Starting in laptop…', 'dim']]]);
   });
 });

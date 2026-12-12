@@ -9,7 +9,7 @@ import type { LinkState, LinkView } from '@volant/domain/contract/linkKind';
 import type { PageProject, PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { stateStale } from '@volant/domain/conversation/conversation';
-import { markOf, turnOf } from '@volant/domain/list/group';
+import { markOf, ownPrompt, turnOf } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import { AUTO_START_OFF, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
@@ -146,6 +146,8 @@ export interface PageRow {
   startElsewhere?: StartElsewhere;
   /** The environment its ticket was last worked in, by ID, when that is another one. */
   workedIn?: string;
+  /** An unstarted ad-hoc work item's saved prompt (`PageRow.adhocPrompt`). */
+  adhocPrompt?: string;
 }
 
 /** A group of the page's list, with its codicon glyph. */
@@ -349,6 +351,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     order: rowOrder(entry, group),
     ...('status' in entry && entry.startElsewhere !== undefined ? { startElsewhere: entry.startElsewhere } : {}),
     ...('status' in entry && entry.workedIn !== undefined ? { workedIn: entry.workedIn } : {}),
+    ...('status' in entry && entry.status === 'unstarted' && ownPrompt(entry) !== null ? { adhocPrompt: ownPrompt(entry)! } : {}),
   };
 }
 

@@ -3,7 +3,7 @@
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
-import { ownEnvironment } from '../connection/environment.js';
+import { itemKey, ownEnvironment } from '../connection/environment.js';
 import { pageEnvironments } from '../connection/environments.js';
 import { shownClient } from '../connection/shownClient.js';
 import { dialogEnvironment, EnvironmentSwitcher } from '../connection/dialogEnvironment.js';
@@ -331,7 +331,17 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const voice = pageVoice({ callRoute, connection: link, installed: standalone, now: () => deps.now(), browser: navigator, document, held: heldMic }, signal);
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
-    { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }), keyOf: (workItemId) => shown.keyOf(workItemId) },
+    {
+      session,
+      connection: link,
+      selection,
+      layout: shownLayout,
+      tabs,
+      cards,
+      parts: () => ({ links }),
+      keyOf: (workItemId) => shown.keyOf(workItemId),
+      starting: { row: () => listed.row(), subscribe: listed.subscribe, starts, environment: () => link.id() ?? link.environment.address },
+    },
   );
   /** Whether Settings, Task Manager or the worktree browser takes the work item's place, on every layout. */
   const away = (): boolean => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen();
@@ -700,7 +710,20 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       focusAfterDraw: focus.after,
     },
     // The rows' menus and links follow the page's own connection: another environment's rows show only while it is reached.
-    { list: listed, starts, session, connection: own.link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
+    {
+      list: listed,
+      // A row's start draft is kept by the key of the environment that holds it, as its composer keeps it.
+      starting: {
+        draft: composer.start,
+        keyOf: (row) => {
+          const id = row.environment == null ? own.link.id() : (environments.of(row.environment)?.link.id() ?? null);
+
+          return row.workItemId === null ? null : id === null ? String(row.workItemId) : itemKey(id, row.workItemId);
+        },
+      },
+      session,
+      connection: own.link,
+      selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];

@@ -713,7 +713,7 @@ describe('createServerApp', () => {
     const listed = async () => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: { workItemId: number | null; ticket: string; actions: { id: string; group: string }[] }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
     // The main action leads; the new one joins the state group after the built-in actions registered before it.
-    expect((await listed()).actions.map((action) => action.id)).toEqual(['start-with-prompt', 'start', 'mark-done', 'snooze', 'acme-archive', 'customize', 'pin', 'comment', 'delete']);
+    expect((await listed()).actions.map((action) => action.id)).toEqual(['start', 'mark-done', 'snooze', 'acme-archive', 'customize', 'pin', 'comment', 'delete']);
     expect((await listed()).actions.find((action) => action.id === 'acme-archive')).toEqual({
       id: 'acme-archive',
       label: 'Archive…',

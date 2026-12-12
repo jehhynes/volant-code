@@ -151,6 +151,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   lastHarnessName: optionalText,
   model: optionalModelRef,
   startChoice: optionalModelPreference,
+  startPrompt: optionalText,
   effort: optionalText,
   speed: optionalText,
   name: optionalText,

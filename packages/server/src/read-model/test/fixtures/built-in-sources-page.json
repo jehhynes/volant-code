@@ -704,31 +704,10 @@
           "dim": false,
           "actions": [
             {
-              "id": "start-with-prompt",
-              "label": "Start with prompt…",
-              "icon": "edit",
-              "group": "main",
-              "form": {
-                "subtitle": null,
-                "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
-                "danger": false,
-                "clear": null,
-                "fields": [
-                  {
-                    "kind": "text",
-                    "key": "text",
-                    "text": "Fix the flaky test\nIn store.test.ts"
-                  }
-                ],
-                "question": "Start with prompt",
-                "action": "Start"
-              }
-            },
-            {
               "id": "start",
               "label": "Start",
               "icon": "play",
-              "group": "work",
+              "group": "main",
               "form": null
             },
             {
@@ -850,7 +829,7 @@
               }
             }
           ],
-          "main": "Start with prompt…",
+          "main": "Start",
           "opens": [],
           "search": "Fix the flaky test · app 1 · ad-hoc · Not started",
           "band": null,
@@ -862,7 +841,8 @@
           "order": [
             2,
             1791378240000
-          ]
+          ],
+          "adhocPrompt": "Fix the flaky test\nIn store.test.ts"
         },
         {
           "workItemId": 6,
@@ -1059,31 +1039,10 @@
           "dim": false,
           "actions": [
             {
-              "id": "start-with-prompt",
-              "label": "Start with prompt…",
-              "icon": "edit",
-              "group": "main",
-              "form": {
-                "subtitle": null,
-                "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
-                "danger": false,
-                "clear": null,
-                "fields": [
-                  {
-                    "kind": "text",
-                    "key": "text",
-                    "text": "Tidy the docs"
-                  }
-                ],
-                "question": "Start with prompt",
-                "action": "Start"
-              }
-            },
-            {
               "id": "start",
               "label": "Start",
               "icon": "play",
-              "group": "work",
+              "group": "main",
               "form": null
             },
             {
@@ -1205,7 +1164,7 @@
               }
             }
           ],
-          "main": "Start with prompt…",
+          "main": "Start",
           "opens": [],
           "search": "Tidy the docs · scratch 4 · ad-hoc · Not started",
           "band": null,
@@ -1217,7 +1176,8 @@
           "order": [
             2,
             1791475560000
-          ]
+          ],
+          "adhocPrompt": "Tidy the docs"
         },
         {
           "workItemId": 9,

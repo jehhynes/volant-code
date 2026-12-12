@@ -1310,37 +1310,6 @@
               "form": null
             },
             {
-              "id": "start-with-guidance",
-              "label": "Start with guidance…",
-              "icon": "comment",
-              "group": "work",
-              "form": {
-                "subtitle": null,
-                "detail": "Volant Code adds your guidance to the end of the session's prompt.",
-                "danger": false,
-                "clear": null,
-                "fields": [
-                  {
-                    "kind": "choice",
-                    "key": "choice",
-                    "label": "Playbook",
-                    "value": "dev:develop",
-                    "values": [
-                      "dev:develop",
-                      "dev:other"
-                    ]
-                  },
-                  {
-                    "kind": "text",
-                    "key": "text",
-                    "text": null
-                  }
-                ],
-                "question": "Start with guidance",
-                "action": "Start"
-              }
-            },
-            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",

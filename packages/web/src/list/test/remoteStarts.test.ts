@@ -31,15 +31,17 @@ describe('remoteStarts', () => {
   it('sends a start once while it is out, then opens the work item it made', async () => {
     const { starts, sent, opened } = page();
 
-    starts.start(start());
-    starts.start(start('r-2'));
+    const first = starts.start(start());
+    const second = starts.start(start('r-2'));
     expect([sent.map((one) => one.input.opId), starts.of('acme', input('x').url)?.machine]).toEqual([['r-1'], 'laptop']);
     await sent[0]!.answer({ value: { workItemId: 5 } });
     expect([opened, starts.of('acme', input('x').url)]).toEqual([[[5, 'env-b']], null]);
+    expect([await first, await second]).toEqual([{ done: true }, { refused: 'A start of #7 is already on its way.' }]);
   });
 
-  it('shows a refusal with its reason, and no answer with where to look, and keeps nothing', async () => {
+  it('shows and answers a refusal with its reason, and no answer with where to look, and keeps nothing', async () => {
     const { starts, sent, toasts } = page();
+    const outcomes: unknown[] = [];
 
     for (const [opId, answered] of [
       ['r-1', failed(409, '#7 is not assigned to you, so it cannot start.')],
@@ -48,11 +50,14 @@ describe('remoteStarts', () => {
       ['r-4', failed(500, 'Internal error.')],
       ['r-5', new Error('offline')],
     ] as const) {
-      starts.start(start(opId));
+      const outcome = starts.start(start(opId));
+
       await sent.at(-1)!.answer(answered);
+      outcomes.push(await outcome);
     }
 
-    starts.start(start('r-6', 'env-c'));
+    outcomes.push(await starts.start(start('r-6', 'env-c')));
+    expect(outcomes.map((one) => Object.keys(one as object)[0])).toEqual(['refused', 'refused', 'unknown', 'unknown', 'unknown', 'refused']);
     expect([sent.length, starts.get(), toasts]).toEqual([
       5,
       [],

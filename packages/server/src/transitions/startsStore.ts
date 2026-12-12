@@ -199,6 +199,9 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a
     // session ran opens an empty conversation.
     prompt = interactive && store.sessions.sessionsFor(item.id).some((one) => !startFailed(one)) ? '' : (item.taskPrompt ?? '');
+  } else if (kind === 'task' && item.startPrompt != null) {
+    // Start's edited prompt replaces the playbook's template for this task session.
+    prompt = item.startPrompt;
   } else {
     const rendered = renderTaskPrompt(playbook.template, values);
 

@@ -15,22 +15,22 @@ export const COMPOSER_DRAFTS = 'volant.composerDrafts';
 const OLD_NEW_DRAFTS = 'volant.newDrafts';
 
 /**
- * The kinds of composer draft: a work item's reply and New session in this work item…. A kind added later is kept by its owner and its name
- * beside these (`KeptOwner`), so the kept drafts need no change.
+ * The kinds of composer draft: a work item's reply, New session in this work item… and a not-started work item's start. A kind added later is
+ * kept by its owner and its name beside these (`KeptOwner`), so the kept drafts need no change.
  */
-export type DraftKind = 'reply' | 'new-session';
+export type DraftKind = 'reply' | 'new-session' | 'start';
 /** What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`). */
-export type DraftTarget = { readonly item: string; readonly kind: 'new-session' };
+export type DraftTarget = { readonly item: string; readonly kind: 'new-session' | 'start' };
 
 /** A composer draft of a kind other than the reply, as kept. */
 export interface KeptDraft {
-  /** The box's text, such as New session in this work item…'s first message. */
+  /** The box's text, such as New session in this work item…'s first message or a start's guidance. */
   readonly text: string;
   /** Whether the text holds dictated words, so it goes as dictated. */
   readonly dictated: boolean;
   /** The operation ID its send keeps across retries and reloads, so the server acts once. */
   readonly opId: string;
-  /** The kind's choices kept with it, such as New session in this work item…'s harness and model (`DraftKindSpec.fields`). */
+  /** The kind's fields kept with it, such as New session in this work item…'s harness and model (`DraftKindSpec.fields`). */
   readonly fields: Readonly<Record<string, unknown>>;
   /** Whether a send is on its way or went with no answer, so it shows read-only until a send with its opId settles it. */
   readonly sent: boolean;
@@ -42,7 +42,7 @@ export interface KeptOwner {
   drafts: Partial<Record<DraftKind, KeptDraft>>;
 }
 
-const KINDS: readonly DraftKind[] = ['new-session'];
+const KINDS: readonly DraftKind[] = ['new-session', 'start'];
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The key an owner's drafts are kept by: a work item's key as it is, as its reply, files and sends are kept by it. */

@@ -322,7 +322,7 @@ function OpenRowMenu({ row, point, menuState, close }: { row: PageRow; point: { 
 
   return (
     <div ref={anchor} class="row-menu-anchor" data-x={point === undefined ? undefined : String(point.x)} data-y={point === undefined ? undefined : String(point.y)} onContextMenu={(event) => event.preventDefault()}>
-      <RowMenu row={row} menuState={menuState} close={close} class="glass menu row-menu" label={`Actions for ${row.title}`} focusable />
+      <RowMenu row={row} menuState={menuState} close={close} class="glass menu row-menu" label={`Actions for ${row.title}`} focusable list />
     </div>
   );
 }

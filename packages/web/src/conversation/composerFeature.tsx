@@ -4,7 +4,8 @@
 // them, of its own slice or of its parts' slices. Its parts keep their own work: the kept drafts (drafts.ts), the sends (messageSends.ts), the
 // attached files (attachments.tsx) and files dropped on the page (fileDrop.ts), dictation (dictation.ts), the `@` and `/` list
 // (composerList.ts), the context meter's menu (contextMenu.ts), and the drafts of other kinds than the reply (kindDrafts.ts), such as New session
-// in this work item…'s (newSessionDraft.ts), each kind deciding the note, the chips, the box's name, the button and the send while it shows.
+// in this work item…'s (newSessionDraft.ts) and a not-started work item's start (startDraft.tsx), each kind deciding the note, the chips, the
+// box's name, the button and the send while it shows.
 import { createRef } from 'preact';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
@@ -36,6 +37,9 @@ import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import type { SendOutcome } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
+import { startDraft } from './startDraft.js';
+import type { StartDraftOwners } from './startDraft.js';
+import { recentChoices } from '../models/recentChoices.js';
 import { quietVoice } from './pageVoice.js';
 import { HOLD_LOST, holdLost, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
@@ -112,18 +116,23 @@ export interface ComposerOwners {
   readonly session: Pick<SessionSlice, 'scope' | 'session' | 'items' | 'subscribe'>;
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key' | 'state' | 'check' | 'subscribe'>;
   readonly selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted' | 'placeholder' | 'subscribe'>;
-  readonly layout: Pick<PageLayoutSlice, 'listing' | 'subscribe'>;
+  readonly layout: Pick<PageLayoutSlice, 'listing' | 'maximized' | 'maximize' | 'subscribe'>;
   readonly tabs: Pick<TabCommands, 'homeShown' | 'homeChosen' | 'showHome'>;
   readonly cards: Pick<CardLinks, 'chip' | 'subscribe'>;
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
   /** The key of a work item of the shown environment (`itemKey`), which its draft, files and sends are kept by; its ID as text when left out. */
   readonly keyOf?: (workItemId: number) => string;
+  /**
+   * What a not-started work item's start draft reads: the selected work item's row and its changes, and the starts sent to other environments;
+   * with none, no start draft shows.
+   */
+  readonly starting?: Pick<StartDraftOwners, 'row' | 'starts' | 'environment'> & { subscribe(listener: () => void): () => void };
 }
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
-  { session, connection, selection, layout, tabs, cards, parts, keyOf = String }: ComposerOwners,
+  { session, connection, selection, layout, tabs, cards, parts, keyOf = String, starting }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
@@ -186,6 +195,7 @@ export function composerFeature(
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const kinds = kindDrafts(store, server.newOp, connection);
   const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf);
+  const start = startDraft(store, server, { session, connection, row: starting?.row ?? (() => null), starts: starting?.starts ?? null, recent: recentChoices(), environment: starting?.environment ?? (() => ''), keyOf }, kinds);
   /** The spec of the kind of draft the box holds for the work item shown, other than the reply; null for the reply. */
   const other = (): DraftKindSpec | null => (kinds.drafting(shown()) ? kinds.spec() : null);
   /** Whether the box's draft holds dictated words: its kind's draft's, or the work item's reply's. */
@@ -198,11 +208,21 @@ export function composerFeature(
       keepDictated(shown()!, on);
     }
   };
-  /** Puts the work item's own draft back in the box once a draft of another kind left. */
+  /** The kind of draft the work item shown holds by itself (`StartDraftFeature.base`) when it was last followed: undefined while not known. */
+  let lastBase: 'start' | null | undefined;
+  /** Shows a work item's start draft, the one kept for it or a new one, while it holds one by itself; answers its text, else undefined. */
+  const showBase = (item: string): string | undefined => (start.base(item) === 'start' ? kinds.open({ item, kind: 'start' }, text, false) : undefined);
+  /** Puts the work item's own draft back in the box once a draft of another kind left: its start draft while it is not started, else its reply. */
   const restoreBox = (): void => {
-    set({ text: shown() === null ? '' : draftOf(shown()!) });
+    set({ text: shown() === null ? '' : (showBase(shown()!) ?? draftOf(shown()!)) });
     editing.reset();
     showError(null);
+  };
+  /** Drops a start draft being edited once its work item no longer waits for Start, as when it started elsewhere; true when one went. */
+  const dropStale = (item: string): boolean => {
+    const draft = kinds.get();
+
+    return start.base(item) === null && draft !== null && draft.target.kind === 'start' && draft.target.item === item && draft.phase === 'editing' && kinds.cancel();
   };
   /**
    * Whether the box takes words, whether or not the page is connected now: the session shown takes messages, or the draft of another kind shown
@@ -304,6 +324,13 @@ export function composerFeature(
       }
     },
     focus: () => box.current?.focus(),
+    text: () => text(),
+    setText: (typed) => {
+      set({ text: typed });
+      editing.changed(typed);
+      keep();
+      box.current?.focus();
+    },
   };
   /**
    * Opens an empty draft of a kind in the shown work item, its composer focused, in place of the reply, which stays kept for when the draft
@@ -969,7 +996,13 @@ export function composerFeature(
       // Set first: following the drafts of other kinds comes back here, and such a draft belongs to the work item it was opened in.
       set({ workItemId: id });
 
-      const restored = kinds.follow(id, text);
+      lastBase = id === null ? null : start.base(id);
+
+      let restored = kinds.follow(id, text) ?? (id === null ? undefined : showBase(id));
+
+      if (id !== null && dropStale(id)) {
+        restored = draftOf(id);
+      }
 
       const error = id === null ? null : (slice.get().errors.get(id) ?? null);
 
@@ -979,6 +1012,16 @@ export function composerFeature(
       list.close();
       meter.reset();
       models.reset();
+    } else if (id !== null && start.base(id) !== undefined && start.base(id) !== lastBase) {
+      // The work item shown came to wait for Start, or stopped, as when it started: its start draft shows, or one being edited goes.
+      lastBase = start.base(id);
+
+      if (lastBase === 'start' && other() === null) {
+        set({ text: showBase(id) ?? text() });
+        editing.reset();
+      } else if (dropStale(id)) {
+        restoreBox();
+      }
     }
 
     // Dictation stops, with why, when the session can no longer take a message; not while the page is offline, since its words go into the box.
@@ -1002,8 +1045,11 @@ export function composerFeature(
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
   session.subscribe((next, before) => next.items !== before.items && settlePending());
   for (const one of [connection, kinds]) one.subscribe(() => followShown());
+  // The selected row's changes decide whether the work item shown waits for Start.
+  if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => followShown()));
+  connection.subscribe(() => start.follow());
   // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
-  for (const one of [slice, list, meter, models, files, cards, newSession]) one.subscribe(() => draw());
+  for (const one of [slice, list, meter, models, files, cards, newSession, start]) one.subscribe(() => draw());
   // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
   // kept, unless its Stop already turned the mic off and the last words are still to come.
   let listing = layout.listing();
@@ -1064,6 +1110,15 @@ export function composerFeature(
     dictation.abort('closed');
   });
   followShown();
+
+  /** Shows the composer with the work item shown, on its Agent tab, its box focused. */
+  const showComposer = (): void => {
+    // The maximized column covers the conversation, which shows again.
+    if (layout.maximized()) layout.maximize(false);
+    if (!tabs.homeShown()) tabs.showHome();
+    draw();
+    (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (run: () => void) => setTimeout(run, 0))(() => box.current?.focus());
+  };
 
   return {
     // ---- Selectors ----
@@ -1156,6 +1211,42 @@ export function composerFeature(
      * message is sent. The work item's own draft is kept for when the page goes back to its session.
      */
     newSession: (): void => openDraft('new-session'),
+    /**
+     * The start draft of the work item shown (startDraft.tsx): the Agent tab's line before its start, whether a work item's start is on its way
+     * or its draft differs from a press of Start alone, and Start itself.
+     */
+    start: {
+      subscribe: start.subscribe,
+      summary: (): string | null => (shown() === null ? null : start.summary(shown()!)),
+      pending: start.pending,
+      changed: start.changed,
+      /** Whether the composer holds `item`'s start draft, editable, seen or not. */
+      holds: (item: string): boolean => other()?.kind === 'start' && shown() === item && !kinds.frozen(),
+      /** Whether the composer shows the start draft of `item` where the operator sees it. */
+      inView: (item: string): boolean => other()?.kind === 'start' && shown() === item && !hidden() && !layout.listing(),
+      /** Starts the work item shown through its draft's one send, as the composer's Start does. */
+      send: async (): Promise<void> => {
+        if (shown() !== null && other() === null) followShown();
+        if (other()?.kind === 'start') await submit('button');
+      },
+      show: showComposer,
+      /**
+       * Words a hold of the hidden composer heard for `item`'s start draft: they join its box, nothing is sent, and the composer shows; false when
+       * that draft no longer shows, so the caller keeps them elsewhere.
+       */
+      words(item: string, words: string): boolean {
+        if (other()?.kind !== 'start' || shown() !== item || kinds.frozen()) return false;
+
+        const typed = joinWords(text(), words);
+
+        kinds.keepDictated(true);
+        set({ text: typed });
+        editing.changed(typed);
+        keep();
+        showComposer();
+        return true;
+      },
+    },
     /** The page chose another work item or session: a draft of a kind that goes then, as New session in this work item…'s, goes unsent, and the list closes. */
     leave(): void {
       if (other()?.dropsOnLeave === true) {

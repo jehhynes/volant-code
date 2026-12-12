@@ -1,0 +1,44 @@
+// The start draft of the work item the page shows (docs/product.md, How it works › Starting a work item): what its Playbook and Harness and
+// model chips offer, and the prompt a playbook would send.
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
+import type { Route } from './route.js';
+import { arrayOf, expecting, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
+import { modelPreferenceSchema } from '../models.js';
+import type { ModelPreference } from '../models.js';
+
+/** A playbook a start may run, with what its Run as gives: its harness, else the default harness, and its model, effort and speed. */
+export interface StartPlaybook {
+  readonly name: string;
+  readonly runAs: ModelPreference;
+}
+
+export interface StartDraft {
+  /** The playbook triage chose; null for an ad-hoc work item. */
+  readonly playbook: string | null;
+  /** The playbooks the start may run, triage's among them; empty for an ad-hoc work item. */
+  readonly playbooks: readonly StartPlaybook[];
+  /** What an ad-hoc work item runs with: its own harness, model, effort and speed; null for a playbook's work item. */
+  readonly own: ModelPreference | null;
+  /** The asked playbook's template filled for the work item's ticket, as its task session would get it before the guidance; null for none. */
+  readonly prompt: string | null;
+}
+
+export type StartDraftInput = { scopeGen: number; playbook: string | null };
+
+/**
+ * The start draft's choices for the work item the page shows, and the prompt of `playbook` (triage's for null). 403 with no selection, 409 for a
+ * stale `scopeGen`, a work item that is not waiting for Start, a playbook it cannot run, and a template that does not fill.
+ */
+export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}start-draft`,
+  input: expecting('Expected {pageKey, scopeGen, playbook}.', objectOf<StartDraftInput>({ scopeGen: numberSchema, playbook: nullOr(stringSchema) })),
+  response: objectOf<StartDraft>({
+    playbook: nullOr(stringSchema),
+    playbooks: arrayOf(objectOf<StartPlaybook>({ name: stringSchema, runAs: modelPreferenceSchema })),
+    own: nullOr(modelPreferenceSchema),
+    prompt: nullOr(stringSchema),
+  }),
+  access: { localOnly: false, scope: 'work-item' },
+  timeoutMs: COMMAND_MS,
+};

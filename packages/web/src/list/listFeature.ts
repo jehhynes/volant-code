@@ -38,7 +38,7 @@ import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
 import { ITEM_NUMBERS_KEY, ListShownContext, rowKey, rowLink } from './listState.js';
 import { rowActions } from './rowActions.js';
-import type { RemoteStarts } from './remoteStarts.js';
+import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { RowActionPorts } from './rowActions.js';
 import type { RowControlSlice } from './rowControl.js';
 import type { ListSlice } from './listSlice.js';
@@ -57,8 +57,11 @@ export interface ListPorts extends DrawerHosts, RowActionPorts {
 export interface ListOwners {
   /** The list's groups, rows and header. */
   list: ListSlice;
-  /** The starts sent to other environments, which Start and Start with guidance… add to. */
-  starts?: Pick<RemoteStarts, 'start'>;
+  /**
+   * A work item's start draft (startDraft.tsx), which Start and Start with options… go through, with the key its draft is kept by for a row;
+   * left out, Start runs as a plain row control.
+   */
+  starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show'>; keyOf(row: ListRow): string | null };
   /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
   session: Pick<SessionSlice, 'scope'>;
   /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */
@@ -93,11 +96,11 @@ export interface ListOwners {
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
-  const { list: listed, starts, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees } = owners;
+  const { list: listed, starting, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
-  const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast, starts ?? null);
+  const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
@@ -376,9 +379,37 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }),
   );
 
+  /** The key a work item row's start draft is kept by; null for a pool ticket's row or without a start draft. */
+  const draftKey = (row: ListRow | null): string | null => (row === null || row.workItemId === null || starting === undefined ? null : starting.keyOf(row));
+  /**
+   * Whether Start on a row shows its start draft instead of starting: no press starts a draft the operator cannot see, so it shows when the draft
+   * differs from a press of Start alone, or holds an ad-hoc work item's prompt to review, and is not in view; the list's own Start of an ad-hoc
+   * work item always shows its prompt (operator decisions 2026-12-12).
+   */
+  const startOpens = (row: ListRow, key: string, list = false): boolean =>
+    (list && row.adhocPrompt !== undefined) || (!starting!.draft.inView(key) && (row.adhocPrompt !== undefined || starting!.draft.changed(key, row.adhocPrompt)));
   /** What a row menu's items do, in the list and in the header (header.tsx `menuRows`). */
   const rowMenuActions: RowMenuActions = {
-    act: (key, id) => forRow(key, () => rowAction.choose(key, id)),
+    act: (key, id, list = false) => {
+      const row = rowOf(key);
+      const item = draftKey(row);
+
+      // A work item's Start goes through its start draft, decided at the press, before the row is selected.
+      if (id === 'start' && item !== null) {
+        const opens = startOpens(row!, item, list);
+
+        forRow(key, () => (opens ? starting!.draft.show() : void starting!.draft.send()), opens);
+      } else {
+        forRow(key, () => rowAction.choose(key, id));
+      }
+    },
+    startLabel: (key, list = false) => {
+      const row = rowOf(key);
+      const item = draftKey(row);
+
+      return item === null ? 'Start' : starting!.draft.pending(item) ? null : startOpens(row!, item, list) ? 'Start…' : 'Start';
+    },
+    startWithOptions: (key) => (draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true)),
     command: (key) => forRow(key, () => void rowAction.runCommand()),
     report: (key, draft) =>
       forRow(

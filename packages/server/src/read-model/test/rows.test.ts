@@ -91,7 +91,7 @@ const offered = (entry: WorkItemView | PoolView, id: string) => offers(entry).fi
 /** The label of the row's main action, or null. */
 const mainOf = (entry: WorkItemView | PoolView) => offers(entry).find((offer) => offer.main)?.label ?? null;
 /** The event the action sends to the flow on the row, or why not. */
-const sends = (row: ActionRow, id: string, extra: { text?: string; choice?: string } = {}) => {
+const sends = (row: ActionRow, id: string, extra: { text?: string; choice?: string; prompt?: string } = {}) => {
   let sent: RowOperatorEvent | null = null;
   const why = runAction(WORK_ACTIONS, row, id, { until: null, ...extra }, { send: (event) => ((sent = event), null) });
 
@@ -115,7 +115,7 @@ describe('groupOf', () => {
 
 describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
-    expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { sessions: [session({ harnessRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…']);
@@ -148,29 +148,20 @@ describe('the built-in work item actions', () => {
     ]);
   });
 
-  it('asks for guidance before Start with guidance…, posting the same start action, and keeps Start the main control', () => {
-    const unstarted = item(7, { status: 'unstarted' });
-    const guided = offered(unstarted, 'start-with-guidance');
+  it("offers a work item's Start with no form, its start draft taking guidance and a playbook, and Start with guidance… on a pool ticket only", () => {
+    const unstarted = item(7, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'] });
 
-    expect(guided).toEqual({
-      id: 'start-with-guidance',
-      label: 'Start with guidance…',
-      icon: 'comment',
-      group: 'work',
-      main: false,
-      form: { question: 'Start with guidance', subtitle: null, detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'guidance', text: null }] },
-    });
-    expect(sends(rowOf(unstarted), 'start-with-guidance', { text: ' Be brief. ' })).toEqual({ type: 'start', workItemId: 7, guidance: 'Be brief.' });
-    expect(sends(rowOf(unstarted), 'start-with-guidance')).toBe('Type the guidance first.');
-    expect(mainOf(unstarted)).toBe('Start');
-    expect(offers(unstarted).filter((offer) => (offer.form?.fields.length ?? 0) > 0).map((offer) => offer.label)).toEqual(['Start with guidance…', 'Snooze…', 'Customize…', 'Add comment…']);
+    expect(offered(unstarted, 'start')).toMatchObject({ label: 'Start', main: true });
+    expect(offered(unstarted, 'start')?.form ?? null).toBeNull();
+    expect(offered(unstarted, 'start-with-guidance')).toBeUndefined();
+    expect(sends(rowOf(unstarted), 'start', { text: ' Be brief. ', choice: 'dev:other' })).toEqual({ type: 'start', workItemId: 7, guidance: ' Be brief. ', playbook: 'dev:other' });
+    expect(offers(unstarted).filter((offer) => (offer.form?.fields.length ?? 0) > 0).map((offer) => offer.label)).toEqual(['Snooze…', 'Customize…', 'Add comment…']);
   });
 
-  it("offers the playbook in Start with guidance… when there is another to choose, triage's selected", () => {
+  it("offers the playbook in a pool ticket's Start with guidance… when there is another to choose, triage's selected", () => {
     const guided = (entry: WorkItemView | PoolView) => offered(entry, 'start-with-guidance')!.form!.fields.find((field) => field.kind === 'choice');
 
-    expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'] }))).toEqual({ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
-    expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop'] }))).toBeUndefined();
+    expect(guided(pool(3, { playbookChoices: ['dev:develop'] }))).toBeUndefined();
     const choosing = pool(3, { playbookChoices: ['dev:develop', 'dev:other'] });
 
     expect(guided(choosing)).toMatchObject({ value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
@@ -178,24 +169,12 @@ describe('the built-in work item actions', () => {
     expect(sends(rowOf(choosing), 'start-with-guidance', { text: 'Go', choice: 'dev:unknown' })).toBe('Choose one of the offered playbooks.');
   });
 
-  it('offers Start with prompt… in place of Start with guidance… on an ad-hoc work item, with its prompt in the box, as its main control', () => {
+  it("makes Start an ad-hoc work item's main control, with no Start with prompt…", () => {
     const adhoc = item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt' });
 
-    expect(offered(adhoc, 'start-with-prompt')).toEqual({
-      id: 'start-with-prompt',
-      label: 'Start with prompt…',
-      icon: 'edit',
-      group: 'work',
-      main: true,
-      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Volant Code keeps your changes for later starts.', action: 'Start', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'prompt', text: 'Write hello.txt' }] },
-    });
-    expect(labels(adhoc)).not.toContain('Start with guidance…');
-    expect(labels(adhoc)).toContain('Start');
-    expect(mainOf(adhoc)).toBe('Start with prompt…');
-    expect(sends(rowOf(adhoc), 'start-with-prompt', { text: 'Write bye.txt' })).toEqual({ type: 'start', workItemId: 7, prompt: 'Write bye.txt' });
-    const triaged = item(7, { status: 'unstarted', playbook: 'dev:question', taskPrompt: 'Answer Issue 1.' });
-    expect(labels(triaged)).not.toContain('Start with prompt…');
-    expect(mainOf(triaged)).toBe('Start');
+    expect(labels(adhoc)).not.toContain('Start with prompt…');
+    expect(mainOf(adhoc)).toBe('Start');
+    expect(sends(rowOf(adhoc), 'start', { prompt: 'Write bye.txt' })).toEqual({ type: 'start', workItemId: 7, prompt: 'Write bye.txt' });
   });
 
   it('asks for the text before Add comment… and posts it as the comment action', () => {

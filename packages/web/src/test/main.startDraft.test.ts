@@ -1,0 +1,215 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
+import type { ShownModel } from '@volant/shared/models';
+import { startPage } from '../main.js';
+import { rendered } from './rendered.js';
+import { FakeSource, listGroup, listRow, scope, serverAnswer } from './pageFixtures.js';
+import { LINK_KINDS } from './linkKinds.js';
+
+const START = { id: 'start', label: 'Start', icon: 'play', group: 'main' as const, form: null };
+const model = (id: string, patch: Partial<ShownModel> = {}): ShownModel => ({ harness: 'claude', id, label: id, coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
+/** The shown environment's harnesses: Claude with two models. */
+const HARNESSES = { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: { claude: { providers: [], models: [model('opus-9', { label: 'Opus 9', isDefault: true }), model('sonnet-9', { label: 'Sonnet 9' })] } }, defaults: { claude: { harness: 'claude', model: { id: 'opus-9' }, effort: 'high' } } };
+/** Work item 1's start draft: dev:build, triage's choice, or dev:fix, each with its prompt. */
+const draftOf = (playbook: string | null) => ({ playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }, { name: 'dev:fix', runAs: { harness: 'claude', model: { id: 'sonnet-9' } } }], own: null, prompt: playbook === 'dev:fix' ? 'Fix #1.\nSee the trace.' : 'Build #1.\nPlan first.' });
+
+describe("a not-started work item's start draft", () => {
+  let posts: Array<{ url: string; body: Record<string, unknown> }>;
+  let root: HTMLElement;
+  /** Each `row-action` answer, which waits for the test when it is set. */
+  let rowAnswers: Array<(answered: { status: number; body: unknown }) => void> | null;
+
+  beforeEach(() => {
+    posts = [];
+    rowAnswers = null;
+    root = document.createElement('div');
+    document.body.replaceChildren(root);
+    localStorage.clear();
+    history.replaceState(null, '', '#');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.innerWidth = 1024;
+  });
+
+  const start = () => {
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      const body = init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>);
+
+      posts.push({ url, body });
+
+      const answered = url.endsWith('/row-action')
+        ? rowAnswers === null
+          ? { status: 200, body: { done: true } }
+          : await new Promise<{ status: number; body: unknown }>((resolve) => rowAnswers!.push(resolve))
+        : url.endsWith('/start-draft')
+          ? { status: 200, body: draftOf((body['playbook'] as string | null) ?? null) }
+          : url.endsWith('/harnesses')
+            ? { status: 200, body: HARNESSES }
+            : { status: 200, body: serverAnswer(url, init) };
+
+      return { status: answered.status, ok: answered.status === 200, json: async () => answered.body, text: async () => '' } as unknown as Response;
+    });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, standalone: () => false });
+
+    return { page, source: FakeSource.last! };
+  };
+  const flush = async () => {
+    for (let at = 0; at < 4; at++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      await rendered();
+    }
+  };
+  const click = async (selector: string) => {
+    act(() => root.querySelector<HTMLElement>(selector)!.click());
+    await flush();
+  };
+  const box = () => root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+  const type = async (text: string) => {
+    act(() => {
+      box().value = text;
+      box().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await flush();
+  };
+  const enter = async () => {
+    act(() => void box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await flush();
+  };
+  const starts = () => posts.filter((one) => one.url.endsWith('/row-action')).map((one) => one.body);
+  const button = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
+  /** Opens work item 1, not started, with `patch` on its row. */
+  const open = async (source: FakeSource, patch: Parameters<typeof listRow>[1] = {}) => {
+    source.emit('hello', { key: 'pk', groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start', ...patch })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await flush();
+  };
+
+  it('holds the guidance under the Prompt strip, names what Start runs, and starts on Enter, an empty box with no guidance', async () => {
+    const { page, source } = start();
+
+    await open(source);
+    expect([box().placeholder, button().textContent, button().disabled]).toEqual(['Guidance for the session (optional)', 'Start', false]);
+    expect(root.querySelector('#composer .attach')!.hasAttribute('disabled')).toBe(true);
+    expect(root.querySelector('.timeline .start-summary, .start-summary')?.textContent).toBe('Not started. Start runs dev:build with Opus 9 · High in Claude. Add guidance below, or press Start.');
+    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Promptdev:buildBuild #1.');
+    // No note above the composer while nothing is wrong.
+    expect(root.querySelector('#note .start-note')).toBeNull();
+
+    await enter();
+    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start' }]);
+    page.close();
+  });
+
+  it('sends the guidance, a playbook other than triage’s and a model choice with Start, and a refused start goes again as a new operation', async () => {
+    const { page, source } = start();
+
+    rowAnswers = [];
+    await open(source);
+    await click('#composer [data-action="start-playbook"]');
+    await click('.start-playbook-menu [data-playbook="dev:fix"]');
+    // The playbook's Run as is the model's default now, and its prompt shows.
+    expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Sonnet 9');
+    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Fix #1.');
+    await click('#composer [data-action="model-picker"]');
+    // The test's page is phone-sized, so the selector opens as a sheet, which a pick closes.
+    await click('.mp-sheet .mp-row[data-model="opus-9"]');
+    expect(root.querySelector('.mp-sheet')).toBeNull();
+    await type('Keep it small.');
+    await click('#composer .send');
+    rowAnswers.shift()!({ status: 409, body: { error: 'The work item is not waiting for Start.' } });
+    await flush();
+
+    const [first] = starts();
+
+    expect(first).toMatchObject({ id: 'start', text: 'Keep it small.', choice: 'dev:fix', model: { harness: 'claude' } });
+    expect([root.querySelector('#note .start-note')?.textContent, box().value]).toEqual(['The work item is not waiting for Start.', 'Keep it small.']);
+
+    await enter();
+    rowAnswers.shift()!({ status: 200, body: { done: true } });
+    await flush();
+    expect(starts()[1]!['opId']).not.toBe(first!['opId']);
+    page.close();
+  });
+
+  it('edits the prompt in the box, sends it in place of the guidance, and puts the guidance back for the generated prompt', async () => {
+    const { page, source } = start();
+
+    await open(source);
+    await type('Mind the cache.');
+    await click('#note [data-action="start-prompt-toggle"]');
+    expect(root.querySelector('#note .start-strip-body')?.textContent).toBe('Build #1.\nPlan first.');
+    await click('#note [data-action="start-prompt-edit"]');
+    expect([box().value, root.querySelector('#note .start-strip')?.getAttribute('data-strip')]).toEqual(['Build #1.\nPlan first.\n\nMind the cache.', 'edited']);
+
+    await click('#note [data-action="start-prompt-restore"]');
+    expect(box().value).toBe('Mind the cache.');
+    await click('#note [data-action="start-prompt-toggle"]');
+    await click('#note [data-action="start-prompt-edit"]');
+    // An emptied edited prompt cannot start.
+    await type('');
+    expect([button().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual([true, 'The prompt is empty.']);
+    await type('Build #1 without a plan.');
+    await enter();
+    expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Build #1 without a plan.' })]);
+    expect(starts()[0]).not.toHaveProperty('text');
+    page.close();
+  });
+
+  it("opens an ad-hoc work item's prompt from the list's Start, even while it shows, and hides the composer's Start while a start is on its way", async () => {
+    const { page, source } = start();
+
+    rowAnswers = [];
+    await open(source, { playbook: 'ad-hoc', standIn: true, adhocPrompt: 'Write hello.txt' });
+    act(() => void root.querySelector('#list .row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
+    await flush();
+    expect(root.querySelector('.row-menu [data-id="start"] .title')?.textContent).toBe('Start…');
+    await click('.row-menu [data-id="start"]');
+    expect(starts()).toEqual([]);
+
+    await click('#composer .send');
+    expect([starts().length, root.querySelector('#composer .send'), root.querySelector('#note .start-note')?.textContent, root.querySelector('.row-main')]).toEqual([1, null, 'Starting…', null]);
+    rowAnswers.shift()!({ status: 200, body: { done: true } });
+    await flush();
+    page.close();
+  });
+
+  it("puts an ad-hoc work item's prompt in the box with no strip, and starts nothing while it is empty", async () => {
+    const { page, source } = start();
+
+    await open(source, { playbook: 'ad-hoc', standIn: true, adhocPrompt: 'Write hello.txt' });
+    expect([box().value, root.querySelector('#note .start-strip')]).toEqual(['Write hello.txt', null]);
+    await type('');
+    await enter();
+    expect([starts(), button().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual([[], true, 'The prompt is empty.']);
+    await type('Write bye.txt');
+    await click('#composer .send');
+    expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Write bye.txt' })]);
+    page.close();
+  });
+
+  it("shows a changed draft that is out of view instead of starting it from the header, and offers Start with options… in the row's menu", async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+
+    await open(source);
+    await type('Mind the cache.');
+    await click('#detail .panel-max');
+    expect(root.classList.contains('maximized')).toBe(true);
+    expect(root.querySelector('.row-main')?.textContent).toBe('Start…');
+    await click('.row-main');
+    expect(starts()).toEqual([]);
+    expect(root.classList.contains('maximized')).toBe(false);
+
+    // In view, the header's Start is the composer's.
+    expect(root.querySelector('.row-main')?.textContent).toBe('Start');
+    await click('button.actions');
+    expect([...root.querySelectorAll('.actions-menu .menu-row .title')].map((one) => one.textContent).slice(0, 2)).toEqual(['Start', 'Start with options…']);
+    await click('.actions-menu [data-id="start"]');
+    expect(starts()).toEqual([expect.objectContaining({ id: 'start', text: 'Mind the cache.' })]);
+    page.close();
+  });
+});

@@ -111,6 +111,30 @@ describe('Start with guidance', () => {
     expect(h.item(1).startChoice).toBeNull();
   });
 
+  it("keeps Start's model choice while the start waits in the queue, through setup, and launches the task session with it", () => {
+    const build = { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } };
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 0 } }), playbooks: playbooks(undefined, build) });
+    h.modelLists.set('codex', { from: 'listed', at: 0, providers: [], models: ['gpt-9', 'gpt-8'].map((id) => ({ harness: 'codex', id, label: id, family: 'gpt', coding: true, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const })) });
+    h.triaged(h.poll(issue('1'))[0], 'dev:build');
+    const choice = { harness: 'codex', model: { id: 'gpt-8' }, effort: 'low' } as const;
+
+    expect(h.act({ type: 'start', workItemId: 1, choice })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'queued', startChoice: choice });
+
+    h.settings = settings({ sessions: { concurrency: 1 } });
+    const setup = only(h.act({ type: 'tick' }), 'start-session');
+    expect(setup).toMatchObject({ kind: 'setup', harness: 'codex' });
+
+    const session = h.started(setup);
+    expect(h.item(1).startChoice).toEqual(choice);
+    h.report(session, { kind: 'worktree', path: 'D:/wt/1', branch: '1-x' });
+    const task = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
+
+    expect(task).toMatchObject({ kind: 'task', harness: 'codex', model: 'gpt-8', effort: 'low' });
+    h.started(task);
+    expect(h.item(1).startChoice).toBeNull();
+  });
+
   it('keeps guidance a failed setup never used for the task session that Retry starts', () => {
     const h = new Rig({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
     h.triaged(h.poll(issue('1'))[0], 'dev:build');

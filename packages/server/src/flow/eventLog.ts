@@ -1,3 +1,4 @@
+import type { ModelPreference } from '@volant/shared/models';
 import type { Actor, EventRecord, Store } from '../db/store.js';
 import { keptReport } from '@volant/domain/reports/reports';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
@@ -56,6 +57,9 @@ const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>>
   'limit-skipped': { type: 'limit-skipped' },
 };
 
+/** A start's model choice for its fact; nothing for none. */
+const chosen = (choice: ModelPreference | null | undefined): { choice?: ModelPreference } => (choice == null || Object.keys(choice).length === 0 ? {} : { choice });
+
 /**
  * The History fact an event of a transition the flow still handles records, from the event as it arrived; null for one that records none, or
  * whose fact is known only once applied, such as a marker's.
@@ -63,7 +67,7 @@ const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>>
 export function factOf(store: Store, event: FlowEvent): HistoryFact | null {
   switch (event.type) {
     case 'start':
-      return { type: 'started', playbook: event.playbook ?? null, guidance: textOf(event.guidance), prompt: editedPrompt(store.work.workItem(event.workItemId), event.prompt) };
+      return { type: 'started', playbook: event.playbook ?? null, guidance: textOf(event.guidance), prompt: editedPrompt(store.work.workItem(event.workItemId), event.prompt), ...chosen(event.choice) };
     case 'session-start-failed':
       return { type: 'session-start-failed', message: event.message };
     case 'session-start-unconfirmed':
@@ -96,7 +100,7 @@ export function requestFact(event: FlowEvent): HistoryFact | null {
     case 'delete':
       return { type: 'deleted' };
     case 'pick':
-      return { type: 'picked', playbook: event.playbook ?? null, guidance: textOf(event.guidance) };
+      return { type: 'picked', playbook: event.playbook ?? null, guidance: textOf(event.guidance), ...chosen(event.choice) };
     case 'retriage-pool':
       return { type: 'pool-retriaged' };
     case 'snooze':

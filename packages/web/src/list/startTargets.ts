@@ -1,13 +1,9 @@
 // Where the page may start a ticket of the managing environment's row (docs/multi-environment.md § Starting a ticket in another environment):
-// one rule for Start and Start with guidance…, and the row as the list draws it with them.
+// the rule Start and its start draft follow, and the row as the list draws it with them.
 import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
-import type { FormField, PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
 
 /** The capability an environment names when it starts another environment's ticket (`start-ticket`). */
 export const START_ELSEWHERE = 'start-elsewhere';
-
-/** The ID of Start with guidance… where it starts the ticket in another environment: `start-in:<environment ID>`. */
-export const START_IN = 'start-in:';
 
 /** An environment the ticket may start in, by its address, ID and machine name; `managing` for the managing environment, whose row it is. */
 export interface StartPlace {
@@ -70,46 +66,16 @@ export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' 
   return { project, default: chosen };
 }
 
-/** The place Start and Start with guidance… start the ticket in, the default; null without a choice, or for another control or place. */
-export function placeOf(choice: StartChoice | undefined, id: string): StartPlace | null {
-  if (choice === undefined) {
-    return null;
-  }
-
-  return id === 'start' || id === 'start-with-guidance' || id === `${START_IN}${choice.default.id}` ? choice.default : null;
-}
-
 /** The playbook choice's first value, which leaves the playbook to triage in the environment that starts the ticket. */
 export const byTriage = (name: string): string => `Chosen by triage in ${name}`;
 
-/**
- * Start with guidance…'s form where it starts the ticket in another environment, `place`: the playbook, left to that environment's triage unless
- * the operator chooses one of the row's, and guidance.
- */
-export function startForm(place: StartPlace, guided: PageForm | null, shown: string | null): PageForm {
-  const text: FormField = guided?.fields.find((field) => field.kind === 'text') ?? { kind: 'text', key: 'text', text: null };
-  const offered = guided?.fields.find((field) => field.kind === 'choice');
-  const playbooks = offered?.kind === 'choice' ? offered.values : shown === null ? [] : [shown];
-  const choice: FormField[] = playbooks.length === 0 ? [] : [{ kind: 'choice', key: 'choice', label: 'Playbook', value: byTriage(place.name), values: [byTriage(place.name), ...playbooks] }];
-
-  return {
-    question: `Start in ${place.name}`,
-    subtitle: null,
-    detail: `${place.name} looks the ticket up and starts it while it is still assigned to you. Volant Code adds your guidance to the end of the session's prompt.`,
-    action: 'Start',
-    danger: false,
-    clear: null,
-    fields: [...choice, text],
-  };
-}
-
 /** The row's controls that start its ticket, which a start out for it withholds. */
-const starts = (action: PageAction): boolean => action.id === 'start' || action.id === 'start-with-guidance' || action.id.startsWith(START_IN);
+const starts = (action: { id: string }): boolean => action.id === 'start';
 
 /**
  * The managing environment's row with where its ticket starts: while a start of its ticket is out to `starting`, no control starts it and its
- * third line says first where the start went; otherwise, with a choice, Start's tooltip names its place and Start with guidance… goes there too. No
- * control offers the other places (operator decision 2026-12-12 in docs/multi-environment.md).
+ * third line says first where the start went; otherwise, with a choice, Start's tooltip names its place, where its start draft starts it. No
+ * control offers the other places yet (operator decision 2026-12-12 in docs/multi-environment.md).
  */
 export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, starting: string | null): R & { startIn?: StartChoice; startTitle?: string } {
   if (starting !== null) {
@@ -120,8 +86,5 @@ export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null
     return row;
   }
 
-  // Start with guidance… takes another place's form when that is not the row's own environment.
-  const actions = choice.default.managing ? row.actions : row.actions.map((action): PageAction => (action.id === 'start-with-guidance' ? { ...action, id: `${START_IN}${choice.default.id}`, form: startForm(choice.default, action.form, row.startElsewhere?.shown ?? null) } : action));
-
-  return { ...row, actions, startIn: choice, startTitle: `Starts in ${choice.default.name}` };
+  return { ...row, startIn: choice, startTitle: `Starts in ${choice.default.name}` };
 }

@@ -1105,14 +1105,15 @@ describe('New session in this work item…', () => {
     expect(note.querySelector('.draft-note')).not.toBeNull();
     expect(input.value).toBe('Why did it fail?');
 
-    // Sent: the server starts the session with the message and shows it; the draft goes and the work item's own draft comes back.
+    // Sent again, as a new operation, since the server answers a refused opId with its refusal: the server starts the session with the
+    // message and shows it; the draft goes and the work item's own draft comes back.
     const refused = draftPosts().at(-1)!.body['opId'];
 
     send().click();
     pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
     await flush();
     expect(draftPosts()).toHaveLength(2);
-    expect(draftPosts().at(-1)!.body['opId']).toBe(refused);
+    expect(draftPosts().at(-1)!.body['opId']).not.toBe(refused);
     expect(note.querySelector('.draft-note')).toBeNull();
     expect(composer.drafts.drafting(String(scope.workItemId))).toBe(false);
     expect(input.value).toBe('The work item draft');

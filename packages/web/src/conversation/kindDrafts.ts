@@ -1,8 +1,9 @@
-// The composer's drafts of kinds other than the reply, such as New session in this work item…, each kept on the device apart from the reply and
-// from each other (drafts.ts). The `kindDraft` slice holds the one shown; only this module writes it and the kept drafts of these kinds. Each
+// The composer's drafts of kinds other than the reply, such as New session in this work item… and a start, each kept on the device apart from
+// the reply and from each other (drafts.ts). The `kindDraft` slice holds the one shown; only this module writes it and the kept drafts of these kinds. Each
 // kind's spec, added with `register`, decides the composer's note, its chips, its box's name and placeholder, its button, whether the box can be
 // sent, and what a send does; this module gives every kind the same draft rules: one send at a time with the draft's opId, read-only from the
-// send until its answer, even over a reload; kept with why when refused; and, with no answer, read-only until Cancel drops it. Nothing is sent
+// send until its answer, even over a reload; kept with why when refused, with a new opId for the next send, since the server keeps a refusal
+// by its opId; and, with no answer, read-only until Cancel drops it. Nothing is sent
 // again by itself: the server keeps an operation by its sign-in, which the page cannot tell has stayed the same, so a send again could be taken
 // as new.
 import type { VNode } from 'preact';
@@ -35,6 +36,10 @@ export interface DraftControls {
   cancel(): void;
   /** Puts the focus back in the box, as after a choice in the note. */
   focus(): void;
+  /** The box's text. */
+  text(): string;
+  /** Puts `text` in the box in place of what it holds, keeps it, and focuses the box. */
+  setText(text: string): void;
 }
 
 /** A kind's part of the composer while its draft shows. */
@@ -43,8 +48,8 @@ export interface DraftKindSpec {
   /** The box's accessible name. */
   readonly label: string;
   placeholder(draft: ShownDraft): string;
-  /** The composer's button: null keeps Send's arrow; else a text button, such as Start, Continue or Save. */
-  button(draft: ShownDraft): { readonly label: string; readonly title: string } | null;
+  /** The composer's button: null keeps Send's arrow; else a text button, such as Start, Continue or Save, left out while `hidden`. */
+  button(draft: ShownDraft): { readonly label: string; readonly title: string; readonly hidden?: boolean } | null;
   /** The note above the composer, and the chips in its toolbar; null for none. */
   note(draft: ShownDraft, controls: DraftControls): VNode | null;
   chips(draft: ShownDraft, controls: DraftControls): VNode | null;
@@ -56,6 +61,10 @@ export interface DraftKindSpec {
   send(draft: ShownDraft, text: string, dictated: boolean): Promise<DraftOutcome>;
   /** Whether the page choosing another work item or session drops the draft, as it does New session in this work item…'s. */
   readonly dropsOnLeave: boolean;
+  /** The box's text changed, as by typing or dictation, while the draft shows. */
+  typed?(text: string): void;
+  /** The box's text of a new draft, such as an ad-hoc work item's saved prompt for its start; empty when left out. */
+  initialText?(draft: ShownDraft): string;
   /** The draft shows, new with no kept draft, or kept; `text` gives the box's text when an answer it waits for comes. */
   opened(draft: ShownDraft, kept: KeptDraft | undefined, text: () => string): void;
   /** The kind's choices to keep on the device with the draft; null keeps none. */
@@ -110,8 +119,11 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
   const finish = (target: OtherTarget, opId: string, outcome: DraftOutcome): boolean => {
     const kept = keptDraft(target);
 
+    // A refused send's next try is a new operation: the server answers a repeated opId with its first answer.
+    const next = 'refused' in outcome ? newOp() : opId;
+
     if (kept?.opId === opId) {
-      keepKindDraft(target, 'done' in outcome ? null : { ...kept, sent: 'unknown' in outcome });
+      keepKindDraft(target, 'done' in outcome ? null : { ...kept, opId: next, sent: 'unknown' in outcome });
     }
 
     if (!showing(target, opId)) {
@@ -123,7 +135,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
       return true;
     }
 
-    update('refused' in outcome ? { phase: 'editing', error: outcome.refused } : { phase: 'unknown', error: outcome.unknown });
+    update('refused' in outcome ? { opId: next, phase: 'editing', error: outcome.refused } : { phase: 'unknown', error: outcome.unknown });
     return false;
   };
   /** Sends the draft shown with `text`; true when it went, so the box takes the owner's reply again. */
@@ -160,23 +172,32 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
     /** Whether the draft shown is on its way or waits for an answer, so it is read-only and cannot be sent again. */
     frozen: (): boolean => slice.get() !== null && slice.get()!.phase !== 'editing',
     /**
-     * Opens an empty draft of `target`, with a new opId, in place of the one shown, which stays kept unless its target is the same; answers its
-     * text. Not while the draft shown is on its way or waits for an answer.
+     * Opens a draft of `target` in place of the one shown, which stays kept unless its target is the same: the one kept for it, unless `fresh`,
+     * else a new one with a new opId and its kind's first text; answers its text. Not while the draft shown is on its way or waits for an answer.
      */
-    open(target: OtherTarget, text: () => string): string | undefined {
+    open(target: OtherTarget, text: () => string, fresh = true): string | undefined {
       if (!specs.has(target.kind) || (slice.get()?.phase ?? 'editing') !== 'editing') {
         return undefined;
       }
 
       close();
 
-      const draft: ShownDraft = { target, opId: newOp(), phase: 'editing', error: null };
+      const kept = fresh ? undefined : keptDraft(target);
 
-      keepKindDraft(target, emptyDraft(draft.opId));
+      if (kept !== undefined) {
+        keepOpenKind(ownerKey(target), target.kind);
+        show(shownFrom(target, kept), kept, text);
+        return kept.text;
+      }
+
+      const draft: ShownDraft = { target, opId: newOp(), phase: 'editing', error: null };
+      const first = specs.get(target.kind)!.initialText?.(draft) ?? '';
+
+      keepKindDraft(target, { ...emptyDraft(draft.opId), text: first });
       keepOpenKind(ownerKey(target), target.kind);
       show(draft, undefined, text);
       write(slice.get()!, {});
-      return '';
+      return first;
     },
     /**
      * Another owner shows (`ownerKey`): the draft of another owner goes from view, and the draft of the kind the owner showed last, as before a
@@ -206,6 +227,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
 
       if (draft !== null && draft.phase === 'editing') {
         write(draft, { text });
+        specOf(draft)?.typed?.(text);
       }
     },
     /** Keeps the draft shown with its kind's fields as they are now; not while it is read-only, as its fields are the ones sent. */

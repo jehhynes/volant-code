@@ -66,7 +66,7 @@ function start() {
       session: { scope: () => scope, session: () => shown.get().session, items: () => [], subscribe: shown.subscribe as never },
       connection: { connected: () => shown.get().connected, key: () => pageKey('pk'), state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
       selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
-      layout: { listing: () => false, subscribe: () => () => {} },
+      layout: { listing: () => false, maximized: () => false, maximize: () => {}, subscribe: () => () => {} },
       tabs: { homeShown: () => true, homeChosen: () => true, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),

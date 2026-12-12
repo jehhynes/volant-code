@@ -53,8 +53,15 @@ export const HeaderActionsContext = handlersContext<HeaderActions>('A header con
 
 /** What a row menu's items do, by the row's key (`rowKey`), in the list and in the header alike. */
 export interface RowMenuActions {
-  /** A row control by its id, with its form first where it has one. */
-  act(row: string, id: string): void;
+  /** A row control by its id, with its form first where it has one; `list` for one chosen in the list's own row menu. */
+  act(row: string, id: string, list?: boolean): void;
+  /**
+   * Start's label on a row, in the list's own row menu with `list`: "Start", "Start…" where it shows the start draft instead, or null while a
+   * start of it is on its way.
+   */
+  startLabel(row: string, list?: boolean): string | null;
+  /** Start with options…: the work item with its start draft, the composer focused. */
+  startWithOptions(row: string): void;
   /** Open in VS Code. */
   command(row: string): void;
   /** Open report: the draft's artifact in its tab, else its file, or a draft stored as a file path, in a file tab. */
@@ -109,7 +116,7 @@ export const hasRowMenu = (row: PageRow): boolean => row.actions.length + row.op
  * links, more than two of them in an Open link submenu, open while `links.open`), then the controls that ask first; empty when the row offers none. Each item names its
  * row, so a pool ticket's menu in the list runs as the header's does. An item chosen closes the menu (`close`) before it runs.
  */
-export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: boolean; toggle(): void }, close: () => void): VNode[] {
+export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: boolean; toggle(): void }, close: () => void, startLabel: (row: string, list?: boolean) => string | null = () => 'Start', list = false): VNode[] {
   const actions = row.actions;
   const commands = row.opens;
   const key = rowKey(row);
@@ -127,8 +134,11 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     close();
     press(on, event);
   };
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id, ...(action.id === 'start' && startTitle !== undefined ? { title: startTitle } : {}) }, chosen((on) => on.act(key, action.id)), action.icon, action.label);
-  const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).map(act);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id, ...(action.id === 'start' && startTitle !== undefined ? { title: startTitle } : {}) }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? (startLabel(key, list) ?? action.label) : action.label);
+  // A work item's Start is followed by Start with options…, which opens its start draft; no Start shows while a start of it is on its way.
+  const started = (one: PageAction): VNode[] =>
+    one.id !== 'start' ? [act(one)] : startLabel(key, list) === null ? [] : row.workItemId === null ? [act(one)] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
+  const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).flatMap(started);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
     item(
@@ -171,7 +181,7 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
  * A row's menu as a `menu` list (`menuRows`), which holds whether its Open link submenu is open; opening or closing it changes the menu's height,
  * so the menu is placed again (`placeInView`).
  */
-export function RowMenu({ row, menuState, close, class: classes, label, focusable = false }: { row: PageRow; menuState: RowMenuState; close: () => void; class: string; label: string; focusable?: boolean }) {
+export function RowMenu({ row, menuState, close, class: classes, label, focusable = false, list: inList = false }: { row: PageRow; menuState: RowMenuState; close: () => void; class: string; label: string; focusable?: boolean; list?: boolean }) {
   const [links, setLinks] = useState(false);
   const list = useRef<HTMLUListElement>(null);
 
@@ -183,7 +193,7 @@ export function RowMenu({ row, menuState, close, class: classes, label, focusabl
 
   return (
     <ul ref={list} class={classes} role="menu" aria-label={label} tabIndex={focusable ? -1 : undefined}>
-      {menuRows(row, menuState, { open: links, toggle: () => setLinks(!links) }, close)}
+      {menuRows(row, menuState, { open: links, toggle: () => setLinks(!links) }, close, RowMenuActionsContext.use().startLabel, inList)}
     </ul>
   );
 }
@@ -203,13 +213,15 @@ function Actions({ row, dot, workItem, closeOn }: { row: PageRow | null; dot: Do
   }
 
   const main = row?.actions.find((one) => one.group === 'main');
+  // Start's label says whether it shows the start draft first; no Start shows while a start of the work item is on its way.
+  const label = main === undefined ? null : main.id === 'start' ? rowActions.startLabel(rowKey(row!)) : main.label;
 
   return (
     <>
-      {main === undefined ? null : (
+      {main === undefined || label === null ? null : (
         <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? (main.id === 'start' ? (row as ListRow).startTitle : undefined) ?? main.label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
-          <span class="row-main-label">{main.label}</span>
+          <span class="row-main-label">{label}</span>
         </button>
       )}
       <Menu

@@ -1,3 +1,4 @@
+import type { ModelPreference } from '@volant/shared/models';
 import type { HistoryLine } from './historyLine.js';
 import { aboutTokens } from '../conversation/handoff.js';
 
@@ -6,8 +7,11 @@ import { aboutTokens } from '../conversation/handoff.js';
 
 /** What an operator command records in History. */
 export type CommandFact =
-  /** `playbook`: the operator's choice in place of triage's; `guidance` and `prompt`: what the operator added or edited. */
-  | { type: 'started'; playbook: string | null; guidance: string | null; prompt: string | null }
+  /**
+   * `playbook`: the operator's choice in place of triage's; `guidance` and `prompt`: what the operator added or edited; `choice`: the harness
+   * and model chosen for the task session, absent or null for the playbook's.
+   */
+  | { type: 'started'; playbook: string | null; guidance: string | null; prompt: string | null; choice?: ModelPreference | null }
   | { type: 'retried' }
   | { type: 'marked-done' }
   | { type: 'reopened' }
@@ -24,18 +28,32 @@ export type CommandFact =
   /** A reply in an earlier session, `session` (its short ID), which made it the work item's session in place of `previous`. */
   | { type: 'session-picked'; session: string; previous: string };
 
+/** A start's model choice as History words it after the playbook, such as ", in codex with gpt-9 · high"; empty for none. */
+export function choiceWords(choice: ModelPreference | null | undefined): string {
+  if (choice == null) {
+    return '';
+  }
+
+  const model = choice.model === undefined ? null : choice.model === 'default' ? 'its default model' : 'follow' in choice.model ? `the newest ${choice.model.follow}` : choice.model.id;
+  const levels = [model, choice.effort ?? null, choice.speed ?? null].filter((one) => one !== null).join(' · ');
+  const words = [choice.harness === undefined ? null : `in ${choice.harness}`, levels === '' ? null : `with ${levels}`].filter((one) => one !== null).join(' ');
+
+  return words === '' ? '' : `, ${words}`;
+}
+
 /** A command fact's History entry. */
 export function commandLine(fact: CommandFact): HistoryLine {
   const you = { category: 'you', tone: 'accent' } as const;
 
   switch (fact.type) {
     case 'started': {
-      const text = `You started it${fact.playbook === null ? '' : ` as ${fact.playbook}`}`;
+      const text = `You started it${fact.playbook === null ? '' : ` as ${fact.playbook}`}${choiceWords(fact.choice)}`;
+      const joint = fact.choice == null ? ' ' : ', ';
 
       return fact.guidance !== null
-        ? { ...you, icon: 'play', text: `${text} with guidance`, detail: fact.guidance }
+        ? { ...you, icon: 'play', text: `${text}${joint}with guidance`, detail: fact.guidance }
         : fact.prompt !== null
-          ? { ...you, icon: 'play', text: `${text} with an edited prompt`, detail: fact.prompt }
+          ? { ...you, icon: 'play', text: `${text}${joint}with an edited prompt`, detail: fact.prompt }
           : { ...you, icon: 'play', text };
     }
     case 'retried':

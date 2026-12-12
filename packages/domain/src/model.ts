@@ -108,6 +108,11 @@ export interface WorkItem {
    */
   startChoice?: ModelPreference | null;
   /**
+   * The prompt the operator edited with Start for a playbook's next task session, which runs it in place of the playbook's template: kept through
+   * worktree setup and a failed start, cleared when that session starts. Null or absent for none.
+   */
+  startPrompt?: string | null;
+  /**
    * The mode chosen for the work item's next session, which that session's start clears, a setup session's excepted; null or absent for its
    * harness's setting, as always for a harness that does not switch modes.
    */

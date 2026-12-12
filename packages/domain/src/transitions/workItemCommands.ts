@@ -45,7 +45,7 @@ export function textOf(text: string | null | undefined): string | null {
   return text?.trim() || null;
 }
 
-/** Start with prompt…'s trimmed prompt when it differs from the work item's stored one, else null. */
+/** Start's edited prompt, trimmed, when it differs from the work item's own prompt (an ad-hoc work item's), else null. */
 export function editedPrompt(item: Pick<WorkItem, 'playbook' | 'taskPrompt'> | null, prompt: string | null | undefined): string | null {
   const text = textOf(prompt);
 
@@ -82,7 +82,7 @@ export function markedDone(item: Pick<WorkItem, 'id' | 'status'> | null, event: 
 
 export interface StartRecords {
   item: Pick<WorkItem, 'id' | 'status' | 'playbook' | 'taskPrompt'> | null;
-  /** The work item's ticket, whose source's playbooks Start with guidance… offers; null with no work item. */
+  /** The work item's ticket, whose source decides the playbooks a start may choose; null with no work item. */
   ticket: Pick<Ticket, 'source'> | null;
   playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>;
 }
@@ -93,9 +93,9 @@ export interface StartChanges {
 }
 
 /**
- * Start queues an unstarted work item with the operator's guidance, in the playbook Start with guidance… chose, or triage's when it
- * chose none. Start with prompt… edits the prompt of a work item without a playbook, which every later start runs. The focus
- * stays as triage set it.
+ * Start queues an unstarted work item with the operator's guidance, in the playbook the start draft chose, or triage's when it chose none. An
+ * edited prompt of a work item without a playbook is kept as its prompt, which every later start runs; one of a playbook's work item replaces
+ * the playbook's template for its next task session only. The focus stays as triage set it.
  */
 export function start({ item, ticket, playbooks }: StartRecords, event: Extract<WorkItemCommandEvent, { type: 'start' }>): Outcome<StartChanges> {
   const refused = openRefusal(item, event.workItemId);
@@ -109,10 +109,7 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
   }
 
   const prompt = editedPrompt(item, event.prompt);
-
-  if (prompt !== null && ownPrompt(item) === null) {
-    return { refused: "The work item runs its playbook's prompt." };
-  }
+  const own = ownPrompt(item) !== null;
 
   const chosen = event.playbook ?? null;
   const playbook = playbookRefusal(item.playbook, ticket.source, chosen, playbooks);
@@ -123,7 +120,7 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
 
   const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;
 
-  return { changes: { workItem: { id: item.id, patch: { guidance: textOf(event.guidance), playbook: chosen ?? item.playbook, startChoice: choice, ...(prompt === null ? {} : { taskPrompt: prompt }) } } } };
+  return { changes: { workItem: { id: item.id, patch: { guidance: textOf(event.guidance), playbook: chosen ?? item.playbook, startChoice: choice, ...(own ? (prompt === null ? {} : { taskPrompt: prompt }) : { startPrompt: prompt }) } } } };
 }
 
 export interface RetryRecords {

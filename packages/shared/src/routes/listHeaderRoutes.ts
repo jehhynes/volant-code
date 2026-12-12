@@ -92,6 +92,8 @@ export interface PageRow {
   startElsewhere?: { source: string; kind: string; sourceKey: string; url: string; shown: string | null };
   /** The environment the ticket was last worked in, by ID, when that is another one, where Start runs it by default. */
   workedIn?: string;
+  /** An unstarted ad-hoc work item's saved prompt, which its start draft's box starts with; absent otherwise. */
+  adhocPrompt?: string;
 }
 
 /**
@@ -189,6 +191,7 @@ export const pageRowSchema = viewOf<PageRow>({
   order: absentOr(arrayOf(numberSchema)),
   startElsewhere: absentOr(viewOf<NonNullable<PageRow['startElsewhere']>>({ source: stringSchema, kind: stringSchema, sourceKey: stringSchema, url: stringSchema, shown: nullOr(stringSchema) })),
   workedIn: absentOr(stringSchema),
+  adhocPrompt: absentOr(stringSchema),
 });
 
 /** A group of the page's list, with its rows. */

@@ -27,7 +27,7 @@ describe('a start choice ends with the task session it chose for', () => {
   it("clears Start's harness and model, with the guidance, once the task session runs, and keeps them through a setup session", () => {
     const chosen = item({ startChoice: { harness: 'codex', effort: 'high' } });
 
-    expect(sessionStarted(session(), chosen, STARTED, NOW)).toContainEqual({ type: 'work', item: chosen, step: { type: 'patch', patch: { guidance: null, startChoice: null } } });
+    expect(sessionStarted(session(), chosen, STARTED, NOW)).toContainEqual({ type: 'work', item: chosen, step: { type: 'patch', patch: { guidance: null, startChoice: null, startPrompt: null } } });
     expect(sessionStarted(session({ kind: 'setup' }), chosen, STARTED, NOW).some((step) => step.type === 'work' && step.step.type === 'patch' && 'startChoice' in step.step.patch)).toBe(false);
     expect(sessionStarted(session(), item(), STARTED, NOW).some((step) => step.type === 'work' && step.step.type === 'patch' && 'startChoice' in step.step.patch)).toBe(false);
   });

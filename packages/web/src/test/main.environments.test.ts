@@ -201,9 +201,8 @@ describe('a page that reaches two environments', () => {
     const URL7 = 'https://github.com/acme/app/issues/7';
     /** Each environment's header: this computer (env-a) manages ACME, and each looks up the board's tickets. */
     const managed = (managedBy: string | null): PageHeader => ({ ...header('acme'), sources: [{ kind: 'github', enabled: true, title: 'GitHub', sources: [{ name: 'board', enabled: true, lookup: true }] }], project: { key: 'acme', name: 'ACME', managedBy } });
-    const guided = { id: 'start-with-guidance', label: 'Start with guidance…', icon: 'comment', group: 'work' as const, form: { question: 'Start with guidance', subtitle: null, detail: null, action: 'Start', danger: false, clear: null, fields: [{ kind: 'text' as const, key: 'text' as const, text: null }] } };
     /** This computer's work item 1, waiting for Start, of ticket #7 last worked on the laptop. */
-    const waiting = listRow(1, { title: 'Fix the cache', ref: '#7', url: URL7, actions: [{ id: 'start', label: 'Start', icon: 'play', group: 'main', form: null }, guided], main: 'start', startElsewhere: { source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build' }, workedIn: 'env-b' });
+    const waiting = listRow(1, { title: 'Fix the cache', ref: '#7', url: URL7, actions: [{ id: 'start', label: 'Start', icon: 'play', group: 'main', form: null }], main: 'start', startElsewhere: { source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build' }, workedIn: 'env-b' });
     const both = async (own: Streams, laptop: Streams, ownManagedBy: string | null = 'env-a') => {
       act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('unstarted', [waiting])], header: managed(ownManagedBy), scope: null }));
       act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: managed('env-a'), scope: null }));
@@ -212,7 +211,7 @@ describe('a page that reaches two environments', () => {
     const starts = () => posts.filter((one) => one.url.endsWith('/start-ticket'));
     const menu = async () => {
       await click('.conversation-head .actions, [data-action="actions"]');
-      return [...root.querySelectorAll('.actions-menu [data-action="row-action"]')].map((one) => [one.getAttribute('data-id'), one.querySelector('.title')?.textContent]);
+      return [...root.querySelectorAll('.actions-menu [data-action="row-action"], .actions-menu [data-action="start-options"]')].map((one) => [one.getAttribute('data-id') ?? one.getAttribute('data-action'), one.querySelector('.title')?.textContent]);
     };
 
     it('starts it where it was last worked, offers no other environment in the menu, and sends it once, saying why when it did not start', async () => {
@@ -230,17 +229,28 @@ describe('a page that reaches two environments', () => {
       const main = root.querySelector<HTMLButtonElement>('.row-main')!;
 
       expect([main.textContent, main.title]).toEqual(['Start', 'Starts in laptop']);
+      // The guidance typed in the start draft goes with the start to the laptop.
+      const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+      act(() => {
+        box.value = 'Mind the cache.';
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await rendered();
       expect(await menu()).toEqual([
         ['start', 'Start'],
-        ['start-in:env-b', 'Start with guidance…'],
+        ['start-options', 'Start with options…'],
       ]);
+      // The composer's start draft starts it there too, its model chip read-only, its strip saying the laptop's triage chooses the playbook.
+      expect([root.querySelector('#composer .send')?.textContent, root.querySelector('#note .start-strip')?.textContent]).toEqual(['Start in laptop', 'Triage in laptop picks the playbook; its prompt shows here once chosen.']);
       await click('.actions-menu [data-id="start"]');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
 
       const sent = starts()[0]!;
 
       expect(sent.url).toBe(`${LAPTOP}/v1/conversation/start-ticket`);
-      expect(sent.body).toEqual({ pageKey: 'k', opId: expect.any(String), project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build', playbook: null, guidance: null });
+      expect(sent.body).toEqual({ pageKey: 'k', opId: expect.any(String), project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build', playbook: null, guidance: 'Mind the cache.' });
+      expect(posts.filter((one) => one.url.endsWith('/row-action'))).toEqual([]);
       // While the answer is out the row offers no Start and says where it went, also once snoozed, when it no longer offers a start elsewhere.
       expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Starting in laptop…')]);
 
@@ -257,13 +267,15 @@ describe('a page that reaches two environments', () => {
       await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start #7: #7 is not assigned to you, so it cannot start.'));
       expect(root.querySelector('.row-main')?.textContent).toBe('Start');
 
-      // No answer says where to look, and Start comes back; nothing is sent again by itself.
+      // No answer says where to look, and the draft stays read-only with no Start until Cancel drops it; nothing is sent again by itself.
       await click('.row-main');
       await vi.waitFor(() => expect(starts()).toHaveLength(2));
       expect(starts()[1]!.body['opId']).not.toBe(sent.body['opId']);
       answers[1]!(new Error('offline'));
       await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
-      expect([root.querySelector('.row-main')?.textContent, starts()]).toEqual(['Start', [expect.anything(), expect.anything()]]);
+      expect([root.querySelector('.row-main'), root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([null, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
+      await click('#note [data-action="start-cancel"]');
+      expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start', 2]);
       page.close();
     });
 
@@ -275,7 +287,8 @@ describe('a page that reaches two environments', () => {
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
       expect(root.querySelector<HTMLButtonElement>('.row-main')!.title).toBe('Start');
-      expect((await menu()).map(([id]) => id)).toEqual(['start', 'start-with-guidance']);
+      expect((await menu()).map(([id]) => id)).toEqual(['start', 'start-options']);
+      expect(root.querySelector('#composer .send')?.textContent).toBe('Start');
       page.close();
     });
   });

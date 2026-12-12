@@ -60,7 +60,7 @@ export interface ComposerView {
   kind: DraftKind;
   label: string;
   /** The send button: null for Send's arrow; else a text button named for what it does, such as Start. */
-  button: { readonly label: string; readonly title: string } | null;
+  button: { readonly label: string; readonly title: string; readonly hidden?: boolean } | null;
   /** The chips the draft's kind puts in the toolbar; null for none. */
   chips: VNode | null;
   /** The box and the meter's host, which the composer's own code reads. */
@@ -216,7 +216,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
           <div class="composer-end">
             <span class="composer-mic">{view.mic === null ? null : <MicButton {...view.mic} />}</span>
             {/* A press on Send leaves the focus in the box, so you can go on typing; Tab still reaches it. */}
-            <button
+            {view.button?.hidden === true ? null : <button
               class={view.button === null ? 'send' : 'send send-text'}
               type="button"
               title={view.button?.title ?? 'Send (Enter)'}
@@ -226,7 +226,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
               onClick={actions.send}
             >
               {view.button === null ? <span class="codicon codicon-arrow-up"></span> : view.button.label}
-            </button>
+            </button>}
           </div>
         </div>
       </div>

@@ -270,3 +270,30 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .hold-talk-note { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);
   .cancel > & { color: var(--vc-error); }
 }
+/* A start draft's Playbook chip, its name cut short, and the prompt strip above its box (startDraft.tsx): one line, or the whole prompt capped
+   and scrolling with Edit prompt. */
+.start-chip { max-width: 16em;
+  & > .start-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+.start-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); font-size: var(--vc-text-secondary);
+  & .mp-link { flex: none; }
+}
+.start-strip-text { flex: 1; min-width: 0; color: var(--vc-muted); }
+.start-strip-head { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); min-width: 0; min-height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  &:disabled { cursor: default; }
+}
+.start-strip-label { flex: none; font-weight: var(--vc-weight-strong); }
+.start-strip-playbook { flex: none; color: var(--vc-muted); }
+.start-strip-first { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vc-code-font); color: var(--vc-muted); }
+.start-strip-body { flex: 1 1 100%; box-sizing: border-box; max-height: min(180px, 30vh); overflow: auto; overscroll-behavior: contain; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-code-doc); }
+.start-strip-foot { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); }
+.start-strip-hint { flex: 1; min-width: 0; color: var(--vc-muted); }
+/* On a phone a start draft's chips scroll sideways in their row, and Start takes the full width below them, naming where it starts. */
+:where(html.phone) .composer[data-draft-kind="start"] {
+  & .composer-footer { flex-wrap: wrap; row-gap: var(--vc-space); }
+  & .composer-controls { min-width: 0; overflow-x: auto; flex: 1 1 0;
+    & > *, & .bar-dropdown { flex-shrink: 0; }
+  }
+  & .composer-end { flex: 1 1 100%; }
+  & .send.send-text { flex: 1 1 auto; }
+}

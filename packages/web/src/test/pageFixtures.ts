@@ -264,6 +264,11 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     // The page asks for New session's harnesses at HARNESS_LIST_AT_OLDER_PATH.
     case 'providers':
       return { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {} };
+    case 'harnesses':
+      return { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} };
+    // A start draft's playbooks and its playbook's prompt.
+    case 'start-draft':
+      return { playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }], own: null, prompt: 'Build the change.' };
     case 'page-folders':
       return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repos: [], worktrees: [], computer: [] };
     case 'page-device-revoke':

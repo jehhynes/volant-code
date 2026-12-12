@@ -51,6 +51,19 @@ describe("the composer's drafts of other kinds", () => {
     expect(draftsWith().drafts.follow('env-a/1', () => '')).toBe('Read the plan first');
   });
 
+  it("opens the draft kept for a target unless asked for a fresh one, and a new one with its kind's first text", () => {
+    const { drafts } = draftsWith({ initialText: () => 'Write hello.txt' });
+
+    expect(drafts.open(NEW, () => '', false)).toBe('Write hello.txt');
+    drafts.keep('Write bye.txt');
+    const opId = drafts.get()!.opId;
+
+    expect(drafts.open(NEW, () => '', false)).toBe('Write bye.txt');
+    expect(drafts.get()!.opId).toBe(opId);
+    expect(drafts.open(NEW, () => '')).toBe('Write hello.txt');
+    expect(drafts.get()!.opId).not.toBe(opId);
+  });
+
   it("keeps no choices of a kind that keeps none, and keeps its draft when the page chooses another session unless the kind drops it", () => {
     const { drafts } = draftsWith({ fields: () => null });
 
@@ -165,7 +178,8 @@ describe("the composer's drafts of other kinds", () => {
     await send;
 
     expect(drafts.open(NEW, () => '')).toBe('');
-    expect(drafts.get()?.opId).toBe('op2');
+    // The refusal gave the refused draft op2 for its next send; the new draft takes op3.
+    expect(drafts.get()?.opId).toBe('op3');
     expect(drafts.cancel()).toBe(true);
     expect(drafts.get()).toBeNull();
     expect(keptDraft(NEW)).toBeUndefined();

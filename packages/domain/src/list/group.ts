@@ -290,7 +290,7 @@ export function adhocLabel(item: { prompted: boolean; interactive?: boolean | un
   return item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';
 }
 
-/** The prompt a work item without a playbook runs, an ad-hoc one's, which Start with prompt… edits and History shows; else null. */
+/** The prompt a work item without a playbook runs, an ad-hoc one's, which a start draft edits and History shows; else null. */
 export function ownPrompt(item: Pick<WorkItem, 'playbook' | 'taskPrompt'>): string | null {
   return item.playbook === null ? item.taskPrompt : null;
 }

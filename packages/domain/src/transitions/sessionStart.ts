@@ -64,8 +64,8 @@ export function sessionStarted(session: Session, item: WorkItem | null, event: E
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
   if (item.error !== null) steps.push(patch(item, { error: null }));
 
-  // The started task session's prompt holds the guidance, and it runs with Start's choice.
-  return session.kind === 'task' && (item.guidance !== null || item.startChoice != null) ? [...steps, patch(item, { guidance: null, startChoice: null })] : steps;
+  // The started task session's prompt holds the guidance or Start's edited prompt, and it runs with Start's choice.
+  return session.kind === 'task' && (item.guidance !== null || item.startChoice != null || item.startPrompt != null) ? [...steps, patch(item, { guidance: null, startChoice: null, startPrompt: null })] : steps;
 }
 
 /** A start a restarted server cannot settle yet: the session and its latest work item show why. */

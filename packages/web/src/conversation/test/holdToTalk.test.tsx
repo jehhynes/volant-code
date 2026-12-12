@@ -7,7 +7,8 @@ import { pageLayout } from '../../shell/pageLayout.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
-import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import { listRow, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
 import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
@@ -46,13 +47,15 @@ interface Options {
   phone?: boolean;
   /** `web.holdToTalkKey`. */
   key?: string;
+  /** The selected work item's row, whose Start makes the composer a start draft; none when left out. */
+  row?: PageRow;
 }
 
 /**
  * The hold-to-talk button over a real composer, which sends its words: the session and the connection in the test's slices, the button drawn
  * again on each change of them, of the setting and of the composer, as the page's tree draws it. Each send is recorded.
  */
-function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, key = 'Ctrl+Space' }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, key = 'Ctrl+Space', row }: Options = {}) {
   if (recognition) {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
   }
@@ -122,6 +125,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       tabs: { homeShown: () => chat && !maximized, homeChosen: () => chat, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
+      ...(row === undefined ? {} : { starting: { row: () => row, subscribe: () => () => {}, starts: null, environment: () => 'env-a' } }),
     },
   );
   const hold = holdToTalk(
@@ -910,6 +914,25 @@ describe('the hold-to-talk button', () => {
     FakeRecognition.last!.end();
     await flush();
     expect([sends.map((one) => one['text']), box.value, composer.hidden()]).toEqual([['open the logs'], 'draft', true]);
+    close();
+  });
+
+  it("puts its words in a not-started work item's start draft under the maximized column, starting nothing", async () => {
+    const row = listRow(1, { actions: [{ id: 'start', label: 'Start', icon: 'play', group: 'main', form: null }], main: 'start' });
+    const { pointer, type, box, sends, composer, button, maximize, close } = start({ session: null }, { composerShown: true, phone: false, row });
+
+    expect(composer.get().workItemId).toBe('1');
+    type('Mind the cache.');
+    maximize(true);
+    expect([composer.hidden(), button()!.getAttribute('aria-disabled')]).toEqual([true, null]);
+    pointer('pointerdown');
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['open the logs', true]);
+    await flush();
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect([sends, box.value]).toEqual([[], 'Mind the cache. open the logs']);
     close();
   });
 

@@ -296,7 +296,7 @@ export function taskPlaybook(playbooks: ReadonlyMap<string, Playbook>, name: str
 }
 
 /**
- * The task playbooks Start with guidance… offers, triage's choice among them: those of the work item's playbook namespace, in settings order. None for
+ * The task playbooks a start may choose, triage's choice among them: those of the work item's playbook namespace, in settings order. None for
  * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's.
  */
 export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string[] {

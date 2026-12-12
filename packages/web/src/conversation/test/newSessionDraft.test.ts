@@ -167,9 +167,10 @@ describe('New session in this work item…', () => {
     expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', fields: { mode: '' }, sent: true });
 
     // Nothing is sent again by itself; Cancel drops it.
+    // A refused send's next is a new operation, since the server answers a repeated opId with its first answer.
     expect(bodies.map((one) => [one['opId'], one['text'], one['harness']])).toEqual([
       ['op1', 'Why did it fail?', 'claude'],
-      ['op1', 'Why did it fail?', 'claude'],
+      ['op2', 'Why did it fail?', 'claude'],
     ]);
     expect(drafts.cancel()).toBe(true);
     expect(keptDraft(TARGET)).toBeUndefined();
@@ -191,7 +192,7 @@ describe('New session in this work item…', () => {
 
     expect(again.drafts.follow('1', () => '')).toBe('Hello');
     await vi.waitFor(() => expect(again.choices.get()?.installed).not.toBeNull());
-    mount(note, again.drafts.spec()!.note(again.drafts.get()!, { cancel, focus: () => {} }));
+    mount(note, again.drafts.spec()!.note(again.drafts.get()!, { cancel, focus: () => {}, text: () => '', setText: () => {} }));
     expect(note.textContent).toContain('The server did not answer, so the session may have started.');
     expect([...note.querySelectorAll<HTMLButtonElement>('.harness-option')].map((one) => one.disabled)).toEqual([true, true]);
     note.querySelector<HTMLButtonElement>('.session-resume')!.click();
