@@ -43,15 +43,16 @@ describe('the status icon strip', () => {
     expect(fallbackButtons.map((button) => button.dataset['group'])).toEqual(['review', 'blocked', 'progress', 'unstarted', 'snoozed']);
     expect(fallbackButtons.map((button) => button.querySelector('.codicon')?.textContent)).toEqual(STRIP_GROUPS.map((group) => group.glyph));
 
-    // Derives order from groups (excluding done) and appends missing fallback entries in fallback order.
+    // Keeps the sidebar order whichever groups the list sends, so a group left out while empty, such as Blocked on you, keeps its place.
     const { host } = draw([
       listGroup('done', [listRow(9)]),
       { ...listGroup('snoozed', [listRow(5)]), glyph: '\u{ec75}' },
       { ...listGroup('progress', [listRow(3)]), glyph: '\u{eba6}' },
+      listGroup('review', [listRow(1)]),
     ]);
     const buttons = [...host.querySelectorAll<HTMLButtonElement>('.icon-strip-button')];
 
-    expect(buttons.map((button) => button.dataset['group'])).toEqual(['snoozed', 'progress', 'review', 'blocked', 'unstarted']);
+    expect(buttons.map((button) => button.dataset['group'])).toEqual(['review', 'blocked', 'progress', 'unstarted', 'snoozed']);
     expect(host.querySelector('[data-group="done"]')).toBeNull();
 
     // Uses server-provided glyph when present.
@@ -255,8 +256,8 @@ describe('the status icon strip', () => {
     // A status group's badge counts only the rows it lists, not its pinned work items', which their own icons count: Blocked on you's failed
     // pin gives it no error tone.
     expect([...host.querySelectorAll<HTMLElement>('.icon-strip-button[data-group]')].map((one) => [one.dataset['group'], one.title, one.querySelector('.icon-strip-badge')?.textContent ?? null])).toEqual([
-      ['blocked', 'Blocked on you', null],
       ['review', 'Ready for review', null],
+      ['blocked', 'Blocked on you', null],
       ['progress', 'In progress (1)', '1'],
       ['unstarted', 'Not started', null],
       ['snoozed', 'Snoozed', null],

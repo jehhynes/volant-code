@@ -155,7 +155,15 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
     }
   }
 
-  return entries;
+  // Each known group keeps its sidebar place whether or not the list sent it, so a group that empties never moves; a group the strip does
+  // not know follows them, in the list's order.
+  const rank = (key: string) => {
+    const at = STRIP_GROUPS.findIndex((one) => one.key === key);
+
+    return at === -1 ? STRIP_GROUPS.length : at;
+  };
+
+  return entries.sort((a, b) => rank(a.key) - rank(b.key));
 }
 
 export interface StatusIconStripProps {
