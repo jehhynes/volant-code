@@ -14,6 +14,7 @@ import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLi
 import { branchName, commitCount } from './rangeModel.js';
 import { commitDates, commitTime } from './commitDate.js';
 import { FileIcon } from '../files/fileIcons.js';
+import { WorkItemIcon } from '../shell/workItemIcon.js';
 import { timeAgo as ago } from '@volant/shared/time';
 
 const short = (sha: string): string => sha.slice(0, 7);
@@ -148,9 +149,33 @@ function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommi
   );
 }
 
+/** A fact a base's header lists after its name: text, or the title of the work item that uses the branch. */
+type LinkFact = string | { readonly workItem: string };
+
 /** What a base's header says after its name: its commits, how far this branch is behind it, its pull request and why it is not measured. */
 export function linkInfo(link: StackLink): string {
-  const parts: string[] = [];
+  return linkFacts(link)
+    .map((fact) => (typeof fact === 'string' ? fact : fact.workItem))
+    .join(' · ');
+}
+
+/** `linkInfo` drawn, with the work item's briefcase before its title. */
+function LinkInfo({ link }: { link: StackLink }): VNode {
+  return (
+    <>
+      {linkFacts(link).map((fact, at) => (
+        <>
+          {at === 0 ? null : ' · '}
+          {typeof fact === 'string' ? fact : <><WorkItemIcon class="tree-work-item" />{fact.workItem}</>}
+        </>
+      ))}
+    </>
+  );
+}
+
+/** The facts `linkInfo` joins, in order. */
+function linkFacts(link: StackLink): LinkFact[] {
+  const parts: LinkFact[] = [];
 
   if (link.relation === 'above') {
     parts.push(link.lacks == null ? 'not measured' : `lacks ${link.lacks} of this branch's commits`);
@@ -167,7 +192,7 @@ export function linkInfo(link: StackLink): string {
   }
 
   if (link.workItem !== undefined) {
-    parts.push(link.workItem.title);
+    parts.push({ workItem: link.workItem.title });
   }
 
   if (link.notInClone) {
@@ -186,7 +211,7 @@ export function linkInfo(link: StackLink): string {
 
   parts.push(...link.labels);
 
-  return parts.join(' · ');
+  return parts;
 }
 
 /** The tree's sections drawn from what has been read; `list` is the list the diffs show. */
@@ -396,11 +421,11 @@ function LinkRows({ link, state, now, shown, selectedPath, commits, useCommitter
   return (
     <>
       {link.actions.expand ? (
-        <ToggleRow depth={1} rowKey={key} open={open} label={link.name} sub={linkInfo(link)} title={link.tip ?? link.name} className="branch base" before={<BranchIcon />}>
+        <ToggleRow depth={1} rowKey={key} open={open} label={link.name} sub={<LinkInfo link={link} />} title={link.tip ?? link.name} className="branch base" before={<BranchIcon />}>
           <LinkTools link={link} state={state} />
         </ToggleRow>
       ) : (
-        <TreeRow depth={1} action="tree-noop" data={{ key }} label={link.name} sub={linkInfo(link)} title={link.tip ?? link.name} className="branch base" before={<BranchIcon />}>
+        <TreeRow depth={1} action="tree-noop" data={{ key }} label={link.name} sub={<LinkInfo link={link} />} title={link.tip ?? link.name} className="branch base" before={<BranchIcon />}>
           <LinkTools link={link} state={state} />
         </TreeRow>
       )}
@@ -432,7 +457,7 @@ function LinkTools({ link, state }: { link: StackLink; state: TreeState }): VNod
 /** A branch stacked on this one in a GitHub stack: a summary that links out, with no comparison, since its commits are not on this branch. */
 function UpperRow({ link }: { link: StackLink }): VNode {
   return (
-    <TreeRow depth={1} action="tree-noop" label={link.name} sub={linkInfo(link)} title={`${link.name}, stacked on this branch`} className="branch above" before={<BranchIcon />}>
+    <TreeRow depth={1} action="tree-noop" label={link.name} sub={<LinkInfo link={link} />} title={`${link.name}, stacked on this branch`} className="branch above" before={<BranchIcon />}>
       {link.pr === undefined ? null : (
         <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" title={`Pull request #${link.pr.number}, ${link.pr.state}`}>
           #{link.pr.number}

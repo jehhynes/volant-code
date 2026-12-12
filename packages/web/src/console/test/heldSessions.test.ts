@@ -91,6 +91,9 @@ describe('heldSessions (Task Manager)', () => {
     ]);
     expect(root.querySelector('tr.held-row td[title="D:/scratch/<folder>"]')?.children).toHaveLength(0);
     expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"]')?.textContent).toBe('gh 8 · Fix login');
+    // A row's work item link leads with the work item's briefcase; its name stays the work item's.
+    expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"] > .codicon')?.className).toBe('codicon codicon-briefcase tm-item-icon');
+    expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"]')?.getAttribute('title')).toBe('gh 8 · Fix login');
     expect([...root.querySelectorAll('tr.held-row [data-action="list-held-stop"]')].map((button) => button.textContent)).toEqual(['Stop', 'Stop', 'Stop']);
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="exited"]')!.disabled).toBe(true);
     // An exited session has nothing to stop: its disabled Stop asks nothing.

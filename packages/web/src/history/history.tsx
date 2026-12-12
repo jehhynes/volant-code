@@ -21,6 +21,7 @@ import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { FiltersButton, Menu } from '../shell/menu.js';
+import { WorkItemIcon } from '../shell/workItemIcon.js';
 
 /** Which state the States dialog shows: the History group it pages through, by its key, the state's ID, and the button that opened it, by selector. */
 export interface StateAt {
@@ -776,6 +777,7 @@ function GroupHead({ group }: { group: Group }) {
       <h2>
         <button type="button" class="hist-group-toggle" data-action="history-section" data-section={section.key} aria-expanded={group.open} onClick={() => actions.section(section.key, !group.open)}>
           <span class={`codicon codicon-chevron-${group.open ? 'down' : 'right'}`} aria-hidden="true"></span>
+          {section.workItemId === null ? null : <WorkItemIcon />}
           <span class="hist-group-title">{section.title}</span>
           {group.own || section.status === '' ? null : <span class={`hist-pill${section.tone === null ? '' : ` tone-${section.tone}`}`}>{section.status}</span>}
         </button>

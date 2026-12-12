@@ -845,7 +845,7 @@ describe('the page in use', () => {
       ],
     });
     expect(root.classList.contains('drawers')).toBe(false);
-    expect(root.querySelector('.icon-strip [data-action="icon-strip-work"], .icon-strip .codicon-vc-work-items')).toBeNull();
+    expect(root.querySelector('.icon-strip [data-action="icon-strip-work"], .icon-strip .codicon-briefcase')).toBeNull();
 
     const scrolled: string[] = [];
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {

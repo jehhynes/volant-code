@@ -16,6 +16,7 @@ button.picker.opening-title { background: transparent; cursor: default; font-wei
 }
 .opening-why { margin: 0 0 calc(var(--vc-space) * 3.5); padding: calc(var(--vc-space) * 2); border-radius: var(--vc-roundness); color: var(--vc-error); background: var(--vc-error-background); }
 .opening-actions { display: flex; justify-content: center; gap: var(--vc-gap-stack); }
+.opening-actions .conn-primary { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); }
 .opening-back { font: inherit; border: 0; padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); background: transparent; color: var(--vc-link); cursor: pointer; }
 /* Its tabs, dimmed and inert, and the composer and the note above it kept in their places but hidden, so nothing moves when the work item comes. */
 .opening-tabs { pointer-events: none;

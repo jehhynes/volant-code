@@ -580,6 +580,7 @@ describe('the page', () => {
     const next = root.querySelector<HTMLElement>('#panel .empty-pane-next');
 
     expect(next?.textContent).toBe('Open Answer me');
+    expect(next?.querySelector('.codicon')?.className).toBe('codicon codicon-briefcase');
     next!.click();
     await rendered();
     await flush();

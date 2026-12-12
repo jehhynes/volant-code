@@ -194,6 +194,9 @@ describe("the page's History", () => {
     // The open work item's group carries no status pill, since the head says it; another shows its own and, closed, its last state and size.
     expect(root.querySelector('[data-section="w1"] .hist-pill')).toBeNull();
     expect(root.querySelector('[data-section="w1"] .hist-group-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    // A work item's group shows the work item's briefcase after its chevron; the ticket's group, which is no work item, does not.
+    expect([...root.querySelectorAll('[data-section="w1"] .hist-group-toggle .codicon')].map((one) => one.className)).toEqual(['codicon codicon-chevron-down', 'codicon codicon-briefcase']);
+    expect(root.querySelectorAll('[data-section="ticket"] .hist-group-toggle .codicon')).toHaveLength(1);
     expect(root.querySelector('[data-section="w0"] .hist-pill')?.textContent).toBe('Done');
     expect(root.querySelector('[data-section="w0"] .hist-group-facts')?.textContent).toBe('Created 2026-10-06 09:00 · Plan written · 1 entry');
     expect(root.querySelector('[data-section="w0"] .hist-group-facts span')?.getAttribute('title')).toBe('Last state');
@@ -536,6 +539,8 @@ describe("the page's History tab in use", () => {
     expect(warn.mock.calls).toEqual(Array(2).fill(['Volant Code: /v1/conversation/select answered in another form: scopeGen: Expected a number.']));
     warn.mockRestore();
     answers['/select'] = { status: 200, body: { scopeGen: 2 } };
+    // Try again opens the work item again, so it shows the work item's briefcase.
+    expect(root.querySelector('.opening-failed [data-action="open-retry"] .codicon')?.className).toBe('codicon codicon-briefcase');
     root.querySelector<HTMLElement>('.opening-failed [data-action="open-retry"]')!.click();
     await rendered();
     await hello(source, 2);

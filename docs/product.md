@@ -39,6 +39,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 - **Simple first.** Prefer the simplest behavior that keeps common work correct.
 - **Lasting answers over transient ones.** Offer the operator answers that cut repeat prompts, such as a permission rule kept where the agent saves it, rather than ones discarded with the session that ask again; the aim is fewer touches of the control plane (operator decision 2026-12-12).
 - **A bar navigates; one menu holds the rest.** A toolbar is one row at every width and holds what is shown and how to move through it; settings and rare actions go into one menu at its end, which counts the settings on that hide content. Every button in a bar that opens a menu takes one dropdown style: 24 px with a mouse, 34 px drawn in a 44 px target on touch, 13 px text and the dropdown border, so a border means "opens a menu" (operator decision 2026-12-12).
+- **One icon per concept: the briefcase is a work item.** The codicons `briefcase` stands for a work item wherever the page shows one or goes to one: the phone bottom bar's Work items, Go to this work item, the work item on a worktree browser row and on a Changes base, a Task Manager row's work item, a History group for a work item, and the toast, the empty pane and Try again that open one (operator decision 2026-12-12). A source's logo, a work item's own tile and a harness's mark still say what kind of work item it is, and the control's name still names the work item.
 - **Show each fact once, with one word per concept.** Avoid repeating group info on rows or icon meaning in text. Use consistent terms across the product (sentence case, no contractions).
 
 ## Terms
@@ -51,7 +52,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 | Source | Where tickets come from: GitHub, Zoho Desk, external source plugins, ad-hoc prompts, or schedules. |
 | Ticket | Volant Code's local record of a source item. |
 | Assigned state | A source-defined condition meaning the ticket is the operator's to work. Whatever condition decides it, such as GitHub's Require assignee on or off, an assigned ticket behaves the same in Not started, claims and starting in another environment (operator decision 2026-12-12). |
-| Work item | One pass of work on a ticket; the unit Volant Code schedules and displays. |
+| Work item | One pass of work on a ticket; the unit Volant Code schedules and displays. Its icon is the codicons `briefcase`. |
 | Pool | Unclaimed tickets in a source that are triaged in advance for the operator to pick. |
 | Playbook | A named prompt template and execution rules (harness, auto-start, worktree requirement, allowed reports). |
 | Triage | A one-shot classification of a ticket that selects a playbook. |

@@ -44,9 +44,11 @@
 .tm-muted { color: var(--vc-muted); }
 
 .tm-item { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.tm-item-link { display: inline; max-width: 100%; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+.tm-item-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: 100%; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
   @media (hover: hover) { &:hover { color: var(--vc-link-hover); text-decoration: underline; } }
 }
+.tm-item-icon { flex: none; }
+.tm-item-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tm-state { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); font-size: var(--vc-text-secondary); line-height: 1.2;
   &.exited { color: var(--vc-muted); }
 }

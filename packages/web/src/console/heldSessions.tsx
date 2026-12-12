@@ -9,6 +9,7 @@ import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
+import { WorkItemIcon } from '../shell/workItemIcon.js';
 
 /** A row of Task Manager, as the server lists it. */
 export type HeldRow = Readonly<HeldView>;
@@ -434,7 +435,8 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
                       <td class="tm-item" title={row.item}>
                         {row.workItemId != null ? (
                           <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} title={row.item} onClick={() => onOpenWorkItem(row.workItemId!)}>
-                            {row.item}
+                            <WorkItemIcon class="tm-item-icon" />
+                            <span class="tm-item-text">{row.item}</span>
                           </button>
                         ) : (
                           <span class={row.orphan ? 'tm-muted' : undefined}>{row.item}</span>

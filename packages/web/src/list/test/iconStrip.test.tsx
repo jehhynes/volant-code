@@ -68,7 +68,7 @@ describe('the status icon strip', () => {
 
       expect([...host.querySelectorAll<HTMLElement>('[data-group]')].map((one) => one.dataset['group'])).toEqual(['review', 'blocked', 'progress', 'unstarted', 'snoozed']);
       expect(host.querySelector('[data-group="review"] .icon-strip-badge')?.textContent).toBe('1');
-      expect(host.querySelector('.codicon-vc-work-items')).toBeNull();
+      expect(host.querySelector('.codicon-briefcase')).toBeNull();
       host.querySelector<HTMLButtonElement>('[data-group="blocked"]')!.click();
       expect(onOpen.mock.calls).toEqual([['blocked']]);
     }
@@ -188,7 +188,8 @@ describe('the status icon strip', () => {
     expect([...workHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-worktrees', 'bottom-bar-task-manager', 'bottom-bar-settings']);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.classList.contains('active')).toBe(true);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBe('page');
-    expect(workHost.querySelector('[data-action="bottom-bar-work"] .codicon-vc-work-items')).not.toBeNull();
+    // Work items takes the work item's briefcase, which stands for a work item everywhere.
+    expect(workHost.querySelector('[data-action="bottom-bar-work"] .codicon')?.className).toBe('codicon codicon-briefcase');
 
     const settingsHost = document.createElement('div');
 

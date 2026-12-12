@@ -404,6 +404,17 @@ describe('the Changes tree', () => {
     expect(fixture.row('base').querySelector('b')).toBeNull();
   });
 
+  it("draws the work item that uses a base's branch after the work item's briefcase, in its place among the facts", async () => {
+    fixture.stackAnswers.push({ ...STACK, links: [link({ pr: { number: 200, state: 'open', url: '' }, workItem: { id: 4, title: 'Export invoices' } })] });
+    await fixture.start();
+    await fixture.openTab();
+
+    const sub = fixture.row('base').querySelector('.tree-sub')!;
+
+    expect(sub.textContent).toBe('1 commit · behind 3 · #200 · Export invoices · from local history');
+    expect([...sub.querySelectorAll('.codicon')].map((one) => [one.className, one.nextSibling?.textContent])).toEqual([['codicon codicon-briefcase tree-work-item', 'Export invoices']]);
+  });
+
   it('shows nothing for no base, and says when the stack is incomplete and draws the wire notice', async () => {
     fixture.stackAnswers.push({ ...STACK, links: [], incomplete: false, pending: false, notice: null });
     await fixture.start();

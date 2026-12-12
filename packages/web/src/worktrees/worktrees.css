@@ -21,6 +21,7 @@
   &.selected { background: var(--vc-selection); color: var(--vc-selection-foreground); }
   & > .codicon { grid-row: 1; color: var(--vc-muted); }
   & .wt-name { overflow: hidden; font-weight: var(--vc-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+  & .wt-sub .wt-sub-icon { margin-inline-end: calc(var(--vc-space) * 0.5); font-size: inherit; }
   & .wt-sub { grid-column: 2 / 4; overflow: hidden; font-size: var(--vc-text-caption); color: var(--vc-muted); text-overflow: ellipsis; white-space: nowrap; }
   &.selected .wt-sub, &.selected > .codicon { color: inherit; opacity: 0.85; }
   & .wt-end { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); color: var(--vc-muted); }

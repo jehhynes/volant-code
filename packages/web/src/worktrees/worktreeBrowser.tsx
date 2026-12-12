@@ -14,6 +14,7 @@ import { GroupHead } from '../list/groupHead.js';
 import { device } from '../shell/deviceStorage.js';
 import { Menu } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
+import { WorkItemIcon } from '../shell/workItemIcon.js';
 import type { Store } from '../shell/store.js';
 import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } from '@volant/shared/routes/worktreeRoutes';
 import type { BrowsedRepository, BrowsedWorktree, BrowseStatusRow } from '@volant/shared/routes/worktreeRoutes';
@@ -87,10 +88,14 @@ export const shownBy = (filter: string, worktree: BrowsedWorktree): boolean => {
 };
 
 /** A row's second line: its branch, or the detached HEAD, how far it is ahead of and behind its upstream (`aheadBehind`), then its work item, or that it is the main worktree or has none. */
-export const secondLine = (worktree: BrowsedWorktree, upstream?: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'>): string => {
+export const secondLine = (worktree: BrowsedWorktree, upstream?: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'>): string =>
+  `${branchLine(worktree, upstream)} · ${worktree.workItem?.title ?? (worktree.main ? 'main worktree' : 'no work item')}`;
+
+/** The second line's start: the branch, or the detached HEAD, and how far it is ahead of and behind its upstream. */
+const branchLine = (worktree: BrowsedWorktree, upstream?: Pick<BrowseStatusRow, 'upstream' | 'ahead' | 'behind'>): string => {
   const counts = upstream === undefined ? '' : aheadBehind({ branch: worktree.branch, ...upstream });
 
-  return `${worktree.branch ?? `detached at ${(worktree.head ?? '').slice(0, 7)}`}${counts === '' ? '' : ` · ${counts}`} · ${worktree.workItem?.title ?? (worktree.main ? 'main worktree' : 'no work item')}`;
+  return `${worktree.branch ?? `detached at ${(worktree.head ?? '').slice(0, 7)}`}${counts === '' ? '' : ` · ${counts}`}`;
 };
 
 /** Adds the browser's slice to the page's store, and its tabs' slices to `tabsStore`, a store of their own, and gives its commands and components. */
@@ -445,7 +450,16 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
             </span>
           ) : null}
         </span>
-        <span class="wt-sub">{secondLine(worktree, upstream)}</span>
+        <span class="wt-sub">
+          {worktree.workItem === undefined ? (
+            secondLine(worktree, upstream)
+          ) : (
+            <>
+              {branchLine(worktree, upstream)} · <WorkItemIcon class="wt-sub-icon" />
+              {worktree.workItem.title}
+            </>
+          )}
+        </span>
       </button>
     );
   }
@@ -474,7 +488,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
           {(close) => (
             <div class="menu glass tab-menu" role="menu" aria-label="Worktree actions" onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && close()}>
               {code ? <MenuRow attrs={{ 'data-action': 'worktree-open-code' }} icon={<span class="codicon codicon-vscode" />} label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)} /> : null}
-              {item === undefined ? null : <MenuRow attrs={{ 'data-action': 'worktree-go-to' }} icon={<span class="codicon codicon-arrow-right" />} label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)} />}
+              {item === undefined ? null : <MenuRow attrs={{ 'data-action': 'worktree-go-to' }} icon={<WorkItemIcon />} label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)} />}
             </div>
           )}
         </Menu>
@@ -490,7 +504,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
         ) : null}
         {item === undefined ? null : (
           <button class="wt-icon-button" type="button" data-action="worktree-go-to" title={`Go to this work item: ${item.title}`} aria-label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)}>
-            <span class="codicon codicon-arrow-right" aria-hidden="true"></span>
+            <WorkItemIcon />
           </button>
         )}
       </span>

@@ -3,6 +3,7 @@
 // needing the operator, in neutral ones.
 import type { VNode } from 'preact';
 import { mount, unmount } from './island.js';
+import { WorkItemIcon } from './workItemIcon.js';
 
 /** `warning` for a refusal or failure, `info` for a message that reports no problem. */
 export type ToastTone = 'warning' | 'info';
@@ -19,7 +20,7 @@ export const TOAST_SHOWN_MS = 10_000;
 /** How often the page counts that time. */
 const TOAST_TICK_MS = 1_000;
 
-/** The toast: the tone's icon, the message, a link to what it opens when it has one, and Dismiss, each of which hides it; nothing without a message. */
+/** The toast: the tone's icon, or the work item's for a message that opens one, the message, a link to what it opens when it has one, and Dismiss, each of which hides it; nothing without a message. */
 export function renderToast(message: ToastMessage | null, hide: () => void): VNode | null {
   if (message === null) {
     return null;
@@ -27,7 +28,7 @@ export function renderToast(message: ToastMessage | null, hide: () => void): VNo
 
   return (
     <div class={`toast ${message.tone}`} role={message.tone === 'warning' ? 'alert' : 'status'}>
-      <span class={`codicon codicon-${message.tone === 'warning' ? 'warning' : 'info'} toast-icon`} aria-hidden="true"></span>
+      {message.open === null ? <span class={`codicon codicon-${message.tone === 'warning' ? 'warning' : 'info'} toast-icon`} aria-hidden="true"></span> : <WorkItemIcon class="toast-icon" />}
       {message.open === null ? (
         <span class="toast-text">{message.text}</span>
       ) : (

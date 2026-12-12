@@ -86,6 +86,8 @@ describe('the worktree browser', () => {
       ['git-commit', 'spike-cache', 'detached at 4be19d2 · no work item', '1', true],
       ['home', 'lantern-docs', 'main · no upstream · main worktree', '', false],
     ]);
+    // A worktree's work item follows the work item's briefcase; a row with none has no briefcase.
+    expect(items().map((one) => [...one.querySelectorAll('.wt-sub .codicon')].map((icon) => [icon.className, icon.nextSibling?.textContent]))).toEqual([[], [['codicon codicon-briefcase wt-sub-icon', 'Export invoices as CSV']], [], []]);
     expect(reads('/v1/conversation/browse/status').map((url) => new URLSearchParams(url.slice(url.indexOf('?'))).get('paths')!.split('\n').length)).toEqual([4]);
     expect(fixture.root.querySelector('[data-action="icon-strip-worktrees"]')!.getAttribute('aria-pressed')).toBe('true');
   });
@@ -175,6 +177,9 @@ describe('the worktree browser', () => {
     expect(fixture.root.querySelector('#head')!.textContent).toBe('');
     expect(fixture.root.querySelector('.wt-view .tree-worktree .tree-branch')?.textContent).toBe(STACK.branch);
     expect([...fixture.root.querySelectorAll('.wt-tabs > .wt-actions > [data-action]')].map((one) => one.getAttribute('data-action'))).toEqual(['worktree-open-code', 'worktree-go-to']);
+    // Go to this work item shows the work item's briefcase, its name the action.
+    expect(fixture.root.querySelector('.wt-actions [data-action="worktree-go-to"] .codicon')?.className).toBe('codicon codicon-briefcase');
+    expect(fixture.root.querySelector('.wt-actions [data-action="worktree-go-to"]')?.getAttribute('aria-label')).toBe('Go to this work item');
     expect(fixture.root.querySelector('[data-action="worktree-back"]')).toBeNull();
     expect(fixture.root.querySelector('.wt-view input[type="checkbox"]')).toBeNull();
     // The work item's own routes never read it.
@@ -302,6 +307,7 @@ describe('the worktree browser', () => {
       ['worktree-open-code', 'Open in VS Code'],
       ['worktree-go-to', 'Go to this work item'],
     ]);
+    expect(fixture.root.querySelector('.wt-tabs [role="menu"] [data-action="worktree-go-to"] .menu-gutter .codicon')?.className).toBe('codicon codicon-briefcase');
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-back"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('.wt-tabs')).toBeNull();

@@ -4,6 +4,7 @@ import type { VNode } from 'preact';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import { HeaderActionsContext } from '../conversation/header.js';
+import { WorkItemIcon } from './workItemIcon.js';
 
 /** The work item being opened, and why it could not be, or null while it opens. */
 export interface Opening {
@@ -47,6 +48,7 @@ export function renderOpening(opening: Opening, actions: OpeningActions): VNode 
         <p class="opening-why">{opening.error}</p>
         <div class="opening-actions">
           <button type="button" class="conn-primary" data-action="open-retry" onClick={actions.retry}>
+            <WorkItemIcon />
             Try again
           </button>
           <button type="button" class="opening-back" data-action="open-back" onClick={actions.back}>

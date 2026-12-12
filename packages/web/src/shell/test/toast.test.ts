@@ -104,7 +104,11 @@ describe("the page's toast (toast.tsx)", () => {
 
     box.show('Not done.');
     expect(host.querySelector('.toast-open')).toBeNull();
+    expect(host.querySelector('.toast > .codicon')!.className).toBe('codicon codicon-warning toast-icon');
+    // A message that opens a work item takes the work item's briefcase in place of the tone's icon.
     box.show('gh 7 asks for permission.', 'info', open);
+    expect(host.querySelector('.toast > .codicon')!.className).toBe('codicon codicon-briefcase toast-icon');
+    expect(host.querySelector('.toast > .codicon')!.getAttribute('aria-hidden')).toBe('true');
     host.querySelector<HTMLElement>('.toast-open')!.click();
     expect(open).toHaveBeenCalledOnce();
     expect(host.querySelector('.toast')).toBeNull();

@@ -5,6 +5,7 @@ import type { VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import { SourceLogo } from './listHeader.js';
 import { WorkTile } from './workIcon.js';
+import { WorkItemIcon } from '../shell/workItemIcon.js';
 import { rowKey } from './listState.js';
 import type { RowIcons } from './list.js';
 
@@ -315,7 +316,7 @@ export function PhoneNavBar({ active, onWorkItems, onWorktrees, onTaskManager, o
         aria-current={active === 'work' ? 'page' : undefined}
         onClick={onWorkItems}
       >
-        <span class="codicon codicon-vc-work-items" aria-hidden="true"></span>
+        <WorkItemIcon />
         <span class="bottom-bar-label">Work items</span>
       </button>
       <button

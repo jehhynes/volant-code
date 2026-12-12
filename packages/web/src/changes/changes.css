@@ -265,6 +265,7 @@
   }
 }
 .tree-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-sub .tree-work-item { margin-inline-end: calc(var(--vc-space) * 0.5); font-size: inherit; }
 .tree-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--vc-text-caption); color: var(--vc-muted); }
 .tree-status { flex: none; width: 14px; text-align: center; font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); }
 .tree-item.status-A .tree-label, .tree-status.status-A { color: var(--vc-git-added); }
