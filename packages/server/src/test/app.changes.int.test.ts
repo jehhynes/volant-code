@@ -111,6 +111,8 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
   it("shows the selected work item's linked pull request stack from the registered code host", async () => {
     const repo = makeRepo({ 'a.txt': 'a\n' });
+    // The linked pull request counts only in a repository the worktree's remotes name.
+    repo.git('remote', 'add', 'origin', 'https://github.com/acme/app.git');
     repo.git('branch', 'foundation');
     repo.git('commit', '-qm', 'work', '--allow-empty');
     const base: StackPull = {
@@ -123,7 +125,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     };
     const host: CodeHost = {
       label: 'Acme',
-      repositoryOf: (url) => url === pull.url ? 'acme/app' : null,
+      repositoryOf: (url) => url === pull.url || url === 'https://github.com/acme/app.git' ? 'acme/app' : null,
       async stack(query) {
         if (!('pullRequest' in query) || query.pullRequest !== pull.url) {
           return { state: 'absent' };

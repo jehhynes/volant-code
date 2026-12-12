@@ -153,6 +153,32 @@ interface Repo {
   remotes: Map<string, string>;
 }
 
+/**
+ * The repositories (`owner/name`) on `host` a worktree's branch is read in: its pull requests' (`into`, upstream's, else origin's) and its
+ * head's (`head`, origin's, else upstream's); null when no remote is on `host`.
+ */
+function branchRepositories(host: CodeHost, repo: Pick<Repo, 'remotes'>): { into: string; head: string } | null {
+  const origin = host.repositoryOf(repo.remotes.get('origin') ?? '');
+  const into = host.repositoryOf(repo.remotes.get('upstream') ?? '') ?? origin;
+
+  return into === null ? null : { into, head: origin ?? into };
+}
+
+/**
+ * Whether a linked pull request's settled answer is not the worktree's branch's: it is missing, or its head is another branch or the branch of
+ * another repository than the one the branch's own pull request is read by (`branchRepositories`); false while GitHub has not answered.
+ */
+function otherBranch(host: CodeHost, repo: Pick<Repo, 'remotes' | 'branch'>, read: StackResult): boolean {
+  if (read.state === 'unavailable') {
+    return false;
+  }
+
+  const pull = read.state === 'found' ? read.pr : read.closed;
+  const head = branchRepositories(host, repo)?.head;
+
+  return pull === undefined || pull.head !== repo.branch || pull.headRepo === null || head === undefined || pull.headRepo.toLowerCase() !== head.toLowerCase();
+}
+
 async function readRepo(root: string, git: Git): Promise<Repo | { error: string }> {
   const [head, symbolic, refs, worktrees, paths, remotes] = await Promise.all([
     git(['rev-parse', '--verify', 'HEAD'], root),
@@ -368,6 +394,8 @@ interface Target {
   repo: string;
   host: CodeHost;
   query: StackQuery;
+  /** Whether it is the work item's linked pull request, used only while its head is the worktree's branch. */
+  linked: boolean;
 }
 
 /** The chain of links below the current branch, before it is measured. */
@@ -391,7 +419,7 @@ export class PageStack {
   constructor(private readonly deps: PageStackDeps) {}
 
   /** The last answer per worktree, by its git state. */
-  readonly #kept = new Map<string, { key: string; built: Built; githubAt: number | null; repo: Pick<Repo, 'remotes' | 'branch'> }>();
+  readonly #kept = new Map<string, { key: string; built: Built; githubAt: number | null; githubKey: string | null; repo: Pick<Repo, 'remotes' | 'branch'> }>();
   /** GitHub observations by `owner/name head` or linked pull request. */
   readonly #github = new Map<string, GithubSeen>();
   /** The last failed GitHub read per target, kept apart so it never replaces an observation. */
@@ -411,16 +439,19 @@ export class PageStack {
 
   /**
    * The current branch's code host target, or null when no code host recognises its linked pull request or a remote. The work item's linked pull
-   * request counts only for a work item with one worktree (`TabsTarget.pullFor`), since another worktree has another branch.
+   * request counts only for a work item with one worktree (`TabsTarget.pullFor`), since another worktree has another branch, and only when it is
+   * in the repository the branch's own pull request would be read in and the worktree is on a branch, which its head must be once read
+   * (`otherBranch`).
    */
   #target(repo: Pick<Repo, 'remotes' | 'branch'>, workItemId: number | null): Target | null {
     const hosts = this.deps.codeHosts ?? [];
     const linked = workItemId === null ? null : (this.deps.pullLink?.(workItemId) ?? null);
     const linkHost = linked === null ? -1 : hosts.findIndex((host) => host.repositoryOf(linked) !== null);
+    const linkRepo = linkHost < 0 ? null : hosts[linkHost]!.repositoryOf(linked!)!;
 
     // Keys name the host, and keep each host's spelling, which it may compare case-sensitively.
-    if (linked !== null && linkHost >= 0) {
-      return { key: `${linkHost} ${linked}`, repo: hosts[linkHost]!.repositoryOf(linked)!, host: hosts[linkHost]!, query: { pullRequest: linked } };
+    if (linkRepo !== null && repo.branch !== null && branchRepositories(hosts[linkHost]!, repo)?.into.toLowerCase() === linkRepo.toLowerCase()) {
+      return { key: `${linkHost} ${linked}`, repo: linkRepo, host: hosts[linkHost]!, query: { pullRequest: linked! }, linked: true };
     }
 
     if (repo.branch === null) {
@@ -428,13 +459,12 @@ export class PageStack {
     }
 
     for (const [index, host] of hosts.entries()) {
-      const origin = host.repositoryOf(repo.remotes.get('origin') ?? '');
-      const into = host.repositoryOf(repo.remotes.get('upstream') ?? '') ?? origin;
+      const repositories = branchRepositories(host, repo);
 
-      if (into !== null) {
-        const headRepository = origin ?? into;
+      if (repositories !== null) {
+        const { into, head: headRepository } = repositories;
 
-        return { key: `${index} ${into} ${headRepository} ${repo.branch}`, repo: into, host, query: { repository: into, headRepository, branch: repo.branch } };
+        return { key: `${index} ${into} ${headRepository} ${repo.branch}`, repo: into, host, query: { repository: into, headRepository, branch: repo.branch }, linked: false };
       }
     }
 
@@ -547,16 +577,21 @@ export class PageStack {
         return repo;
       }
 
-      const target = this.#target(repo ?? kept!.repo, scope.pullFor);
-      const github = target === null ? null : this.#readGithub(target, refresh);
-      const settled = github instanceof Promise ? await Promise.race([github, new Promise<null>((resolve) => setTimeout(() => resolve(null), GITHUB_WAIT_MS))]) : github;
+      const known = repo ?? kept!.repo;
+      let target = this.#target(known, scope.pullFor);
+      let { github, settled, used } = await this.#consult(target, refresh);
+
+      // The linked pull request is another branch's: the worktree's branch's is read, as for a work item with none.
+      if (target?.linked === true && used !== null && otherBranch(target.host, known, used.read)) {
+        target = this.#target(known, null);
+        ({ github, settled, used } = await this.#consult(target, refresh));
+      }
+
       const pending = github instanceof Promise && settled === null;
-      // While GitHub is pending or unavailable, a successful observation is used, as stale; only without one does the chain fall to the reflog.
-      const observed = target === null ? null : (this.#github.get(target.key) ?? null);
-      const used = settled !== null && settled.read.state !== 'unavailable' ? settled : observed;
       const state = this.#githubState(target, settled, pending, used);
 
-      if (hit && !pending && kept!.githubAt === (used?.at ?? null)) {
+      // The kept answer stands while it was built from the same observation: the same target's, of the same time.
+      if (hit && !pending && kept!.githubAt === (used?.at ?? null) && kept!.githubKey === (target?.key ?? null)) {
         return { view: { ...kept!.built.view, ...state }, worktreeOf: kept!.built.worktreeOf };
       }
 
@@ -576,11 +611,23 @@ export class PageStack {
       }
 
       if (after !== null && !pending) {
-        this.#kept.set(root, { key: after, built, githubAt: used?.at ?? null, repo: { remotes: read.remotes, branch: read.branch } });
+        this.#kept.set(root, { key: after, built, githubAt: used?.at ?? null, githubKey: target?.key ?? null, repo: { remotes: read.remotes, branch: read.branch } });
       }
 
       return { view: { ...built.view, ...state }, worktreeOf: built.worktreeOf };
     }
+  }
+
+  /**
+   * GitHub's answer for `target` within {@link GITHUB_WAIT_MS} (`settled`, null while it runs), and the answer used: that one, or while GitHub is
+   * pending or unavailable a successful observation, as stale; only without one does the chain fall to the reflog.
+   */
+  async #consult(target: Target | null, refresh: boolean): Promise<{ github: Promise<GithubSeen> | GithubSeen | null; settled: GithubSeen | null; used: GithubSeen | null }> {
+    const github = target === null ? null : this.#readGithub(target, refresh);
+    const settled = github instanceof Promise ? await Promise.race([github, new Promise<null>((resolve) => setTimeout(() => resolve(null), GITHUB_WAIT_MS))]) : github;
+    const observed = target === null ? null : (this.#github.get(target.key) ?? null);
+
+    return { github, settled, used: settled !== null && settled.read.state !== 'unavailable' ? settled : observed };
   }
 
   /** The evidence owner supplies display text and the observation time; the page formats its age. */

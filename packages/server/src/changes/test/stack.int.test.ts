@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import type { CodeHost, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
+import type { CodeHost, StackPull, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
 import { GithubCodeHost } from '@volant/github';
 import type { Gh, GhResult } from '@volant/github';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -618,6 +618,8 @@ describe('PageStack from a code host GitHub does not know', gitTimeout, () => {
   it("keeps the host's spelling of a linked pull request, so links differing only in case are read apart", async () => {
     const repo = stackRepo();
     const { host, queries } = acmeHost({ state: 'absent' });
+
+    repo.git('remote', 'add', 'origin', 'https://code.example.com/acme/app.git');
     let linked = 'https://code.example.com/Acme/app/merge/1';
     const { stack } = page(repo.root, { codeHosts: [{ ...host, repositoryOf: (url) => (url.startsWith('https://code.example.com/') ? 'acme/app' : null) }], pullLink: () => linked });
 
@@ -625,7 +627,96 @@ describe('PageStack from a code host GitHub does not know', gitTimeout, () => {
     linked = 'https://code.example.com/acme/app/merge/1';
     await view(stack);
 
-    expect(queries).toEqual([{ pullRequest: 'https://code.example.com/Acme/app/merge/1' }, { pullRequest: 'https://code.example.com/acme/app/merge/1' }]);
+    // Each missing linked pull request is followed by the branch's own read.
+    expect(queries.filter((one) => 'pullRequest' in one)).toEqual([{ pullRequest: 'https://code.example.com/Acme/app/merge/1' }, { pullRequest: 'https://code.example.com/acme/app/merge/1' }]);
+  });
+  /** A repository on branch s2 over s1 with origin on code.example.com, and a host answering a linked pull request and each branch's own from `pulls`. */
+  function linkedRepo(pulls: Record<string, StackPull>) {
+    const repo = stackRepo();
+    const queries: StackQuery[] = [];
+    const host: CodeHost = {
+      ...acmeHost({ state: 'absent' }).host,
+      stack: async (query) => {
+        queries.push(query);
+
+        const pull = 'pullRequest' in query ? Object.values(pulls).find((one) => one.url === query.pullRequest) : pulls[query.branch];
+
+        return pull === undefined ? { state: 'absent' } : { state: 'found', pr: pull, stack: null };
+      },
+    };
+
+    repo.git('remote', 'add', 'origin', 'https://code.example.com/acme/app.git');
+    repo.git('checkout', '-q', '-b', 's1');
+    repo.commit('s1');
+    repo.git('checkout', '-q', '-b', 's2');
+    repo.commit('s2');
+
+    return { repo, host, queries };
+  }
+  const acmePull = (number: number, head: string, base: string, headRepo: string | null = 'acme/app'): StackPull => ({ number, state: 'open', url: `https://code.example.com/acme/app/merge/${number}`, head, headSha: 'f'.repeat(40), base, headRepo, branchDeleted: false });
+
+  it("uses the linked pull request whose head is the worktree's branch in its repository", async () => {
+    const { repo, host, queries } = linkedRepo({ s2: acmePull(5, 's2', 's1') });
+    const result = await view(page(repo.root, { codeHosts: [host], pullLink: () => 'https://code.example.com/acme/app/merge/5' }).stack);
+
+    expect(queries).toEqual([{ pullRequest: 'https://code.example.com/acme/app/merge/5' }]);
+    expect(names(result)[0]).toEqual(['s1', 'below', []]);
+  });
+
+  it("reads the worktree's branch's pull request when the linked one is another branch's, and keeps the linked one's answer", async () => {
+    const pulls = { s2: acmePull(5, 's2', 's1'), other: acmePull(8, 'other', 'main') };
+    const { repo, host, queries } = linkedRepo(pulls);
+    const { stack } = page(repo.root, { codeHosts: [host], pullLink: () => pulls.other.url });
+    const result = await view(stack);
+
+    expect(queries).toEqual([{ pullRequest: pulls.other.url }, { repository: 'acme/app', headRepository: 'acme/app', branch: 's2' }]);
+    // s2's own pull request sets the chain, not the linked one, which merges into main.
+    expect(names(result)[0]).toEqual(['s1', 'below', []]);
+    expect(result.links.some((link) => link.pr?.number === 8)).toBe(false);
+
+    // Read again, the linked pull request's kept answer still names another branch, so it is not read again.
+    await view(stack, false);
+    expect(queries.filter((one) => 'pullRequest' in one)).toHaveLength(1);
+  });
+
+  it('never reads a linked pull request of a head in a repository no remote names, or one in another repository', async () => {
+    const fork = acmePull(5, 's2', 's1', 'someone/app');
+    const { repo, host, queries } = linkedRepo({ s2: fork });
+
+    await view(page(repo.root, { codeHosts: [host], pullLink: () => fork.url }).stack);
+    expect(queries).toEqual([{ pullRequest: fork.url }, { repository: 'acme/app', headRepository: 'acme/app', branch: 's2' }]);
+
+    const elsewhere = linkedRepo({});
+
+    await view(page(elsewhere.repo.root, { codeHosts: [elsewhere.host], pullLink: () => 'https://code.example.com/other/lib/merge/3' }).stack);
+    expect(elsewhere.queries).toEqual([{ repository: 'acme/app', headRepository: 'acme/app', branch: 's2' }]);
+  });
+
+  it("reads the branch's own pull request when the linked one is missing, or is a same-named branch of the upstream repository", async () => {
+    const own = acmePull(5, 's2', 's1');
+    const { repo, host, queries } = linkedRepo({ s2: own });
+    const result = await view(page(repo.root, { codeHosts: [host], pullLink: () => 'https://code.example.com/acme/app/merge/404' }).stack);
+
+    expect(queries).toEqual([{ pullRequest: 'https://code.example.com/acme/app/merge/404' }, { repository: 'acme/app', headRepository: 'acme/app', branch: 's2' }]);
+    expect(names(result)[0]).toEqual(['s1', 'below', []]);
+
+    // origin is the operator's fork: a linked pull request from upstream's own s2 is not this worktree's s2.
+    const forked = linkedRepo({});
+    const theirs = { ...acmePull(6, 's2', 's1', 'team/app'), url: 'https://code.example.com/team/app/merge/6' };
+    const fork = { ...forked.host, repositoryOf: (url: string) => /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+?)(?:\.git|\/merge\/\d+)?$/.exec(url)?.[1] ?? null, stack: async (query: StackQuery) => (forked.queries.push(query), 'pullRequest' in query ? { state: 'found' as const, pr: theirs, stack: null } : { state: 'absent' as const }) };
+
+    forked.repo.git('remote', 'set-url', 'origin', 'https://code.example.com/me/app.git');
+    forked.repo.git('remote', 'add', 'upstream', 'https://code.example.com/team/app.git');
+    await view(page(forked.repo.root, { codeHosts: [fork], pullLink: () => theirs.url }).stack);
+    expect(forked.queries).toEqual([{ pullRequest: theirs.url }, { repository: 'team/app', headRepository: 'me/app', branch: 's2' }]);
+  });
+
+  it('reads no linked pull request on a detached HEAD, which is no branch', async () => {
+    const { repo, host, queries } = linkedRepo({ s2: acmePull(5, 's2', 's1') });
+
+    repo.git('checkout', '-q', '--detach', 's2');
+    await view(page(repo.root, { codeHosts: [host], pullLink: () => 'https://code.example.com/acme/app/merge/5' }).stack);
+    expect(queries).toEqual([]);
   });
 });
 
