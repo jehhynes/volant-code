@@ -225,6 +225,11 @@ export interface ProviderKind extends ProviderDeclaration {
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
   /** Installs Volant Code's hooks for it, and has its CLI trust them where it must; the error to show, or null. */
   installHooks(): Promise<string | null>;
+  /**
+   * Removes the hook entries `installHooks` added for this Volant Code folder from its CLI's settings, for a server that stops for good, unless the
+   * folder is the user's own `~/.volant`; logs what it removed, or why it left the file alone.
+   */
+  removeHooks?(): void;
   /** Why an interactive session cannot start in it now, such as while Install hooks is off; null when it can. */
   interactiveRefusal(): string | null;
   /** Whether the server follows its sessions' turns now, without which their conversation is read-only, as Claude's while Install hooks is off. */

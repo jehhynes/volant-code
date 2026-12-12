@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answers } from '../answers.js';
 import { lockAddress } from '../hookFolders.js';
@@ -43,4 +44,39 @@ describe('a busy server lock', () => {
       await closed;
     }
   }, 15_000);
+});
+
+describe('withSettingsLock across processes', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'volant-settings-lock-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps every update when two servers read and rewrite one settings file at once', async () => {
+    const file = join(dir, 'settings.json');
+    const built = fileURLToPath(new URL('../../../dist/folders/hookFolders.js', import.meta.url));
+    const script = `
+      const { readFileSync, writeFileSync } = await import('node:fs');
+      const { pathToFileURL } = await import('node:url');
+      const { withSettingsLock } = await import(pathToFileURL(process.env.BUILT).href);
+      for (let i = 0; i < 100; i++) {
+        withSettingsLock(process.env.FILE, () => writeFileSync(process.env.FILE, String(Number(readFileSync(process.env.FILE, 'utf8')) + 1)));
+      }`;
+
+    writeFileSync(file, '0');
+
+    const runs = [0, 1].map(() => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, BUILT: built, FILE: file }, stdio: ['ignore', 'ignore', 'inherit'] });
+
+      return new Promise<number | null>((done) => child.once('close', done));
+    });
+
+    expect(await Promise.all(runs)).toEqual([0, 0]);
+    expect(readFileSync(file, 'utf8')).toBe('200');
+  }, 30_000);
 });

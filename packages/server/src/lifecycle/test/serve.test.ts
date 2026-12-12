@@ -210,6 +210,42 @@ describe('runServer', () => {
     expect(readStopped(home)).toBeNull();
   });
 
+  it('has the app stop for good after it closes and before the lock is released, on a deliberate stop', async () => {
+    const steps: string[] = [];
+    const server = served(
+      await serve({
+        browserPort: null,
+        app: async () =>
+          pageApp({
+            close: () => void steps.push('closed'),
+            stopForGood: async () => {
+              const lock = await holdServerLock(home);
+
+              steps.push(lock === null ? 'stopped for good, lock held' : 'stopped for good, lock free');
+
+              if (lock !== null) {
+                await releaseServerLock(lock);
+              }
+            },
+          }),
+      }),
+    );
+
+    await server.stop('a client asked it to stop');
+
+    expect(steps).toEqual(['closed', 'stopped for good, lock held']);
+  });
+
+  it('logs a failed stop for good and still releases the lock', async () => {
+    const lines: string[] = [];
+    const server = served(await serve({ browserPort: null, log: (line) => lines.push(line), app: async () => pageApp({ stopForGood: async () => Promise.reject(new Error('settings are locked')) }) }));
+
+    await server.stop('a client asked it to stop');
+
+    expect(lines).toContain('server: could not finish stopping: Error: settings are locked');
+    expect(served(await serve({ browserPort: null })).record.pid).toBe(process.pid);
+  });
+
   it('clears a deliberate stop as soon as it holds the lock, so a server that fails while starting counts as a crash', async () => {
     await served(await serve()).stop('a client asked it to stop');
     expect(readStopped(home)).not.toBeNull();

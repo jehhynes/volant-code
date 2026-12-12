@@ -3,6 +3,7 @@ import type { Settings } from '@volant/domain/settings/settings';
 import type { Registry } from '@volant/shared/registry';
 import { executableDirOnPath } from '@volant/core/exec';
 import { providerValues } from '@volant/domain/providers/provider';
+import type { LogLevel } from '@volant/domain/contract/log';
 import type { Track } from '../activity.js';
 
 /** How long `<sessions.nodePath> --version` may take. */
@@ -12,12 +13,13 @@ type SessionSettings = Settings['sessions'];
 
 /** What checking Node.js and installing the providers' hooks reach. */
 export interface HookInstallsDeps {
-  providers: Pick<Registry<Pick<ProviderKind, 'program' | 'settings' | 'installHooks'>>, 'all'>;
+  providers: Pick<Registry<Pick<ProviderKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>>, 'all'>;
   sessions(): SessionSettings;
   exec: Exec;
   track: Track;
   /** The errors changed, so the web page needs a new snapshot. */
   changed(): void;
+  log(line: string, level?: LogLevel): void;
 }
 
 /** Checks that `sessions.nodePath` runs and installs each provider's hooks, at the start and when settings change, and keeps their errors. */
@@ -30,6 +32,8 @@ export class HookInstalls {
   private nodeChecks = 0;
   /** Each provider's latest hook install; installs of one provider run in turn, so an older result never replaces a newer one. */
   private readonly installs = new Map<string, Promise<void>>();
+  /** The providers whose hooks this server installed, whose entries it removes when it stops for good. */
+  private readonly installed = new Set<string>();
 
   constructor(private readonly deps: HookInstallsDeps) {}
 
@@ -100,6 +104,26 @@ export class HookInstalls {
     this.deps.changed();
   }
 
+  /**
+   * Removes the hook entries of each provider this server installed hooks for, after any install in flight, for a server that stops for good, so
+   * a test server's entries do not outlive it in the operator's CLI settings. A restart onto a new build keeps them for its successor.
+   */
+  async removeForGood(): Promise<void> {
+    await Promise.allSettled([...this.installs.values()]);
+
+    for (const [provider, kind] of this.deps.providers.all()) {
+      if (!this.installed.has(provider)) {
+        continue;
+      }
+
+      try {
+        kind.removeHooks?.();
+      } catch (error) {
+        this.deps.log(`hooks: could not remove ${kind.program.name}'s hook entries: ${(error as Error).message}`, 'warn');
+      }
+    }
+  }
+
   /** Clears each provider's hook error after any install in flight, so that install cannot bring its error back. */
   private async clear(): Promise<void> {
     await Promise.all(
@@ -120,7 +144,15 @@ export class HookInstalls {
     await Promise.all(
       this.deps.providers.all().map(([provider, kind]) => {
         const install = (this.installs.get(provider) ?? Promise.resolve()).then(async () => {
-          this.hookErrors[provider] = await kind.installHooks();
+          this.installed.add(provider);
+          const error = await kind.installHooks();
+
+          // Logged once per new error, as each settings reload installs again.
+          if (error !== null && error !== this.hookErrors[provider]) {
+            this.deps.log(`hooks: ${error}`, 'warn');
+          }
+
+          this.hookErrors[provider] = error;
           this.deps.changed();
         });
 

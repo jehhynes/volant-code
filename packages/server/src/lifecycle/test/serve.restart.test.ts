@@ -210,12 +210,13 @@ describe('runServer restart onto a new build', () => {
     ]);
   });
 
-  it('records no deliberate stop when it stops to hand over, so the supervisor waits for the successor', async () => {
+  it('records no deliberate stop and keeps what the app undoes for good when it stops to hand over, so the supervisor waits for the successor', async () => {
     const bundle = join(volantFolderOf(home), 'server.js');
     const exit = vi.fn();
+    const stopForGood = vi.fn(async () => {});
 
     mkdirSync(volantFolderOf(home), { recursive: true });
-    served(await serve({ exit, browserPort: null, app: async () => app(() => null), restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {}, exited: new Promise<void>(() => {}) }) } }));
+    served(await serve({ exit, browserPort: null, app: async () => ({ ...app(() => null), stopForGood }), restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {}, exited: new Promise<void>(() => {}) }) } }));
     writeFileSync(bundle, 'the new build');
     // The old server has stopped and removed its record; the successor has not started yet.
     await until(() => (recordOnDisk() === null ? true : null));
@@ -224,6 +225,7 @@ describe('runServer restart onto a new build', () => {
     served(await serve({ build: 'b2', takeover: process.pid, browserPort: null }));
     await until(() => (exit.mock.calls.length > 0 ? true : null));
     expect(readStopped(home)).toBeNull();
+    expect(stopForGood).not.toHaveBeenCalled();
   });
 
   it('keeps running when the handover cannot be written', async () => {

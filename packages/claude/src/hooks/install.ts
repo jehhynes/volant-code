@@ -1,7 +1,8 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { serverRunning, stoppedFolders } from '@volant/core/folders/hookFolders';
-import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE, planHooks } from './hooks.js';
+import { goneFolders, isProfileFolder, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
+import type { LogLevel } from '@volant/domain/contract/log';
+import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE, planHookRemoval, planHooks } from './hooks.js';
 import type { Marker } from './hooks.js';
 
 /** Claude's settings file: under CLAUDE_CONFIG_DIR when the operator set it, else `~/.claude`. */
@@ -45,18 +46,25 @@ function writeAtomically(path: string, text: string): void {
   }
 }
 
+type Log = (line: string, level?: LogLevel) => void;
+
+/** The paths of a Volant Code folder's hook scripts as its entries name them, with forward slashes. */
+function scriptPaths(volantFolder: string): { hookPath: string; contractPath: string } {
+  return { hookPath: join(volantFolder, 'hook.mjs').replaceAll('\\', '/'), contractPath: join(volantFolder, 'contract.mjs').replaceAll('\\', '/') };
+}
+
 /**
- * Writes `<Volant Code folder>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes the entries of other
- * Volant Code folders whose server does not run (`running`). Returns why settings were left alone, or null.
+ * Writes `<Volant Code folder>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes, logging each, the entries of
+ * other Volant Code folders that no longer exist and whose server does not run (`running`). Returns why settings were left alone, or null.
  */
 export async function installHooks(
   volantFolder: string,
   settingsPath: string,
   nodePath: string,
   running: (volantFolder: string) => Promise<boolean> = serverRunning,
+  log: Log = () => {},
 ): Promise<string | null> {
-  const hookPath = join(volantFolder, 'hook.mjs').replaceAll('\\', '/');
-  const contractPath = join(volantFolder, 'contract.mjs').replaceAll('\\', '/');
+  const { hookPath, contractPath } = scriptPaths(volantFolder);
 
   mkdirSync(volantFolder, { recursive: true });
 
@@ -69,20 +77,61 @@ export async function installHooks(
     }
   }
 
-  const text = readText(settingsPath);
-  const stopped = await stoppedFolders((stale) => planHooks(text, hookPath, contractPath, nodePath, stale), running);
-  const plan = planHooks(text, hookPath, contractPath, nodePath, (other) => stopped.has(other));
+  const gone = await goneFolders((stale) => planHooks(readText(settingsPath), hookPath, contractPath, nodePath, stale), running);
 
-  if ('error' in plan) {
-    return plan.error;
+  mkdirSync(join(settingsPath, '..'), { recursive: true });
+
+  // Read again under the lock after the checks, so a change another server made meanwhile, such as removing its entries as it stopped, is kept,
+  // and check again that each folder is still gone, as a server may have started in it since.
+  return withSettingsLock(settingsPath, () => {
+    const removed = new Set<string>();
+    const plan = planHooks(readText(settingsPath), hookPath, contractPath, nodePath, (other) => gone.has(other) && missing(other) && (removed.add(other), true));
+
+    if ('error' in plan) {
+      return plan.error;
+    }
+
+    if ('text' in plan) {
+      writeAtomically(settingsPath, plan.text);
+
+      for (const folder of removed) {
+        log(`hooks: removed the hook entries of ${folder}, which no longer exists, from ${settingsPath}`);
+      }
+    }
+
+    return null;
+  });
+}
+
+/**
+ * Removes the entries of this Volant Code folder's scripts from Claude's settings, for a server that stops for good, and logs what it did. The
+ * user's own Volant Code folder (`~/.volant`) keeps its entries, so the user's sessions are followed again when its server starts.
+ */
+export function removeHooks(volantFolder: string, settingsPath: string, log: Log, home?: string): void {
+  if (isProfileFolder(volantFolder, home)) {
+    return;
   }
 
-  if ('text' in plan) {
-    mkdirSync(join(settingsPath, '..'), { recursive: true });
-    writeAtomically(settingsPath, plan.text);
-  }
+  const { hookPath, contractPath } = scriptPaths(volantFolder);
 
-  return null;
+  try {
+    if (readText(settingsPath) === null) {
+      return;
+    }
+
+    withSettingsLock(settingsPath, () => {
+      const plan = planHookRemoval(readText(settingsPath), hookPath, contractPath);
+
+      if ('error' in plan) {
+        log(`hooks: ${plan.error} (${settingsPath})`, 'warn');
+      } else if ('text' in plan) {
+        writeAtomically(settingsPath, plan.text);
+        log(`hooks: removed this server's hook entries from ${settingsPath}`);
+      }
+    });
+  } catch (error) {
+    log(`hooks: could not remove this server's hook entries from ${settingsPath}: ${(error as Error).message}`, 'warn');
+  }
 }
 
 /**

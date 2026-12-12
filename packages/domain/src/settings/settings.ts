@@ -186,6 +186,13 @@ const ROOT = 'settings';
 /** The name `sessions.nodePath` must end with, after any directory. */
 export const NODE_NAME = /(^|\/)node(\.exe)?$/i;
 
+/** Whether a path, with either slash, can be `sessions.nodePath`: Node.js by name, with no spaces or shell characters. */
+export function isNodeCommand(path: string): boolean {
+  const value = path.replaceAll('\\', '/');
+
+  return /^[A-Za-z0-9_.:/+-]+$/.test(value) && NODE_NAME.test(value);
+}
+
 class Reader {
   readonly errors: Issue[] = [];
   readonly warnings: Issue[] = [];
@@ -366,7 +373,7 @@ class Reader {
   nodePath(section: Json, key: string, path: string, fallback: string): string {
     const value = this.path(section, key, path, fallback).replaceAll('\\', '/');
 
-    if (!/^[A-Za-z0-9_.:/+-]+$/.test(value) || !NODE_NAME.test(value)) {
+    if (!isNodeCommand(value)) {
       this.fail(`${path}.${key}`, `${path}.${key} must be a path to node or node.exe with no spaces or shell characters.`);
       return fallback;
     }

@@ -277,6 +277,50 @@ describe('Services', () => {
     expect(services.reports.reportCommand()).toBe(`${node} "${join(home, '.volant').replaceAll('\\', '/')}/server.js" report`);
   });
 
+  it("removes the hook entries it installed from both agents' settings when it stops for good, keeping the other entries", async () => {
+    const { services, logs } = setup(config({ installHooks: true }));
+    const claudeSettings = join(home, '.claude', 'settings.json');
+    const codexHooks = join(home, '.codex', 'hooks.json');
+    const theirs = { hooks: [{ type: 'command', command: 'my-tool --log' }] };
+
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(claudeSettings, JSON.stringify({ hooks: { Stop: [theirs] } }));
+    await services.startup();
+    expect(readFileSync(codexHooks, 'utf8')).toContain('contract.mjs');
+
+    await services.removeHooks();
+
+    expect(JSON.parse(readFileSync(claudeSettings, 'utf8'))).toEqual({ hooks: { Stop: [theirs] } });
+    expect(JSON.parse(readFileSync(codexHooks, 'utf8'))).toEqual({ hooks: {} });
+    expect(logs).toEqual(expect.arrayContaining([`hooks: removed this server's hook entries from ${claudeSettings}`, `hooks: removed this server's hook entries from ${codexHooks}`]));
+  });
+
+  it('logs a hook install error once, as well as showing it', async () => {
+    const { services, logs, activity } = setup(config({ installHooks: true }));
+
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(join(home, '.claude', 'settings.json'), '{ broken');
+    await services.startup();
+    services.config.apply(config({ installHooks: true, nodePath: '/opt/node/bin/node' }));
+    await activity.settled();
+
+    expect(services.snapshot().errors.hooks).toContain('Claude settings.json is not valid JSON, so Volant Code did not add its hooks.');
+    expect(logs.filter((line) => line === 'hooks: Claude settings.json is not valid JSON, so Volant Code did not add its hooks.')).toHaveLength(1);
+  });
+
+  it('leaves the agents\' settings alone when it stops for good without having installed hooks', async () => {
+    const { services } = setup(config({ installHooks: false }));
+    const claudeSettings = join(home, '.claude', 'settings.json');
+    const earlier = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node', args: [`${join(home, '.volant', 'hook.mjs').replaceAll('\\', '/')}`] }] }] } });
+
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(claudeSettings, earlier);
+    await services.startup();
+    await services.removeHooks();
+
+    expect(readFileSync(claudeSettings, 'utf8')).toBe(earlier);
+  });
+
   it('installs both agents\' hooks when sessions.installHooks turns on, and drops their errors when it turns off', async () => {
     const codex = new FakeCodex();
     const { services, activity } = setup(config({ installHooks: false }), () => T0, undefined, codex);

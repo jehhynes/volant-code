@@ -4,7 +4,7 @@ import { onPath } from '@volant/core/exec';
 import { observeRunners } from '@volant/domain/providers/runner';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
 import type { Exec, ProviderDeclaration, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@volant/domain/contract/provider';
-import type { RepeatedWarnings } from '@volant/domain/contract/log';
+import type { LogLevel, RepeatedWarnings } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import type { ModelChoice } from '@volant/shared/routes/newSessionRoutes';
 import { ThreadResume } from './app-server/threadResume.js';
@@ -15,7 +15,7 @@ import { classifyCodex } from './triage/classifier.js';
 import { CODEX_INSTRUCTIONS } from './sessions/instructions.js';
 import { CODEX_SETTINGS, codexOwnsModel, codexSettings } from './settings.js';
 import { codexView, isThread } from './view.js';
-import { installCodexHooks } from './hooks/install.js';
+import { installCodexHooks, removeCodexHooks } from './hooks/install.js';
 import type { CodexHookDeps } from './hooks/install.js';
 import type { HolderLookup } from '@volant/holder';
 import { AppServer } from './app-server/appServer.js';
@@ -100,6 +100,8 @@ export interface CodexRunnerPorts {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   volantFolder: string;
+  /** Logs the hook entries an install or a removal took out. */
+  log(line: string, level?: LogLevel): void;
   /** Has Codex trust the hook commands; a test gives it in place of Codex's own trust exchange. */
   trust?: CodexHookDeps['trust'];
 }
@@ -154,7 +156,7 @@ export interface CodexReadPorts {
  * through; each part takes the runners from here. The model list is asked once per server start; a failed or slow answer is asked again next time.
  */
 export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): ProviderRuntime {
-  const { thread, codexPath, nodePath, volantFolder, trust } = deps.runners;
+  const { thread, codexPath, nodePath, volantFolder, trust, log } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
   let listed: Promise<ModelChoice[]> | null = null;
@@ -190,7 +192,8 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     // Leaves the daemon and its threads running.
     close: () => deps.appServer.close(),
     titles: deps.titles,
-    installHooks: () => installCodexHooks({ codexPath, nodePath, volantFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),
+    installHooks: () => installCodexHooks({ codexPath, nodePath, volantFolder, codexHome: deps.codexHome, env: deps.env, log, ...(trust === undefined ? {} : { trust }) }),
+    removeHooks: () => removeCodexHooks(volantFolder, deps.codexHome, log),
     instructions: CODEX_INSTRUCTIONS,
     restore: (session) => codexRestore(session, deps.instructions),
     exportConversation: (session) => exportCodex(deps.codexHome, session),
@@ -261,7 +264,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     reads: { repeated: ports.repeated },
     consoles,
     instructions,
-    runners: { thread, codexPath, nodePath: ports.nodePath, volantFolder: ports.volantFolder, ...(options.trust === undefined ? {} : { trust: options.trust }) },
+    runners: { thread, codexPath, nodePath: ports.nodePath, volantFolder: ports.volantFolder, log: ports.log, ...(options.trust === undefined ? {} : { trust: options.trust }) },
     conversation: { appServer, runner, sessionByNativeId: sessions.byNativeId },
     titles: new CodexTitles({ codexHome }),
   });

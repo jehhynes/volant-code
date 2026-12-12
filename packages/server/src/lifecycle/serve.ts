@@ -46,6 +46,8 @@ export interface ServerApp {
   pause?(): { busy: readonly string[]; resume(): void };
   /** Stops the app, resolving once no operation uses its store and the store is closed. */
   close(): Promise<void> | void;
+  /** Undoes what only a running server of this Volant Code folder needs, after `close`, for a stop that is not a restart onto a new build. */
+  stopForGood?(): Promise<void>;
 }
 
 export interface ServeOptions {
@@ -368,6 +370,12 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
       await http.close();
       await new Promise((done) => setImmediate(done));
       await app?.close();
+
+      // Before the lock is released, so a server of this folder that starts next installs its hooks after the removal.
+      if (deliberate) {
+        await app?.stopForGood?.().catch((error: unknown) => log(`server: could not finish stopping: ${String(error)}`, 'warn'));
+      }
+
       unclaim();
       await releaseServerLock(serverLock);
     })();

@@ -194,6 +194,8 @@ export interface Services {
   stop(): void;
   /** Closes the providers, with their own timers and connections, and the connection to the terminal holder, once no operation uses them. */
   close(): void;
+  /** Removes the hook entries this server installed, for a server that stops for good (`HookInstalls.removeForGood`). */
+  removeHooks(): Promise<void>;
   snapshot(): Snapshot;
   snapshotInputs(): SnapshotInputs;
 }
@@ -301,7 +303,7 @@ export function composeServices(parts: ServiceParts): Services {
     now,
     log,
   });
-  const hooks = new HookInstalls({ providers, sessions, exec: parts.exec, track, changed });
+  const hooks = new HookInstalls({ providers, sessions, exec: parts.exec, track, changed, log });
   const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, providers, kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, now });
 
   config.onReload((_next, before) => {
@@ -353,6 +355,7 @@ export function composeServices(parts: ServiceParts): Services {
         throw failures[0];
       }
     },
+    removeHooks: () => hooks.removeForGood(),
     snapshot: () => buildSnapshot(store, snapshotInputs(), providers.all()),
     snapshotInputs,
   };
@@ -766,5 +769,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         log,
       });
     },
+    stopForGood: () => services.removeHooks(),
   };
 }

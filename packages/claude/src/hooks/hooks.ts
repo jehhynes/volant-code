@@ -1,8 +1,8 @@
 import type { LiveState } from '@volant/domain/contract/provider';
 import type { BackgroundCounts } from '@volant/shared/routes/sessionRoutes';
 import { BACKGROUND_DETAIL, backgroundDetail } from '@volant/domain/list/group';
-import { NODE_NAME } from '@volant/domain/settings/settings';
-import { scriptFolder } from '@volant/core/folders/hookFolders';
+import { isNodeCommand } from '@volant/domain/settings/settings';
+import { sameScript, scriptFolder } from '@volant/core/folders/hookFolders';
 import { PERMISSION_PROMPT } from '../view.js';
 
 export { BACKGROUND_DETAIL };
@@ -167,16 +167,20 @@ function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Whether an entry is one Volant Code wrote: Node.js running the script and nothing else, whichever Node.js it names. */
+/** The script of an entry shaped as Volant Code writes them: a command hook running Node.js on one script and nothing else, or null. */
+function nodeScript(entry: unknown): string | null {
+  if (!isObject(entry) || entry['type'] !== 'command' || typeof entry['command'] !== 'string' || !isNodeCommand(entry['command']) || !Array.isArray(entry['args']) || entry['args'].length !== 1) {
+    return null;
+  }
+
+  return typeof entry['args'][0] === 'string' ? entry['args'][0] : null;
+}
+
+/** Whether an entry is one Volant Code wrote for the script at `hookPath`, whichever Node.js it names. */
 function isOurEntry(entry: unknown, hookPath: string): boolean {
-  return (
-    isObject(entry) &&
-    typeof entry['command'] === 'string' &&
-    NODE_NAME.test(entry['command']) &&
-    Array.isArray(entry['args']) &&
-    entry['args'].length === 1 &&
-    entry['args'][0] === hookPath
-  );
+  const script = nodeScript(entry);
+
+  return script !== null && sameScript(script, hookPath);
 }
 
 function isOurs(group: unknown, hookPath: string): group is Json & { hooks: unknown[] } {
@@ -185,59 +189,54 @@ function isOurs(group: unknown, hookPath: string): group is Json & { hooks: unkn
 
 /** The Volant Code folder of an entry that runs a Volant Code script from a Volant Code folder other than this server's, or null. */
 function otherFolder(entry: unknown, own: readonly string[]): string | null {
-  if (!isObject(entry) || typeof entry['command'] !== 'string' || !NODE_NAME.test(entry['command']) || !Array.isArray(entry['args']) || entry['args'].length !== 1) {
-    return null;
-  }
+  const script = nodeScript(entry);
 
-  const script = entry['args'][0];
-
-  return typeof script === 'string' && !own.includes(script) ? scriptFolder(script) : null;
+  return script !== null && !own.some((path) => sameScript(script, path)) ? scriptFolder(script) : null;
 }
 
 export type HookPlan = { text: string } | { unchanged: true } | { error: string };
 
-/**
- * Adds Volant Code's hook entries to each event that lacks them, keeping every other tool's entries: the
- * activity writer to every event in {@link HOOK_EVENTS}, and the contract hook to `SessionStart` after compaction or resume. The contract
- * hook runs synchronously, because Claude reads its output. An entry of Volant Code's, found by its script, gets `nodePath`
- * (`sessions.nodePath`) as its command. An entry that runs a script of another Volant Code folder whose server is gone (`stale`) is
- * removed, with its group when nothing else is left in it. `text` is the settings file's content, or null when it does not exist.
- * Malformed settings are left alone.
- */
-export function planHooks(text: string | null, hookPath: string, contractPath: string, nodePath: string, stale: (volantFolder: string) => boolean = () => false): HookPlan {
+/** The settings and a copy of their hooks, or what is wrong with them, such as an event that is not a list of groups with a `hooks` list; `text` null or blank is empty settings. */
+function readSettings(text: string | null): { settings: Json; hooks: Json } | { problem: string } {
   let settings: unknown = {};
 
   if (text !== null && text.trim() !== '') {
     try {
       settings = JSON.parse(text);
     } catch {
-      return { error: 'Claude settings.json is not valid JSON, so Volant Code did not add its hooks.' };
+      return { problem: 'is not valid JSON' };
     }
   }
 
   if (!isObject(settings) || (settings['hooks'] !== undefined && !isObject(settings['hooks']))) {
-    return { error: 'Claude settings.json has an unexpected shape, so Volant Code did not add its hooks.' };
+    return { problem: 'has an unexpected shape' };
   }
 
   const hooks: Json = { ...((settings['hooks'] as Json | undefined) ?? {}) };
-  let changed = 0;
-  const isStale = (entry: unknown) => {
-    const volantFolder = otherFolder(entry, [hookPath, contractPath]);
+  const odd = Object.keys(hooks).find((event) => {
+    const groups = hooks[event];
 
-    return volantFolder !== null && stale(volantFolder);
-  };
+    return !Array.isArray(groups) || !groups.every((group) => isObject(group) && Array.isArray(group['hooks']));
+  });
+
+  return odd === undefined ? { settings, hooks } : { problem: `has an unexpected hooks.${odd}` };
+}
+
+/** Removes each entry `remove` picks from `hooks`, with its group when nothing else is left in it and its event when no group is; how many events changed. */
+function removeEntries(hooks: Json, remove: (entry: unknown) => boolean): number {
+  let changed = 0;
 
   for (const [event, groups] of Object.entries(hooks)) {
-    if (!Array.isArray(groups) || !groups.some((group) => isObject(group) && Array.isArray(group['hooks']) && group['hooks'].some(isStale))) {
+    if (!Array.isArray(groups) || !groups.some((group) => isObject(group) && Array.isArray(group['hooks']) && group['hooks'].some(remove))) {
       continue;
     }
 
     const kept = groups.flatMap((group) => {
-      if (!isObject(group) || !Array.isArray(group['hooks']) || !group['hooks'].some(isStale)) {
+      if (!isObject(group) || !Array.isArray(group['hooks']) || !group['hooks'].some(remove)) {
         return [group];
       }
 
-      const entries = group['hooks'].filter((entry) => !isStale(entry));
+      const entries = group['hooks'].filter((entry) => !remove(entry));
 
       return entries.length === 0 ? [] : [{ ...group, hooks: entries }];
     });
@@ -250,6 +249,31 @@ export function planHooks(text: string | null, hookPath: string, contractPath: s
 
     changed++;
   }
+
+  return changed;
+}
+
+/**
+ * Adds Volant Code's hook entries to each event that lacks them, keeping every other tool's entries: the
+ * activity writer to every event in {@link HOOK_EVENTS}, and the contract hook to `SessionStart` after compaction or resume. The contract
+ * hook runs synchronously, because Claude reads its output. An entry of Volant Code's, found by its script, gets `nodePath`
+ * (`sessions.nodePath`) as its command. An entry that runs a script of another Volant Code folder that is gone (`stale`) is
+ * removed, with its group when nothing else is left in it. `text` is the settings file's content, or null when it does not exist.
+ * Malformed settings are left alone.
+ */
+export function planHooks(text: string | null, hookPath: string, contractPath: string, nodePath: string, stale: (volantFolder: string) => boolean = () => false): HookPlan {
+  const read = readSettings(text);
+
+  if ('problem' in read) {
+    return { error: `Claude settings.json ${read.problem}, so Volant Code did not add its hooks.` };
+  }
+
+  const { settings, hooks } = read;
+  let changed = removeEntries(hooks, (entry) => {
+    const volantFolder = otherFolder(entry, [hookPath, contractPath]);
+
+    return volantFolder !== null && stale(volantFolder);
+  });
 
   const entries = [
     ...HOOK_EVENTS.map(([event, matcher]) => ({ event, matcher, path: hookPath, entry: { type: 'command', command: nodePath, args: [hookPath], async: true, timeout: 5 } })),
@@ -280,6 +304,20 @@ export function planHooks(text: string | null, hookPath: string, contractPath: s
       changed++;
     }
   }
+
+  return changed === 0 ? { unchanged: true } : { text: `${JSON.stringify({ ...settings, hooks }, null, 2)}\n` };
+}
+
+/** Removes the entries that run this Volant Code folder's scripts, `hookPath` and `contractPath`, keeping every other entry. Malformed settings are left alone. */
+export function planHookRemoval(text: string | null, hookPath: string, contractPath: string): HookPlan {
+  const read = readSettings(text);
+
+  if ('problem' in read) {
+    return { error: `Claude settings.json ${read.problem}, so Volant Code left its hook entries in it.` };
+  }
+
+  const { settings, hooks } = read;
+  const changed = removeEntries(hooks, (entry) => isOurEntry(entry, hookPath) || isOurEntry(entry, contractPath));
 
   return changed === 0 ? { unchanged: true } : { text: `${JSON.stringify({ ...settings, hooks }, null, 2)}\n` };
 }

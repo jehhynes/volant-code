@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { executableDirOnPath } from '@volant/core/exec';
-import { serverRunning, stoppedFolders } from '@volant/core/folders/hookFolders';
-import { codexHookCommand, planCodexHooks } from './hooks.js';
+import { goneFolders, isProfileFolder, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
+import type { LogLevel } from '@volant/domain/contract/log';
+import { codexHookCommand, planCodexHookRemoval, planCodexHooks } from './hooks.js';
 import { trustHooks } from './trust.js';
 
 export interface CodexHookDeps {
@@ -19,26 +20,45 @@ export interface CodexHookDeps {
   trust?: (commands: ReadonlySet<string>) => Promise<string | null>;
   /** Whether another Volant Code folder's server runs, so its hook entries stay. */
   serverRunning?: (volantFolder: string) => Promise<boolean>;
+  log?: (line: string, level?: LogLevel) => void;
 }
 
-/** Writes the contract hook's entry in hooks.json, then has Codex trust it; Claude's hook install writes the script both providers run. */
+/**
+ * Writes the contract hook's entry in hooks.json, removing, and logging, the entries of other Volant Code folders that no longer exist, then has
+ * Codex trust it; Claude's hook install writes the script both providers run.
+ */
 export async function installCodexHooks(deps: CodexHookDeps): Promise<string | null> {
   const contractPath = join(deps.volantFolder, 'contract.mjs').replaceAll('\\', '/');
   const hooksPath = join(deps.codexHome, 'hooks.json');
   const nodePath = deps.nodePath();
 
   try {
-    const text = readText(hooksPath) || null;
-    const stopped = await stoppedFolders((stale) => planCodexHooks(text, contractPath, nodePath, stale), deps.serverRunning ?? serverRunning);
-    const plan = planCodexHooks(text, contractPath, nodePath, (other) => stopped.has(other));
+    const gone = await goneFolders((stale) => planCodexHooks(readText(hooksPath) || null, contractPath, nodePath, stale), deps.serverRunning ?? serverRunning);
 
-    if ('error' in plan) {
-      return plan.error;
-    }
+    mkdirSync(deps.codexHome, { recursive: true });
 
-    if ('text' in plan) {
-      mkdirSync(deps.codexHome, { recursive: true });
-      writeFileSync(hooksPath, plan.text);
+    // Read again under the lock after the checks, so a change another server made meanwhile is kept, and check again that each folder is still gone.
+    const error = withSettingsLock(hooksPath, () => {
+      const removed = new Set<string>();
+      const plan = planCodexHooks(readText(hooksPath) || null, contractPath, nodePath, (other) => gone.has(other) && missing(other) && (removed.add(other), true));
+
+      if ('error' in plan) {
+        return plan.error;
+      }
+
+      if ('text' in plan) {
+        writeFileSync(hooksPath, plan.text);
+
+        for (const folder of removed) {
+          deps.log?.(`hooks: removed the hook entries of ${folder}, which no longer exists, from ${hooksPath}`);
+        }
+      }
+
+      return null;
+    });
+
+    if (error !== null) {
+      return error;
     }
   } catch (error) {
     return `Volant Code could not add its hooks to ${hooksPath}: ${(error as Error).message}`;
@@ -50,10 +70,46 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
   return trust(new Set([codexHookCommand(contractPath, nodePath)]));
 }
 
+/**
+ * Removes the contract hook's entry of this Volant Code folder from hooks.json, for a server that stops for good, and logs what it did. The user's
+ * own Volant Code folder (`~/.volant`) keeps its entry. Codex's trust of the command stays in its config, unused.
+ */
+export function removeCodexHooks(volantFolder: string, codexHome: string, log: (line: string, level?: LogLevel) => void, home?: string): void {
+  if (isProfileFolder(volantFolder, home)) {
+    return;
+  }
+
+  const hooksPath = join(codexHome, 'hooks.json');
+
+  try {
+    if (readText(hooksPath) === '') {
+      return;
+    }
+
+    withSettingsLock(hooksPath, () => {
+      const plan = planCodexHookRemoval(readText(hooksPath) || null, join(volantFolder, 'contract.mjs').replaceAll('\\', '/'));
+
+      if ('error' in plan) {
+        log(`hooks: ${plan.error} (${hooksPath})`, 'warn');
+      } else if ('text' in plan) {
+        writeFileSync(hooksPath, plan.text);
+        log(`hooks: removed this server's hook entries from ${hooksPath}`);
+      }
+    });
+  } catch (error) {
+    log(`hooks: could not remove this server's hook entries from ${hooksPath}: ${(error as Error).message}`, 'warn');
+  }
+}
+
+/** The file's text, or '' when it does not exist; any other failure throws, so a file that cannot be read is never taken as empty. */
 function readText(path: string): string {
   try {
     return readFileSync(path, 'utf8');
-  } catch {
-    return '';
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return '';
+    }
+
+    throw error;
   }
 }

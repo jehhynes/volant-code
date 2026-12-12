@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE } from '../hooks.js';
-import { claudeSettingsPath, installHooks, MARKER_KEEP_MS, markerPass, pruneMarkers, readMarkers } from '../install.js';
+import { claudeSettingsPath, installHooks, MARKER_KEEP_MS, markerPass, pruneMarkers, readMarkers, removeHooks } from '../install.js';
 
 let dir: string;
 
@@ -54,20 +54,181 @@ describe('installHooks', () => {
     expect(readFileSync(settings, 'utf8')).toBe('{ broken');
   });
 
-  it("removes the entries of a Volant Code folder whose server does not run, and keeps a running server's", async () => {
+  it("removes and logs the entries of a Volant Code folder that no longer exists, keeping an existing folder's and a running server's", async () => {
     const volantFolder = join(dir, '.volant');
     const settings = join(dir, '.claude', 'settings.json');
-    const stopped = 'C:/Temp/vc-live-home-a/.volant';
-    const running = 'C:/Temp/vc-live-home-b/.volant';
+    const gone = join(dir, 'deleted-home', '.volant').replaceAll('\\', '/');
+    const stopped = join(dir, 'kept-home', '.volant').replaceAll('\\', '/');
+    const running = join(dir, 'moved-home', '.volant').replaceAll('\\', '/');
     const entry = (other: string) => ({ hooks: [{ type: 'command', command: 'node', args: [`${other}/hook.mjs`], async: true, timeout: 5 }] });
     const asked: string[] = [];
+    const lines: string[] = [];
+
+    mkdirSync(stopped, { recursive: true });
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(gone), entry(stopped), entry(running)] } }));
+
+    expect(await installHooks(volantFolder, settings, 'node', async (other) => (asked.push(other), other === running), (line) => lines.push(line))).toBeNull();
+    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(stopped), entry(running), entry(volantFolder.replaceAll('\\', '/'))]);
+    expect(asked.sort()).toEqual([gone, running].sort());
+    expect(lines).toEqual([`hooks: removed the hook entries of ${gone}, which no longer exists, from ${settings}`]);
+  });
+});
+
+describe('installHooks while another server changes the settings', () => {
+  it('keeps a change made while it checked the other folders, such as another server removing its entries as it stopped', async () => {
+    const volantFolder = join(dir, '.volant');
+    const settings = join(dir, '.claude', 'settings.json');
+    const stopping = join(dir, 'stopping-home', '.volant').replaceAll('\\', '/');
+    const deleted = join(dir, 'deleted-home', '.volant').replaceAll('\\', '/');
+    const entry = (other: string) => ({ hooks: [{ type: 'command', command: 'node', args: [`${other}/hook.mjs`] }] });
+
+    mkdirSync(stopping, { recursive: true });
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(stopping), entry(deleted)] } }));
+
+    expect(
+      await installHooks(volantFolder, settings, 'node', async () => {
+        // The other server stops for good and removes its entry before this install writes.
+        writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(deleted)] } }));
+        return false;
+      }),
+    ).toBeNull();
+
+    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([{ hooks: [{ type: 'command', command: 'node', args: [`${volantFolder.replaceAll('\\', '/')}/hook.mjs`], async: true, timeout: 5 }] }]);
+  });
+});
+
+describe('installHooks while another server starts', () => {
+  it('keeps the entries of a folder made again while it checked the other folders, and logs no removal', async () => {
+    const volantFolder = join(dir, '.volant');
+    const settings = join(dir, '.claude', 'settings.json');
+    const returning = join(dir, 'returning-home', '.volant').replaceAll('\\', '/');
+    const entry = { hooks: [{ type: 'command', command: 'node', args: [`${returning}/hook.mjs`] }] };
+    const lines: string[] = [];
 
     mkdirSync(join(dir, '.claude'));
-    writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(stopped), entry(running)] } }));
+    writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry] } }));
 
-    expect(await installHooks(volantFolder, settings, 'node', async (other) => (asked.push(other), other === running))).toBeNull();
-    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(running), entry(volantFolder.replaceAll('\\', '/'))]);
-    expect(asked.sort()).toEqual([running, stopped].sort());
+    expect(
+      await installHooks(volantFolder, settings, 'node', async () => {
+        // A server starts in the folder after it was found missing, before this install writes.
+        mkdirSync(returning, { recursive: true });
+        return false;
+      }, (line) => lines.push(line)),
+    ).toBeNull();
+
+    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop[0]).toEqual(entry);
+    expect(lines).toEqual([]);
+  });
+});
+
+describe('removeHooks', () => {
+  const settingsPath = () => join(dir, '.claude', 'settings.json');
+  const entry = (script: string, command = 'node') => ({ type: 'command', command, args: [script] });
+
+  it("removes exactly this folder's entries, keeping other folders', the profile's and the user's own hooks", async () => {
+    const volantFolder = join(dir, 'test-home', '.volant');
+    const own = volantFolder.replaceAll('\\', '/');
+    const other = join(dir, 'other-home', '.volant').replaceAll('\\', '/');
+    const profile = join(dir, 'profile');
+    const profileFolder = join(profile, '.volant').replaceAll('\\', '/');
+    const lines: string[] = [];
+
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(settingsPath(), JSON.stringify({ theme: 'dark', hooks: { Stop: [{ hooks: [entry(`${profileFolder}/hook.mjs`)] }, { hooks: [entry(`${other}/hook.mjs`)] }] } }));
+    expect(await installHooks(volantFolder, settingsPath(), 'node', async () => true)).toBeNull();
+
+    // The user's own hooks that name this folder but are not Volant Code's entries.
+    const settings = JSON.parse(readFileSync(settingsPath(), 'utf8'));
+    settings.hooks.Stop.push({ hooks: [entry(`${own}/hook.mjs`, 'my-tool'), { type: 'command', command: `node ${own}/hook.mjs --mine` }] });
+    settings.hooks.SessionStart.push({ hooks: [entry(`${own}/notes.mjs`)] });
+    writeFileSync(settingsPath(), JSON.stringify(settings));
+
+    removeHooks(volantFolder, settingsPath(), (line) => lines.push(line), profile);
+
+    expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({
+      theme: 'dark',
+      hooks: {
+        Stop: [
+          { hooks: [entry(`${profileFolder}/hook.mjs`)] },
+          { hooks: [entry(`${other}/hook.mjs`)] },
+          { hooks: [entry(`${own}/hook.mjs`, 'my-tool'), { type: 'command', command: `node ${own}/hook.mjs --mine` }] },
+        ],
+        SessionStart: [{ hooks: [entry(`${own}/notes.mjs`)] }],
+      },
+    });
+    expect(lines).toEqual([`hooks: removed this server's hook entries from ${settingsPath()}`]);
+  });
+
+  it("leaves the profile's own folder's entries, and a missing settings file, alone", async () => {
+    const profile = join(dir, 'profile');
+    const lines: string[] = [];
+
+    expect(await installHooks(join(profile, '.volant'), settingsPath(), 'node', async () => true)).toBeNull();
+    const before = readFileSync(settingsPath(), 'utf8');
+
+    removeHooks(join(profile, '.volant'), settingsPath(), (line) => lines.push(line), profile);
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(before);
+
+    removeHooks(join(dir, 'test-home', '.volant'), join(dir, 'none', 'settings.json'), (line) => lines.push(line), profile);
+    expect(existsSync(join(dir, 'none'))).toBe(false);
+    expect(lines).toEqual([]);
+  });
+
+  it("leaves entries that only look like Volant Code's: another program, a hook that is not a command, a relative script", async () => {
+    const volantFolder = join(dir, 'test-home', '.volant');
+    const own = volantFolder.replaceAll('\\', '/');
+    const lookalikes = [
+      { type: 'command', command: 'echo>/tmp/node', args: [`${own}/hook.mjs`] },
+      { type: 'prompt', command: 'node', args: [`${own}/hook.mjs`] },
+    ];
+    const relative = { type: 'command', command: 'node', args: ['./tools/.volant/hook.mjs'] };
+
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(settingsPath(), JSON.stringify({ hooks: { Stop: [{ hooks: lookalikes }, { hooks: [relative] }] } }));
+    // The relative entry names a folder that does not exist from here, which an install must not take as gone.
+    expect(await installHooks(volantFolder, settingsPath(), 'node', async () => false)).toBeNull();
+    removeHooks(volantFolder, settingsPath(), () => {}, join(dir, 'profile'));
+
+    expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({ hooks: { Stop: [{ hooks: lookalikes }, { hooks: [relative] }] } });
+  });
+
+  it.runIf(process.platform === 'win32')('removes an entry whose script path differs only in case and slashes, as Windows names one file', () => {
+    const volantFolder = join(dir, 'test-home', '.volant');
+    const upper = join(dir, 'TEST-HOME', '.volant', 'hook.mjs');
+
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(settingsPath(), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node', args: [upper] }] }] } }));
+    removeHooks(volantFolder, settingsPath(), () => {}, join(dir, 'profile'));
+
+    expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({ hooks: {} });
+  });
+
+  it.each([
+    ['an event that is not a list', {}],
+    ['a group without a hooks list', [{ hooks: {} }]],
+  ])('leaves settings with %s untouched, though another event holds its entry, and logs why', (_case, sessionStart) => {
+    const lines: { line: string; level: string | undefined }[] = [];
+    const text = JSON.stringify({ hooks: { SessionStart: sessionStart, Stop: [{ hooks: [{ type: 'command', command: 'node', args: [`${join(dir, 'test-home', '.volant').replaceAll('\\', '/')}/hook.mjs`] }] }] } });
+
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(settingsPath(), text);
+    removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }), join(dir, 'profile'));
+
+    expect(readFileSync(settingsPath(), 'utf8')).toBe(text);
+    expect(lines).toEqual([{ line: `hooks: Claude settings.json has an unexpected hooks.SessionStart, so Volant Code left its hook entries in it. (${settingsPath()})`, level: 'warn' }]);
+  });
+
+  it('leaves malformed settings untouched and logs why', () => {
+    const lines: { line: string; level: string | undefined }[] = [];
+
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(settingsPath(), '{ broken');
+    removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }), join(dir, 'profile'));
+
+    expect(readFileSync(settingsPath(), 'utf8')).toBe('{ broken');
+    expect(lines).toEqual([{ line: `hooks: Claude settings.json is not valid JSON, so Volant Code left its hook entries in it. (${settingsPath()})`, level: 'warn' }]);
   });
 });
 

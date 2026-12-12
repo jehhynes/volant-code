@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { onPath } from '@volant/core/exec';
 import type { Exec, ModeSupport, ProviderEvent, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
+import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import type { ModelChoice } from '@volant/shared/routes/newSessionRoutes';
 import { HeldResume } from './sessions/heldResume.js';
@@ -23,7 +24,7 @@ import { CodeModeRunner } from './sessions/codeMode.js';
 import type { CodeModeRunnerDeps } from './sessions/codeMode.js';
 import { findTranscript } from './sessions/transcript.js';
 import { readRoster } from './sessions/roster.js';
-import { claudeSettingsPath, installHooks } from './hooks/install.js';
+import { claudeSettingsPath, installHooks, removeHooks } from './hooks/install.js';
 import type { HolderLookup } from '@volant/holder';
 import { ClaudeTitles } from './conversation/titles.js';
 import { ClaudeTranscripts } from './transcript/file.js';
@@ -107,6 +108,8 @@ export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, color:
 export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'claudePath' | 'volantFolder' | 'hooks' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey'> {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
+  /** Logs the hook entries an install or a removal took out. */
+  log(line: string, level?: LogLevel): void;
   /** A runner a test gives in place of the Code Mode runner. */
   held?: SessionRunner | undefined;
 }
@@ -152,7 +155,7 @@ export function claudeProvider(deps: {
   /** Where a switch's recovery reports its steps. */
   switches?: { send(event: Extract<ProviderEvent, { type: 'mode-switch' }>): void };
 }): ClaudeProvider {
-  const { held: heldRunner, nodePath, ...holder } = deps.runners;
+  const { held: heldRunner, nodePath, log: hooksLog, ...holder } = deps.runners;
   const projects = join(dirname(deps.settingsPath), 'projects');
   const transcriptExists = (cwd: string, nativeSessionId: string) => findTranscript(projects, cwd, nativeSessionId) !== null;
   const transcriptHas = (cwd: string, nativeSessionId: string, uuid: string) => {
@@ -231,11 +234,12 @@ export function claudeProvider(deps: {
     reconcile: (sessions) => claudeReconcile(sessions, runner, held),
     installHooks: async () => {
       try {
-        return await installHooks(holder.volantFolder, deps.settingsPath, nodePath());
+        return await installHooks(holder.volantFolder, deps.settingsPath, nodePath(), undefined, hooksLog);
       } catch (error) {
         return `Volant Code could not add its hooks to ${deps.settingsPath}: ${(error as Error).message}`;
       }
     },
+    removeHooks: () => removeHooks(holder.volantFolder, deps.settingsPath, hooksLog),
     interactiveRefusal: () => (holder.hooks() ? null : NEEDS_HOOKS),
     // Its turns are read from its hooks' markers.
     followsTurns: () => holder.hooks(),
@@ -292,6 +296,7 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
     runners: {
       claudePath: () => claudeSettings(ports.values()).claudePath,
       nodePath: ports.nodePath,
+      log: ports.log,
       volantFolder: ports.volantFolder,
       hooks: ports.hooks,
       holder: ports.holder,
