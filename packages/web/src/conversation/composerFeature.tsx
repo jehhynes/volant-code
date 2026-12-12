@@ -26,7 +26,7 @@ import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
-import { Dictation, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP, speechRecognition } from './dictation.js';
+import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
@@ -149,7 +149,7 @@ export function composerFeature(
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, newSession.shown());
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
-  const dictation = new Dictation(speechRecognition(window), {
+  const dictation = new Dictation(dictationRecognition(voice.microphone, window), {
     lang: () => navigator.language,
     interim: (words) => set({ live: words }),
     final: (words) => {
@@ -190,6 +190,7 @@ export function composerFeature(
       if (end.resumed) showToast(RESUMED, 'info');
     },
     restarts: restartsFor(navigator.userAgent),
+    microphone: voice.microphone,
   });
   /**
    * A hold-to-talk dictating into the box (`holdDictate`), until the hold ends: what it is told of the end of its dictation, or of a Send that

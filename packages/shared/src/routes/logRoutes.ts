@@ -1,5 +1,5 @@
 // The server log's page routes: a fixed log's tail, read by the page's sign-in alone, with no page key, and the page's line for each dictation
-// end, which the server writes to its log.
+// end and each release of the microphone stream it holds open, which the server writes to its log.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, textUpTo } from './schema.js';
@@ -56,6 +56,9 @@ export const SERVER_LOG: Route<{ lines: number; name: LogName }, LogTail> = {
 /** The page's mics: the composer's, a question card's and the hold-to-talk button. */
 export const DICTATION_MICS = ['composer', 'card', 'hold'] as const;
 
+/** How a dictation had the held microphone stream. */
+export const HELD_USES = ['reused', 'opened', 'none'] as const;
+
 /** The longest browser name and version the log takes. */
 export const DICTATION_BROWSER_CHARS = 120;
 
@@ -88,6 +91,13 @@ export type DictationEndLine = {
   audioStartMs?: number | null;
   soundStartMs?: number | null;
   noResultMs?: number | null;
+  /**
+   * How the dictation had the microphone stream the page holds open on iPhone and iPad: `reused` one already open, `opened` a new one, `none`
+   * where the page holds none; and how old the stream was when the recognition started, null where none was open. Left out by a page from
+   * before the stream was held.
+   */
+  held?: (typeof HELD_USES)[number];
+  heldAgeMs?: number | null;
   /**
    * For a hold-to-talk press that ended its dictation without a release that sends (a slide-off cancel, or the browser taking the touch): how
    * long the finger was down, how far it moved from where it pressed and how far it was from the button's edge, 0 on the button, in pixels.
@@ -136,6 +146,8 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       audioStartMs: absentOr(nullOr(msSchema)),
       soundStartMs: absentOr(nullOr(msSchema)),
       noResultMs: absentOr(nullOr(msSchema)),
+      held: absentOr(oneOf(...HELD_USES)),
+      heldAgeMs: absentOr(nullOr(msSchema)),
       pressMs: absentOr(msSchema),
       movedPx: absentOr(pxSchema),
       offPx: absentOr(pxSchema),
@@ -145,6 +157,40 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       focused: booleanSchema,
       installed: booleanSchema,
       connection: codeSchema,
+      lateMs: msSchema,
+    }),
+  ),
+  response: objectOf<{ logged: boolean }>({ logged: booleanSchema }),
+  access: { localOnly: false, scope: 'page' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** The page released the microphone stream it held open between dictations, without words. */
+export type MicReleasedLine = {
+  /** `idle` after the wait without dictation, `hidden` or `pagehide` when the page was hidden, `track-ended` when the browser ended it. */
+  reason: string;
+  /** How long the stream was open, in milliseconds, and how many dictations took it. */
+  heldMs: number;
+  dictations: number;
+  /** The browser's brand and version, as `Chrome 131`, or its user agent; whether it ran as the installed app. */
+  browser: string;
+  installed: boolean;
+  /** How long after the release the page sent the line, as when it waited for the connection. */
+  lateMs: number;
+};
+
+/** Writes one line to the server log for a held microphone stream the page released; `logged` false when the page sent too many lately. */
+export const MIC_RELEASED: Route<MicReleasedLine, { logged: boolean }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-mic-released`,
+  input: expecting(
+    'Expected {pageKey, reason, heldMs, dictations, browser, installed, lateMs}.',
+    objectOf<MicReleasedLine>({
+      reason: codeSchema,
+      heldMs: msSchema,
+      dictations: countSchema,
+      browser: textUpTo(DICTATION_BROWSER_CHARS),
+      installed: booleanSchema,
       lateMs: msSchema,
     }),
   ),

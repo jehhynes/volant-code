@@ -101,7 +101,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { mics: new MicGroup(), report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
+      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
     },
     {
       session: session_,

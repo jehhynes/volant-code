@@ -24,7 +24,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 - Inferring state it did not observe (such as stuck-session heuristics) or silently retrying failed work.
 - Reproducing a source's full ticket UI; Volant Code links out or embeds it alongside the conversation.
 - Built-in playbooks or workflows; the operator supplies their own.
-- Spoken output or local speech recognition. Dictation uses the browser's speech recognition, and none is offered on iPhone or iPad, where WebKit hears only the first dictation after the app opens; the only sound is the alert sound.
+- Spoken output or local speech recognition. Dictation uses the browser's speech recognition; on iPhone and iPad it keeps the microphone open from the first dictation until 5 minutes without one or until the app is hidden, because WebKit hears only the first dictation after the app opens unless a microphone stream stays open; the only sound is the alert sound.
 - Heavy machinery for rare edge cases; show the failure clearly and let the operator resume, retry, mark done, or fix configuration.
 
 ## Design rules

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DICTATION_END } from '@volant/shared/routes/logRoutes';
+import { DICTATION_END, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
 import type { DictationEndLine } from '@volant/shared/routes/logRoutes';
 import { declared } from '../../routes/test/declared.js';
-import { DICTATION_LINES, DICTATION_WINDOW_MS, dictationLogRoute } from '../dictationLogRoute.js';
+import { DICTATION_LINES, DICTATION_WINDOW_MS, dictationLogRoutes } from '../dictationLogRoute.js';
 
 const line: DictationEndLine = {
   mic: 'composer',
@@ -22,10 +22,11 @@ const line: DictationEndLine = {
 function start() {
   const logged: string[] = [];
   const clock = { at: 1_000 };
-  const route = dictationLogRoute((one) => void logged.push(one), () => clock.at);
-  const post = async (body: Record<string, unknown>, key = 'page-1') => declared(DICTATION_END, await route.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
+  const [route, released] = dictationLogRoutes((one) => void logged.push(one), () => clock.at);
+  const post = async (body: Record<string, unknown>, key = 'page-1') => declared(DICTATION_END, await route!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
+  const release = async (body: Record<string, unknown>, key = 'page-1') => declared(MIC_RELEASED, await released!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
 
-  return { logged, clock, route, post };
+  return { logged, clock, route, post, release };
 }
 
 describe('the page-dictation-end route', () => {
@@ -109,6 +110,37 @@ describe('the page-dictation-end route', () => {
     expect(logged).toHaveLength(DICTATION_LINES + 1);
     clock.at += DICTATION_WINDOW_MS;
     expect(await post(line)).toEqual({ status: 200, body: { logged: true } });
-    expect(logged.slice(DICTATION_LINES + 1)).toEqual(['Dictation ended: 6 more ends from one page were not logged', expect.stringMatching(/^Dictation ended: mic=composer /)]);
+    expect(logged.slice(DICTATION_LINES + 1)).toEqual(['Dictation ended: 6 more lines from one page were not logged', expect.stringMatching(/^Dictation ended: mic=composer /)]);
+  });
+
+  it('says how the dictation had the microphone held open on iPhone and iPad, and how old it was, where the page sent them', async () => {
+    const { logged, post } = start();
+
+    expect(await post({ ...line, cause: 'stop', held: 'reused', heldAgeMs: 42_000 })).toEqual({ status: 200, body: { logged: true } });
+    expect(await post({ ...line, cause: 'error:not-allowed', held: 'opened', heldAgeMs: null })).toEqual({ status: 200, body: { logged: true } });
+    expect(logged).toEqual([
+      'Dictation ended: mic=composer cause=stop ran=61.3s sinceResult=0.8s results=14 held=reused heldAgeMs=42000 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+      'Dictation ended: mic=composer cause=error:not-allowed ran=61.3s sinceResult=0.8s results=14 held=opened heldAgeMs=none browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+    ]);
+
+    for (const body of [{ ...line, held: 'kept' }, { ...line, heldAgeMs: -1 }]) {
+      expect(await post(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    }
+  });
+
+  it('writes one line for each release of the held microphone, within the same limit as the ends', async () => {
+    const { logged, release, post } = start();
+    const released = { reason: 'idle', heldMs: 305_250, dictations: 3, browser: 'Mozilla/5.0 (iPhone)', installed: true, lateMs: 0 };
+
+    expect(await release(released)).toEqual({ status: 200, body: { logged: true } });
+    expect(await release({ ...released, reason: 'hidden', installed: false, lateMs: 4_000 })).toEqual({ status: 200, body: { logged: true } });
+    expect(logged).toEqual(['Microphone released: reason=idle held=305.3s dictations=3 browser="Mozilla/5.0 (iPhone)" app=installed', 'Microphone released: reason=hidden held=305.3s dictations=3 browser="Mozilla/5.0 (iPhone)" app=browser sentLate=4.0s']);
+
+    for (const body of [{ ...released, reason: 'a\nforged' }, { ...released, heldMs: -1 }, { ...released, dictations: 1.5 }, {}]) {
+      expect(await release(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    }
+
+    for (let i = 2; i < DICTATION_LINES; i++) await post(line);
+    expect(await release(released)).toEqual({ status: 200, body: { logged: false } });
   });
 });

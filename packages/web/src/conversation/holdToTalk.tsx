@@ -256,6 +256,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       if (end.resumed) showToast(RESUMED, 'info');
     },
     restarts: restartsFor(navigator.userAgent),
+    microphone: voice.microphone,
   });
   /** Another of the page's mics started: the hold ends, its words below the draft; one in the box ends with the composer's dictation. */
   const yieldMic = (): void => void (!slice.get().box && lose('other-mic', null, (heard) => holdLost(HOLD_LOST.otherMic, heard), true));

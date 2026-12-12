@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { browserEnd, Dictation, dictationError, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, PAUSE_MS, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { browserEnd, Dictation, dictationError, dictationRecognition, HIDDEN_STOP, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
+import type { HeldTake } from '../heldMicrophone.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { MicState } from '../voiceControls.js';
 
@@ -24,8 +25,8 @@ const deps = () => {
   };
 };
 
-/** An end whose browser gave none of its start events and that never said it heard nothing. */
-const NO_EVENTS = { startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null };
+/** An end whose browser gave none of its start events and that never said it heard nothing, with no held microphone. */
+const NO_EVENTS = { startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null };
 /** An end of a dictation's only recognition, with no final words and no resume. */
 const ALONE = { resumed: false, finals: 0, rollovers: 0, resumes: 0 };
 
@@ -38,12 +39,28 @@ describe('dictation with the browser speech recognition', () => {
     expect(speechRecognition({ webkitSpeechRecognition: Prefixed })).toBe(Prefixed);
     expect(speechRecognition({})).toBeNull();
     expect(speechRecognition({ SpeechRecognition: 'not a class' })).toBeNull();
-    // iOS and iPadOS offer no dictation, whatever the browser has.
-    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 } })).toBeNull();
-    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 } })).toBeNull();
-    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 0 } })).toBe(Prefixed);
-    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 15)', maxTouchPoints: 5 } })).toBe(Prefixed);
+    // iOS and iPadOS take dictation too, with the microphone held open (heldMicrophone.ts).
+    expect(speechRecognition({ webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 } })).toBe(Prefixed);
     expect(new Dictation(null, deps()).supported).toBe(false);
+  });
+
+  it('tells iPhone and iPad, where iPadOS reports a Mac with a touch screen, from other devices', () => {
+    expect(onIos({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 })).toBe(true);
+    expect(onIos({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X)', maxTouchPoints: 5 })).toBe(true);
+    expect(onIos({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 })).toBe(true);
+    expect(onIos({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 0 })).toBe(false);
+    expect(onIos({ userAgent: 'Mozilla/5.0 (Linux; Android 15)', maxTouchPoints: 5 })).toBe(false);
+    expect(onIos(undefined)).toBe(false);
+  });
+
+  it('offers no recognition on iPhone and iPad where the page cannot hold the microphone open, whose recognition is deaf after the first dictation', () => {
+    class Prefixed {}
+    const iPhone = { webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 } };
+    const microphone = { take: () => ({ held: 'reused' }) as const, done: () => {}, age: () => null };
+
+    expect(dictationRecognition(microphone, iPhone)).toBe(Prefixed);
+    expect(dictationRecognition(null, iPhone)).toBeNull();
+    expect(dictationRecognition(null, { webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 15)', maxTouchPoints: 5 } })).toBe(Prefixed);
   });
 
   it('says why dictation stopped in plain words, for each error and for an end the browser chose after a pause or mid-speech', () => {
@@ -138,7 +155,7 @@ describe('dictation with the browser speech recognition', () => {
     one.clock.at += 2_000;
     dictation.stop();
     FakeRecognition.last!.end();
-    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'stop', ms: NO_RESULT_MS + 2_000, sinceResultMs: null, results: 0, ...ALONE, startEventMs: 37, audioStartMs: 47, soundStartMs: null, noResultMs: NO_RESULT_MS });
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'stop', ms: NO_RESULT_MS + 2_000, sinceResultMs: null, results: 0, ...ALONE, startEventMs: 37, audioStartMs: 47, soundStartMs: null, noResultMs: NO_RESULT_MS, held: 'none', heldAgeMs: null });
     expect(one.failed).not.toHaveBeenCalled();
 
     // Words before the wait, or a stop, say nothing more.
@@ -409,7 +426,7 @@ describe('dictation with the browser speech recognition', () => {
 
         expect(second.started).toBe(true);
         expect([second.continuous, second.interimResults, second.lang]).toEqual([true, true, 'en-GB']);
-        expect(one.continued).toHaveBeenCalledWith({ cause: 'rollover', resumed: false, ms: ROLLOVER_MS + 400, sinceResultMs: 0, results: 3, finals: 3, rollovers: 1, resumes: 0, startEventMs: 0, audioStartMs: null, soundStartMs: null, noResultMs: null });
+        expect(one.continued).toHaveBeenCalledWith({ cause: 'rollover', resumed: false, ms: ROLLOVER_MS + 400, sinceResultMs: 0, results: 3, finals: 3, rollovers: 1, resumes: 0, startEventMs: 0, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null });
         expect(one.state()).toBe('listening');
         expect(one.ended).not.toHaveBeenCalled();
         expect(one.failed).not.toHaveBeenCalled();
@@ -615,6 +632,110 @@ describe('dictation with the browser speech recognition', () => {
         expect(two.one.state()).toBe('listening');
       } finally {
         vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('with the microphone held open between dictations (iPhone and iPad)', () => {
+    /** A held microphone that gives `taken`, whose stream is `age` old, and counts the dictations that gave it back. */
+    const held = (taken: HeldTake, age: () => number | null = () => 0) => ({ take: vi.fn(() => taken), done: vi.fn(), age });
+    /** A stream still opening, which the test opens or fails. */
+    const opening = () => {
+      let open!: () => void;
+      let fail!: (error: unknown) => void;
+      const ready = new Promise<void>((resolve, reject) => {
+        open = resolve;
+        fail = reject;
+      });
+
+      return { taken: { held: 'opened', ready } as const, open, fail };
+    };
+
+    it('starts the recognition in the tap on a stream already open, and logs its use and age', () => {
+      FakeRecognition.made.length = 0;
+      const one = deps();
+      const microphone = held({ held: 'reused' }, () => 42_000);
+      const dictation = new Dictation(FakeRecognition, { ...one, microphone });
+
+      dictation.start();
+      expect(FakeRecognition.made).toHaveLength(1);
+      expect(FakeRecognition.last!.started).toBe(true);
+      one.clock.at += 3_000;
+      dictation.stop();
+      FakeRecognition.last!.end();
+      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', held: 'reused', heldAgeMs: 42_000 }));
+      expect(microphone.take).toHaveBeenCalledOnce();
+      expect(microphone.done).toHaveBeenCalledOnce();
+    });
+
+    it('starts the recognition once a new stream is live, the mic starting meanwhile', async () => {
+      FakeRecognition.made.length = 0;
+      const one = deps();
+      const stream = opening();
+      const microphone = held(stream.taken);
+      const dictation = new Dictation(FakeRecognition, { ...one, microphone });
+
+      dictation.start();
+      expect(one.state()).toBe('starting');
+      expect(dictation.running).toBe(true);
+      expect(FakeRecognition.made).toHaveLength(0);
+      one.clock.at += 400;
+      stream.open();
+      await stream.taken.ready;
+      expect(FakeRecognition.made).toHaveLength(1);
+      expect(FakeRecognition.last!.started).toBe(true);
+      FakeRecognition.last!.listen();
+      expect(one.state()).toBe('listening');
+      FakeRecognition.last!.hear(['hello', true]);
+      one.clock.at += 1_000;
+      dictation.stop();
+      FakeRecognition.last!.end();
+      expect(one.final).toHaveBeenCalledWith('hello');
+      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', results: 1, held: 'opened', heldAgeMs: 0 }));
+      expect(microphone.done).toHaveBeenCalledOnce();
+    });
+
+    it('ends at once, starting no recognition, when stopped, finished or aborted while the stream opens', async () => {
+      for (const [end, cause] of [[(dictation: Dictation) => dictation.stop(), 'stop'], [(dictation: Dictation) => dictation.finish('hidden', HIDDEN_STOP), 'hidden'], [(dictation: Dictation) => dictation.abort('send'), 'send']] as const) {
+        FakeRecognition.made.length = 0;
+        const one = deps();
+        const stream = opening();
+        const microphone = held(stream.taken);
+        const dictation = new Dictation(FakeRecognition, { ...one, microphone });
+
+        dictation.start();
+        end(dictation);
+        expect(one.state()).toBe('off');
+        expect(dictation.running).toBe(false);
+        expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause, held: 'none', heldAgeMs: null }));
+        expect(microphone.done).toHaveBeenCalledOnce();
+        stream.open();
+        await stream.taken.ready;
+        expect(FakeRecognition.made).toHaveLength(0);
+        expect(one.ended).toHaveBeenCalledOnce();
+      }
+    });
+
+    it('says the microphone is needed when the browser refuses it, and why when the stream fails otherwise', async () => {
+      for (const [error, cause, said] of [
+        [new DOMException('Permission denied', 'NotAllowedError'), 'error:not-allowed', 'Dictation needs the microphone. Allow it for this page in the browser.'],
+        [new DOMException('Requested device not found', 'NotFoundError'), 'error:audio-capture', 'Dictation stopped: no microphone was found.'],
+        [new DOMException('Could not start audio source', 'NotReadableError'), 'start-failed', 'Dictation did not start: Could not start audio source'],
+      ] as const) {
+        FakeRecognition.made.length = 0;
+        const one = deps();
+        const stream = opening();
+        const microphone = held(stream.taken);
+        const dictation = new Dictation(FakeRecognition, { ...one, microphone });
+
+        dictation.start();
+        stream.fail(error);
+        await stream.taken.ready.catch(() => {});
+        expect(FakeRecognition.made).toHaveLength(0);
+        expect(one.failed).toHaveBeenCalledExactlyOnceWith(said);
+        expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause, held: 'none', heldAgeMs: null }));
+        expect(one.state()).toBe('off');
+        expect(microphone.done).toHaveBeenCalledOnce();
       }
     });
   });

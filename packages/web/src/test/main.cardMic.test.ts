@@ -384,4 +384,105 @@ describe("the question card's mic", () => {
     expect(root.querySelector('.toast .toast-text')?.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
   });
+
+  describe('on iPhone and iPad, with the microphone held open between dictations', () => {
+    /** An iPhone whose `getUserMedia` gives a stream of one track each call, or fails with `refusal`. */
+    const iPhone = (refusal: Error | null = null) => {
+      const agent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+      const media = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+      const tracks: Array<{ readyState: string; stop: () => void }> = [];
+      const getUserMedia = vi.fn(async (_constraints: MediaStreamConstraints) => {
+        if (refusal !== null) throw refusal;
+
+        const track = { readyState: 'live', stop: vi.fn(() => void (track.readyState = 'ended')) };
+
+        tracks.push(track);
+        return { getTracks: () => [track] };
+      });
+
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' });
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+      onTestFinished(() => {
+        for (const [name, was] of [['userAgent', agent], ['mediaDevices', media]] as const) {
+          if (was === undefined) Reflect.deleteProperty(navigator, name);
+          else Object.defineProperty(navigator, name, was);
+        }
+      });
+      return { getUserMedia, tracks };
+    };
+    const ended = () => posts.filter((post) => post.url.endsWith('/page-dictation-end')).map((post) => post.body);
+
+    it('opens the microphone at the first tap and listens once it is live, reuses it for the next mic, and opens it again after the page was hidden', async () => {
+      speech();
+
+      const { getUserMedia, tracks } = iPhone();
+      const { source } = start();
+
+      await hello(source);
+      // The recognition starts only once the stream is live.
+      act(() => root.querySelector<HTMLElement>('.question-card button.mic')!.click());
+      expect(getUserMedia.mock.calls).toEqual([[{ audio: true }]]);
+      expect(FakeRecognition.made).toHaveLength(0);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      await rendered();
+      expect(FakeRecognition.made).toHaveLength(1);
+      expect(FakeRecognition.last!.started).toBe(true);
+      await heard((recognition) => recognition.hear(['port two', true]));
+      await click('.question-card button.mic');
+      await heard((recognition) => recognition.end());
+      expect(field().value).toBe('port two');
+
+      // The composer's mic listens at once with the stream already open.
+      await click('#composer button.mic');
+      expect(FakeRecognition.made).toHaveLength(2);
+      expect(FakeRecognition.last!.started).toBe(true);
+      await click('#composer button.mic');
+      await heard((recognition) => recognition.end());
+      expect(getUserMedia).toHaveBeenCalledOnce();
+      expect(tracks[0]!.stop).not.toHaveBeenCalled();
+
+      const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      hidden.mockRestore();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(tracks[0]!.stop).toHaveBeenCalledOnce();
+      expect(posts.filter((post) => post.url.endsWith('/page-mic-released')).map((post) => post.body)).toEqual([expect.objectContaining({ pageKey: 'pk', reason: 'hidden', dictations: 2 })]);
+
+      await click('#composer button.mic');
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ended()).toEqual([expect.objectContaining({ mic: 'card', cause: 'stop', held: 'opened', heldAgeMs: 0 }), expect.objectContaining({ mic: 'composer', cause: 'stop', held: 'reused', heldAgeMs: 0 })]);
+    });
+
+    it('says the microphone is needed when the browser refuses it', async () => {
+      speech();
+      iPhone(new DOMException('Permission denied', 'NotAllowedError'));
+
+      const { source } = start();
+
+      await hello(source);
+      await click('#composer button.mic');
+      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      await rendered();
+      expect(FakeRecognition.made).toHaveLength(0);
+      expect(root.querySelector('.toast .toast-text')?.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
+      expect(composerMic().getAttribute('aria-pressed')).toBe('false');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ended()).toEqual([expect.objectContaining({ mic: 'composer', cause: 'error:not-allowed', held: 'none', heldAgeMs: null })]);
+    });
+
+    it('shows no mic where the page cannot hold the microphone open, as without getUserMedia', async () => {
+      speech();
+      iPhone();
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+
+      const { source } = start();
+
+      await hello(source);
+      expect(field()).not.toBeNull();
+      expect(cardMic()).toBeNull();
+      expect(root.querySelector('#composer button.mic')).toBeNull();
+    });
+  });
 });

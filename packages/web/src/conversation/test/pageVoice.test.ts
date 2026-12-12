@@ -1,23 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { DICTATION_END } from '@volant/shared/routes/logRoutes';
-import type { DictationEndLine } from '@volant/shared/routes/logRoutes';
+import { DICTATION_END, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
+import type { DictationEndLine, MicReleasedLine } from '@volant/shared/routes/logRoutes';
+import type { HeldStream } from '../heldMicrophone.js';
 import { browserName, DICTATION_LOG_WAITING, pageVoice } from '../pageVoice.js';
-import type { VoiceBrowser } from '../pageVoice.js';
+import type { PageVoicePorts, VoiceBrowser } from '../pageVoice.js';
 
 type Answer = { value: { logged: boolean } } | { failed: { status: number; body: Record<string, unknown> } };
 
 /** The log over a connection the test turns on and off; each line sent waits for the test's answer. */
-function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: true }) {
+function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: true }, held: PageVoicePorts['held'] = null) {
   const clock = { at: 50_000 };
   const sent: Array<{ line: DictationEndLine; answer: (answer: Answer) => void }> = [];
+  const releases: Array<{ line: MicReleasedLine; answer: (answer: Answer) => void }> = [];
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState, hasFocus: () => false });
   const listeners = new Set<() => void>();
   let connected = true;
   const closing = new AbortController();
   const voice = pageVoice(
     {
       callRoute: (route, line) => {
-        expect(route).toBe(DICTATION_END);
-        return new Promise((resolve) => sent.push({ line, answer: resolve }));
+        expect([DICTATION_END, MIC_RELEASED]).toContain(route);
+        return new Promise((resolve) => void (route === MIC_RELEASED ? releases.push({ line: line as MicReleasedLine, answer: resolve }) : sent.push({ line: line as DictationEndLine, answer: resolve })));
       },
       connection: {
         state: () => (connected ? 'live' : 'offline'),
@@ -30,7 +33,8 @@ function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: 
       installed: () => true,
       now: () => clock.at,
       browser,
-      document: { visibilityState: 'visible', hasFocus: () => false },
+      document: doc,
+      held,
     },
     closing.signal,
   );
@@ -38,6 +42,8 @@ function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: 
   return {
     voice,
     sent,
+    releases,
+    doc,
     clock,
     connect: (on: boolean): void => {
       connected = on;
@@ -49,15 +55,15 @@ function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: 
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** An end whose browser gave none of its start events and that never said it heard nothing. */
-const NO_EVENTS = { resumed: false, finals: 0, rollovers: 0, resumes: 0, startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null };
+const NO_EVENTS = { resumed: false, finals: 0, rollovers: 0, resumes: 0, startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null } as const;
 
 describe("the page's dictation log", () => {
   it('sends one line for each end, with the page and browser around it and no words', () => {
     const { voice, sent } = start();
 
-    voice.report('hold', { cause: 'error:network', resumed: true, ms: 61_234.4, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 36.6, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000 });
+    voice.report('hold', { cause: 'error:network', resumed: true, ms: 61_234.4, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 36.6, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_345.6 });
     expect(sent.map((one) => one.line)).toEqual([
-      { mic: 'hold', cause: 'error:network', resumed: true, ms: 61_234, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
+      { mic: 'hold', cause: 'error:network', resumed: true, ms: 61_234, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_346, browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
     ]);
   });
 
@@ -119,5 +125,31 @@ describe("the page's dictation log", () => {
     await flush();
     expect(sent[1]!.line.cause).toBe('x9-lives');
     for (const one of sent) expect(DICTATION_END.input.parse(one.line)).toHaveProperty('value');
+  });
+
+  it('holds no microphone where it is not asked to, as off iPhone and iPad', () => {
+    expect(start().voice.microphone).toBeNull();
+  });
+
+  it('logs each release of the held microphone, with why, how long it was held and how many dictations took it, in the same queue', async () => {
+    const track = { readyState: 'live', stop: () => void (track.readyState = 'ended') };
+    const { voice, sent, releases, doc, clock, connect } = start({ userAgent: 'Mozilla/5.0 (iPhone) Mobile Safari/604.1', onLine: true }, { getUserMedia: async () => ({ getTracks: () => [track] }) satisfies HeldStream, window: new EventTarget() });
+    const taken = voice.microphone!.take();
+
+    expect(taken.held).toBe('opened');
+    await (taken.held === 'opened' ? taken.ready : null);
+    voice.microphone!.done();
+    connect(false);
+    voice.report('composer', { cause: 'stop', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
+    clock.at += 90_400;
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(track.readyState).toBe('ended');
+    clock.at += 2_000;
+    connect(true);
+    sent[0]!.answer({ value: { logged: true } });
+    await flush();
+    expect(releases.map((one) => one.line)).toEqual([{ reason: 'hidden', heldMs: 90_400, dictations: 1, browser: 'Mozilla/5.0 (iPhone) Mobile Safari/604.1', installed: true, lateMs: 2_000 }]);
+    expect(MIC_RELEASED.input.parse(releases[0]!.line)).toHaveProperty('value');
   });
 });

@@ -99,6 +99,7 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
       if (end.resumed) showToast(RESUMED, 'info');
     },
     restarts: restartsFor(navigator.userAgent),
+    microphone: composer.voice.microphone,
   });
 
   /** Stops at once, the words still being heard added, as before another mic starts; `cause` names why for the log. */

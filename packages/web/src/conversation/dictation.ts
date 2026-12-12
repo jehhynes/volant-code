@@ -1,6 +1,7 @@
 // Dictation with the browser's own speech recognition: Chrome, Edge and Safari have it, Firefox does not. What
 // you say with the composer's mic goes into its box, where you edit it and press Send; nothing is sent by itself. A question card's mic
 // (cardDictation.ts) puts it into the card's Comment field. The hold-to-talk button (holdToTalk.tsx) sends what you say on its release.
+import type { HeldMicrophone, HeldUse } from './heldMicrophone.js';
 import type { MicState } from './voiceControls.js';
 
 /** The part of the Web Speech API's `SpeechRecognition` the page uses. */
@@ -30,7 +31,8 @@ export type RecognitionClass = new () => Recognition;
 
 /**
  * Whether the browser runs on iOS or iPadOS, where every browser is WebKit; iPadOS reports a Mac, told apart by its touch screen. WebKit's
- * recognition hears only the first dictation after the app opens (WebKit bug 321436), so the page offers none there.
+ * recognition hears only the first dictation after the app opens unless a microphone stream stays open (WebKit bug 321436), so the page holds
+ * one open there (heldMicrophone.ts).
  */
 export function onIos(navigator: { userAgent?: string; maxTouchPoints?: number } | undefined): boolean {
   const agent = navigator?.userAgent ?? '';
@@ -38,12 +40,16 @@ export function onIos(navigator: { userAgent?: string; maxTouchPoints?: number }
   return /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && (navigator?.maxTouchPoints ?? 0) > 1);
 }
 
-/** The browser's speech recognition, or null where it has none or it is unreliable (iOS). */
-export function speechRecognition(scope: object = globalThis): RecognitionClass | null {
-  if (onIos((scope as { navigator?: { userAgent?: string; maxTouchPoints?: number } }).navigator)) {
-    return null;
-  }
+/**
+ * The speech recognition the page's mics use: the browser's, or null where it has none, and on iOS where the page cannot hold the microphone
+ * open (`microphone` null, as without `getUserMedia`), since its recognition is deaf after the first dictation then.
+ */
+export function dictationRecognition(microphone: HeldMicrophone | null, scope: object = globalThis): RecognitionClass | null {
+  return microphone === null && onIos((scope as { navigator?: { userAgent?: string; maxTouchPoints?: number } }).navigator) ? null : speechRecognition(scope);
+}
 
+/** The browser's speech recognition, or null where it has none. */
+export function speechRecognition(scope: object = globalThis): RecognitionClass | null {
   const found = (scope as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition ?? (scope as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
 
   return typeof found === 'function' ? (found as RecognitionClass) : null;
@@ -65,6 +71,19 @@ export function dictationError(error: string): string {
       return 'Dictation stopped: the browser could not reach its speech service.';
     default:
       return `Dictation stopped: ${error}.`;
+  }
+}
+
+/** The recognition error code for a `getUserMedia` failure, as `NotAllowedError` for a refused microphone; null for one with none. */
+function microphoneError(error: unknown): string | null {
+  switch ((error as { name?: unknown } | null | undefined)?.name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'not-allowed';
+    case 'NotFoundError':
+      return 'audio-capture';
+    default:
+      return null;
   }
 }
 
@@ -136,7 +155,8 @@ export function restartsFor(userAgent: string): Restarts {
  * for one the page ended at a pause to start another, or the page's action, such as `stop` for the mic button or `hidden`; whether a new
  * recognition resumed the dictation after it; then how long it ran, how long since its last result (null with none) and how many results it
  * gave, and how many of them were final; how many rollovers and resumes the dictation had so far, this one's included; how long after its start
- * the browser said it started, opened the mic and heard sound, and the page said it heard no words yet, each null where it did not.
+ * the browser said it started, opened the mic and heard sound, and the page said it heard no words yet, each null where it did not; and how
+ * the dictation had the held microphone stream ({@link HeldUse}) and how old the stream was when this recognition started, null with none.
  */
 export interface DictationEnd {
   readonly cause: string;
@@ -151,6 +171,8 @@ export interface DictationEnd {
   readonly audioStartMs: number | null;
   readonly soundStartMs: number | null;
   readonly noResultMs: number | null;
+  readonly held: HeldUse;
+  readonly heldAgeMs: number | null;
 }
 
 /**
@@ -197,6 +219,8 @@ export interface DictationDeps {
   readonly restarts?: Restarts;
   /** The clock, in epoch milliseconds. */
   now?(): number;
+  /** The microphone stream held open between dictations, which a dictation takes before its recognition starts; none by default. */
+  readonly microphone?: HeldMicrophone | null;
 }
 
 /**
@@ -223,6 +247,13 @@ export class Dictation {
   /** When the browser said it started, opened the mic and heard sound, and the page said no words came yet; null until then. */
   #events: { start: number | null; audio: number | null; sound: number | null; noResult: number | null } = { start: null, audio: null, sound: null, noResult: null };
   #noResultTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The dictation waiting for the held stream to open before its recognition starts; null when none waits. */
+  #opening: object | null = null;
+  /** Whether the dictation took the held stream and has not given it back. */
+  #took = false;
+  /** How the dictation had the held stream, and the stream's age when the current recognition started; null with none open. */
+  #held: HeldUse = 'none';
+  #heldAgeMs: number | null = null;
 
   constructor(
     private readonly Class: RecognitionClass | null,
@@ -234,9 +265,9 @@ export class Dictation {
     return this.Class !== null;
   }
 
-  /** Whether a recognition has not ended yet, including one stopped and still giving its last words. */
+  /** Whether a recognition has not ended yet, including one stopped and still giving its last words, or one waits for the held stream. */
   get running(): boolean {
-    return this.#recognition !== null;
+    return this.#recognition !== null || this.#opening !== null;
   }
 
   start(): void {
@@ -250,7 +281,55 @@ export class Dictation {
     this.#resumes = 0;
     this.#failing = 0;
     this.#heard = false;
-    this.#listen(this.Class, null);
+
+    const microphone = this.deps.microphone;
+
+    if (microphone == null) {
+      this.#held = 'none';
+      this.#listen(this.Class, null);
+      return;
+    }
+
+    const taken = microphone.take();
+
+    this.#took = true;
+
+    // A stream already open starts the recognition at once, in the tap; a new one starts it once the stream is live.
+    if (taken.held === 'reused') {
+      this.#held = 'reused';
+      this.#listen(this.Class, null);
+      return;
+    }
+
+    const Class = this.Class;
+    const opening = {};
+
+    // Until the stream is live, the dictation had none.
+    this.#held = 'none';
+    this.#heldAgeMs = null;
+    this.#opening = opening;
+    this.#startedAt = this.#now();
+    this.#lastResultAt = null;
+    this.#results = 0;
+    this.#finals = 0;
+    this.#events = { start: null, audio: null, sound: null, noResult: null };
+    this.deps.set('starting');
+    taken.ready.then(
+      () => {
+        if (this.#opening === opening) {
+          this.#opening = null;
+          this.#held = 'opened';
+          this.#listen(Class, null);
+        }
+      },
+      (error: unknown) => {
+        if (this.#opening === opening) {
+          const code = microphoneError(error);
+
+          this.#end(false, code === null ? 'start-failed' : `error:${code}`, code === null ? `Dictation did not start: ${(error as Error | undefined)?.message ?? String(error)}` : dictationError(code));
+        }
+      },
+    );
   }
 
   /**
@@ -273,6 +352,7 @@ export class Dictation {
 
     this.#stopped = false;
     this.#startedAt = this.#now();
+    this.#heldAgeMs = this.#held === 'none' ? null : (this.deps.microphone?.age() ?? null);
     this.#lastResultAt = null;
     this.#results = 0;
     this.#finals = 0;
@@ -395,12 +475,15 @@ export class Dictation {
 
   /**
    * The mic button's stop: the words still being heard are finished and added. A browser that has not ended the recognition after
-   * {@link STOP_WAIT_MS} has its words that may still change added as they are, so they do not stay dimmed.
+   * {@link STOP_WAIT_MS} has its words that may still change added as they are, so they do not stay dimmed. One still waiting for the held
+   * stream ends at once.
    */
   stop(): void {
     const recognition = this.#recognition;
 
-    if (recognition !== null) {
+    if (recognition === null && this.#opening !== null) {
+      this.#close(true, 'stop');
+    } else if (recognition !== null) {
       this.#stopped = true;
       this.deps.set('off');
       recognition.stop();
@@ -492,6 +575,8 @@ export class Dictation {
       audioStartMs: this.#events.audio,
       soundStartMs: this.#events.sound,
       noResultMs: this.#events.noResult,
+      held: this.#held,
+      heldAgeMs: this.#heldAgeMs,
     };
   }
 
@@ -502,9 +587,9 @@ export class Dictation {
   #close(keep: boolean, cause: string, said: string | null = null): void {
     const recognition = this.#recognition;
 
-    if (recognition !== null) {
+    if (recognition !== null || this.#opening !== null) {
       this.#end(keep, cause, said);
-      recognition.abort();
+      recognition?.abort();
     }
   }
 
@@ -518,8 +603,14 @@ export class Dictation {
     clearTimeout(this.#stopping);
     clearTimeout(this.#noResultTimer);
     this.#recognition = null;
+    this.#opening = null;
     this.#live = '';
     this.#stopped = false;
+
+    if (this.#took) {
+      this.#took = false;
+      this.deps.microphone?.done();
+    }
 
     if (keep && words !== '') {
       this.deps.final(words);

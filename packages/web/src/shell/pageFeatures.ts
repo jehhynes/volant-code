@@ -15,7 +15,7 @@ import { composerFeature } from '../conversation/composerFeature.js';
 import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
 import { cardDictation } from '../conversation/cardDictation.js';
-import { speechRecognition } from '../conversation/dictation.js';
+import { dictationRecognition, onIos } from '../conversation/dictation.js';
 import { pageVoice } from '../conversation/pageVoice.js';
 import { earlierItems } from '../conversation/earlierItems.js';
 import { holdToTalk, TOUCH_QUERY } from '../conversation/holdToTalk.js';
@@ -265,8 +265,11 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Changes and Files tabs, whose Quote fills it.
   const earlier = earlierItems(callRoute, link, session);
   const cards = cardLinks(store, panel, session, link, tabs, earlier);
-  // The page's three mics (pageVoice.ts): one recognition at a time, and each end in the server log.
-  const voice = pageVoice({ callRoute, connection: link, installed: standalone, now: () => deps.now(), browser: navigator, document }, signal);
+  // The page's three mics (pageVoice.ts): one recognition at a time, on iPhone and iPad with the microphone held open between dictations, and
+  // each end in the server log.
+  const media = navigator.mediaDevices as MediaDevices | undefined;
+  const heldMic = onIos(navigator) && typeof media?.getUserMedia === 'function' ? { getUserMedia: (constraints: { audio: true }) => media.getUserMedia(constraints), window } : null;
+  const voice = pageVoice({ callRoute, connection: link, installed: standalone, now: () => deps.now(), browser: navigator, document, held: heldMic }, signal);
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
     { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
@@ -577,7 +580,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // ---- Interactions (interactions.ts): question cards, a provider's requests and prompts in the terminal ----
   const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer);
   // The question cards' mic (cardDictation.ts), which shares the page's one recognition with the composer's.
-  const cardMic = cardDictation({ store, Recognition: speechRecognition(window), signal }, { session, layout: shownLayout, selection, asked, composer });
+  const cardMic = cardDictation({ store, Recognition: dictationRecognition(voice.microphone, window), signal }, { session, layout: shownLayout, selection, asked, composer });
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
@@ -590,7 +593,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   // The experimental hold-to-talk button (holdToTalk.tsx), which sends through the composer.
   const holdTalk = holdToTalk(
-    { store, Recognition: speechRecognition(window), touch: typeof window.matchMedia === 'function' ? window.matchMedia(TOUCH_QUERY) : null, signal },
+    { store, Recognition: dictationRecognition(voice.microphone, window), touch: typeof window.matchMedia === 'function' ? window.matchMedia(TOUCH_QUERY) : null, signal },
     { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, tabs, away: () => settingsPane.isOpen() || held.isOpen() || links.pool.row() !== null },
   );
 
