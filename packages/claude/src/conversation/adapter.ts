@@ -20,8 +20,11 @@ import { SessionConversation } from './conversation.js';
 import { isHeld, isStructured } from '../sessions/record.js';
 import type { StructuredSessions } from '../structured/live.js';
 import type { StructuredInput } from '../structured/input.js';
-import { nativeRequest } from '../structured/requests.js';
+import { answerLine, isQuestion, lastingKey, nativeRequest, permissionLine, permissionRequest, decisionKind } from '../structured/requests.js';
+import type { ToolRequest } from '../structured/stream.js';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
+import type { PermissionAnswer, PermissionRequest } from '@volant/domain/contract/permission';
+import { answerRefusal } from '@volant/domain/conversation/permissions';
 
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
@@ -139,7 +142,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     const ended = deps.permissionEnded;
 
     if (ended !== undefined) deps.terminalPermissions?.listen((sessionId, request, end) => ended(sessionId, request, end), () => deps.viewChanged?.());
-    if (deps.terminalPermissions !== undefined) this.permissions = this.#permissions(deps.terminalPermissions);
+    if (deps.terminalPermissions !== undefined || deps.structured !== undefined) this.permissions = this.#permissions(deps.terminalPermissions);
     deps.structured?.sessions.listen({
       accepted: (sessionId, uuid) => this.#withReader(sessionId, (reader) => reader.conversation.accept(`m-${uuid}`)),
       dropped: (sessionId, uuid) => {
@@ -154,6 +157,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       finished: (sessionId, _messageId, text) => this.#withReader(sessionId, (reader) => reader.conversation.finished(text)),
       note: (sessionId, text, after) => this.#withReader(sessionId, (reader) => reader.conversation.note(text, after)),
       leftCodeMode: (sessionId, text) => this.#withReader(sessionId, (reader) => reader.conversation.note(`This session left Code Mode: ${text}`)),
+      permissionEnded: (sessionId, launch, request, end) => {
+        if (!this.#closed) ended?.(sessionId, this.#card(sessionId, launch, request, null), end);
+      },
     });
   }
   /** Runs `use` with the reader of a stored session. */
@@ -162,14 +168,55 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
     if (session !== null && !this.#closed) use(this.#reader(session));
   }
-  /** Structured legs' open requests as the page's cards (§8). */
+  /** Structured legs' open questions as the page's cards (§8); their permission requests are permission cards. */
   requests(session: Session): NativeRequest[] {
     const structured = this.deps.structured;
 
     if (structured === undefined || !isStructured(session)) return [];
     const { open, uncertain } = structured.sessions.requests(session.id, session.launchId ?? null);
 
-    return open.map((request) => nativeRequest(request, request.unknown ?? uncertain));
+    return open.filter(isQuestion).map((request) => nativeRequest(request, request.unknown ?? uncertain));
+  }
+  /** A structured request as its permission card, with what its launch knows of its subagents and saved rules. */
+  #card(sessionId: string, launch: string, request: ToolRequest, uncertain: string | null): PermissionRequest {
+    const { agents, covered } = this.deps.structured!.sessions.requests(sessionId, launch);
+
+    return permissionRequest(request, launch, request.at ?? this.deps.now(), { agents, covered, uncertain });
+  }
+  /** A structured leg's open permission requests as cards, oldest first. */
+  #structuredCards(session: Session): PermissionRequest[] {
+    const structured = this.deps.structured;
+    const launch = session.launchId ?? null;
+
+    if (structured === undefined || launch === null || session.state === 'ended') return [];
+    const { open, uncertain } = structured.sessions.requests(session.id, launch);
+
+    return open.filter((request) => !isQuestion(request)).map((request) => this.#card(session.id, launch, request, request.unknown ?? uncertain));
+  }
+  /**
+   * Writes the operator's answer to a structured permission request (design §6.1) under the server's reservation, after checking it against the
+   * card; notes its end as answered from `from`, unless Claude withdrew it during the write, and marks the other open cards of a set it saved.
+   */
+  async #answerStructured(session: Session, id: string, answer: PermissionAnswer, from: string, check: () => string | null): Promise<{ out: 'written' }> {
+    const structured = this.deps.structured!;
+    const card = this.#structuredCards(session).find((one) => one.id === id);
+    const refusal = answerRefusal(card, answer);
+
+    if (refusal !== null) throw new Error(refusal);
+    const why = check();
+
+    if (why !== null) throw new Error(why);
+    const launch = session.launchId!;
+    const { request, superseded } = await structured.input.answer(session, id.slice(launch.length + 1), (asked) => permissionLine(asked, answer));
+    const kind = decisionKind(request, answer.decision);
+    const key = lastingKey(request);
+    const live = structured.sessions.live(session.id);
+
+    // Only requests already open may be covered; one Claude asks after the rule was saved is its own.
+    if (kind === 'allow-always' && key !== null && live !== undefined) for (const other of live.reader.open()) if (lastingKey(other) === key) live.covered.add(other.requestId);
+    if (superseded === null) this.deps.permissionEnded?.(session.id, card!, { how: 'answered', kind, from });
+    this.deps.viewChanged?.();
+    return { out: 'written' };
   }
   /** What a structured leg's running turn does now, from the stream of the session's current launch: the tool it runs. */
   activity(session: Session): string | null {
@@ -177,7 +224,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   }
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
     if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Answer it in the terminal.');
-    await this.deps.structured.input.answer(session, id, answer);
+    await this.deps.structured.input.answer(session, id, (request) => answerLine(request, answer));
   }
   interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
     return this.deps.structured === undefined || !isStructured(session) ? Promise.resolve('Only a structured session takes Interrupt; press Esc in its console.') : this.deps.structured.input.interrupt(session, guard);
@@ -198,15 +245,22 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       return { rows, rev: snapshot.rev, keyAt: snapshot.keyAt, dialog: readPermissionDialog(rows, this.deps.now()) };
     };
   }
-  #permissions(tracker: TerminalPermissions): PermissionRequests {
+  /** Permission requests: a structured leg's from its stream, answered by a `control_response`; a terminal launch's from its tracker, by keys. */
+  #permissions(tracker: TerminalPermissions | undefined): PermissionRequests {
     return {
-      open: (session) => (isStructured(session) ? [] : tracker.cards(session)),
-      blocker: (session) => (isStructured(session) ? null : tracker.blocker(session)),
-      answer: (session, id, answer, from) => {
-        if (isStructured(session)) return Promise.reject(new Error('This session has no permission prompts.'));
-        return tracker.answer(session, id, answer, from, this.#answerRead(session));
+      open: (session) => (isStructured(session) ? this.#structuredCards(session) : (tracker?.cards(session) ?? [])),
+      blocker: (session) => {
+        if (!isStructured(session)) return tracker?.blocker(session) ?? null;
+        // Any open permission request holds a structured leg's messages, which Claude would otherwise queue behind it.
+        const first = this.#structuredCards(session)[0];
+
+        return first === undefined ? null : { requestId: first.id };
       },
-      screen: (session) => (isStructured(session) ? Promise.resolve(null) : tracker.screen(this.#answerRead(session))),
+      answer: (session, id, answer, from, guard) => {
+        if (isStructured(session)) return this.deps.structured === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : this.#answerStructured(session, id, answer, from, () => guard.check());
+        return tracker === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : tracker.answer(session, id, answer, from, this.#answerRead(session));
+      },
+      screen: (session) => (isStructured(session) || tracker === undefined ? Promise.resolve(null) : tracker.screen(this.#answerRead(session))),
     };
   }
   /** Permission prompts, questions and start prompts read from the session's screen. */

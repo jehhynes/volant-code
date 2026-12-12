@@ -3,7 +3,8 @@ import type { DeliveryOutcome, ResolveGuard, SendGuard } from '@volant/domain/co
 import { HolderError } from '@volant/holder';
 import { StructuredInput } from '../input.js';
 import { CONTROL_MS } from '../live.js';
-import { nativeRequest } from '../requests.js';
+import { permissionLine } from '../requests.js';
+import type { ToolRequest } from '../stream.js';
 import { message, recordedUuid, setup, tick } from './leg.js';
 
 /** A guard that reserves the session's input, or refuses with `refused`, and whose check finds `why`. */
@@ -82,14 +83,17 @@ describe("the operator's answer to a structured request (§8)", () => {
 
     await one.send(`m-${recordedUuid('permission', 0)}`, 'Run this exact shell command');
     await vi.waitFor(() => expect(one.live.reader.open()).toHaveLength(1));
-    return { ...one, card: nativeRequest(one.live.reader.open()[0]!, one.live.uncertain) };
+    return { ...one, card: { id: one.live.reader.open()[0]!.requestId } };
   }
+
+  /** The `control_response` for a permission answer with the decision `decision`. */
+  const answer = (decision: string) => (request: ToolRequest) => permissionLine(request, { decision });
 
   it('is refused while Volant Code is unsure whether Claude still asks', async () => {
     const one = await asking();
 
     one.live.uncertain = 'Volant Code may have missed a question from Claude.';
-    await expect(one.input.answer(one.stored(), one.card.id, 'allow')).rejects.toThrow('Volant Code may have missed a question from Claude.');
+    await expect(one.input.answer(one.stored(), one.card.id, answer('allow'))).rejects.toThrow('Volant Code may have missed a question from Claude.');
     expect(one.holder.writes.filter((line) => line['type'] === 'control_response')).toEqual([]);
   });
 
@@ -97,18 +101,18 @@ describe("the operator's answer to a structured request (§8)", () => {
     const refused = await asking();
 
     refused.holder.writeError = new HolderError('The terminal host refused it.', true);
-    await expect(refused.input.answer(refused.stored(), refused.card.id, 'allow')).rejects.toThrow('The terminal host refused it.');
+    await expect(refused.input.answer(refused.stored(), refused.card.id, answer('allow'))).rejects.toThrow('The terminal host refused it.');
     expect(refused.live.reader.requests.get(refused.card.id)?.unknown ?? null).toBeNull();
     refused.holder.writeError = null;
-    await refused.input.answer(refused.stored(), refused.card.id, 'deny');
+    await refused.input.answer(refused.stored(), refused.card.id, answer('deny'));
     expect(refused.live.reader.open()).toEqual([]);
 
     const lost = await asking();
 
     lost.holder.writeError = new HolderError('The terminal host did not answer.');
-    await expect(lost.input.answer(lost.stored(), lost.card.id, 'allow')).rejects.toThrow('The terminal host did not answer.');
+    await expect(lost.input.answer(lost.stored(), lost.card.id, answer('allow'))).rejects.toThrow('The terminal host did not answer.');
     lost.holder.writeError = null;
-    await expect(lost.input.answer(lost.stored(), lost.card.id, 'allow')).rejects.toThrow('Volant Code does not know whether Claude got the answer: The terminal host did not answer.');
+    await expect(lost.input.answer(lost.stored(), lost.card.id, answer('allow'))).rejects.toThrow('Volant Code does not know whether Claude got the answer: The terminal host did not answer.');
   });
 });
 

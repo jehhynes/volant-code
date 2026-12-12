@@ -1,4 +1,5 @@
 import type { LiveState } from '@volant/domain/contract/provider';
+import type { PermissionEnd } from '@volant/domain/contract/permission';
 import { PERMISSION_PROMPT } from '../view.js';
 
 /**
@@ -32,6 +33,13 @@ export interface ToolRequest {
   answered: boolean;
   /** Why it cannot be answered again: an answer's write whose outcome is unknown. */
   unknown?: string;
+  /** When Volant Code first read it, for the card; absent until the reader's owner sets it. */
+  at?: number;
+  /** Its end was reported (`ended`), or Volant Code wrote its answer, so no later line reports one. */
+  ended?: boolean;
+  /** Volant Code is writing its answer: an end read meanwhile waits in `deferred` until the write's outcome is known. */
+  answering?: boolean;
+  deferred?: PermissionEnd;
 }
 
 /** A tool call of the main agent that runs: its name, the input JSON read so far, and its input once known. */
@@ -56,8 +64,12 @@ export function toolActivity(name: string, input: Json | null): string {
   return short === '' ? name : `${name}: ${short}`;
 }
 
-/** Tools whose request is a question to the operator, not a permission prompt, as the hook markers read them. */
-const WAITING_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
+/** The tool whose request is a question to the operator; every other tool's is a permission prompt, ExitPlanMode's included (design §6.1). */
+const QUESTION_TOOL = 'AskUserQuestion';
+/** Why a request ended that Claude cancelled, as an interrupt does. */
+export const WITHDRAWN = 'Claude withdrew it, as an interrupt does.';
+/** Why a request ended that the reattach found answered while no server followed the session. */
+export const ANSWERED_UNSEEN = 'Claude no longer lists this request as pending.';
 
 /** What a line changed that the caller acts on. */
 export type StreamChange =
@@ -83,7 +95,9 @@ export type StreamChange =
   /** A text block of an API message ended with this text. */
   | { type: 'block'; messageId: string; text: string }
   /** The running tool changed (`activity`). */
-  | { type: 'activity' };
+  | { type: 'activity' }
+  /** A permission request ended by Claude's own evidence: cancelled, its result read without an answer, or answered unseen (design §3.3). */
+  | { type: 'ended'; requestId: string; end: PermissionEnd };
 
 /** An interrupt Volant Code sent and the evidence of its settlement (D3). */
 interface Interrupt {
@@ -157,6 +171,11 @@ export class StreamReader {
   /** `session_crons` from the latest `initialize` answer. */
   crons = 0;
   pid: number | null = null;
+  /**
+   * Each subagent's label by its task ID, from the Agent call its `task_started` names, which a `can_use_tool` request's `agent_id` is taken to
+   * equal, as the terminal's background task IDs equal the hooks' `agent_id` (unmeasured for structured legs).
+   */
+  readonly agents = new Map<string, string>();
   /** `system/init`'s slash commands and skills, from the latest turn. */
   init: { commands: string[]; skills: string[] } | null = null;
   /** Lines were lost (`gap`) or the replay started after the floor: no quiet point counts until a fresh `initialize` and a later `result`. */
@@ -207,6 +226,7 @@ export class StreamReader {
 
         if (request !== undefined && !request.settled) {
           request.settled = true;
+          this.#end(request, { how: 'withdrawn', why: WITHDRAWN }, changes);
           changes.push({ type: 'requests' });
           this.#afterRequest();
         }
@@ -231,7 +251,7 @@ export class StreamReader {
 
           if (this.#recovery === requestId) {
             this.#recovery = null;
-            this.recovered = this.initialized(line);
+            this.recovered = this.initialized(line, changes);
             changes.push({ type: 'requests' });
           }
 
@@ -296,7 +316,7 @@ export class StreamReader {
    * The reattach or post-gap `initialize` answer: its pending requests are the open ones; a request read but not listed and not settled was
    * answered before the server went away (§5.1 step 5). Its `session_state` gives the turn state when no line has.
    */
-  initialized(envelope: Json): boolean {
+  initialized(envelope: Json, changes: StreamChange[] = []): boolean {
     const answer = initializeAnswer(envelope);
 
     if (answer === null) {
@@ -310,8 +330,9 @@ export class StreamReader {
     }
 
     for (const request of this.requests.values()) {
-      if (!request.settled && !listed.has(request.requestId)) {
+      if (!request.settled && !request.answered && !listed.has(request.requestId)) {
         request.answered = true;
+        this.#end(request, { how: 'gone', why: ANSWERED_UNSEEN }, changes);
       }
     }
 
@@ -324,7 +345,7 @@ export class StreamReader {
     const session = answer.state;
 
     if (this.state === null || this.needsEvidence) {
-      this.state = session === 'running' ? { state: 'running', detail: null } : session === 'requires_action' ? this.#waiting() : session === 'idle' ? this.#ended() : this.state;
+      this.state = session === 'running' ? { state: 'running', detail: null } : session === 'requires_action' || this.open().length > 0 ? this.#waiting() : session === 'idle' ? this.#ended() : this.state;
     }
 
     this.#inTurn = session === 'running' || session === 'requires_action';
@@ -407,7 +428,8 @@ export class StreamReader {
 
   /** Starts tracking an interrupt Volant Code sent. */
   interrupting(requestId: string): void {
-    this.interrupt = { requestId, answered: false, result: false, command: this.#running, cancelled: this.#running === null };
+    // With no turn running, as while only a background agent's request is open, no `result` follows.
+    this.interrupt = { requestId, answered: false, result: !this.#inTurn, command: this.#running, cancelled: this.#running === null };
   }
 
   /** Whether the interrupt is settled: its answer, the interrupted turn's `result` and its command's `cancelled` (D3). */
@@ -508,6 +530,7 @@ export class StreamReader {
         if (!request.settled && request.toolUseId !== null && settledNow.includes(request.toolUseId)) {
           request.settled = true;
           any = true;
+          this.#end(request, { how: 'result' }, changes);
         }
       }
 
@@ -545,6 +568,9 @@ export class StreamReader {
           skills: Array.isArray(line['skills']) ? line['skills'].filter((one): one is string => typeof one === 'string') : [],
         };
         break;
+      case 'task_started':
+        this.#agent(line);
+        break;
       case 'background_tasks_changed':
         // A level signal: the set is replaced on each event (D4).
         this.background = Array.isArray(line['tasks']) ? line['tasks'].map((task) => taskKind(object(task)['task_type'])) : [];
@@ -570,7 +596,8 @@ export class StreamReader {
     }
 
     this.#inTurn = false;
-    this.state = limit ? { state: 'failed', detail: 'rate_limit' } : failure !== null ? { state: 'failed', detail: failure } : this.#ended();
+    // A background agent's open permission request keeps the session waiting after the main turn ends.
+    this.state = limit ? { state: 'failed', detail: 'rate_limit' } : this.open().some((one) => one.toolName !== QUESTION_TOOL) ? this.#waiting() : failure !== null ? { state: 'failed', detail: failure } : this.#ended();
     this.#limit = false;
     this.#failure = null;
 
@@ -718,14 +745,37 @@ export class StreamReader {
   }
 
   #afterRequest(): void {
-    this.state = this.open().length > 0 ? this.#waiting() : this.#inTurn ? { state: 'running', detail: null } : this.state;
+    this.state = this.open().length > 0 ? this.#waiting() : this.#inTurn ? { state: 'running', detail: null } : this.state?.state === 'waiting' ? this.#ended() : this.state;
   }
 
-  /** The waiting state of the oldest open request: a permission prompt, or a question for AskUserQuestion. */
+  /** The waiting state of the open requests: a permission prompt while any is one, else a question for AskUserQuestion. */
   #waiting(): { state: LiveState; detail: string | null } {
-    const first = this.open()[0];
+    return { state: 'waiting', detail: this.open().some((one) => one.toolName !== QUESTION_TOOL) ? PERMISSION_PROMPT : null };
+  }
 
-    return { state: 'waiting', detail: first === undefined || WAITING_TOOLS.has(first.toolName) ? null : PERMISSION_PROMPT };
+  /** Reports a permission request's end once; a question's end and one Volant Code answered are not reported, and one read during an answer's write waits for it. */
+  #end(request: ToolRequest, end: PermissionEnd, changes: StreamChange[]): void {
+    if (request.ended === true || request.toolName === QUESTION_TOOL) {
+      return;
+    }
+
+    if (request.answering === true) {
+      request.deferred ??= end;
+      return;
+    }
+
+    request.ended = true;
+    changes.push({ type: 'ended', requestId: request.requestId, end });
+  }
+
+  /** A subagent's task: its label from the Agent call that started it, by the call's `subagent_type`. */
+  #agent(line: Json): void {
+    const task = text(line['task_id']);
+    const type = this.#tools.get(text(line['tool_use_id']) ?? '')?.input?.['subagent_type'];
+
+    if (task !== null && /agent/i.test(String(line['task_type'] ?? ''))) {
+      this.agents.set(task, typeof type === 'string' && type.trim() !== '' ? `${type.trim()} agent` : 'subagent');
+    }
   }
 
   /** The state after a turn: idle, whatever background work still runs (§9, D4), which `background` counts apart. */
@@ -739,6 +789,7 @@ export class StreamReader {
 
     if (request !== undefined) {
       request.answered = true;
+      request.ended = true;
       this.#afterRequest();
     }
   }

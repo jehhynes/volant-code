@@ -3,11 +3,12 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import type { DeliveryOutcome, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import { answerLine } from './requests.js';
 import { initializeAnswer } from './stream.js';
 import { userLine } from './runner.js';
 import { CONTROL_MS, SETTLE_MS } from './live.js';
 import type { Live, StructuredSessions } from './live.js';
+import type { ToolRequest } from './stream.js';
+import type { PermissionEnd } from '@volant/domain/contract/permission';
 
 /** How long a structured send waits for the CLI to queue or start its message before its delivery is uncertain (§6). */
 export const ACCEPT_MS = 10_000;
@@ -107,11 +108,12 @@ export class StructuredInput {
   }
 
   /**
-   * Writes the operator's answer to an open request, under the server's `answer` reservation of the session's input, which the caller holds;
-   * throws why not. Only this writes a `control_response` for a request (§8), and never twice: a write whose outcome is unknown leaves the
+   * Writes the operator's answer to an open request, the `control_response` that `line` makes of it, under the server's `answer` reservation of
+   * the session's input, which the caller holds; returns the request, with the end Claude's own evidence gave it during the write, as a cancel
+   * does, or throws why not. Only this writes a `control_response` for a request (§8), and never twice: a write whose outcome is unknown leaves the
    * request unanswerable.
    */
-  async answer(session: Session, id: string, answer: unknown): Promise<void> {
+  async answer(session: Session, id: string, line: (request: ToolRequest) => object): Promise<{ request: ToolRequest; superseded: PermissionEnd | null }> {
     const live = this.#live(this.ports.session(session.id) ?? session);
     const request = live?.reader.requests.get(id);
 
@@ -125,21 +127,29 @@ export class StructuredInput {
       throw new Error(why);
     }
 
-    const line = answerLine(request, answer);
+    const answer = line(request);
+
+    // Claude may read the answer and run the tool before the write returns: an end read meanwhile waits for the write's outcome.
+    request.answering = true;
 
     try {
-      await this.ports.sessions.write(live, line);
+      await this.ports.sessions.write(live, answer);
     } catch (error) {
       if (!(error instanceof HolderError && (error.refused || error.notSent))) {
         request.unknown = `Volant Code does not know whether Claude got the answer: ${(error as Error).message}`;
-        this.ports.sessions.changed(live);
       }
 
+      this.ports.sessions.answered(live, request, false);
+      this.ports.sessions.changed(live);
       throw error;
     }
 
     live.reader.answer(id);
+
+    const superseded = this.ports.sessions.answered(live, request, true);
+
     this.ports.sessions.changed(live);
+    return { request, superseded };
   }
 
   /**
@@ -161,7 +171,8 @@ export class StructuredInput {
         return why ?? NOT_FOLLOWED;
       }
 
-      if (!live.reader.inTurn) {
+      // An interrupt also withdraws a background agent's open request, after the main turn ended.
+      if (!live.reader.inTurn && live.reader.open().length === 0) {
         return 'No turn runs.';
       }
 

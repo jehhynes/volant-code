@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIVITY_INPUT_CHARS, initializeAnswer, StreamReader, toolActivity } from '../stream.js';
+import { ACTIVITY_INPUT_CHARS, ANSWERED_UNSEEN, initializeAnswer, StreamReader, toolActivity, WITHDRAWN } from '../stream.js';
 import type { StreamChange } from '../stream.js';
 import { recorded, stdout } from './fixtures.js';
 import { PERMISSION_PROMPT } from '../../view.js';
@@ -72,6 +72,88 @@ describe('StreamReader', () => {
 
     expect(reader.open().at(-1)?.toolName).toBe('AskUserQuestion');
     expect(reader.state).toEqual({ state: 'waiting', detail: null });
+  });
+
+  it('waits on a permission while ExitPlanMode is open beside AskUserQuestion, and on a question only while every open request is one', () => {
+    const reader = new StreamReader();
+    const request = (id: string, tool: string) => JSON.stringify({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: {}, tool_use_id: `t-${id}` } });
+
+    reader.line(1, request('q', 'AskUserQuestion'));
+    expect(reader.state).toEqual({ state: 'waiting', detail: null });
+    reader.line(2, request('p', 'ExitPlanMode'));
+    expect(reader.state).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
+    reader.line(3, JSON.stringify({ type: 'control_cancel_request', request_id: 'p' }));
+    expect(reader.state).toEqual({ state: 'waiting', detail: null });
+  });
+
+  it("ends a permission request once from Claude's evidence: cancelled, its result with no answer from here, or answered while unfollowed", () => {
+    const reader = new StreamReader();
+    const request = (id: string, tool = 'Bash') => JSON.stringify({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: {}, tool_use_id: `t-${id}` } });
+    const result = (id: string) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: `t-${id}` }] }, parent_tool_use_id: null });
+    const ends = (changes: StreamChange[]) => changes.flatMap((one) => (one.type === 'ended' ? [[one.requestId, one.end]] : []));
+
+    reader.line(1, request('cancelled'));
+    expect(ends(reader.line(2, JSON.stringify({ type: 'control_cancel_request', request_id: 'cancelled' })))).toEqual([['cancelled', { how: 'withdrawn', why: WITHDRAWN }]]);
+    expect(ends(reader.line(3, JSON.stringify({ type: 'control_cancel_request', request_id: 'cancelled' })))).toEqual([]);
+
+    reader.line(4, request('ran'));
+    expect(ends(reader.line(5, result('ran')))).toEqual([['ran', { how: 'result' }]]);
+
+    // Volant Code's own answer is noted where it is written; its result ends nothing more.
+    reader.line(6, request('mine'));
+    reader.answer('mine');
+    expect(ends(reader.line(7, result('mine')))).toEqual([]);
+
+    // A question's end is never a permission's.
+    reader.line(8, request('q', 'AskUserQuestion'));
+    expect(ends(reader.line(9, result('q')))).toEqual([]);
+
+    reader.line(10, request('unseen'));
+    const answer = { type: 'control_response', response: { subtype: 'success', request_id: 'i', response: { session_state: 'running' }, pending_permission_requests: [] } };
+    const changes: StreamChange[] = [];
+
+    reader.initialized(answer, changes);
+    reader.initialized(answer, changes);
+    expect(ends(changes)).toEqual([['unseen', { how: 'gone', why: ANSWERED_UNSEEN }]]);
+    expect(ends(reader.line(11, result('unseen')))).toEqual([]);
+  });
+
+  it("keeps the session waiting on a background agent's request after the main turn ends or a reattach reads it idle, and idle once it closes", () => {
+    const reader = new StreamReader();
+    const request = JSON.stringify({ type: 'control_request', request_id: 'bg', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: {}, tool_use_id: 't-bg', agent_id: 'a1' } });
+
+    reader.line(1, JSON.stringify({ type: 'command_lifecycle', command_uuid: 'c1', state: 'started' }));
+    reader.line(2, request);
+    reader.line(3, JSON.stringify({ type: 'result', subtype: 'success', is_error: false }));
+    expect(reader.state).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
+    reader.line(4, JSON.stringify({ type: 'control_cancel_request', request_id: 'bg' }));
+    expect(reader.state).toEqual({ state: 'idle', detail: null });
+
+    const again = new StreamReader();
+
+    again.line(1, request);
+    again.gap(false);
+    again.initialized({ type: 'control_response', response: { subtype: 'success', request_id: 'i', response: { session_state: 'idle' }, pending_permission_requests: [JSON.parse(request)] } });
+    expect(again.state).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
+
+    // An interrupt then withdraws the request; with no turn running, its answer alone settles it.
+    again.interrupting('int');
+    again.line(2, JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: 'int', response: { still_queued: [] } } }));
+    expect(again.settled()).toBe(true);
+  });
+
+  it("names a subagent's requests by the Agent call its task started from", () => {
+    const reader = new StreamReader();
+
+    reader.line(1, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_a', name: 'Agent', input: { subagent_type: 'general-purpose', prompt: 'Run it' } }, { type: 'tool_use', id: 'toolu_b', name: 'Agent', input: { prompt: 'Run it' } }] }, parent_tool_use_id: null }));
+    reader.line(2, JSON.stringify({ type: 'system', subtype: 'task_started', task_id: 'agent-a', tool_use_id: 'toolu_a', task_type: 'local_agent' }));
+    reader.line(3, JSON.stringify({ type: 'system', subtype: 'task_started', task_id: 'agent-b', tool_use_id: 'toolu_b', task_type: 'local_agent' }));
+    reader.line(4, JSON.stringify({ type: 'system', subtype: 'task_started', task_id: 'shell', tool_use_id: 'toolu_c', task_type: 'local_bash' }));
+
+    expect([...reader.agents]).toEqual([
+      ['agent-a', 'general-purpose agent'],
+      ['agent-b', 'subagent'],
+    ]);
   });
 
   it('settles an interrupt during a prompt on its answer, the result and the command cancelled; the cancel removes the request', () => {

@@ -3,7 +3,8 @@ import { codeModeSettings } from '../../sessions/codeMode.js';
 import { structuredResumeArgs, structuredStartArgs } from '../args.js';
 import { StreamReader } from '../stream.js';
 import type { ToolRequest } from '../stream.js';
-import { answerLine, DENIED, KEEP_PLANNING, nativeRequest } from '../requests.js';
+import type { CardContext } from '../requests.js';
+import { answerLine, DENIED, KEEP_PLANNING, MAY_COVER, nativeRequest, permissionLine, permissionRequest } from '../requests.js';
 import { recorded, stdout } from './fixtures.js';
 import { structuredCommands } from '../../conversation/adapter.js';
 
@@ -37,78 +38,144 @@ describe('requests as cards (§8)', () => {
     expect(answerLine(asked, { q0: 'apple, plum' })).toEqual(recordedAnswer('multi-select', asked.requestId));
   });
 
-  it('shows ExitPlanMode as the plan with Approve plan and Keep planning', () => {
-    const plan = request('plan', 'ExitPlanMode');
-
-    expect(nativeRequest(plan, null)).toMatchObject({ kind: 'permission', title: expect.stringContaining('Create `hello.txt`'), decisions: [{ id: 'allow', label: 'Approve plan' }, { id: 'deny', label: 'Keep planning' }] });
-    expect(answerLine(plan, 'deny')).toEqual({ type: 'control_response', response: { subtype: 'success', request_id: plan.requestId, response: { behavior: 'deny', message: KEEP_PLANNING } } });
-  });
-
-  it('allows or denies any other tool, and draws a request it cannot answer with no decisions', () => {
-    const bash = request('permission', 'Bash');
-
-    expect(answerLine(bash, 'allow')).toMatchObject({ response: { response: { behavior: 'allow', updatedInput: { command: 'echo hi > out.txt' } } } });
-    expect(answerLine(bash, 'deny')).toMatchObject({ response: { response: { behavior: 'deny', message: DENIED } } });
-    expect(nativeRequest(bash, 'Volant Code may have missed a question from Claude.')).toMatchObject({ decisions: [], uncertain: 'Volant Code may have missed a question from Claude.' });
-  });
-});
-
-describe('what a card says about a request Claude sends', () => {
-  /** A `can_use_tool` request for `tool` with `body` beside its input. */
-  const asked = (tool: string, input: unknown, body: Record<string, unknown> = {}): ToolRequest => ({
-    requestId: 'r1', seq: 1, toolName: tool, toolUseId: null, request: { subtype: 'can_use_tool', tool_name: tool, input, ...body }, settled: false, answered: false,
-  });
-  const title = (tool: string, input: unknown, body?: Record<string, unknown>) => nativeRequest(asked(tool, input, body), null).title;
-
-  it("names a tool's file, path, URL or description, preferring its display name, and only the tool when it says nothing", () => {
-    expect(title('Edit', { file_path: 'src/a.ts', description: 'Fix it' })).toBe('Edit: src/a.ts');
-    expect(title('Glob', { path: 'src' })).toBe('Glob: src');
-    expect(title('WebFetch', { url: 'https://example.com' }, { display_name: 'Fetch' })).toBe('Fetch: https://example.com');
-    expect(title('Task', { description: 'Find the tests' })).toBe('Task: Find the tests');
-    expect(title('mcp__x__y', {}, { description: 'Reads a page' })).toBe('mcp__x__y: Reads a page');
-    expect(title('Bash', { command: '  ' })).toBe('Claude asks to use Bash.');
-    expect(nativeRequest({ ...asked('Bash', null), request: { input: 'none' } }, null).title).toBe('Claude asks to use A tool.');
-  });
-
   it('asks several questions together, takes plain option strings, and cannot answer a question list it cannot read', () => {
-    const card = nativeRequest(asked('AskUserQuestion', { questions: [{ question: 'Colour?', options: ['Red', { label: 'Blue' }, { label: ' ' }, 7] }, { question: 'Size?' }, { options: ['no question'] }] }), null);
+    const many = nativeRequest(asked('AskUserQuestion', { questions: [{ question: 'Colour?', options: ['Red', { label: 'Blue' }, { label: ' ' }, 7] }, { question: 'Size?' }, { options: ['no question'] }] }), null);
 
-    expect(card).toMatchObject({ title: 'Claude asks you some questions', kind: 'question', questions: [{ id: 'q0', question: 'Colour?', options: ['Red', 'Blue'] }, { id: 'q1', question: 'Size?', options: [] }] });
+    expect(many).toMatchObject({ title: 'Claude asks you some questions', kind: 'question', questions: [{ id: 'q0', question: 'Colour?', options: ['Red', 'Blue'] }, { id: 'q1', question: 'Size?', options: [] }] });
     expect(nativeRequest(asked('AskUserQuestion', { questions: 'Colour?' }), null)).toMatchObject({ kind: 'unsupported', questions: [] });
   });
 
-  it('asks to leave plan mode when the plan is missing, and offers no decision while it cannot be answered', () => {
-    expect(nativeRequest(asked('ExitPlanMode', {}), null).title).toBe('Claude asks to leave plan mode.');
-    expect(nativeRequest(asked('ExitPlanMode', { plan: 'Do it.' }), 'Volant Code may have missed a question from Claude.')).toMatchObject({ title: 'Do it.', decisions: [] });
+  it('leaves every other tool to the permission card, so a page of an older build is told to reload', () => {
+    expect(() => answerLine(request('permission', 'Bash'), 'allow')).toThrow('Reload the page to answer this prompt.');
   });
 });
 
-describe('Deny with the operator\'s reason (§16 q7)', () => {
-  const deny = (request: ToolRequest, answer: unknown) => answerLine(request, answer) as { response: { response: Record<string, unknown> } };
+/** A `can_use_tool` request for `tool` with `body` beside its input. */
+const asked = (tool: string, input: unknown, body: Record<string, unknown> = {}): ToolRequest => ({
+  requestId: 'r1', seq: 1, toolName: tool, toolUseId: null, request: { subtype: 'can_use_tool', tool_name: tool, input, ...body }, settled: false, answered: false,
+});
+const context: CardContext = { agents: new Map<string, string>(), covered: new Set<string>(), uncertain: null };
+const card = (one: ToolRequest, more: Partial<typeof context> = {}) => permissionRequest(one, 'L1', 7, { ...context, ...more });
+const response = (one: ToolRequest, decision: string, reason?: string) => (permissionLine(one, { decision, ...(reason === undefined ? {} : { reason }) }) as { response: { request_id: string; response: Record<string, unknown> } }).response;
+/** Spike S5's main-thread request: one exact rule Claude keeps in the project's local settings. */
+const node = asked('Bash', { command: 'node -e "console.log(5)"', description: 'Run node one-liner that prints 5' }, {
+  display_name: 'Bash',
+  permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'node -e "console.log(5)"' }], behavior: 'allow', destination: 'localSettings' }],
+  decision_reason: 'This command requires approval',
+  decision_reason_type: 'other',
+});
 
-  it('offers the card\'s field with Deny and Keep planning only, and none on a card it cannot answer', () => {
-    expect(nativeRequest(request('permission', 'Bash'), null).decisions).toEqual([{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for Deny (optional)' }]);
-    expect(nativeRequest(request('plan', 'ExitPlanMode'), null).decisions).toEqual([{ id: 'allow', label: 'Approve plan' }, { id: 'deny', label: 'Keep planning', reason: 'What to change in the plan (optional)' }]);
-    expect(nativeRequest(request('permission', 'Bash'), 'Volant Code may have missed a question from Claude.').decisions).toEqual([]);
+describe('a structured permission request as its card (design §3, §6.1)', () => {
+  it('names the call, who asks and why, and offers allow once, its rule for the session and in the project, and Deny with words', () => {
+    expect(card(node)).toEqual({
+      id: 'L1:r1',
+      tool: 'Bash',
+      summary: 'node -e "console.log(5)"',
+      detail: 'Run node one-liner that prints 5',
+      asker: { kind: 'main' },
+      why: 'This command requires approval',
+      since: 7,
+      expires: null,
+      decisions: [
+        { id: 'allow', kind: 'allow-once', label: 'Allow once' },
+        { id: 'session', kind: 'allow-always', label: 'Allow `node -e "console.log(5)"` for this session' },
+        { id: 'always', kind: 'allow-always', label: 'Allow `node -e "console.log(5)"` in this project' },
+        { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+      ],
+      more: false,
+      notNow: null,
+    });
   });
 
-  it('sends the operator\'s words after the fixed message\'s opening, and the fixed message for blank words', () => {
+  it('sends the whole suggestion set back as updatedPermissions, kept where Claude offered or rewritten to the session, and never a mode change', () => {
+    const offered = node.request['permission_suggestions'];
+
+    expect(response(node, 'always').response).toEqual({ behavior: 'allow', updatedInput: node.request['input'], updatedPermissions: offered });
+    expect(response(node, 'session').response['updatedPermissions']).toEqual([{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'node -e "console.log(5)"' }], behavior: 'allow', destination: 'session' }]);
+    expect(response(node, 'allow').response).toEqual({ behavior: 'allow', updatedInput: node.request['input'] });
+
+    const withMode = asked('Write', { file_path: 'new.txt', content: 'hi' }, { permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] });
+
+    expect(card(withMode).decisions.map((one) => one.id)).toEqual(['allow', 'deny']);
+    expect(() => response(withMode, 'always')).toThrow('Choose one of the offered answers.');
+  });
+
+  it('names each rule and folder with where it is kept, and shows one button when every one is kept for the session already', () => {
+    const mixed = asked('Bash', { command: 'echo a > sa.txt' }, {
+      permission_suggestions: [
+        { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'echo a *' }], behavior: 'allow', destination: 'localSettings' },
+        { type: 'addDirectories', directories: ['C:\\work\\repo'], destination: 'session' },
+      ],
+    });
+    const folder = asked('Bash', { command: 'echo x > x.txt' }, { permission_suggestions: [{ type: 'addDirectories', directories: ['C:\\work\\repo'], destination: 'session' }] });
+    const tools = asked('WebFetch', { url: 'https://example.com' }, {
+      permission_suggestions: [
+        { type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: 'domain:example.com' }, { toolName: 'mcp__tinymcp__shout' }], destination: 'userSettings' },
+      ],
+    });
+
+    expect(card(mixed).decisions.filter((one) => one.kind === 'allow-always').map((one) => one.label)).toEqual([
+      'Allow `echo a *` and the folder `C:\\work\\repo` for this session',
+      'Allow `echo a *` in this project and the folder `C:\\work\\repo` for this session',
+    ]);
+    expect(card(folder).decisions).toEqual([
+      { id: 'allow', kind: 'allow-once', label: 'Allow once' },
+      { id: 'always', kind: 'allow-always', label: 'Allow the folder `C:\\work\\repo` for this session' },
+      { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
+    ]);
+    expect(card(tools).decisions.find((one) => one.id === 'always')?.label).toBe('Allow `WebFetch(domain:example.com)` and `mcp__tinymcp__shout` in your user settings');
+  });
+
+  it('offers no lasting answer when Claude says not to, or when a suggestion names a place or a rule it cannot say', () => {
+    const offered = node.request['permission_suggestions'];
+    const ids = (body: Record<string, unknown>) => card(asked('Bash', { command: 'ls' }, body)).decisions.map((one) => one.id);
+
+    expect(ids({ permission_suggestions: offered, suppress_always_allow_rule: true })).toEqual(['allow', 'deny']);
+    expect(ids({ permission_suggestions: offered, auto_mode_unchecked: true })).toEqual(['allow', 'deny']);
+    expect(ids({ permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'ls' }], destination: 'cliArg' }] })).toEqual(['allow', 'deny']);
+    expect(ids({ permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'ls' }], behavior: 'deny', destination: 'localSettings' }] })).toEqual(['allow', 'deny']);
+    expect(ids({ permission_suggestions: [{ type: 'addRules', rules: [], destination: 'localSettings' }] })).toEqual(['allow', 'deny']);
+    // A code span cannot show a backtick, so a rule or folder with one is not offered rather than shown as another rule.
+    expect(ids({ permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'echo `pwd` *' }], destination: 'localSettings' }] })).toEqual(['allow', 'deny']);
+    expect(ids({ permission_suggestions: [{ type: 'addDirectories', directories: ['C:\\odd`name'], destination: 'session' }] })).toEqual(['allow', 'deny']);
+    expect(card(asked('Bash', { command: 'ls' }, { auto_mode_unchecked: true })).why).toBe('Auto mode could not check this call.');
+  });
+
+  it("names a subagent by its task's label, else as a subagent, and notes a saved rule that may cover the call", () => {
+    const sub = asked('Bash', { command: 'ls' }, { agent_id: 'a1' });
+
+    expect(card(sub, { agents: new Map([['a1', 'general-purpose agent']]) }).asker).toEqual({ kind: 'agent', label: 'general-purpose agent' });
+    expect(card(sub).asker).toEqual({ kind: 'agent', label: 'subagent' });
+    expect(card(node, { covered: new Set(['r1']) }).why).toBe(`This command requires approval ${MAY_COVER}`);
+    expect(card(asked('Bash', { command: 'ls' }), { covered: new Set(['r2']) }).why).toBeNull();
+  });
+
+  it('shows the plan with Approve plan and Keep planning, and leaving plan mode when the plan is missing', () => {
+    const plan = request('plan', 'ExitPlanMode');
+
+    expect(card(plan)).toMatchObject({ tool: 'ExitPlanMode', summary: 'Context', detail: expect.stringContaining('Create `hello.txt`'), decisions: [{ id: 'allow', kind: 'allow-once', label: 'Approve plan' }, { id: 'deny', kind: 'deny', label: 'Keep planning', reason: { placeholder: 'What to change in the plan (optional)' } }] });
+    expect(card(asked('ExitPlanMode', {}))).toMatchObject({ summary: 'Leave plan mode', detail: null });
+    expect(response(plan, 'deny').response).toEqual({ behavior: 'deny', message: KEEP_PLANNING });
+    expect(response(plan, 'allow').response).toEqual({ behavior: 'allow', updatedInput: plan.request['input'] });
+  });
+
+  it("names a tool's command, file or URL, preferring its display name, and shows no answer while it cannot be answered", () => {
+    expect(card(asked('Edit', { file_path: 'src/a.ts', old_string: 'a', new_string: 'b' }))).toMatchObject({ summary: 'src/a.ts', detail: '- a\n+ b' });
+    expect(card(asked('WebFetch', { url: 'https://example.com', prompt: 'Read it' }, { display_name: 'Fetch' }))).toMatchObject({ tool: 'Fetch', summary: 'https://example.com', detail: 'Read it' });
+    expect(card(asked('mcp__x__y', { page: 2 }))).toMatchObject({ summary: 'mcp__x__y', detail: '{\n  "page": 2\n}' });
+    expect(card(request('permission', 'Bash'), { uncertain: 'Volant Code may have missed a question from Claude.' })).toMatchObject({ decisions: [], notNow: 'Volant Code may have missed a question from Claude.' });
+  });
+});
+
+describe("Deny with the operator's reason (§16 q7)", () => {
+  it("sends the operator's words after the fixed message's opening, and the fixed message for blank words", () => {
     const bash = request('permission', 'Bash');
     const plan = request('plan', 'ExitPlanMode');
 
-    expect(deny(bash, { decision: 'deny', reason: '  Use yarn, not npm.  ' })).toEqual({ type: 'control_response', response: { subtype: 'success', request_id: bash.requestId, response: { behavior: 'deny', message: 'The operator denied this in Volant Code: Use yarn, not npm.' } } });
-    expect(deny(plan, { decision: 'deny', reason: 'Add a test step.' }).response.response).toEqual({ behavior: 'deny', message: 'The operator wants to keep planning: Add a test step.' });
-    expect(deny(bash, { decision: 'deny', reason: '   ' }).response.response).toEqual({ behavior: 'deny', message: DENIED });
-    expect(deny(plan, { decision: 'deny' }).response.response).toEqual({ behavior: 'deny', message: KEEP_PLANNING });
-  });
-
-  it('refuses words with Allow and an answer of another shape', () => {
-    const bash = request('permission', 'Bash');
-
-    expect(() => answerLine(bash, { decision: 'allow', reason: 'Go.' })).toThrow('Expected Allow or Deny.');
-    expect(() => answerLine(bash, { decision: 'deny', reason: 7 })).toThrow('Expected Allow or Deny.');
-    expect(() => answerLine(bash, { decision: 'deny', reason: 'x', also: 'y' })).toThrow('Expected Allow or Deny.');
-    expect(() => answerLine(bash, ['deny'])).toThrow('Expected Allow or Deny.');
+    expect(response(bash, 'deny', '  Use yarn, not npm.  ')).toEqual({ subtype: 'success', request_id: bash.requestId, response: { behavior: 'deny', message: 'The operator denied this in Volant Code: Use yarn, not npm.' } });
+    expect(response(plan, 'deny', 'Add a test step.').response).toEqual({ behavior: 'deny', message: 'The operator wants to keep planning: Add a test step.' });
+    expect(response(bash, 'deny', '   ').response).toEqual({ behavior: 'deny', message: DENIED });
+    expect(response(plan, 'deny').response).toEqual({ behavior: 'deny', message: KEEP_PLANNING });
   });
 });
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { LimitReading, Session } from '@volant/domain/model';
 import type { LiveState, ProviderEvent } from '@volant/domain/contract/provider';
 import type { LogLevel } from '@volant/domain/contract/log';
+import type { PermissionEnd } from '@volant/domain/contract/permission';
 import type { HolderAccess, HolderLookup, PipeTail } from '@volant/holder';
 import { StreamReader } from './stream.js';
 import type { StreamChange, ToolRequest } from './stream.js';
@@ -19,6 +20,8 @@ export const LIVE_TEXT_MS = 250;
 export const MISSED = 'Volant Code may have missed a question from Claude.';
 /** Why a request read from the kept lines cannot be answered yet: the reattach `initialize` has not said whether it is still pending. */
 export const CHECKING = 'Volant Code is checking whether Claude still asks this.';
+/** Why an open permission request ended when its launch's process did. */
+export const PROCESS_ENDED = "The session's process ended.";
 
 /** What the stream tells the conversation: a message the CLI accepted or dropped, the requests changed, or a note for the conversation. */
 export interface StreamListener {
@@ -38,6 +41,8 @@ export interface StreamListener {
   activity(sessionId: string): void;
   /** A text block of the API message `messageId` ended with `text`, at once, whatever the page was last shown. */
   finished(sessionId: string, messageId: string, text: string): void;
+  /** A permission request of the launch ended by the stream's evidence or the launch's end, each once (design §3.3). */
+  permissionEnded(sessionId: string, launch: string, request: ToolRequest, end: PermissionEnd): void;
 }
 
 export interface StructuredPorts {
@@ -86,6 +91,8 @@ export class Live {
   textTimer: { cancel(): void } | null = null;
   /** Notes that follow texts waiting for the throttle, sent after them. */
   readonly notes: Array<{ text: string; after: string | null }> = [];
+  /** Requests open when the operator saved the rules of another request's same suggestion set, whose cards say the rule may cover them. */
+  readonly covered = new Set<string>();
 
   constructor(
     readonly sessionId: string,
@@ -133,7 +140,7 @@ export class StructuredSessions {
     }
 
     if (known !== undefined && known.launch !== launch) {
-      this.drop(sessionId);
+      this.drop(sessionId, 'The session was launched again.');
     }
 
     const live = known?.launch === launch ? known : new Live(sessionId, launch, holder);
@@ -195,8 +202,11 @@ export class StructuredSessions {
     }
   }
 
-  /** Stops following the session; its process keeps running and its lines stay kept above the floor. */
-  drop(sessionId: string): void {
+  /**
+   * Stops following the session; its process keeps running and its lines stay kept above the floor. `ended`: why its launch is over, which ends
+   * its open permission requests `gone`.
+   */
+  drop(sessionId: string, ended?: string): void {
     const live = this.#lives.get(sessionId);
 
     if (live === undefined) {
@@ -204,6 +214,11 @@ export class StructuredSessions {
     }
 
     this.#lives.delete(sessionId);
+
+    if (ended !== undefined && !this.#closed) {
+      for (const request of live.reader.open()) this.#ended(live, request, { how: 'gone', why: ended });
+    }
+
     live.ackTimer?.cancel();
     live.textTimer?.cancel();
     live.textTimer = null;
@@ -364,11 +379,49 @@ export class StructuredSessions {
     return live === undefined || live.launch !== launch || !live.replayed ? null : live.reader.activity();
   }
 
-  /** The session's open requests and why they cannot be answered, if so. */
-  requests(sessionId: string, launch: string | null): { open: ToolRequest[]; uncertain: string | null } {
+  /** The session's open requests, why they cannot be answered, if so, its subagents' labels and the requests a saved rule may cover. */
+  requests(sessionId: string, launch: string | null): { open: ToolRequest[]; uncertain: string | null; agents: ReadonlyMap<string, string>; covered: ReadonlySet<string> } {
     const live = this.#lives.get(sessionId);
 
-    return live === undefined || live.launch !== launch ? { open: [], uncertain: null } : { open: live.reader.open(), uncertain: live.uncertain };
+    return live === undefined || live.launch !== launch ? { open: [], uncertain: null, agents: new Map(), covered: new Set() } : { open: live.reader.open(), uncertain: live.uncertain, agents: live.reader.agents, covered: live.covered };
+  }
+
+  /**
+   * An answer's write ended: the end read during it is reported now when nothing was written, or when it was a cancel or the process's end, which
+   * Claude had before it read the answer; that end is returned, so the answer is not noted too.
+   */
+  answered(live: Live, request: ToolRequest, written: boolean): PermissionEnd | null {
+    const deferred = request.deferred ?? null;
+
+    request.answering = false;
+    delete request.deferred;
+
+    if (written) {
+      request.ended = true;
+    }
+
+    if (deferred === null || (written && deferred.how !== 'withdrawn' && deferred.how !== 'gone')) {
+      return null;
+    }
+
+    request.ended = false;
+    this.#ended(live, request, deferred);
+    return deferred;
+  }
+
+  /** Reports a request's end to the listeners, once: the reader marks it reported. One read while its answer is written waits for the write. */
+  #ended(live: Live, request: ToolRequest, end: PermissionEnd): void {
+    if (request.ended === true || request.toolName === 'AskUserQuestion') {
+      return;
+    }
+
+    if (request.answering === true) {
+      request.deferred ??= end;
+      return;
+    }
+
+    request.ended = true;
+    for (const listener of this.#listeners) listener.permissionEnded(live.sessionId, live.launch, request, end);
   }
 
   #line(live: Live, seq: number, line: string): void {
@@ -378,6 +431,8 @@ export class StructuredSessions {
     }
 
     const changes = live.reader.line(seq, line);
+
+    if (changes.some((change) => change.type === 'requests')) for (const request of live.reader.open()) request.at ??= this.ports.now();
 
     for (const change of changes) {
       this.#change(live, change);
@@ -428,6 +483,12 @@ export class StructuredSessions {
         break;
       case 'replayed':
         break;
+      case 'ended': {
+        const request = live.reader.requests.get(change.requestId);
+
+        if (request !== undefined) for (const listener of this.#listeners) listener.permissionEnded(live.sessionId, live.launch, request, change.end);
+        break;
+      }
       case 'text':
         live.texts.set(change.messageId, { blocks: change.blocks, command: change.command });
 
@@ -590,7 +651,7 @@ export class StructuredSessions {
     const session = this.ports.session(live.sessionId);
 
     if (this.#lives.get(live.sessionId) === live) {
-      this.drop(live.sessionId);
+      this.drop(live.sessionId, PROCESS_ENDED);
     }
 
     if (session === null || live.expectExit || session.launchId !== live.launch || session.state === 'ended' || session.state === 'starting' || heldOf(session)?.switching !== undefined || this.ports.ending(live.sessionId)) {

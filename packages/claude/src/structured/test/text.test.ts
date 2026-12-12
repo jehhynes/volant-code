@@ -80,6 +80,7 @@ function setup(store = new MemoryConversations(), holder = new ReplayHolder('mul
     text: (_session, messageId, blocks, command) => conversation.stream(messageId, blocks, command),
     activity: () => {},
     finished: (_session, _messageId, text) => conversation.finished(text),
+    permissionEnded: () => {},
   });
 
   const input = new StructuredInput({ sessions, session: () => stored, now: () => clock, log: () => {} });

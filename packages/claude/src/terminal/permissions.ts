@@ -310,17 +310,17 @@ export function identifies(dialog: PermissionDialog, request: TrackedRequest): b
   }
 }
 
-const inputOf = (request: TrackedRequest): Json => (typeof request.input === 'object' && request.input !== null && !Array.isArray(request.input) ? (request.input as Json) : {});
+const inputOf = (request: Pick<TrackedRequest, 'input'>): Json => (typeof request.input === 'object' && request.input !== null && !Array.isArray(request.input) ? (request.input as Json) : {});
 
 /** The call's one line for the card: a command, a file's path, a URL, or the tool's name. */
-export function requestSummary(request: TrackedRequest): string {
+export function requestSummary(request: Pick<TrackedRequest, 'tool' | 'input'>): string {
   const input = inputOf(request);
 
   return text(input['command']) ?? text(input['file_path']) ?? text(input['url']) ?? request.tool;
 }
 
 /** The call's whole input for the card's Details: an edit's change, a file's content, a fetch's prompt, else its JSON; null when the summary says it all. */
-export function requestDetail(request: TrackedRequest): string | null {
+export function requestDetail(request: Pick<TrackedRequest, 'input'>): string | null {
   const input = inputOf(request);
   const old = text(input['old_string']);
   const next = text(input['new_string']);

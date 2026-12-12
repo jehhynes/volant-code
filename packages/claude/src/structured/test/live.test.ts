@@ -5,10 +5,19 @@ import { HolderError } from '@volant/holder';
 import { heldRecord } from '../../sessions/record.js';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { ClaudeRunner } from '../dispatch.js';
-import { LIVE_TEXT_MS, MISSED } from '../live.js';
-import { nativeRequest } from '../requests.js';
+import { LIVE_TEXT_MS, MISSED, PROCESS_ENDED } from '../live.js';
+import { MAY_COVER, permissionLine, permissionRequest } from '../requests.js';
+import type { Live } from '../live.js';
+import { WITHDRAWN } from '../stream.js';
 import { recorded } from './fixtures.js';
 import { recordedUuid, session, setup, tick } from './leg.js';
+
+/** The oldest open request of a followed launch as its permission card. */
+function card(live: Live) {
+  const request = live.reader.open()[0]!;
+
+  return permissionRequest(request, 'L1', 0, { agents: live.reader.agents, covered: live.covered, uncertain: request.unknown ?? live.uncertain });
+}
 
 describe('a structured leg followed through the holder', () => {
   it("sends a message as a user line under its ID's UUID, sent once the CLI queues it, with each state the stream shows sent under its launch", async () => {
@@ -60,16 +69,16 @@ describe('a structured leg followed through the holder', () => {
     await send(`m-${recordedUuid('permission', 0)}`, 'Run this exact shell command');
     await vi.waitFor(() => expect(live.reader.open()).toHaveLength(1));
 
-    const card = nativeRequest(live.reader.open()[0]!, live.uncertain);
+    const id = live.reader.open()[0]!.requestId;
 
-    expect(card).toMatchObject({ kind: 'permission', title: 'Bash: echo hi > out.txt', decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny' }] });
+    expect(card(live)).toMatchObject({ id: `L1:${id}`, tool: 'Bash', summary: 'echo hi > out.txt', decisions: [{ id: 'allow', label: 'Allow once' }, { id: 'session' }, { id: 'always' }, { id: 'deny', label: 'Deny' }] });
     expect(stored()).toMatchObject({ state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([]);
 
-    await input.answer(stored(), card.id, 'deny');
-    expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([{ type: 'control_response', response: { subtype: 'success', request_id: card.id, response: { behavior: 'deny', message: 'The operator denied this in Volant Code.' } } }]);
+    await input.answer(stored(), id, (request) => permissionLine(request, { decision: 'deny' }));
+    expect(holder.writes.filter((one) => one['type'] === 'control_response')).toEqual([{ type: 'control_response', response: { subtype: 'success', request_id: id, response: { behavior: 'deny', message: 'The operator denied this in Volant Code.' } } }]);
     expect(live.reader.open()).toEqual([]);
-    await expect(input.answer(stored(), card.id, 'allow')).rejects.toThrow('Claude no longer asks this.');
+    await expect(input.answer(stored(), id, (request) => permissionLine(request, { decision: 'allow' }))).rejects.toThrow('Claude no longer asks this.');
   });
 
   it('settles an interrupt on its answer, the turn result and the cancelled command, keeping a queued message to run as its own turn (D3)', async () => {
@@ -193,7 +202,7 @@ describe('a structured leg reattached after a server restart (G-R, D1)', () => {
 
     await vi.waitFor(() => expect(live.uncertain).toBeNull());
     expect(live.reader.open().map((one) => one.requestId)).toEqual([request['request_id']]);
-    expect(nativeRequest(live.reader.open()[0]!, live.uncertain).decisions).toHaveLength(2);
+    expect(card(live).decisions).toHaveLength(4);
     expect(writes.every((one) => !one.includes('control_response'))).toBe(true);
   });
 
@@ -216,7 +225,7 @@ describe('a structured leg reattached after a server restart (G-R, D1)', () => {
 
     two.fire(10_000);
     await vi.waitFor(() => expect(quiet.uncertain).toBe(MISSED));
-    expect(nativeRequest(quiet.reader.open()[0]!, quiet.uncertain)).toMatchObject({ uncertain: MISSED, decisions: [] });
+    expect(card(quiet)).toMatchObject({ notNow: MISSED, decisions: [] });
     expect(two.heard).toContainEqual(['note', 's1', MISSED, null]);
     expect(writes.every((line) => !line.includes('control_response'))).toBe(true);
   });
@@ -337,7 +346,7 @@ describe('the live text of a structured leg', () => {
     const live = await sessions.follow('s1', 'L1', holder.access(), true);
     const shown: Array<string | null> = [];
 
-    sessions.listen({ ...{ accepted() {}, dropped() {}, requests() {}, note() {}, leftCodeMode() {}, text() {}, finished() {} }, activity: () => shown.push(sessions.activity('s1', 'L1')) });
+    sessions.listen({ ...{ accepted() {}, dropped() {}, requests() {}, note() {}, leftCodeMode() {}, text() {}, finished() {}, permissionEnded() {} }, activity: () => shown.push(sessions.activity('s1', 'L1')) });
     void sessions.control(live, { subtype: 'initialize' });
     await tick();
     await send(`m-${recordedUuid('multiturn', 0)}`);
@@ -400,7 +409,7 @@ describe('which structured legs a roster read follows, and what dropping one end
     await send(`m-${recordedUuid('permission', 0)}`, 'Run this exact shell command');
     await vi.waitFor(() => expect(live.reader.open()).toHaveLength(1));
     expect(sessions.requests('s1', 'L1').open.map((one) => one.requestId)).toEqual([live.reader.open()[0]!.requestId]);
-    expect(sessions.requests('s1', 'L2')).toEqual({ open: [], uncertain: null });
+    expect(sessions.requests('s1', 'L2')).toMatchObject({ open: [], uncertain: null });
   });
 
   it("rejects the dropped launch's waiting control requests, acceptances and waits", async () => {

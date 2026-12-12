@@ -64,6 +64,7 @@ export function setup(name: string, patch: Partial<Session> = {}) {
     text: (...args) => heard.push(['text', ...args]),
     activity: (...args) => heard.push(['activity', ...args]),
     finished: (...args) => heard.push(['finished', ...args]),
+    permissionEnded: (...args) => heard.push(['ended', ...args]),
   };
 
   sessions.listen(listener);
