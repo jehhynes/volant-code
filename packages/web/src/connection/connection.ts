@@ -83,6 +83,8 @@ export class Connection {
   local: boolean | null = null;
   /** The environment's ID as its server last gave it; null before it answered. */
   environmentId: string | null = null;
+  /** The capabilities the server's protocol names, such as `start-elsewhere`, as of its last ping; none before one. */
+  capabilities: readonly string[] = [];
   #source: Stream | null = null;
   #attempts = 0;
   #retry: unknown = null;
@@ -345,6 +347,13 @@ export class Connection {
       }
 
       this.environmentId = answer.environment ?? null;
+
+      const capabilities = answer.protocol?.capabilities ?? [];
+
+      if (capabilities.join(' ') !== this.capabilities.join(' ')) {
+        this.capabilities = capabilities;
+        this.deps.changed();
+      }
 
       // Another environment is checked before anything goes to it: its ID, then its protocol (the page's own is today's Update ready).
       const fit = this.deps.environment.own ? 'fits' : protocolFit(PROTOCOL, answer.protocol ?? null);

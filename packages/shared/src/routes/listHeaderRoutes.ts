@@ -187,6 +187,8 @@ export const pageRowSchema = viewOf<PageRow>({
   issue: absentOr(objectOf<PageRowIssue>({ tone: oneOf<IconTone>('muted', 'attention', 'error'), text: stringSchema })),
   search: stringSchema,
   order: absentOr(arrayOf(numberSchema)),
+  startElsewhere: absentOr(viewOf<NonNullable<PageRow['startElsewhere']>>({ source: stringSchema, kind: stringSchema, sourceKey: stringSchema, url: stringSchema, shown: nullOr(stringSchema) })),
+  workedIn: absentOr(stringSchema),
 });
 
 /** A group of the page's list, with its rows. */

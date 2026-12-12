@@ -8,6 +8,7 @@ import { SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { IconTone, SessionIcon } from '@volant/shared/list/marks';
 import { timeAgo as ago, timeAt } from '@volant/shared/time';
 import { LINK_LABEL_MAX, ListShownContext, rowKey, titleTooltip } from '../list/listState.js';
+import type { ListRow } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -112,6 +113,7 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
   const actions = row.actions;
   const commands = row.opens;
   const key = rowKey(row);
+  const { startTitle } = row as ListRow;
   const item = (attrs: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes = ''): VNode => (
     <li role="none">
       <MenuItem attrs={{ class: `menu-row${classes === '' ? '' : ` ${classes}`}`, 'data-row': key, ...attrs }} press={press} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? attrs['title']}>
@@ -125,7 +127,7 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     close();
     press(on, event);
   };
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id)), action.icon, action.label);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id, ...(action.id === 'start' && startTitle !== undefined ? { title: startTitle } : {}) }, chosen((on) => on.act(key, action.id)), action.icon, action.label);
   const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).map(act);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
@@ -205,7 +207,7 @@ function Actions({ row, dot, workItem, closeOn }: { row: PageRow | null; dot: Do
   return (
     <>
       {main === undefined ? null : (
-        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? main.label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
+        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? (main.id === 'start' ? (row as ListRow).startTitle : undefined) ?? main.label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
           <span class="row-main-label">{main.label}</span>
         </button>

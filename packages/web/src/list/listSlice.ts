@@ -12,6 +12,8 @@ import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
 import type { ListRow } from './listState.js';
+import { startTargets, withStarts } from './startTargets.js';
+import type { PendingStart } from './pendingStarts.js';
 
 const NO_HARNESSES: readonly HarnessDescriptor[] = [];
 
@@ -45,7 +47,14 @@ export interface ProjectChoice {
 /** One environment as the list reads it: its connection's locality, whether commands can go to it, and its ID. */
 export interface ListEnvironment {
   readonly environment: Environment;
-  readonly link: { local(): boolean; connected(): boolean; id(): string | null };
+  readonly link: { local(): boolean; connected(): boolean; id(): string | null; capabilities?(): readonly string[] };
+}
+
+/** The starts sent to other environments that no answer settled yet (pendingStarts.ts), which withhold Start from their tickets' rows. */
+export interface ListStarts {
+  of(project: string, url: string): Pick<PendingStart, 'machine' | 'state' | 'destination'> | null;
+  get(): unknown;
+  subscribe(listener: () => void): () => void;
 }
 
 /** The groups' order, Blocked on you and Snoozed showing only while they have rows; a group of another name goes last. */
@@ -141,6 +150,7 @@ export function listSlice(
   shown: () => string | null = () => null,
   storage: { read(key: string): string | null; write(key: string, value: string): unknown } | null = null,
   now: () => number = () => Date.now(),
+  starts: ListStarts | null = null,
 ) {
   const sent = store.own<'environmentLists', { readonly lists: ReadonlyMap<string, Sent>; readonly project: string | null }>('environmentLists', { lists: new Map(), project: storage?.read(PROJECT_KEY) ?? null });
   const slice = store.own<'list', Listed>('list', { groups: [], header: null });
@@ -184,7 +194,7 @@ export function listSlice(
   /** Merges the lists again; `sent` for an environment's own event, which every listener hears as a list event, changed or not. */
   const merge = (sent = false): void => {
     const shownNow = ofProject();
-    const inputs = shownNow.flatMap((one) => [one.environment.address, one.list, one.link.local(), one.link.id()]);
+    const inputs = [starts?.get(), ...shownNow.flatMap((one) => [one.environment.address, one.list, one.link.local(), one.link.id(), one.link.connected(), one.link.capabilities?.()])];
 
     // A change of another environment's connection that shows or hides nothing leaves the list as it was.
     if (!sent && inputs.length === made.length && inputs.every((one, at) => one === made[at])) {
@@ -195,7 +205,31 @@ export function listSlice(
 
     const lists = shownNow.map((one) => ({ own: one.environment.own, address: one.environment.address, id: one.link.id(), groups: one.link.local() ? one.list.groups : withoutVsCode(one.list.groups) }));
 
-    slice.set({ groups: mergeGroups(lists, now()), header: (managing() ?? shownNow[0])?.list.header ?? null });
+    slice.set({ groups: withStartChoices(mergeGroups(lists, now()), shownNow), header: (managing() ?? shownNow[0])?.list.header ?? null });
+  };
+  /**
+   * The merged groups with where each managing environment's row may start its ticket (startTargets.ts), and Start withheld from a row whose
+   * ticket has a start pending.
+   */
+  const withStartChoices = (groups: readonly ListGroup[], shownNow: ReturnType<typeof ofProject>): ListGroup[] => {
+    const places = shownNow.map((one) => ({ address: one.environment.address, id: one.link.id(), name: environmentName(one.environment), connected: one.link.connected(), capabilities: one.link.capabilities?.() ?? [], header: one.list.header }));
+    const ownId = shownNow.find((one) => one.environment.own)?.link.id() ?? null;
+    const project = shownNow[0]?.project.key ?? '';
+
+    return groups.map((group) => ({
+      ...group,
+      rows: group.rows.map((row) => {
+        const at = row.environmentId ?? ownId;
+        // By the ticket's URL, so a row that stopped offering a start elsewhere, as once snoozed, still withholds Start; the destination's own row keeps its controls.
+        const pending = row.workItemId === null || row.url === '' ? null : (starts?.of(project, row.url) ?? null);
+
+        if (pending !== null && pending.destination !== at) {
+          return withStarts(row, null, { machine: pending.machine, unknown: pending.state === 'unknown' });
+        }
+
+        return row.startElsewhere === undefined ? row : withStarts(row, startTargets(row, at, places), null);
+      }),
+    }));
   };
   const rows = (): readonly ListRow[] => slice.get().groups.flatMap((group) => group.rows);
   /** The header of the environment that supplied a row: another environment's by its address, the page's own for its own rows. */
@@ -214,8 +248,9 @@ export function listSlice(
     return id === null ? null : (rows().find((one) => one.workItemId === id && inShown(one)) ?? null);
   };
 
-  // A connection that goes or comes back hides or shows its environment's rows.
+  // A connection that goes or comes back hides or shows its environment's rows, and a start sent or settled changes its ticket's row.
   environments.subscribe(() => merge());
+  starts?.subscribe(() => merge());
 
   return {
     // ---- Selectors ----
@@ -286,6 +321,15 @@ export function listSlice(
     managing: (): string | null => managing()?.environment.address ?? null,
     /** Whether the environments of the open project give it different managing environments. */
     managedTwice: (): boolean => new Set(ofProject().map(namedBy)).size > 1,
+    /**
+     * The machine names of the open project's environments whose definition leaves `managedBy` out, while more than one runs the project: a
+     * ticket starts in another environment only once every one names its manager (startTargets.ts).
+     */
+    managerLeftOut: (): readonly string[] => {
+      const all = ofProject();
+
+      return all.length < 2 ? [] : all.filter((one) => (one.list.header?.project?.managedBy ?? null) === null).map((one) => environmentName(one.environment));
+    },
 
     // ---- Writes ----
     /** Takes one event of an environment's stream. */

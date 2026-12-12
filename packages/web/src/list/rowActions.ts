@@ -16,6 +16,9 @@ import type { Store } from '../shell/store.js';
 import type { Toast } from '../shell/toast.js';
 import type { ListRow } from './listState.js';
 import type { ListSlice } from './listSlice.js';
+import { byTriage, placeOf, START_IN } from './startTargets.js';
+import type { StartPlace } from './startTargets.js';
+import type { PendingStarts } from './pendingStarts.js';
 
 export interface RowAction {
   /** The dialog over the page that asks before a control or picks a snooze, with what is entered in it; null with none. */
@@ -41,7 +44,7 @@ export interface RowActionPorts {
  * Adds the slice to the store and gives its selectors and commands. `list` gives the rows and the selected work item's, `session` the scope a
  * control names, and `toast` shows why a control failed.
  */
-export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListSlice, 'row' | 'rowByKey'>, session: Pick<SessionSlice, 'scope'>, toast: Pick<Toast, 'show' | 'clear'>) {
+export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListSlice, 'row' | 'rowByKey'>, session: Pick<SessionSlice, 'scope'>, toast: Pick<Toast, 'show' | 'clear'>, starts: Pick<PendingStarts, 'start'> | null = null) {
   const slice = store.own<'rowAction', RowAction>('rowAction', { dialog: null, acting: false });
   /** The commands of the environment that holds a row: a row menu's control goes there, the selected work item's once it shows. */
   const clientOf = (row: ListRow): Pick<RowActionPorts, 'callRoute' | 'newOp'> => ports.clientOf?.(row.environment ?? null) ?? ports;
@@ -59,7 +62,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
    * Runs a row's control, named by its ID: `row-action` on the selected work item, or `pool-action` on a pool ticket; the server checks again that
    * its row still offers it.
    */
-  const run = async (key: string, { id, label }: PageAction, extra: RowControl): Promise<void> => {
+  const run = async (key: string, { id, label }: Pick<PageAction, 'id' | 'label'>, extra: RowControl): Promise<void> => {
     const row = list.rowByKey(key);
 
     slice.set({ ...slice.get(), acting: true });
@@ -73,6 +76,49 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
 
     slice.set({ dialog: null, acting: false });
     showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);
+  };
+  /**
+   * Starts the row's ticket in another environment (`start-ticket`): the playbook chosen, else none, which leaves it to triage there, and the
+   * guidance given; pending until an answer settles it (pendingStarts.ts).
+   */
+  const startIn = (row: ListRow, place: StartPlace, sent: RowControl): void => {
+    const elsewhere = row.startElsewhere;
+
+    if (elsewhere === undefined || row.startIn === undefined || starts === null) {
+      return;
+    }
+
+    const choice = sent.choice ?? null;
+
+    starts.start({
+      destination: place.id,
+      address: place.address,
+      machine: place.name,
+      ref: row.ref ?? row.ticket,
+      title: row.title,
+      input: { opId: ports.newOp(), project: row.startIn.project, source: elsewhere.source, kind: elsewhere.kind, sourceKey: elsewhere.sourceKey, url: elsewhere.url, shown: elsewhere.shown, playbook: choice === null || choice === byTriage(place.name) ? null : choice, guidance: sent.text?.trim() || null },
+    });
+    slice.set({ dialog: null, acting: false });
+    showError(null);
+  };
+  /**
+   * Start in <machine>… on the managing environment's own row: its Start with guidance…, or Start when nothing is given; another place's
+   * entry starts the ticket there.
+   */
+  const startEntry = (key: string, dialog: FormDialog, sent: RowControl): void => {
+    const row = list.rowByKey(key);
+    const place = row === null ? null : placeOf(row.startIn, dialog.action.id);
+
+    if (row === null || place === null) {
+      slice.set({ dialog: null, acting: false });
+      showError('This ticket can no longer start there.');
+    } else if (!place.managing) {
+      startIn(row, place, sent);
+    } else if ((sent.text ?? '').trim() === '' && (sent.choice ?? null) === null) {
+      void run(key, { id: 'start', label: 'Start' }, {});
+    } else {
+      void run(key, { id: 'start-with-guidance', label: 'Start with guidance…' }, sent);
+    }
   };
   /**
    * Asks where the open dialog's conversation may continue and how big it is; the answer fills the dialog it was asked for, unless that dialog
@@ -128,7 +174,12 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
         return;
       }
 
-      if (action.form === null) {
+      const place = id === 'start' ? placeOf(row.startIn, id) : null;
+
+      // Start goes where its tooltip says: another environment's start needs no form.
+      if (place !== null && !place.managing) {
+        startIn(row, place, {});
+      } else if (action.form === null) {
         void run(key, action, {});
       } else {
         const dialog = formDialog(key, action, action.form, ports.now());
@@ -161,7 +212,11 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
       const { dialog, acting } = slice.get();
 
       if (dialog !== null && !acting) {
-        void (dialog.handoff === undefined ? run(dialog.row, dialog.action, sent) : continueOn(dialog, sent));
+        if (dialog.action.id.startsWith(START_IN)) {
+          startEntry(dialog.row, dialog, sent);
+        } else {
+          void (dialog.handoff === undefined ? run(dialog.row, dialog.action, sent) : continueOn(dialog, sent));
+        }
       }
     },
     /** Closes the dialog. */

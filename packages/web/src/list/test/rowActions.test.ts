@@ -6,6 +6,9 @@ import type { RowActionPorts } from '../rowActions.js';
 import { rowKey } from '../listState.js';
 import { Store } from '../../shell/store.js';
 import { listRow, mainText, pageForm, scope } from '../../test/pageFixtures.js';
+import { formSent } from '../../dialogs/dialogModel.js';
+import { withStarts } from '../startTargets.js';
+import type { PendingStart } from '../pendingStarts.js';
 
 const comment: PageAction = { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes', form: pageForm('Add a comment', 'Add comment', { fields: [mainText()] }) };
 const done: PageAction = { id: 'done', label: 'Mark done', icon: 'check', group: 'state', form: null };
@@ -145,5 +148,63 @@ describe("a row's controls (rowActions.ts)", () => {
     actions.choose(rowKey(laptopRow), 'start');
     await new Promise((resolve) => setImmediate(resolve));
     expect(sentTo).toEqual(['https://laptop.example.ts.net /v1/conversation/pool-action']);
+  });
+
+  describe('on a row whose ticket may start in another environment', () => {
+    const guided: PageAction = { id: 'start-with-guidance', label: 'Start with guidance…', icon: 'comment', group: 'work', form: pageForm('Start with guidance', 'Start', { fields: [{ kind: 'choice', key: 'choice', label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, mainText()] }) };
+    const start: PageAction = { id: 'start', label: 'Start', icon: 'play', group: 'main', form: null };
+    const desk = { address: 'https://desk.example.ts.net', id: 'env-a', name: 'desk', managing: true };
+    const laptop = { address: 'https://laptop.example.ts.net', id: 'env-b', name: 'laptop', managing: false };
+    const elsewhere = { source: 'board', kind: 'github', sourceKey: '7', url: 'https://github.com/acme/app/issues/7', shown: 'dev:build' };
+    /** Row 1, waiting for Start, whose ticket starts on the laptop by default, or on this computer. */
+    const choose = (place: 'laptop' | 'desk') => {
+      const started: Array<Omit<PendingStart, 'state'>> = [];
+      const row = withStarts(listRow(1, { ref: '#7', title: 'Fix the cache', actions: [start, guided], startElsewhere: elsewhere }), { project: 'acme', default: place === 'laptop' ? laptop : desk, others: [place === 'laptop' ? desk : laptop] }, null);
+      const calls: Array<{ path: string; input: Record<string, unknown> }> = [];
+      const ports: RowActionPorts = { callRoute: (route, input) => (calls.push({ path: route.path, input }), new Promise(() => {})), callRetrying: () => new Promise(() => {}), newOp: () => 'op', now: () => 0 };
+      const actions = rowActions(new Store(), ports, { row: () => row, rowByKey: (key) => (key === rowKey(row) ? row : null) }, { scope: () => scope }, { show: () => {}, clear: () => {} }, { start: (one) => void started.push(one) });
+      const go = () => actions.go(formSent(actions.dialog()!)!);
+
+      return { actions, started, calls, go };
+    };
+    const sent = (patch: Record<string, unknown>) => ({ destination: 'env-b', address: laptop.address, machine: 'laptop', ref: '#7', title: 'Fix the cache', input: { opId: 'op', project: 'acme', ...elsewhere, playbook: null, guidance: null, ...patch } });
+
+    it('sends Start where it starts by default, and Start with guidance… with the playbook left to triage there or chosen', () => {
+      const { actions, started, calls, go } = choose('laptop');
+
+      actions.choose('item:1', 'start');
+      actions.choose('item:1', 'start-in:env-b');
+      actions.enter(1, 'Mind the cache');
+      go();
+      actions.choose('item:1', 'start-in:env-b');
+      actions.enter(0, 'dev:fix');
+      go();
+      expect(started).toEqual([sent({}), sent({ guidance: 'Mind the cache' }), sent({ playbook: 'dev:fix' })]);
+      expect([calls, actions.dialog()]).toEqual([[], null]);
+    });
+
+    it("runs Start in <machine>… of the row's own environment as its Start, or its Start with guidance… once something is given", () => {
+      const blank = choose('laptop');
+
+      blank.actions.choose('item:1', 'start-in:env-a');
+      blank.go();
+      expect(blank.calls.map((call) => call.input['id'])).toEqual(['start']);
+
+      const given = choose('laptop');
+
+      given.actions.choose('item:1', 'start-in:env-a');
+      given.actions.enter(1, 'Mind the cache');
+      given.go();
+      expect([given.calls.map((call) => [call.input['id'], call.input['text']]), given.started]).toEqual([[['start-with-guidance', 'Mind the cache']], []]);
+
+      // Where the row's own environment is the default, Start stays with it and the menu sends the laptop.
+      const own = choose('desk');
+      const away = choose('desk');
+
+      own.actions.choose('item:1', 'start');
+      away.actions.choose('item:1', 'start-in:env-b');
+      away.go();
+      expect([own.calls.map((call) => call.input['id']), own.started, away.started]).toEqual([['start'], [], [sent({})]]);
+    });
   });
 });

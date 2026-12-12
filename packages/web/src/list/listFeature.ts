@@ -38,6 +38,7 @@ import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
 import { ITEM_NUMBERS_KEY, ListShownContext, rowKey, rowLink } from './listState.js';
 import { rowActions } from './rowActions.js';
+import type { PendingStarts } from './pendingStarts.js';
 import type { RowActionPorts } from './rowActions.js';
 import type { RowControlSlice } from './rowControl.js';
 import type { ListSlice } from './listSlice.js';
@@ -56,6 +57,8 @@ export interface ListPorts extends DrawerHosts, RowActionPorts {
 export interface ListOwners {
   /** The list's groups, rows and header. */
   list: ListSlice;
+  /** The starts sent to other environments, which Start and Start in <machine>… add to. */
+  starts?: Pick<PendingStarts, 'start'>;
   /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
   session: Pick<SessionSlice, 'scope'>;
   /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */
@@ -90,11 +93,11 @@ export interface ListOwners {
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
-  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees } = owners;
+  const { list: listed, starts, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
-  const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
+  const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast, starts ?? null);
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;

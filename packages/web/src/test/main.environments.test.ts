@@ -197,6 +197,87 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
+  describe('starting a ticket of the managing environment in another', () => {
+    const URL7 = 'https://github.com/acme/app/issues/7';
+    /** Each environment's header: this computer (env-a) manages ACME, and each looks up the board's tickets. */
+    const managed = (managedBy: string | null): PageHeader => ({ ...header('acme'), sources: [{ kind: 'github', enabled: true, title: 'GitHub', sources: [{ name: 'board', enabled: true, lookup: true }] }], project: { key: 'acme', name: 'ACME', managedBy } });
+    const guided = { id: 'start-with-guidance', label: 'Start with guidance…', icon: 'comment', group: 'work' as const, form: { question: 'Start with guidance', subtitle: null, detail: null, action: 'Start', danger: false, clear: null, fields: [{ kind: 'text' as const, key: 'text' as const, text: null }] } };
+    /** This computer's work item 1, waiting for Start, of ticket #7 last worked on the laptop. */
+    const waiting = listRow(1, { title: 'Fix the cache', ref: '#7', url: URL7, actions: [{ id: 'start', label: 'Start', icon: 'play', group: 'main', form: null }, guided], main: 'start', startElsewhere: { source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build' }, workedIn: 'env-b' });
+    const both = async (own: Streams, laptop: Streams, ownManagedBy: string | null = 'env-a') => {
+      act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('unstarted', [waiting])], header: managed(ownManagedBy), scope: null }));
+      act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: managed('env-a'), scope: null }));
+      await rendered();
+    };
+    const starts = () => posts.filter((one) => one.url.endsWith('/start-ticket'));
+    const menu = async () => {
+      await click('.conversation-head .actions, [data-action="actions"]');
+      return [...root.querySelectorAll('.actions-menu [data-action="row-action"]')].map((one) => [one.getAttribute('data-id'), one.querySelector('.title')?.textContent]);
+    };
+
+    it('starts it where it was last worked, offers this computer in the menu, and asks again after a lost answer, also from a reloaded page', async () => {
+      answer = (url) => (url.endsWith('/start-ticket') ? Promise.resolve({ status: 503, body: { error: 'The ticket could not be looked up.' } }) : undefined);
+
+      const { page, own, laptop } = await start();
+
+      await both(own, laptop);
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+
+      const main = root.querySelector<HTMLButtonElement>('.row-main')!;
+
+      expect([main.textContent, main.title]).toEqual(['Start', 'Starts in laptop']);
+      expect(await menu()).toEqual([
+        ['start', 'Start'],
+        ['start-in:env-b', 'Start with guidance…'],
+        ['start-in:env-a', 'Start in This computer…'],
+      ]);
+      await click('.actions-menu [data-id="start"]');
+      await vi.waitFor(() => expect(starts()).toHaveLength(1));
+
+      const sent = starts()[0]!;
+
+      expect(sent.url).toBe(`${LAPTOP}/v1/conversation/start-ticket`);
+      expect(sent.body).toEqual({ pageKey: 'k', opId: expect.any(String), project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build', playbook: null, guidance: null });
+      // The answer was lost: the row offers no Start and says so, as the list's notice does.
+      await vi.waitFor(() => expect(root.querySelector('.start-notice')?.textContent).toBe('Start of #7 in laptop: outcome unknown; asking again.'));
+      expect(root.querySelector('#list .row[data-row="item:1"]')?.textContent).toContain('Start in laptop: outcome unknown; asking again.');
+      expect(root.querySelector('.row-main')).toBeNull();
+      // Snoozed meanwhile, the row no longer offers a start elsewhere, and still offers no Start while the outcome is unknown.
+      const { startElsewhere: _gone, ...snoozed } = waiting;
+
+      act(() => own.emit('list', { groups: [listGroup('snoozed', [snoozed])] }));
+      await rendered();
+      expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Start in laptop: outcome unknown; asking again.')]);
+      page.close();
+
+      // A reloaded page asks the laptop again with the same request ID once it connects, and the answer settles it.
+      answer = (url) => (url.endsWith('/start-ticket') ? Promise.resolve({ status: 200, body: { workItemId: 5 } }) : undefined);
+      posts = [];
+      Streams.all = [];
+
+      const again = await start();
+
+      await both(again.own, again.laptop);
+      await vi.waitFor(() => expect(starts().map((one) => one.body)).toEqual([sent.body]));
+      await vi.waitFor(() => expect(root.querySelector('.start-notice')).toBeNull());
+      expect(localStorage.getItem('volant.pendingStarts')).toBe('[]');
+      again.page.close();
+    });
+
+    it("asks for managedBy, and offers no other environment, while this computer's definition leaves it out", async () => {
+      const { page, own, laptop } = await start();
+
+      await both(own, laptop, null);
+      expect(root.querySelector('.project-notice')?.textContent).toBe('ACME: set managedBy in Settings › Projects on This computer before starting work in another environment.');
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+      expect(root.querySelector<HTMLButtonElement>('.row-main')!.title).toBe('Start');
+      expect((await menu()).map(([id]) => id)).toEqual(['start', 'start-with-guidance']);
+      page.close();
+    });
+  });
+
   it("reads Task Manager from the environment its switcher chooses, and draws the project switcher and each row's environment", async () => {
     const { page, own, laptop } = await start();
 

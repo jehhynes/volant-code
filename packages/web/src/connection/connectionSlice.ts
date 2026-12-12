@@ -17,6 +17,8 @@ interface PageConnection {
   readonly key: PageKey | null;
   /** The environment's ID as its `hello` names it, else as the device paired with it; null before either. */
   readonly id: string | null;
+  /** The capabilities its protocol named at the last ping, such as `start-elsewhere`; none before one. */
+  readonly capabilities: readonly string[];
 }
 
 export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'environment' | 'open' | 'event'> {
@@ -57,14 +59,14 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       event: (type, data) => deps.event(environment, type, data),
       changed: () => {
         // Commands may go through the grace period, so the composer stays as it was until the page is offline.
-        update((before) => ({ ...before, view: viewOf(connection), connected: connection.usable }));
+        update((before) => ({ ...before, view: viewOf(connection), connected: connection.usable, capabilities: connection.capabilities }));
       },
     });
     // A removed connection is closed, so only a caller holding it reads its last state.
     let last: PageConnection | undefined;
     const own = (): PageConnection => (last = slice.get().get(environment.address) ?? last)!;
 
-    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null, id: environment.id }));
+    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null, id: environment.id, capabilities: [] }));
 
     // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the
     // watchdog: in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the
@@ -96,6 +98,8 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       key: (): PageKey | null => own().key,
       /** The environment's ID: from its `hello`, else the one the device paired with; null before either. */
       id: (): string | null => own().id,
+      /** The capabilities the environment's protocol names, such as `start-elsewhere`, which the page offers a feature by. */
+      capabilities: (): readonly string[] => own().capabilities,
       /** Whether the page is the environment's own page on its computer, which may pair devices and open VS Code: as its server last said, else by the page's address. */
       local: (): boolean => own().view.local ?? environment.local,
       /** Runs `listener` after each change of this connection, its page key or whether commands can go. */

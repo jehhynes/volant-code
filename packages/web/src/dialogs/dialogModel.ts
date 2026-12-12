@@ -134,6 +134,11 @@ export function formReady(dialog: FormDialog): boolean {
     return fields.some((field, index) => changed(field, dialog.values[index]!));
   }
 
+  // Start in <machine>… goes ahead blank, as Start there.
+  if (dialog.action.id.startsWith('start-in:')) {
+    return true;
+  }
+
   return fields.length === 0 || fields.some((field, index) => (field.kind === 'text' || field.kind === 'line' ? dialog.values[index]!.trim() !== '' : field.kind === 'choice' ? dialog.values[index] !== field.value : true));
 }
 

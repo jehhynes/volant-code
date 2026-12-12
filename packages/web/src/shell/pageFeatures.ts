@@ -45,6 +45,8 @@ import { headerDialog } from '../list/headerDialog.js';
 import { restartHolder } from '../list/holderRestart.js';
 import { listFeature } from '../list/listFeature.js';
 import type { List } from '../list/listFeature.js';
+import { PENDING_STARTS_KEY, pendingStarts } from '../list/pendingStarts.js';
+import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { listSlice } from '../list/listSlice.js';
 import { newSession } from '../list/newSession.js';
 import { rowControl as rowControlSlice } from '../list/rowControl.js';
@@ -238,7 +240,27 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   );
   // What the page shows of the work item it selected (sessionSlice.ts), the list (listSlice.ts) and the web settings (webSettings.ts), from its stream.
   const session = sessionSlice(store);
-  const listed = listSlice(store, environments, session, () => selection.wantedEnvironment(), device, () => deps.now());
+  // Each Start sent to another environment until an answer settles it (pendingStarts.ts), kept on the device and asked again after a lost answer.
+  const starts = pendingStarts(store, {
+    environments: {
+      all: () => environments.all(),
+      subscribe: environments.subscribe,
+      send: (id, input) => environments.byId(id)?.callRoute(START_TICKET, input) ?? null,
+    },
+    storage: device,
+    storageChanged: (listener) => {
+      const changed = (event: StorageEvent): void => void (event.key === PENDING_STARTS_KEY && listener());
+
+      window.addEventListener('storage', changed);
+      return () => window.removeEventListener('storage', changed);
+    },
+    toast: { show: (text, tone) => toastBox.show(text, tone) },
+    open: (workItemId, address) => void selecting.select(workItemId, null, false, address),
+    setTimeout: (run, ms) => setTimeout(run, ms),
+    clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    signal,
+  });
+  const listed = listSlice(store, environments, session, () => selection.wantedEnvironment(), device, () => deps.now(), starts);
   const settingsShown = webSettings(store);
   // What the operator sees, for unread items and needs-you alerts (seenMarks.ts): the page's focus and the unread items in view.
   const seen = seenMarks(session, link, { post, targets: () => environments.all(), panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
@@ -688,7 +710,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       focusAfterDraw: focus.after,
     },
     // The rows' menus and links follow the page's own connection: another environment's rows show only while it is reached.
-    { list: listed, session, connection: own.link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
+    { list: listed, starts, session, connection: own.link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
@@ -828,7 +850,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           history.replaceState(history.state, '', '#');
         }
       },
-      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, post: headerPost, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, starts, newSession: sessionForm, held, restart: holderRestart, post: headerPost, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
     documents,
     list: listView,
     interactions: asked,

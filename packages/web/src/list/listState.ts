@@ -1,5 +1,6 @@
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { createContext } from 'preact';
+import type { StartChoice } from './startTargets.js';
 
 
 /** The longest menu label for a link; a longer one is cut with an ellipsis and shown whole in its tooltip. */
@@ -14,6 +15,10 @@ export type ListRow = Readonly<PageRow> & {
   readonly environmentId?: string;
   /** The name of the environment that runs it, while the list holds more than one environment's rows. */
   readonly environmentName?: string;
+  /** Where the managing environment's row may start its ticket, when another environment may (startTargets.ts). */
+  readonly startIn?: StartChoice;
+  /** Start's tooltip, naming the environment it starts the ticket in. */
+  readonly startTitle?: string;
 };
 
 /**

@@ -41,6 +41,7 @@ export function shownClient(environments: Pick<PageEnvironments, 'own' | 'of' | 
     connected: () => current().link.connected(),
     key: () => current().link.key(),
     id: () => current().link.id(),
+    capabilities: () => current().link.capabilities(),
     local: () => current().link.local(),
     subscribe: (listener) => {
       const ends = [environments.subscribe(listener), subscribe(listener)];
