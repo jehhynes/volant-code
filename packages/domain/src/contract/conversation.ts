@@ -26,6 +26,8 @@ export interface ConversationStore {
   /** Whether a transcript entry is already in the session's conversation. */
   hasTranscriptEntry(sessionId: string, uuid: string): boolean;
   reply(id: string): ConversationReply | null;
+  /** Sets the transcript line a reply belongs to; on a note, the line it waits to follow (`SessionConversation.note`). */
+  updateReply(id: string, patch: Pick<ConversationReply, 'transcriptUuid'>): void;
   /** A session's newest replies, newest first. */
   latestReplies(sessionId: string, limit: number): ConversationReply[];
   /** The reply read from an API message, with the UUIDs and texts of its lines, in order. */
@@ -122,8 +124,8 @@ export interface SessionLog {
   publish(copy: ReplyCopy): string;
   /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
   withdraw(id: string): void;
-  /** A note of Volant Code's own, such as a change it found in the session's settings. */
-  note(text: string): void;
+  /** A note of Volant Code's own, such as a change it found in the session's settings; `transcriptUuid` stored with it. Returns its ID. */
+  note(text: string, transcriptUuid?: string | null): string;
 }
 
 /** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */

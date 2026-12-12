@@ -98,7 +98,8 @@ describe('StreamReader', () => {
     // The last of the three is the command's `cancelled`.
     expect(settledAt).toBe('command_lifecycle');
     expect(reader.open()).toEqual([]);
-    expect(changes).toContainEqual(expect.objectContaining({ type: 'result', interrupted: true, limit: false, failure: null }));
+    // The interrupt marker's transcript line places the "Interrupted." note.
+    expect(changes).toContainEqual(expect.objectContaining({ type: 'result', interrupted: true, limit: false, failure: null, marker: 'b2d9d87b-230c-4d4f-8181-063083e7e74c' }));
     // The interrupted command had started: its message was sent; the interruption is the turn's outcome.
     expect(changes.filter((change) => change.type === 'dropped')).toEqual([]);
   });
@@ -190,7 +191,7 @@ describe('StreamReader', () => {
     reader.line(1, JSON.stringify({ type: 'assistant', error: 'rate_limit', message: { content: [] } }));
     const changes = reader.line(2, JSON.stringify({ type: 'result', subtype: 'success', is_error: true, terminal_reason: 'blocking_limit' }));
 
-    expect(changes).toEqual([{ type: 'result', interrupted: false, limit: true, failure: null }]);
+    expect(changes).toEqual([{ type: 'result', interrupted: false, limit: true, failure: null, marker: null }]);
     expect(reader.state).toEqual({ state: 'failed', detail: 'rate_limit' });
   });
 

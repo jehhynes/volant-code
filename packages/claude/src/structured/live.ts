@@ -23,7 +23,8 @@ export interface StreamListener {
   accepted(sessionId: string, uuid: string, consumed: boolean): void;
   dropped(sessionId: string, uuid: string): void;
   requests(): void;
-  note(sessionId: string, text: string): void;
+  /** `after`: the UUID of the transcript line the note follows, an interrupted turn's marker line; null to place it last. */
+  note(sessionId: string, text: string, after: string | null): void;
   /** Claude reported that the session left Code Mode, with its words. */
   leftCodeMode(sessionId: string, text: string): void;
 }
@@ -376,7 +377,7 @@ export class StructuredSessions {
       }
       case 'result':
         if (change.interrupted) {
-          for (const listener of this.#listeners) listener.note(live.sessionId, 'Interrupted.');
+          for (const listener of this.#listeners) listener.note(live.sessionId, 'Interrupted.', change.marker);
         }
 
         break;
@@ -421,7 +422,7 @@ export class StructuredSessions {
       this.ports.log(`session ${live.sessionId}: the reattach initialize failed, so its open requests are uncertain: ${(error as Error).message}`, 'warn');
 
       if (live.reader.unsettled().length > 0 || live.reader.needsEvidence) {
-        for (const listener of this.#listeners) listener.note(live.sessionId, MISSED);
+        for (const listener of this.#listeners) listener.note(live.sessionId, MISSED, null);
       }
     }
 

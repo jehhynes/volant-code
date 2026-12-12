@@ -144,6 +144,11 @@ export class SessionConversation {
     for (const reply of deps.store.latestReplies(sessionId, SEED_REPLIES)) {
       const key = keyOf(reply.opening);
 
+      // A note still waiting for its transcript line when the server stopped.
+      if (reply.kind === 'note' && reply.transcriptUuid !== null) {
+        this.#placeAfter.set(reply.transcriptUuid, reply.id);
+      }
+
       this.#reader.saw(reply.opening);
 
       // A screen copy still waiting when the server stopped waits again, so it is replaced or withdrawn rather than left as a reply.
@@ -251,6 +256,11 @@ export class SessionConversation {
       } else if (entry === null && received !== null) {
         this.#withdrawSent(received);
       }
+
+      if (uuid !== null && this.#placeAfter.has(uuid)) {
+        this.#place(this.#placeAfter.get(uuid)!);
+        this.#placeAfter.delete(uuid);
+      }
     }
 
     const next = { sessionId: this.sessionId, transcript: checkpoint.transcript, offset, lastUuid, lastAt };
@@ -299,8 +309,13 @@ export class SessionConversation {
       this.deps.log(`session ${this.sessionId} transcript moved to ${path}${copied ? ', after copied history' : ''}`);
     }
 
-    // Chains do not cross transcripts.
+    // Chains do not cross transcripts, and a note waiting for a line of an earlier one stays where it is.
     this.#parents.clear();
+
+    if (previous !== null) {
+      for (const id of this.#placeAfter.values()) this.deps.store.updateReply(id, { transcriptUuid: null });
+      this.#placeAfter.clear();
+    }
     this.#messageLines.clear();
     this.#forgetWalks();
     this.#indexed = true;
@@ -348,9 +363,19 @@ export class SessionConversation {
    * Withdraws screen copies that got no transcript copy in time; `busy` says whether the session is in a turn. A typed message counted as sent
    * that no transcript line has shown `TYPED_LATE_MS` after its paste, and no queue line either, is `unconfirmed`.
    */
-  /** A note of Volant Code's own in the conversation, such as that a turn was interrupted. */
-  note(text: string): void {
-    this.#log.note(text);
+  /**
+   * A note of Volant Code's own in the conversation, such as that a turn was interrupted. With `after`, the UUID of the transcript line it
+   * follows, a note heard before the transcript reached that line moves after it once read, so it follows the replies written before it. The
+   * line must be no entry of the conversation, such as an interrupt marker, since its UUID is kept as the note's own until then.
+   */
+  note(text: string, after: string | null = null): void {
+    // The line is kept as the note's `transcriptUuid` until it is read, so a restart before then still places the note.
+    const pending = after !== null && !this.#parents.has(after) ? after : null;
+    const id = this.#log.note(text, pending);
+
+    if (pending !== null) {
+      this.#placeAfter.set(pending, id);
+    }
   }
 
   /**
@@ -534,6 +559,22 @@ export class SessionConversation {
 
   /** Each line's parent, and the operator's message lines, by line UUID, of the current transcript, for `#answered`. */
   readonly #parents = new Map<string, string | null>();
+  /** Notes heard before the transcript line they follow was read: the note's ID by the line's UUID. */
+  readonly #placeAfter = new Map<string, string>();
+
+  /** Moves a note to the end of the conversation, after the transcript items read so far, and forgets the line it waited for. */
+  #place(id: string): void {
+    const note = this.deps.store.reply(id);
+
+    if (note === null) {
+      return;
+    }
+
+    // Moved before its line is forgotten, so a stop between the two places it again rather than leaving it unplaced.
+    this.deps.store.placeLast(id);
+    this.deps.store.updateReply(id, { transcriptUuid: null });
+    this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(id)! });
+  }
   readonly #messageLines = new Map<string, string>();
   /**
    * What each line's chain reached when a reply's walk passed it, so the next reply's walk stops there instead of walking the whole chain again;

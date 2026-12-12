@@ -193,13 +193,14 @@ export class ConversationLog implements ConversationSink, SessionLog {
   }
 
   /** A note of Volant Code's own in the conversation, such as a change it found in the session's settings. */
-  note(text: string): void {
+  note(text: string, transcriptUuid: string | null = null): string {
     const id = `r-${this.deps.newId()}`;
 
-    if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null })) {
-      return;
+    if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid })) {
+      return id;
     }
 
     this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(id)! });
+    return id;
   }
 }

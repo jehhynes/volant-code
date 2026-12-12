@@ -64,6 +64,14 @@ export class MemoryConversations implements ConversationStore {
     }
   }
 
+  updateReply(id: string, patch: Pick<ConversationReply, 'transcriptUuid'>): void {
+    const reply = this.replies.get(id);
+
+    if (reply !== undefined) {
+      this.replies.set(id, { ...reply, ...patch });
+    }
+  }
+
   latestMessageId(sessionId: string): string | null {
     return this.#sessionMessages(sessionId).filter((message) => !message.provisional && !message.withdrawn).at(-1)?.id ?? null;
   }
@@ -176,10 +184,11 @@ export class RecordingLog implements SessionLog {
     }
   }
 
-  note(text: string): void {
+  note(text: string, transcriptUuid: string | null = null): string {
     const id = `r-${this.store.replies.size + 1}`;
 
     this.calls.push({ note: text });
-    this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null, ord: this.store.nextOrd(), seenAt: null });
+    this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
+    return id;
   }
 }

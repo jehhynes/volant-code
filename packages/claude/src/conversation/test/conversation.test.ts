@@ -1210,6 +1210,52 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(items().map((item) => (item.type === 'reply' ? `${item.kind}:${item.opening}` : ''))).toEqual(['reply:Before.', 'reply:After clear.', 'note:Continued from an earlier session.', 'reply:New in branch.']);
   });
 
+  it('places a note heard before its transcript line after that line, so "Interrupted." follows the partial reply it ends', () => {
+    const { conversation, path, append, items } = setup();
+    const kinds = () => items().map((item) => (item.type === 'reply' ? `${item.kind}:${item.opening}` : `message:${item.text}`));
+
+    append(user('u1', T0, 'Write a story.'));
+    conversation.readTranscript(fileOf(path));
+    // The stream's result comes before the transcript shows the partial reply and the interrupt marker.
+    conversation.note('Interrupted.', 'x1');
+    expect(kinds()).toEqual(['message:Write a story.', 'note:Interrupted.']);
+
+    append(chained(assistant('a1', T0 + 1_000, 'The relief boat came'), 'u1'), chained(user('x1', T0 + 1_100, [{ type: 'text', text: '[Request interrupted by user]' }]), 'a1'));
+    conversation.readTranscript(fileOf(path));
+    append(user('u2', T0 + 2_000, 'Next.'), chained(assistant('a2', T0 + 3_000, 'Done.'), 'u2'));
+    conversation.readTranscript(fileOf(path));
+    expect(kinds()).toEqual(['message:Write a story.', 'reply:The relief boat came', 'note:Interrupted.', 'message:Next.', 'reply:Done.']);
+
+    // A note whose line was read already, or that names none, goes last.
+    conversation.note('Interrupted.', 'x1');
+    conversation.note('Left.', null);
+    expect(kinds().slice(-2)).toEqual(['note:Interrupted.', 'note:Left.']);
+    expect(items().filter((item) => item.type === 'reply' && item.kind === 'note').map((item) => item.transcriptUuid)).toEqual([null, null, null]);
+  });
+
+  it('places such a note heard before the first transcript read, and after a restart before its line was read', () => {
+    const first = setup();
+    const kinds = (store: MemoryConversations) => store.items('s1').map((item) => (item.type === 'reply' ? `${item.kind}:${item.opening}` : `message:${item.text}`));
+
+    first.conversation.note('Interrupted.', 'x1');
+    first.append(user('u1', T0, 'Write a story.'), chained(assistant('a1', T0 + 1_000, 'The relief boat came'), 'u1'), chained(user('x1', T0 + 1_100, [{ type: 'text', text: '[Request interrupted by user]' }]), 'a1'));
+    first.conversation.readTranscript(fileOf(first.path));
+    expect(kinds(first.store)).toEqual(['message:Write a story.', 'reply:The relief boat came', 'note:Interrupted.']);
+
+    const before = setup();
+
+    before.append(user('u1', T0, 'Write a story.'));
+    before.conversation.readTranscript(fileOf(before.path));
+    before.conversation.note('Interrupted.', 'x1');
+
+    // The server restarts: a new reader of the same store and transcript.
+    const { conversation } = reader(before.store, 's1', 7, { now: () => T0, newId: () => 'n', onChange: () => {}, log: () => {} });
+
+    before.append(chained(assistant('a1', T0 + 1_000, 'The relief boat came'), 'u1'), chained(user('x1', T0 + 1_100, [{ type: 'text', text: '[Request interrupted by user]' }]), 'a1'));
+    conversation.readTranscript(fileOf(before.path));
+    expect(kinds(before.store)).toEqual(['message:Write a story.', 'reply:The relief boat came', 'note:Interrupted.']);
+  });
+
   it('reads a new transcript whose first line is longer than the part checked for copied history from its end', () => {
     const { conversation, path, append, items } = setup();
 

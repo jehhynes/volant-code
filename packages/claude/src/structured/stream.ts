@@ -45,8 +45,11 @@ export type StreamChange =
   | { type: 'dropped'; uuid: string }
   | { type: 'requests' }
   | { type: 'control'; requestId: string; envelope: Json }
-  /** A turn ended; `limit` when it ended at a usage or rate limit, `failure` when it failed otherwise. */
-  | { type: 'result'; interrupted: boolean; limit: boolean; failure: string | null }
+  /**
+   * A turn ended; `limit` when it ended at a usage or rate limit, `failure` when it failed otherwise. `marker`: the UUID of the turn's
+   * `[Request interrupted by user…]` line, which its transcript line shares and no conversation entry has; null when it had none.
+   */
+  | { type: 'result'; interrupted: boolean; limit: boolean; failure: string | null; marker: string | null }
   | { type: 'left-code-mode'; text: string }
   /** A user line the CLI wrote to its transcript, by UUID. */
   | { type: 'replayed'; uuid: string };
@@ -74,6 +77,14 @@ function toolResults(line: Json): string[] {
   const content = object(line['message'])['content'];
 
   return Array.isArray(content) ? content.map(object).filter((part) => part['type'] === 'tool_result').flatMap((part) => (typeof part['tool_use_id'] === 'string' ? [part['tool_use_id']] : [])) : [];
+}
+
+/** The UUID of a user line that is Claude Code's interrupt marker, `[Request interrupted by user]` or `… for tool use]`; else null. */
+function interruptMarker(line: Json): string | null {
+  const content = object(line['message'])['content'];
+  const first = Array.isArray(content) ? object(content[0]) : {};
+
+  return first['type'] === 'text' && typeof first['text'] === 'string' && first['text'].startsWith('[Request interrupted by user') ? text(line['uuid']) : null;
 }
 
 /** A background task's kind as the terminal's Stop marker names it. */
@@ -128,6 +139,8 @@ export class StreamReader {
   interrupt: Interrupt | null = null;
   /** Messages the CLI replayed, so took, by UUID. */
   readonly #taken = new Set<string>();
+  /** The UUID of the interrupt marker line since the last `result`. */
+  #marker: string | null = null;
 
   /** Reads one line of the launch's stdout; returns what changed. */
   line(seq: number, raw: string): StreamChange[] {
@@ -189,6 +202,7 @@ export class StreamReader {
         break;
       }
       case 'user':
+        this.#marker = interruptMarker(line) ?? this.#marker;
         this.#user(line, changes);
         break;
       case 'assistant':
@@ -508,7 +522,8 @@ export class StreamReader {
       this.#evidence = 'none';
     }
 
-    changes.push({ type: 'result', interrupted, limit, failure });
+    changes.push({ type: 'result', interrupted, limit, failure, marker: this.#marker });
+    this.#marker = null;
   }
 
   /** A turn begins: on `started`, `status requesting`, the first `assistant`, or a request, since a task's end starts a turn with no command (D4). */

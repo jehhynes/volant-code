@@ -168,7 +168,8 @@ describe('a structured leg followed through the holder', () => {
     expect(await input.interrupt(stored(), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) })).toBeNull();
     expect(holder.writes.find((one) => one['type'] === 'control_request' && (one['request'] as Record<string, unknown>)['subtype'] === 'interrupt')).toEqual({ type: 'control_request', request_id: expect.any(String), request: { subtype: 'interrupt' } });
     expect(live.reader.interrupt).toBeNull();
-    expect(heard).toContainEqual(['note', 's1', 'Interrupted.']);
+    // The note follows the interrupt marker's transcript line.
+    expect(heard).toContainEqual(['note', 's1', 'Interrupted.', '383f04e1-c61e-4cf5-89b7-e3095378383a']);
     // The queued message was not dropped: it runs as its own turn.
     expect(heard.filter((one) => one[0] === 'dropped')).toEqual([]);
   });
@@ -299,7 +300,7 @@ describe('a structured leg reattached after a server restart (G-R, D1)', () => {
     two.fire(10_000);
     await vi.waitFor(() => expect(quiet.uncertain).toBe(MISSED));
     expect(nativeRequest(quiet.reader.open()[0]!, quiet.uncertain)).toMatchObject({ uncertain: MISSED, decisions: [] });
-    expect(two.heard).toContainEqual(['note', 's1', MISSED]);
+    expect(two.heard).toContainEqual(['note', 's1', MISSED, null]);
     expect(writes.every((line) => !line.includes('control_response'))).toBe(true);
   });
 

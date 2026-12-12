@@ -139,7 +139,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         if (message !== null && message.sessionId === sessionId && message.transcriptUuid === null) deps.undelivered?.(message.id, DROPPED);
       },
       requests: () => deps.requestsChanged?.(),
-      note: (sessionId, text) => this.#withReader(sessionId, (reader) => reader.conversation.note(text)),
+      note: (sessionId, text, after) => this.#withReader(sessionId, (reader) => reader.conversation.note(text, after)),
       leftCodeMode: (sessionId, text) => this.#withReader(sessionId, (reader) => reader.conversation.note(`This session left Code Mode: ${text}`)),
     });
   }
