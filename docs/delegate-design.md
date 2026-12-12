@@ -1,12 +1,12 @@
 # Delegation and messaging between sessions
 
-**Status: proposal, not adopted.** Nothing here is a requirement until the operator accepts it and its decisions move into [prd.md](prd.md) and [architecture.md](architecture.md). It builds on [architecture.md § Providers](architecture.md#providers), and its terms follow that document.
+**Status: proposal, not adopted.** Nothing here is a requirement until the operator accepts it and its decisions move into [product.md](product.md) and [architecture.md](architecture.md). It builds on [architecture.md § Extension points and plugin architecture](architecture.md#extension-points-and-plugin-architecture), and its terms follow that document.
 
 ## 1. Problem
 
 Sessions ask another CLI for work, such as a review by a different model, through a user-level MCP server, agent-delegate, that Volant Code does not know about. That has four costs:
 
-- The operator cannot see the delegated work: it has no conversation, no Stop and no History in Volant Code, and Volant Code learns of a delegated thread only afterwards, from the debrief log ([mechanics.md](mechanics.md) M19).
+- The operator cannot see the delegated work: it has no conversation, no Stop and no History in Volant Code, and Volant Code learns of a delegated thread only afterwards, from the debrief log ([M19](research/archive.md#m19-forking-a-session-for-a-friction-debrief)).
 - The scheduler does not count it, so it spends a provider's usage limit (R111) that Volant Code cannot see.
 - It runs under its own permission rules, not Volant Code's, and its questions and approvals never reach the page.
 - It duplicates what the CLI modules already do: start, resume, send, stop, observe and read a conversation.
@@ -85,7 +85,7 @@ server.js delegate stop  <name>
 
 Messages use each CLI's existing `send` through the session lane ([architecture.md § Session lanes](architecture.md#session-lanes)), so they are ordered with start, stop and resume, and Stop never waits behind a send.
 
-- **While the receiver works.** Claude Code takes input sent during a running tool into that turn ([mechanics.md](mechanics.md) M24, M149), and Codex takes a steering message into an active turn (M92). A CLI declares `input: 'mid-turn' | 'next-turn'`; a message to a next-turn CLI waits for its turn to end, and the page shows it waiting.
+- **While the receiver works.** Claude Code takes input sent during a running tool into that turn ([M24](research/archive.md#m24-the-background-services-job-state-and-reply-request), [M149](research/claude-code-terminal.md#m149-a-held-sessions-suggested-prompt-under-no_color-2026-11-24)), and Codex takes a steering message into an active turn ([M92](research/codex.md#m92-codex-daemon-native-conversations-and-recovery-2026-11-20)). A CLI declares `input: 'mid-turn' | 'next-turn'`; a message to a next-turn CLI waits for its turn to end, and the page shows it waiting.
 - **While the receiver is idle,** a message starts a turn.
 - **Envelope.** The first line names the sender, such as `[from delegate review]` or `[from parent]`, so the receiver does not take it for the operator.
 - **Large text** arrives as a short notice that names `delegate read`.
@@ -177,7 +177,7 @@ A Claude subagent that runs `delegate start` inherits its session's environment,
 
 ## 11. Open questions
 
-1. The term that replaces "provider" for the CLI concept; it changes prd.md's terms.
+1. The term that replaces "provider" for the CLI concept; it changes [product.md](product.md#terms)'s terms.
 2. Whether a model provider account is the provider's name, or the name and a credential label, so that two keys have separate limits.
 3. Whether a notice carries the whole response or a summary and `delegate read`.
 4. The default maximum depth: 1, or 2 for a planner whose builders start reviewers.

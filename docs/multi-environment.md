@@ -1,6 +1,6 @@
 # Running a project in several environments
 
-This is a proposal for work that follows the migration to the architecture [architecture.md](architecture.md) describes. None of it is built, and [prd.md](prd.md) excludes it today: its Scope says Volant Code has no shared state or server, and its Non-goals exclude multi-machine operation. Adopting this proposal changes those statements and adds requirements; until then it binds nothing.
+This is a proposal that builds on the architecture [architecture.md](architecture.md) describes. None of it is built, and [product.md](product.md) excludes it today: its opening and its Scope say the server runs on the operator's machine, with local state, and its Non-goals exclude shared state and remote execution. Adopting this proposal changes those statements and adds requirements; until then it binds nothing.
 
 The priority is simplicity. A simpler design that meets the goals replaces this one.
 
@@ -9,9 +9,16 @@ The priority is simplicity. A simpler design that meets the goals replaces this 
 - One web UI works with several environments that each run Volant Code.
 - Work is grouped into projects. The page shows one project's work items at a time, from every environment that runs the project, and nothing of one project shows in another.
 - A project's work items can run in different environments, for more capacity and for work only one environment can do, such as work that needs its computer's operating system or a local checkout.
-- The operator's tailnet stays the boundary (R115). Nothing is reachable from outside it.
+- The operator's tailnet stays the boundary, as it is for paired devices today ([product.md § Scope](product.md#scope)). Nothing is reachable from outside it.
 
 Separating projects is for order, not security: one environment and one store may hold several projects.
+
+## Operator decisions
+
+- **A work item in another environment opens in the current page** (2026-12-11), never by switching to that environment's page. The page keeps one connection per environment and sends each request to the environment that holds the work item.
+- **The second environment is a Linux machine on the operator's tailnet** (2026-12-11).
+- **At first, one project** (2026-12-11): today's sources, repositories and playbooks form one project, which the operator names in Settings.
+- **One session in a turn per ticket and moving rows within Ready for review are withdrawn** (2026-12-02); see [Requirements this changes](#requirements-this-changes).
 
 ## Terms
 
@@ -59,7 +66,8 @@ Two things connect environments, and no others:
 - The page warns when two environments give one key a different `managedBy`, because two would then manage one project. It does not compare what their sources read: a source declares too little of that to compare. A project whose key is changed in one environment shows as two projects.
 - Each source belongs to exactly one project, so each source ticket does. A prompt or schedule ticket names its project.
 - The list, its groups and search cover one project at a time.
-- Slots (R38) stay per environment and are shared by its projects.
+- Session slots (`sessions.concurrency`) stay per environment and are shared by its projects.
+- Customizing and pinning belong to the work item, so to the environment that holds it. The Pinned group shows the open project's pinned work items from every environment.
 
 ### Managing a project
 
@@ -68,30 +76,30 @@ A project's `managedBy` is its managing environment's page address, the whole of
 | The environment | Does |
 |---|---|
 | Manages the project | Polls its sources, triages arrivals, shows its pool, runs its schedules and starts work items whose playbook has `autoStart`. A playbook without `autoStart` still waits for the operator. |
-| Runs the project without managing it | Creates no work by itself and never polls. At each poll interval it looks up each ticket it holds an open work item for, so it learns that one left (R88), checks a done report (R10) and sees its blockers (R90), and no other assigned or pool ticket reaches it. |
+| Runs the project without managing it | Creates no work by itself and never polls. At each poll interval it looks up each ticket it holds an open work item for, so it learns that one left the assigned state, checks that a ticket is no longer assigned when its session reports done, and sees its blockers, and no other assigned or pool ticket reaches it. |
 | Does not name the project | Takes no part in it. |
 
 The ticket lookup is a new, optional member of the source interface. Three rules keep it equal to a poll:
 
 - It decides the assigned state with the code the source's poll uses for one ticket, so the two cannot disagree.
-- It answers assigned, not assigned or failed, and a failed lookup changes nothing, as a failed poll does. A ticket leaves only on a second lookup that confirms it (R88).
+- It answers assigned, not assigned or failed, and a failed lookup changes nothing, as a failed poll does. A ticket leaves only on a second lookup that confirms it, as a source confirms with a read of its own before a poll reports a ticket gone.
 - A source without it cannot have its tickets run outside the managing environment, and the page offers no other environment for them.
 
 Different environments can manage different projects. The operator moves a project by changing `managedBy`; until every environment has loaded the change, two may each take themselves for the managing environment, which the page's warning shows.
 
 What only the managing environment does:
 
-- **Pool tickets and Pick (R48).**
-- **Schedule runs (R82).** A schedule's rule that it skips while a run is open needs one environment to hold its runs.
+- **Pool tickets and picking them.**
+- **Schedule runs.** A schedule's rule that it skips while a run is open needs one environment to hold its runs.
 - **Starting work without the operator.**
 
-A prompt (R6) and New session (R122) run in the environment and project the operator chooses when creating them. A registered session (R81) stays in the environment it was registered in, with a project the operator names. None of the three has a source ticket, so none sends a notice.
+An ad-hoc prompt and a standalone session, both made in New session, run in the environment and project the operator chooses when creating them. Neither has a source ticket, so neither sends a notice.
 
 ### The link between servers
 
 Servers exchange only what the design cannot do without. Today that is one message.
 
-- **The notice is a claim from another environment.** prd.md's R85 lets a session claim another ticket's current assignment, so that no duplicate work is made for it. The notice is the same claim, sent by an environment in place of a session, with the same effects and refusals.
+- **The notice is a claim from another environment.** A session's `claim` report claims another ticket's current assignment, so that no duplicate work is made for it. The notice is the same claim, sent by an environment in place of a session, with the same effects and refusals.
 - **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there.
 - **What it holds.** The project's key, the source, the ticket's identity and the assignment it is for, as the source identifies that assignment. The managing environment takes the sender from the sign-in, never from the message.
 - **What the managing environment does with it.** While the ticket's assignment stays the one named, it makes no duplicate work for it and removes a duplicate work item that has never had a session. It refuses the notice when its own open work item for the ticket has had a session or has a start in flight; both work items then show, each with its environment, and the operator ends one. A notice for an assignment that is no longer the ticket's current one changes nothing.
@@ -110,11 +118,12 @@ A later need is added here only as another record that an environment writes or 
 - **The device holds the list of environments.** The operator adds an environment on the page by its address and a pairing code from that environment. The page stores the address and the token it receives. No server holds a list of the environments a device uses.
 - **Each device pairs with each environment,** as it pairs with one today. Pairing still starts only on the environment's own computer and still needs an allowed host and Tailscale login. An environment's Devices list shows and revokes the sign-in as any other.
 - **A token for another environment's page is bound to the origin that paired for it.** The server accepts a cross-origin request only with such a token, from that origin. The page's own cookie stays `SameSite=Strict` and is never sent to another environment.
-- **Each request goes to one environment.** Everything about a work item — its conversation, files, changes, console, History and commands — goes directly to the environment that holds it. The page keeps one connection per environment.
+- **A work item opens in the current page** (operator decision). Everything about a work item — its conversation, artifacts and approval drafts, files, changes, console, History and commands — goes directly to the environment that holds it. The page keeps one connection per environment and never switches to another environment's page to show a work item.
 - **The list is the one merged view.** The page merges the rows of every added environment that names the open project. An environment that is unreachable or not paired shows as such, and its rows are absent.
-- **Alerts cover every project.** The page announces a work item that becomes the operator's turn (R65) in any project of any added environment, whichever project it shows, and the message names the project. The existing rules hold for each environment's connection: its first list announces nothing, so adding an environment or reaching one again repeats no alert, and each event is announced once. A work item lives in one environment, so no two environments announce the same one.
+- **Alerts cover every project.** The page announces a work item that becomes the operator's turn in any project of any added environment, whichever project it shows, and the message names the project. The existing rules hold for each environment's connection: its first list announces nothing, so adding an environment or reaching one again repeats no alert, and each event is announced once. A work item lives in one environment, so no two environments announce the same one.
 - **Builds must match.** The page uses an environment only when its server's build speaks the page's routes, and otherwise says that the environment needs an update.
-- **Local-only actions stay local.** Settings and pairing are refused from another environment's page, as from any remote device.
+- **Local-only actions stay local.** What a paired device cannot do today, pairing and Open in VS Code among them, is refused from another environment's page, as from any remote device. Another environment's Settings are edited within a paired device's limits.
+- **The page's look is its own environment's.** View settings such as each colour scheme's background (`web.background.light`, `web.background.dark`) come from the environment that served the page.
 
 ### Where a work item runs
 
@@ -144,40 +153,44 @@ With one environment and one project, the page is as it is today: nothing below 
 
 | Place | Change |
 |---|---|
-| List header | A project switcher, shown with more than one project, which marks the projects that have work waiting on the operator. A filter by environment in a menu. The source toggles (R3) act on the managing environment. An Environments dialog, outside Settings so that a paired device reaches it, to add an environment by its address and pairing code, see each one's state and remove it. |
+| List header | A project switcher, shown with more than one project, which marks the projects that have work waiting on the operator. A filter by environment in a menu. The source toggles and the auto-start switch (`sessions.autoStart`) act on the managing environment. An Environments dialog, outside Settings so that a paired device reaches it, to add an environment by its address and pairing code, see each one's state and remove it. |
 | List | A notice for each environment that is unreachable, not paired or on another build, saying its work items are not shown and what fixes it. Only the page's own environment takes over the page when it cannot be reached. |
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
 | Start | Start keeps one press and uses the default environment, named in its tooltip. Start in… in the row's menu chooses another, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. |
 | New session | An environment and a project. The folders, recent folders, providers and models the form offers are those of the chosen environment. |
-| Dialogs of one environment | Open sessions, the log, the terminal host's notice and the update card each belong to one environment, and each has an environment switcher. |
-| Open in VS Code (R126) | Offered only on a page opened on the computer of the environment that holds the work item, since it opens there. |
-| Settings | A Projects page: key, name, managing environment and sources. Pairing an environment, on both sides. Settings stay local to an environment, and the page says which environment's it edits. |
+| Pinned group and icon strip | The open project's pinned work items from every environment. |
+| Dialogs of one environment | Open sessions, the server log, the worktree browser, the terminal host's notice and the update card each belong to one environment, and each has an environment switcher. |
+| Open in VS Code | Offered only on a page opened on the computer of the environment that holds the work item, since it opens there. |
+| Settings | A Projects page: key, name, managing environment and sources; at first it names the one project. Pairing an environment, on both sides. Settings stay local to an environment, and the page says which environment's it edits. |
 
-The conversation, Changes, Files, History and Console tabs do not change: each talks to one environment, chosen before it opens.
+The conversation, artifact, Changes, Files, History and Console tabs do not change: each talks to the environment that holds the work item.
 
 ## Requirements this changes
 
-- **R17 is withdrawn** (operator decision 2026-12-02). A ticket may have more than one session in a turn, so no environment needs to know what another runs for a ticket. The scheduler drops its one-turn-per-ticket rule and the wait reason that rule gives a queued row. R17's reason was that a ticket's work items share one worktree: two sessions in different environments work in different checkouts, and two in one environment's worktree are the operator's to keep apart.
-- **Moving a row within Ready for review is withdrawn** (operator decision 2026-12-02). The group is ordered by when each work item became ready. An order the operator sets is kept per environment, and two environments' orders cannot be merged.
-- prd.md's Scope and Non-goals change as this document's first paragraph says, and prd.md gains the terms above.
+- **One session in a turn per ticket is withdrawn** (operator decision 2026-12-02). A ticket may have more than one session in a turn, so no environment needs to know what another runs for a ticket. Today the scheduler holds a queued work item while another session of its ticket is in a turn, and its row shows that session as a wait reason (`queueWaits` in [starts.ts](../packages/domain/src/transitions/starts.ts)); it drops that rule and that wait reason. The rule's reason was that a ticket's work items share one worktree: two sessions in different environments work in different checkouts, and two in one environment's worktree are the operator's to keep apart.
+- **Moving a row within Ready for review is withdrawn** (operator decision 2026-12-02), because an order the operator sets would be kept per environment, and two environments' orders cannot be merged. This is already built: the group is ordered by when each work item became ready, and History still shows the moves an earlier server recorded.
+- [product.md](product.md)'s opening, Scope and Non-goals change as this document's first paragraph says, and its Terms gain the terms above.
 
 ## What stays as it is
 
-The domain's transitions, providers, the terminal host, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Volant Code.
+The domain's transitions, providers and their session modes, the terminal host with its pseudo-terminals and pipe programs, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Volant Code.
 
 ## Known gaps
 
-- **Triage in a new environment does not know what was already handled (R80).** A returning ticket started in an environment other than the one that worked it before is triaged there without the earlier work item's time and playbook, so old activity can read as new. Starting it where it was last worked, the default, avoids this.
-- **A claim a session reports (R85) is not passed on.** When a session in an environment that does not manage the project claims another ticket's assignment, the managing environment does not learn it.
-- **A ticket two sources list (R44)** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
+- **Triage in a new environment does not know what was already handled.** Triage acts only on activity newer than the ticket's earlier work item. A returning ticket started in an environment other than the one that worked it before is triaged there without the earlier work item's time and playbook, so old activity can read as new. Starting it where it was last worked, the default, avoids this.
+- **A claim a session reports is not passed on.** When a session in an environment that does not manage the project claims another ticket's assignment, the managing environment does not learn it.
+- **A ticket two sources list** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
 - **An environment on a tagged device cannot send a notice,** because a tagged device carries no Tailscale login and is refused as today.
-- **The browser extension asks one server,** so its pills and hidden snoozed cards (R56, R67) reflect that environment alone.
+- **The browser extension asks one server,** so its status pills and hidden snoozed cards on GitHub boards reflect that environment alone, and Open in the extension opens that environment's page.
 - **A token for another environment is readable by the page's script,** where the page's own cookie is not. The page runs no third-party code and artifacts are sandboxed apart, which limits what can read it.
 - **No retry elsewhere.** A work item whose environment is off waits for it.
 
+## Loading another environment's content
+
+Decided (operator decision 2026-12-11): the page stays in place and loads each environment's content directly from that environment, as [The page and its environments](#the-page-and-its-environments) says. How it authorizes and loads each kind of content is pending a spike: a script can add a token to a request it makes, but the browser adds none to a stream, an image or a frame it loads, and the page's content security policy allows only its own origin. This may be the largest cost of keeping the page in place across environments.
+
 ## Open questions
 
-- **How the page loads another environment's streams, files, images, artifact frames and console.** A script can add a token to a request it makes, but the browser adds none to a stream, an image or a frame it loads, and the page's content security policy allows only its own origin. This needs its own design, and may be the largest cost of keeping the page in place across environments.
 - Whether Tailscale alone can tell a server which computer a request came from. If it can, an environment needs no token for its notice. Not verified.
 
 ## Later: delegation
