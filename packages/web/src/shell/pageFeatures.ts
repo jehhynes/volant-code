@@ -17,7 +17,6 @@ import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
 import { cardDictation } from '../conversation/cardDictation.js';
 import { speechRecognition } from '../conversation/dictation.js';
-import { iosSpeech } from '../conversation/iosDictation.js';
 import { pageVoice } from '../conversation/pageVoice.js';
 import { earlierItems } from '../conversation/earlierItems.js';
 import { holdToTalk, TOUCH_QUERY } from '../conversation/holdToTalk.js';
@@ -265,7 +264,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const earlier = earlierItems(callRoute, link, session);
   const cards = cardLinks(store, panel, session, link, tabs, earlier);
   // The page's three mics (pageVoice.ts): one recognition at a time, and each end in the server log.
-  const voice = pageVoice({ callRoute, connection: link, installed: standalone, now: () => deps.now(), browser: navigator, document, ios: iosSpeech(navigator, window) }, signal);
+  const voice = pageVoice({ callRoute, connection: link, installed: standalone, now: () => deps.now(), browser: navigator, document }, signal);
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
     { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },

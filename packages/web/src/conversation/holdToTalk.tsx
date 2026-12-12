@@ -240,7 +240,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
         return;
       }
 
-      if (end.cause.startsWith('error:') || end.cause === 'start-failed' || end.cause === 'busy') {
+      if (end.cause.startsWith('error:') || end.cause === 'start-failed') {
         const error = why ?? 'Dictation stopped.';
 
         reset();
@@ -256,7 +256,6 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       if (end.resumed) showToast(RESUMED, 'info');
     },
     restarts: restartsFor(navigator.userAgent),
-    ios: voice.ios,
   });
   /** Another of the page's mics started: the hold ends, its words below the draft; one in the box ends with the composer's dictation. */
   const yieldMic = (): void => void (!slice.get().box && lose('other-mic', null, (heard) => holdLost(HOLD_LOST.otherMic, heard), true));

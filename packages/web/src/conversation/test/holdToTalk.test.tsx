@@ -9,10 +9,9 @@ import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
-import { IOS_BUSY, MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_CANCEL, HOLD_CANCEL_PX, HOLD_KEEP, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
-import { DRAIN_MS, IosSpeech } from '../iosDictation.js';
 import type { PressEnd } from '../pageVoice.js';
 
 // Immediates, not timer turns: a timer turn takes about 15 ms on Windows, and many times that on a busy machine.
@@ -42,15 +41,13 @@ interface Options {
   composerShown?: boolean;
   /** Whether the page has the phone's layout, whose Chat tab hides the button; otherwise a wider one. */
   phone?: boolean;
-  /** On iOS, the page's recognitions. */
-  ios?: IosSpeech;
 }
 
 /**
  * The hold-to-talk button over a real composer, which sends its words: the session and the connection in the test's slices, the button drawn
  * again on each change of them, of the setting and of the composer, as the page's tree draws it. Each send is recorded.
  */
-function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, ios }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true }: Options = {}) {
   if (recognition) {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
   }
@@ -104,7 +101,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { mics: new MicGroup(), ios, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
+      voice: { mics: new MicGroup(), report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
     },
     {
       session: session_,
@@ -534,26 +531,6 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('on iOS, ends a hold at once with why when the last recognition is still listening, and sends nothing on release', async () => {
-    const { pointer, sends, button, error, close } = start({}, { ios: new IosSpeech(null, null) });
-
-    pointer('pointerdown');
-    FakeRecognition.last!.hear(['first', true]);
-    pointer('pointerup');
-    await flush();
-    expect(sends).toHaveLength(1);
-    vi.useFakeTimers();
-    // The first recognition still listens, so the next hold waits for it, in vain.
-    pointer('pointerdown');
-    await vi.advanceTimersByTimeAsync(DRAIN_MS);
-    expect([button()!.className, error()]).toEqual(['hold-talk idle off', IOS_BUSY]);
-    pointer('pointerup');
-    await vi.advanceTimersByTimeAsync(0);
-    vi.useRealTimers();
-    expect(sends).toHaveLength(1);
-    close();
-  });
-
   it('keeps the words of a recognition the browser ended while held, and sends them on release', async () => {
     const { pointer, line, sends, close } = start();
 
@@ -974,22 +951,6 @@ describe('the hold-to-talk button', () => {
       await flush();
       expect([box.value, sends, FakeRecognition.last!.aborted]).toEqual(['still coming', [], true]);
       expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 300, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
-      close();
-    });
-
-    it("sends nothing on release once another mic started after the browser stopped listening, its words left in the box", async () => {
-      const { pointer, composer, box, sends, close } = start({}, { composerShown: true, phone: false });
-      const finishCard = (): void => {};
-
-      pointer('pointerdown');
-      FakeRecognition.last!.hear(['one phrase', true]);
-      FakeRecognition.last!.end();
-      await flush();
-      // The card's mic starts while the hold is still down.
-      composer.voice.mics.claim(finishCard);
-      pointer('pointerup');
-      await flush();
-      expect([sends, box.value]).toEqual([[], 'one phrase']);
       close();
     });
 

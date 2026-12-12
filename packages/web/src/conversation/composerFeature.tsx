@@ -190,27 +190,14 @@ export function composerFeature(
       if (end.resumed) showToast(RESUMED, 'info');
     },
     restarts: restartsFor(navigator.userAgent),
-    ios: voice.ios,
   });
   /**
    * A hold-to-talk dictating into the box (`holdDictate`), until the hold ends: what it is told of the end of its dictation, or of a Send that
    * took its words, and the press that ends it, for the log.
    */
   let holding: { ended(cause: string): void; press?: PressEnd | undefined } | null = null;
-  /**
-   * Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts; a hold whose dictation the
-   * browser already ended, which waits for its release to send the box, ends too.
-   */
-  const finishMine = (): void => {
-    const hold = holding;
-
-    dictation.finish('other-mic');
-
-    if (hold !== null && holding === hold) {
-      holding = null;
-      hold.ended('other-mic');
-    }
-  };
+  /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
+  const finishMine = (): void => dictation.finish('other-mic');
 
   signal.addEventListener('abort', voice.mics.join(finishMine));
 

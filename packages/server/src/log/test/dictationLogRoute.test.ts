@@ -50,16 +50,6 @@ describe('the page-dictation-end route', () => {
     expect(await post({ ...line, audioStartMs: -1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
   });
 
-  it("says on iOS how the silent utterance before the recognition went, how long it waited for an earlier one's end and since the last cut", async () => {
-    const { logged, post } = start();
-
-    expect(await post({ ...line, prime: 'spoke', primeMs: 812, waitedMs: null, sinceCutMs: 65_000 })).toEqual({ status: 200, body: { logged: true } });
-    expect(logged).toEqual([
-      'Dictation ended: mic=composer cause=error:network ran=61.3s sinceResult=0.8s results=14 prime=spoke primeTook=812ms waitedEnd=none sinceCut=65000ms browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
-    ]);
-    expect(await post({ ...line, prime: '1 bad' })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
-  });
-
   it('says when a new recognition resumed the dictation, and how many results were final and how many rollovers and resumes it had', async () => {
     const { logged, post } = start();
 

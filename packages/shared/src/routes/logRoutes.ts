@@ -89,15 +89,6 @@ export type DictationEndLine = {
   soundStartMs?: number | null;
   noResultMs?: number | null;
   /**
-   * On iOS only, what the page did before the recognition started (iosDictation.ts): `spoke`, `error:<code>`, `timeout`, `none` or
-   * `cancelled` for the silent utterance, and how long it took; how long the start waited for an earlier recognition to end on its own; how
-   * long since the page last cut a recognition; each null where it did not.
-   */
-  prime?: string;
-  primeMs?: number | null;
-  waitedMs?: number | null;
-  sinceCutMs?: number | null;
-  /**
    * For a hold-to-talk press that ended its dictation without a release that sends (a slide-off cancel, or the browser taking the touch): how
    * long the finger was down, how far it moved from where it pressed and how far it was from the button's edge, 0 on the button, in pixels.
    */
@@ -145,10 +136,6 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       audioStartMs: absentOr(nullOr(msSchema)),
       soundStartMs: absentOr(nullOr(msSchema)),
       noResultMs: absentOr(nullOr(msSchema)),
-      prime: absentOr(codeSchema),
-      primeMs: absentOr(nullOr(msSchema)),
-      waitedMs: absentOr(nullOr(msSchema)),
-      sinceCutMs: absentOr(nullOr(msSchema)),
       pressMs: absentOr(msSchema),
       movedPx: absentOr(pxSchema),
       offPx: absentOr(pxSchema),
