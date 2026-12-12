@@ -170,7 +170,8 @@ describe('server entry point', () => {
       expect(restarted.code, serverLog()).toBe(0);
       expect(after.token).not.toBe(before.token);
       expect(after.build).toBe(before.build);
-      expect(restarted.stdout).toBe(`Restarting the server (pid ${before.pid}, build ${before.build}) onto build ${before.build}.\nRestarted: pid ${after.pid}, build ${after.build}.\n`);
+      // A restart soon after start may first wait for the server's own start-up work, such as harness detection, and says so.
+      expect(restarted.stdout).toMatch(new RegExp(`^Restarting the server \\(pid ${before.pid}, build ${before.build}\\) onto build ${before.build}(?:; it waits until it is quiet: [^\\n]+)?\\.\\nRestarted: pid ${after.pid}, build ${after.build}\\.\\n$`));
     } finally {
       await stopAndWait();
     }
