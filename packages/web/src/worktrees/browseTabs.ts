@@ -12,6 +12,8 @@ import type { PanePorts } from '../files/repositoryPane.js';
 import { BROWSE_ROUTES } from '../files/repoTarget.js';
 import type { Readable, Store } from '../shell/store.js';
 import type { TabKind } from '../tabs/tabs.js';
+import type { StackData } from '@volant/shared/routes/changeRoutes';
+import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
 
 export interface BrowseTabsPorts {
   requests: RequestDeps;
@@ -24,6 +26,13 @@ export interface BrowseTabsPorts {
   show(tab: 'changes' | 'files'): void;
   /** Whether the browser shows on a page the operator can see. */
   visible(): boolean;
+}
+
+/** The worktree the browser shows as a work item's worktree row: its folder's name, and its branch once its stack is read. */
+function browsedRow(wt: string, stack: Pick<StackData, 'branch' | 'head'> | null): WorktreeRow {
+  const name = wt.replaceAll('\\', '/').replace(/\/$/, '');
+
+  return { path: wt, name: name.slice(name.lastIndexOf('/') + 1), repo: null, branch: stack?.branch ?? null, head: stack?.head ?? null, upstream: null, ahead: null, behind: null, changed: null, fresh: false, session: false, stamp: null };
 }
 
 /** The browser's two tabs over a worktree, their slices in `store`, the browser's own, and following the worktree chosen. */
@@ -98,7 +107,17 @@ export function browseTabs(store: Store, ports: BrowseTabsPorts) {
       files.refreshFile(false);
     },
   });
-  const panePorts: PanePorts = { key, loadDiff, place: () => ({ key: key() ?? '', wt: repo.get().wt ?? '', route: BROWSE_ROUTES.fileRaw, base: repo.get().base }), worktrees: () => null };
+  const panePorts: PanePorts = {
+    key,
+    loadDiff,
+    place: () => ({ key: key() ?? '', wt: repo.get().wt ?? '', route: BROWSE_ROUTES.fileRaw, base: repo.get().base }),
+    // The worktree shown, its only row, so the bars name it as a work item's do its one worktree.
+    worktrees: () => {
+      const { wt, reads } = repo.get();
+
+      return wt === null ? null : { rows: [browsedRow(wt, reads.stack)], selected: wt, choose: () => undefined };
+    },
+  };
   const changesTab: TabKind = changesKind(changes, ticks, () => undefined, () => changes.openChanges(null), panePorts);
   const filesTab: TabKind = filesKind(files, () => undefined, panePorts);
 

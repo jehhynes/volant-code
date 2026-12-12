@@ -114,6 +114,16 @@ export function WorktreeRowView({ row, selected, depth, onChoose }: { row: Workt
   );
 }
 
+/** The bar's worktree name where there is no other to choose, in the chip's place: the folder shown, its path and branch in the tooltip. Only a phone's bar shows it (changes.css). */
+export function WorktreeLabel({ row }: { row: Pick<WorktreeRow, 'path' | 'name' | 'branch' | 'head'> }): VNode {
+  return (
+    <span class="worktree-label" title={row.branch === null && row.head === null ? row.path : `${row.path}\n${branchOf(row)}`}>
+      <span class="codicon codicon-repo" aria-hidden="true"></span>
+      <span class="worktree-label-name">{row.name}</span>
+    </span>
+  );
+}
+
 /**
  * The bar's worktree chip: the folder shown, a chevron and the dot when another worktree has changes not seen. In the Changes tab it opens
  * the tree's flyout at REPOSITORIES (`open`); in the Files tab it opens a menu of the same rows.

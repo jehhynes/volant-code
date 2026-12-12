@@ -7,6 +7,7 @@ import { Menu } from '../shell/menu.js';
 import { markScroll, menuPlace } from '../shell/menuPlace.js';
 import { baseName, dirName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
 import type { TreeMode, TreeOption, TreeState, IgnoredSet } from './repositoryModel.js';
+import { useWorktreeChoice } from './worktreeRow.js';
 
 /** What every tab's tree does: open or close a row, pin the tree, and search. */
 export interface TreeHandlers {
@@ -42,10 +43,13 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
   const pinLabel = pinned ? 'Unpin the tree' : mode === 'files' ? 'Pin the tree beside the file' : 'Pin the tree beside the diffs';
   const root = stack?.root ?? '';
   const handlers = TreeHandlersContext.use();
+  // REPOSITORIES names the worktree, and the bar's chip too, so a phone's Changes tree drops the head that names it a third time (changes.css).
+  const choice = useWorktreeChoice();
+  const repositories = mode === 'changes' && choice !== null;
 
   return (
     <div class="changes-tree-inner">
-      <div class="tree-head">
+      <div class={`tree-head${repositories ? ' with-repositories' : ''}`}>
         <div class="tree-names">
           <div class="tree-repo">
             <span class="tree-repo-name">{stack?.repo ?? 'Changes'}</span>

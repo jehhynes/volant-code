@@ -7,7 +7,7 @@ import { device } from '../shell/deviceStorage.js';
 import type { DiffModule } from '../diff/types.js';
 import { FileOverlay } from './repositoryFileView.js';
 import type { RawPlace } from './repositoryFileView.js';
-import { WorktreeChip, WorktreeChoiceContext } from './worktreeRow.js';
+import { WorktreeChip, WorktreeChoiceContext, WorktreeLabel } from './worktreeRow.js';
 import type { WorktreeChoice } from './worktreeRow.js';
 import { TreeHandlersContext } from './repositoryTree.js';
 import type { TreeHandlers } from './repositoryTree.js';
@@ -37,14 +37,14 @@ export interface PanePorts {
   key(): string | null;
   /** Where the file views' pictures are read. */
   place(): RawPlace;
-  /** The worktrees the tabs choose among, the one shown and choosing another; null where there is no choice, as in the browser. */
+  /** The worktrees the tabs choose among, the one shown and choosing another; null before they are read. The browser's one worktree is its only row. */
   worktrees(): WorktreeChoice | null;
   /** The diff viewer's module, loaded once for both tabs; null when it cannot load. */
   loadDiff(): Promise<DiffModule | null>;
 }
 
 /** Whether the page has the phone's layout, where the tree is never pinned, even on a phone in landscape wider than the flyout's limit. */
-const phone = (): boolean => document.documentElement.classList.contains('phone');
+export const phone = (): boolean => document.documentElement.classList.contains('phone');
 
 /** The width a pane is drawn at, which decides whether the tree may pin. */
 const widthOf = (pane: HTMLElement): number => pane.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0);
@@ -94,6 +94,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   /** Whether the next draw focuses the tree's search box, in the flyout Ctrl+P opened. */
   const focusTreeSearch = useRef(false);
   const treeButton = useRef<HTMLButtonElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   // What the pane reads from this device and from its own size, which no slice holds: a change to either draws the pane again.
   const [, redraw] = useReducer((count: number) => count + 1, 0);
@@ -283,7 +284,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
 
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => redraw(undefined)) : null;
     const host = element.current!.querySelector<HTMLElement>(':scope > .diff-host');
-    const inside = (target: EventTarget | null): boolean => target instanceof Node && [treeRef.current, treeButton.current].some((one) => one?.contains(target) === true);
+    // The phone's scrim closes the flyout on its click instead, so the press does not reach what lies under it.
+    const inside = (target: EventTarget | null): boolean => target instanceof Node && [treeRef.current, treeButton.current, scrim.current].some((one) => one?.contains(target) === true);
     const closeFlyout = (target: EventTarget | null): void => {
       if (latest.current.commands.view().flyout && !pinnedIn(pane) && !inside(target)) {
         latest.current.commands.flyout(false);
@@ -325,6 +327,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
 
     // The flyout opens under the bar, however many lines the bar wraps to, so it never covers the bar's controls.
     treeRef.current!.style.top = pinned ? '' : `${bar.offsetHeight}px`;
+    if (scrim.current !== null) scrim.current.style.top = `${bar.offsetHeight}px`;
     latest.current.drawn?.(element.current!, shown);
   });
 
@@ -339,7 +342,9 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     redraw(undefined);
     requestAnimationFrame(() => treeRef.current?.querySelector('[data-section="repos"]')?.scrollIntoView?.({ block: 'start' }));
   };
-  const chip = chooser === null || (mode === 'changes' && pinned) ? null : <WorktreeChip choice={chooser} {...(mode === 'changes' ? { open: openRepositories } : {})} />;
+  const one = chooser === null && listed?.rows.length === 1 ? listed.rows[0]! : null;
+  // With one worktree, its name stands where the chip would.
+  const chip = chooser === null ? (one === null || pinned ? null : <WorktreeLabel row={one} />) : mode === 'changes' && pinned ? null : <WorktreeChip choice={chooser} {...(mode === 'changes' ? { open: openRepositories } : {})} />;
   const treeToggle = pinned ? null : <TreeButton flyout={view.flyout} files={mode === 'files'} onClick={flyout} buttonRef={treeButton} />;
 
   return (
@@ -367,6 +372,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
         ))}
       </div>
       {props.host(shown)}
+      {pinned || !view.flyout ? null : <div class="tree-scrim" ref={scrim} onClick={flyout}></div>}
       {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} place={place} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
     </div>
   );

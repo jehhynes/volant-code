@@ -7,7 +7,9 @@ import type { ChangesList } from '@volant/shared/routes/changeRoutes';
 import { FILE_RAW } from '@volant/shared/routes/changeRoutes';
 import { routeUrl } from '../connection/call.js';
 import { rendererOf } from './fileRenderers.js';
-import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';
+import { CodeView, copyPath, diffLoader, FileBody, FileHead } from './fileView.js';
+import { openMarkdownWindow } from './markdownWindow.js';
+import { Menu } from '../shell/menu.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, rangeQuery } from './repositoryModel.js';
@@ -62,6 +64,14 @@ function rawUrl(place: RawPlace, file: FileOpen, path: string): string {
   return routeUrl(place.route, place.key, { wt: place.wt, path, side: file.side, ...rangeQuery(file.range, place.base ?? null) });
 }
 
+/** One of the caller's tools as a row of the phone's ⋯ menu, as Show diff for Diff. */
+export interface FileMenuItem {
+  readonly action: string;
+  readonly icon: string;
+  readonly label: string;
+  run(): void;
+}
+
 /** What a file view's head does: Quote the selected lines, switch a Markdown file between its source and its preview, and Wrap. */
 export interface FileHeadHandlers {
   quote(): void;
@@ -69,12 +79,16 @@ export interface FileHeadHandlers {
   wrap(): void;
 }
 
+/** The phone's ⋯ menu hangs under the bar, where its CSS puts it. */
+const underBar = (): void => undefined;
+
 /**
  * The bar's part for the file shown: the file viewer's head (`FileHead`), with its path and line and the revision after them, then Quote
  * while lines are selected, the tab's own control (`extra`: Diff | File for a side of a listed change row, Diff for a changed file on disk), a
- * Markdown file's Source, Wrap, Copy path and Open in new window.
+ * Markdown file's Source, Wrap, Copy path and Open in new window. On a phone the name keeps the row, its path in its tooltip, and the tools
+ * but Quote are rows of a ⋯ menu, the tab's own as `menu` gives them (changes.css).
  */
-export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra, wrapped, place, handlers }: { file: FileOpen; list: ChangesList | null; rootPath: string; quoteSelected: boolean; extra: ComponentChildren; wrapped: boolean; place: RawPlace; handlers: FileHeadHandlers }): VNode {
+export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra, menu = [], wrapped, place, handlers }: { file: FileOpen; list: ChangesList | null; rootPath: string; quoteSelected: boolean; extra: ComponentChildren; menu?: readonly FileMenuItem[]; wrapped: boolean; place: RawPlace; handlers: FileHeadHandlers }): VNode {
   const entry = file.entry;
   const kind = entry.state === 'ok' && fileNote(entry) === null ? fileKind(entry.data) : null;
   const renderer = kind === null ? null : rendererOf(kind);
@@ -82,14 +96,25 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
   const code = renderer?.code === true || (renderer?.source === true && file.source);
   const root = rootPath.replaceAll('\\', '/').replace(/\/$/, '');
   const raw = entry.state === 'ok' && renderer?.raw === true ? `${rawUrl(place, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
+  const full = root === '' ? file.path : `${root}/${file.path}`;
+  const title = file.path.slice(file.path.lastIndexOf('/') + 1);
+  const row = (action: string, icon: string, label: string, run: (event: MouseEvent) => void, close: () => void, pressed?: boolean) => (
+    <button type="button" class="menu-option" role={pressed === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={pressed} data-action={action} onClick={(event) => {
+      run(event);
+      close();
+    }}>
+      <span class={`codicon codicon-${pressed === undefined ? icon : pressed ? 'check' : 'blank'}`} aria-hidden="true"></span>
+      <span class="menu-option-text">{label}</span>
+    </button>
+  );
 
   return (
     <span class="changes-file-head">
       <FileHead
         kind={kind}
-        title={file.path.slice(file.path.lastIndexOf('/') + 1)}
+        title={title}
         path={file.path}
-        pathTitle={root === '' ? file.path : `${root}/${file.path}`}
+        pathTitle={full}
         line={file.line}
         at={at}
         quote={code && quoteSelected ? { action: 'diff-quote', onClick: handlers.quote } : null}
@@ -98,6 +123,30 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
         wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap', onClick: handlers.wrap } : null}
         open={kind === 'markdown' && !code ? 'window' : raw === null ? null : { href: raw }}
       />
+      <Menu as="span" class="file-more-anchor" place={underBar} rows=".menu-option" closeOn={file.path} button={(open, toggle) => (
+        <button class={`icon file-more${open ? ' open' : ''}`} type="button" data-action="file-more" title="File actions" aria-label="File actions" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+        </button>
+      )}>
+        {(close) => (
+          <div class="glass changes-menu file-more-menu" role="menu" aria-label="File actions">
+            {menu.map((item) => row(item.action, item.icon, item.label, item.run, close))}
+            {renderer?.source === true ? row('file-source', 'code', file.source ? 'Show the preview' : 'Show the source', handlers.source, close) : null}
+            {code ? row('changes-wrap', 'word-wrap', 'Wrap long lines', handlers.wrap, close, wrapped) : null}
+            {row('viewer-copy-path', 'copy', 'Copy path', () => copyPath(full), close)}
+            {kind === 'markdown' && !code
+              ? row('artifact-window', 'link-external', 'Open in new window', (event) => openMarkdownWindow(event.currentTarget as HTMLElement), close)
+              : raw === null
+                ? null
+                : (
+                  <a class="menu-option" role="menuitem" href={raw} target="_blank" rel="noopener noreferrer" data-action="file-open-window" onClick={() => close()}>
+                    <span class="codicon codicon-link-external" aria-hidden="true"></span>
+                    <span class="menu-option-text">Open in new window</span>
+                  </a>
+                )}
+          </div>
+        )}
+      </Menu>
     </span>
   );
 }

@@ -70,6 +70,7 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
                   rootPath={repository.reads.stack?.root ?? ''}
                   quoteSelected={view.selection?.in === 'file'}
                   extra={file.rowPath == null ? null : <FileToggle onDiff={changes.fileDiff} />}
+                  menu={file.rowPath == null ? [] : [{ action: 'file-diff', icon: 'diff', label: 'Show diff', run: changes.fileDiff }]}
                   wrapped={shown.wrap}
                   place={ports.place()}
                   handlers={{ quote: changes.quote, source: changes.toggleSource, wrap: choose(() => changes.wrap(shown)) }}

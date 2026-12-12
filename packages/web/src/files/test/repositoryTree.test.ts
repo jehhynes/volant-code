@@ -433,7 +433,7 @@ describe('the repository tree', () => {
 
     expect(view().classList.contains('tree-open')).toBe(true);
     // The bar does not repeat the pane's note.
-    expect(view().querySelector('.changes-bar')!.textContent).toBe('');
+    expect([...view().querySelector('.changes-bar')!.childNodes].filter((one) => !(one instanceof Element && one.matches('.worktree-label'))).map((one) => one.textContent).join('')).toBe('');
     expect(view().querySelector('.diff-host')!.textContent).toBe('Choose a file in the tree to show it here.');
 
     // Closed by hand, the flyout leaves the pane's note; the tab shown again with no file opens it again.
@@ -453,6 +453,64 @@ describe('the repository tree', () => {
     await fixture.openTab();
     await fixture.openFilesTab();
     expect(view().classList.contains('tree-open')).toBe(false);
+  });
+
+  it("on a phone, names the one worktree in the Files bar, opens the tree with no file, and keeps a file's tools in ⋯", async () => {
+    await fixture.start(390);
+    await fixture.openFilesTab();
+
+    const view = () => fixture.root.querySelector<HTMLElement>('.diff-view.files-view')!;
+    const bar = () => view().querySelector<HTMLElement>('.changes-bar')!;
+
+    expect(document.documentElement.classList.contains('phone')).toBe(true);
+    expect(view().classList.contains('tree-open')).toBe(true);
+    expect(view().querySelector('.diff-host')!.textContent).toBe('No file open.');
+    expect(bar().querySelector('.worktree-label')!.textContent).toBe('wt');
+    expect(bar().querySelector('.worktree-chip')).toBeNull();
+
+    // A tap on the dimmed view beside the flyout closes it, and closed by hand it stays closed.
+    view().querySelector<HTMLElement>('.tree-scrim')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await rendered();
+    expect(view().classList.contains('tree-open')).toBe(true);
+    act(() => view().querySelector<HTMLElement>('.tree-scrim')!.click());
+    await rendered();
+    expect(view().classList.contains('tree-open')).toBe(false);
+    expect(view().querySelector('.tree-scrim')).toBeNull();
+
+    act(() => bar().querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click());
+    await rendered();
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    await fixture.flush();
+    expect(view().classList.contains('tree-open')).toBe(false);
+
+    // The bar's ⋯ holds the file's tools: the changed file's diff, its own tab, its source, its path and its window.
+    act(() => bar().querySelector<HTMLElement>('[data-action="file-more"]')!.click());
+    await rendered();
+    expect([...bar().querySelectorAll<HTMLElement>('.file-more-menu .menu-option')].map((one) => [one.dataset['action'], one.textContent])).toEqual([
+      ['file-diff', 'Show diff'],
+      ['file-open-tab', 'Open in tab'],
+      ['file-source', 'Show the source'],
+      ['viewer-copy-path', 'Copy path'],
+      ['artifact-window', 'Open in new window'],
+    ]);
+    act(() => bar().querySelector<HTMLElement>('.file-more-menu [data-action="file-source"]')!.click());
+    await rendered();
+    expect(bar().querySelector('.file-more-menu')).toBeNull();
+    expect(bar().querySelector('.file-tools [data-action="file-source"]')!.getAttribute('aria-pressed')).toBe('true');
+
+    // Its code wraps from there too, and the row says whether it does.
+    const wrapRow = async () => {
+      act(() => bar().querySelector<HTMLElement>('[data-action="file-more"]')!.click());
+      await rendered();
+      return bar().querySelector<HTMLElement>('.file-more-menu [data-action="changes-wrap"]')!;
+    };
+    const before = (await wrapRow()).getAttribute('aria-checked');
+
+    act(() => bar().querySelector<HTMLElement>('.file-more-menu [data-action="changes-wrap"]')!.click());
+    await rendered();
+    expect((await wrapRow()).getAttribute('aria-checked')).toBe(before === 'true' ? 'false' : 'true');
   });
 
   it('shows the pinned Files tree with no flyout on a wide page', async () => {

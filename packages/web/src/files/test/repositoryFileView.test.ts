@@ -226,7 +226,7 @@ describe('the Changes file view', () => {
     expect(root.querySelector('.diff-view.files-view')).not.toBeNull();
     expect(headers.at(-1)).toBe(false);
     expect(bar()!.querySelector('.file-path bdi')!.textContent).toBe('docs/a.md');
-    expect([...bar()!.querySelectorAll<HTMLElement>('[data-action]')].map((one) => one.dataset['action']).slice(-3)).toEqual(['file-source', 'changes-wrap', 'viewer-copy-path']);
+    expect([...bar()!.querySelectorAll<HTMLElement>('[data-action]')].map((one) => one.dataset['action']).slice(-4)).toEqual(['file-source', 'changes-wrap', 'viewer-copy-path', 'file-more']);
     expect(bar()!.querySelector('[data-action="file-source"]')!.getAttribute('aria-pressed')).toBe('true');
 
     bar()!.querySelector<HTMLElement>('[data-action="file-source"]')!.click();
@@ -413,8 +413,8 @@ describe('the Changes file view', () => {
     await openLine('src/new.ts', 'old', 1);
     expect(overlay()!.querySelector('.empty')!.textContent).toBe('This page now shows another work item or session, so that was not done.');
     expect(root.querySelector('.changes-bar [data-action="changes-back"]')).not.toBeNull();
-    // The diffs' controls leave the bar while a file shows; Diff and Copy path stay, as they still apply to the file, and Wrap waits for its code.
-    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['changes-back', 'file-diff', 'viewer-copy-path']);
+    // The diffs' controls leave the bar while a file shows; Diff and Copy path stay, as they still apply to the file, and Wrap waits for its code. A phone's ⋯ holds them there.
+    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['changes-back', 'file-diff', 'viewer-copy-path', 'file-more']);
 
     root.querySelector<HTMLElement>('.changes-bar [data-action="changes-back"]')!.click();
     await rendered();

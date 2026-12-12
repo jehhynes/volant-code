@@ -237,6 +237,40 @@ describe('the worktree browser', () => {
     await vi.waitFor(() => expect(changesOf()).toBe(2));
   });
 
+  it("names the worktree in a phone's Changes and Files bars, and opens Files' tree again for another worktree, which shows no file", async () => {
+    await open(390);
+    act(() => items()[1]!.click());
+    await rendered();
+
+    const label = () => fixture.root.querySelector<HTMLElement>('.wt-view .changes-bar > .worktree-label');
+
+    await vi.waitFor(() => expect(label()?.title).toBe(`D:/src/orbit.worktrees/billing-export\n${STACK.branch}`));
+    expect(label()!.textContent).toBe('billing-export');
+
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-tab-files"]')!.click());
+    await rendered();
+    await vi.waitFor(() => expect(fixture.root.querySelector('.wt-view .tree-item.file, .wt-view .tree-item')).not.toBeNull());
+
+    const view = () => fixture.root.querySelector<HTMLElement>('.wt-view .diff-view.files-view')!;
+
+    expect(label()!.textContent).toBe('billing-export');
+    expect(view().classList.contains('tree-open')).toBe(true);
+    await vi.waitFor(() => expect(fixture.row('README.md')).toBeDefined());
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(view().classList.contains('tree-open')).toBe(false);
+
+    // Another worktree starts Files anew: no file, and the tree open over the empty view.
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-back"]')!.click());
+    await rendered();
+    act(() => items()[2]!.click());
+    await rendered();
+    await vi.waitFor(() => expect(view().querySelector('.diff-host > .empty')?.textContent).toBe('No file open.'));
+    expect(view().classList.contains('tree-open')).toBe(true);
+    expect(label()!.textContent).toBe('spike-cache');
+  });
+
   it('opens a worktree in VS Code from this computer only', async () => {
     await open();
     // A worktree no work item used has no Go to this work item.

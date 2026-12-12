@@ -41,13 +41,19 @@ describe("a work item's worktrees", () => {
     expect(posted('/v1/conversation/worktree-seen')[0]).toEqual(expect.objectContaining({ pageKey: 'pk', scopeGen: 3, workItemId: 1, path: '/wt/web', stamp: 'stamp /wt/web' }));
   });
 
-  it('shows no REPOSITORIES with one worktree', async () => {
-    fixture.worktreeAnswers.push(answer([row('/wt', { session: true })]));
-    await fixture.start();
+  it('shows no REPOSITORIES with one worktree, and names it in the bar in the chip’s place, with its path and branch in the tooltip', async () => {
+    fixture.worktreeAnswers.push(answer([row('/wt', { session: true, branch: 'main' })]));
+    await fixture.start(390);
     await fixture.openTab();
 
     expect(fixture.tree().querySelector('[data-section="repos"]')).toBeNull();
     expect(fixture.root.querySelector('.worktree-chip')).toBeNull();
+    expect(fixture.tree().querySelector('.tree-head')!.classList.contains('with-repositories')).toBe(false);
+
+    const label = fixture.root.querySelector<HTMLElement>('.changes-bar > .worktree-label')!;
+
+    expect(label.textContent).toBe('wt');
+    expect(label.title).toBe('/wt\nmain');
   });
 
   it('picks a worktree for every device, the tab staying open and reading there, and follows another device’s pick', async () => {
@@ -283,10 +289,13 @@ describe("a work item's worktrees", () => {
 
     expect(chip.querySelector('.worktree-chip-name')!.textContent).toBe('web');
     expect(chip.querySelector('.worktree-dot')).not.toBeNull();
+    expect(fixture.root.querySelector('.worktree-label')).toBeNull();
     act(() => chip.click());
     await rendered();
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
     expect(fixture.tree().querySelector('[data-section="repos"]')).not.toBeNull();
+    // REPOSITORIES and the chip name the worktree, so a phone's tree drops its head (changes.css).
+    expect(fixture.tree().querySelector('.tree-head')!.classList.contains('with-repositories')).toBe(true);
   });
 
   it('moves off a worktree whose folder went, once a read of the list leaves it out, with no new scope', async () => {

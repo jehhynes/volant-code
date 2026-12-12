@@ -11,7 +11,7 @@
   }
   & > [data-menu] { display: contents; }
   @media (hover: none), (pointer: coarse) {
-    @container (max-width: 479px) { & button[data-action="changes-wrap"] { order: 1; } }
+    @container (max-width: 479px) { & > button[data-action="changes-wrap"] { order: 1; } }
   }
   & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
     @media (hover: hover) { &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); } }
@@ -381,4 +381,55 @@
 .worktree-chip-anchor { position: relative; display: inline-flex; min-width: 0; }
 .worktree-menu { position: absolute; top: calc(100% + 2px); left: 0; z-index: var(--vc-z-changes-menu); min-width: 260px; max-width: min(420px, 90vw); padding: var(--vc-space) 0; }
 .worktree-menu .menu-head { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.05em; color: var(--vc-muted); }
-:where(html.phone) .worktree-chip { height: calc(var(--vc-space) * 8.5); }
+/* The worktree's name in the chip's place, with no other worktree to choose: a phone's bar alone shows it. */
+.worktree-label { display: none; flex: 0 1 auto; min-width: 0; align-items: center; gap: var(--vc-gap-icon); padding: 0 var(--vc-gap-inline); color: var(--vc-foreground); font-size: var(--vc-text-secondary); white-space: nowrap;
+  & .codicon { flex: none; font-size: var(--vc-icon); color: var(--vc-muted); }
+  & .worktree-label-name { overflow: hidden; text-overflow: ellipsis; }
+}
+/* What only a phone's bars show: Go to's count and the note atop its menu, the file's ⋯, the range at the top of ⋯, and the flyout's scrim. */
+.changes-goto-count, .changes-goto-head, .file-more-anchor, .changes-more-menu > .more-range, .tree-scrim { display: none; }
+/* The range menu in ⋯'s place lies under the bar, as the bar's own does. */
+.range-step { display: contents; }
+.range-step { display: contents; }
+.file-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); }
+.changes-goto-head { flex: none; margin: 0 0 var(--vc-space); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+/* ⋯ starts with its first heading, with no rule above it; a phone's starts with the range, which the rule parts from Layout. */
+.changes-more-menu > .menu-heading:first-child, :where(html:not(.phone)) .changes-more-menu > .more-range:first-child + .menu-heading { margin-top: 0; border-top: none; }
+/* A file's status letter ends its row, whether a folder follows its name or not. */
+.tree-status { margin-left: auto; }
+
+/* A phone's repository bars (Changes, Files and the worktree browser's) are one row: the tree's button, the worktree's chip or name, then
+   the tab's own controls, ⋯ at the end. The chip draws 34 px tall in a 44 px target. */
+:where(html.phone) .changes-bar:not(:has(> .changes-note.error)) { flex-wrap: nowrap; }
+:where(html.phone) .worktree-chip { position: relative; height: calc(var(--vc-space) * 8.5);
+  &::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; height: var(--vc-target, 44px); transform: translateY(-50%); }
+}
+:where(html.phone) .worktree-label { display: inline-flex; }
+:where(html.phone) .changes-bar > :is(.worktree-chip, .worktree-chip-anchor, .worktree-label) { max-width: 58%; }
+/* Changes: Go to names how many files, its menu starting with the note, which leaves the bar; the range moves to the top of ⋯. */
+:where(html.phone) .changes-goto-count { display: inline; }
+:where(html.phone) .changes-goto:has(.changes-goto-count) .changes-goto-label { display: none; }
+:where(html.phone) .changes-goto-head { display: block; }
+/* The range's anchor is the bar's child, drawn as its contents (above). */
+:where(html.phone) .changes-bar > .changes-range-anchor, :where(html.phone) .changes-note:not(.error) { display: none; }
+:where(html.phone) .changes-bar .changes-more { margin-left: auto; }
+:where(html.phone) .changes-more-menu > .more-range { display: flex; }
+/* The diffs' toggles are in ⋯ at any phone width, as a phone held sideways is wider than the bar's own limits above. */
+:where(html.phone) .changes-bar > button:is([data-action="changes-hide-viewed"], [data-action="changes-collapse-all"], [data-action="changes-expand-all"], [data-action="changes-wrap"], [data-action="changes-refresh"]) { display: none; }
+:where(html.phone) .changes-more-menu .more-phone { display: flex; }
+/* A file shown: the chip keeps its icon, dot and chevron, and a lone worktree's name gives way first, so the file's name takes the row; its path is in
+   its tooltip, and its tools but Quote are in its ⋯. */
+:where(html.phone) .changes-bar:has(.changes-file-head) .worktree-chip-name { display: none; }
+:where(html.phone) .changes-bar:has(.changes-file-head) > .worktree-label { max-width: 35%; }
+:where(html.phone) .changes-file-head { flex-wrap: nowrap; min-width: 0; }
+:where(html.phone) .changes-file-head > .file-name { min-width: 0; }
+:where(html.phone) .changes-file-head .file-path > bdi { display: none; }
+:where(html.phone) .changes-file-head .file-tools > :not([data-action="diff-quote"]) { display: none; }
+:where(html.phone) .file-more-anchor { display: inline-flex; flex: none; }
+/* The file view lies over the bar's stacking context, so the bar rises over it while the file's ⋯ is open. */
+:where(html.phone) .changes-bar:has(:is(.file-more-anchor, .worktree-chip-anchor)[data-open]) { z-index: calc(var(--vc-z-changes-file) + 1); }
+/* The tree's flyout: REPOSITORIES and the chip name the worktree, so the head does not; the view beside the flyout dims, and a tap there closes it. */
+:where(html.phone) .tree-head.with-repositories { display: none;
+  & + .tree-search { margin-top: calc(var(--vc-space) * 2); }
+}
+:where(html.phone) .tree-scrim { display: block; position: absolute; left: 0; right: 0; bottom: 0; z-index: calc(var(--vc-z-changes-tree) - 1); background: var(--vc-backdrop); }

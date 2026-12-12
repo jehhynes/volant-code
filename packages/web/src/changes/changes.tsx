@@ -229,7 +229,22 @@ function GoToMenu({ changes, close }: { changes: ChangesView; close: () => void 
     );
   }
 
-  return <div class="glass changes-menu">{body}</div>;
+  // On a phone, whose bar has no note, the menu starts with it (changes.css).
+  return (
+    <div class="glass changes-menu">
+      {list === null || changes.error !== null ? null : (
+        <p class="changes-goto-head" title={listBase(list)}>
+          {listNote(list)}
+        </p>
+      )}
+      {body}
+    </div>
+  );
+}
+
+/** What a phone's Go to says in place of its name: how many files the list has. */
+export function goToCount(list: ChangesList): string {
+  return `${list.total} ${list.total === 1 ? 'file' : 'files'}`;
 }
 
 /** The bar's menus hang under the bar, where its CSS puts them. */
@@ -454,9 +469,30 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
   );
 }
 
-/** The bar's `⋯` menu: the layout, Ignore whitespace, which date commits show, and on a phone the bar's toggles, which the bar has no room for there. */
+/**
+ * The bar's `⋯` menu: the layout, Ignore whitespace, which date commits show, and on a phone the bar's toggles, which the bar has no room for
+ * there, and first what the diffs compare, which opens the range menu in its place.
+ */
 function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesView; wrapped: boolean; tree: BarTree; empty: boolean; close: () => void }): VNode {
   const handlers = ChangesBarHandlersContext.use();
+  const [ranges, setRanges] = useState(false);
+  const shown = useRef<HTMLDivElement>(null);
+
+  // The range menu replaces the focused Comparing row, so the focus goes to the range checked.
+  useLayoutEffect(() => {
+    if (ranges) shown.current?.querySelector<HTMLElement>('.menu-option[aria-checked="true"]')?.focus();
+  }, [ranges]);
+
+  if (ranges) {
+    return (
+      <div class="range-step" ref={shown}>
+        <RangeMenu changes={changes} tree={tree} close={close} />
+      </div>
+    );
+  }
+
+  const commits = changes.list?.commits ?? [];
+  const base = changes.list?.base ?? null;
   // Refresh, Ignore whitespace and the commit dates close the menu; the rest leave it open to choose again.
   const then = (act: () => void) => () => {
     close();
@@ -477,6 +513,11 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
 
   return (
     <div class="glass changes-menu changes-more-menu" role="group" aria-label="More">
+      <button type="button" class="menu-option more-range" data-action="changes-more-range" aria-haspopup="menu" title={`Comparing: ${rangeTitle(changes.range, commits, base, tree.stack ?? null)}`} onClick={() => setRanges(true)}>
+        <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
+        <span class="menu-option-text">Comparing: {rangeLabel(changes.range, commits, base)}</span>
+        <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+      </button>
       <div class="menu-heading">Layout</div>
       {layout('auto', 'Auto')}
       {layout('split', 'Split')}
@@ -540,8 +581,9 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
       </button>
     ) : null,
     <Menu as="span" class="changes-goto-anchor" place={inBar} rows=".change-row" button={(open, toggle) => (
-      <button class={`changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-expanded={open} title="Go to a changed file" aria-label="Go to" ref={goTo} onClick={toggle}>
+      <button class={`changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-expanded={open} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} aria-label={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} ref={goTo} onClick={toggle}>
         <span class="changes-goto-label">Go to</span>
+        {list === null ? null : <span class="changes-goto-count">{goToCount(list)}</span>}
         <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
       </button>
     )}>
@@ -568,7 +610,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     <button class="icon" type="button" data-action="changes-refresh" title="Refresh" aria-label="Refresh" disabled={changes.loading} onClick={handlers.refresh}>
       <span class={`codicon codicon-refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
     </button>,
-    <Menu as="span" class="changes-more-anchor" place={inBar} rows=".menu-option" button={(open, toggle) => (
+    <Menu as="span" class="changes-more-anchor" place={inBar} rows="button.menu-option, .range-menu input" button={(open, toggle) => (
       <button class={`icon changes-more${open ? ' open' : ''}`} type="button" data-action="changes-more" title="View options" aria-label="View options" aria-expanded={open} onClick={toggle}>
         <span class="codicon codicon-settings" aria-hidden="true"></span>
       </button>

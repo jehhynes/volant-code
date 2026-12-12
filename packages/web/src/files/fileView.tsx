@@ -243,7 +243,7 @@ export function FileHead(input: HeadInput): VNode {
 }
 
 /** Copies a file's path (Copy path), saying in the toast whether it was copied. */
-function copyPath(path: string): void {
+export function copyPath(path: string): void {
   void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error('no clipboard'))).then(
     () => showToast('Copied the path.', 'info'),
     () => showToast('The path could not be copied.'),
