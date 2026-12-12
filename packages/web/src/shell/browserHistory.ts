@@ -1,6 +1,6 @@
 // The address and the browser's history: the address follows what the page shows and this
 // device keeps it; the page shows what an address names at the start and on the browser's back and forward; and a phone's Back, its button or
-// a swipe right, goes back to the list.
+// a swipe right, goes back to the list, or out of the worktree browser's worktree.
 import type { HeldSessions } from '../console/heldSessions.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Settings } from '../settings/settings.js';
@@ -11,11 +11,12 @@ import { device } from './deviceStorage.js';
 import { isPhone } from './layout.js';
 import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, SETTINGS_ENTRY, settingsEntry, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, SETTINGS_ENTRY, settingsEntry, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry, WORKTREES_ENTRY, WORKTREES_HASH, worktreesEntry } from './route.js';
 import type { Route, RoutingSlice } from './route.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
 import type { Frame } from './shell.js';
+import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import { browserBackPreview, swipeBack } from './swipeBack.js';
 import { useLayoutEffect } from 'preact/hooks';
 import { soon } from './soon.js';
@@ -32,6 +33,7 @@ export interface BrowserHistoryOwners {
   readonly held: Pick<HeldSessions, 'isOpen' | 'close' | 'subscribe'>;
   readonly settings: Pick<Settings, 'isOpen' | 'canBack' | 'back' | 'requestClose' | 'subscribe'>;
   readonly choice: Pick<TabChoice, 'main' | 'side'>;
+  readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'get' | 'subscribe' | 'show' | 'close' | 'back'>;
   /** The opening the page draws; null with none. */
   opening(): Opening | null;
   /** Shows the tab the route waiting names for the work item shown (workItemTabs.ts). */
@@ -56,7 +58,7 @@ export interface BrowserHistory {
  * the browser's history until `signal` aborts; `hosts` are where a swipe right goes back.
  */
 export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'main' | 'side'>, owners: BrowserHistoryOwners, signal: AbortSignal): BrowserHistory {
-  const { layout, selection, session, opened, routing, selecting, pool, held, settings, choice } = owners;
+  const { layout, selection, session, opened, routing, selecting, pool, held, settings, choice, worktrees } = owners;
   const wanted = (): number | null => selection.wanted();
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
 
@@ -69,13 +71,20 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     // reload of that entry keeps both and adds none.
     history.replaceState(null, '', LIST_HASH);
     history.pushState({ [CONVERSATION_ENTRY]: true }, '', routeHash(firstRoute));
+  } else if (firstRoute.worktrees !== undefined && isPhone()) {
+    // A phone that starts on the worktree browser puts the list's entry under the browser's, as opening it from the list does; the worktree's
+    // entry comes once it is selected. A reload of the browser's entries keeps them and adds none.
+    if (worktreesEntry(history.state) === null) {
+      history.replaceState(null, '', LIST_HASH);
+      history.pushState({ [WORKTREES_ENTRY]: { path: null } }, '', WORKTREES_HASH);
+    }
   } else {
     // Outside the phone's layout the mark means nothing, and Back would take an entry from before the page.
-    if (!isPhone() && (conversationEntry(history.state) || taskManagerEntry(history.state) || settingsEntry(history.state))) {
+    if (!isPhone() && (conversationEntry(history.state) || taskManagerEntry(history.state) || settingsEntry(history.state) || worktreesEntry(history.state) !== null)) {
       history.replaceState(null, '');
     }
 
-    if (firstRoute.w !== null && location.hash !== routeHash(firstRoute)) {
+    if ((firstRoute.w !== null || firstRoute.worktrees !== undefined) && location.hash !== routeHash(firstRoute)) {
       history.replaceState(history.state, '', routeHash(firstRoute));
     }
   }
@@ -91,8 +100,12 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   const routeNow = (): string | null => {
     // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket, Task Manager, or Settings shown has no route, so
     // the address stays its work item's.
-    if (backPending || tmBackPending || settingsBackPending || pool.shown() !== null || held.isOpen() || settings.isOpen()) {
+    if (backPending || tmBackPending || settingsBackPending || worktreesBackPending || pool.shown() !== null || held.isOpen() || settings.isOpen()) {
       return null;
+    }
+
+    if (worktrees.isOpen()) {
+      return routeHash({ w: null, t: null, worktrees: { path: worktrees.get().selected } });
     }
 
     if (layout.listing()) {
@@ -107,7 +120,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   const keep = (hash: string | null): void => {
     // The phone's list is `#list` in the address, so a reload shows the list; the device keeps the work item it showed, for an installed app.
     if (hash === LIST_HASH) {
-      if (parseRoute(location.hash).w !== null) {
+      if (routed(location.hash)) {
         history.replaceState(history.state, '', LIST_HASH);
       }
 
@@ -121,7 +134,16 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
 
     keptRoute = hash;
 
-    if ((wanted() !== null || /[#&]h=/.test(location.hash)) && location.hash !== hash) {
+    // The worktree browser's address is the address's alone; the device keeps the work item it showed, for an installed app.
+    if (parseRoute(hash).worktrees !== undefined) {
+      if (location.hash !== hash) {
+        history.replaceState(history.state, '', hash);
+      }
+
+      return;
+    }
+
+    if ((wanted() !== null || /[#&]h=/.test(location.hash) || parseRoute(location.hash).worktrees !== undefined) && location.hash !== hash) {
       history.replaceState(history.state, '', hash);
     }
 
@@ -129,6 +151,12 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     device.write(ROUTE_KEY, hash);
   };
   const keepRoute = (): void => keep(routeNow());
+  /** Whether an address names a work item or the worktree browser, which the phone's list replaces. */
+  const routed = (hash: string): boolean => {
+    const route = parseRoute(hash);
+
+    return route.w !== null || route.worktrees !== undefined;
+  };
   const back = (): void => {
     if (settings.isOpen()) {
       if (settings.canBack()) {
@@ -139,6 +167,17 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       if (settings.requestClose() && settingsEntry(history.state) && !settingsBackPending) {
         settingsBackPending = true;
         history.back();
+      }
+
+      return;
+    }
+
+    // Out of the worktree shown, then out of the browser; their history entries follow (`syncWorktrees`).
+    if (worktrees.isOpen()) {
+      if (worktrees.get().selected !== null) {
+        worktrees.back();
+      } else {
+        worktrees.close();
       }
 
       return;
@@ -165,7 +204,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     }
   };
   const showList = (): void => {
-    const wasOverlay = settingsEntry(history.state) || taskManagerEntry(history.state);
+    const wasOverlay = settingsEntry(history.state) || taskManagerEntry(history.state) || worktreesEntry(history.state) !== null;
     const wasConversation = conversationEntry(history.state);
 
     if (held.isOpen()) {
@@ -228,13 +267,78 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let tmBackPending = false;
   /** Whether Settings' `history.back()` has not landed yet. */
   let settingsBackPending = false;
+  /** The address of Task Manager's or Settings' entry: the one under it, the work item's or the list's in the worktree browser's place. */
+  const overlayHash = (): string =>
+    parseRoute(location.hash).worktrees === undefined ? location.hash || LIST_HASH : wanted() !== null && layout.workItemOpen() ? routeHash({ w: wanted(), t: null }) : LIST_HASH;
+  /** Whether the worktree browser's `history.back()` has not landed yet. */
+  let worktreesBackPending = false;
+  /**
+   * On a phone, the worktree browser's history entries follow what it shows: opening it pushes its list's entry (or replaces Task Manager's or
+   * Settings'), and a worktree selected pushes one over it, so the browser's back steps out of the worktree, then closes the browser; leaving the
+   * worktree from the page steps back over its entry. Its entries left under another view's are stepped over on the way back (popstate).
+   */
+  const syncWorktrees = (): void => {
+    if (!isPhone() || !worktrees.isOpen() || backPending || tmBackPending || settingsBackPending || worktreesBackPending) {
+      return;
+    }
+
+    const selected = worktrees.get().selected;
+    let top = worktreesEntry(history.state);
+
+    if (top === null) {
+      const entry = { [WORKTREES_ENTRY]: { path: null } };
+
+      if (taskManagerEntry(history.state) || settingsEntry(history.state)) {
+        history.replaceState(entry, '', WORKTREES_HASH);
+      } else {
+        history.pushState(entry, '', WORKTREES_HASH);
+      }
+
+      top = { path: null };
+    }
+
+    if (selected !== null && top.path !== selected) {
+      const entry = { [WORKTREES_ENTRY]: { path: selected } };
+      const hash = routeHash({ w: null, t: null, worktrees: { path: selected } });
+
+      if (top.path === null) {
+        history.pushState(entry, '', hash);
+      } else {
+        history.replaceState(entry, '', hash);
+      }
+    } else if (selected === null && top.path !== null) {
+      worktreesBackPending = true;
+      history.back();
+    }
+  };
+
+  signal.addEventListener(
+    'abort',
+    worktrees.subscribe((next, before) => {
+      if (next.open === before.open && next.selected === before.selected) {
+        return;
+      }
+
+      if (next.open) {
+        syncWorktrees();
+      } else if (before.open && isPhone()) {
+        // Closed from the page, as by Work items: its entries go once any view it closed for has added its own.
+        soon(() => {
+          if (!signal.aborted && !worktrees.isOpen() && isPhone() && worktreesEntry(history.state) !== null && !backPending && !tmBackPending && !settingsBackPending && !worktreesBackPending) {
+            worktreesBackPending = true;
+            history.back();
+          }
+        });
+      }
+    }),
+  );
   // On a phone, opening Task Manager pushes a history entry (or replaces Settings') so browser/Android Back closes Task Manager instead of leaving the page.
   signal.addEventListener(
     'abort',
     held.subscribe((next, before) => {
       if (next.open && !before.open && isPhone() && !taskManagerEntry(history.state)) {
-        if (settingsEntry(history.state)) {
-          history.replaceState({ [TASK_MANAGER_ENTRY]: true }, '', location.hash || LIST_HASH);
+        if (settingsEntry(history.state) || worktreesEntry(history.state) !== null) {
+          history.replaceState({ [TASK_MANAGER_ENTRY]: true }, '', overlayHash());
         } else {
           history.pushState({ [TASK_MANAGER_ENTRY]: true }, '', location.hash || LIST_HASH);
         }
@@ -247,8 +351,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     'abort',
     settings.subscribe((next, before) => {
       if (next.open && !before.open && isPhone() && !settingsEntry(history.state)) {
-        if (taskManagerEntry(history.state)) {
-          history.replaceState({ [SETTINGS_ENTRY]: true }, '', location.hash || LIST_HASH);
+        if (taskManagerEntry(history.state) || worktreesEntry(history.state) !== null) {
+          history.replaceState({ [SETTINGS_ENTRY]: true }, '', overlayHash());
         } else {
           history.pushState({ [SETTINGS_ENTRY]: true }, '', location.hash || LIST_HASH);
         }
@@ -268,6 +372,13 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
    * not open yet, so the work item opens once it is.
    */
   const applyRoute = (route: Route, cause: 'start' | 'popstate'): void => {
+    if (route.worktrees !== undefined) {
+      worktrees.show(route.worktrees.path);
+      return;
+    }
+
+    worktrees.close();
+
     if (route.w === null) {
       return;
     }
@@ -294,17 +405,32 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       const leftToList = toListPending;
       const leftTaskManager = tmBackPending;
       const leftSettings = settingsBackPending;
+      const leftWorktrees = worktreesBackPending;
 
       backPending = false;
       toListPending = false;
       tmBackPending = false;
       settingsBackPending = false;
+      worktreesBackPending = false;
 
       if (!isPhone()) {
         if (location.hash !== keptRoute) {
           applyRoute(parseRoute(location.hash), 'popstate');
         }
 
+        return;
+      }
+
+      const browsed = worktreesEntry(event.state);
+
+      // The browser's entries the page is leaving, by Work items or closing the browser from the page: stepped over, as the step that came here.
+      if (browsed !== null && !worktrees.isOpen() && (leftToList || leftWorktrees)) {
+        backPending = left;
+        toListPending = leftToList;
+        tmBackPending = leftTaskManager;
+        settingsBackPending = leftSettings;
+        worktreesBackPending = leftWorktrees;
+        history.back();
         return;
       }
 
@@ -326,8 +452,28 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
+      // Back or forward to the browser's entry, as from Task Manager, Settings or a work item that took its place, opens it again there.
+      if (browsed !== null && !worktrees.isOpen()) {
+        if (settings.isOpen()) {
+          if (!settings.requestClose(() => worktrees.show(browsed.path))) {
+            history.pushState({ [SETTINGS_ENTRY]: true }, '', overlayHash());
+          }
+        } else {
+          worktrees.show(browsed.path);
+        }
+
+        return;
+      }
+
       if (leftTaskManager || leftSettings) {
         afterOverlay(event.state);
+        return;
+      }
+
+      // A worktree selected again before the step back out of the last landed gets its entry again; once the browser closed, the entry landed
+      // on shows as any other.
+      if (leftWorktrees && worktrees.isOpen()) {
+        syncWorktrees();
         return;
       }
 
@@ -351,6 +497,17 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         held.close(true);
         afterOverlay(event.state);
         return;
+      }
+
+      // Back out of a worktree shows the browser's list, and Back from it closes the browser; forward selects the worktree again.
+      if (worktrees.isOpen()) {
+        if (browsed !== null) {
+          worktrees.show(browsed.path);
+          return;
+        }
+
+        // Closed, the page shows the entry landed on, a work item's as after a reload on the browser's address.
+        worktrees.close();
       }
 
       const listing = !layout.workItemOpen();
@@ -398,7 +555,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       root,
       host: hosts.main,
       under: hosts.side,
-      enabled: () => isPhone() && !settings.isOpen() && (!layout.listing() || held.isOpen()) && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
+      enabled: () => isPhone() && !settings.isOpen() && (!layout.listing() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null)) && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
       back,
       reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),

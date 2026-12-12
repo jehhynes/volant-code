@@ -490,6 +490,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     pollMs: filePollMs,
   });
 
+  // A browser opened on its address at the start reads its list once the stream gives the page key.
+  link.subscribe(() => worktreeView.keyed());
   // Task Manager or Settings opening closes the browser.
   held.subscribe((next, before) => next.open && !before.open && worktreeView.close());
 

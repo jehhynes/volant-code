@@ -13,6 +13,8 @@ export interface Route {
   /** The address's other parameters, in its order, without empty ones: what the tab shows, as a file and its line or a link's URL. */
   readonly with?: Readonly<Record<string, string>>;
   readonly list?: boolean;
+  /** The worktree browser (`#worktrees`), with the worktree it shows (`p`), null for its list alone; it names no work item. */
+  readonly worktrees?: { readonly path: string | null };
 }
 
 /** The routing slice: the route whose tab shows once its work item has come with its kept tabs (`applyRoute` in browserHistory.ts). Only this module writes it. */
@@ -44,6 +46,22 @@ export const CONVERSATION_ENTRY = 'volantConversation';
 export const TASK_MANAGER_ENTRY = 'volantTaskManager';
 /** The mark on the history entry a phone's Settings adds over the list or conversation, so the browser's back drills up or closes Settings. */
 export const SETTINGS_ENTRY = 'volantSettings';
+
+/** The worktree browser's address; `&p=` adds the worktree it shows. */
+export const WORKTREES_HASH = '#worktrees';
+/**
+ * The mark on the history entries a phone's worktree browser adds, one for its list and one over it for the worktree it shows, so the browser's
+ * back steps out of the worktree, then closes the browser. Its value is `{ path }`, null on the list's entry.
+ */
+export const WORKTREES_ENTRY = 'volantWorktrees';
+
+/** The worktree browser's entry a history entry's state carries (`WORKTREES_ENTRY`); null for any other. */
+export function worktreesEntry(state: unknown): { readonly path: string | null } | null {
+  const mark = typeof state === 'object' && state !== null ? (state as Record<string, unknown>)[WORKTREES_ENTRY] : undefined;
+  const path = typeof mark === 'object' && mark !== null ? (mark as Record<string, unknown>)['path'] : undefined;
+
+  return typeof path === 'string' || path === null ? { path } : null;
+}
 
 /** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */
 export function conversationEntry(state: unknown): boolean {
@@ -83,6 +101,10 @@ export function parseRoute(hash: string): Route {
     return { w: null, t: null, with: {}, list: true };
   }
 
+  if (hash === WORKTREES_HASH || hash.startsWith(`${WORKTREES_HASH}&`)) {
+    return { w: null, t: null, with: {}, worktrees: { path: new URLSearchParams(hash.slice(WORKTREES_HASH.length + 1)).get('p') || null } };
+  }
+
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const w = whole(params.get('w'));
   const named = new Map<string, string>();
@@ -107,6 +129,10 @@ export function routeHash(route: Route): string {
     return LIST_HASH;
   }
 
+  if (route.worktrees !== undefined) {
+    return route.worktrees.path === null ? WORKTREES_HASH : `${WORKTREES_HASH}&p=${encodeURIComponent(route.worktrees.path)}`;
+  }
+
   const params: Array<[string, string]> = [];
 
   if (route.w !== null) {
@@ -120,11 +146,11 @@ export function routeHash(route: Route): string {
   return params.length === 0 ? '#' : `#${params.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
 }
 
-/** The route to start on: the address's, the list for `#list`, or with none there, the one this device kept. */
+/** The route to start on: the address's, the list for `#list`, the worktree browser for `#worktrees`, or with none there, the one this device kept. */
 export function startRoute(hash: string, kept: string | null): Route {
   const own = parseRoute(hash);
 
-  return own.w !== null || own.list === true || kept === null ? own : parseRoute(kept);
+  return own.w !== null || own.list === true || own.worktrees !== undefined || kept === null ? own : parseRoute(kept);
 }
 
 /**

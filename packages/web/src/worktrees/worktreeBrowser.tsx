@@ -81,6 +81,8 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
   const slice = store.own<'worktreeBrowser', WorktreeBrowserView>('worktreeBrowser', closed(new Set(Object.entries(keptGroups()).filter(([, open]) => open === false).map(([root]) => root))));
   const update = (change: Partial<WorktreeBrowserView>): void => slice.set({ ...slice.get(), ...change });
   let reads = 0;
+  /** The worktree an address named (`show`), selected once the list holds it. */
+  let restoring: string | null = null;
   const tabs = browseTabs(tabsStore, {
     requests: ports.requests,
     key: ports.key,
@@ -133,14 +135,28 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     }
 
     if ('value' in answered) {
+      settleRestore(answered.value.repos);
       update({ loading: false, error: null, repos: answered.value.repos, errors: answered.value.errors });
       void readCounts(answered.value.repos, order);
     } else {
+      // The worktree an address named stays asked for: a later read that lists it selects it.
       update({ loading: false, error: errorOf(answered) });
     }
   };
 
+  /** Selects the worktree an address named once the list has been read, or none when it is no longer listed. */
+  const settleRestore = (repos: readonly BrowsedRepository[]): void => {
+    const path = restoring;
+
+    restoring = null;
+
+    if (path !== null) {
+      select(repos.some((repo) => repo.worktrees.some((one) => one.path === path)) ? path : null);
+    }
+  };
+
   const select = (path: string | null): void => {
+    restoring = null;
     update({ selected: path });
     tabs.follow(path);
   };
@@ -148,6 +164,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
   const close = (): void => {
     if (slice.get().open) {
       reads++;
+      restoring = null;
       slice.set({ ...closed(slice.get().collapsed), selected: slice.get().selected, tab: slice.get().tab });
     }
   };
@@ -173,6 +190,42 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       }
     },
     close,
+    /**
+     * Shows what an address names (route.ts): the browser, and the worktree `path`, or with null its list alone. A worktree not listed when the
+     * browser opens, or not in the list shown, is selected once the list read holds it, and none is selected when it does not.
+     */
+    show(path: string | null): void {
+      const view = slice.get();
+
+      if (view.open && path === view.selected) {
+        return;
+      }
+
+      const listed = path === null || (view.open && (view.repos ?? []).some((repo) => repo.worktrees.some((one) => one.path === path)));
+
+      if (listed) {
+        // Selected before it opens, so a phone adds no entry for the worktree it showed before.
+        select(path);
+        commands.open();
+        return;
+      }
+
+      restoring = path;
+
+      // The worktree shown before does not show in its place.
+      if (view.selected !== path) {
+        tabs.follow(null);
+      }
+
+      // Selected at once, so a phone shows the worktree's view and the address keeps it while the list is read; its tabs follow it once listed.
+      update({ selected: path });
+
+      if (view.open) {
+        void readList();
+      } else {
+        commands.open();
+      }
+    },
     toggle(): void {
       if (slice.get().open) {
         close();
@@ -183,6 +236,14 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     refresh(): void {
       void readList();
       tabs.refresh();
+    },
+    /** The page key came: a browser opened before it, as at the start on its address, reads its list. */
+    keyed(): void {
+      const view = slice.get();
+
+      if (view.open && view.repos === null && view.error === null && !view.loading && ports.key() !== null) {
+        void readList();
+      }
     },
     select,
     /** Back to the list from a worktree, as a phone's back does. */
@@ -237,12 +298,15 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     return null;
   };
 
-  /** The list column's head: its title and Refresh. */
+  /** The list column's head: Back, which closes the browser as Task Manager's does, its title and Refresh. */
   const SideHead = (): VNode => {
     const view = useSlice(slice);
 
     return (
       <div class="wt-list-head">
+        <button type="button" class="icon wt-list-back" data-action="worktrees-back" title="Back" aria-label="Back" onClick={close}>
+          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+        </button>
         <h2>Worktrees</h2>
         <button class="icon" type="button" data-action="worktrees-refresh" title="Refresh" aria-label="Refresh" disabled={view.loading} onClick={commands.refresh}>
           <span class={`codicon codicon-refresh${view.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
@@ -375,7 +439,11 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     }, [shown?.worktree.path, view.tab]);
 
     if (shown === null) {
-      return <div class="wt-view empty">{view.repos === null ? null : <p class="wt-note">Choose a worktree to see its changes and files.</p>}</div>;
+      return (
+        <div class="wt-view empty">
+          {view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">Choose a worktree to see its changes and files.</p>}
+        </div>
+      );
     }
 
     const kind = view.tab === 'files' ? tabs.filesTab : tabs.changesTab;

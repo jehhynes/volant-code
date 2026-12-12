@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { act } from 'preact/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { rendered } from '../../test/rendered.js';
 import { stylesheet } from '../../test/css.js';
 import { repositoryFixtures, scope, STACK } from '../../files/test/repositoryFixtures.js';
 import { secondLine, shownBy } from '../worktreeBrowser.js';
+import { worktreesEntry } from '../../shell/route.js';
 import type { BrowsedWorktree } from '@volant/shared/routes/worktreeRoutes';
 
 const tree = (path: string, change: Partial<BrowsedWorktree> = {}): BrowsedWorktree => ({ path, name: path.split('/').at(-1)!, branch: path.split('/').at(-1)!, head: '4be19d2a1f0e6c8d9b7a5c3e1f2d4b6a8c0e2f41', main: false, locked: false, ...change });
@@ -43,6 +44,9 @@ describe('a worktree row', () => {
 
 describe('the worktree browser', () => {
   const fixture = repositoryFixtures();
+
+  // The address the test before left would open the browser at the start.
+  beforeEach(() => history.replaceState(null, '', '#'));
   const open = async (width = 1440) => {
     fixture.browseRepos = REPOS;
     fixture.browseCounts = { 'D:/src/orbit.worktrees/billing-export': 2, 'D:/src/orbit.worktrees/spike-cache': 1 };
@@ -268,5 +272,226 @@ describe('the worktree browser', () => {
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="bottom-bar-work"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('.wt-list')).toBeNull();
+  });
+  describe('and the address', () => {
+    const BILLING = 'D:/src/orbit.worktrees/billing-export';
+    const BILLING_HASH = `#worktrees&p=${encodeURIComponent(BILLING)}`;
+    /** Starts the page on `hash` at `width`, as a reload of that address does. */
+    const reload = async (hash: string, width: number) => {
+      fixture.browseRepos = REPOS;
+      fixture.browseCounts = {};
+      history.replaceState(history.state, '', hash);
+      window.innerWidth = width;
+      await fixture.start(width);
+      await rendered();
+    };
+    const back = async () => {
+      const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      history.back();
+      await popped;
+      await rendered();
+    };
+    const selected = () => items().filter((one) => one.classList.contains('selected')).map((one) => one.dataset['path']);
+
+    it('follows the browser and its worktree on a wide page, adding no history entry, and gives the work item its address again once closed', async () => {
+      const before = history.length;
+
+      await open();
+      // The page started on no work item's address.
+      const started = '';
+
+      expect(location.hash).toBe('#worktrees');
+      act(() => items()[1]!.click());
+      await rendered();
+      expect(location.hash).toBe(BILLING_HASH);
+      expect(history.length).toBe(before);
+      expect(worktreesEntry(history.state)).toBeNull();
+
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="icon-strip-worktrees"]')!.click());
+      await rendered();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      expect(location.hash).toBe(started);
+    });
+
+    it('opens the browser on its worktree after a reload, once the list holds it', async () => {
+      await reload(BILLING_HASH, 1440);
+
+      await vi.waitFor(() => expect(selected()).toEqual([BILLING]));
+      await vi.waitFor(() => expect(reads('/v1/conversation/browse/changes?').map(wtOf)).toContain(BILLING));
+      expect(location.hash).toBe(BILLING_HASH);
+    });
+
+    it('shows the list alone after a reload of a worktree no longer listed, and reads nothing of it', async () => {
+      const gone = 'D:/src/orbit.worktrees/removed';
+
+      await reload(`#worktrees&p=${encodeURIComponent(gone)}`, 1440);
+
+      await vi.waitFor(() => expect(items()).toHaveLength(4));
+      await vi.waitFor(() => expect(location.hash).toBe('#worktrees'));
+      expect(selected()).toEqual([]);
+      expect(fixture.addresses.some((one) => one.url.includes('/browse/') && wtOf(one.url) === gone)).toBe(false);
+    });
+
+    it("steps out of the worktree, then closes the browser, with a phone's Back", async () => {
+      await open(390);
+      expect(worktreesEntry(history.state)).toEqual({ path: null });
+      act(() => items()[1]!.click());
+      await rendered();
+      expect(worktreesEntry(history.state)).toEqual({ path: BILLING });
+      expect(location.hash).toBe(BILLING_HASH);
+
+      await back();
+      expect(fixture.root.querySelector('.wt-list')).not.toBeNull();
+      expect(fixture.root.querySelector('.wt-tabs')).toBeNull();
+      expect(location.hash).toBe('#worktrees');
+
+      await back();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      expect(fixture.root.querySelector('[data-action="bottom-bar-work"]')!.classList.contains('active')).toBe(true);
+      // The entry the browser opened over, with the list's address.
+      expect(worktreesEntry(history.state)).toBeNull();
+      expect(location.hash).toBe('#list');
+    });
+
+    it("takes the worktree's entry away with the page's own back arrow, and the browser's with Work items", async () => {
+      await open(390);
+      act(() => items()[1]!.click());
+      await rendered();
+
+      const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-back"]')!.click());
+      await popped;
+      await rendered();
+      expect(worktreesEntry(history.state)).toEqual({ path: null });
+      expect(location.hash).toBe('#worktrees');
+
+      act(() => items()[2]!.click());
+      await rendered();
+
+      const left = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="bottom-bar-work"]')!.click());
+      await left;
+      await vi.waitFor(() => expect(worktreesEntry(history.state)).toBeNull());
+      await rendered();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      expect(location.hash).toBe('#list');
+    });
+
+    it("closes the browser with its list's Back, as Task Manager's, taking a phone's entry with it", async () => {
+      await open(390);
+      expect(worktreesEntry(history.state)).toEqual({ path: null });
+      expect(fixture.root.querySelector('.wt-list-head > [data-action="worktrees-back"]:first-child')).not.toBeNull();
+
+      const left = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-back"]')!.click());
+      await left;
+      await rendered();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      expect(worktreesEntry(history.state)).toBeNull();
+      expect(fixture.root.querySelector('[data-action="bottom-bar-work"]')!.classList.contains('active')).toBe(true);
+    });
+
+    it("closes the browser with its list's Back on a wide page, back to the work item", async () => {
+      await open();
+      act(() => items()[1]!.click());
+      await rendered();
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-back"]')!.click());
+      await rendered();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      expect(fixture.root.querySelector('[data-action="icon-strip-worktrees"]')!.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('keeps the worktree an address named through a failed list read, and selects it once a later read lists it', async () => {
+      fixture.browseRefusals.push('git did not answer.');
+      await reload(BILLING_HASH, 1440);
+
+      await vi.waitFor(() => expect(fixture.root.querySelector('.wt-list .wt-note.error')?.textContent).toBe('git did not answer.'));
+      expect(location.hash).toBe(BILLING_HASH);
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-refresh"]')!.click());
+      await vi.waitFor(() => expect(selected()).toEqual([BILLING]));
+      await vi.waitFor(() => expect(reads('/v1/conversation/browse/changes?').map(wtOf)).toContain(BILLING));
+    });
+
+    it('closes the browser on a wide page when the address leaves it, as by Back to an address edited by hand', async () => {
+      await open();
+
+      const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      location.hash = '#list';
+      await popped;
+      await rendered();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+    });
+
+    it("opens the browser and its worktree again with a phone's forward after Back closed it", async () => {
+      await open(390);
+      act(() => items()[1]!.click());
+      await rendered();
+      await back();
+      await back();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+
+      const forward = async () => {
+        const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+        history.forward();
+        await popped;
+        await rendered();
+      };
+
+      await forward();
+      expect(fixture.root.querySelector('.wt-list')).not.toBeNull();
+      expect(worktreesEntry(history.state)).toEqual({ path: null });
+      await forward();
+      await vi.waitFor(() => expect(fixture.root.querySelector('.wt-tabs')).not.toBeNull());
+      expect(location.hash).toBe(BILLING_HASH);
+    });
+
+    it("gives Task Manager, opened from a phone's worktree, the address under the browser, and returns to the browser with Back", async () => {
+      await open(390);
+      act(() => items()[1]!.click());
+      await rendered();
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="bottom-bar-task-manager"]')!.click());
+      await rendered();
+      expect((history.state as Record<string, unknown>)['volantTaskManager']).toBe(true);
+      expect(location.hash).not.toContain('worktrees');
+
+      await back();
+      expect(fixture.root.querySelector('.task-manager')).toBeNull();
+      expect(fixture.root.querySelector('.wt-list')).not.toBeNull();
+      expect(worktreesEntry(history.state)).toEqual({ path: null });
+    });
+
+    it("opens the conversation under the browser with a phone's Back after a reload on the browser's entry", async () => {
+      history.replaceState(null, '', '#list');
+      history.pushState({ volantConversation: true }, '', '#w=1');
+      history.pushState({ volantWorktrees: { path: null } }, '', '#worktrees');
+      await reload('#worktrees', 390);
+      await vi.waitFor(() => expect(items()).toHaveLength(4));
+
+      await back();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      await vi.waitFor(() => expect(fixture.root.classList.contains('work-item-open')).toBe(true));
+      expect(location.hash).toBe('#w=1');
+    });
+
+    it("rebuilds a phone's entries after a reload of a worktree's address, so Back steps out of it, then to the list", async () => {
+      await reload(BILLING_HASH, 390);
+
+      await vi.waitFor(() => expect(worktreesEntry(history.state)).toEqual({ path: BILLING }));
+      await vi.waitFor(() => expect(fixture.root.querySelector('.wt-tabs')).not.toBeNull());
+
+      await back();
+      expect(worktreesEntry(history.state)).toEqual({ path: null });
+      expect(fixture.root.querySelector('.wt-tabs')).toBeNull();
+
+      await back();
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      expect(location.hash).toBe('#list');
+    });
   });
 });

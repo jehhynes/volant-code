@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, parseScrolls, routeHash, routeWith, SCROLLS_KEPT, startRoute, whole, withScroll } from '../route.js';
+import { parseRoute, parseScrolls, routeHash, routeWith, SCROLLS_KEPT, startRoute, whole, withScroll, worktreesEntry } from '../route.js';
 
 describe('the route', () => {
   it('reads and writes the work item, its tab and what the tab shows in the hash, and nothing for anything else', () => {
@@ -45,6 +45,23 @@ describe('the route', () => {
 
     expect(link).toBe('#w=3&t=link&u=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F5%3Fx%3D1%23y');
     expect(parseRoute(link)).toMatchObject({ w: 3, t: 'link', with: { u: 'https://github.com/o/r/pull/5?x=1#y' } });
+  });
+
+  it('reads #worktrees as the worktree browser, with the worktree p shows, kept over the device\'s route', () => {
+    expect(parseRoute('#worktrees')).toEqual({ w: null, t: null, with: {}, worktrees: { path: null } });
+    expect(routeHash({ w: null, t: null, worktrees: { path: null } })).toBe('#worktrees');
+
+    const shown = routeHash({ w: null, t: null, worktrees: { path: 'D:/src/orbit.worktrees/a b&c' } });
+
+    expect(shown).toBe('#worktrees&p=D%3A%2Fsrc%2Forbit.worktrees%2Fa%20b%26c');
+    expect(parseRoute(shown).worktrees).toEqual({ path: 'D:/src/orbit.worktrees/a b&c' });
+    expect(parseRoute('#worktrees&p=').worktrees).toEqual({ path: null });
+    expect(startRoute('#worktrees&p=D%3A%2Fw', '#w=9')).toMatchObject({ w: null, worktrees: { path: 'D:/w' } });
+    // Only the whole name is the browser.
+    expect(parseRoute('#worktreesx').worktrees).toBeUndefined();
+    expect(parseRoute('#w=3&worktrees').worktrees).toBeUndefined();
+    // A history entry's mark: the list's, a worktree's, or none.
+    expect([worktreesEntry({ volantWorktrees: { path: null } }), worktreesEntry({ volantWorktrees: { path: 'D:/w' } }), worktreesEntry({ volantWorktrees: true }), worktreesEntry(null)]).toEqual([{ path: null }, { path: 'D:/w' }, null, null]);
   });
 
   it('gives what a tab shows as text, without the values it lacks, and reads a whole number', () => {

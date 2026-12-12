@@ -89,6 +89,8 @@ export function repositoryFixtures() {
   let addresses: Array<{ url: string; body: Record<string, unknown> | null }> = [];
   /** The browser's repositories, and each worktree's count. */
   let browseRepos: unknown = { repos: [], errors: [] };
+  /** Refusals the browser's repositories read answers before `browseRepos`, by their `error`, as 500s. */
+  let browseRefusals: string[] = [];
   let browseCounts: Record<string, number | null> = {};
   /** The `worktrees` route's answers in turn, then the worktrees of the scope last sent, as the server answers them. */
   let worktreeAnswers: unknown[] = [];
@@ -148,6 +150,7 @@ export function repositoryFixtures() {
     worktreeAnswers = [];
     lastWorktrees = null;
     browseRepos = { repos: [], errors: [] };
+    browseRefusals = [];
     browseCounts = {};
     ignoredTop = [];
     folderAnswers = new Map();
@@ -176,7 +179,9 @@ export function repositoryFixtures() {
     const respond = async (address: string, init?: RequestInit): Promise<Response> => {
       // The browser's routes: its repositories and counts, and its twins of the change routes, answered as the work item's.
       if (address.startsWith('/v1/conversation/browse/repositories')) {
-        return json(browseRepos);
+        const refusal = browseRefusals.shift();
+
+        return refusal === undefined ? json(browseRepos) : json({ error: refusal }, 500);
       }
 
       if (address.startsWith('/v1/conversation/browse/status')) {
@@ -344,6 +349,7 @@ export function repositoryFixtures() {
     get addresses() { return addresses; },
     get worktreeAnswers() { return worktreeAnswers; },
     set browseRepos(value: unknown) { browseRepos = value; },
+    get browseRefusals() { return browseRefusals; },
     set browseCounts(value: Record<string, number | null>) { browseCounts = value; },
     get ignoredTop() { return ignoredTop; }, set ignoredTop(value: typeof ignoredTop) { ignoredTop = value; },
     get folderAnswers() { return folderAnswers; }, set folderAnswers(value: typeof folderAnswers) { folderAnswers = value; },
