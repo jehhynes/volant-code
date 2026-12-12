@@ -12,6 +12,8 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M151. gh and git in Codex's Windows sandbox, 2026-11-24](#m151-gh-and-git-in-codexs-windows-sandbox-2026-11-24)
 - [M189. Codex approvals through the app-server, 2026-12-12](#m189-codex-approvals-through-the-app-server-2026-12-12)
 - [M190. Version and sign-in status for detection, 2026-12-12](#m190-version-and-sign-in-status-for-detection-2026-12-12)
+- [M191. Codex's model list and model provider, live, 2026-12-12](#m191-codexs-model-list-and-model-provider-live-2026-12-12)
+- [M193. Switching a thread's model, effort and tier with turn/start, 2026-12-12](#m193-switching-a-threads-model-effort-and-tier-with-turnstart-2026-12-12)
 
 ## M42. Codex triage
 
@@ -123,3 +125,11 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **Result:** `model/list` answered without a sign-in: 14 models in one page (`nextCursor: null`), GPT 6.2 Sol (`isDefault`) to GPT 5.5, and four hidden ones (two Daybreak models with `modelSpecialty: "cyber"`, `codex-auto-review`). Each lists `supportedReasoningEfforts` (`low` to `ultra`, or to `max`), `defaultReasoningEffort`, and `serviceTiers: [{ id: "priority", name: "Fast", description: "2x speed, increased usage" }]`; GPT 6 Sol and Luna have `defaultServiceTier: "priority"`, the others null. Older models name their successor in `upgrade`. `modelProvider/list` answered one provider, `openai`, as `defaultProviderId`, with this machine's `baseUrl` (a local endpoint set in the environment).
 - **Not verified:** a signed-in home's list; a home whose `config.toml` sets another `model_provider`; how a thread start asks for no tier on a model whose default tier is `priority`; whether effort and tier survive a cold `thread/resume`.
 - **Current use:** Codex's `models()` (`packages/codex/src/models.ts`): IDs, labels, efforts, speeds, hidden, not for coding when `modelSpecialty` is set, and served through an endpoint when the default provider is not `openai` or its base URL is not OpenAI's own.
+
+## M193. Switching a thread's model, effort and tier with turn/start, 2026-12-12
+
+- **Versions:** Codex CLI 0.177.1, Windows 11 Pro 10.0.26300.
+- **Method:** `codex app-server --listen stdio://` with a scratch `CODEX_HOME` and no sign-in, driven by a probe script in the session scratch folder: `thread/start` in a scratch repository, then `turn/start` calls with overrides 1.5 to 6 seconds apart. Every turn failed at the API with 401, so no model ran; the settings are what the app-server reported.
+- **Result:** a `turn/start` naming `model`, `effort` or `serviceTier` is answered at once, and before its answer the thread gets `thread/settings/updated` with the new `model`, `effort` and `serviceTier`; a `turn/start` that changes nothing emits none. An unknown model ID is not refused: the thread's settings take it and the turn fails later. `serviceTier: null` sets the tier to `"default"`; `effort: null` and `model: null` change nothing. A `turn/start` while a turn runs answers that turn's ID (the message joins it) and still applies its settings. A `thread/start` of GPT 6 Sol (`defaultServiceTier: "priority"`) naming no tier answers `serviceTier: null`.
+- **Not verified:** that a turn ran on the switched model, effort and tier, with a sign-in; whether `"default"` is billed as the standard tier on a model whose default is `priority`.
+- **Current use:** the in-conversation switch (`packages/codex/src/conversation/adapter.ts`): a pending switch rides on the next `turn/start`, a Standard speed as `serviceTier: null`, and a model's default effort is named, since `effort: null` cannot clear one.
