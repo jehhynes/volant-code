@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AccessQueries, PageDevice } from '../db/access.js';
 import type { IncomingHttpHeaders } from 'node:http';
 import { PAGE_SCRIPT_HASHES } from '@volant/web';
+import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 
 
 /** Output queued for a page's console stream beyond this ends the stream, as the holder drops a client that does not read. */
@@ -26,7 +27,7 @@ export const PAIR_CODE_TRIES = 10;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** Where the page's sign-ins are kept: the store's access queries, by each cookie's SHA-256. */
-export type PageSessions = Pick<AccessQueries, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'deletePageSessions' | 'trimPageSessions'>;
+export type PageSessions = Pick<AccessQueries, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'setPageSessionName' | 'setPageSessionEnabled' | 'deletePageSessions' | 'trimPageSessions'>;
 
 /**
  * The cookie that holds a sign-in: `vc_page` for this environment's own page, and for another environment's page at `pageOrigin` a name of
@@ -174,13 +175,19 @@ export function knownDevice(label: string): boolean {
   return label !== '' && !label.startsWith('Unknown device') && !label.endsWith(' · browser');
 }
 
-/** A remembered sign-in as the device list shows it: its ID, the start of its hash, its device, and when it was made and last used. */
+/**
+ * A remembered sign-in as the device list shows it: its ID, the start of its hash, its device, when it was made and last used, the name the
+ * operator gave it (null for its label) and whether it may use the page.
+ */
 export interface PageDeviceView extends PageDevice {
   id: string;
   pageOrigin: string | null;
   createdAt: number;
   usedAt: number;
+  name: string | null;
+  enabled: boolean;
 }
+
 
 /** A pairing link's parts: its URL on the remote host, its code, and when both stop working. */
 export interface PagePairing {
@@ -314,13 +321,21 @@ export class PageAccess {
     return this.signIn(header, origin, label, asked) !== null;
   }
 
+  /** The sign-in a request uses, as `check` finds it, or null, for a device turned off too. */
+  signIn(header: string | undefined, origin: PageOrigin = LOCAL_ORIGIN, label?: string, asked?: string, keyOwner?: string | null): PageSignIn | null {
+    const found = this.check(header, origin, label, asked, keyOwner);
+
+    return found === 'off' ? null : found;
+  }
+
   /**
    * The sign-in a request uses, as `allows` checks it, or null. A request whose `Origin` (`asked`) is another page's uses only the cookie named
    * for that page, given out for it. One without `Origin` that names a page key's stream (`keyOwner`, the stored key of the sign-in that opened
    * it), as a picture, media or a download on another environment's page, uses the cookie that holds that sign-in when it carries it. Any
-   * other uses this environment's own page's cookie alone, and the key's check then refuses a key another sign-in holds.
+   * other uses this environment's own page's cookie alone, and the key's check then refuses a key another sign-in holds. A valid sign-in whose
+   * device Devices turned off is `off`, with no use counted.
    */
-  signIn(header: string | undefined, origin: PageOrigin = LOCAL_ORIGIN, label?: string, asked?: string, keyOwner?: string | null): PageSignIn | null {
+  check(header: string | undefined, origin: PageOrigin = LOCAL_ORIGIN, label?: string, asked?: string, keyOwner?: string | null): PageSignIn | 'off' | null {
     if (asked !== undefined && asked !== origin.origin) {
       return this.#valid(cookieValue(header, pageCookieName(asked)), pageCookieName(asked), origin, label, asked);
     }
@@ -336,8 +351,8 @@ export class PageAccess {
     return this.#valid(cookieValue(header, PAGE_COOKIE), PAGE_COOKIE, origin, label, null);
   }
 
-  /** The sign-in a cookie holds when it is valid for where the request comes from and the page it serves, counting a use; null otherwise. */
-  #valid(given: string | null, name: string, origin: PageOrigin, label: string | undefined, pageOrigin: string | null | undefined): PageSignIn | null {
+  /** The sign-in a cookie holds when it is valid for where the request comes from and the page it serves, counting a use; `off` for a device turned off; null otherwise. */
+  #valid(given: string | null, name: string, origin: PageOrigin, label: string | undefined, pageOrigin: string | null | undefined): PageSignIn | 'off' | null {
     if (given === null || !/^[0-9a-f]{64}$/.test(given)) {
       return null;
     }
@@ -354,6 +369,10 @@ export class PageAccess {
     if (now - session.usedAt > PAGE_SESSION_MS) {
       this.sessions.deletePageSessions(hash);
       return null;
+    }
+
+    if (!session.enabled) {
+      return 'off';
     }
 
     if (now - session.usedAt >= PAGE_SESSION_TOUCH_MS) {
@@ -379,11 +398,11 @@ export class PageAccess {
 
   /** The remembered sign-ins, the one used last first, each with its ID, the first 8 characters of its hash. */
   devices(): PageDeviceView[] {
-    return this.sessions.pageSessions().map(({ hash, label, host, login, pageOrigin, createdAt, usedAt }) => ({ id: deviceId(hash), label, host, login, pageOrigin, createdAt, usedAt }));
+    return this.sessions.pageSessions().map(({ hash, label, host, login, pageOrigin, createdAt, usedAt, name, enabled }) => ({ id: deviceId(hash), label, host, login, pageOrigin, createdAt, usedAt, name, enabled }));
   }
 
   /** The stored key of the one sign-in with this ID, or null when none or several have it. */
-  #find(id: string): string | null {
+  find(id: string): string | null {
     const found = this.sessions.pageSessions().filter((one) => deviceId(one.hash) === id.toLowerCase());
 
     return found.length === 1 ? found[0]!.hash : null;
@@ -391,7 +410,7 @@ export class PageAccess {
 
   /** Forgets the sign-in with this ID; answers its stored key, or null when no one sign-in has it. */
   revoke(id: string): string | null {
-    const hash = this.#find(id);
+    const hash = this.find(id);
 
     if (hash !== null) {
       this.sessions.deletePageSessions(hash);
@@ -400,14 +419,27 @@ export class PageAccess {
     return hash;
   }
 
+  /** Gives the device of the sign-in with this stored key a name, trimmed, or its label again for an empty one; answers the name kept. */
+  name(hash: string, name: string): string | null {
+    const kept = name.trim() === '' ? null : name.trim();
+
+    this.sessions.setPageSessionName(hash, kept);
+    return kept;
+  }
+
+  /** Turns the device of the sign-in with this stored key on or off; one turned off keeps its sign-in but may not use the page. */
+  enable(hash: string, enabled: boolean): void {
+    this.sessions.setPageSessionEnabled(hash, enabled);
+  }
+
   /**
-   * Whether the sign-in with this stored key is still one this server gave out, made where `origin` names and used within `PAGE_SESSION_MS`, as
+   * Whether the sign-in with this stored key is still one this server gave out, turned on, made where `origin` names and used within `PAGE_SESSION_MS`, as
    * `allows` checks a request's, without counting a use.
    */
   signedIn(hash: string, origin: PageOrigin): boolean {
     const session = this.sessions.pageSession(hash);
 
-    return session !== null && session.host === origin.host && session.login === origin.login && this.now() - session.usedAt <= PAGE_SESSION_MS;
+    return session !== null && session.enabled && session.host === origin.host && session.login === origin.login && this.now() - session.usedAt <= PAGE_SESSION_MS;
   }
 
   /** Forgets every sign-in, so every browser needs a new link; answers how many there were. */
@@ -429,8 +461,16 @@ export function publicPageFile(name: string): boolean {
   return PUBLIC_PAGE_FILES.has(name) || /^icons\/[a-z0-9-]+\.png$/.test(name);
 }
 
+/** A page that says only why the browser may not use Volant Code: `title`, then `body`, which is HTML. */
+function noticeHtml(title: string, body: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Volant Code</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:14px system-ui,sans-serif}main{max-width:28rem;padding:24px}h1{font-size:18px;font-weight:600;margin:0 0 8px}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}}</style></head><body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
+}
+
 /** What `/page/` answers a browser that is not signed in. */
-export const SIGNED_OUT_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Volant Code</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:14px system-ui,sans-serif}main{max-width:28rem;padding:24px}h1{font-size:18px;font-weight:600;margin:0 0 8px}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}}</style></head><body><main><h1>Not signed in</h1><p>This browser is not signed in to Volant Code. Open the page with a link from <code>server.js web</code>.</p></main></body></html>';
+export const SIGNED_OUT_HTML = noticeHtml('Not signed in', 'This browser is not signed in to Volant Code. Open the page with a link from <code>server.js web</code>.');
+
+/** What `/page/` answers a device turned off in Devices, which keeps its sign-in. */
+export const DEVICE_OFF_HTML = noticeHtml('Turned off', `${DEVICE_OFF} Turn it on there, then reload this page.`);
 
 /**
  * The pairing page's script: it upper-cases the code, drops all but letters and digits, keeps 8 and puts the dash after the fourth, once four

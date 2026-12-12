@@ -181,6 +181,9 @@ export const MIGRATIONS: readonly string[] = [
   // and model Start chose for its next task session.
   `UPDATE workItems SET model = json_object('id', model) WHERE model IS NOT NULL;
   ALTER TABLE workItems ADD COLUMN startChoice TEXT;`,
+  // 129: a page sign-in's name the operator gave its device, null for its label, and whether the device may use the page.
+  `ALTER TABLE pageSessions ADD COLUMN name TEXT;
+  ALTER TABLE pageSessions ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -298,7 +301,9 @@ export const SCHEMA = `
     label TEXT NOT NULL DEFAULT '',
     host TEXT,
     login TEXT,
-    pageOrigin TEXT
+    pageOrigin TEXT,
+    name TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1
   );
 
   CREATE TABLE pagePrefs (

@@ -18,7 +18,7 @@ import type { HttpServer, PageRoutes } from '../http.js';
 import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
 import { REFUSAL } from '@volant/shared/routes/route';
-import { DEVICES } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_OFF, DEVICES } from '@volant/shared/routes/deviceRoutes';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../../db/store.js';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
@@ -1152,6 +1152,91 @@ describe('the web page routes', () => {
     await until(() => (ended.phone ? true : null));
     expect(ended.local).toBe(false);
     expect((await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(403);
+    local.destroy();
+  });
+
+  it('names a device and turns it off, refusing its requests and ending its open page while it keeps its sign-in, and lets it back once turned on', async () => {
+    const { url } = await serve();
+    const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/141.0 Mobile Safari/537.36' };
+
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
+
+    const pairing = new URL((JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const phone = String((await send(http.port, 'GET', `${pairing.pathname}${pairing.search}`, ts)).headers['set-cookie']).split(';')[0]!;
+    const ended = { local: false, phone: false };
+    const open = (name: 'local' | 'phone', headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers }, (response) => {
+        response.resume();
+        response.on('end', () => (ended[name] = true));
+      });
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const local = open('local', { Host: `127.0.0.1:${http.port}`, Cookie: localCookie });
+
+    await until(() => (http.clients() === 1 ? true : null));
+    open('phone', { ...ts, Cookie: phone });
+    await until(() => (http.clients() === 2 ? true : null));
+
+    const here = `http://127.0.0.1:${http.port}`;
+    const post = (command: string, body: Record<string, unknown>) => send(http.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', Cookie: localCookie, Origin: here }, { pageKey: 'page-1', ...body });
+    type Listed = { devices: Array<{ id: string; label: string; name: string | null; enabled: boolean; current: boolean }> };
+    const listed = async () => (JSON.parse((await post('page-devices', {})).body) as Listed).devices;
+    const [phoneDevice, own] = await listed();
+
+    expect([phoneDevice, own].map((one) => ({ label: one!.label, name: one!.name, enabled: one!.enabled, current: one!.current }))).toEqual([
+      { label: 'Android · Chrome', name: null, enabled: true, current: false },
+      { label: 'Unknown device · browser', name: null, enabled: true, current: true },
+    ]);
+
+    // A name is trimmed and capped, and an empty one gives the device its label again.
+    expect(JSON.parse((await post('page-device-name', { id: phoneDevice!.id, name: '  Work phone ' })).body)).toEqual({ name: 'Work phone' });
+    expect((await post('page-device-name', { id: phoneDevice!.id, name: 'x'.repeat(61) })).status).toBe(400);
+    expect(JSON.parse((await post('page-device-name', { id: 'ffffffff', name: 'x' })).body)).toEqual({ error: 'No device has the ID ffffffff.' });
+    expect((await listed()).map((one) => one.name)).toEqual(['Work phone', null]);
+
+    // The device in use cannot turn itself off.
+    const self = await post('page-device-enable', { id: own!.id, enabled: false });
+
+    expect(self.status).toBe(409);
+    expect(JSON.parse(self.body)).toEqual({ error: 'The device you are using cannot turn itself off. Turn it off from another device.' });
+    // A paired device may not name or turn off a device.
+    for (const command of ['page-device-name', 'page-device-enable']) {
+      const refused = await send(http.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { pageKey: 'page-2', id: own!.id, name: 'x', enabled: false });
+
+      expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' });
+    }
+
+    // Turned off, the phone's open page ends and each request is refused with why; it stays listed, named and paired.
+    expect(JSON.parse((await post('page-device-enable', { id: phoneDevice!.id, enabled: false })).body)).toEqual({ enabled: false });
+    await until(() => (ended.phone ? true : null));
+    expect(ended.local).toBe(false);
+
+    const refused = await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone });
+
+    expect(refused.status).toBe(401);
+    expect(JSON.parse(refused.body)).toEqual({ error: DEVICE_OFF, code: 'device-off' });
+
+    const page = await send(http.port, 'GET', '/page/', { ...ts, Cookie: phone });
+
+    expect(page.status).toBe(401);
+    expect(page.body).toContain('<h1>Turned off</h1>');
+    expect(page.body).toContain(DEVICE_OFF);
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { ...ts, Cookie: phone })).body)).toMatchObject({ signedIn: false, deviceOff: true });
+    expect((await listed()).map(({ name, enabled }) => ({ name, enabled }))).toEqual([
+      { name: 'Work phone', enabled: false },
+      { name: null, enabled: true },
+    ]);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: localCookie })).status).toBe(200);
+
+    // Turned on again, the same cookie works without pairing.
+    expect(JSON.parse((await post('page-device-enable', { id: phoneDevice!.id, enabled: true })).body)).toEqual({ enabled: true });
+    expect((await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(200);
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { ...ts, Cookie: phone })).body)).toMatchObject({ signedIn: true });
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { ...ts, Cookie: phone })).body)).not.toHaveProperty('deviceOff');
     local.destroy();
   });
 

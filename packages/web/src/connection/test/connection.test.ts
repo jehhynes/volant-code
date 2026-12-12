@@ -22,7 +22,7 @@ class FakeStream implements Stream {
   }
 }
 
-type Ping = { build?: string; signedIn?: boolean } | 'down' | 'hang';
+type Ping = { build?: string; signedIn?: boolean; deviceOff?: boolean } | 'down' | 'hang';
 
 /** A connection over fake streams, pings answered from a list, a clock and timers run by hand, and random fixed at its middle (no jitter). */
 function rig(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) {
@@ -275,6 +275,26 @@ describe('the page connection', () => {
     expect(out.streams).toHaveLength(1);
     await out.advance(120_000);
     expect(out.asked).toEqual(['/page/ping']);
+  });
+
+  it('stops signed out once the server says Devices turned this device off, and says so', async () => {
+    const off = rig([{ build: 'b1', signedIn: false, deviceOff: true }]);
+
+    off.connection.start();
+    off.last().emit('hello');
+    off.last().emit('error');
+    await off.advance(BACKOFF_MS[0]!);
+    expect([off.connection.state, off.connection.deviceOff]).toEqual(['signedOut', true]);
+    await off.advance(120_000);
+    expect(off.asked).toEqual(['/page/ping']);
+
+    // A sign-in that is gone is not a device turned off.
+    const out = rig([{ build: 'b1', signedIn: false }]);
+
+    out.connection.start();
+    out.last().emit('error');
+    await out.advance(BACKOFF_MS[0]!);
+    expect([out.connection.state, out.connection.deviceOff]).toEqual(['signedOut', false]);
   });
 
   it('ignores a malformed ping and reconnects without offering its build as an update', async () => {

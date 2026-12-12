@@ -29,7 +29,7 @@ export function environmentState(view: ConnectionView): string {
     case 'offline':
       return 'Not reachable: check that the computer is on and Volant Code runs there.';
     case 'signedOut':
-      return 'Not signed in: remove it and add it again with a new code.';
+      return view.deviceOff === true ? 'Turned off: turn this device on in Settings › Devices on that computer.' : 'Not signed in: remove it and add it again with a new code.';
     case 'incompatible':
       return view.outdated === 'page' ? 'Runs a newer Volant Code: update Volant Code on this computer.' : 'Runs an older Volant Code: update Volant Code on that computer.';
     case 'otherEnvironment':

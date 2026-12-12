@@ -57,6 +57,8 @@ export const REFUSAL = {
   origin: 'wrong-origin',
   /** No page cookie of a current sign-in (401). */
   signedOut: 'signed-out',
+  /** A device turned off in Settings › Devices, which keeps its sign-in (401). */
+  deviceOff: 'device-off',
   /** A paired device that remote access no longer allows (403). */
   device: 'device-not-allowed',
   /** A local-only route from a paired device (403). */

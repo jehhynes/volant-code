@@ -32,7 +32,7 @@ export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'e
   readonly signal: AbortSignal;
 }
 
-const viewOf = (connection: Connection): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update, outdated: connection.outdated, local: connection.local });
+const viewOf = (connection: Connection): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update, outdated: connection.outdated, local: connection.local, deviceOff: connection.deviceOff });
 
 /**
  * Adds the connections slice to the store: a connection for each environment the page adds, kept by its address until it is removed, each

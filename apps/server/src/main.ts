@@ -203,12 +203,14 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
   }
 
   if (verb === 'devices') {
-    const devices = Array.isArray(body['devices']) ? (body['devices'] as Array<{ id: string; label: string; host: string | null; login: string | null; usedAt: number }>) : [];
+    const devices = Array.isArray(body['devices']) ? (body['devices'] as Array<{ id: string; label: string; name: string | null; enabled: boolean; host: string | null; login: string | null; usedAt: number }>) : [];
 
     process.stdout.write(
       devices.length === 0
         ? 'No device is signed in.\n'
-        : devices.map((one) => `${one.id}  ${one.label || 'Unknown device'}  ${one.host === null ? 'this computer' : `${one.host} as ${String(one.login)}`}  last used ${new Date(one.usedAt).toLocaleString()}\n`).join(''),
+        : devices
+            .map((one) => `${one.id}  ${one.name ?? (one.label || 'Unknown device')}  ${one.host === null ? 'this computer' : `${one.host} as ${String(one.login)}`}  ${one.enabled ? '' : 'turned off  '}last used ${new Date(one.usedAt).toLocaleString()}\n`)
+            .join(''),
     );
     return 0;
   }

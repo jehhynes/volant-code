@@ -395,10 +395,85 @@ describe('Settings on the web page', () => {
     expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, allowedLogins: ['Alex@Example.com'] } });
   });
 
+  it("names a device, giving it its label again for an empty name, and turns another off and on, the device in use's switch off limits with why", async () => {
+    const now = Date.now();
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: now, usedAt: now, current: false, name: null, enabled: true };
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
+    const switchOf = (id: string) => host.querySelector<HTMLInputElement>(`[data-key="device-${id}"] input[role="switch"]`)!;
+    const nameField = () => host.querySelector<HTMLInputElement>('.settings-devices .device-name-input');
+
+    answers['page-devices'] = { status: 200, body: { devices: [phone, own] } };
+    await opened();
+    await go('devices');
+    expect([switchOf('0123abcd').checked, switchOf('0123abcd').disabled]).toEqual([true, false]);
+    // The device in use cannot turn itself off, and says why.
+    expect([switchOf('89abcdef').checked, switchOf('89abcdef').disabled]).toEqual([true, true]);
+    expect(host.querySelector(`#${switchOf('89abcdef').getAttribute('aria-describedby')!}`)?.textContent).toBe('The device you are using cannot turn itself off.');
+    expect(host.querySelector('[data-key="device-0123abcd"] .device-own')).toBeNull();
+
+    // Rename shows the name field, with the label to fall back on; Esc drops what was typed.
+    buttonIn('[data-key="device-0123abcd"]', 'Rename').click();
+    await settle();
+    expect([nameField()?.value, nameField()?.placeholder, nameField()?.maxLength]).toEqual(['', 'Android · Chrome', 60]);
+    nameField()!.value = 'Old phone';
+    nameField()!.dispatchEvent(new Event('input', { bubbles: true }));
+    nameField()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(nameField()).toBeNull();
+    expect(named('page-device-name')).toHaveLength(0);
+
+    // Save posts the name typed and lists the devices again, the label under the name.
+    answers['page-device-name'] = { status: 200, body: { name: 'Work phone' } };
+    answers['page-devices'] = { status: 200, body: { devices: [{ ...phone, name: 'Work phone' }, own] } };
+    buttonIn('[data-key="device-0123abcd"]', 'Rename').click();
+    await settle();
+    nameField()!.value = 'Work phone';
+    nameField()!.dispatchEvent(new Event('input', { bubbles: true }));
+    buttonIn('[data-key="device-0123abcd"]', 'Save').click();
+    await settle();
+    expect(named('page-device-name').map((one) => one.body)).toEqual([{ id: '0123abcd', name: 'Work phone' }]);
+    expect(texts('.settings-devices .device-name')).toEqual(['Work phone', 'Windows · Edge (this browser)']);
+    // Rename takes the focus back once the list is read again.
+    expect(document.activeElement).toBe(buttonIn('[data-key="device-0123abcd"]', 'Rename'));
+    expect(texts('.settings-devices .device-detail')[0]).toMatch(/^Android · Chrome · pc\.tail\.ts\.net as alex@example\.com · last used /);
+
+    // The field starts at the name, and an empty one gives the device its label again.
+    answers['page-device-name'] = { status: 200, body: { name: null } };
+    answers['page-devices'] = { status: 200, body: { devices: [phone, own] } };
+    buttonIn('[data-key="device-0123abcd"]', 'Rename').click();
+    await settle();
+    expect(nameField()?.value).toBe('Work phone');
+    nameField()!.value = '';
+    nameField()!.dispatchEvent(new Event('input', { bubbles: true }));
+    nameField()!.form!.requestSubmit();
+    await settle();
+    expect(named('page-device-name').at(-1)!.body).toEqual({ id: '0123abcd', name: '' });
+    expect(texts('.settings-devices .device-name')).toEqual(['Android · Chrome', 'Windows · Edge (this browser)']);
+
+    // Its switch turns it off, and the row says so; then on again.
+    answers['page-device-enable'] = { status: 200, body: { enabled: false } };
+    answers['page-devices'] = { status: 200, body: { devices: [{ ...phone, enabled: false }, own] } };
+    switchOf('0123abcd').click();
+    await settle();
+    expect(named('page-device-enable').map((one) => one.body)).toEqual([{ id: '0123abcd', enabled: false }]);
+    expect(switchOf('0123abcd').checked).toBe(false);
+    expect(host.querySelector('[data-key="device-0123abcd"]')?.classList.contains('off')).toBe(true);
+    expect(texts('.settings-devices .device-detail')[0]).toMatch(/ · turned off · last used /);
+
+    answers['page-device-enable'] = { status: 409, body: { error: 'Refused for a reason.' } };
+    answers['page-devices'] = { status: 200, body: { devices: [{ ...phone, enabled: false }, own] } };
+    switchOf('0123abcd').click();
+    await settle();
+    expect(named('page-device-enable').at(-1)!.body).toEqual({ id: '0123abcd', enabled: true });
+    // A refusal shows why, and the switch shows what the server keeps.
+    expect(host.querySelector('.settings-devices .settings-error')?.textContent).toBe('Refused for a reason.');
+    expect(switchOf('0123abcd').checked).toBe(false);
+  });
+
   it('lists the paired devices on Devices once it shows, signs one out, and pairs a device with a QR code and code, showing a refusal', async () => {
     const now = Date.now();
-    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://laptop.tail.ts.net', createdAt: now, usedAt: now, current: false };
-    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true };
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://laptop.tail.ts.net', createdAt: now, usedAt: now, current: false, name: null, enabled: true };
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
 
     answers['page-devices'] = { status: 200, body: { devices: [phone, own] } };
     answers['page-pair'] = { status: 409, body: { error: 'Pairing a device needs remote access.' } };
@@ -415,9 +490,9 @@ describe('Settings on the web page', () => {
     // The list is its own section, before Remote access.
     expect(host.querySelector('.settings-devices')?.closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Paired devices');
 
-    // Each device offers Sign out alone: it has no voice setting of its own.
-    expect([...host.querySelectorAll('[data-key="device-89abcdef"] button')].map((one) => one.textContent)).toEqual(['Sign out']);
-    expect([...host.querySelectorAll('[data-key="device-0123abcd"] button')].map((one) => one.textContent)).toEqual(['Sign out']);
+    // Each device offers Rename and Sign out: it has no voice setting of its own.
+    expect([...host.querySelectorAll('[data-key="device-89abcdef"] button')].map((one) => one.textContent)).toEqual(['Rename', 'Sign out']);
+    expect([...host.querySelectorAll('[data-key="device-0123abcd"] button')].map((one) => one.textContent)).toEqual(['Rename', 'Sign out']);
 
     // Sign out posts the device's ID and lists the devices again.
     answers['page-device-revoke'] = { status: 200, body: { revoked: 1 } };
@@ -853,7 +928,7 @@ describe('Settings on the web page', () => {
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
     answers['page-settings-read'] = { status: 200, body: config(undefined, { settings: { path: 'C:/s.json', version: null, value: undefined, error: 'Unexpected token } in JSON at position 4' } }) };
-    answers['page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: Date.now(), usedAt: Date.now(), current: false }] } };
+    answers['page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: Date.now(), usedAt: Date.now(), current: false, name: null, enabled: true }] } };
     const { pane } = start();
 
     pane.open('devices');
@@ -861,7 +936,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Devices');
     expect(named('page-devices')).toHaveLength(1);
     expect(texts('.settings-devices .device-name')).toEqual(['Android · Chrome']);
-    expect([...host.querySelectorAll('[data-key="device-0123abcd"] button')].map((one) => one.textContent)).toEqual(['Sign out']);
+    expect([...host.querySelectorAll('[data-key="device-0123abcd"] button')].map((one) => one.textContent)).toEqual(['Rename', 'Sign out']);
   });
 
   it('says why when the server does not answer', async () => {

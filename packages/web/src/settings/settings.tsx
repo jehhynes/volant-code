@@ -1,6 +1,7 @@
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
-import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
 import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
@@ -142,13 +143,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   /**
-   * Devices' paired devices: lists them, with `pair` a new pairing link first, or with `revoke` after
-   * signing one out, through the page's device commands, which the server refuses from a paired device.
+   * Devices' paired devices: lists them, with `pair` a new pairing link first, or after `act`, a device command whose refusal shows, else
+   * `failed`; through the page's device commands, which the server refuses from a paired device.
    */
-  const devices = async (action: { pair?: true; revoke?: string } = {}): Promise<void> => {
+  const devices = async (action: { pair?: true; act?: () => Promise<Called<unknown>>; failed?: string } = {}): Promise<void> => {
     const remote = view.remote;
 
-    if (remote.busy && action.pair === undefined && action.revoke === undefined) {
+    if (remote.busy && action.pair === undefined && action.act === undefined) {
       return;
     }
 
@@ -159,8 +160,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
 
     const [first, listed] = await (async () => {
-      if (action.revoke !== undefined) {
-        const answer = await call(deps.post, DEVICE_REVOKE, { id: action.revoke });
+      if (action.act !== undefined) {
+        const answer = await action.act();
 
         return [answer, await call(deps.post, DEVICES, {})] as const;
       }
@@ -177,11 +178,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     remote.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Volant Code did not list the devices.');
 
     if (first !== null && 'failed' in first) {
-      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? 'Volant Code did not give a code.' : 'The device was not signed out.'));
+      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? 'Volant Code did not give a code.' : (action.failed ?? 'Volant Code did not change the device.')));
     }
 
     if (action.pair === true) {
-      remote.pairing = first !== null && 'value' in first && 'url' in first.value ? first.value : null;
+      remote.pairing = first !== null && 'value' in first && typeof first.value === 'object' && first.value !== null && 'url' in first.value ? (first.value as Pairing) : null;
       remote.copied = null;
     }
 
@@ -1086,7 +1087,43 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     },
     forgetPairing: (project) => void links(() => call(deps.post, LINK_FORGET, { project })),
     reloadLinks: () => void links(),
-    signOut: (id) => void devices({ revoke: id }),
+    signOut: (id) => void devices({ act: () => call(deps.post, DEVICE_REVOKE, { id }), failed: 'The device was not signed out.' }),
+    renameDevice: (id) => {
+      const device = view.remote.devices?.find((one) => one.id === id);
+
+      view.remote.naming = device === undefined ? null : { id, text: device.name ?? '' };
+      draw();
+      focusLater(() => document.querySelector<HTMLInputElement>(`[data-key="device-${id}"] .device-name-input`));
+    },
+    typeDeviceName: (text) => {
+      if (view.remote.naming !== null) {
+        view.remote.naming = { ...view.remote.naming, text };
+      }
+    },
+    saveDeviceName: () => {
+      const naming = view.remote.naming;
+
+      if (naming === null) {
+        return;
+      }
+
+      view.remote.naming = null;
+      // Rename takes the focus once the list is back, as it is disabled while the name is saved.
+      void devices({ act: () => call(deps.post, DEVICE_NAME, { id: naming.id, name: naming.text }), failed: 'The device was not renamed.' }).then(() =>
+        focusLater(() => document.querySelector<HTMLButtonElement>(`[data-key="device-${naming.id}"] .device-rename`)),
+      );
+    },
+    cancelDeviceName: () => {
+      const naming = view.remote.naming;
+
+      view.remote.naming = null;
+      draw();
+
+      if (naming !== null) {
+        focusLater(() => document.querySelector<HTMLButtonElement>(`[data-key="device-${naming.id}"] .device-rename`));
+      }
+    },
+    enableDevice: (id, enabled) => void devices({ act: () => call(deps.post, DEVICE_ENABLE, { id, enabled }), failed: enabled ? 'The device was not turned on.' : 'The device was not turned off.' }),
     copyAddress: () => {
       const remote = view.remote;
       const pairing = remote.pairing;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from '../../shell/island.js';
 import { connectionScreen } from '../connectionScreen.js';
 import type { ConnectionView } from '../connectionView.js';
+import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 
 /** The connection screen over a view and a clock the test sets, its hosts in the document. */
 const rig = (view: ConnectionView) => {
@@ -52,6 +53,23 @@ describe('the connection screen (connectionScreen.ts)', () => {
     expect(was.root.classList.contains('stale')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     was.end();
+  });
+
+  it('shows Turned off with why in the page\'s place for a device turned off, whose Try again reloads the page', () => {
+    const reload = vi.fn();
+    const root = document.body.appendChild(document.createElement('div'));
+    const host = (): HTMLElement => root.appendChild(document.createElement('div'));
+    const hosts = { banners: [host()], connection: host(), panel: host(), composer: host() };
+    const screen = connectionScreen(root, hosts, { view: () => ({ state: 'signedOut', since: 0, lastLiveAt: 0, nextAt: null, update: false, outdated: null, local: false, deviceOff: true }), local: () => false, reload, retryNow: () => undefined }, () => 0);
+    const tree = document.createElement('div');
+
+    mount(tree, h(screen.Screen, null));
+    expect(hosts.connection.querySelector('h2')?.textContent).toBe('Turned off');
+    expect(hosts.connection.querySelector('p')?.textContent).toBe(`${DEVICE_OFF} Turn it on there, then try again.`);
+    expect(hosts.connection.querySelector('a')).toBeNull();
+    hosts.connection.querySelector<HTMLButtonElement>('button.conn-primary')!.click();
+    expect(reload).toHaveBeenCalledOnce();
+    unmount(tree);
   });
 
   it("gives the panes room for Update ready and the toast its top, again as what is at the screen's bottom moves it, and none once it goes", async () => {

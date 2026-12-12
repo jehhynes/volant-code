@@ -3,7 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PAGE_PAIR_PAGE, PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { failed, json, readJson } from '../routes/jsonReplies.js';
-import { deviceLabel, PAGE_CSP, pageCookie, pageCookieHeader, PAIR_CSP, pairHtml, SIGNED_OUT_HTML, tailnetPage } from './pageAccess.js';
+import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_OFF_HTML, deviceLabel, PAGE_CSP, pageCookie, pageCookieHeader, PAIR_CSP, pairHtml, SIGNED_OUT_HTML, tailnetPage } from './pageAccess.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from './pageAccess.js';
 
 /**
@@ -45,15 +46,15 @@ export function signInPage(request: IncomingMessage, response: ServerResponse, u
 
 /**
  * Answers a request without the page's sign-in: the page itself (`page`) with the signed-out page, or on a remote host the pairing form; any
- * other request with 401 `signed-out`.
+ * other request with 401 `signed-out`. A device turned off (`off`) gets the turned-off page, or 401 `device-off`.
  */
-export function refuseSignedOut(response: ServerResponse, page: boolean, remote: boolean): void {
+export function refuseSignedOut(response: ServerResponse, page: boolean, remote: boolean, off = false): void {
   if (page) {
-    response.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': remote ? PAIR_CSP : PAGE_CSP });
-    response.end(remote ? pairHtml(false) : SIGNED_OUT_HTML);
+    response.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': remote && !off ? PAIR_CSP : PAGE_CSP });
+    response.end(off ? DEVICE_OFF_HTML : remote ? pairHtml(false) : SIGNED_OUT_HTML);
   } else {
     response.writeHead(401, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ error: 'unauthorized', code: REFUSAL.signedOut }));
+    response.end(JSON.stringify(off ? { error: DEVICE_OFF, code: REFUSAL.deviceOff } : { error: 'unauthorized', code: REFUSAL.signedOut }));
   }
 }
 

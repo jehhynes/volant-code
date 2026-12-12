@@ -196,7 +196,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     return id === null ? {} : { environment: id };
   };
   const pageRoutes = page === undefined ? [] : [
-    handleRoute(PAGE_PING, (_input, { page: caller }) => ({ status: 200, body: { build: options.build ?? '', signedIn: caller!.signedIn, ...environmentOf(), protocol: PROTOCOL, local: caller!.local } })),
+    handleRoute(PAGE_PING, (_input, { page: caller }) => ({ status: 200, body: { build: options.build ?? '', signedIn: caller!.signedIn, ...environmentOf(), protocol: PROTOCOL, local: caller!.local, ...(caller!.off === true ? { deviceOff: true } : {}) } })),
     handleRoute(APP_SHORTCUT, (query, { page: caller }) => shortcutDownload(query, caller!.origin)),
     handleRoute(EXTENSION_DOWNLOAD, (_query, { remote, page: caller }) => {
       const download = page.browser?.download(remote ? caller!.origin : null) ?? null;
@@ -372,14 +372,17 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     // A read without `Origin` that names a page key, as a picture on another environment's page, uses the sign-in that opened the key's stream.
     const named = url.searchParams.get('pageKey');
     const keyOwner = asked === undefined && named !== null && page.isPage(named) ? streams.signInOf(named) : null;
-    const caller = page.access.signIn(pageCookieHeader(request.headers, request.method, path), origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']), otherPage, keyOwner);
+    const checked = page.access.check(pageCookieHeader(request.headers, request.method, path), origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']), otherPage, keyOwner);
+    // A device Devices turned off is refused as a signed-out one is, with its own reason.
+    const off = checked === 'off';
+    const caller = off ? null : checked;
     const signedIn = caller !== null;
     // Local-only authority: this environment's own page, on this computer, at 127.0.0.1 or at its tailnet name through tailscale serve.
     const local = caller !== null && caller.pageOrigin === null && (!remote || fromThisMachine(request.headers, remoteOf()));
 
     if (!optionalCookie && !signedIn) {
       logUpload?.('401', remote ? 'remote' : 'local', 0);
-      refuseSignedOut(response, request.method === 'GET' && path === '/page/', remote);
+      refuseSignedOut(response, request.method === 'GET' && path === '/page/', remote, off);
       return true;
     }
 
@@ -483,7 +486,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         const context = contextOf(route.access);
 
         if (optionalCookie || route.response === 'download') {
-          context.page = { origin: origin.origin, signedIn, local };
+          context.page = { origin: origin.origin, signedIn, local, ...(off ? { off } : {}) };
         }
 
         const answer = declared.answer(route.response === 'download' ? url.search : queryOf(url.searchParams), context);

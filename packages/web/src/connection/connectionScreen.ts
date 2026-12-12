@@ -44,7 +44,7 @@ export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners'
     Screen: () => {
       const shown = link.view();
       const at = now();
-      const screen = renderScreen(shown, link.local(), at, retryNow);
+      const screen = renderScreen(shown, link.local(), at, retryNow, () => link.reload());
       const offline = shown.state === 'offline';
       const stale = offline && shown.lastLiveAt !== null;
       const [, tick] = useState(0);

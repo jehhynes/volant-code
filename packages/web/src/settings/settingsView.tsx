@@ -69,6 +69,14 @@ export interface Handlers {
   editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
   pair(): void;
   signOut(id: string): void;
+  /** Shows a device's name field, by its ID. */
+  renameDevice(id: string): void;
+  typeDeviceName(text: string): void;
+  /** Saves the name typed; an empty one gives the device its label again. */
+  saveDeviceName(): void;
+  cancelDeviceName(): void;
+  /** Turns a device on or off, by its ID. */
+  enableDevice(id: string, enabled: boolean): void;
   /** Copies the pairing address. */
   copyAddress(): void;
   /** Devices' Pair an environment…: a new link code. */

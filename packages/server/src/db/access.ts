@@ -11,15 +11,21 @@ export interface PageDevice {
   pageOrigin?: string | null;
 }
 
-/** A remembered web page sign-in: its cookie's SHA-256, when it was made and last used, and its device. */
+/**
+ * A remembered web page sign-in: its cookie's SHA-256, when it was made and last used, its device, the name the operator gave that device (null
+ * for its label), and whether the device may use the page.
+ */
 export interface PageSession extends PageDevice {
   pageOrigin: string | null;
   hash: string;
   createdAt: number;
   usedAt: number;
+  name: string | null;
+  enabled: boolean;
 }
 
 const COLUMNS = 'hash, createdAt, usedAt, label, host, login, pageOrigin';
+const READ = `${COLUMNS}, name, enabled`;
 /** The order the device list shows and trimming keeps: the sign-in used last first. */
 const NEWEST = 'usedAt DESC, createdAt DESC';
 
@@ -45,7 +51,17 @@ export function decodePageSession(row: Record<string, unknown>): PageSession {
     return value;
   };
 
-  return { hash: text('hash'), createdAt: time('createdAt'), usedAt: time('usedAt'), label: text('label'), host: optionalText('host'), login: optionalText('login'), pageOrigin: row['pageOrigin'] === undefined ? null : optionalText('pageOrigin') };
+  return {
+    hash: text('hash'),
+    createdAt: time('createdAt'),
+    usedAt: time('usedAt'),
+    label: text('label'),
+    host: optionalText('host'),
+    login: optionalText('login'),
+    pageOrigin: row['pageOrigin'] === undefined ? null : optionalText('pageOrigin'),
+    name: optionalText('name'),
+    enabled: time('enabled') !== 0,
+  };
 }
 
 /** The web page's sign-ins and their devices, in the `pageSessions` table. */
@@ -54,15 +70,19 @@ export class AccessQueries {
   readonly #list: StatementSync;
   readonly #save: StatementSync;
   readonly #rename: StatementSync;
+  readonly #name: StatementSync;
+  readonly #enable: StatementSync;
   readonly #delete: StatementSync;
   readonly #deleteAll: StatementSync;
   readonly #trim: StatementSync;
 
   constructor(db: DatabaseSync) {
-    this.#get = db.prepare(`SELECT ${COLUMNS} FROM pageSessions WHERE hash = ?`);
-    this.#list = db.prepare(`SELECT ${COLUMNS} FROM pageSessions ORDER BY ${NEWEST}`);
+    this.#get = db.prepare(`SELECT ${READ} FROM pageSessions WHERE hash = ?`);
+    this.#list = db.prepare(`SELECT ${READ} FROM pageSessions ORDER BY ${NEWEST}`);
     this.#save = db.prepare(`INSERT INTO pageSessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (hash) DO UPDATE SET usedAt = excluded.usedAt`);
     this.#rename = db.prepare('UPDATE pageSessions SET label = ? WHERE hash = ? AND label = ?');
+    this.#name = db.prepare('UPDATE pageSessions SET name = ? WHERE hash = ?');
+    this.#enable = db.prepare('UPDATE pageSessions SET enabled = ? WHERE hash = ?');
     this.#delete = db.prepare('DELETE FROM pageSessions WHERE hash = ?');
     this.#deleteAll = db.prepare('DELETE FROM pageSessions');
     this.#trim = db.prepare(`DELETE FROM pageSessions WHERE usedAt < ? OR hash NOT IN (SELECT hash FROM pageSessions ORDER BY ${NEWEST} LIMIT ?)`);
@@ -88,6 +108,16 @@ export class AccessQueries {
   /** Renames a sign-in's device from `from` to `to`; false when it has another name by then, or no sign-in has the hash. */
   renamePageSession(hash: string, from: string, to: string): boolean {
     return Number(this.#rename.run(to, hash, from).changes) === 1;
+  }
+
+  /** Gives a sign-in's device the operator's name, or with null its label again; false when no sign-in has the hash. */
+  setPageSessionName(hash: string, name: string | null): boolean {
+    return Number(this.#name.run(name, hash).changes) === 1;
+  }
+
+  /** Turns a sign-in's device on or off; false when no sign-in has the hash. */
+  setPageSessionEnabled(hash: string, enabled: boolean): boolean {
+    return Number(this.#enable.run(enabled ? 1 : 0, hash).changes) === 1;
   }
 
   /** Forgets one sign-in, or every one without a hash; answers how many. */

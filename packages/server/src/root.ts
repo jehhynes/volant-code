@@ -9,6 +9,7 @@ import { reportTools } from '@volant/domain/reports/reports';
 import { RepeatedLog } from '@volant/core/log';
 import { spawnExec } from '@volant/core/exec';
 import { Store } from './db/store.js';
+import { deviceName } from '@volant/shared/routes/deviceRoutes';
 import { artifactsDir, volantFolderOf } from '@volant/core/folders/paths';
 import { harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
@@ -830,7 +831,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         device: (key) => {
           const signIn = scopes.signInOf(key);
 
-          return (signIn === null ? undefined : store.access.pageSessions().find((one) => one.hash === signIn)?.label) ?? 'this computer';
+          const device = signIn === null ? null : store.access.pageSession(signIn);
+
+          return device === null ? 'this computer' : deviceName(device);
         },
         changed: () => conversation.sessionsChanged(),
         log,

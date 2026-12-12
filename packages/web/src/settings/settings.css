@@ -10,7 +10,12 @@
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-stack); padding: calc(var(--vc-space) * 1.5) 0; border-top: 1px solid var(--vc-raised-border, transparent); }
 /* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
 .device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
-.device-detail { color: var(--vc-muted); overflow-wrap: break-word; }
+.device-detail, .device-own { color: var(--vc-muted); overflow-wrap: break-word; }
+/* A device turned off: its name dimmed beside its switch. */
+.device.off .device-name { color: var(--vc-muted); }
+.device-naming { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin-bottom: calc(var(--vc-space) * 0.5);
+  & .device-name-input { flex: 1 1 160px; width: auto; min-width: 0; }
+}
 /* A checkbox or a switch in its label (settings.tsx), the label as wide and tall as the mark on a desktop and a 44 px target on a touch screen. */
 .settings-box { display: inline-flex; align-items: center; justify-content: center; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .settings-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-settings); display: flex; align-items: center; justify-content: center; padding: max(calc(var(--vc-space) * 6), var(--vc-top)) max(calc(var(--vc-space) * 6), env(safe-area-inset-right)) max(calc(var(--vc-space) * 6), env(safe-area-inset-bottom)) max(calc(var(--vc-space) * 6), env(safe-area-inset-left)); background: var(--vc-backdrop); }
@@ -155,7 +160,9 @@
     &:checked + .settings-switch-track { border-color: var(--vc-button); background: var(--vc-button);
       &::after { transform: translateX(16px); background: var(--vc-button-foreground); }
     }
+    &:disabled + .settings-switch-track { opacity: 0.5; }
   }
+  &:has(input:disabled) { cursor: default; }
 }
 /* Off, the track's edge is 60% of the text colour, 3:1 or more on the row in both themes, so an off switch reads as one. */
 .settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); pointer-events: none; transition: background-color 0.12s;

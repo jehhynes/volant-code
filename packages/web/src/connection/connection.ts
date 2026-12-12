@@ -12,7 +12,7 @@ import type { Environment } from './environment.js';
  * - `live`: events arrive; the last one, or the server's `tick`, is under {@link WATCHDOG_MS} old.
  * - `reconnecting`: lost under {@link GRACE_MS} ago; nothing the operator sees changes.
  * - `offline`: lost for longer, or never connected within {@link GRACE_MS} of the start.
- * - `signedOut`: the server answers, but this browser's sign-in is gone.
+ * - `signedOut`: the server answers, but this browser's sign-in is gone, or its device is turned off ({@link Connection.deviceOff}).
  * - `incompatible`: another environment answers with a protocol outside this page's window, or this page's is outside its window.
  * - `otherEnvironment`: another environment's address answers with another environment's ID.
  */
@@ -81,6 +81,8 @@ export class Connection {
   outdated: Outdated | null = null;
   /** Whether the server said the page is on its computer, its own page there; null before it answered. */
   local: boolean | null = null;
+  /** Whether the server said this device is turned off in Devices, as the cause of `signedOut`. */
+  deviceOff = false;
   /** The environment's ID as its server last gave it; null before it answered. */
   environmentId: string | null = null;
   /** The capabilities the server's protocol names, such as `start-elsewhere`, as of its last ping; none before one. */
@@ -347,6 +349,7 @@ export class Connection {
       }
 
       this.environmentId = answer.environment ?? null;
+      this.deviceOff = answer.signedIn === false && answer.deviceOff === true;
 
       const capabilities = answer.protocol?.capabilities ?? [];
 

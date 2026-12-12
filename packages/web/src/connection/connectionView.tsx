@@ -2,6 +2,7 @@
 // page's place when it never connected or is signed out, and the Update ready card. Nothing changes during the grace period.
 import type { VNode } from 'preact';
 import { timeAt } from '@volant/shared/time';
+import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 import type { ConnectionState, Outdated } from './connection.js';
 
 /** How long offline before the dot turns from amber to grey. */
@@ -18,6 +19,8 @@ export interface ConnectionView {
   readonly outdated: Outdated | null;
   /** Whether the server said the page is on its computer; null before it answered. */
   readonly local: boolean | null;
+  /** Whether `signedOut` is because Devices turned this device off; absent for false. */
+  readonly deviceOff?: boolean;
 }
 
 /** The dot's colour and words: none before the page first connected. */
@@ -38,7 +41,7 @@ export function dotView(view: ConnectionView, now: number): DotView | null {
   }
 
   if (view.state === 'signedOut') {
-    return { tone: 'off', label: 'Signed out' };
+    return { tone: 'off', label: view.deviceOff === true ? 'Turned off' : 'Signed out' };
   }
 
   return now - view.since < GREY_MS ? { tone: 'waiting', label: 'Offline. Reconnecting…' } : { tone: 'off', label: 'Offline' };
@@ -71,9 +74,26 @@ export function renderBanner(view: ConnectionView, now: number, retry: () => voi
 
 /**
  * In the page's place: Can't reach Volant Code while a page that never connected is offline, with Start Volant Code on this computer only, which
- * can start it; Signed out once the server says this browser's sign-in is gone. No work items show on either, since the page keeps none.
+ * can start it; Signed out once the server says this browser's sign-in is gone; Turned off, with Try again, which reloads the page, once it says
+ * Devices turned this device off. No work items show on any, since the page keeps none.
  */
-export function renderScreen(view: ConnectionView, local: boolean, now: number, retry: () => void): VNode | null {
+export function renderScreen(view: ConnectionView, local: boolean, now: number, retry: () => void, reload: () => void): VNode | null {
+  // A device turned off keeps its sign-in: once it is turned on, loading the page again lets it in.
+  if (view.state === 'signedOut' && view.deviceOff === true) {
+    return (
+      <div class="conn-screen" role="alert">
+        <div class="conn-screen-body">
+          <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
+          <h2>Turned off</h2>
+          <p>{DEVICE_OFF} Turn it on there, then try again.</p>
+          <button type="button" class="conn-primary" onClick={reload}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (view.state === 'signedOut') {
     return (
       <div class="conn-screen" role="alert">

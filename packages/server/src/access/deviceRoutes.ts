@@ -1,4 +1,4 @@
-import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
@@ -21,7 +21,8 @@ export interface DeviceRoutesDeps {
 }
 
 /**
- * The page's and `server.js web`'s routes that pair a device, list the signed-in devices and sign them out; signing a device out ends its open pages.
+ * The page's and `server.js web`'s routes that pair a device, list the signed-in devices and sign them out, and the page's that name a device and
+ * turn it off or on; signing a device out or turning it off ends its open pages.
  */
 export function deviceRoutes({ access, remote, signInOf, endSignIn }: DeviceRoutesDeps): RouteHandler[] {
   /** A pairing link for the first remote host, or why not while remote access is off. */
@@ -48,10 +49,36 @@ export function deviceRoutes({ access, remote, signInOf, endSignIn }: DeviceRout
     return { status: 200, body: { revoked: 1 } };
   };
 
+  const missing = (id: string): RouteReply<never> => ({ status: 404, body: { error: `No device has the ID ${id}.` } });
+
   return [
     handleRoute(PAIR, async () => pairing()),
     handleRoute(DEVICES, async (_input, { key }) => devices(signInOf(key))),
     handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),
+    handleRoute(DEVICE_NAME, async ({ id, name }) => {
+      const hash = access.find(id);
+
+      return hash === null ? missing(id) : { status: 200, body: { name: access.name(hash, name) } };
+    }),
+    handleRoute(DEVICE_ENABLE, async ({ id, enabled }, { key }) => {
+      const hash = access.find(id);
+
+      if (hash === null) {
+        return missing(id);
+      }
+
+      if (!enabled && hash === signInOf(key)) {
+        return { status: 409, body: { error: 'The device you are using cannot turn itself off. Turn it off from another device.' } };
+      }
+
+      access.enable(hash, enabled);
+
+      if (!enabled) {
+        endSignIn(hash);
+      }
+
+      return { status: 200, body: { enabled } };
+    }),
     // Signs every browser out of the web page and ends the open pages' streams; with `id`, that device only.
     handleRoute(PAGE_REVOKE, async ({ id }) => {
       if (id !== undefined) {

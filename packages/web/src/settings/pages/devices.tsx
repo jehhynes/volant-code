@@ -1,4 +1,5 @@
 import qrcode from 'qrcode-generator';
+import { DEVICE_NAME_CHARS, deviceName } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { WEB_FIELDS } from '@volant/domain/settings/sections';
 import { timeAt } from '@volant/shared/time';
@@ -26,9 +27,70 @@ export interface RemoteView {
   copied: boolean | null;
   busy: boolean;
   error: string | null;
+  /** The device whose name field shows, with the name typed; null while none does. */
+  naming: { id: string; text: string } | null;
 }
 
-export const NO_REMOTE = (): RemoteView => ({ devices: null, pairing: null, copied: null, busy: false, error: null });
+export const NO_REMOTE = (): RemoteView => ({ devices: null, pairing: null, copied: null, busy: false, error: null, naming: null });
+
+/** Why the device in use has its switch off limits. */
+const OWN_DEVICE = 'The device you are using cannot turn itself off.';
+
+/** A device's name field: Enter or Save keeps the name typed, Esc or Cancel drops it; empty gives the device its label again. */
+function DeviceNameField({ device, text, on }: { device: DeviceView; text: string; on: Handlers }) {
+  return (
+    <form
+      class="device-naming"
+      onSubmit={(event) => {
+        event.preventDefault();
+        on.saveDeviceName();
+      }}
+    >
+      <input
+        type="text"
+        class="settings-text device-name-input"
+        value={text}
+        maxLength={DEVICE_NAME_CHARS}
+        placeholder={device.label || 'Unknown device'}
+        aria-label="Device name"
+        onInput={(event) => on.typeDeviceName((event.currentTarget as HTMLInputElement).value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            on.cancelDeviceName();
+          }
+        }}
+      />
+      <button type="submit" class="dialog-button primary">
+        Save
+      </button>
+      <button type="button" class="dialog-button secondary" onClick={on.cancelDeviceName}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+/** A device's On switch: off limits, with why, for the device in use. */
+function DeviceSwitch({ device, busy, on }: { device: DeviceView; busy: boolean; on: Handlers }) {
+  const name = deviceName(device);
+
+  return (
+    <label class="settings-switch settings-harness-switch" title={device.current ? OWN_DEVICE : device.enabled ? `${name} is on` : `${name} is off`}>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={device.enabled}
+        disabled={busy || device.current}
+        aria-label={`${name} on`}
+        aria-describedby={device.current ? `device-${device.id}-own` : undefined}
+        onChange={(event) => on.enableDevice(device.id, (event.currentTarget as HTMLInputElement).checked)}
+      />
+      <span class="settings-switch-track" aria-hidden="true"></span>
+    </label>
+  );
+}
 
 /** A QR code of `text` as an SVG of dark modules on a light square with a quiet zone of 4 modules, which phone cameras read in either theme. */
 function QrCode({ text }: { text: string }) {
@@ -85,8 +147,8 @@ function PairAddress({ host, copied, copy }: { host: string; copied: boolean | n
 }
 
 /**
- * The Devices page's paired devices: each with its name, where it signs in from, when it was last used
- * and Sign out; then Pair a device…, which shows a new link's QR code and code.
+ * The Devices page's paired devices: each with its name and Rename, where it signs in from, when it was last used, its On switch and Sign
+ * out; then Pair a device…, which shows a new link's QR code and code.
  */
 export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {
   const pairing = remote.pairing;
@@ -101,16 +163,33 @@ export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers 
       ) : (
         <ul class="device-list">
           {remote.devices.map((one) => (
-            <li class="device" data-key={`device-${one.id}`}>
+            <li class={`device${one.enabled ? '' : ' off'}`} data-key={`device-${one.id}`}>
               <span class="device-text">
-                <span class="device-name">
-                  {one.label || 'Unknown device'}
-                  {one.current ? ' (this browser)' : ''}
-                </span>
+                {remote.naming?.id === one.id ? (
+                  <DeviceNameField device={one} text={remote.naming.text} on={on} />
+                ) : (
+                  <span class="device-name">
+                    {deviceName(one)}
+                    {one.current ? ' (this browser)' : ''}
+                  </span>
+                )}
                 <span class="device-detail">
-                  {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`}{one.pageOrigin === null ? '' : ` · for the page at ${one.pageOrigin}`} · last used {timeAt(one.usedAt, Date.now())}
+                  {one.name === null || one.label === '' ? '' : `${one.label} · `}
+                  {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`}
+                  {one.pageOrigin === null ? '' : ` · for the page at ${one.pageOrigin}`} · {one.enabled ? '' : 'turned off · '}last used {timeAt(one.usedAt, Date.now())}
                 </span>
+                {one.current ? (
+                  <span class="device-own" id={`device-${one.id}-own`}>
+                    {OWN_DEVICE}
+                  </span>
+                ) : null}
               </span>
+              <DeviceSwitch device={one} busy={remote.busy} on={on} />
+              {remote.naming?.id === one.id ? null : (
+                <button type="button" class="dialog-button secondary device-rename" title="Give this device a name" disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
+                  Rename
+                </button>
+              )}
               <button type="button" class="dialog-button secondary" title="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
                 Sign out
               </button>

@@ -37,13 +37,15 @@ export interface PagePing {
   protocol?: Protocol | undefined;
   /** The request came from the environment's own computer, which may pair devices and open VS Code. */
   local?: boolean | undefined;
+  /** The browser's sign-in is one whose device Devices turned off; absent otherwise. */
+  deviceOff?: boolean | undefined;
 }
 
 export const PAGE_PING = {
   method: 'GET',
   path: '/page/ping',
   input: objectOf({}),
-  response: objectOf<PagePing>({ build: stringSchema, signedIn: booleanSchema, environment: absentOr(stringSchema), protocol: absentOr(protocolSchema), local: absentOr(booleanSchema) }),
+  response: objectOf<PagePing>({ build: stringSchema, signedIn: booleanSchema, environment: absentOr(stringSchema), protocol: absentOr(protocolSchema), local: absentOr(booleanSchema), deviceOff: absentOr(booleanSchema) }),
   access: { scope: 'none', localOnly: false, cookie: 'optional' },
   cache: 'no-store',
   timeoutMs: 5_000,

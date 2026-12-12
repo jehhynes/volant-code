@@ -394,6 +394,34 @@ describe('remote access', () => {
     expect(access.devices()).toHaveLength(1);
   });
 
+  it('refuses a device turned off, counting no use, keeps its sign-in and name, and lets it in again once turned on', () => {
+    let now = 1_000;
+    const access = new PageAccess(store.access, () => now);
+    const at = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' } as const;
+    const cookie = access.exchangeCode(access.pair('pc.tail.ts.net').code, undefined, at, 'Android · Chrome')!;
+    const hash = createHash('sha256').update(cookie).digest('hex');
+    const id = access.devices()[0]!.id;
+
+    expect(access.find(id)).toBe(hash);
+    expect(access.name(hash, '  Work phone  ')).toBe('Work phone');
+    access.enable(hash, false);
+    now += 2 * 60 * 60_000;
+    expect(access.check(`vc_page=${cookie}`, at)).toBe('off');
+    expect(access.signIn(`vc_page=${cookie}`, at)).toBeNull();
+    expect(access.allows(`vc_page=${cookie}`, at)).toBe(false);
+    expect(access.signedIn(hash, at)).toBe(false);
+    // A cookie that is not this device's is not called off.
+    expect(access.check('vc_page=forged', at)).toBeNull();
+    expect(access.devices()).toEqual([expect.objectContaining({ id, label: 'Android · Chrome', name: 'Work phone', enabled: false, usedAt: 1_000 })]);
+
+    access.enable(hash, true);
+    expect(access.signIn(`vc_page=${cookie}`, at)).toMatchObject({ hash });
+    expect(access.signedIn(hash, at)).toBe(true);
+    // An empty name gives it its label again.
+    expect(access.name(hash, '   ')).toBeNull();
+    expect(access.devices()).toEqual([expect.objectContaining({ id, name: null, enabled: true, usedAt: now })]);
+  });
+
   it(`drops every code given out after ${PAIR_CODE_TRIES} wrong ones`, () => {
     const access = new PageAccess(store.access);
     const at = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' } as const;
