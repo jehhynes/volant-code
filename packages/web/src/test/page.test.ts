@@ -1065,9 +1065,10 @@ describe("the list's CSS", () => {
 
     expect(head).toMatch(/position: sticky; top: 0; z-index: 2;/);
     expect(head).toContain('min-height: var(--vc-target, var(--group-head-height))');
-    // Mixed with the list's background, never with transparent, so rows do not show through.
+    // The tint, translucent in the dark scheme, lies over the list's opaque background, so rows do not show through either list's headers.
+    expect(head).toContain('background: linear-gradient(var(--group-head-tint), var(--group-head-tint)) var(--vc-content);');
     for (const rule of [head, declarationsOf((selector) => selector === '.group-head:hover').join(' ')]) {
-      expect(rule).toMatch(/background: color-mix\(in srgb, var\(--vc-highlight\) \d+%, var\(--vc-content\)\)/);
+      expect(rule).toMatch(/--group-head-tint: color-mix\(in srgb, var\(--vc-highlight\) \d+%, transparent\);/);
     }
     // A margin outside the section would unpin the header 8 px before the next one arrives; the section sets only its header's height, which
     // the worktree browser's groups share.
@@ -1083,8 +1084,10 @@ describe("the list's CSS", () => {
     expect(fine).toContain(':where(html:not(.phone)) .group { --group-head-height: 32px; }');
   });
 
-  it("keeps the pinned group headers the list's full width, the list a stacking context so iOS draws its scroll indicator over them", () => {
-    expect(declarationsOf((selector) => selector === '#list').join(' ')).toMatch(/overflow-y: auto; isolation: isolate;/);
+  it("keeps the pinned group headers the list's full width, the list and the worktree browser's list stacking contexts so iOS draws its scroll indicator over them", () => {
+    expect(declarationsOf((selector) => selector === '#list').join(' ')).toMatch(/overflow-y: auto;/);
+    // One rule for both scrollers of group headers.
+    expect(css).toContain('#list, .wt-scroll { isolation: isolate; }');
     expect(declarationsOf((selector) => selector === '.group-head').join(' ')).toContain('width: 100%;');
     expect(css).not.toMatch(/\.group-head \{[^}]*width: calc/);
     expect(css).not.toContain('--vc-overlay-scrollbar');

@@ -104,9 +104,11 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   .notice { padding-block: var(--vc-space); }
   .notice-icon, .notice-text { margin-top: calc(var(--vc-space) * 3); }
 }
-/* The list is a stacking context, so iOS WebKit composites the pinned group headers (z-index 2) inside the list's scroll view, below its
-   scroll indicator; otherwise they belong to an outer stacking context, sit above the scroll view and cover the indicator. */
-#list { flex: 1; overflow-y: auto; isolation: isolate; overscroll-behavior: contain; padding-bottom: calc(var(--vc-pane-padding-narrow) + var(--vc-end)); touch-action: pan-y pinch-zoom;
+/* The scrollers of pinned group headers, the work items list and the worktree browser's (worktreeBrowser.tsx), are stacking contexts, so iOS
+   WebKit composites the headers (z-index 2) inside the scroll view, below its scroll indicator and over the rows; otherwise they belong to an
+   outer stacking context, sit above the scroll view, cover the indicator, and show the scrolling rows through them. */
+#list, .wt-scroll { isolation: isolate; }
+#list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--vc-pane-padding-narrow) + var(--vc-end)); touch-action: pan-y pinch-zoom;
   & > .empty { padding: 0 var(--vc-pane-padding); }
   &:has(.row-menu) { position: relative; z-index: var(--vc-z-bar-menu); }
 }
@@ -119,10 +121,11 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .group { --group-head-height: calc(var(--vc-space) * 11); }
 .group::after { content: ''; display: block; height: calc(var(--vc-space) * 2); }
 /* A group's header is a light tint of the focus blue: chevron, the group's codicon, its title and its count. It stays pinned at the
-   top of the list while the group's rows scroll under it, until the next group's header pushes it up; mixed with the list's background, so the
-   bar is opaque and rows do not show through it. Rows and their menus scroll to below it. */
-.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--group-head-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x) var(--vc-row-padding-y) calc(var(--vc-space) * 1.5); border: none; background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 10 / 14), var(--vc-content)); color: var(--vc-foreground); text-align: left; cursor: pointer;
-  @media (hover: hover) { &:hover { background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 16 / 14), var(--vc-content)); } }
+   top of the list while the group's rows scroll under it, until the next group's header pushes it up; the tint, which in the dark scheme is
+   itself translucent, lies over the list's opaque background, so the bar is opaque and rows do not show through it. Rows and their menus scroll to below it. */
+.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--group-head-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x) var(--vc-row-padding-y) calc(var(--vc-space) * 1.5); border: none; background: linear-gradient(var(--group-head-tint), var(--group-head-tint)) var(--vc-content); color: var(--vc-foreground); text-align: left; cursor: pointer;
+  --group-head-tint: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 10 / 14), transparent);
+  @media (hover: hover) { &:hover { --group-head-tint: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 16 / 14), transparent); } }
   & .group-icon { font-size: var(--vc-icon-large); }
 }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
