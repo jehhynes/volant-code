@@ -1,0 +1,37 @@
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Haiku 5.5 · Claude Team
+ ▝▝   ▝▝   D:\git\widgets
+
+
+❯ Use the Bash tool to run exactly: node -e "console.log(1)"                                                            
+
+● Bash(node -e "console.log(1)")
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Use the Write tool to create new.txt containing the word hi.                                                          
+
+● Write(new.txt)
+  ⎿  Rejected write to new.txt
+      1 hi                                                                                                              
+ 
+❯ Use the Edit tool on notes.txt to replace the word notes with the word memo.                                          
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(notes.txt)                                                                                                     
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Edit file
+ notes.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ 1 -notes                                                                                                               
+ 1 +memo                                                                                                                
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to make this edit to notes.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel

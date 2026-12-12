@@ -575,7 +575,7 @@ export interface ProviderPorts<Holder> {
   /** The holder's terminals as the server last listed them. */
   terminals: {
     /** The session's screen, with when a terminal attached to it last typed a key; null when the holder cannot tell. */
-    screen(sessionId: string): Promise<{ keyAt: number | null } | null>;
+    screen(sessionId: string): Promise<{ data: string; cols: number; rows: number; keyAt: number | null } | null>;
     /** When a key was last typed in the session's live terminal; undefined while the holder lists none. */
     typedAt(sessionId: string): number | null | undefined;
     /** Lists the holder's terminals again. */

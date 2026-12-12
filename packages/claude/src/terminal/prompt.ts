@@ -38,6 +38,38 @@ export function promptInput(rows: readonly string[], key: PromptKey): { keys: st
   return { keys: Array<string>(Math.abs(to - from)).fill(to > from ? '\u001b[B' : '\u001b[A'), confirm: true };
 }
 
+/** A tool permission dialog on the screen, as the permission tracker reads it: which tool it asks for, who asks, and its text. */
+export interface PermissionDialog {
+  /** The tool its header names: `Bash`, `Write`, `Edit`, `WebFetch`, `ExitPlanMode`, or `mcp` for any MCP tool. */
+  tool: string;
+  /** The agent type of a subagent's dialog ("· from the general-purpose agent"); null for the main thread's. */
+  agentType: string | null;
+  /** The dialog's lines under its header, which show the input. */
+  text: string;
+  /** The row of the rule above its header. */
+  top: number;
+}
+
+/** The headers of Claude Code's permission dialogs (2.1.346), by the tool each asks for. */
+const DIALOG_HEADERS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^Bash command\b/, 'Bash'],
+  [/^Create file\b/, 'Write'],
+  [/^Edit file\b/, 'Edit'],
+  [/^Fetch\b/, 'WebFetch'],
+  [/^Tool use\b/, 'mcp'],
+  // ExitPlanMode draws its plan under "Ready to code?" and its options under a rule of their own.
+  [/^Would you like to proceed\?/, 'ExitPlanMode'],
+];
+
+/** The permission dialog the screen's rows show, or null when they show none or a menu of another kind. */
+export function readDialog(rows: readonly string[]): PermissionDialog | null {
+  const menu = readMenu(rows);
+  const header = menu === null || !menu.numbered ? '' : (menu.prompt.lines[0]?.trim() ?? '');
+  const tool = DIALOG_HEADERS.find(([pattern]) => pattern.test(header))?.[1];
+
+  return tool === undefined ? null : { tool, agentType: /·\s+from the (.+?) agent\b/.exec(header)?.[1] ?? null, text: menu!.prompt.lines.slice(1).join('\n'), top: menu!.start - 1 };
+}
+
 /** Whether two reads show the same prompt, wherever its cursor is. */
 export function samePrompt(one: ScreenPrompt, other: ScreenPrompt): boolean {
   const uncursored = (prompt: ScreenPrompt) => JSON.stringify([prompt.lines.map((line) => line.replace(/^(\s*)[❯>](?=\s)/, '$1 ')), prompt.options.map((option) => [option.key, option.label]), prompt.next]);
@@ -45,7 +77,7 @@ export function samePrompt(one: ScreenPrompt, other: ScreenPrompt): boolean {
   return uncursored(one) === uncursored(other);
 }
 
-function readMenu(rows: readonly string[]): { prompt: ScreenPrompt; numbered: boolean } | null {
+function readMenu(rows: readonly string[]): { prompt: ScreenPrompt; numbered: boolean; start: number } | null {
   const lines = [...rows];
 
   while (lines.length > 0 && lines.at(-1)!.trim() === '') {
@@ -94,14 +126,14 @@ function readMenu(rows: readonly string[]): { prompt: ScreenPrompt; numbered: bo
     }
   }
 
-  return { prompt: { id: promptId(shown), lines: shown, options, next: shown.some((line) => TABS.test(line)) }, numbered: true };
+  return { prompt: { id: promptId(shown), lines: shown, options, next: shown.some((line) => TABS.test(line)) }, numbered: true, start };
 }
 
 /**
  * A start prompt, such as folder trust: the cursor's line and the lines beside it indented to its label, one option each,
  * above an "Enter to confirm" line.
  */
-function readStartPrompt(lines: readonly string[]): { prompt: ScreenPrompt; numbered: boolean } | null {
+function readStartPrompt(lines: readonly string[]): { prompt: ScreenPrompt; numbered: boolean; start: number } | null {
   let confirm = lines.length - 1;
 
   while (confirm >= 0 && !/Enter to confirm/.test(lines[confirm]!)) {
@@ -150,7 +182,7 @@ function readStartPrompt(lines: readonly string[]): { prompt: ScreenPrompt; numb
     selected: top + index === cursor,
   }));
 
-  return { prompt: { id: promptId(shown), lines: shown, options, next: false }, numbered: false };
+  return { prompt: { id: promptId(shown), lines: shown, options, next: false }, numbered: false, start };
 }
 
 function promptId(lines: readonly string[]): string {

@@ -12,6 +12,8 @@ import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwne
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
 import { readMarkers } from '../hooks/install.js';
+import { createPermissionLog } from '../terminal/permissions.js';
+import type { TerminalPermissions } from '../terminal/permissions.js';
 import { claudeNotFound, failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
 import { START_PROMPT } from '../view.js';
@@ -248,6 +250,11 @@ export interface CodeModeRunnerDeps {
   /** Ends a process and its descendants; `killTree` by default. */
   killTree?(pid: number): Promise<{ error: string } | null>;
   /**
+   * Decides a terminal launch's state from its permission requests, given its marker and the state the marker shows
+   * (`TerminalPermissions.state`); without it the marker decides.
+   */
+  permissions?: Pick<TerminalPermissions, 'state'>;
+  /**
    * Whether a structured session is at a quiet point its idle time may end it at: no turn, request, queued message or background work its stream
    * shows. Structured sessions count as busy without it.
    */
@@ -337,10 +344,10 @@ export function heldState(marker: Marker, promptless = false): { state: LiveStat
 /**
  * When a held session's idle time starts: its start, its last input, and the time of its marker when that marker is a turn end.
  * Output counts only without such a marker, as with hooks off or after a compaction, because an idle Claude repaints its status line on its
- * own, such as for its update check, often enough that no observed idle session reached the limit.
+ * own, such as for its update check, often enough that no observed idle session reached the limit. `state` is the state the session's marker shows, as
+ * its permission requests decide it.
  */
-export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInputAt' | 'lastOutputAt'>, marker: Marker | undefined, promptless = false): number {
-  const state = marker === undefined ? null : heldState(marker, promptless)?.state;
+export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInputAt' | 'lastOutputAt'>, marker: Marker | undefined, promptless = false, state = marker === undefined ? null : heldState(marker, promptless)?.state): number {
   const since = Math.max(entry.startedAt, entry.lastInputAt ?? 0);
 
   return (state === 'idle' || state === 'failed') && marker?.at !== undefined ? Math.max(since, marker.at) : Math.max(since, entry.lastOutputAt ?? 0);
@@ -352,6 +359,13 @@ export class CodeModeRunner implements SessionRunner {
 
   private newId(): string {
     return this.deps.newId?.() ?? randomUUID();
+  }
+
+  /** A held terminal session's state from its marker, decided by its launch's permission requests where it has a permission log. */
+  private state(session: Session, marker: Marker | undefined): { state: LiveState; detail: string | null } | null {
+    const observed = marker === undefined ? null : heldState(marker, session.promptless === true);
+
+    return this.deps.permissions === undefined ? observed : this.deps.permissions.state(session, marker, observed);
   }
 
   private markerMap(): Map<string, Marker> {
@@ -444,6 +458,16 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
+
+    // A terminal launch's permission log exists before its first hook, which only appends to one that does; a launch without it keeps the
+    // marker's state rule.
+    if (io === 'pty' && this.deps.hooks()) {
+      try {
+        createPermissionLog(this.deps.volantFolder, launchId);
+      } catch {
+        // The launch runs without one.
+      }
+    }
 
     try {
       const env = codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode);
@@ -616,8 +640,9 @@ export class CodeModeRunner implements SessionRunner {
       }
 
       const marker = ownMarker(markers, session);
+      const state = this.state(session, marker);
       // Read with this roster's markers, so a turn that ended during the read starts its idle time now rather than from an older state.
-      const idleSince = heldIdleSince(entry, marker, session.promptless === true);
+      const idleSince = heldIdleSince(entry, marker, session.promptless === true, state?.state);
 
       idleSinces[session.id] = idleSince;
 
@@ -653,8 +678,6 @@ export class CodeModeRunner implements SessionRunner {
           continue;
         }
       }
-
-      const state = marker === undefined ? null : heldState(marker, session.promptless === true);
 
       observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...(state !== null && marker?.event === 'SessionStart' ? { started: true as const } : {}), ...tree });
     }
@@ -699,7 +722,7 @@ export class CodeModeRunner implements SessionRunner {
       const marker = heldOf(session)?.mode === 'structured' ? undefined : ownMarker(markers, session);
 
       if (marker !== undefined) {
-        readings.set(marker.sessionId, { at: marker.at ?? 0, observed: heldState(marker, session.promptless === true), ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}) });
+        readings.set(marker.sessionId, { at: marker.at ?? 0, observed: this.state(session, marker), ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}) });
       }
     }
 

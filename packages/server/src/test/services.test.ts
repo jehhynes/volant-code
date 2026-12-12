@@ -700,7 +700,8 @@ describe('Services', () => {
     // A server built on the same store prunes as it registers Claude.
     const { logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { store });
 
-    expect(readdirSync(dir).sort()).toEqual([`${native}.json`, 'fresh.json'].sort());
+    // The session's launch also has its permission log there, which this prune keeps.
+    expect(readdirSync(dir).filter((file) => file.endsWith('.json')).sort()).toEqual([`${native}.json`, 'fresh.json'].sort());
     expect(logs).toContain('removed 2 activity markers a week old of sessions the store does not hold');
 
     // Nothing to remove logs nothing.

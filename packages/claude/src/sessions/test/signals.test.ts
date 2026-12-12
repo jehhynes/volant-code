@@ -40,7 +40,7 @@ function signals(sessions: Session[], markers: { held?: Record<string, MarkerRea
   const logs: string[] = [];
   const gone: Array<() => void> = [];
   let now = NOW;
-  let screen: () => Promise<{ keyAt: number | null } | null> = async () => null;
+  let screen: () => Promise<{ data: string; cols: number; rows: number; keyAt: number | null } | null> = async () => null;
   const warnings: string[] = [];
   const running: SessionRunner['observe'] = async (asked) => ({ sessions: asked.map((one): ObservedSession => ({ sessionId: one.id, state: 'running', detail: null })) });
   const ports: ClaudeSignalPorts = {
@@ -183,9 +183,9 @@ describe("Claude's signals", () => {
     const s = signals([limited, session({ id: 's2', state: 'idle' })]);
     const typed = async () => (await s.signals.observe([limited, session({ id: 's2', state: 'idle' })])).typedAt;
 
-    s.screen(async () => ({ keyAt: NOW - 5 }));
+    s.screen(async () => ({ data: '', cols: 80, rows: 24, keyAt: NOW - 5 }));
     expect(await typed()).toEqual({ s1: NOW - 5 });
-    s.screen(async () => ({ keyAt: null }));
+    s.screen(async () => ({ data: '', cols: 80, rows: 24, keyAt: null }));
     expect(await typed()).toEqual({ s1: null });
     s.screen(async () => null);
     expect(await typed()).toEqual({});

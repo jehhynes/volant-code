@@ -1,0 +1,39 @@
+
+❯ Use the Write tool to create new.txt containing the word hi.                                                          
+
+● Write(new.txt)
+  ⎿  Rejected write to new.txt
+      1 hi                                                                                                              
+ 
+❯ Use the Edit tool on notes.txt to replace the word notes with the word memo.                                          
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(notes.txt)                                                                                                     
+  ⎿  Rejected update to notes.txt
+      1 -notes                                                                                                          
+      1 +memo                                                                                                           
+
+❯ Use the WebFetch tool to fetch https://example.com and tell me its title.                                             
+
+● I don't have a WebFetch tool in this session, so I'll use the web-fetch agent to read the page.
+  
+● Fetch(https://example.com)
+  ⎿  Fetching…
+     (ctrl+b to run in background)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Fetch · from the web-fetch agent                                                    ctrl+x r to report unwanted prompt
+ Claude wants to fetch content from example.com
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ url: https://example.com/
+ │ prompt: Return the exact text content of the <title> element of this page, verbatim, and nothing else.
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to allow Claude to fetch this content?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for example.com
+   3. No, and tell Claude what to do differently
+ 
+ enter to confirm · esc to cancel

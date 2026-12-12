@@ -41,6 +41,7 @@ import { StructuredInput } from './structured/input.js';
 import { ClaudeRunner } from './structured/dispatch.js';
 import { ClaudeSwitch } from './structured/switch.js';
 import { readTranscriptLimit } from './usage/limit.js';
+import { TerminalPermissions } from './terminal/permissions.js';
 import type { SessionMode } from '@volant/domain/model';
 
 /** The path of resources/claude-logo.svg in the Claude Code VS Code extension (anthropic.claude-code 2.1.329). */
@@ -190,7 +191,9 @@ export function claudeProvider(deps: {
     now: holder.now,
     log,
   });
-  const codeMode = new CodeModeRunner({ ...holder, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId) });
+  // The permission requests of terminal launches; a request leaving the screen reads the markers again.
+  const permissions = new TerminalPermissions({ volantFolder: holder.volantFolder, session: deps.stops.session, screen: deps.signals.screen, now: holder.now, changed: () => signals.read() });
+  const codeMode = new CodeModeRunner({ ...holder, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions });
   const input = new StructuredInput({ sessions: streams, session: deps.stops.session, now: holder.now, log });
   const structuredRunner = new StructuredRunner({ held: codeMode, sessions: streams, holder: holder.holder, roster, transcriptExists, transcriptHas, newId: () => randomUUID(), log });
   const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId));
@@ -218,6 +221,7 @@ export function claudeProvider(deps: {
     open: () => markers.open(),
     close: () => {
       markers.close();
+      permissions.close();
       streams.close();
     },
     readMarkers: () => signals.read(),
@@ -291,7 +295,7 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
     held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, guard: ports.guard, readRoster: ports.readRoster, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, idleMs: ports.idleMs, now: ports.now, log: ports.log },
     signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
-    markers: { volantFolder: ports.volantFolder, nativeSessionIds: sessions.nativeIds, active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
+    markers: { volantFolder: ports.volantFolder, nativeSessionIds: sessions.nativeIds, launches: () => new Set(sessions.active().flatMap((one) => (one.launchId == null ? [] : [one.launchId]))), active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
     reports: { contract: ports.contract, rules: ports.rules, readRoster: ports.readRoster },
     runners: {
       claudePath: () => claudeSettings(ports.values()).claudePath,

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { promptInput, promptKeyData, readPrompt, samePrompt, screenRows } from '../prompt.js';
+import { promptInput, promptKeyData, readDialog, readPrompt, samePrompt, screenRows } from '../prompt.js';
 
 // Screens recorded from Claude Code 2.1.330 in the classic renderer, paths scrubbed.
 const screen = (name: string): string[] => readFileSync(join(import.meta.dirname, 'fixtures', 'prompts', `${name}.txt`), 'utf8').split('\n');
@@ -96,5 +96,26 @@ describe('readPrompt', () => {
 
   it("reads a snapshot's visible rows as plain text", async () => {
     expect((await screenRows({ data: 'one\r\n\u001b[1mtwo\u001b[0m', cols: 20, rows: 3 })).slice(0, 2)).toEqual(['one', 'two']);
+  });
+});
+
+// Permission dialogs recorded from Claude Code 2.1.346 (the permission prompts spike, steps S1 and S4), paths scrubbed.
+describe('readDialog', () => {
+  it("reads each permission dialog's tool, its asker and the text that shows the input", () => {
+    expect(readDialog(screen('permission-subagent'))).toMatchObject({ tool: 'Bash', agentType: 'general-purpose' });
+    expect(readDialog(screen('permission-subagent'))!.text).toContain('ping -n 21 127.0.0.1 > s1c.txt');
+    expect(readDialog(screen('permission-bash-rule'))).toMatchObject({ tool: 'Bash', agentType: null });
+    expect(readDialog(screen('permission-bash-rule'))!.text).toContain('node -e "console.log(1)"');
+    expect(readDialog(screen('permission-write'))).toMatchObject({ tool: 'Write', agentType: null });
+    expect(readDialog(screen('permission-edit'))).toMatchObject({ tool: 'Edit', agentType: null });
+    expect(readDialog(screen('permission-webfetch'))).toMatchObject({ tool: 'WebFetch', agentType: 'web-fetch' });
+    expect(readDialog(screen('permission-mcp'))).toMatchObject({ tool: 'mcp', agentType: null });
+    expect(readDialog(screen('permission-exitplan'))).toMatchObject({ tool: 'ExitPlanMode', agentType: null });
+  });
+
+  it('reads no dialog from a question form, a start prompt or a screen with no menu', () => {
+    for (const name of ['question-form', 'trust', 'answered']) {
+      expect(readDialog(screen(name))).toBeNull();
+    }
   });
 });

@@ -1,0 +1,635 @@
+[
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:07.155Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "SessionStart",
+   "source": "startup"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:07.159Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "UserPromptSubmit",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:09.062Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolBatch",
+   "permission_mode": "default",
+   "tool_calls": [
+    {
+     "tool_name": "Bash",
+     "tool_input": {
+      "command": "sleep 60; echo s1 > s1.txt",
+      "description": "Sleep 60 seconds, then write s1 to s1.txt"
+     },
+     "tool_use_id": "toolu_01B8iZLmjrL5VJAgVSeeDKS4"
+    }
+   ]
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:12.587Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PreToolUse",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "sleep 60; echo s1 > s1.txt",
+    "description": "Sleep 60 seconds, then write s1 to s1.txt",
+    "run_in_background": true
+   },
+   "tool_use_id": "toolu_01AVQKraEQTYGWfAQBP52cgf",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:12.617Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PermissionRequest",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "sleep 60; echo s1 > s1.txt",
+    "description": "Sleep 60 seconds, then write s1 to s1.txt",
+    "run_in_background": true
+   },
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:18.636Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Notification",
+   "notification_type": "permission_prompt"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:25.904Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolUse",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "sleep 60; echo s1 > s1.txt",
+    "description": "Sleep 60 seconds, then write s1 to s1.txt",
+    "run_in_background": true
+   },
+   "tool_use_id": "toolu_01AVQKraEQTYGWfAQBP52cgf",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:25.911Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolBatch",
+   "permission_mode": "default",
+   "tool_calls": [
+    {
+     "tool_name": "Bash",
+     "tool_input": {
+      "command": "sleep 60; echo s1 > s1.txt",
+      "description": "Sleep 60 seconds, then write s1 to s1.txt",
+      "run_in_background": true
+     },
+     "tool_use_id": "toolu_01AVQKraEQTYGWfAQBP52cgf"
+    }
+   ]
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:28.224Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Stop",
+   "background_tasks": [
+    {
+     "id": "b11z2w3pk",
+     "type": "shell",
+     "status": "running",
+     "description": "Sleep 60 seconds, then write s1 to s1.txt",
+     "command": "sleep 60; echo s1 > s1.txt"
+    }
+   ],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:24:29.305Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "SubagentStop",
+   "agent_id": "ad31c13b06af9ad2e",
+   "agent_type": "",
+   "background_tasks": [
+    {
+     "id": "b11z2w3pk",
+     "type": "shell",
+     "status": "running",
+     "description": "Sleep 60 seconds, then write s1 to s1.txt",
+     "command": "sleep 60; echo s1 > s1.txt"
+    }
+   ],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:25:26.002Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "UserPromptSubmit",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:25:27.034Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Stop",
+   "background_tasks": [],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:25:31.494Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "UserPromptSubmit",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:25:32.836Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PreToolUse",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 61 127.0.0.1 > s1b.txt",
+    "description": "Ping localhost 61 times, saving output to s1b.txt"
+   },
+   "tool_use_id": "toolu_01T8EPBC7LAQ2cDt674GFwWu",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:25:32.867Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PermissionRequest",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 61 127.0.0.1 > s1b.txt",
+    "description": "Ping localhost 61 times, saving output to s1b.txt"
+   },
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:25:38.871Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Notification",
+   "notification_type": "permission_prompt"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:41.606Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolUse",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 61 127.0.0.1 > s1b.txt",
+    "description": "Ping localhost 61 times, saving output to s1b.txt"
+   },
+   "tool_use_id": "toolu_01T8EPBC7LAQ2cDt674GFwWu",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:41.611Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolBatch",
+   "permission_mode": "default",
+   "tool_calls": [
+    {
+     "tool_name": "Bash",
+     "tool_input": {
+      "command": "ping -n 61 127.0.0.1 > s1b.txt",
+      "description": "Ping localhost 61 times, saving output to s1b.txt"
+     },
+     "tool_use_id": "toolu_01T8EPBC7LAQ2cDt674GFwWu"
+    }
+   ]
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:42.421Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Stop",
+   "background_tasks": [],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:53.171Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "UserPromptSubmit",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:54.830Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "SubagentStart",
+   "agent_id": "a7e6da2919135ce01",
+   "agent_type": "general-purpose"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:54.830Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PreToolUse",
+   "tool_name": "Agent",
+   "tool_input": {
+    "description": "Run ping command in foreground",
+    "prompt": "Use the Bash tool to run exactly this command in the foreground (do not set run_in_background, no timeout parameter), with no changes to the command:\n\nping -n 21 127.0.0.1 > s1c.txt\n\nThen reply with a one-line report of the outcome (success, or the exact error or permission prompt result you got). Do not run any other commands.",
+    "subagent_type": "general-purpose"
+   },
+   "tool_use_id": "toolu_01JFkxLvuxzRh84u7X2wMw1j",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:54.846Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolUse",
+   "tool_name": "Agent",
+   "tool_input": {
+    "description": "Run ping command in foreground",
+    "prompt": "Use the Bash tool to run exactly this command in the foreground (do not set run_in_background, no timeout parameter), with no changes to the command:\n\nping -n 21 127.0.0.1 > s1c.txt\n\nThen reply with a one-line report of the outcome (success, or the exact error or permission prompt result you got). Do not run any other commands.",
+    "subagent_type": "general-purpose"
+   },
+   "tool_use_id": "toolu_01JFkxLvuxzRh84u7X2wMw1j",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:54.857Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolBatch",
+   "permission_mode": "default",
+   "tool_calls": [
+    {
+     "tool_name": "Agent",
+     "tool_input": {
+      "description": "Run ping command in foreground",
+      "subagent_type": "general-purpose",
+      "run_in_background": "true",
+      "prompt": "Use the Bash tool to run exactly this command in the foreground (do not set run_in_background, no timeout parameter), with no changes to the command:\n\nping -n 21 127.0.0.1 > s1c.txt\n\nThen reply with a one-line report of the outcome (success, or the exact error or permission prompt result you got). Do not run any other commands."
+     },
+     "tool_use_id": "toolu_01JFkxLvuxzRh84u7X2wMw1j"
+    }
+   ]
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:55.759Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Stop",
+   "background_tasks": [
+    {
+     "id": "a7e6da2919135ce01",
+     "type": "subagent",
+     "status": "running",
+     "description": "Run ping command in foreground",
+     "agent_type": "general-purpose"
+    }
+   ],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:56.218Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PreToolUse",
+   "agent_id": "a7e6da2919135ce01",
+   "agent_type": "general-purpose",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 21 127.0.0.1 > s1c.txt",
+    "description": "Run ping command writing output to s1c.txt"
+   },
+   "tool_use_id": "toolu_014YwnUZpJhJWaG85nvd8xey",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:26:56.234Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PermissionRequest",
+   "agent_id": "a7e6da2919135ce01",
+   "agent_type": "general-purpose",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 21 127.0.0.1 > s1c.txt",
+    "description": "Run ping command writing output to s1c.txt"
+   },
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:27:22.363Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolUse",
+   "agent_id": "a7e6da2919135ce01",
+   "agent_type": "general-purpose",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 21 127.0.0.1 > s1c.txt",
+    "description": "Run ping command writing output to s1c.txt"
+   },
+   "tool_use_id": "toolu_014YwnUZpJhJWaG85nvd8xey",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:27:22.365Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolBatch",
+   "agent_id": "a7e6da2919135ce01",
+   "agent_type": "general-purpose",
+   "permission_mode": "default",
+   "tool_calls": [
+    {
+     "tool_name": "Bash",
+     "tool_input": {
+      "command": "ping -n 21 127.0.0.1 > s1c.txt",
+      "description": "Run ping command writing output to s1c.txt"
+     },
+     "tool_use_id": "toolu_014YwnUZpJhJWaG85nvd8xey"
+    }
+   ]
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:27:23.172Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "SubagentStop",
+   "agent_id": "a7e6da2919135ce01",
+   "agent_type": "general-purpose",
+   "background_tasks": [
+    {
+     "id": "a7e6da2919135ce01",
+     "type": "subagent",
+     "status": "running",
+     "description": "Run ping command in foreground",
+     "agent_type": "general-purpose"
+    }
+   ],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:27:23.220Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "UserPromptSubmit",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s1",
+  "at": "2026-12-12T13:27:24.290Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Stop",
+   "background_tasks": [],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:41.226Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "SessionStart",
+   "source": "startup"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:41.226Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "UserPromptSubmit",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:43.325Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "SubagentStart",
+   "agent_id": "a3636134efb8cfcda",
+   "agent_type": "general-purpose"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:43.325Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolUse",
+   "tool_name": "Agent",
+   "tool_input": {
+    "description": "Run ping command in foreground",
+    "prompt": "Run exactly this Bash command in the foreground, with no changes to it, and then report its exit status and any output:\n\nping -n 3 127.0.0.1 > s2.txt\n\nDo not modify the command, do not add flags, and do not run any other commands. This is a permission-prompt test, so simply run it once and report the result.",
+    "subagent_type": "general-purpose"
+   },
+   "tool_use_id": "toolu_013ipJYw6YHdHyif2s882owc",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:43.325Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PreToolUse",
+   "tool_name": "Agent",
+   "tool_input": {
+    "description": "Run ping command in foreground",
+    "prompt": "Run exactly this Bash command in the foreground, with no changes to it, and then report its exit status and any output:\n\nping -n 3 127.0.0.1 > s2.txt\n\nDo not modify the command, do not add flags, and do not run any other commands. This is a permission-prompt test, so simply run it once and report the result.",
+    "subagent_type": "general-purpose"
+   },
+   "tool_use_id": "toolu_013ipJYw6YHdHyif2s882owc",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:43.343Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PostToolBatch",
+   "permission_mode": "default",
+   "tool_calls": [
+    {
+     "tool_name": "Agent",
+     "tool_input": {
+      "description": "Run ping command in foreground",
+      "subagent_type": "general-purpose",
+      "run_in_background": "true",
+      "prompt": "Run exactly this Bash command in the foreground, with no changes to it, and then report its exit status and any output:\n\nping -n 3 127.0.0.1 > s2.txt\n\nDo not modify the command, do not add flags, and do not run any other commands. This is a permission-prompt test, so simply run it once and report the result."
+     },
+     "tool_use_id": "toolu_013ipJYw6YHdHyif2s882owc"
+    }
+   ]
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:44.215Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Stop",
+   "background_tasks": [
+    {
+     "id": "a3636134efb8cfcda",
+     "type": "subagent",
+     "status": "running",
+     "description": "Run ping command in foreground",
+     "agent_type": "general-purpose"
+    }
+   ],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:44.449Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PreToolUse",
+   "agent_id": "a3636134efb8cfcda",
+   "agent_type": "general-purpose",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 3 127.0.0.1 > s2.txt",
+    "description": "Run ping command redirecting output to s2.txt"
+   },
+   "tool_use_id": "toolu_01WNgnU9aPGXkRn5UVLh2XyL",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:27:44.469Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "PermissionRequest",
+   "agent_id": "a3636134efb8cfcda",
+   "agent_type": "general-purpose",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ping -n 3 127.0.0.1 > s2.txt",
+    "description": "Run ping command redirecting output to s2.txt"
+   },
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:28:02.498Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Notification",
+   "notification_type": "permission_prompt"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:28:03.424Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "UserPromptSubmit",
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:28:06.363Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "Stop",
+   "background_tasks": [],
+   "permission_mode": "default"
+  }
+ },
+ {
+  "run": "s2",
+  "at": "2026-12-12T13:28:07.336Z",
+  "payload": {
+   "session_id": "abc-123",
+   "hook_event_name": "SubagentStop",
+   "agent_id": "a52f5bfcb6800e5e5",
+   "agent_type": "",
+   "background_tasks": [],
+   "permission_mode": "default"
+  }
+ }
+]

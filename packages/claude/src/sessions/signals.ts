@@ -35,7 +35,7 @@ export interface ClaudeSignalPorts {
   /** Calls `listener` when no terminal holder holds the lock any more, as a lookup before a start finds. */
   onHolderGone(listener: () => void): void;
   /** The held session's screen, with when a terminal attached to it last typed a key, which the server's own typing never sets; null when the holder cannot tell. */
-  screen(sessionId: string): Promise<{ keyAt: number | null } | null>;
+  screen(sessionId: string): Promise<{ data: string; cols: number; rows: number; keyAt: number | null } | null>;
   send(event: Extract<ProviderEvent, { type: 'state-observed' | 'limit-found' | 'session-ended' }>): void;
   now(): number;
   log(line: string): void;

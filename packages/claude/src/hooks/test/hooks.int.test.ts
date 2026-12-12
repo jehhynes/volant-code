@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -75,6 +75,104 @@ describe('hook writer', () => {
     }
   });
 
+  /** Hook payloads of the permission prompts spike's steps S1 and S2 (Claude Code 2.1.346), rebuilt in the shape the hooks receive. */
+  const recorded = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'permission-hooks.json'), 'utf8')) as Array<{ run: string; payload: Record<string, unknown> }>;
+  const permissionLog = () => join(dir, 'activity', 'launch-1.permissions.jsonl');
+  const logLines = () => readFileSync(permissionLog(), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
+
+  it("appends each agent's permission requests, batches, denials, the main thread's background agents and permission notifications to a launch's permission log", () => {
+    const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
+
+    run({ session_id: 'abc-123', hook_event_name: 'SessionStart', source: 'startup' }, held);
+    writeFileSync(permissionLog(), '');
+
+    for (const event of recorded.filter((one) => one.run === 's1')) {
+      run(event.payload, held);
+    }
+
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionDenied', agent_id: 'agent-1', agent_type: 'general-purpose', tool_name: 'Bash', tool_input: { command: 'rm x' }, reason: 'Denied by auto mode' }, held);
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'AskUserQuestion', tool_input: { questions: [] } }, held);
+
+    const lines = logLines();
+    const asks = lines.filter((line) => line['e'] === 'ask');
+
+    // S1 asked twice on the main thread and once from a background subagent; a question writes no line.
+    expect(asks.map((line) => [line['agentType'], line['tool']])).toEqual([[null, 'Bash'], [null, 'Bash'], ['general-purpose', 'Bash']]);
+    expect(lines.every((line) => line['sid'] === 'abc-123' && typeof line['at'] === 'number')).toBe(true);
+    // Each request's input is found again in the batch that ran its call, by agent and hash.
+    for (const ask of asks) {
+      expect(lines.some((line) => line['e'] === 'done' && line['agent'] === ask['agent'] && (line['calls'] as Array<Record<string, unknown>>).some((call) => call['tool'] === 'Bash' && call['hash'] === ask['hash'] && typeof call['id'] === 'string'))).toBe(true);
+    }
+    // The Stop while the background subagent ran lists it; a Stop of a subagent writes no line.
+    const subagent = asks[2]!['agent'];
+    expect(lines.filter((line) => line['e'] === 'tasks').some((line) => (line['agents'] as string[]).includes(subagent as string))).toBe(true);
+    expect(lines.filter((line) => line['e'] === 'notified').map((line) => line['type'])).toEqual(['permission_prompt', 'permission_prompt']);
+    expect(lines.filter((line) => line['e'] === 'denied')).toEqual([expect.objectContaining({ agent: 'agent-1', tool: 'Bash', reason: 'Denied by auto mode' })]);
+  });
+
+  it("names its permission log line from a permission request's marker, and from the notification after it, by the time the hook ran", () => {
+    const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
+
+    mkdirSync(join(dir, 'activity'), { recursive: true });
+    writeFileSync(permissionLog(), '');
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } }, held);
+    const [ask] = logLines();
+
+    expect(JSON.parse(readFileSync(markerPath(), 'utf8')).promptAt).toBe(ask!['at']);
+    run({ session_id: 'abc-123', hook_event_name: 'Notification', notification_type: 'permission_prompt' }, held);
+    expect(JSON.parse(readFileSync(markerPath(), 'utf8'))).toMatchObject({ event: 'Notification', promptAt: ask!['at'] });
+  });
+
+  it("hashes an input by its values whatever their keys' order, and keeps their types apart", () => {
+    const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
+
+    mkdirSync(join(dir, 'activity'), { recursive: true });
+    writeFileSync(permissionLog(), '');
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'Agent', tool_input: { prompt: 'p', run_in_background: true } }, held);
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'Agent', tool_input: { run_in_background: true, prompt: 'p' } }, held);
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'Agent', tool_input: { run_in_background: 'true', prompt: 'p' } }, held);
+
+    const [one, reordered, retyped] = logLines().map((line) => line['hash']);
+
+    expect(reordered).toBe(one);
+    expect(retyped).not.toBe(one);
+  });
+
+  it('loses no line when many hooks and the tracker append to one log at once', async () => {
+    const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
+    const hooks = 16;
+
+    mkdirSync(join(dir, 'activity'), { recursive: true });
+    writeFileSync(permissionLog(), '');
+
+    // Inputs near the log's limit, as long commands are.
+    const runs = Array.from({ length: hooks }, (_, index) => new Promise<void>((resolve) => {
+      const child = spawn(process.execPath, [join(dir, 'hook.mjs')], { env: held, stdio: ['pipe', 'ignore', 'ignore'] });
+
+      child.on('exit', () => resolve());
+      child.stdin.end(JSON.stringify({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', agent_id: `agent-${index}`, agent_type: 'general-purpose', tool_name: 'Bash', tool_input: { command: 'x'.repeat(8_000) } }));
+    }));
+    const tracker = Array.from({ length: hooks }, (_, index) => appendFileSync(permissionLog(), `${JSON.stringify({ e: 'left', id: `launch-1:${index}`, how: 'gone', at: index })}\n`));
+
+    await Promise.all(runs);
+
+    const lines = logLines();
+    expect(tracker).toHaveLength(hooks);
+    expect(new Set(lines.filter((line) => line['e'] === 'ask').map((line) => line['agent'])).size).toBe(hooks);
+    expect(lines.filter((line) => line['e'] === 'left')).toHaveLength(hooks);
+  });
+
+  it("writes no permission line without the launch's log, as for a structured launch, nor without VOLANT_LAUNCH, and never creates the log", () => {
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } }, { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' });
+    expect(existsSync(permissionLog())).toBe(false);
+
+    writeFileSync(permissionLog(), '');
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } });
+    // The prompt-suggestion agent, whose type is empty, is not one that asks.
+    run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', agent_id: 'a1', agent_type: '', tool_name: 'Bash', tool_input: { command: 'ls' } }, { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' });
+    expect(readFileSync(permissionLog(), 'utf8')).toBe('');
+  });
+
   it('records no launch or start source for a session without VOLANT_LAUNCH', () => {
     const env = { ...HOOK_ENV };
 
@@ -102,6 +200,7 @@ describe('hook writer', () => {
       source: null,
       toolName: null,
       promptTool: null,
+      promptAt: null,
       backgroundTasks: 0,
       backgroundTypes: [],
       error: 'rate_limit',

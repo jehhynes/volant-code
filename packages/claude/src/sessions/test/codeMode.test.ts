@@ -2,7 +2,7 @@ import { PIPELESS } from './pipeless.js';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../view.js';
 import type { Session } from '@volant/domain/model';
 import type { StartAction } from '@volant/domain/contract/provider';
@@ -831,6 +831,14 @@ describe('CodeModeRunner.observe', () => {
 
     hooks = false;
     expect(runner().markers([session()]).size).toBe(0);
+  });
+
+  it("lets a terminal launch's permission requests decide the state its marker shows, for the marker read and the release guard alike", () => {
+    marker(NATIVE, { event: 'PermissionRequest', toolName: 'Bash', launch: LAUNCH, at: 42 });
+    const state = vi.fn(() => ({ state: 'idle' as const, detail: null }));
+
+    expect(runner({ permissions: { state } }).markers([session()]).get(NATIVE)).toEqual({ at: 42, observed: { state: 'idle', detail: null } });
+    expect(state).toHaveBeenCalledWith(expect.objectContaining({ id: session().id }), expect.objectContaining({ event: 'PermissionRequest', at: 42 }), { state: 'waiting', detail: PERMISSION_PROMPT });
   });
 });
 

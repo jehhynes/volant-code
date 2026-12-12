@@ -2,6 +2,7 @@ import { mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, join } from 'node:path';
 import { pruneMarkers } from './install.js';
+import { prunePermissionLogs } from '../terminal/permissions.js';
 
 /** How often the markers are read when no watch event came. */
 export const MARKER_MS = 5_000;
@@ -18,6 +19,8 @@ export interface MarkerWatchPorts {
   volantFolder: string;
   /** The native session IDs of every session the store holds. */
   nativeSessionIds(): Set<string>;
+  /** The launches the active sessions run, whose permission logs are kept. */
+  launches(): Set<string>;
   /** Reads the markers and sends what changed. */
   read(): void;
   /** Whether the timers and the watch read and prune now; while not, a marker written waits for the next timed read. */
@@ -57,7 +60,7 @@ export class MarkerWatch {
     this.#retry = null;
   }
 
-  /** Deletes week-old activity markers of sessions the store does not hold, so the folder the marker reads list stays small. */
+  /** Deletes week-old activity markers of sessions the store does not hold, and the permission logs of launches that no longer run, so the folder the marker reads list stays small. */
   prune(): void {
     const known = this.ports.nativeSessionIds();
     // File times come from the wall clock, so an injected clock does not apply.
@@ -65,6 +68,12 @@ export class MarkerWatch {
 
     if (removed > 0 || failed > 0) {
       this.ports.log(`removed ${removed} activity markers a week old of sessions the store does not hold${failed > 0 ? `; ${failed} could not be removed` : ''}`);
+    }
+
+    const logs = prunePermissionLogs(this.ports.volantFolder, this.ports.launches(), Date.now());
+
+    if (logs.removed > 0 || logs.failed > 0) {
+      this.ports.log(`removed ${logs.removed} permission logs of launches that no longer run${logs.failed > 0 ? `; ${logs.failed} could not be removed` : ''}`);
     }
   }
 
