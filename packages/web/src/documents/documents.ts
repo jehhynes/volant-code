@@ -11,6 +11,7 @@ import type { Post } from '../connection/call.js';
 import { READ_MS, timedFetch } from '../connection/request.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
 import { artifactReader } from '../files/artifactReader.js';
+import { ARCHIVE_KEEP } from '../files/artifactState.js';
 import { fileKind } from '../files/fileTabs.js';
 import { LocalFiles } from '../files/localFiles.js';
 import { linkTarget } from '../files/localLinks.js';
@@ -63,6 +64,8 @@ export interface DocumentPorts {
   signal: AbortSignal;
   /** How often the file tab shown is read again while in view. */
   pollMs: number;
+  /** How many artifacts, those with the latest activity, are never archived; `ARCHIVE_KEEP` when left out. */
+  archiveKeep?: number;
   /** How a document's read reaches the server, within its route's deadline. */
   requests: RequestDeps;
   now(): number;
@@ -86,7 +89,7 @@ export interface DocumentOwners {
 export function documents(ports: DocumentPorts, owners: DocumentOwners) {
   const { store } = ports;
   const { connection: link, session, tabs, repository, composer } = owners;
-  const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs, ports.keyOf);
+  const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs, () => ports.now(), ports.archiveKeep ?? ARCHIVE_KEEP, ports.keyOf);
   const views = new FileViews(
     store,
     { loadDiff: () => ports.loadDiff(), now: () => ports.now() },
@@ -116,6 +119,10 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     // The tab choice first, so the tab left keeps its place; choosing the artifact draws the page.
     tabs.open(artifactsTab);
     artifacts.choose(path);
+
+    if (choice) {
+      artifacts.markOpened(path);
+    }
 
     // Choosing a closed artifact opens its tab again.
     if (artifacts.closed().has(path)) {
@@ -152,6 +159,8 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     open: artifacts.open,
     closed: artifacts.closed,
     unread: artifacts.unread,
+    archived: artifacts.archived,
+    opened: artifacts.opened,
     now: () => ports.now(),
     show: (path) => openArtifactTab(path),
     // Closing an artifact's tab hides it for the work item on every device, until a newer version; the More menu still lists it.
@@ -167,6 +176,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     choose: (path) => {
       tabs.choose(artifactsTab);
       artifacts.choose(path);
+      artifacts.markOpened(path);
     },
     reopen: (path) => artifacts.choose(path),
     close: (path) => {
@@ -281,7 +291,10 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
       followItem();
       files.restore(kept.files, kept.file);
       // An artifact gone since leaves its tab to History or Changes; one closed on every device does once the work item's `hello` has come (`event`).
-      artifacts.choose(kept.artifact !== null && artifacts.list().some((one) => one.path === kept.artifact) ? kept.artifact : null);
+      // A tab set kept before artifacts were announced names the artifact by its former name (`was`).
+      const restored = kept.artifact === null ? undefined : artifacts.list().find((one) => one.path === kept.artifact) ?? artifacts.list().find((one) => one.was === kept.artifact);
+
+      artifacts.choose(restored?.path ?? null);
     },
   };
 

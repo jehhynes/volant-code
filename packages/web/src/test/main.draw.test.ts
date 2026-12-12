@@ -5,7 +5,7 @@ import { startPage } from '../main.js';
 import { ARTIFACT_DOCS_KEPT } from '../files/artifactReader.js';
 import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import { countRenders, rendered } from './rendered.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, questionsOf, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, questionsOf, serverAnswer, NO_ARCHIVE } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -26,7 +26,7 @@ describe('drawing the page', () => {
   /** The page, its clock at `now`. */
   const start = (now: () => number = () => 10_000) => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, artifactsKept: NO_ARCHIVE, now });
 
     return { page, source: FakeSource.last! };
   };
@@ -232,7 +232,7 @@ describe('drawing the page', () => {
 
   it('keeps the newest artifact documents up to the cap when many open in one scope, and reads an older one again', async () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# ${url.split('/').pop()}` : '') }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, artifactsKept: NO_ARCHIVE, now: () => 10_000 });
     const count = ARTIFACT_DOCS_KEPT + 3;
     const artifacts = Array.from({ length: count }, (_, i) => artifact(`chat/doc-${i}.md`, 'markdown', 'md'));
     const reads = (i: number): number => fetch.mock.calls.filter(([url]) => url.startsWith('/v1/conversation/artifact/') && url.endsWith(`/doc-${i}.md`)).length;

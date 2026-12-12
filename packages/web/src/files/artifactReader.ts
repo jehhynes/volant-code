@@ -49,7 +49,7 @@ export function artifactReader(
   fetch: typeof globalThis.fetch,
   now: () => number,
   views: FileViews,
-  artifacts: Pick<ArtifactsSlice, 'list' | 'dir'>,
+  artifacts: Pick<ArtifactsSlice, 'list' | 'dir' | 'archived'>,
   link: { key(): PageKey | null },
   session: { scope(): ScopeView | null },
   open: (path: string) => void,
@@ -156,7 +156,7 @@ export function artifactReader(
     );
 
     if (chosen === undefined || key === null) {
-      return renderArtifacts(artifacts.list(), now(), open);
+      return renderArtifacts(artifacts.list(), now(), open, artifacts.archived());
     }
 
     return h(FileViewer, {

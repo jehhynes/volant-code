@@ -9,7 +9,7 @@ import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import type { DiffModule } from '../diff/types.js';
 import type { ConsoleModule } from '../console/consoleFeature.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, serverAnswer, ZOHO_ICON } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, serverAnswer, ZOHO_ICON, NO_ARCHIVE } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -47,7 +47,7 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed, ...(loadDiff === undefined ? {} : { loadDiff }) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, artifactsKept: NO_ARCHIVE, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed, ...(loadDiff === undefined ? {} : { loadDiff }) });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };

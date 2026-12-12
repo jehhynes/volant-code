@@ -105,6 +105,8 @@ export interface PageDeps {
   loadDiff?(): Promise<DiffModule | null>;
   /** How often an open file tab in view is read again; `FILE_POLL_MS` when left out. */
   filePollMs?: number;
+  /** How many artifacts, those with the latest activity, are never archived; `ARCHIVE_KEEP` when left out. */
+  artifactsKept?: number;
   /** The build of the server that served the page, from its `volant-build` meta tag, and how to reload, for a server that restarts. */
   build?: string | null;
   reload?(): void;
@@ -637,6 +639,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       keyOf: (workItemId) => shown.keyOf(workItemId),
       signal,
       pollMs: filePollMs,
+      ...(deps.artifactsKept === undefined ? {} : { archiveKeep: deps.artifactsKept }),
       requests: timers,
       now: () => deps.now(),
       loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),

@@ -2,6 +2,7 @@
 import type { VNode } from 'preact';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { artifactType } from '../files/artifactIcon.js';
+import { activityOf } from '../files/artifactState.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';
 import { timeAgo as ago } from '@volant/shared/time';
@@ -37,13 +38,16 @@ function artifactRow(artifact: ArtifactView, unread: boolean, now: number, input
 
 /**
  * What the artifact tabs read: the work item's artifacts, the one the Artifacts pane shows, those whose tabs are closed (`closedArtifacts`),
- * those this device has not shown at their version (`unreadArtifacts`), and the time for their ages.
+ * those this device has not shown at their version (`unreadArtifacts`), those archived on it (`archivedArtifacts`) with when it last opened
+ * each, and the time for their ages.
  */
 export interface ArtifactsStripInput {
   artifacts(): readonly ArtifactView[];
   open(): string | null;
   closed(): ReadonlySet<string>;
   unread(): ReadonlySet<string>;
+  archived(): ReadonlySet<string>;
+  opened(): Readonly<Record<string, number>>;
   now(): number;
   /** An artifact's tab or More row chosen: opens its tab. */
   show(path: string): void;
@@ -52,19 +56,25 @@ export interface ArtifactsStripInput {
 }
 
 /**
- * The artifacts newest first, each with a close mark, but those closed unless shown; the unread dot while this device has not shown its version.
- * More lists the closed ones, newest first, and choosing one opens its tab again.
+ * The artifacts newest first, each with a close mark, but those closed or archived unless shown; the unread dot while this device has not shown
+ * its version. More lists the closed ones, newest first, then the archived ones under its Archived row, latest activity first; choosing one opens
+ * its tab again.
  */
 export function artifactsStrip(input: ArtifactsStripInput): StripKind {
-  /** The artifacts newest first, each with whether its tab shows in the strip (not closed, or the one shown) and whether it is unread. */
-  const artifacts = (context: PaneContext): Array<{ artifact: ArtifactView; tabbed: boolean; unread: boolean }> => {
+  /** The artifacts newest first, each with whether its tab shows in the strip (neither closed nor archived, or the one shown), whether it is archived and whether it is unread. */
+  const artifacts = (context: PaneContext): Array<{ artifact: ArtifactView; tabbed: boolean; archived: boolean; unread: boolean }> => {
     const closed = input.closed();
     const unread = input.unread();
+    const archived = input.archived();
     const open = input.open();
 
     return [...input.artifacts()]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map((artifact) => ({ artifact, tabbed: !closed.has(artifact.path) || (context.shown === 'artifacts' && artifact.path === open), unread: unread.has(artifact.path) }));
+      .map((artifact) => {
+        const shut = archived.has(artifact.path);
+
+        return { artifact, tabbed: (!closed.has(artifact.path) && !shut) || (context.shown === 'artifacts' && artifact.path === open), archived: shut, unread: unread.has(artifact.path) };
+      });
   };
 
   return {
@@ -82,10 +92,11 @@ export function artifactsStrip(input: ArtifactsStripInput): StripKind {
     },
     more: (context) => {
       const now = input.now();
+      const opened = input.opened();
+      const rest = artifacts(context).filter((one) => !one.tabbed);
+      const archived = rest.filter((one) => one.archived).sort((a, b) => activityOf(b.artifact, opened) - activityOf(a.artifact, opened) || a.artifact.path.localeCompare(b.artifact.path));
 
-      return artifacts(context)
-        .filter((one) => !one.tabbed)
-        .map(({ artifact, unread }) => ({ unread, row: () => artifactRow(artifact, unread, now, input) }));
+      return [...rest.filter((one) => !one.archived), ...archived].map(({ artifact, unread, archived: shut }) => ({ unread, archived: shut, row: () => artifactRow(artifact, unread, now, input) }));
     },
   };
 }

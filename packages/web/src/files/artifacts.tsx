@@ -1,6 +1,7 @@
 // The Artifacts tab and an open artifact, in the tab strip or the column right of the conversation; the file viewer
 // (fileView.tsx) draws an open one.
 import type { VNode } from 'preact';
+import { useState } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
 import { ArtifactIcon } from './artifactIcon.js';
 import { timeAgo as ago } from '@volant/shared/time';
@@ -9,25 +10,55 @@ import type { FileSpec } from './fileView.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { PageKey } from '../connection/environment.js';
 
-/** The Artifacts tab: the work item's artifacts newest first, each by its type's icon, its title and when it changed; a click opens one in the page. */
-export function renderArtifacts(artifacts: readonly ArtifactView[], now: number, open: (path: string) => void): VNode {
-  if (artifacts.length === 0) {
-    return <p class="empty">No artifacts yet. They appear here when the session writes one.</p>;
-  }
+/** An artifact's row in the Artifacts tab: its type's icon, its title and when it changed; a click opens it in the page. */
+function ArtifactItem({ artifact, now, open }: { artifact: ArtifactView; now: number; open: (path: string) => void }) {
+  return (
+    <li>
+      <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path} onClick={() => open(artifact.path)}>
+        <ArtifactIcon artifact={artifact} named />
+        <span class="artifact-title">{artifact.title}</span>
+        <span class="artifact-age">{ago(artifact.updatedAt, now)}</span>
+      </button>
+    </li>
+  );
+}
+
+/** The Artifacts tab's list: the artifacts not archived, then an Archived row that shows the archived ones under it, collapsed at first. */
+function ArtifactList({ artifacts, archived, now, open }: { artifacts: readonly ArtifactView[]; archived: ReadonlySet<string>; now: number; open: (path: string) => void }) {
+  const [shown, setShown] = useState(false);
+  const current = artifacts.filter((one) => !archived.has(one.path));
+  const old = artifacts.filter((one) => archived.has(one.path));
+  const label = shown ? 'Hide archived' : 'Archived';
 
   return (
     <ul class="artifact-list">
-      {artifacts.map((artifact) => (
-        <li key={artifact.path}>
-          <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path} onClick={() => open(artifact.path)}>
-            <ArtifactIcon artifact={artifact} named />
-            <span class="artifact-title">{artifact.title}</span>
-            <span class="artifact-age">{ago(artifact.updatedAt, now)}</span>
+      {current.map((artifact) => (
+        <ArtifactItem key={artifact.path} artifact={artifact} now={now} open={open} />
+      ))}
+      {old.length > 0 ? (
+        <li key="archived">
+          <button class="artifact-archived" type="button" data-action="archived-artifacts" aria-expanded={shown} aria-label={`${label}, ${old.length}`} onClick={() => setShown(!shown)}>
+            <span class={`codicon codicon-chevron-${shown ? 'down' : 'right'}`} aria-hidden="true"></span>
+            <span class="artifact-title">{label}</span>
+            <span class="count">{old.length}</span>
           </button>
         </li>
-      ))}
+      ) : null}
+      {shown ? old.map((artifact) => <ArtifactItem key={artifact.path} artifact={artifact} now={now} open={open} />) : null}
     </ul>
   );
+}
+
+/**
+ * The Artifacts tab: the work item's artifacts newest first, those archived on this device (`archivedArtifacts`) under a collapsed Archived row;
+ * a click opens one in the page.
+ */
+export function renderArtifacts(artifacts: readonly ArtifactView[], now: number, open: (path: string) => void, archived: ReadonlySet<string> = new Set()): VNode {
+  if (artifacts.length === 0) {
+    return <p class="empty">No artifacts yet. They appear here when the session names one in a reply.</p>;
+  }
+
+  return <ArtifactList artifacts={artifacts} archived={archived} now={now} open={open} />;
 }
 
 /**

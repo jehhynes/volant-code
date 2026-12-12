@@ -49,3 +49,8 @@ img.media[data-action="view-picture"] { cursor: zoom-in; }
 :where(html:not(.phone)) .detail .artifact-list { max-width: none; }
 :where(html:not(.phone)) .detail .artifact-doc { --vc-doc-width: 100%; }
 .scroll.framed { display: flex; flex-direction: column; overflow: hidden; padding: 0 0 var(--vc-end); }
+/* The Artifacts tab's Archived row, which shows or hides the artifacts archived on this device under it. */
+.artifact-archived { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; border: none; border-radius: var(--vc-radius-container); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); background: transparent; color: var(--vc-muted); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+  & .count { padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-caption); background: color-mix(in srgb, var(--vc-foreground) 10%, transparent); color: var(--vc-foreground); }
+}

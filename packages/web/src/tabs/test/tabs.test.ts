@@ -308,7 +308,7 @@ describe('a kind of tab the strip does not know', () => {
     openMore(host);
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['x']);
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('1 more tab, 1 unread');
-    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false }, () => {}), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
+    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false }, () => {}), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), archived: () => new Set(), opened: () => ({}), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['chat/a9.md', 'x']);
   });
 });

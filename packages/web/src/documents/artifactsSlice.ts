@@ -11,8 +11,8 @@ import type { Answer } from '../connection/request.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import type { SavedTabs } from '../tabs/tabCommands.js';
-import { ARTIFACTS_SEEN, closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../files/artifactState.js';
-import type { ArtifactsSeen } from '../files/artifactState.js';
+import { ARTIFACTS_OPENED, ARTIFACTS_SEEN, archivedArtifacts, closedArtifacts, openArtifactsSeen, openedArtifact, parseArtifactsSeen, unreadArtifacts } from '../files/artifactState.js';
+import type { ArtifactsOpened, ArtifactsSeen } from '../files/artifactState.js';
 
 /** An artifact's tab closed at a version (`page-tabs`). */
 type Closed = { readonly path: string; readonly updatedAt: number };
@@ -38,6 +38,8 @@ interface ArtifactTabs {
   /** Which artifact versions this device has shown, and whether local storage refused the last write of them. */
   readonly seen: Readonly<ArtifactsSeen>;
   readonly unkept: boolean;
+  /** When this device last opened each artifact, which keeps it out of the archive for a while. */
+  readonly opened: Readonly<ArtifactsOpened>;
 }
 
 const newestFirst = (artifacts: readonly ArtifactView[]): ArtifactView[] => [...artifacts].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
@@ -54,6 +56,8 @@ export function artifactsSlice(
   signal: AbortSignal,
   session: { scope(): ScopeView | null },
   tabs: { saved(): SavedTabs | null },
+  now: () => number,
+  archiveKeep: number,
   /** A work item's key in what the device keeps (`itemKey`), of the environment shown; its ID as text when left out. */
   keyOf: (workItemId: number) => string = String,
 ) {
@@ -66,7 +70,8 @@ export function artifactsSlice(
 
     return kept === null && unkept ? null : parseArtifactsSeen(kept);
   };
-  const slice = store.own<'artifacts', ArtifactTabs>('artifacts', { list: [], dir: null, chosen: null, changes: [], seen: readSeen(false) ?? {}, unkept: false });
+  const readOpened = (): ArtifactsOpened => parseArtifactsSeen(storage.read(ARTIFACTS_OPENED));
+  const slice = store.own<'artifacts', ArtifactTabs>('artifacts', { list: [], dir: null, chosen: null, changes: [], seen: readSeen(false) ?? {}, unkept: false, opened: readOpened() });
   const change = (next: Partial<ArtifactTabs>): void => slice.set({ ...slice.get(), ...next });
 
   /** The open work item; null for none. */
@@ -107,6 +112,8 @@ export function artifactsSlice(
     (event) => {
       if (event.key === ARTIFACTS_SEEN) {
         change({ seen: readSeen(slice.get().unkept) ?? slice.get().seen });
+      } else if (event.key === ARTIFACTS_OPENED) {
+        change({ opened: readOpened() });
       }
     },
     { signal },
@@ -140,6 +147,20 @@ export function artifactsSlice(
 
       return unreadArtifacts(list(), shown === null ? null : keyOf(shown), slice.get().seen);
     },
+    /** The work item's artifacts archived on this device (`archivedArtifacts`), the one chosen never. */
+    archived: (): Set<string> => {
+      const workItemId = workItem();
+      const { chosen, seen, opened } = slice.get();
+      const item = workItemId === null ? null : keyOf(workItemId);
+
+      return archivedArtifacts(list(), unreadArtifacts(list(), item, seen), chosen, item === null ? undefined : opened[item], archiveKeep);
+    },
+    /** When this device last opened each of the work item's artifacts. */
+    opened: (): Readonly<Record<string, number>> => {
+      const workItemId = workItem();
+
+      return (workItemId === null ? undefined : slice.get().opened[keyOf(workItemId)]) ?? {};
+    },
     /** Whether this device has seen the open work item before: its artifacts count as shown from its first sight. */
     seenItem: (): boolean => {
       const workItemId = workItem();
@@ -153,6 +174,19 @@ export function artifactsSlice(
     // ---- Commands ----
     /** Chooses an artifact's tab, or none. */
     choose: (path: string | null): void => change({ chosen: path }),
+    /** Keeps that this device opened an artifact of the open work item now, merged with what its other pages kept since. */
+    markOpened(path: string): void {
+      const workItemId = workItem();
+
+      if (workItemId === null) {
+        return;
+      }
+
+      const next = openedArtifact(readOpened(), keyOf(workItemId), path, now());
+
+      storage.writeJson(ARTIFACTS_OPENED, next);
+      change({ opened: next });
+    },
     /**
      * Keeps artifacts of the open work item shown on this device at their versions, merged with what its other pages kept since, so two pages
      * showing different ones keep both.

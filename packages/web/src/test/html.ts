@@ -22,14 +22,20 @@ export function inertControls(tree: ComponentChild): ComponentChild {
   return h(MarkdownLinksContext.Provider, { value: NO_LINKS }, h(HeaderActionsContext.Provider, { value: NO_HEADER }, h(RowMenuActionsContext.Provider, { value: NO_ROW_MENU }, h(ListActionsContext.Provider, { value: NO_LIST }, h(HistoryActionsContext.Provider, { value: NO_HISTORY }, tree)))));
 }
 
-/** The HTML a Preact tree draws, for tests that read a part's markup; with `press`, after a click on the control it selects, as a menu's button. */
-export function html(tree: ComponentChild, press?: string): string {
+/**
+ * The HTML a Preact tree draws, for tests that read a part's markup; with `press`, after a click on the control it selects, as a menu's button,
+ * or on each control of a list in turn, as a menu's button and then a row that stays in the menu.
+ */
+export function html(tree: ComponentChild, press?: string | readonly string[]): string {
   const host = document.createElement('div');
 
   render(inertControls(tree), host);
 
   try {
-    if (press !== undefined) act(() => host.querySelector<HTMLElement>(press)!.click());
+    for (const one of press === undefined ? [] : typeof press === 'string' ? [press] : press) {
+      act(() => host.querySelector<HTMLElement>(one)!.click());
+    }
+
     return host.innerHTML;
   } finally {
     // An open menu listens on the document until its component ends.

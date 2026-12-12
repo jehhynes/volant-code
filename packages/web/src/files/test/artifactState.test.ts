@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../artifactState.js';
+import { ARCHIVE_KEEP, OPENED_KEPT, archivedArtifacts, closedArtifacts, openArtifactsSeen, openedArtifact, parseArtifactsSeen, unreadArtifacts } from '../artifactState.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
@@ -27,6 +27,14 @@ describe('the artifact versions this device showed', () => {
     expect([...unreadArtifacts(eight, null, seen)]).toEqual([]);
   });
 
+  it("reads an artifact's mark kept under the name it had before artifacts were announced, its own name first", () => {
+    const moved = (index: number, patch: Partial<ArtifactView> = {}): ArtifactView => ({ ...artifact(index), path: `@${index}/a${index}.md`, was: `chat/a${index}.md`, ...patch });
+    const seen = { '1': { 'chat/a1.md': 1_001, 'chat/a2.md': 1_000, 'chat/a3.md': 1_003, '@3/a3.md': 900 } };
+
+    // a1 read under its former name; a2 read at an older version; a3's own mark wins over its former one; a4 never read.
+    expect([...unreadArtifacts([moved(1), moved(2), moved(3), moved(4)], '1', seen)]).toEqual(['@2/a2.md', '@3/a3.md', '@4/a4.md']);
+  });
+
   it('records each version shown, keeping the newer of two, records a work item seen with none, and leaves the record it was given alone', () => {
     const seen = { '1': { 'chat/a1.md': 1_001, 'chat/a3.md': 5_000, 'chat/a4.md': 900 } };
 
@@ -35,5 +43,43 @@ describe('the artifact versions this device showed', () => {
     expect(openArtifactsSeen(seen, '3', [])).toEqual({ ...seen, '3': {} });
     expect(openArtifactsSeen(seen, '1', [eight[1]!])).toBeNull();
     expect(seen).toEqual({ '1': { 'chat/a1.md': 1_001, 'chat/a3.md': 5_000, 'chat/a4.md': 900 } });
+  });
+});
+
+describe('the archived artifacts', () => {
+  const HOUR = 60 * 60 * 1000;
+  /** Fourteen artifacts changed an hour apart, a13 the newest, each announced when it changed. */
+  const fourteen = Array.from({ length: 14 }, (_, index): ArtifactView => ({ ...artifact(index), path: `chat/a${index}.md`, updatedAt: 100 * HOUR + index * HOUR }));
+  const archived = (list: readonly ArtifactView[], unread: string[] = [], shown: string | null = null, opened?: Record<string, number>, keep?: number) => [...archivedArtifacts(list, new Set(unread), shown, opened, keep)].sort();
+  const paths = (...indexes: number[]) => indexes.map((index) => `chat/a${index}.md`).sort();
+
+  it(`keeps the ${ARCHIVE_KEEP} with the latest activity, however old, and archives the read ones past them`, () => {
+    expect(archived(fourteen)).toEqual(paths(0, 1, 2, 3));
+    expect(archived(fourteen.slice(4))).toEqual([]);
+    expect(archived(fourteen, [], null, undefined, 2)).toEqual(paths(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11));
+  });
+
+  it('never archives an unread artifact or the one shown, which still take their places among the newest', () => {
+    // a13 unread takes a place among the ten, so a3 is still archived; a0 unread and a1 shown stay out of the archive.
+    expect(archived(fourteen, ['chat/a13.md', 'chat/a0.md'], 'chat/a1.md')).toEqual(paths(2, 3));
+  });
+
+  it('counts a later announcement or a later opening on this device as activity', () => {
+    const announced = fourteen.map((one) => (one.path === 'chat/a0.md' ? { ...one, announcedAt: 200 * HOUR } : one));
+
+    expect(archived(announced, [], null, { 'chat/a1.md': 300 * HOUR })).toEqual(paths(2, 3, 4, 5));
+  });
+});
+
+describe("the artifacts this device opened", () => {
+  it(`records an opening at its time, keeping the newest ${OPENED_KEPT} of a work item and the other work items as they were`, () => {
+    const many = Object.fromEntries(Array.from({ length: OPENED_KEPT }, (_, index) => [`chat/a${index}.md`, 100 + index]));
+    const next = openedArtifact({ '1': many, '2': { 'chat/b.md': 5 } }, '1', 'chat/new.md', 1_000);
+
+    expect(Object.keys(next['1']!)).toHaveLength(OPENED_KEPT);
+    expect(next['1']!['chat/new.md']).toBe(1_000);
+    expect(next['1']!['chat/a0.md']).toBeUndefined();
+    expect(next['2']).toEqual({ 'chat/b.md': 5 });
+    expect(openedArtifact({}, '3', 'chat/a.md', 7)).toEqual({ '3': { 'chat/a.md': 7 } });
   });
 });

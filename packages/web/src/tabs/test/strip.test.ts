@@ -152,6 +152,27 @@ describe('the artifact tabs', () => {
     expect(parse(html(drawSideSwitch('history', state, false, { history: true, openArtifactPath: null, fit: room(2), now: 0, unreadArtifactPaths: new Set(['chat/a7.md']) }))).querySelector('.tab-more-button .unread-dot')).toBeNull();
   });
 
+  it('leave the archived artifacts out of the strip but the one shown, and list them under a collapsed Archived row after the rest of More', () => {
+    const archived = new Set(['chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+    const options = { history: true, openArtifactPath: 'chat/a1.md', now: 2_000, closedArtifactPaths: new Set(['chat/a7.md']), archivedArtifactPaths: archived };
+    const collapsed = parse(html(drawSideSwitch('artifacts', state, false, options), '.tab-more-button'));
+    const rows = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'] ?? row.dataset['action'] ?? row.className);
+
+    // Unmeasured, every tab but the closed and archived ones shows; a1 is shown, so it keeps its tab.
+    expect(tabPaths(html(drawSideSwitch('artifacts', state, false, options)))).toEqual(['chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a1.md']);
+    expect(rows(collapsed)).toEqual(['chat/a7.md', 'menu-separator', 'archived-artifacts']);
+    expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-expanded')).toBe('false');
+    expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-label')).toBe('Archived, 2');
+    expect(collapsed.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab, 2 archived');
+
+    // Pressed, it stays in the open menu and shows the archived rows under it.
+    const expanded = parse(html(drawSideSwitch('artifacts', state, false, options), ['.tab-more-button', '[data-action="archived-artifacts"]']));
+
+    expect(rows(expanded)).toEqual(['chat/a7.md', 'menu-separator', 'archived-artifacts', 'chat/a2.md', 'chat/a0.md']);
+    expect(expanded.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(expanded.querySelector('[data-action="archived-artifacts"] .title-text')!.textContent).toBe('Hide archived');
+  });
+
   it('show no More when every tab fits and none is closed, and no artifact tab without artifacts', () => {
     expect(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(0, 2) }, false, { openArtifactPath: null, fit: room(5), now: 0 }))).not.toContain('tab-more');
     // Unmeasured, every tab shows.

@@ -155,6 +155,9 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../sett
  */
 export const NO_FILE_POLL = 1_000_000;
 
+/** An `artifactsKept` that archives no artifact, for a test of the strip or the documents that is not about the archive. */
+export const NO_ARCHIVE = Number.MAX_SAFE_INTEGER;
+
 /** The worktrees the last scope a fake stream sent lists, which the fake `worktrees` route answers, as the server does. */
 let shownWorktrees: readonly string[] = ['D:/w'];
 let shownPick: string | null = null;

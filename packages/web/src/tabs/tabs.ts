@@ -38,9 +38,10 @@ export interface TabView {
 /** The fit of a tab no strip keeps ahead of the others (`TabView.fit`). */
 export const FIT_REST = Number.POSITIVE_INFINITY;
 
-/** A row More lists after the tabs the strip does not show, as a closed artifact. */
+/** A row More lists after the tabs the strip does not show, as a closed artifact; an archived one lists under More's Archived row, collapsed. */
 export interface MoreRow {
   readonly unread: boolean;
+  readonly archived?: boolean;
   row(): VNode;
 }
 

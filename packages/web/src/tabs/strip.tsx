@@ -1,6 +1,7 @@
 // A strip's tabs: each tab and More as the conversation's strip and the side column's draw them, from the
 // tabs the kinds give (each kind in its feature's folder).
 import { cloneElement } from 'preact';
+import { useState } from 'preact/hooks';
 import type { ComponentChildren, VNode } from 'preact';
 import { Menu } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
@@ -75,15 +76,54 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
 }
 
 /**
+ * More's Archived row, which shows or hides the archived rows under it, and how many there are; it is no row to choose, so the menu stays open.
+ */
+function ArchivedRow({ count, shown, toggle }: { count: number; shown: boolean; toggle: () => void }) {
+  const label = shown ? 'Hide archived' : 'Archived';
+
+  return (
+    <button class="menu-row archived-toggle" type="button" role="menuitem" data-action="archived-artifacts" aria-expanded={shown} aria-label={`${label}, ${count}`} onClick={toggle}>
+      <span class="menu-gutter">
+        <span class={`codicon codicon-chevron-${shown ? 'down' : 'right'}`} aria-hidden="true"></span>
+      </span>
+      <span class="title">
+        <span class="title-text">{label}</span>
+        <span class="count">{count}</span>
+      </span>
+      <span class="menu-note"></span>
+    </button>
+  );
+}
+
+/** More's open menu: drawn anew each time it opens, so its archived rows start hidden. */
+function MoreRows({ hidden, closed, archived, close }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; archived: ReadonlyArray<MoreRow>; close: () => void }) {
+  const [archiveShown, setArchiveShown] = useState(false);
+
+  return (
+    <div class="menu glass tab-menu" role="menu" aria-label="More tabs" onClickCapture={(event) => (event.target as Element).closest('.menu-row:not(.archived-toggle)') !== null && close()}>
+      {hidden.map((tab) => tab.row())}
+      {hidden.length > 0 && closed.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
+      {closed.map((one) => one.row())}
+      {archived.length > 0 && hidden.length + closed.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
+      {archived.length > 0 ? <ArchivedRow count={archived.length} shown={archiveShown} toggle={() => setArchiveShown(!archiveShown)} /> : null}
+      {archiveShown ? archived.map((one) => one.row()) : null}
+    </div>
+  );
+}
+
+/**
  * More, at the strip's end while some tabs do not fit or a kind has rows of its own for it (`StripKind.more`), as the closed artifacts: its icon,
  * with the unread dot on its corner while a row is unread, as a tab's, and how many rows it holds in its name and tooltip. Its menu lists each tab
- * the strip does not show, in strip order, then the kinds' own rows; a row does what its tab does. The menu closes as a row is chosen, when
- * another tab or another row's tabs show, and with More, so a More shown later starts closed.
+ * the strip does not show, in strip order, then the kinds' own rows, then the Archived row, under which the archived rows show once it is pressed;
+ * a row does what its tab does. The menu closes as a row is chosen, when another tab or another row's tabs show, and with More, so a More shown
+ * later starts closed, its archived rows hidden.
  */
-function MoreMenu({ hidden, closed, closeOn }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; closeOn: string }) {
+function MoreMenu({ hidden, closed: rows, closeOn }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; closeOn: string }) {
+  const closed = rows.filter((one) => one.archived !== true);
+  const archived = rows.filter((one) => one.archived === true);
   const count = hidden.length + closed.length;
-  const title = `${count} more ${count === 1 ? 'tab' : 'tabs'}`;
-  const unreadCount = [...hidden, ...closed].filter((one) => one.unread).length;
+  const title = `${count} more ${count === 1 ? 'tab' : 'tabs'}${archived.length > 0 ? `, ${archived.length} archived` : ''}`;
+  const unreadCount = [...hidden, ...rows].filter((one) => one.unread).length;
 
   return (
     <Menu
@@ -97,13 +137,7 @@ function MoreMenu({ hidden, closed, closeOn }: { hidden: TabView[]; closed: Read
         </button>
       )}
     >
-      {(close) => (
-        <div class="menu glass tab-menu" role="menu" aria-label="More tabs" onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && close()}>
-          {hidden.map((tab) => tab.row())}
-          {hidden.length > 0 && closed.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
-          {closed.map((one) => one.row())}
-        </div>
-      )}
+      {(close) => <MoreRows hidden={hidden} closed={closed} archived={archived} close={close} />}
     </Menu>
   );
 }

@@ -38,11 +38,64 @@ export function parseArtifactsSeen(text: string | null): ArtifactsSeen {
   return {};
 }
 
+/** The version this device last showed of an artifact, kept under its name or, for an artifact named otherwise before, under its former name (`was`). */
+const shownAt = (shown: Readonly<Record<string, number>>, artifact: Pick<ArtifactView, 'path' | 'was'>): number | undefined =>
+  Object.hasOwn(shown, artifact.path) ? shown[artifact.path] : artifact.was !== undefined && Object.hasOwn(shown, artifact.was) ? shown[artifact.was] : undefined;
+
 /** The work item's artifacts this device has not shown at their version; none for a work item it has not seen yet. */
 export function unreadArtifacts(artifacts: readonly ArtifactView[], item: string | null, seen: ArtifactsSeen): Set<string> {
   const shown = item === null ? undefined : seen[item];
 
-  return shown === undefined ? new Set() : new Set(artifacts.filter((artifact) => !(artifact.path in shown) || artifact.updatedAt > shown[artifact.path]!).map((artifact) => artifact.path));
+  return shown === undefined
+    ? new Set()
+    : new Set(
+        artifacts
+          .filter((artifact) => {
+            const at = shownAt(shown, artifact);
+
+            return at === undefined || artifact.updatedAt > at;
+          })
+          .map((artifact) => artifact.path),
+      );
+}
+
+/**
+ * When this device last opened each artifact, kept in local storage under {@link ARTIFACTS_OPENED}: by work item's key (`itemKey`), each
+ * artifact's name and the device's time, the newest {@link OPENED_KEPT} of a work item. Read with `parseArtifactsSeen`, which reads the same shape.
+ */
+export type ArtifactsOpened = ArtifactsSeen;
+
+export const ARTIFACTS_OPENED = 'volant.artifactsOpened';
+
+/** How many openings a work item keeps: more than an archive ever keeps out ({@link ARCHIVE_KEEP}). */
+export const OPENED_KEPT = 50;
+
+/** `opened` with the artifact opened now for the work item of key `item`, keeping the newest {@link OPENED_KEPT} of its openings. */
+export function openedArtifact(opened: ArtifactsOpened, item: string, path: string, at: number): ArtifactsOpened {
+  const kept = Object.entries({ ...opened[item], [path]: at })
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, OPENED_KEPT);
+
+  return { ...opened, [item]: Object.fromEntries(kept) };
+}
+
+/** How many artifacts, those with the latest activity, are never archived (operator decision 2026-12-12). */
+export const ARCHIVE_KEEP = 10;
+
+/**
+ * The artifacts archived on this device: past the `keep` ({@link ARCHIVE_KEEP}) with the latest activity, read at their version, and not the one
+ * shown. So the newest ten and every unread artifact always show. An artifact's activity is the latest of its last change, its latest
+ * announcement and this device's last opening of it (`opened`), so a new version, a new tag or an opening brings it back.
+ */
+export function archivedArtifacts(artifacts: readonly ArtifactView[], unread: ReadonlySet<string>, shown: string | null, opened: Readonly<Record<string, number>> | undefined, keep = ARCHIVE_KEEP): Set<string> {
+  const ranked = artifacts.map((artifact) => ({ path: artifact.path, at: activityOf(artifact, opened) })).sort((a, b) => b.at - a.at || a.path.localeCompare(b.path));
+
+  return new Set(ranked.filter((one, rank) => rank >= keep && !unread.has(one.path) && one.path !== shown).map((one) => one.path));
+}
+
+/** An artifact's latest activity: the latest of its last change, its latest announcement and this device's last opening of it. */
+export function activityOf(artifact: ArtifactView, opened: Readonly<Record<string, number>> | undefined): number {
+  return Math.max(artifact.updatedAt, artifact.announcedAt ?? 0, opened?.[artifact.path] ?? 0);
 }
 
 /**

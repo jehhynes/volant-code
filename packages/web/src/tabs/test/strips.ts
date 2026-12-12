@@ -43,6 +43,8 @@ export interface StripInputs {
   console: boolean;
   changesView?: ChangesView | undefined;
   unread?: ReadonlySet<string> | undefined;
+  /** The artifacts archived on this device; none by default. */
+  archived?: ReadonlySet<string> | undefined;
   now?: number;
 }
 
@@ -56,7 +58,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
     ...(inputs.changes ? [changesStrip(() => inputs.changesView ?? newChanges(), noop), filesStrip] : []),
     historyStrip({ open: () => inputs.history === true, unread: () => inputs.stateUnread }, noop),
     linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {}, open: noop, close: noop }),
-    artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
+    artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), opened: () => ({}), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
     fileStrip(() => inputs.files, { open: noop, close: noop }),
     consoleStrip(() => inputs.console),
   ];
@@ -80,6 +82,7 @@ export interface DrawnStrip {
   now: number;
   closedArtifactPaths?: ReadonlySet<string>;
   unreadArtifactPaths?: ReadonlySet<string>;
+  archivedArtifactPaths?: ReadonlySet<string>;
   files?: Pick<LocalFilesView, 'tabs' | 'open'>;
   changes?: ChangesView;
   history?: boolean;
@@ -105,6 +108,7 @@ export function drawnKinds(state: Shown, browser: boolean, strip: DrawnStrip, co
     changes: strip.changes !== undefined,
     changesView: strip.changes,
     unread: strip.unreadArtifactPaths,
+    archived: strip.archivedArtifactPaths,
     now: strip.now,
     console,
   });

@@ -42,6 +42,15 @@ describe('artifacts', () => {
     expect(root.querySelector('.artifact-kind')).toBeNull();
   });
 
+  it('lists the archived artifacts under a collapsed Archived row, which shows them once pressed', () => {
+    const list = [artifact('@1/new.md', 'markdown'), artifact('@2/old.md', 'markdown'), artifact('@3/older.md', 'markdown')];
+    const rows = (markup: string) => [...parse(markup).querySelectorAll<HTMLElement>('.artifact-list button')].map((one) => one.dataset['path'] ?? one.getAttribute('aria-label'));
+
+    expect(rows(html(renderArtifacts(list, 1_000, () => {}, new Set(['@2/old.md', '@3/older.md']))))).toEqual(['@1/new.md', 'Archived, 2']);
+    expect(rows(html(renderArtifacts(list, 1_000, () => {}, new Set(['@2/old.md', '@3/older.md'])), '[data-action="archived-artifacts"]'))).toEqual(['@1/new.md', 'Hide archived, 2', '@2/old.md', '@3/older.md']);
+    expect(rows(html(renderArtifacts(list, 1_000, () => {})))).toEqual(['@1/new.md', '@2/old.md', '@3/older.md']);
+  });
+
   it('opens a page artifact in a sandboxed frame with an opaque origin, and an SVG, which runs no script as a picture, and media in the page', () => {
     const page = drawArtifact(pageArtifact('chat/p.html', 'html', 'html'));
     const svg = drawArtifact(pageArtifact('chat/p.svg', 'image', 'svg'));

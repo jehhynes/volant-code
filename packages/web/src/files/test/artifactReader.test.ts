@@ -42,7 +42,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
       }) as typeof fetch,
       () => 2_000,
       new FileViews(store, { loadDiff: async () => null, now: () => 2_000 }, { quote: () => {} }, { scope: () => now.scope }),
-      { list: () => now.artifacts, dir: () => 'D:/w/.wip' },
+      { list: () => now.artifacts, dir: () => 'D:/w/.wip', archived: () => new Set() },
       { key: () => keyOf(now.key) },
       { scope: () => now.scope },
       () => {},
