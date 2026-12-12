@@ -15,6 +15,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { handlersContext } from '../shell/handlersContext.js';
+import { Menu } from '../shell/menu.js';
 
 /** Which state the States dialog shows: the History group it pages through, by its key, the state's ID, and the button that opened it, by selector. */
 export interface StateAt {
@@ -33,7 +34,7 @@ export interface HistoryUi {
   readonly runs: readonly string[];
   /** The state the States dialog shows; null while it is closed. */
   readonly state: StateAt | null;
-  /** Whether a narrow pane shows the filter chips, or a phone the filter sheet. */
+  /** Whether the phone's filter sheet is open. */
   readonly chips: boolean;
 }
 
@@ -60,7 +61,7 @@ export type HistoryTarget =
 export interface HistoryActions {
   /** Hides a chip's category, or shows it again. */
   chip(category: string): void;
-  /** Shows or hides the filter chips on a narrow pane, or the phone's filter sheet. */
+  /** Opens or closes the phone's filter sheet. */
   chips(): void;
   /** Shows every chip's category again. */
   resetChips(): void;
@@ -794,87 +795,105 @@ function FilterBox({ ui }: { ui: HistoryUi }) {
 }
 
 /**
- * The timeline's toolbar: the filter, Expand all and Collapse all, then the chips under them. On a phone (`phone`) the filter and Filters,
- * with the count of types hidden, share one row, and Filters opens the filter sheet (`renderFiltersSheet`) with the chips and Expand all and
- * Collapse all.
+ * The timeline's toolbar: its title, then the filter and Filters on one row at every width (the operator's decision, 2026-12-12, which
+ * replaced the chips under the filter). Filters counts the types of entry hidden; on a phone (`phone`) it opens the filter sheet
+ * (`renderFiltersSheet`), elsewhere a menu under it, as the Changes bar's View options opens, each with the types, Expand all and Collapse all.
  */
 function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonly HistoryCategory[]; phone: boolean }) {
   const actions = HistoryActionsContext.use();
-
-  if (phone) {
-    const hidden = ui.hidden.length;
-
-    return (
-      <div class="hist-toolbar">
-        <h2 class="hist-tl-title">
-          Timeline <span class="hist-order">Newest first</span>
-        </h2>
-        <div class="hist-phone-bar">
-          <FilterBox ui={ui} />
-          <button
-            type="button"
-            class="dialog-button secondary filters-button"
-            data-action="history-chips"
-            aria-haspopup="dialog"
-            aria-expanded={ui.chips}
-            aria-label={hidden === 0 ? 'Filters' : `Filters, ${hidden} hidden`}
-            onClick={() => actions.chips()}
-          >
-            <span class="codicon codicon-filter" aria-hidden="true"></span>
-            <span>Filters</span>
-            {hidden === 0 ? null : <span class="filters-count" aria-hidden="true">{hidden}</span>}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const hidden = ui.hidden.length;
+  const filters = (open: boolean, onClick: (event: Event) => void) => (
+    <button
+      type="button"
+      class={`bar-dropdown filters-button${hidden === 0 ? '' : ' on'}${open ? ' open' : ''}`}
+      data-action="history-chips"
+      aria-haspopup={phone ? 'dialog' : 'menu'}
+      aria-expanded={open}
+      title={hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden`}
+      aria-label={hidden === 0 ? 'Filters' : `Filters, ${hidden} hidden`}
+      onClick={onClick}
+    >
+      <span class="codicon codicon-filter" aria-hidden="true"></span>
+      <span class="bar-dropdown-label">Filters</span>
+      {hidden === 0 ? null : (
+        <span class="bar-dropdown-count" aria-hidden="true">
+          {hidden}
+        </span>
+      )}
+      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
+    </button>
+  );
 
   return (
     <div class="hist-toolbar">
       <h2 class="hist-tl-title">
         Timeline <span class="hist-order">Newest first</span>
       </h2>
-      <div class={`hist-tools${ui.chips ? ' chips-open' : ''}`}>
-        {/* The filter has a line of its own, and the chips wrap on the lines under it, so neither covers the other at any width (the operator's
-            decision, 2026-11-26). A narrow pane folds the chips behind Filters, so its first screen still holds the pinned state. */}
-        <span class="hist-find">
-          <FilterBox ui={ui} />
-          <button type="button" class="icon" data-action="history-all" data-all="open" title="Expand all" aria-label="Expand all" onClick={() => actions.all(true)}>
-            <span class="codicon codicon-expand-all" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="icon" data-action="history-all" data-all="close" title="Collapse all" aria-label="Collapse all" onClick={() => actions.all(false)}>
-            <span class="codicon codicon-collapse-all" aria-hidden="true"></span>
-          </button>
-        </span>
-        <button
-          type="button"
-          class={`hist-chips-toggle${ui.hidden.length > 0 ? ' filtered' : ''}`}
-          data-action="history-chips"
-          aria-expanded={ui.chips}
-          title={ui.hidden.length > 0 ? `${ui.hidden.length} hidden` : 'Show the filter chips'}
-          onClick={() => actions.chips()}
-        >
-          <span class="codicon codicon-filter" aria-hidden="true"></span>
-          <span>{ui.hidden.length > 0 ? `Filters · ${ui.hidden.length} hidden` : 'Filters'}</span>
-        </button>
-        {categories.map(({ key: category, label, icon }) => {
-          const on = !ui.hidden.includes(category);
-
-          return (
-            <button type="button" class={`hist-chip${on ? ' on' : ''}`} data-action="history-chip" data-category={category} aria-pressed={on} onClick={() => actions.chip(category)}>
-              <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-              <span>{label}</span>
-            </button>
-          );
-        })}
+      <div class="hist-filter-row">
+        <FilterBox ui={ui} />
+        {phone ? (
+          filters(ui.chips, () => actions.chips())
+        ) : (
+          <Menu as="span" class="hist-filters-anchor" button={filters}>
+            {(close) => <FiltersMenu ui={ui} categories={categories} close={close} />}
+          </Menu>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** Filters' menu outside the phone: a row for each type of entry, which shows or hides it at once, then Expand all, Collapse all and Reset filters, which close it. */
+function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: readonly HistoryCategory[]; close: (refocus?: boolean) => void }) {
+  const actions = HistoryActionsContext.use();
+  const then = (act: () => void) => () => {
+    act();
+    close(true);
+  };
+
+  return (
+    <div class="menu glass hist-filters-menu" role="menu" aria-label="Timeline filters">
+      <p class="menu-head">SHOW</p>
+      {categories.map(({ key: category, label, icon }) => {
+        const on = !ui.hidden.includes(category);
+
+        return (
+          <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={on} data-action="history-chip" data-category={category} onClick={() => actions.chip(category)}>
+            <span class="menu-gutter" aria-hidden="true">
+              {on ? <span class="codicon codicon-check"></span> : null}
+            </span>
+            <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+            <span class="title">{label}</span>
+          </button>
+        );
+      })}
+      <div class="menu-separator" role="separator"></div>
+      <button type="button" class="menu-row" role="menuitem" data-action="history-all" data-all="open" onClick={then(() => actions.all(true))}>
+        <span class="menu-gutter" aria-hidden="true">
+          <span class="codicon codicon-expand-all"></span>
+        </span>
+        <span class="title">Expand all</span>
+      </button>
+      <button type="button" class="menu-row" role="menuitem" data-action="history-all" data-all="close" onClick={then(() => actions.all(false))}>
+        <span class="menu-gutter" aria-hidden="true">
+          <span class="codicon codicon-collapse-all"></span>
+        </span>
+        <span class="title">Collapse all</span>
+      </button>
+      <div class="menu-separator" role="separator"></div>
+      <button type="button" class="menu-row" role="menuitem" data-action="history-reset" disabled={ui.hidden.length === 0} onClick={then(actions.resetChips)}>
+        <span class="menu-gutter" aria-hidden="true">
+          <span class="codicon codicon-discard"></span>
+        </span>
+        <span class="title">Reset filters</span>
+      </button>
     </div>
   );
 }
 
 /**
  * The page's History tab: the head (key, repository, links, the title as the page's `h1`, and one line with the status or
- * waiting-on-you pill, the playbook and the summary), the timeline's toolbar (the filter, Expand all and Collapse all, then the chips under them), then the work items as
+ * waiting-on-you pill, the playbook and the summary), the timeline's toolbar (the filter and Filters), then the work items as
  * groups of one timeline, newest first, the open work item's first with the pinned state at the head of its rail. The head shows from what the
  * page holds before History loads, after a failed read and for a row with no ticket History. A folder link opens VS Code only on this computer's
  * page (`local`).

@@ -218,25 +218,24 @@ describe("the page's History", () => {
     expect(texts(root, '[data-entry="g"] .hist-lines li')).toEqual(['Status: Running → Blocked']);
   });
 
-  it('puts the text filter on a line of its own with Expand all and Collapse all, and Filters and the chips after it', () => {
-    const root = draw(open({ ui: { ...EMPTY_HISTORY_UI, hidden: ['session'], chips: true } }), pinned());
-    const tools = root.querySelector<HTMLElement>('.hist-tools')!;
-    const find = tools.querySelector<HTMLElement>('.hist-find')!;
+  it('puts the text filter and Filters, which counts the types hidden, on one row with no chips (the operator\'s decision, 2026-12-12)', () => {
+    const root = draw(open({ ui: { ...EMPTY_HISTORY_UI, hidden: ['session'] } }), pinned());
+    const row = root.querySelector<HTMLElement>('.hist-filter-row')!;
+    const filters = row.querySelector<HTMLElement>('[data-action="history-chips"]')!;
 
-    // The filter's line holds the field and the two buttons only, so no chip or count can take the field's width.
-    expect(tools.firstElementChild).toBe(find);
-    expect([...find.querySelectorAll('input, button')].map((one) => one.getAttribute('aria-label'))).toEqual(['Filter the timeline', 'Expand all', 'Collapse all']);
-    expect(find.querySelector('.hist-chips-toggle, .hist-chip')).toBeNull();
-    // Filters, then every chip, after the filter's line, in that order.
-    expect([...tools.children].slice(1).map((one) => one.getAttribute('data-category') ?? one.textContent)).toEqual(['Filters · 1 hidden', ...CATEGORIES.map((one) => one.key)]);
-    expect(tools.className).toBe('hist-tools chips-open');
+    expect([...row.querySelectorAll('input, button')].map((one) => one.getAttribute('aria-label'))).toEqual(['Filter the timeline', 'Filters, 1 hidden']);
+    expect(filters.classList.contains('bar-dropdown')).toBe(true);
+    expect(filters.classList.contains('on')).toBe(true);
+    expect(filters.getAttribute('aria-haspopup')).toBe('menu');
+    expect(filters.querySelector('.bar-dropdown-count')?.textContent).toBe('1');
+    expect(root.querySelector('.hist-toolbar .hist-chip, .hist-toolbar [data-action="history-all"]')).toBeNull();
   });
 
   it('filters by chip and text, a body included, counting what matches, keeps the pinned state when a filter hides everything, and collapses a long run', () => {
     let root = draw(open({ ui: { ...EMPTY_HISTORY_UI, hidden: ['session'] } }), pinned());
 
     expect(root.querySelector('[data-section="w1"] .hist-group-facts')?.textContent).toBe('Started 09:00 · 2 of 3 match');
-    expect(root.querySelector('.hist-chip[data-category="session"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(root.querySelector('[data-action="history-chips"]')?.getAttribute('aria-label')).toBe('Filters, 1 hidden');
     root = draw(open({ ui: { ...EMPTY_HISTORY_UI, query: 'nothing like this' } }), pinned());
     expect(root.querySelectorAll('.hist-entry')).toHaveLength(0);
     expect(root.querySelector('.hist-now-headline')?.textContent).toBe('2/5 fixing tests');
@@ -424,7 +423,7 @@ describe("the page's History tab in use", () => {
     sheet()!.querySelector<HTMLElement>('.hist-chip[data-category="session"]')!.click();
     await rendered();
     expect(filters().getAttribute('aria-label')).toBe('Filters, 1 hidden');
-    expect(filters().querySelector('.filters-count')?.textContent).toBe('1');
+    expect(filters().querySelector('.bar-dropdown-count')?.textContent).toBe('1');
     [...sheet()!.querySelectorAll<HTMLElement>('.dialog-foot button')].find((one) => one.textContent?.trim() === 'Done')!.click();
     await rendered();
     expect(sheet()).toBeNull();

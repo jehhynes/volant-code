@@ -2,16 +2,8 @@
 .server-log { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: calc(var(--vc-space) * 2.5); }
 .server-log > .dialog-detail, .server-log-note { margin: 0; color: var(--vc-muted); }
 .server-log-note { flex: 1 1 0; min-width: 0; }
-.server-log-tools { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); align-items: center; flex: none;
-  & .dialog-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: var(--vc-target, calc(var(--vc-space) * 8)); max-height: none; }
-  & label { display: inline-flex; gap: var(--vc-gap-icon); align-items: center; min-height: var(--vc-target, calc(var(--vc-space) * 8)); }
-  & .server-log-area, & .server-log-source { flex: 0 1 160px; }
-  @media (max-width: 600px) {
-    &.server-log-levels { flex-wrap: nowrap; overflow-x: auto; }
-    & .server-log-area { flex: 0 0 140px; }
-  }
-}
-.server-log-live { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); align-items: center; justify-content: space-between; flex: none; }
+/* The status under the bar: live or paused, the lines shown, and the errors in them, which show only the errors. */
+.server-log-live { flex: none; }
 .server-log-failing { color: var(--vc-warning); }
 .server-log-output { flex: 1; min-height: 60px; margin: 0; padding: calc(var(--vc-space) * 2.5); overflow: auto; overscroll-behavior: contain; white-space: pre; font: var(--vc-code-log)/1.6 var(--vc-code-font, monospace); background: var(--vc-content); color: var(--vc-code-foreground); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control);
   &.wrap { overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y pinch-zoom; }
@@ -24,19 +16,23 @@
 }
 .server-log-time, .server-log-level { color: var(--vc-muted); }
 .server-log-day { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-family: var(--vc-font, sans-serif); border-bottom: 1px solid var(--vc-border); }
-.server-log-chip { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-capsule); background: transparent; color: var(--vc-foreground); cursor: pointer;
-  @media (max-width: 600px) { flex: none; }
-}
-.server-log-errors { border: none; background: none; padding: 0; color: var(--vc-error); text-decoration: underline; cursor: pointer;
-  @media (max-width: 600px) { flex: none; }
-}
+.server-log-chip { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-capsule); background: transparent; color: var(--vc-foreground); cursor: pointer; }
+.server-log-errors { border: none; background: none; padding: 0; color: var(--vc-error); font: inherit; text-decoration: underline; cursor: pointer; }
 .server-log-earlier { padding-bottom: calc(var(--vc-space) * 2); font-family: var(--vc-font, sans-serif); white-space: normal; }
-/* The phone's bar: the filter, Filters with its count and Pause or Play on one row, the status on one line, the rest in the Log filters sheet. */
-.server-log-bar { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); flex: none;
-  & > .dialog-input { flex: 1 1 auto; min-width: 0; width: auto; min-height: var(--vc-target, calc(var(--vc-space) * 8)); }
-  & > .dialog-button { flex: none; }
+/* The bar, one row at every pane width: outside the phone the log, the filter, Filters, Pause or Play and Log options; on a phone the filter,
+   Filters and Pause or Play, the rest in the Log filters sheet. The dropdowns are bar dropdowns (menu.css); the filter takes what is left. */
+.server-log-bar { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); flex: none; min-width: 0;
+  & > .dialog-input { flex: 1 1 auto; min-width: 0; width: auto; height: var(--vc-control-height-compact); min-height: var(--vc-target, 0); max-height: none; }
+  & > .bar-dropdown, & > .server-log-anchor { flex: none; }
+  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+    &.open { background: var(--vc-toolbar-hover); }
+    @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
+    & > .codicon { font-size: var(--vc-icon-large); }
+    @media (hover: none), (pointer: coarse) { & > .codicon { font-size: var(--vc-icon-bar); } }
+  }
 }
-.server-log-pause { display: inline-flex; align-items: center; justify-content: center; min-width: var(--vc-target, var(--vc-control-height-large)); padding: 0; }
+.server-log-anchor { position: relative; display: inline-flex; }
+.server-log-bar .server-log-filters-menu, .server-log-bar .server-log-options-menu { max-height: min(70vh, 480px); }
 .server-log-status { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .server-log-sheet {
   & .server-log-levels { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); }

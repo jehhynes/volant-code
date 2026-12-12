@@ -205,8 +205,8 @@ describe('the History feature (historyFeature.ts)', () => {
     expect([true, false, 'yes', 1, undefined].map((history) => feature.tabs.valid({ history }))).toEqual([true, true, false, false, true]);
   });
 
-  it('keeps a run the operator opened when drawn anew until Collapse all, and shows the chips on Filters', async () => {
-    // Outside the phone's layout, where a narrow pane folds the chips behind Filters in place.
+  it('keeps a run the operator opened when drawn anew until Collapse all, and offers the types and Collapse all in Filters\' menu', async () => {
+    // Outside the phone's layout, where Filters opens a menu under it.
     window.innerWidth = 1024;
     const { follow, pane, tree } = build(() => ({ status: 200, body: { view: runView, categories: [{ key: 'session', label: 'Sessions', icon: 'terminal' }] }, failure: null }));
 
@@ -220,16 +220,20 @@ describe('the History feature (historyFeature.ts)', () => {
     mount(tree, null);
     follow('history');
     expect(pane.querySelector<HTMLDetailsElement>('details[data-run]')?.open).toBe(true);
-    pane.querySelector<HTMLElement>('[aria-label="Collapse all"]')!.click();
+    pane.querySelector<HTMLElement>('[data-action="history-chips"]')!.click();
+    await vi.waitFor(() => expect(pane.querySelector('.hist-filters-menu')).not.toBeNull());
+    expect([...pane.querySelectorAll('.hist-filters-menu .menu-row')].map((one) => [one.getAttribute('data-action'), one.textContent])).toEqual([
+      ['history-chip', 'Sessions'],
+      ['history-all', 'Expand all'],
+      ['history-all', 'Collapse all'],
+      ['history-reset', 'Reset filters'],
+    ]);
+    pane.querySelector<HTMLElement>('.hist-filters-menu [data-all="close"]')!.click();
     // The toggle the run's drawing queued, which comes after Collapse all took it away, does not open it again.
     await new Promise((resolve) => setTimeout(resolve, 0));
     pane.querySelector<HTMLElement>('.hist-group-toggle')!.click();
     expect(pane.querySelector<HTMLDetailsElement>('details[data-run]')?.open).toBe(false);
 
-    expect(pane.querySelector('.hist-tools')?.classList.contains('chips-open')).toBe(false);
-    pane.querySelector<HTMLElement>('.hist-chips-toggle')!.click();
-    expect(pane.querySelector('.hist-tools')?.classList.contains('chips-open')).toBe(true);
-    expect(pane.querySelector('.hist-chips-toggle')?.getAttribute('aria-expanded')).toBe('true');
   });
 
   it("puts the chips and Expand all and Collapse all in a filter sheet on a phone, with Filters counting the types hidden", async () => {
@@ -242,10 +246,10 @@ describe('the History feature (historyFeature.ts)', () => {
     follow('history');
     await vi.waitFor(() => expect(pane.querySelector('details[data-run]')).not.toBeNull());
     // One row: the filter and Filters; no chips, Expand all or Collapse all in the pane.
-    expect(pane.querySelector('.hist-phone-bar .hist-filter')).not.toBeNull();
-    expect(pane.querySelector('.hist-chip, [data-action="history-all"], .hist-chips-toggle')).toBeNull();
+    expect(pane.querySelector('.hist-filter-row .hist-filter')).not.toBeNull();
+    expect(pane.querySelector('.hist-chip, [data-action="history-all"]')).toBeNull();
     expect(filters().getAttribute('aria-label')).toBe('Filters');
-    expect(filters().querySelector('.filters-count')).toBeNull();
+    expect(filters().querySelector('.bar-dropdown-count')).toBeNull();
     expect(sheet()).toBeNull();
 
     // A chip applies at once and Filters counts it; Reset shows every type again.
@@ -257,7 +261,7 @@ describe('the History feature (historyFeature.ts)', () => {
     sheet()!.querySelector<HTMLElement>('.hist-chip[data-category="session"]')!.click();
     expect(pane.querySelector('details[data-run]')).toBeNull();
     expect(filters().getAttribute('aria-label')).toBe('Filters, 2 hidden');
-    expect(filters().querySelector('.filters-count')?.textContent).toBe('2');
+    expect(filters().querySelector('.bar-dropdown-count')?.textContent).toBe('2');
     foot('Reset').click();
     expect(filters().getAttribute('aria-label')).toBe('Filters');
     expect(pane.querySelector('details[data-run]')).not.toBeNull();

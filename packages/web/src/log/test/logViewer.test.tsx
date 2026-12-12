@@ -8,8 +8,16 @@ const flush = async () => { await act(async () => { await Promise.resolve(); });
 /** The file only grows unless a test says otherwise. */
 let size = 0;
 const reply = (text: string, more = false, extra: Record<string, unknown> = {}) => ({ ok: true, json: async () => ({ text, more, limited: false, missing: false, file: 'f1', size: size += text.length, ...extra }) }) as Response;
-const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label);
+/** A button by its text, or by its name where it shows an icon alone, as Pause. */
+const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label || (node.textContent === '' && node.getAttribute('aria-label') === label));
 const click = async (label: string) => { await act(() => { button(label)!.click(); }); };
+/** Opens the bar's menu whose button is named `label` (Log, Filters, Log options), unless it is open. */
+const openMenu = async (label: string) => {
+  const opener = [...host.querySelectorAll<HTMLElement>('.server-log-bar [aria-haspopup=menu]')].find((node) => (node.getAttribute('aria-label') ?? '').startsWith(label))!;
+  if (opener.getAttribute('aria-expanded') !== 'true') await act(() => { opener.click(); });
+};
+/** Clicks a row of the bar's menu named `menu`. */
+const choose = async (menu: string, row: string) => { await openMenu(menu); await click(row); };
 const output = () => host.querySelector<HTMLElement>('[role=log]')!;
 const lines = () => [...host.querySelectorAll('.server-log-line')].map((node) => node.textContent);
 const status = () => host.querySelector('[role=status]')!.textContent!;
@@ -97,23 +105,25 @@ describe('the server log sheet', () => {
     expect(host.querySelector('.server-log-line.level-warn')!.textContent).toContain('could not list');
     expect(host.querySelector('.server-log-line.level-error:not(.continued)')!.textContent).toContain('boom');
     expect(host.querySelector('.continued')!.classList.contains('level-error')).toBe(true);
-    await click('Details');
+    // The levels and the area are in Filters' menu, which counts the filters changed from the default.
+    await choose('Filters', 'Details');
     expect(lines()).toHaveLength(6);
+    expect(host.querySelector('.server-log-filters')!.getAttribute('aria-label')).toBe('Filters, 1 changed');
     expect(status()).toContain('6 lines');
     await click('1 error in loaded lines');
     expect(lines()).toEqual([expect.stringContaining('boom'), '    at main (server.js:1)']);
     expect(status()).toContain('2 of 6 lines match');
     // Clicks between renders all count.
+    await openMenu('Filters');
     await act(() => { for (const label of ['Errors', 'Info', 'Warnings', 'Details']) button(label)!.click(); });
-    expect(['Errors', 'Warnings', 'Info', 'Details'].map((label) => button(label)!.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'true', 'true']);
-    const select = host.querySelector<HTMLSelectElement>('select[aria-label=Area]')!;
-    expect([...select.options].map((one) => one.value)).toEqual(['', 'server', 'sessions', 'voice']);
-    await act(() => { select.value = 'voice'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(['Errors', 'Warnings', 'Info', 'Details'].map((label) => button(label)!.getAttribute('aria-checked'))).toEqual(['false', 'true', 'true', 'true']);
+    expect([...host.querySelectorAll<HTMLElement>('.server-log-filters-menu [data-area]')].map((one) => one.dataset['area'])).toEqual(['', 'server', 'sessions', 'voice']);
+    await click('voice');
     expect(lines()).toEqual([expect.stringContaining('now for session'), expect.stringContaining('an old line with no level')]);
-    // Copy keeps the file's own text.
+    // Copy, in Log options, keeps the file's own text.
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    await click('Copy shown lines');
+    await choose('Log options', 'Copy shown lines');
     expect(writeText).toHaveBeenCalledWith('2026-11-25T10:00:01.000Z debug voice: now for session s1\n2026-11-26T10:00:04.000Z voice: an old line with no level\n');
   });
 
@@ -132,8 +142,9 @@ describe('the server log sheet', () => {
     expect(lines()).toHaveLength(1);
     expect(lines()[0]).toContain('ERROR <img src=x>');
     expect(status()).toContain('1 of 2 lines match · Load earlier lines to search further');
-    await act(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+    await choose('Log options', 'Wrap long lines');
     expect(output().classList.contains('wrap')).toBe(true);
+    expect(button('Wrap long lines')!.getAttribute('aria-checked')).toBe('true');
     await click('Copy shown lines');
     expect(writeText).toHaveBeenCalledWith('2026-11-22T12:02:00Z ERROR <img src=x>\n');
     expect(status()).toContain('Copied');
@@ -145,6 +156,7 @@ describe('the server log sheet', () => {
     expect(status()).not.toContain('Copied');
     await act(() => { filter.value = 'absent'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
     expect(status()).toContain('No lines match in the loaded lines.');
+    await openMenu('Log options');
     expect(button('Copy shown lines')!.disabled).toBe(true);
   });
 
@@ -361,17 +373,19 @@ describe('the server log sheet', () => {
     const read = vi.fn().mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  server: started\n'));
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
-    const picker = host.querySelector<HTMLSelectElement>('select[aria-label=Log]')!;
-    expect([...picker.options].map((one) => one.textContent)).toEqual(['Server', 'Terminal host']);
+    // The log is a dropdown of its own on the bar, named by the log shown.
+    await openMenu('Log');
+    expect([...host.querySelectorAll('[data-source]')].map((one) => one.textContent)).toEqual(['Server', 'Terminal host']);
     read.mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  Listening on 127.0.0.1:1\n', false, { file: 'h1' }));
-    await act(() => { picker.value = 'holder'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
+    await click('Terminal host');
+    expect(host.querySelector('.server-log-source')!.getAttribute('aria-label')).toBe('Log: Terminal host');
     await flush();
     expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=500&log=holder');
     expect(lines()).toEqual([expect.stringContaining('Listening on 127.0.0.1:1')]);
     // A new file of another log is no replacement: no note says the log was cut.
     expect(host.textContent).not.toContain('replaced or cut');
     read.mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
-    await act(() => { picker.value = 'server'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
+    await choose('Log', 'Server');
     await flush();
     expect(status()).toContain('No log yet. It appears when the server writes its first line.');
   });
@@ -403,7 +417,7 @@ describe('the server log on a phone', () => {
     '2026-11-26T10:00:03.000Z error server: unexpected error: boom',
     '2026-11-26T10:00:04.000Z info  server: listening',
   ].join('\n') + '\n';
-  const filters = () => host.querySelector<HTMLButtonElement>('.server-log-bar .filters-button')!;
+  const filters = () => host.querySelector<HTMLButtonElement>('.server-log-bar .server-log-filters')!;
   const sheet = () => document.querySelector<HTMLElement>('.dialog.server-log-sheet');
   const foot = (label: string) => [...sheet()!.querySelectorAll<HTMLButtonElement>('.dialog-foot button')].find((one) => one.textContent === label)!;
   const pick = async (select: HTMLSelectElement, value: string) => { await act(() => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }); };
@@ -415,7 +429,7 @@ describe('the server log on a phone', () => {
     expect([...host.querySelector('.server-log-bar')!.children].map((one) => one.getAttribute('aria-label'))).toEqual(['Filter log', 'Filters', 'Pause']);
     expect(host.querySelector('select, .server-log-chip, input[type=checkbox]')).toBeNull();
     expect(button('Copy shown lines')).toBeUndefined();
-    expect(filters().querySelector('.filters-count')).toBeNull();
+    expect(filters().querySelector('.bar-dropdown-count')).toBeNull();
     const time = new Date('2026-11-26T10:00:04.000Z').toLocaleTimeString();
     expect(status()).toBe(`● Live · ${time} · 3 of 4 lines`);
     expect(host.querySelector('.server-log-status')).not.toBeNull();
@@ -456,7 +470,7 @@ describe('the server log on a phone', () => {
     await pick(sheet()!.querySelector<HTMLSelectElement>('#server-log-sheet-area')!, 'server');
     expect(lines()).toEqual([expect.stringContaining('boom'), expect.stringContaining('listening')]);
     expect(filters().getAttribute('aria-label')).toBe('Filters, 2 changed');
-    expect(filters().querySelector('.filters-count')!.textContent).toBe('2');
+    expect(filters().querySelector('.bar-dropdown-count')!.textContent).toBe('2');
 
     // Wrap is a choice row; Copy shown lines says it copied in the sheet.
     const wrap = sheet()!.querySelector<HTMLLabelElement>('.dialog-card > label.dialog-choice')!;
@@ -518,12 +532,15 @@ describe('the server log on a phone', () => {
     expect(sheet()).toBeNull();
   });
 
-  it('keeps the desktop bars outside the phone\'s layout', async () => {
+  it('keeps the log, the filter, Filters, Pause and Log options on one row outside the phone\'s layout', async () => {
     const read = vi.fn().mockResolvedValue(reply(text));
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
-    expect(host.querySelector('.server-log-bar, .filters-button')).toBeNull();
-    expect(host.querySelector('select[aria-label=Log]')).not.toBeNull();
-    expect(button('Pause')).not.toBeUndefined();
+    // One row: the log, the filter, Filters, Pause and Log options, each menu button a bar dropdown but Log options' ⋯; no sheet.
+    expect([...host.querySelector('.server-log-bar')!.querySelectorAll(':scope > *, :scope > .server-log-anchor > button')].map((one) => one.getAttribute('aria-label')).filter((one) => one !== null)).toEqual(['Log: Server', 'Filter log', 'Filters', 'Pause', 'Log options']);
+    expect(host.querySelector('select, .server-log-chip, input[type=checkbox]')).toBeNull();
+    await act(() => filters().click());
+    expect(sheet()).toBeNull();
+    expect(host.querySelector('.server-log-filters-menu')).not.toBeNull();
   });
 });
