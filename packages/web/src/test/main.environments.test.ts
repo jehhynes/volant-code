@@ -22,6 +22,9 @@ class Streams extends FakeSource {
 
 const header = (project: string): PageHeader => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: { key: project, name: project === 'acme' ? 'ACME' : 'Home lab', managedBy: null } });
 
+/** The page's width before a test widens it. */
+const WIDTH = window.innerWidth;
+
 describe('a page that reaches two environments', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
   let root: HTMLElement;
@@ -39,11 +42,23 @@ describe('a page that reaches two environments', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    answer = () => undefined;
+    window.innerWidth = WIDTH;
   });
 
+  /** A test's own answer to a request, as a slow or refused one; undefined leaves it to the fixtures. */
+  let answer: (url: string) => Promise<{ status: number; body: unknown }> | undefined = () => undefined;
   const start = async () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+
+      const own = answer(url);
+
+      if (own !== undefined) {
+        const { status, body } = await own;
+
+        return { status, ok: status === 200, json: async () => body, text: async () => '' } as unknown as Response;
+      }
 
       // The laptop answers its handshake with the ID it paired with and this build's protocol.
       const body = url === `${LAPTOP}/page/ping` ? { build: '', signedIn: true, environment: 'env-b', protocol: PROTOCOL } : serverAnswer(url, init);
@@ -298,5 +313,97 @@ describe('a page that reaches two environments', () => {
     await rendered();
     expect(field().value).toBe('');
     page.close();
+  });
+
+  it("shows no worktree of the computer it left while another's list is read or refused, opens a worktree's work item on the computer that listed it, and reloads onto it", async () => {
+    /** Each computer's one repository: the same worktree path, used last by its own work item 1. */
+    const listing = (title: string) => ({ repos: [{ name: 'repo', root: 'D:/w', worktrees: [{ path: 'D:/w/a', name: 'a', branch: 'main', head: 'c'.repeat(40), main: true, locked: false, workItem: { id: 1, title, status: 'open' } }] }], errors: [] });
+    let laptopList: (reply: { status: number; body: unknown }) => void = () => {};
+
+    // A wide page, which shows Go to this work item as a button in the worktree's strip.
+    window.innerWidth = 1920;
+
+    answer = (url) => {
+      if (url.includes('/browse/status')) return Promise.resolve({ status: 200, body: { rows: [] } });
+      if (url.startsWith('/') && url.includes('/repositories')) return Promise.resolve({ status: 200, body: listing('Desktop work') });
+      if (url.startsWith(LAPTOP) && url.includes('/repositories')) return new Promise((resolve) => (laptopList = resolve));
+      return undefined;
+    };
+
+    const { page, own, laptop } = await start();
+    const worktreeTitles = () => [...root.querySelectorAll('[data-action="worktree-go-to"]')].map((one) => one.getAttribute('title'));
+    const switchTo = async (address: string) => {
+      act(() => {
+        const switcher = root.querySelector<HTMLSelectElement>('[data-action="environment-switch"]')!;
+
+        switcher.value = address;
+        switcher.dispatchEvent(new Event('change'));
+      });
+      await rendered();
+    };
+
+    await hellos(own, laptop);
+    await click('.icon-strip [data-action="icon-strip-worktrees"]');
+    await vi.waitFor(() => expect(root.querySelector('[data-action="worktree-open"][data-path="D:/w/a"]')).not.toBeNull());
+    await click('[data-action="worktree-open"][data-path="D:/w/a"]');
+    await vi.waitFor(() => expect(worktreeTitles()).toEqual(['Go to this work item: Desktop work']));
+
+    // The laptop's list is slow, then refused: none of the desktop's worktrees shows meanwhile, nor after.
+    await switchTo(LAPTOP);
+    expect(root.querySelector('[data-action="worktree-open"]')).toBeNull();
+    expect(worktreeTitles()).toEqual([]);
+    laptopList({ status: 500, body: { error: 'git failed' } });
+    await vi.waitFor(() => expect(root.textContent).toContain('git failed'));
+    expect(root.querySelector('[data-action="worktree-open"]')).toBeNull();
+    expect(worktreeTitles()).toEqual([]);
+
+    // Read again, it lists the same path, used by the laptop's work item of the same ID, which opens on the laptop.
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await rendered();
+    laptopList({ status: 200, body: listing('Laptop work') });
+    await vi.waitFor(() => expect(root.querySelector('[data-action="worktree-open"][data-path="D:/w/a"]')).not.toBeNull());
+    await click('[data-action="worktree-open"][data-path="D:/w/a"]');
+    expect(location.hash).toBe(`#worktrees&p=${encodeURIComponent('D:/w/a')}&e=env-b`);
+    await vi.waitFor(() => expect(worktreeTitles()).toEqual(['Go to this work item: Laptop work']));
+
+    // Closed and opened again, it shows the laptop's worktree still, read from the laptop.
+    await click('.icon-strip [data-action="icon-strip-worktrees"]');
+    await click('.icon-strip [data-action="icon-strip-worktrees"]');
+    laptopList({ status: 200, body: listing('Laptop work') });
+    await vi.waitFor(() => expect(worktreeTitles()).toEqual(['Go to this work item: Laptop work']));
+    expect(location.hash).toBe(`#worktrees&p=${encodeURIComponent('D:/w/a')}&e=env-b`);
+
+    await click('[data-action="worktree-go-to"]');
+    expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]);
+    page.close();
+
+    // A reload of the laptop's worktree address reads the laptop's list, not this computer's.
+    history.replaceState(null, '', `#worktrees&p=${encodeURIComponent('D:/w/a')}&e=env-b`);
+    posts = [];
+    const laptopReads: Array<() => void> = [];
+
+    answer = (url) => {
+      if (url.includes('/browse/status')) return Promise.resolve({ status: 200, body: { rows: [] } });
+      if (url.startsWith(LAPTOP) && url.includes('/repositories')) return new Promise((resolve) => laptopReads.push(() => resolve({ status: 200, body: listing('Laptop work') })));
+      return url.includes('/repositories') ? Promise.resolve({ status: 200, body: listing('Desktop work') }) : undefined;
+    };
+    Streams.all = [];
+    const again = await start();
+
+    await hellos(again.own, again.laptop);
+    // Closed and opened again before its list came, the worktree the address named is the one whose changes the laptop is asked for.
+    await vi.waitFor(() => expect(laptopReads.length).toBeGreaterThan(0));
+    await click('.icon-strip [data-action="icon-strip-worktrees"]');
+    await click('.icon-strip [data-action="icon-strip-worktrees"]');
+    const reopened = posts.length;
+
+    laptopReads.splice(0).forEach((read) => read());
+    await vi.waitFor(() => expect(worktreeTitles()).toEqual(['Go to this work item: Laptop work']));
+    await vi.waitFor(() => expect(posts.slice(reopened).some((one) => one.url.startsWith(LAPTOP) && one.url.includes('/changes') && one.url.includes(encodeURIComponent('D:/w/a')))).toBe(true));
+    const listed = posts.filter((one) => one.url.includes('/repositories'));
+
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.every((one) => one.url.startsWith(LAPTOP))).toBe(true);
+    again.page.close();
   });
 });

@@ -588,16 +588,34 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The worktree browser (worktreeBrowser.tsx): its list in the page's store, its Changes and Files in a store of their own.
   const worktreeView = worktreeBrowser(store, browseStore, {
     requests: timers,
+    environment: () => environments.routeId(dialogs.address()),
+    choose: (id) => {
+      const environment = id === null ? own : environments.byId(id);
+
+      if (environment !== null) {
+        dialogs.choose(environment.environment.address);
+      }
+
+      return environment !== null;
+    },
     key: () => dialogs.client().link.key(),
     local: () => dialogs.client().link.local(),
     post: dialogPost,
     switcher: () => h(EnvironmentSwitcher, { choice: dialogs }),
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     signal,
-    goTo: (workItemId, path) => {
+    goTo: (workItemId, path, environment) => {
+      // The work item of the environment that listed the worktree, never one of the same ID elsewhere.
+      const holder = environment === null ? own : environments.byId(environment);
+
+      if (holder === null) {
+        toastBox.show('This environment is no longer on this page. Add it again in Environments.');
+        return;
+      }
+
       repository.pickOnOpen(workItemId, path);
       listView.drawer.close();
-      void selecting.select(workItemId, null, false, dialogs.address());
+      void selecting.select(workItemId, null, false, holder.environment.own ? null : holder.environment.address);
     },
     opened: () => {
       held.close();

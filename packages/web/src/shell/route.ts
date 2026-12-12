@@ -15,8 +15,11 @@ export interface Route {
   /** The address's other parameters, in its order, without empty ones: what the tab shows, as a file and its line or a link's URL. */
   readonly with?: Readonly<Record<string, string>>;
   readonly list?: boolean;
-  /** The worktree browser (`#worktrees`), with the worktree it shows (`p`), null for its list alone; it names no work item. */
-  readonly worktrees?: { readonly path: string | null };
+  /**
+   * The worktree browser (`#worktrees`), with the worktree it shows (`p`), null for its list alone, and the environment it shows (`e`), by its
+   * route ID, absent or null for the page's own; it names no work item.
+   */
+  readonly worktrees?: { readonly path: string | null; readonly environment?: string | null };
 }
 
 /** The routing slice: the route whose tab shows once its work item has come with its kept tabs (`applyRoute` in browserHistory.ts). Only this module writes it. */
@@ -60,11 +63,13 @@ export const WORKTREES_HASH = '#worktrees';
 export const WORKTREES_ENTRY = 'volantWorktrees';
 
 /** The worktree browser's entry a history entry's state carries (`WORKTREES_ENTRY`); null for any other. */
-export function worktreesEntry(state: unknown): { readonly path: string | null } | null {
+export function worktreesEntry(state: unknown): { readonly path: string | null; readonly environment?: string } | null {
   const mark = typeof state === 'object' && state !== null ? (state as Record<string, unknown>)[WORKTREES_ENTRY] : undefined;
   const path = typeof mark === 'object' && mark !== null ? (mark as Record<string, unknown>)['path'] : undefined;
+  const environment = typeof mark === 'object' && mark !== null ? (mark as Record<string, unknown>)['environment'] : undefined;
 
-  return typeof path === 'string' || path === null ? { path } : null;
+  // An entry of an earlier build names no environment: the page's own.
+  return typeof path === 'string' || path === null ? { path, ...(typeof environment === 'string' ? { environment } : {}) } : null;
 }
 
 /** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */
@@ -106,7 +111,11 @@ export function parseRoute(hash: string): Route {
   }
 
   if (hash === WORKTREES_HASH || hash.startsWith(`${WORKTREES_HASH}&`)) {
-    return { w: null, t: null, with: {}, worktrees: { path: new URLSearchParams(hash.slice(WORKTREES_HASH.length + 1)).get('p') || null } };
+    const params = new URLSearchParams(hash.slice(WORKTREES_HASH.length + 1));
+
+    const environment = params.get('e') || null;
+
+    return { w: null, t: null, with: {}, worktrees: { path: params.get('p') || null, ...(environment === null ? {} : { environment }) } };
   }
 
   const params = new URLSearchParams(hash.replace(/^#/, ''));
@@ -136,7 +145,9 @@ export function routeHash(route: Route): string {
   }
 
   if (route.worktrees !== undefined) {
-    return route.worktrees.path === null ? WORKTREES_HASH : `${WORKTREES_HASH}&p=${encodeURIComponent(route.worktrees.path)}`;
+    const { path, environment } = route.worktrees;
+
+    return `${WORKTREES_HASH}${path === null ? '' : `&p=${encodeURIComponent(path)}`}${environment == null ? '' : `&e=${encodeURIComponent(environment)}`}`;
   }
 
   const params: Array<[string, string]> = [];

@@ -65,6 +65,10 @@ describe('the route', () => {
     expect(shown).toBe('#worktrees&p=D%3A%2Fsrc%2Forbit.worktrees%2Fa%20b%26c');
     expect(parseRoute(shown).worktrees).toEqual({ path: 'D:/src/orbit.worktrees/a b&c' });
     expect(parseRoute('#worktrees&p=').worktrees).toEqual({ path: null });
+    // Another environment's browser names it by its ID; a bare address is the page's own.
+    expect(routeHash({ w: null, t: null, worktrees: { path: 'D:/w', environment: 'env-b' } })).toBe('#worktrees&p=D%3A%2Fw&e=env-b');
+    expect(routeHash({ w: null, t: null, worktrees: { path: null, environment: 'env-b' } })).toBe('#worktrees&e=env-b');
+    expect(parseRoute('#worktrees&p=D%3A%2Fw&e=env-b').worktrees).toEqual({ path: 'D:/w', environment: 'env-b' });
     expect(startRoute('#worktrees&p=D%3A%2Fw', '#w=9')).toMatchObject({ w: null, worktrees: { path: 'D:/w' } });
     // Only the whole name is the browser.
     expect(parseRoute('#worktreesx').worktrees).toBeUndefined();

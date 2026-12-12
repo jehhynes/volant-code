@@ -11,7 +11,7 @@ import { device } from './deviceStorage.js';
 import { isPhone } from './layout.js';
 import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, SETTINGS_ENTRY, settingsEntry, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry, WORKTREES_ENTRY, WORKTREES_HASH, worktreesEntry } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, SETTINGS_ENTRY, settingsEntry, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry, WORKTREES_ENTRY, worktreesEntry } from './route.js';
 import type { Route, RoutingSlice } from './route.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
@@ -81,8 +81,10 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     // A phone that starts on the worktree browser puts the list's entry under the browser's, as opening it from the list does; the worktree's
     // entry comes once it is selected. A reload of the browser's entries keeps them and adds none.
     if (worktreesEntry(history.state) === null) {
+      const environment = firstRoute.worktrees.environment;
+
       history.replaceState(null, '', LIST_HASH);
-      history.pushState({ [WORKTREES_ENTRY]: { path: null } }, '', WORKTREES_HASH);
+      history.pushState({ [WORKTREES_ENTRY]: { path: null, ...(environment == null ? {} : { environment }) } }, '', routeHash({ w: null, t: null, worktrees: { path: null, environment: environment ?? null } }));
     }
   } else {
     // Outside the phone's layout the mark means nothing, and Back would take an entry from before the page.
@@ -111,7 +113,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     }
 
     if (worktrees.isOpen()) {
-      return routeHash({ w: null, t: null, worktrees: { path: worktrees.get().selected } });
+      return routeHash({ w: null, t: null, worktrees: { path: worktrees.get().selected, environment: worktrees.get().environment } });
     }
 
     if (layout.listing()) {
@@ -290,24 +292,27 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       return;
     }
 
-    const selected = worktrees.get().selected;
+    const { selected, environment } = worktrees.get();
+    // Each entry names the environment the browser shows, so back, forward and a reload show the same computer's worktrees.
+    const entryOf = (path: string | null) => ({ [WORKTREES_ENTRY]: { path, ...(environment === null ? {} : { environment }) } });
+    const hashOf = (path: string | null): string => routeHash({ w: null, t: null, worktrees: { path, environment } });
     let top = worktreesEntry(history.state);
 
     if (top === null) {
-      const entry = { [WORKTREES_ENTRY]: { path: null } };
-
       if (taskManagerEntry(history.state) || settingsEntry(history.state)) {
-        history.replaceState(entry, '', WORKTREES_HASH);
+        history.replaceState(entryOf(null), '', hashOf(null));
       } else {
-        history.pushState(entry, '', WORKTREES_HASH);
+        history.pushState(entryOf(null), '', hashOf(null));
       }
 
       top = { path: null };
+    } else if (top.path === null && (top.environment ?? null) !== environment) {
+      history.replaceState(entryOf(null), '', hashOf(null));
     }
 
-    if (selected !== null && top.path !== selected) {
-      const entry = { [WORKTREES_ENTRY]: { path: selected } };
-      const hash = routeHash({ w: null, t: null, worktrees: { path: selected } });
+    if (selected !== null && (top.path !== selected || (top.environment ?? null) !== environment)) {
+      const entry = entryOf(selected);
+      const hash = hashOf(selected);
 
       if (top.path === null) {
         history.pushState(entry, '', hash);
@@ -323,7 +328,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   signal.addEventListener(
     'abort',
     worktrees.subscribe((next, before) => {
-      if (next.open === before.open && next.selected === before.selected) {
+      if (next.open === before.open && next.selected === before.selected && next.environment === before.environment) {
         return;
       }
 
@@ -381,7 +386,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
    */
   const applyRoute = (route: Route, cause: 'start' | 'popstate'): void => {
     if (route.worktrees !== undefined) {
-      worktrees.show(route.worktrees.path);
+      worktrees.show(route.worktrees.path, route.worktrees.environment ?? null);
       return;
     }
 
@@ -468,11 +473,11 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       // Back or forward to the browser's entry, as from Task Manager, Settings or a work item that took its place, opens it again there.
       if (browsed !== null && !worktrees.isOpen()) {
         if (settings.isOpen()) {
-          if (!settings.requestClose(() => worktrees.show(browsed.path))) {
+          if (!settings.requestClose(() => worktrees.show(browsed.path, browsed.environment ?? null))) {
             history.pushState({ [SETTINGS_ENTRY]: true }, '', overlayHash());
           }
         } else {
-          worktrees.show(browsed.path);
+          worktrees.show(browsed.path, browsed.environment ?? null);
         }
 
         return;
@@ -515,7 +520,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       // Back out of a worktree shows the browser's list, and Back from it closes the browser; forward selects the worktree again.
       if (worktrees.isOpen()) {
         if (browsed !== null) {
-          worktrees.show(browsed.path);
+          worktrees.show(browsed.path, browsed.environment ?? null);
           return;
         }
 

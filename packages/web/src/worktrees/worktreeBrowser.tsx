@@ -23,6 +23,8 @@ import type { PageKey } from '../connection/environment.js';
 
 export interface WorktreeBrowserView {
   readonly open: boolean;
+  /** The environment the listing and the worktree shown belong to, by the ID a route names it by; null for the page's own. */
+  readonly environment: string | null;
   readonly repos: readonly BrowsedRepository[] | null;
   readonly errors: readonly { readonly root: string; readonly error: string }[];
   readonly loading: boolean;
@@ -42,14 +44,18 @@ export interface WorktreeBrowserView {
 
 export interface WorktreeBrowserPorts {
   requests: RequestDeps;
+  /** The environment the browser reads, by its route ID (null for the page's own); its requests go there. */
+  environment(): string | null;
+  /** Shows the environment of route ID `id` (null for the page's own) in the browser; false when the page does not reach it. */
+  choose(id: string | null): boolean;
   key(): PageKey | null;
   /** Whether this is this computer's page, which can open VS Code. */
   local(): boolean;
   post: Post<Answer>;
   loadDiff(): Promise<DiffModule | null>;
   signal: AbortSignal;
-  /** Opens a work item with its Changes tab on `path`, picked, when it is one of its worktrees. */
-  goTo(workItemId: number, path: string): void;
+  /** Opens a work item of the environment of route ID `environment` with its Changes tab on `path`, picked, when it is one of its worktrees. */
+  goTo(workItemId: number, path: string, environment: string | null): void;
   /** The browser opened: Task Manager and Settings close. */
   opened(): void;
   /** A worktree was chosen from the list: a drawer showing the list closes. */
@@ -71,7 +77,7 @@ const keptGroups = (): Record<string, unknown> => {
   return read !== null && typeof read === 'object' && !Array.isArray(read) ? (read as Record<string, unknown>) : {};
 };
 
-const closed = (collapsed: ReadonlySet<string>): WorktreeBrowserView => ({ open: false, repos: null, errors: [], loading: false, error: null, filter: '', selected: null, tab: 'changes', counts: new Map(), upstreams: new Map(), collapsed });
+const closed = (collapsed: ReadonlySet<string>): WorktreeBrowserView => ({ open: false, environment: null, repos: null, errors: [], loading: false, error: null, filter: '', selected: null, tab: 'changes', counts: new Map(), upstreams: new Map(), collapsed });
 
 /** Whether a worktree shows under the filter: by its folder, branch, HEAD or work item. */
 export const shownBy = (filter: string, worktree: BrowsedWorktree): boolean => {
@@ -131,7 +137,25 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
   };
 
   /** Reads the repositories in Settings and their worktrees, then their counts. */
+  /**
+   * Takes the environment the browser reads now as its own: the listing, counts, worktree shown and any read of another environment go, so
+   * another computer's rows and tabs never show, nor act, while this one's are read, after its read failed, or after it was removed.
+   */
+  const reconcile = (): void => {
+    const environment = ports.environment();
+
+    if (environment !== slice.get().environment) {
+      // A worktree asked for on the computer left is not looked for on this one.
+      reads++;
+      restoring = null;
+      tabs.follow(null);
+      update({ environment, repos: null, errors: [], error: null, loading: false, counts: new Map(), upstreams: new Map(), selected: null });
+    }
+  };
+
   const readList = async (): Promise<void> => {
+    reconcile();
+
     const key = ports.key();
     const order = ++reads;
 
@@ -178,7 +202,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     if (slice.get().open) {
       reads++;
       restoring = null;
-      slice.set({ ...closed(slice.get().collapsed), selected: slice.get().selected, tab: slice.get().tab });
+      slice.set({ ...closed(slice.get().collapsed), environment: slice.get().environment, selected: slice.get().selected, tab: slice.get().tab });
     }
   };
 
@@ -197,6 +221,13 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     /** Opens the browser, reading its list; the worktree shown before shows again on a wide page. */
     open(): void {
       if (!slice.get().open) {
+        reconcile();
+
+        // The worktree shown when it closed is looked for in the list read now, and its tabs follow it once listed.
+        if (restoring === null && slice.get().selected !== null) {
+          restoring = slice.get().selected;
+        }
+
         update({ open: true });
         ports.opened();
         void readList();
@@ -204,13 +235,24 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     },
     close,
     /**
-     * Shows what an address names (route.ts): the browser, and the worktree `path`, or with null its list alone. A worktree not listed when the
-     * browser opens, or not in the list shown, is selected once the list read holds it, and none is selected when it does not.
+     * Shows what an address names (route.ts): the browser of the environment of route ID `environment` (null for the page's own), and the
+     * worktree `path`, or with null its list alone. A worktree not listed when the browser opens, or not in the list shown, is selected once the
+     * list read holds it, and none is selected when it does not. An environment the page does not reach shows the page's own list alone.
      */
-    show(path: string | null): void {
+    show(path: string | null, environment: string | null = null): void {
+      if (environment !== ports.environment() && !ports.choose(environment)) {
+        ports.choose(null);
+        path = null;
+      }
+
+      // The environment shows before the browser opens or selects, so a phone's entries name it.
+      const moved = slice.get().environment !== ports.environment();
+
+      reconcile();
+
       const view = slice.get();
 
-      if (view.open && path === view.selected) {
+      if (view.open && path === view.selected && !moved) {
         return;
       }
 
@@ -219,7 +261,13 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       if (listed) {
         // Selected before it opens, so a phone adds no entry for the worktree it showed before.
         select(path);
-        commands.open();
+
+        if (view.open && moved) {
+          void readList();
+        } else {
+          commands.open();
+        }
+
         return;
       }
 
@@ -254,7 +302,10 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     keyed(): void {
       const view = slice.get();
 
-      if (view.open && view.repos === null && view.error === null && !view.loading && ports.key() !== null) {
+      // An environment removed while shown leaves the page's own: its listing is read instead.
+      if (view.open && view.environment !== ports.environment()) {
+        void readList();
+      } else if (view.open && view.repos === null && view.error === null && !view.loading && ports.key() !== null) {
         void readList();
       }
     },
@@ -283,15 +334,23 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       tabs.open(tab);
     },
     async openCode(path: string): Promise<void> {
+      // Only on the computer that listed it.
+      if (slice.get().environment !== ports.environment()) {
+        return;
+      }
+
       const answered = await call(ports.post, BROWSE_OPEN_CODE, { wt: path });
 
       if ('failed' in answered) {
         ports.showToast(String(answered.failed.body['error'] ?? 'VS Code could not open that worktree.'));
       }
     },
+    /** Opens the work item of a listed worktree in the environment that listed it. */
     goTo(workItemId: number, path: string): void {
+      const { environment } = slice.get();
+
       close();
-      ports.goTo(workItemId, path);
+      ports.goTo(workItemId, path, environment);
     },
   };
 
