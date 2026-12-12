@@ -403,7 +403,8 @@ describe('parseSettings', () => {
             'home-lab': { name: 'Home lab', managedBy: { id: ID, address: null } },
           },
         }),
-        warnings: [],
+        // Read, but this build runs one project, which holds every source.
+        warnings: [{ path: 'projects', scope: 'warning', message: expect.stringMatching(/^Settings lists 2 projects\..*Keep one project entry\.$/) }],
       });
     });
 

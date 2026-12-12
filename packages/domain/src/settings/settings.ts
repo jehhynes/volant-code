@@ -761,6 +761,11 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
     projects[key] = { name, managedBy: isObject(managedBy) ? parseManagedBy(read, managedBy, `${path}.managedBy`) : null };
   }
 
+  // One project holds every source until a source names its project; more would each claim them all.
+  if (Object.keys(projects).length > 1) {
+    read.warn('projects', `Settings lists ${Object.keys(projects).length} projects. Volant Code supports one project and does not assign sources to a project yet. Keep one project entry.`);
+  }
+
   return projects;
 }
 
