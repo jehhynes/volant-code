@@ -147,6 +147,36 @@ describe('the page against late answers', () => {
     page.close();
   });
 
+  it("sends the card's words with the decision that takes them, and a plain decision otherwise", async () => {
+    const { page, source } = start(/never/);
+    const asked = (id: string): NativeRequest => ({ shape: 'request', id, title: 'Bash: npm publish', kind: 'permission', questions: [], decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for Deny (optional)' }] });
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', state: 'waiting', waitingFor: 'permission', interactions: [asked('p1'), asked('p2'), asked('p3')] })], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+
+    const type = async (id: string, text: string) => {
+      const field = root.querySelector<HTMLInputElement>(`.request-field[data-field="${id}:reason"]`)!;
+
+      field.value = text;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await rendered();
+    };
+    const press = async (id: string, decision: string) => {
+      root.querySelector<HTMLElement>(`[data-key="request-${id}"] .request-button[data-decision="${decision}"]`)!.click();
+      await rendered();
+      await flush();
+      return posts.filter((post) => post.url.endsWith('/answer')).at(-1)?.body;
+    };
+
+    await type('p1', '  Use the staging registry.  ');
+    expect(await press('p1', 'deny')).toMatchObject({ requestId: 'p1', answer: { decision: 'deny', reason: 'Use the staging registry.' } });
+    await type('p2', 'Never mind.');
+    expect(await press('p2', 'allow')).toMatchObject({ requestId: 'p2', answer: 'allow' });
+    await type('p3', '   ');
+    expect(await press('p3', 'deny')).toMatchObject({ requestId: 'p3', answer: 'deny' });
+    page.close();
+  });
+
   it("answers a session's permission under its provider's labels and its questions with the answer command", async () => {
     const { page, source } = start(/never/);
     const interactions: NativeRequest[] = [

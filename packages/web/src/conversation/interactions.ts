@@ -311,7 +311,10 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
   };
   /** An interrupt is on its way, so another press sends none. */
   let interrupting = false;
-  /** Answers a request: a permission with its decision, questions with every answer given; the server checks it is still pending. */
+  /**
+   * Answers a request: a permission with its decision, with the operator's reason when the decision takes one and the field holds some; questions with
+   * every answer given. The server checks it is still pending.
+   */
   const answerRequest = async (requestId: string, decision: string | null): Promise<void> => {
     const current = session.session();
     const request = current?.interactions.find((one) => one.shape === 'request' && one.id === requestId);
@@ -320,7 +323,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       return;
     }
 
-    let answer: string | Record<string, string> | null = decision;
+    const typed = request.decisions.find((one) => one.id === decision)?.reason !== undefined ? (slice.get().requestValues.get(`${request.id}:reason`)?.trim() ?? '') : '';
+    let answer: string | Record<string, string> | null = decision === null || typed === '' ? decision : { decision, reason: typed };
 
     if (decision === null) {
       const answers: Record<string, string> = {};

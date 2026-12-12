@@ -594,7 +594,8 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
 }
 
 /**
- * A request a session asks through its provider's protocol: a permission with its decisions as buttons under the provider's labels, or questions
+ * A request a session asks through its provider's protocol: a permission with its decisions as buttons under the provider's labels and, when its
+ * provider takes one, a field whose text goes with one of them, such as a Deny's reason; or questions
  * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
 function Request({ request, values, session }: { request: NativeRequest; values: ReadonlyMap<string, string>; session: SessionView | null }): VNode {
@@ -631,9 +632,15 @@ function Request({ request, values, session }: { request: NativeRequest; values:
   }
 
   if (request.kind === 'permission') {
+    const field = `${request.id}:reason`;
+    const placeholder = request.decisions.find((decision) => decision.reason !== undefined)?.reason;
+
     return (
       <div class="request" data-key={key} key={key}>
         {head}
+        {placeholder === undefined ? null : (
+          <input class="question-other request-field request-reason" type="text" data-field={field} placeholder={placeholder} value={values.get(field) ?? ''} onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)} />
+        )}
         <div class="request-actions">
           {request.decisions.map((decision) => (
             <button type="button" class="request-button" data-decision={decision.id} onClick={() => actions.answerRequest(request.id, decision.id)}>

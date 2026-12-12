@@ -72,8 +72,11 @@ export interface NativeRequest {
   kind: 'question' | 'permission' | 'unsupported';
   /** multiple: several options may be chosen; the answer joins them with ", ". */
   questions: Array<{ id: string; question: string; options: string[]; secret?: boolean; multiple?: true }>;
-  /** An approval's decisions, each with the label its button shows; `answer` sends its `id`. */
-  decisions: Array<{ id: string; label: string }>;
+  /**
+   * An approval's decisions, each with the label its button shows; `answer` sends its `id`. `reason`: the placeholder of the card's field, whose
+   * words go with this decision as the operator's reason, such as a Deny's; `answer` then sends `{ decision, reason }` while the field holds any.
+   */
+  decisions: Array<{ id: string; label: string; reason?: string }>;
   /**
    * Why Volant Code cannot tell whether the session still waits on it, as after a restart whose check failed: the card shows it with Interrupt
    * and Stop and no decisions, and it is never answered.

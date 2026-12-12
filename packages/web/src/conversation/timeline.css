@@ -92,6 +92,8 @@
   & .codicon { color: var(--vc-warning); }
 }
 .request-actions { display: flex; gap: var(--vc-gap-stack); flex-wrap: wrap; }
+/* A permission card's field for the words that go with a decision, such as a Deny's reason: the question card's Other field, full width. */
+.request-reason { display: block; box-sizing: border-box; width: 100%; margin: 0 0 var(--vc-gap-stack); }
 .request-button { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
 }

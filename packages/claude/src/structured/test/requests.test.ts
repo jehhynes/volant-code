@@ -53,6 +53,35 @@ describe('requests as cards (§8)', () => {
   });
 });
 
+describe('Deny with the operator\'s reason (§16 q7)', () => {
+  const deny = (request: ToolRequest, answer: unknown) => answerLine(request, answer) as { response: { response: Record<string, unknown> } };
+
+  it('offers the card\'s field with Deny and Keep planning only, and none on a card it cannot answer', () => {
+    expect(nativeRequest(request('permission', 'Bash'), null).decisions).toEqual([{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for Deny (optional)' }]);
+    expect(nativeRequest(request('plan', 'ExitPlanMode'), null).decisions).toEqual([{ id: 'allow', label: 'Approve plan' }, { id: 'deny', label: 'Keep planning', reason: 'What to change in the plan (optional)' }]);
+    expect(nativeRequest(request('permission', 'Bash'), 'Volant Code may have missed a question from Claude.').decisions).toEqual([]);
+  });
+
+  it('sends the operator\'s words after the fixed message\'s opening, and the fixed message for blank words', () => {
+    const bash = request('permission', 'Bash');
+    const plan = request('plan', 'ExitPlanMode');
+
+    expect(deny(bash, { decision: 'deny', reason: '  Use yarn, not npm.  ' })).toEqual({ type: 'control_response', response: { subtype: 'success', request_id: bash.requestId, response: { behavior: 'deny', message: 'The operator denied this in Volant Code: Use yarn, not npm.' } } });
+    expect(deny(plan, { decision: 'deny', reason: 'Add a test step.' }).response.response).toEqual({ behavior: 'deny', message: 'The operator wants to keep planning: Add a test step.' });
+    expect(deny(bash, { decision: 'deny', reason: '   ' }).response.response).toEqual({ behavior: 'deny', message: DENIED });
+    expect(deny(plan, { decision: 'deny' }).response.response).toEqual({ behavior: 'deny', message: KEEP_PLANNING });
+  });
+
+  it('refuses words with Allow and an answer of another shape', () => {
+    const bash = request('permission', 'Bash');
+
+    expect(() => answerLine(bash, { decision: 'allow', reason: 'Go.' })).toThrow('Expected Allow or Deny.');
+    expect(() => answerLine(bash, { decision: 'deny', reason: 7 })).toThrow('Expected Allow or Deny.');
+    expect(() => answerLine(bash, { decision: 'deny', reason: 'x', also: 'y' })).toThrow('Expected Allow or Deny.');
+    expect(() => answerLine(bash, ['deny'])).toThrow('Expected Allow or Deny.');
+  });
+});
+
 describe('structured arguments (§4)', () => {
   const action = { permissionMode: 'manual', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7 };
 

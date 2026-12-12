@@ -11,7 +11,7 @@ import type { SessionMode } from '../sessionMode.js';
 /** The most text one `console-input` types: a pasted block, not a message, which the composer sends. */
 export const CONSOLE_INPUT_CHARS = 64 * 1024;
 
-/** A native request's answer: a permission's decision, or each question's answer by its ID. */
+/** A native request's answer: a permission's decision, a decision that takes the operator's reason, with it, as `{ decision, reason }`, or each question's answer by its ID. */
 export type RequestAnswer = { scopeGen: number; sessionId: string; requestId: string; answer: string | Record<string, string> };
 
 const answerSchema: Schema<string | Record<string, string>> = {

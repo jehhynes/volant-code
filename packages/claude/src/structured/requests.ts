@@ -7,14 +7,14 @@ type Json = Record<string, unknown>;
 export const DENIED = 'The operator denied this in Volant Code.';
 /** The message Keep planning sends. */
 export const KEEP_PLANNING = 'The operator wants to keep planning.';
-
+// Deny and Keep planning take the operator's words for Claude in the card's field (§16 q7).
 const PERMISSION_DECISIONS = [
   { id: 'allow', label: 'Allow' },
-  { id: 'deny', label: 'Deny' },
+  { id: 'deny', label: 'Deny', reason: 'Reason for Deny (optional)' },
 ];
 const PLAN_DECISIONS = [
   { id: 'allow', label: 'Approve plan' },
-  { id: 'deny', label: 'Keep planning' },
+  { id: 'deny', label: 'Keep planning', reason: 'What to change in the plan (optional)' },
 ];
 
 function object(value: unknown): Json {
@@ -103,8 +103,15 @@ export function answerLine(request: ToolRequest, answer: unknown): object {
     return respond({ behavior: 'allow', updatedInput: input });
   }
 
-  if (answer === 'deny') {
-    return respond({ behavior: 'deny', message: request.toolName === 'ExitPlanMode' ? KEEP_PLANNING : DENIED });
+  // A Deny with the operator's reason, `{ decision: 'deny', reason }` (§16 q7): Claude reads them after the fixed message's opening, which says the
+  // operator denied it; Haiku read the words alone as a failed call and asked again with another command. Blank words send the fixed message.
+  const given = typeof answer === 'object' && answer !== null && !Array.isArray(answer) ? object(answer) : null;
+  const words = given !== null && given['decision'] === 'deny' && Object.keys(given).every((key) => key === 'decision' || key === 'reason') && (given['reason'] === undefined || typeof given['reason'] === 'string') ? (text(given['reason'])?.trim() ?? null) : undefined;
+
+  if (answer === 'deny' || words !== undefined) {
+    const fixed = request.toolName === 'ExitPlanMode' ? KEEP_PLANNING : DENIED;
+
+    return respond({ behavior: 'deny', message: words == null || words === '' ? fixed : `${fixed.slice(0, -1)}: ${words}` });
   }
 
   throw new Error('Expected Allow or Deny.');

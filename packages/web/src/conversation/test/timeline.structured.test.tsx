@@ -59,4 +59,20 @@ describe("a structured session's timeline", () => {
     expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).not.toContain('Thinking');
     expect(drawn(session({ state: 'running', modes: STRUCTURED })).host.querySelector('.working')?.textContent).toContain('Thinking…');
   });
+
+  it("draws the card's field for a decision that takes the operator's words, with that decision's placeholder", () => {
+    const request: NativeRequest = { shape: 'request', id: 'L1:r3', title: 'Bash: npm publish', kind: 'permission', questions: [], decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny', reason: 'Reason for Deny (optional)' }] };
+    const { host, actions } = drawn(session({ state: 'waiting', waitingFor: 'permission', interactions: [request], modes: STRUCTURED }), new Map([['L1:r3:reason', 'Not yet.']]));
+    const field = host.querySelector<HTMLInputElement>('.request .request-field[data-field="L1:r3:reason"]')!;
+
+    expect(field.placeholder).toBe('Reason for Deny (optional)');
+    expect(field.value).toBe('Not yet.');
+    field.value = 'Not yet, run the tests.';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(vi.mocked(actions.requestValue).mock.calls.at(-1)).toEqual(['L1:r3:reason', 'Not yet, run the tests.', false]);
+
+    const plain: NativeRequest = { ...request, id: 'L1:r4', decisions: [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }] };
+
+    expect(drawn(session({ state: 'waiting', waitingFor: 'permission', interactions: [plain] })).host.querySelector('.request .request-field')).toBeNull();
+  });
 });
