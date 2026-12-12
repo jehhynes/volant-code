@@ -11,8 +11,8 @@ import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
 import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
-import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
-import { HOLD_CANCEL_PX, HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
+import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
+import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
 import { MIC_KEY_SEND } from '../voiceControls.js';
 import type { PressEnd } from '../pageVoice.js';
 import { pageKey } from '../../test/pageKeys.js';
@@ -40,9 +40,9 @@ interface Options {
   recognition?: boolean;
   /** A send's answer: taken unless it names a failure, or held until the test gives it. */
   send?: { fail: [status: number, error: string] } | 'held' | null;
-  /** Whether the composer shows, as on the Chat tab, so a hold dictates into its box; otherwise another tab folds it away. */
+  /** Whether the Chat tab is chosen, whose composer shows; otherwise another tab folds it away. */
   composerShown?: boolean;
-  /** Whether the page has the phone's layout, whose Chat tab hides the button; otherwise a wider one. */
+  /** Whether the page has the phone's layout; otherwise a wider one. */
   phone?: boolean;
   /** `web.holdToTalkKey`. */
   key?: string;
@@ -116,7 +116,8 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     {
       session: session_,
       connection: { connected: () => shown.get().connected, key: () => pageKey('pk'), state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
-      selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
+      // Another work item opening shows its placeholder, which shows the composer.
+      selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => (covered === null ? null : { workItemId: 2, error: null }), subscribe: () => () => {} },
       layout,
       tabs: { homeShown: () => chat && !maximized, homeChosen: () => chat, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
@@ -130,7 +131,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
       signal: closing.signal,
     },
-    { settings: { holdToTalk: () => setting.get().on, holdToTalkKey: () => key }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, tabs: { homeChosen: () => chat }, away: () => away },
+    { settings: { holdToTalk: () => setting.get().on, holdToTalkKey: () => key }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, away: () => away },
   );
   const draw = (): void => mount(holdHost, h(hold.Button, { covered }));
 
@@ -222,7 +223,6 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       box.dispatchEvent(new Event('input'));
     },
     mic: () => composerHost.querySelector<HTMLButtonElement>('button.mic')!,
-    send: () => composerHost.querySelector<HTMLButtonElement>('button.send')!,
     error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
     close: () => {
       closing.abort();
@@ -271,22 +271,20 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('stays in its corner, dimmed, with why, while it cannot take a hold, and a press says why instead of listening', async () => {
+  it('stays in its corner, dimmed, with why, while it cannot take a hold, and a press says why instead of listening; goes while another work item opens', async () => {
     const { button, pointer, show, cover, mic, error, sends, close } = start();
+
+    // Another work item opening shows the composer over the one shown, so the button goes, not dimmed.
+    cover(HOLD_WHY.opening);
+    expect(button()).toBeNull();
+    cover(null);
+    expect(button()!.className).toBe('hold-talk idle off');
+
     const cases: Array<[string, () => void, () => void]> = [
       [HOLD_WHY.offline, () => show({ connected: false }), () => show({ connected: true })],
       [HOLD_WHY.noSession, () => show({ session: null }), () => show({ session: session() })],
       [HOLD_WHY.noMessage, () => show({ session: session({ state: 'ended', conversation: 'none' }) }), () => show({ session: session() })],
       [HOLD_WHY.noMessage, () => show({ session: session({ conversation: 'read-only' }) }), () => show({ session: session() })],
-      [HOLD_WHY.opening, () => cover(HOLD_WHY.opening), () => cover(null)],
-      [
-        HOLD_WHY.composerMic,
-        () => mic().click(),
-        () => {
-          mic().click();
-          FakeRecognition.last!.end();
-        },
-      ],
     ];
 
     for (const [why, block, back] of cases) {
@@ -296,8 +294,7 @@ describe('the hold-to-talk button', () => {
       expect(button()!.getAttribute('aria-disabled'), why).toBe('true');
       expect(button()!.getAttribute('title'), why).toBe(why);
       expect(button()!.getAttribute('aria-description'), why).toBe(why);
-      // The composer shows under every tab while its mic is on, so a hold then would go into its box.
-      expect(button()!.getAttribute('aria-label'), why).toBe(why === HOLD_WHY.composerMic ? HOLD_NAME_BOX : HOLD_NAME);
+      expect(button()!.getAttribute('aria-label'), why).toBe(HOLD_NAME);
 
       const made = FakeRecognition.made.length;
 
@@ -791,12 +788,12 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it("is dimmed while the composer's mic is on, and a hold ends when the composer's mic starts, its words below the draft", async () => {
+  it("does not show while the composer's mic is on, which shows the composer, and a hold ends when the composer's mic starts, its words below the draft", async () => {
     const { pointer, button, mic, sends, box, close } = start();
 
     mic().click();
     await flush();
-    expect(button()!.className).toBe('hold-talk unavailable off');
+    expect(button()).toBeNull();
     mic().click();
     FakeRecognition.last!.end();
     await flush();
@@ -810,7 +807,7 @@ describe('the hold-to-talk button', () => {
     mic().click();
     await flush();
     expect(held.aborted).toBe(true);
-    expect(button()!.className).toBe('hold-talk unavailable off');
+    expect(button()).toBeNull();
     held.end();
     await flush();
     expect(sends).toEqual([]);
@@ -857,215 +854,63 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it("does not show over the phone's Chat tab, whose composer has its own mic, and shows on its other tabs and wider", async () => {
-    const { button, chatTab, phoneLayout, close } = start({}, { composerShown: true });
+  it('does not show while the composer shows, on a phone or a tablet, and shows on another tab or under the maximized column', async () => {
+    for (const phone of [true, false]) {
+      const { button, present, chatTab, maximize, composer, close } = start({}, { composerShown: true, phone });
 
-    expect(button()).toBe(null);
-    chatTab(false);
-    expect(button()?.className).toBe('hold-talk idle off');
-    chatTab(true);
-    phoneLayout(false);
-    expect(button()?.className).toBe('hold-talk idle off');
-    close();
-  });
-
-  it("ends a hold when the phone's Chat tab takes its place, as when the conversation changes, its words below the draft", async () => {
-    const { pointer, type, box, sends, error, button, chatTab, close } = start();
-
-    type('draft');
-    pointer('pointerdown');
-    FakeRecognition.last!.hear(['open the', true], ['logs', false]);
-    chatTab(true);
-    await flush();
-    expect([button(), FakeRecognition.last!.aborted, box.value, error(), sends]).toEqual([null, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
-    close();
-  });
-
-  describe('while the composer shows', () => {
-    it('uses its own line, not the box, while the maximized column covers the composer, and never shows the composer', async () => {
-      const { pointer, type, box, line, sends, composer, button, maximize, close } = start({}, { composerShown: true, phone: false });
-
-      type('draft');
+      expect([button(), present(), composer.hidden()], `phone ${phone}`).toEqual([null, false, false]);
+      chatTab(false);
+      expect([button()?.className, present(), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', true, true]);
+      chatTab(true);
+      expect(button(), `phone ${phone}`).toBeNull();
+      // Maximized, the History and Artifacts column covers the composer.
       maximize(true);
-      expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([true, HOLD_NAME]);
-      pointer('pointerdown');
-      FakeRecognition.last!.listen();
-      FakeRecognition.last!.hear(['open the logs', true]);
-      await flush();
-      expect([composer.dictating(), composer.hidden(), line()!.textContent, box.value]).toEqual([false, true, 'open the logs', 'draft']);
-      pointer('pointerup');
-      FakeRecognition.last!.end();
-      await flush();
-      expect([sends.map((one) => one['text']), box.value, composer.hidden()]).toEqual([['open the logs'], 'draft', true]);
-
-      // Restored, the composer shows, and a hold goes into its box again.
+      expect([button()?.className, composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', true]);
       maximize(false);
-      expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([false, HOLD_NAME_BOX]);
+      expect(button(), `phone ${phone}`).toBeNull();
       close();
-    });
+    }
+  });
 
-    it("waits while the composer's mic is held, after the browser stopped listening too, so only the mic's release sends the box", async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      const { pointer, mic, box, sends, button, toastBox, close } = start({}, { composerShown: true, phone: false });
-      const press = (type: string): void => {
-        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+  it('ends a hold when the composer comes to show, as on switching to the Chat tab or restoring the maximized column, its words below the draft', async () => {
+    for (const phone of [true, false]) {
+      for (const [how, hide, reveal] of [
+        ['the Chat tab', (one: ReturnType<typeof start>) => one.chatTab(false), (one: ReturnType<typeof start>) => one.chatTab(true)],
+        ['the maximized column restored', (one: ReturnType<typeof start>) => one.maximize(true), (one: ReturnType<typeof start>) => one.maximize(false)],
+      ] as const) {
+        const one = start({}, { composerShown: true, phone });
+        const why = `${how}, phone ${phone}`;
 
-        Object.defineProperty(event, 'pointerId', { value: 7 });
-        mic().dispatchEvent(event);
-      };
-
-      press('pointerdown');
-      vi.advanceTimersByTime(HOLD_PRESS_MS);
-      FakeRecognition.last!.hear(['open the logs', true]);
-      FakeRecognition.last!.end();
-      await flush();
-      expect(button()!.getAttribute('aria-disabled')).toBe('true');
-      pointer('pointerdown', 0, 0, 1);
-      await flush();
-      expect([FakeRecognition.made.length, toastBox.current()?.text]).toEqual([1, HOLD_WHY.composerMic]);
-      pointer('pointerup', 0, 0, 1);
-      press('pointerup');
-      await flush();
-      expect([sends.map((one) => one['text']), box.value, button()!.getAttribute('aria-disabled')]).toEqual([['open the logs'], '', null]);
-      close();
-    });
-
-    it('dictates into the box as its mic does, and on release sends the whole box, the words still being heard as they are', async () => {
-      const { pointer, type, box, line, sends, mic, button, close } = start({}, { composerShown: true, phone: false });
-      const live = () => document.querySelector<HTMLElement>('.live-words')!;
-
-      type('draft');
-      pointer('pointerdown');
-      FakeRecognition.last!.listen();
-      await flush();
-      expect([mic().getAttribute('aria-pressed'), button()!.className]).toEqual(['true', 'hold-talk held listening']);
-      FakeRecognition.last!.hear(['fix the', true], ['login', false]);
-      await flush();
-      expect([box.value, live().textContent, line()]).toEqual(['draft fix the', 'login', null]);
-      pointer('pointerup');
-      await flush();
-      expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['draft fix the login', true]]);
-      expect([box.value, FakeRecognition.last!.aborted, button()!.className]).toEqual(['', true, 'hold-talk idle off']);
-      close();
-    });
-
-    it('says so in its name, and when slid away sends nothing and leaves its words in the box to edit, those still being heard as they are', async () => {
-      const { pointer, type, box, sends, button, line, reports, close } = start({}, { composerShown: true, phone: false });
-
-      expect([button()!.getAttribute('aria-label'), button()!.getAttribute('title')]).toEqual([HOLD_NAME_BOX, HOLD_NAME_BOX]);
-      type('draft');
-      pointer('pointerdown', 0, 0, 1, 0);
-      FakeRecognition.last!.hear(['scratch that', true], ['too', false]);
-      pointer('pointermove', 100, 100);
-      await flush();
-      // Its line shows only what a release there does.
-      expect([button()!.className, line()!.textContent]).toEqual(['hold-talk cancel listening', HOLD_KEEP]);
-      pointer('pointerup', 100, 100, 1, 500);
-      await flush();
-      expect([box.value, sends, FakeRecognition.last!.aborted, line()]).toEqual(['draft scratch that too', [], true, null]);
-      expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that too');
-      expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 500, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
-      close();
-    });
-
-    it('leaves its words in the box with why when it ends unasked, and sends nothing on release', async () => {
-      const { pointer, box, sends, error, button, close } = start({}, { composerShown: true, phone: false });
-
-      pointer('pointerdown');
-      FakeRecognition.last!.hear(['keep this', true], ['too', false]);
-      FakeRecognition.last!.fail('network');
-      await flush();
-      expect([box.value, error(), button()!.className]).toEqual(['keep this too', 'Dictation stopped: the browser could not reach its speech service.', 'hold-talk idle off']);
-      pointer('pointerup');
-      await flush();
-      expect(sends).toEqual([]);
-
-      // The browser taking the touch.
-      pointer('pointerdown');
-      FakeRecognition.last!.hear(['and more', false]);
-      pointer('pointercancel');
-      await flush();
-      expect([box.value, error()]).toEqual(['keep this too and more', holdLost(HOLD_LOST.touch, false)]);
-      close();
-    });
-
-    it('sends nothing when the session changed under the hold before the page drew it, its words left in the box', async () => {
-      const { pointer, type, box, sends, error, takeUndrawn, close } = start({}, { composerShown: true, phone: false });
-
-      type('draft');
-      pointer('pointerdown');
-      FakeRecognition.last!.hear(['hello', true]);
-      takeUndrawn(session({ id: 's2' }));
-      pointer('pointerup');
-      await flush();
-      expect([sends, box.value, error()]).toEqual([[], 'draft hello', holdLost(HOLD_LOST.moved, false)]);
-      close();
-    });
-
-    it("finishes a dictation the composer's mic stopped, still giving its last words, when slid away, keeping them and logging the press", async () => {
-      const { pointer, box, sends, mic, reports, close } = start({}, { composerShown: true, phone: false });
-
-      pointer('pointerdown', 0, 0, 1, 0);
-      FakeRecognition.last!.hear(['still', true], ['coming', false]);
-      mic().click();
-      await flush();
-      pointer('pointermove', 100, 100);
-      pointer('pointerup', 100, 100, 1, 300);
-      await flush();
-      expect([box.value, sends, FakeRecognition.last!.aborted]).toEqual(['still coming', [], true]);
-      expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 300, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
-      close();
-    });
-
-    it('leaves its words in the box when slid away after the browser stopped listening', async () => {
-      const { pointer, type, box, sends, button, close } = start({}, { composerShown: true, phone: false });
-
-      type('draft');
-      pointer('pointerdown');
-      FakeRecognition.last!.hear(['scratch that', true]);
-      FakeRecognition.last!.end();
-      await flush();
-      pointer('pointermove', 100, 100);
-      pointer('pointerup', 100, 100);
-      await flush();
-      expect([box.value, sends, button()!.className]).toEqual(['draft scratch that', [], 'hold-talk idle off']);
-      expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that');
-      close();
-    });
-
-    it('ends when Send is pressed during it, so a refused message is not sent again on release', async () => {
-      for (const browserEnded of [false, true]) {
-        const { pointer, box, sends, send, error, button, close } = start({}, { composerShown: true, phone: false, send: { fail: [409, 'The session is busy.'] } });
-
-        pointer('pointerdown');
-        FakeRecognition.last!.hear(['check the logs', true]);
-        if (browserEnded) FakeRecognition.last!.end();
+        hide(one);
+        one.type('draft');
+        one.pointer('pointerdown');
+        FakeRecognition.last!.hear(['open the', true], ['logs', false]);
+        reveal(one);
         await flush();
-        send().click();
-        await flush();
-        expect([sends.length, box.value, error(), button()!.className], `browser ended: ${browserEnded}`).toEqual([1, 'check the logs', 'The session is busy.', 'hold-talk idle off']);
-        pointer('pointerup');
-        await flush();
-        expect(sends.length, `browser ended: ${browserEnded}`).toBe(1);
-        close();
-        // The refused message stays in the work item's draft.
+        expect([one.button(), FakeRecognition.last!.aborted, one.box.value, one.error(), one.sends], why).toEqual([null, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
+        expect(one.composer.dictating(), why).toBe(false);
+        one.close();
         localStorage.clear();
       }
-    });
+    }
+  });
 
-    it('stays held when the browser stops listening, and its release sends the box', async () => {
-      const { pointer, box, sends, close } = start({}, { composerShown: true, phone: false });
+  it('sends its words alone from its own line while the maximized column covers the composer, and never shows the composer', async () => {
+    const { pointer, type, box, line, sends, composer, button, maximize, close } = start({}, { composerShown: true, phone: false });
 
-      pointer('pointerdown');
-      FakeRecognition.last!.hear(['open the logs', true]);
-      FakeRecognition.last!.end();
-      await flush();
-      expect(box.value).toBe('open the logs');
-      pointer('pointerup');
-      await flush();
-      expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
-      close();
-    });
+    type('draft');
+    maximize(true);
+    expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([true, HOLD_NAME]);
+    pointer('pointerdown');
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['open the logs', true]);
+    await flush();
+    expect([composer.dictating(), composer.hidden(), line()!.textContent, box.value]).toEqual([false, true, 'open the logs', 'draft']);
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect([sends.map((one) => one['text']), box.value, composer.hidden()]).toEqual([['open the logs'], 'draft', true]);
+    close();
   });
 
   it('puts words the server refused below the draft, as dictated, with why', async () => {

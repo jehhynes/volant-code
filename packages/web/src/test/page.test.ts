@@ -993,7 +993,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));
   });
 
-  it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, above the console's keys, with the composer clear of it", () => {
+  it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, above the console's keys", () => {
     // The host is fixed to the screen, clear of the safe areas, and starts right of the icon strip outside the phone's layout.
     // In every layout, above the console's keys bar while it shows (console.ts).
     expect(declarationsOf((selector) => selector === '#hold-talk')).toEqual([
@@ -1016,18 +1016,9 @@ describe("the list's CSS", () => {
     // 56 px across, 72 px on a touch screen, the only one it shows on; the zone is a square twice its size.
     expect(css).toContain('--hold-talk-size: 56px; --hold-talk-gap: 16px; --hold-talk-zone: calc(var(--hold-talk-size) * 2);');
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*:root \{ --hold-talk-size: 72px; \}/);
-    // Beside a composer that shows, the zone keeps to the room the composer leaves it; under the maximized column, to the button's corner.
-    expect(declarationsOf((selector) => selector === ':where(#root.hold-talk-on:not(.wide):not(.off-conversation)):has(> .main > #composer:not([hidden])) > #hold-talk > .hold-talk')).toEqual([
-      'width: calc(var(--hold-talk-size) + var(--hold-talk-gap) * 1.5 - env(safe-area-inset-right));',
-    ]);
-    expect(declarationsOf((selector) => selector === ':where(#root.wide.maximized.dictating) > #hold-talk > .hold-talk')).toEqual([
-      'width: calc(var(--hold-talk-size) + var(--hold-talk-gap)); height: calc(var(--hold-talk-size) + var(--hold-talk-gap));',
-    ]);
     expect(declarationsOf((selector) => selector === '.hold-talk-line')).toContainEqual(expect.stringContaining('max-width: calc(100% - var(--hold-talk-gap) * 2.5 - var(--hold-talk-size));'));
-    // The composer leaves the corner free wherever the conversation reaches the screen's right edge.
-    expect(declarationsOf((selector) => selector === ':where(#root.hold-talk-on:not(.wide)) #composer')).toEqual([
-      '--hold-talk-room: max(0px, (100% - var(--chat-width, 940px)) / 2); padding-right: max(var(--vc-composer-pad), calc(var(--hold-talk-size) + var(--hold-talk-gap) * 1.5 - var(--hold-talk-room)));',
-    ]);
+    // The button shows only while the composer is hidden, so no rule fits the zone or the composer around the other.
+    expect(declarationsOf((selector) => /hold-talk/.test(selector) && /#composer/.test(selector))).toEqual([]);
   });
 
   it('makes every box in a scrolling pane a touch target, so a drag starting just under a tab strip scrolls the pane, not the strip', () => {
@@ -1161,9 +1152,8 @@ describe("the list's CSS", () => {
     expect(css).toContain(`\n${rule} #note, ${rule} #composer { display: none; }\n`);
     expect(css).not.toMatch(/off-conversation:not\(:has\(#composer:focus-within\)\)/);
     // The class's other uses give the other tabs' scrollers back the home indicator's inset at their end, which a shown composer takes away;
-    // on a phone, only inside a work item, where the bottom bar that holds it hides; and the hold-to-talk zone keeps to the composer's room only
-    // while the composer shows.
-    expect(css.match(/off-conversation/g)).toHaveLength(5);
+    // on a phone, only inside a work item, where the bottom bar that holds it hides.
+    expect(css.match(/off-conversation/g)).toHaveLength(4);
     expect(css).toContain(`\n${rule} > .main { --vc-end: env(safe-area-inset-bottom); }\n`);
     expect(declarationsOf((selector) => selector === ':where(html.phone) #root.work-item-open.off-conversation > .main > *')).toEqual(['--vc-end: env(safe-area-inset-bottom);']);
   });

@@ -216,20 +216,19 @@
   .question-waiting { border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-body); }
   .attachments { gap: calc(var(--vc-space) * 3) calc(var(--vc-space) * 2); }
 }
-/* The hold-to-talk button (holdToTalk.tsx), an experiment on a touch screen: a round mic in the screen's bottom right corner, where a
-   right thumb rests on a tablet held in both hands, while a work item is in view, clear of the safe areas; on a phone the bottom navigation
-   bar hides then (list.css), so it never covers the bar's buttons. In every layout,
-   while the console shows its keys bar, it floats just above that bar, over the terminal (console.ts sets --vc-console-keys-top). It does not show over the phone's
-   Chat tab, whose composer has its own mic (holdToTalk.tsx). Its host is the
-   page's own, fixed to the screen and no taller than 0, over the panes, the sashes and the install invitation, under the bars' menus, the
-   drawer and dialogs (shell.css); its band starts right of the icon strip, so its line never covers the strip. See-through while idle, so what
-   is behind shows; dimmed and grey while it cannot take a hold; held, from the press's first frame, solid in the button colour, a little
-   larger, with a ring around it, the mic pulsing as the composer's does while it listens; slid away, the cancel look: a close mark in the error
-   colour. Its line ends beside the button and grows to the left, one line whose newest words stay at its right end, the words that may still
-   change in italics as in the composer. The press takes an invisible zone (the button element, .hold-talk) around the round button
-   (.hold-talk-disc): a square of twice the button's size in the corner, from the screen's right edge and the host's bottom; beside a composer,
-   only the room the composer leaves it (below), so the zone never covers the composer or its controls, and never the console's keys bar,
-   which the host stays above. On a touch screen the button is 18 spaces (72px) across. */
+/* The hold-to-talk button (holdToTalk.tsx), an experiment on a touch screen: a round mic in the screen's bottom right corner, where a right
+   thumb rests on a tablet held in both hands, while a work item is in view and the composer is hidden, clear of the safe areas; on a phone
+   the bottom navigation bar hides then (list.css), so it never covers the bar's buttons. It does not show while the composer shows, on any
+   layout, whose own mic is then the only one. In every layout, while the console shows its keys bar, it floats just above that bar, over
+   the terminal (console.ts sets --vc-console-keys-top). Its host is the page's own, fixed to the screen and no taller than 0, over the panes,
+   the sashes and the install invitation, under the bars' menus, the drawer and dialogs (shell.css); its band starts right of the icon strip,
+   so its line never covers the strip. See-through while idle, so what is behind shows; dimmed and grey while it cannot take a hold; held,
+   from the press's first frame, solid in the button colour, a little larger, with a ring around it, the mic pulsing as the composer's does
+   while it listens; slid away, the cancel look: a close mark in the error colour. Its line ends beside the button and grows to the left, one
+   line whose newest words stay at its right end, the words that may still change in italics as in the composer. The press takes an
+   invisible zone (the button element, .hold-talk) around the round button (.hold-talk-disc): a square of twice the button's size in the
+   corner, from the screen's right edge and the host's bottom, never over the console's keys bar, which the host stays above. On a touch
+   screen the button is 18 spaces (72px) across. */
 :root { --hold-talk-size: calc(var(--vc-space) * 14); --hold-talk-gap: calc(var(--vc-space) * 4); --hold-talk-zone: calc(var(--hold-talk-size) * 2); }
 @media (hover: none), (pointer: coarse) {
   :root { --hold-talk-size: calc(var(--vc-space) * 18); }
@@ -267,11 +266,3 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .hold-talk-note { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);
   .cancel > & { color: var(--vc-error); }
 }
-/* While the button shows (#root.hold-talk-on, set by pageTree.tsx), the composer keeps clear of the corner where the conversation reaches the
-   screen's right edge, as without the History and Artifacts column beside it and on a phone: its right padding grows to the button and its
-   gaps, less the room the centred composer already leaves at its right (--hold-talk-room). */
-:where(#root.hold-talk-on:not(.wide)) #composer { --hold-talk-room: max(0px, (100% - var(--chat-width, 940px)) / 2); padding-right: max(var(--vc-composer-pad), calc(var(--hold-talk-size) + var(--hold-talk-gap) * 1.5 - var(--hold-talk-room))); }
-/* Beside a composer that shows there, the zone keeps to the room the composer leaves at the screen's right edge, less a right safe area; while
-   the maximized column shows the composer under it for its dictation, the composer leaves no room, so the zone is only the button's corner. */
-:where(#root.hold-talk-on:not(.wide):not(.off-conversation)):has(> .main > #composer:not([hidden])) > #hold-talk > .hold-talk { width: calc(var(--hold-talk-size) + var(--hold-talk-gap) * 1.5 - env(safe-area-inset-right)); }
-:where(#root.wide.maximized.dictating) > #hold-talk > .hold-talk { width: calc(var(--hold-talk-size) + var(--hold-talk-gap)); height: calc(var(--hold-talk-size) + var(--hold-talk-gap)); }

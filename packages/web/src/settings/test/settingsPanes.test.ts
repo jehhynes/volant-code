@@ -5,8 +5,7 @@ import { conversationEntry, LIST_HASH, settingsEntry } from '../../shell/route.j
 import { scope, session } from '../../test/pageFixtures.js';
 import { rendered } from '../../test/rendered.js';
 import { config } from './settingsConfig.js';
-import { TOUCH_QUERY } from '../../conversation/holdToTalk.js';
-import { HOLD_LOST, holdLost } from '../../conversation/pressHold.js';
+import { HOLD_KEPT, TOUCH_QUERY } from '../../conversation/holdToTalk.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 
 describe('Settings in app panes', () => {
@@ -308,7 +307,7 @@ describe('Settings in app panes', () => {
     }
   });
 
-  it('shows hold-to-talk, and leaves the composer room for it, only while a work item is in view, and ends a hold when Settings, Task Manager or the worktree browser takes its place', async () => {
+  it('shows hold-to-talk only while a work item is in view and the composer is hidden, and ends a hold when Settings, Task Manager or the worktree browser takes its place', async () => {
     window.innerWidth = 1600;
     withSettings();
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
@@ -330,6 +329,11 @@ describe('Settings in app panes', () => {
       // No work item shown.
       expect(shown()).toEqual([false, false]);
       await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], settings: { holdToTalk: true } });
+      // The composer shows beside the column, with its own mic.
+      expect(shown()).toEqual([false, false]);
+      // Maximized, the column covers the composer.
+      await click('#detail .detail-head .panel-max');
+      await flush();
       expect(shown()).toEqual([true, true]);
 
       for (const [view, open] of [
@@ -337,7 +341,7 @@ describe('Settings in app panes', () => {
         ['Task Manager', '[data-action="icon-strip-task-manager"]'],
         ['the worktree browser', '[data-action="icon-strip-worktrees"]'],
       ] as const) {
-        // A hold on its way when the view changes ends as when the conversation changes: nothing sent, its words left in the box with why.
+        // A hold on its way when the view changes ends as when the conversation changes: nothing sent, its words below the draft with why.
         pointer('pointerdown');
         act(() => FakeRecognition.last!.hear(['check the logs', false]));
         await click(open);
@@ -345,7 +349,7 @@ describe('Settings in app panes', () => {
         expect(shown(), view).toEqual([false, false]);
         expect(FakeRecognition.last!.aborted, view).toBe(true);
         expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value, view).toBe('check the logs');
-        expect(root.querySelector('#toast')!.textContent, view).toContain(holdLost(HOLD_LOST.moved, false));
+        expect(root.querySelector('#toast')!.textContent, view).toContain(HOLD_KEPT);
         expect(posts.filter((one) => one.url.endsWith('/send')), view).toEqual([]);
         await click(open);
         await flush();

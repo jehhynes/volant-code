@@ -204,8 +204,8 @@ export function composerFeature(
     microphone: voice.microphone,
   });
   /**
-   * A hold-to-talk dictating into the box (`holdDictate`), until the hold ends: what it is told of the end of its dictation, or of a Send that
-   * took its words, and the press that ends it, for the log.
+   * The mic's hold dictating into the box, until the hold ends: what it is told of the end of its dictation, or of a Send that took its words,
+   * and the press that ends it, for the log.
    */
   let holding: { ended(cause: string): void; press?: PressEnd | undefined } | null = null;
   /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
@@ -578,7 +578,7 @@ export function composerFeature(
   };
   /** Whether the press under way is the pointer's or, with `key`, the hold-to-talk key's. */
   const ours = (key: boolean): boolean => micPressed !== null && micPressed.key === key;
-  /** Not while another hold, the hold-to-talk button's, dictates into the box, or a message is on its way; then the press stays a tap. */
+  /** Not while an earlier hold's dictation is still ending, or a message is on its way; then the press stays a tap. */
   const micHeld = (away: boolean, key: boolean): void => {
     if (!ours(key) || micPressed?.phase !== 'tap') {
       return;
@@ -654,8 +654,8 @@ export function composerFeature(
     }
   };
   /**
-   * The mic's press, which it shares with the hold-to-talk button: a tap turns dictation on or off; a press held past `HOLD_PRESS_MS` is a
-   * hold, which dictates into the box as the button's hold does and sends the whole box on its release; slid clearly away, its release sends
+   * The mic's press (pressHold.ts, as the hold-to-talk button's): a tap turns dictation on or off; a press held past `HOLD_PRESS_MS` is a
+   * hold, which dictates into the box and sends the whole box on its release; slid clearly away, its release sends
    * nothing and leaves the words in the box. Dictation starts as the press does, so no word is lost before it is a hold. A hold while dictation
    * was already on sends the box on its release too; slid away, dictation stays on, as it was before the press.
    */
@@ -936,34 +936,12 @@ export function composerFeature(
     subscribe: slice.subscribe,
     /** New session in this work item…'s draft, which the page's header and Chat tab show in place of the current session. */
     newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
-    /** Whether the mic is held, its release sending the box, so the hold-to-talk button waits for it. */
+    /** Whether the mic is held, its release sending the box, so the hold-to-talk button and key wait for it. */
     micHeld: (): boolean => slice.get().micHold !== null,
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
     /** The page's mics, one listening at a time, and the log of their ends, which the other mics share. */
     voice,
-    /**
-     * Hold-to-talk dictates into the box, as the mic does: false when the box cannot take dictation now, as while a message is on its way.
-     * `ended` hears how its dictation ended.
-     */
-    holdDictate(ended: (cause: string) => void): boolean {
-      const workItemId = shown();
-
-      if (workItemId === null || holding !== null || slice.get().sending || slice.get().dictation !== 'off' || slice.get().live !== '' || !dictation.supported) {
-        return false;
-      }
-
-      startDictation();
-
-      if (slice.get().dictation === 'off') {
-        return false;
-      }
-
-      holding = { ended };
-      return true;
-    },
-    holdSend,
-    holdFinish,
     /** The mic's press made with the hold-to-talk key while the composer shows. */
     micKey,
     /** Starts dictation into the box, as a tap of the mic does. */

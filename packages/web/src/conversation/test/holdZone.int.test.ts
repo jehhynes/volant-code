@@ -61,13 +61,24 @@ async function open(width: number, height: number, mobile = false): Promise<Page
     await page.getByText('Item 1').click();
   }
 
-  await page.waitForFunction(() => document.querySelector('#root .composer') !== null && (document.documentElement.classList.contains('phone') || document.querySelector('#hold-talk .hold-talk') !== null), null, { timeout: 15_000 }).catch(() => {
-    throw new Error(`The page did not draw the composer and the button.\n${errors.join('\n')}`);
+  await page.waitForFunction(() => document.querySelector('#root .composer') !== null, null, { timeout: 15_000 }).catch(() => {
+    throw new Error(`The page did not draw the composer.\n${errors.join('\n')}`);
   });
   return page;
 }
 
-/** The boxes the test compares: the zone, the round button, the composer's box and its controls, each null while not drawn. */
+/**
+ * The page with the button shown, where the composer is hidden: beside the History and Artifacts column, with the column maximized over the
+ * conversation; otherwise, on the Changes tab.
+ */
+async function hideComposer(page: Page): Promise<void> {
+  const wide = await page.evaluate(() => document.getElementById('root')!.classList.contains('wide'));
+
+  await (wide ? page.getByRole('button', { name: 'Maximize panel' }) : page.getByRole('tab', { name: 'Changes' })).click();
+  await page.waitForSelector('#hold-talk .hold-talk');
+}
+
+/** The boxes the test compares: the zone, the round button and the composer's box, each null while not drawn. */
 const measure = (page: Page) =>
   page.evaluate(() => {
     const box = (element: Element | null) => {
@@ -82,77 +93,53 @@ const measure = (page: Page) =>
       zone: box(document.querySelector('#hold-talk .hold-talk')),
       disc: box(document.querySelector('#hold-talk .hold-talk-disc')),
       composer: box(document.querySelector('#composer .composer')),
-      controls: [...document.querySelectorAll('#composer button')].map((one) => box(one)).filter((one) => one !== null),
       wide: document.getElementById('root')!.classList.contains('wide'),
-      viewport: { width: innerWidth, height: innerHeight },
     };
   });
 
-/** Which element a touch at (x, y) lands on: the zone, a composer control, or something else. */
-const hit = (page: Page, x: number, y: number) =>
-  page.evaluate(([px, py]) => {
-    const target = document.elementFromPoint(px!, py!);
-
-    return target?.closest('.hold-talk') !== null ? 'zone' : target?.closest('#composer') !== null ? 'composer' : 'other';
-  }, [x, y]);
+/** Whether a touch at (x, y) lands on the zone. */
+const hit = (page: Page, x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest('.hold-talk') != null, [x, y]);
 
 describe('the hold-to-talk zone in a real browser', () => {
-  for (const [name, width, height, wide] of [
-    ['a desktop', 1920, 1080, true],
-    ["a Surface's landscape", 1368, 912, false],
-    ["a Surface's portrait", 912, 1368, false],
-    ['a small tablet', 800, 1100, false],
+  // One page per layout, each its own test: a page start takes about a third of a second alone and several times that on a busy machine.
+  for (const [name, width, height, wide, mobile] of [
+    ['a desktop', 1920, 1080, true, false],
+    ["a Surface's landscape", 1368, 912, false, false],
+    ["a Surface's portrait", 912, 1368, false, false],
+    ['a small tablet', 800, 1100, false, false],
+    ['a phone', 390, 844, false, true],
   ] as const) {
-    it(`takes a press in a corner square around the 72 px button, never over the composer's box, on ${name}'s screen`, async () => {
-      const page = await open(width, height);
-      const shown = await measure(page);
-      const { zone, disc, composer } = shown;
+    it(`does not show while the composer shows, and once it is hidden takes a press in a corner square around the 72 px button, on ${name}'s screen`, async () => {
+      const page = await open(width, height, mobile);
 
-      expect(shown.wide).toBe(wide);
-      expect(zone).not.toBeNull();
-      expect(composer).not.toBeNull();
+      // The composer is in the page before it is laid out, which a slower runner shows a frame later.
+      await expect.poll(() => measure(page)).toMatchObject({ zone: null, composer: expect.anything(), wide });
+      await hideComposer(page);
+
+      const { zone, disc, composer } = await measure(page);
+
+      expect(composer).toBeNull();
       // The round button is 72 px across on a touch screen, a gap from the screen's corner.
       expect([disc!.right - disc!.left, disc!.bottom - disc!.top]).toEqual([72, 72]);
       expect([width - disc!.right, height - disc!.bottom]).toEqual([16, 16]);
-      // The zone reaches the screen's right and bottom edges, holds the button with room above it, and stays off the composer's box and its controls.
-      expect([zone!.right, zone!.bottom]).toEqual([width, height]);
-      expect(disc!.top - zone!.top).toBe(56);
-      expect(zone!.left).toBeLessThan(disc!.left);
-      expect(overlaps(zone!, composer!)).toBe(false);
-      for (const control of shown.controls) expect(overlaps(zone!, control)).toBe(false);
-      // Beside the conversation's own column the zone is the whole square; beside a composer at the screen's edge, its room.
-      expect(zone!.right - zone!.left).toBe(wide ? 144 : 96);
-      expect(zone!.bottom - zone!.top).toBe(144);
-      // A touch in the zone off the circle lands on it; one on the composer's Send lands there.
-      expect(await hit(page, zone!.left + 2, zone!.top + 2)).toBe('zone');
-      expect(await hit(page, zone!.right - 2, zone!.bottom - 2)).toBe('zone');
-      const send = await page.locator('#composer button.send').boundingBox();
-
-      expect(await hit(page, send!.x + send!.width / 2, send!.y + send!.height / 2)).toBe('composer');
+      // The zone is the whole square in the screen's corner.
+      expect(zone).toEqual({ left: width - 144, top: height - 144, right: width, bottom: height });
+      // A touch in the zone off the circle lands on it.
+      expect(await hit(page, zone!.left + 2, zone!.top + 2)).toBe(true);
+      expect(await hit(page, zone!.right - 2, zone!.bottom - 2)).toBe(true);
       await page.context().close();
     });
   }
 
-  // One page per layout, each its own test: a page start takes about a third of a second alone and several times that on a busy machine.
   for (const [name, width, height, mobile] of [
     ['a desktop', 1920, 1080, false],
     ["a Surface's portrait", 912, 1368, false],
     ['a phone', 390, 844, true],
   ] as const) {
-    /** The page with the zone shown: on a phone, off the Chat tab, where the composer folds away. */
-    const shown = async () => {
+    it(`keeps Update ready above the zone, so a press in the zone never lands on it, on ${name}'s screen`, async () => {
       const page = await open(width, height, mobile);
 
-      if (mobile) {
-        await page.getByRole('tab', { name: 'Changes' }).click();
-        await page.waitForSelector('#hold-talk .hold-talk');
-      }
-
-      return page;
-    };
-
-    it(`keeps Update ready above the zone, so a press in the zone never lands on it, on ${name}'s screen`, async () => {
-      const page = await shown();
+      await hideComposer(page);
       // Update ready as connection.css places it, as wide as the screen allows.
       const update = await page.evaluate(() => {
         const notice = document.createElement('div');
@@ -172,8 +159,9 @@ describe('the hold-to-talk zone in a real browser', () => {
     });
 
     it(`stays above the console's keys bar on ${name}'s screen`, async () => {
-      const page = await shown();
+      const page = await open(width, height, mobile);
 
+      await hideComposer(page);
       // The console's keys bar, 120 px tall, as console.ts says where its top is.
       await page.evaluate(() => {
         const keys = document.createElement('div');
@@ -191,19 +179,4 @@ describe('the hold-to-talk zone in a real browser', () => {
       await page.context().close();
     });
   }
-
-  it("does not show over the phone's Chat tab, whose composer has its own mic, and on its other tabs takes the whole corner square", async () => {
-    const page = await open(390, 844, true);
-
-    // The composer is in the page before it is laid out, which a slower runner shows a frame later.
-    await expect.poll(() => measure(page)).toMatchObject({ zone: null, composer: expect.anything() });
-    await page.getByRole('tab', { name: 'Changes' }).click();
-    await page.waitForSelector('#hold-talk .hold-talk');
-
-    const { zone, composer } = await measure(page);
-
-    expect(composer).toBeNull();
-    expect(zone).toEqual({ left: 390 - 144, top: 844 - 144, right: 390, bottom: 844 });
-    await page.context().close();
-  });
 });

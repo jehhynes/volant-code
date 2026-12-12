@@ -387,7 +387,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
    * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off, and
    * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
-   * either (`hidden`). While the hold-to-talk button shows in the screen's corner, the composer keeps clear of it (`hold-talk-on`). On a phone,
+   * either (`hidden`). While the hold-to-talk button shows in the screen's corner, Update ready keeps clear of it (`hold-talk-on`). On a phone,
    * a work item open, with neither Settings nor Task Manager over it, takes the bottom bar's place (`work-item-open`).
    */
   const RootClasses = (): null => {
