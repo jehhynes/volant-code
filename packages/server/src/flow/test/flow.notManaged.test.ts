@@ -91,8 +91,10 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
 
     h.store.link.setTicketWork(1, HERE, h.now);
     h.store.work.updateWorkItem(1, { startRequested: true });
-    expect(h.triaged(triage, 'support:defect')).toEqual([expect.objectContaining({ type: 'start-session' })]);
-    // Its own start here makes this the environment the ticket was last worked in.
+    const action = h.triaged(triage, 'support:defect')[0];
+    // Only a session that started here makes this the environment the ticket was last worked in.
+    expect(h.store.link.ticketWork(1)).toBe(HERE);
+    h.started(action);
     expect(h.store.link.ticketWork(1)).toBe(MANAGER);
 
     const off = rig(MANAGER);
@@ -101,5 +103,51 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
     off.store.link.setTicketWork(1, HERE, off.now);
     off.triaged(held, 'support:defect');
     expect(off.store.work.workItem(1)!.error).toBe('Auto-start was off, so it waits for Start.');
+  });
+});
+
+describe('Start in another environment (multi-environment.md § Starting a ticket in another environment)', () => {
+  const looked = (key: string, extra: Partial<ReturnType<typeof issue>> = {}) => ({ ...issue(key), number: key, keyed: true, blockers: [], ...extra });
+  const start = (h: Rig, extra: { playbook?: string | null; shown?: string | null; guidance?: string | null; ticket?: ReturnType<typeof looked> } = {}) =>
+    h.send({ type: 'start-ticket', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null });
+
+  it('without a playbook, triages and then starts in one press, keeping the guidance', () => {
+    const h = rig(HERE);
+    const result = start(h, { guidance: ' Look at the logs ' });
+
+    expect(result).toMatchObject({ refused: null, made: { workItemId: 1 } });
+    expect(h.store.work.findTicket('github', '4')).toMatchObject({ assigned: true, keyed: true });
+    expect(h.store.work.workItem(1)).toMatchObject({ status: 'triaging', startRequested: true, guidance: 'Look at the logs' });
+    const triage = result.actions.find((action) => action.type === 'triage');
+
+    expect(h.triaged(triage, 'dev:question')).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1 })]);
+  });
+
+  it('with a playbook, queues at once, and an open blocker holds it', () => {
+    const h = rig(HERE);
+
+    expect(start(h, { playbook: 'dev:develop' }).actions).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1 })]);
+
+    const blocked = rig(HERE);
+    expect(start(blocked, { playbook: 'dev:develop', ticket: looked('4', { blockers: [{ url: 'b', ref: '#2', title: 'B' }] }) }).actions).toEqual([]);
+    expect(blocked.store.work.workItem(1)).toMatchObject({ status: 'queued' });
+  });
+
+  it('refuses before writing anything: another namespace, a claimed ticket, work here with a session, or in the managing environment', () => {
+    const h = rig(HERE);
+
+    expect(start(h, { playbook: 'support:defect' }).refused).toMatch(/is not a task playbook this environment can start/);
+    expect(start(h, { playbook: 'dev:question', shown: null }).refused).toMatch(/is not a task playbook this environment can start/);
+    expect(h.store.work.findTicket('github', '4')).toBeNull();
+
+    const claimed = h.store.work.insertTicket({ source: 'github', sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: 'u4', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    h.store.work.updateTicket(claimed.id, { claimKey: 'k' });
+    expect(start(h).refused).toBe("A session here claims the ticket's assignment.");
+
+    const busy = rig(HERE);
+    start(busy, { playbook: 'dev:develop' });
+    expect(start(busy).refused).toBe('The ticket already has work in this environment.');
+
+    expect(start(rig(MANAGER)).refused).toBe('This environment manages the project, so Start runs the ticket here.');
   });
 });

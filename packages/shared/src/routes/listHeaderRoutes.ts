@@ -85,6 +85,13 @@ export interface PageRow {
    * server's order (docs/multi-environment.md § The page and its environments); absent from an older server.
    */
   order?: number[];
+  /**
+   * What another environment needs to start the work item's ticket there: the source by name and kind, the ticket, and the playbook the row
+   * shows; only on the managing environment's row that may start elsewhere (docs/multi-environment.md § Starting a ticket in another environment).
+   */
+  startElsewhere?: { source: string; kind: string; sourceKey: string; url: string; shown: string | null };
+  /** The environment the ticket was last worked in, by ID, when that is another one, where Start runs it by default. */
+  workedIn?: string;
 }
 
 /**
@@ -112,7 +119,8 @@ export interface SourceGroup {
   enabled: boolean;
   /** The icon's tooltip: each source and whether it is polled, then what a click does. */
   title: string;
-  sources: Array<{ name: string; enabled: boolean }>;
+  /** `lookup`: the environment looks up one ticket of the source, so another page may start the source's tickets there. */
+  sources: Array<{ name: string; enabled: boolean; lookup?: boolean }>;
 }
 
 /** What a notice's button does (`NoticeAction` in the server's `notices.ts`); `settings` and `holder-restart` work on this computer's page only. */

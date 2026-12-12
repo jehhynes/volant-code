@@ -9,6 +9,8 @@ export type AssignmentFact =
   /** `playbook`: the operator's choice in place of triage's; `guidance`: the operator's guidance. */
   | { type: 'picked'; playbook: string | null; guidance: string | null }
   | { type: 'pool-retriaged' }
+  /** The operator started the ticket here from a page, as another environment's ticket (docs/multi-environment.md § Starting a ticket in another environment). */
+  | { type: 'started-here'; playbook: string | null; guidance: string | null }
   /** Claims the poll released. */
   | { type: 'claim-released'; released: { ticketId: number; reason: 'unassigned' | 'reassigned' }[] }
   /** A session reported that it claims the ticket's assignment, or released it. */
@@ -33,6 +35,10 @@ export function assignmentLine(fact: AssignmentFact, ticketId: number, key: Tick
       return fact.guidance === null
         ? { category: 'you', icon: 'pin', text, tone: 'accent' }
         : { category: 'you', icon: 'pin', text: `${text} with guidance`, detail: fact.guidance, tone: 'accent' };
+    }
+    case 'started-here': {
+      const text = `You started it in this environment${fact.playbook === null ? ', after triage' : ` as ${fact.playbook}`}; its managing environment is told`;
+      return fact.guidance === null ? { category: 'you', icon: 'play', text, tone: 'accent' } : { category: 'you', icon: 'play', text: `${text}, with guidance`, detail: fact.guidance, tone: 'accent' };
     }
     case 'pool-retriaged':
       return { category: 'you', icon: 'filter', text: 'You asked to triage the pool ticket again', tone: 'accent' };

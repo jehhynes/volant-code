@@ -202,8 +202,8 @@ export class SourcesService {
   }
 
   /** What the snapshot shows of the sources: those that read and each one's error. */
-  view(): { sources: string[]; sourceErrors: Record<string, string> } {
-    return { sources: [...this.sources.keys()], sourceErrors: { ...this.errors } };
+  view(): { sources: string[]; lookups: string[]; sourceErrors: Record<string, string> } {
+    return { sources: [...this.sources.keys()], lookups: [...this.sources].filter(([, source]) => source.lookup !== undefined).map(([name]) => name), sourceErrors: { ...this.errors } };
   }
 
   /** Polls the source unless a read of it is in flight. */

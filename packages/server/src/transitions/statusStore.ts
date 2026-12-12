@@ -20,7 +20,7 @@ export interface StatusStore {
 }
 
 /** What a status change alone reads and writes. */
-type StatusWork = { work: Pick<WorkQueries, 'workItem' | 'updateWorkItem' | 'setApprovalState'> };
+export type StatusWork = { work: Pick<WorkQueries, 'workItem' | 'updateWorkItem' | 'setApprovalState'> };
 
 /** What a write that can end a held session reads besides the store, and where it adds the stops it asks the server to run, in order. */
 export interface StatusContext {

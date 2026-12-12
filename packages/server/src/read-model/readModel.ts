@@ -32,7 +32,7 @@ import type { RowTarget } from './rowTarget.js';
 import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, externalRef, rowOrder, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
 import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
 import { SESSION_ENDED_MESSAGE } from '../transitions/statusStore.js';
-import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
+import type { PoolView, Snapshot, StartElsewhere, WorkItemView } from './snapshot.js';
 
 /** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
 export interface RowText {
@@ -142,6 +142,10 @@ export interface PageRow {
   harness?: { id: string; live: boolean };
   /** The numbers its group orders it by, lowest first, so a page merges a group across environments (`rowOrder`). */
   order: number[];
+  /** What another environment needs to start the work item's ticket; left out where it cannot start elsewhere. */
+  startElsewhere?: StartElsewhere;
+  /** The environment its ticket was last worked in, by ID, when that is another one. */
+  workedIn?: string;
 }
 
 /** A group of the page's list, with its codicon glyph. */
@@ -342,6 +346,8 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     history: { ticketId: entry.ticket.id, key: ticketKey(entry.ticket, snapshot.repoKeys.labels) },
     ...(latest === undefined ? {} : { harness: { id: latest.harness, live: latest.state !== 'ended' && latest.state !== 'failed' } }),
     order: rowOrder(entry, group),
+    ...('status' in entry && entry.startElsewhere !== undefined ? { startElsewhere: entry.startElsewhere } : {}),
+    ...('status' in entry && entry.workedIn !== undefined ? { workedIn: entry.workedIn } : {}),
   };
 }
 
@@ -357,7 +363,7 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
   const kinds = [...new Set(states.map((state) => state.kind))];
 
   return kinds.map((kind) => {
-    const sources = states.filter((state) => state.kind === kind).map(({ name, enabled }) => ({ name, enabled }));
+    const sources = states.filter((state) => state.kind === kind).map(({ name, enabled, lookup }) => ({ name, enabled, ...(lookup === true ? { lookup } : {}) }));
     const lines = sources.map((source) => `${source.name}: ${source.enabled ? 'on' : 'off'}`);
     const only = sources.length === 1 ? sources[0]! : null;
     const action = only === null ? 'Click to choose which are on.' : only.enabled ? 'Click to turn it off.' : 'Click to turn it on.';

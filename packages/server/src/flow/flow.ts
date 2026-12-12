@@ -31,6 +31,8 @@ import type { StopTarget } from '@volant/domain/contract/harness';
 import { applySessionReport } from '../reports/reportsStore.js';
 import { applyClaim, applyEnvironmentClaim, releaseUnownedClaims } from '../transitions/claimStore.js';
 import type { ClaimEvent, EnvironmentClaimEvent } from '../transitions/claimStore.js';
+import type { StartTicketEvent } from '@volant/domain/transitions/startTicket';
+import { applyStartTicket } from '../transitions/startTicketStore.js';
 import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import type { AdhocEvent, ConversationTitleEvent } from '@volant/domain/transitions/adhoc';
 import { applyConversationTitle, applyNewSession } from '../transitions/adhocStore.js';
@@ -83,6 +85,7 @@ export type FlowEvent =
   | ApproveEvent
   | StopEvent
   | OperatorActionEvent
+  | StartTicketEvent
   | { type: 'tick' };
 
 export type FlowAction = TriageAction | StartSession | StopSession;
@@ -243,6 +246,13 @@ class Flow {
       }
       case 'poll-failed':
         return;
+      case 'start-ticket': {
+        if (manages) throw new Refusal('This environment manages the project, so Start runs the ticket here.');
+        const started = applyStartTicket(store, event, now, context.playbooks);
+        if ('refused' in started) throw new Refusal(started.refused);
+        this.made = started.made;
+        return;
+      }
       case 'tick':
         return applyLimitsDue(store, writes, now);
       case 'triage-succeeded':

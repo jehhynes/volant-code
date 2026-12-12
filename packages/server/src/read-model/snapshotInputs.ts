@@ -24,6 +24,8 @@ export interface SnapshotInputsDeps {
   keyLabels(): KeyLabels;
   /** The folder holding settings.json. */
   configDir: string;
+  /** This environment's ID, which decides whether it manages the project. */
+  environment?(): string;
   now(): number;
 }
 
@@ -55,6 +57,7 @@ export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
       enabled: [...deps.sources.enabled()],
       ...deps.sources.view(),
+      ...(deps.environment === undefined ? {} : { environment: deps.environment() }),
       held: deps.held.sessions(),
       holder: deps.held.state(),
       guarded: deps.held.guarded(),

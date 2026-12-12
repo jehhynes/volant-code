@@ -11,7 +11,7 @@ import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommand
 // How the activity log records each event the flow handles: who caused it, what it names, and the History fact of a transition whose fact is
 // known before it applies or of a refused request.
 
-const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'pick-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'customize']);
+const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'pick-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'customize', 'start-ticket']);
 
 const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'environment-claim', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
 
@@ -179,6 +179,7 @@ export function recordRequest(store: Store, fact: HistoryFact | null): void {
 function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId' | 'workItemId' | 'sessionId'> {
   const none = { ticketId: null, workItemId: null, sessionId: null };
   if (event.type === 'claim' || event.type === 'environment-claim') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
+  if (event.type === 'start-ticket') return { ...none, ticketId: store.work.findTicket(event.source, event.ticket.sourceKey)?.id ?? null };
   const ofItem = (workItemId: number | null, sessionId: string | null = null) => {
     const item = workItemId === null ? null : store.work.workItem(workItemId);
     return item === null ? none : { ticketId: item.ticketId, workItemId: item.id, sessionId };

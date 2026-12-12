@@ -1,4 +1,5 @@
 import { managesHere } from '@volant/domain/settings/settings';
+import { startTicketRoutes } from './link/startTicket.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -322,7 +323,7 @@ export function composeServices(parts: ServiceParts): Services {
     log,
   });
   const hooks = new HookInstalls({ harnesses, settings: () => config.current().settings, exec: parts.exec, track, changed, log });
-  const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, harnesses, kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, now });
+  const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, harnesses, kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, ...(environment === undefined ? {} : { environment }), now });
 
   config.onReload((_next, before) => {
     hooks.reload(before.settings);
@@ -733,6 +734,18 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       ...flowWork(flow),
       schedules: () => views().model.schedules.map((one) => one.name),
       ...pageShows,
+    }),
+    ...startTicketRoutes({
+      settings,
+      environment: () => environment.id,
+      withLookup: (source, url, apply) => sources.withLookup(source, url, apply),
+      ticketByUrl: (url) => store.work.ticketByUrl(url),
+      send: (event, done) => flow.send(event, done),
+      enqueue: (fields) => void linkSender.enqueue(fields),
+      sent: () => void linkSender.send(),
+      operations: store.operations,
+      actor: (key) => scopes.signInOf(key),
+      now,
     }),
     ...handoffRoutes({
       handoffs: new Handoffs({
