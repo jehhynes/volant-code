@@ -30,8 +30,8 @@ export interface PressCalls {
   disc(zone: Element): Element;
   /** A press began: true takes it, so the press is the mic's alone (no focus, text selection, scrolling or long-press menu). */
   down(event: PointerEvent): boolean;
-  /** The press lasted `HOLD_PRESS_MS`, still down. */
-  held?(): void;
+  /** The press lasted `HOLD_PRESS_MS`, still down, clearly away from the button or not. */
+  held?(away: boolean): void;
   /** The finger moved, clearly away from the button or not. */
   slid(away: boolean): void;
   /** Released, clearly away from the button or not, ending as `end` says. */
@@ -109,7 +109,7 @@ export function pressHold(calls: PressCalls) {
 
         timer = setTimeout(() => {
           timer = undefined;
-          held();
+          held(press.away);
         }, HOLD_PRESS_MS);
       }
     },

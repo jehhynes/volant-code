@@ -12,7 +12,7 @@ import { composerFeature } from '../composerFeature.js';
 import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
-import { HOLD_CANCEL_PX, HOLD_KEEP, HOLD_LOST, holdLost } from '../pressHold.js';
+import { HOLD_CANCEL_PX, HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import type { PressEnd } from '../pageVoice.js';
 
 // Immediates, not timer turns: a timer turn takes about 15 ms on Windows, and many times that on a busy machine.
@@ -894,6 +894,32 @@ describe('the hold-to-talk button', () => {
       // Restored, the composer shows, and a hold goes into its box again.
       maximize(false);
       expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([false, HOLD_NAME_BOX]);
+      close();
+    });
+
+    it("waits while the composer's mic is held, after the browser stopped listening too, so only the mic's release sends the box", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { pointer, mic, box, sends, button, toastBox, close } = start({}, { composerShown: true, phone: false });
+      const press = (type: string): void => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+
+        Object.defineProperty(event, 'pointerId', { value: 7 });
+        mic().dispatchEvent(event);
+      };
+
+      press('pointerdown');
+      vi.advanceTimersByTime(HOLD_PRESS_MS);
+      FakeRecognition.last!.hear(['open the logs', true]);
+      FakeRecognition.last!.end();
+      await flush();
+      expect(button()!.getAttribute('aria-disabled')).toBe('true');
+      pointer('pointerdown', 0, 0, 1);
+      await flush();
+      expect([FakeRecognition.made.length, toastBox.current()?.text]).toEqual([1, HOLD_WHY.composerMic]);
+      pointer('pointerup', 0, 0, 1);
+      press('pointerup');
+      await flush();
+      expect([sends.map((one) => one['text']), box.value, button()!.getAttribute('aria-disabled')]).toEqual([['open the logs'], '', null]);
       close();
     });
 

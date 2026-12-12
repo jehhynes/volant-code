@@ -276,6 +276,56 @@ describe("the composer's mic, tapped or held", () => {
     close();
   });
 
+  it('shows the cancel look at the threshold for a press slid away before it, and released there sends nothing', async () => {
+    const { mic, pointer, box, sends, line, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['never mind', true]);
+    pointer('pointermove', 100, 100);
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    await flush();
+    expect([mic().className, line()]).toEqual(['mic listening cancel', HOLD_KEEP]);
+    pointer('pointerup', 100, 100);
+    await flush();
+    expect([sends, box.value]).toEqual([[], 'never mind']);
+    close();
+  });
+
+  it('sends nothing when the session changed under the hold, its words left in the box with why', async () => {
+    const { hold, pointer, show, box, sends, error, close } = start();
+
+    hold();
+    FakeRecognition.last!.hear(['for the first session', true]);
+    show({ session: session({ id: 's2' }) });
+    pointer('pointerup');
+    await flush();
+    expect([sends, box.value, error()]).toEqual([[], 'for the first session', holdLost(HOLD_LOST.moved, false)]);
+    close();
+  });
+
+  it('says the words stay in the box when released offline with only words still being heard', async () => {
+    const { hold, pointer, show, box, sends, error, close } = start();
+
+    hold();
+    FakeRecognition.last!.hear(['still changing', false]);
+    show({ connected: false });
+    pointer('pointerup');
+    await flush();
+    expect([sends, box.value, error()]).toEqual([[], 'still changing', HOLD_OFFLINE]);
+    close();
+  });
+
+  it("logs the end of a hold's dictation as the hold's when the session stops taking messages under it", async () => {
+    const { hold, show, reports, close } = start();
+
+    hold();
+    FakeRecognition.last!.hear(['words', false]);
+    show({ session: session({ conversation: 'none' }) });
+    await flush();
+    expect(reports.map((one) => [one.mic, one.cause])).toEqual([['hold', 'no-messages']]);
+    close();
+  });
+
   it('ends the hold when the session stops taking messages, so a later press starts a new one', async () => {
     const { hold, pointer, show, box, sends, close } = start();
 

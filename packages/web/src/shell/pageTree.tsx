@@ -322,8 +322,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       store.changes(['composer', 'composerList', 'contextMenu', 'attachments', 'holdToTalk']).subscribe,
       // The root's class for the hold-to-talk button follows a touch screen coming or going.
       (run) => owners.holdTalk.subscribe((next, before) => next.touch !== before.touch && run()),
-      // The hold-to-talk button shows again once the last words of the composer's stopped dictation are in.
-      (run) => composer.subscribe((next, before) => (next.dictation !== before.dictation || (next.dictation === 'off' && next.live === '' && before.live !== '')) && run()),
+      // The hold-to-talk button shows again once the last words of the composer's stopped dictation are in, and the composer's mic is no longer held.
+      (run) => composer.subscribe((next, before) => (next.dictation !== before.dictation || next.micHold !== before.micHold || (next.dictation === 'off' && next.live === '' && before.live !== '')) && run()),
     ],
     ports.frame ?? nextFrame,
   );

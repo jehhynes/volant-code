@@ -83,7 +83,7 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'get' | 'subscribe' | 'hidden' | 'sendWords' | 'giveBack' | 'voice' | 'holdDictate' | 'holdSend' | 'holdFinish'>;
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'subscribe' | 'hidden' | 'sendWords' | 'giveBack' | 'voice' | 'holdDictate' | 'holdSend' | 'holdFinish'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'phone'>;
   readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
@@ -288,7 +288,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
             ? HOLD_WHY.noMessage
             : !composer.talks()
               ? HOLD_WHY.newSession
-              : composer.dictating() && !boxHold()
+              : (composer.dictating() || composer.micHeld()) && !boxHold()
                 ? HOLD_WHY.composerMic
                 : composer.get().live !== '' && !boxHold()
                   ? HOLD_WHY.composerWords

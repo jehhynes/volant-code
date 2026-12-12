@@ -506,10 +506,12 @@ export function composerFeature(
     }
   };
   /**
-   * The mic's press under way: whether dictation was on when it pressed, and whether it is still a tap, became a hold of the box, or is over,
-   * its hold ended before its release; null with none.
+   * The mic's press under way: whether dictation was on when it pressed, the work item and session it pressed in, whose box its release sends,
+   * and whether it is still a tap, became a hold of the box, or is over, its hold ended before its release; null with none.
    */
-  let micPressed: { readonly on: boolean; phase: 'tap' | 'hold' | 'over' } | null = null;
+  let micPressed: { readonly on: boolean; readonly workItemId: number | null; readonly sessionId: string | null; phase: 'tap' | 'hold' | 'over' } | null = null;
+  /** Whether the work item or session shown is no longer the one a press of the mic pressed in. */
+  const micMoved = (press: { workItemId: number | null; sessionId: string | null }): boolean => shown() !== press.workItemId || (session.session()?.id ?? null) !== press.sessionId;
   /**
    * The mic's hold's dictation ended (`cause`), as by its release, a Send, another mic or the page hidden: its release does nothing more. The
    * browser ending it leaves the hold held, so its release sends the box.
@@ -527,12 +529,11 @@ export function composerFeature(
       set({ micHold: null });
     }
   };
-  /** Forgets the mic's press and hold, the hold's dictation left as it is. */
+  /**
+   * Forgets the mic's press and its look once the mic went away; the hold's own `holding` stays until its dictation's end is logged, and
+   * `followShown` drops it once no end can come.
+   */
   const dropMicHold = (): void => {
-    if (holding?.ended === micHoldEnded) {
-      holding = null;
-    }
-
     micPressed = null;
     micHoldEnded();
   };
@@ -560,11 +561,11 @@ export function composerFeature(
         }
       }
 
-      micPressed = { on, phase: 'tap' };
+      micPressed = { on, workItemId: shown(), sessionId: session.session()?.id ?? null, phase: 'tap' };
       return true;
     },
     // Not while another hold, the hold-to-talk button's, dictates into the box, or a message is on its way; then the press stays a tap.
-    held: () => {
+    held: (away) => {
       if (micPressed?.phase !== 'tap') {
         return;
       }
@@ -574,7 +575,7 @@ export function composerFeature(
       } else if (holding === null && !slice.get().sending) {
         micPressed.phase = 'hold';
         holding = { ended: micHoldEnded };
-        set({ micHold: 'held' });
+        set({ micHold: away ? 'away' : 'held' });
       }
     },
     slid: (away) => {
@@ -599,12 +600,15 @@ export function composerFeature(
 
       set({ micHold: null });
 
-      if (!away) {
-        if (!canSend() && !connection.connected() && text().trim() !== '') showError(HOLD_OFFLINE);
+      // The session changed under the hold, which the box's words were not meant for: nothing is sent, and the words stay in the box.
+      if (!away && micMoved(press)) {
+        holdFinish('lost-target', holdLost(HOLD_LOST.moved, false), end);
+      } else if (!away) {
+        if (!connection.connected() && (text().trim() !== '' || slice.get().live.trim() !== '')) showError(HOLD_OFFLINE);
         void holdSend();
       } else if (press.on) {
         // Slid away from a hold while dictation was on before it: dictation goes on.
-        holding = null;
+        if (holding?.ended === micHoldEnded) holding = null;
       } else {
         holdFinish('cancel', null, end);
       }
@@ -762,6 +766,11 @@ export function composerFeature(
       dictation.finish('no-messages', SESSION_STOP);
     }
 
+    // A mic hold whose dictation the browser ended has no end to come once the mic went away.
+    if (!micShown() && !dictation.running && holding?.ended === micHoldEnded) {
+      holding = null;
+    }
+
     meter.follow(talks());
     draw();
   };
@@ -841,6 +850,8 @@ export function composerFeature(
     subscribe: slice.subscribe,
     /** New session in this work item…'s draft, which the page's header and Chat tab show in place of the current session. */
     newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
+    /** Whether the mic is held, its release sending the box, so the hold-to-talk button waits for it. */
+    micHeld: (): boolean => slice.get().micHold !== null,
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
     /** The page's mics, one listening at a time, and the log of their ends, which the other mics share. */
@@ -852,7 +863,7 @@ export function composerFeature(
     holdDictate(ended: (cause: string) => void): boolean {
       const workItemId = shown();
 
-      if (workItemId === null || slice.get().sending || slice.get().dictation !== 'off' || slice.get().live !== '' || !dictation.supported) {
+      if (workItemId === null || holding !== null || slice.get().sending || slice.get().dictation !== 'off' || slice.get().live !== '' || !dictation.supported) {
         return false;
       }
 
