@@ -31,7 +31,6 @@ export type Invocation =
 const isHelp = (argument: string): boolean => argument === '--help' || argument === '-h';
 
 /**
-/**
  * Classifies the arguments after `node server.js`. Help is `help`, `--help` or `-h` first, `--help` or `-h` right after a command, or either
  * among the known flags of a serving invocation. Serving takes only the flags in SERVE_FLAGS, so anything else, even beside --help, is unknown and
  * must not start a server.
