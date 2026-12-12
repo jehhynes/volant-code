@@ -7,6 +7,7 @@ import type { RemoteAccess } from '../pageAccess.js';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { Store } from '../../db/store.js';
+import { PAGE_CSP, pageCsp, tailnetPage } from '../pageAccess.js';
 import { cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT } from '../pageAccess.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
@@ -352,5 +353,34 @@ describe('remote access', () => {
     expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0')).toBe('Windows · Edge');
     expect(deviceLabel('Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0')).toBe('Android · Firefox');
     expect(deviceLabel(undefined)).toBe('Unknown device · browser');
+  });
+});
+
+describe('another page of the tailnet', () => {
+  const remote: RemoteAccess = { hosts: ['pc.tail.ts.net', 'alias.example.com'], logins: ['alex@example.com'], machine: { host: 'pc.tail.ts.net', addresses: ['100.64.0.1'] } };
+  const through = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' };
+
+  it("is an HTTPS machine name, without a port, in this machine's tailnet domain, from Tailscale's name and not the request's", () => {
+    expect(tailnetPage('https://laptop.tail.ts.net', through, remote)).toBe(true);
+    expect([
+      tailnetPage('https://pc.tail.ts.net', through, remote),
+      tailnetPage('http://laptop.tail.ts.net', through, remote),
+      tailnetPage('https://laptop.tail.ts.net:8443', through, remote),
+      tailnetPage('https://a.b.tail.ts.net', through, remote),
+      tailnetPage('https://laptop.example.com', { ...through, host: 'alias.example.com', origin: 'https://alias.example.com' }, remote),
+      tailnetPage('https://laptop.tail.ts.net', { host: null, login: null, origin: 'http://127.0.0.1:1' }, remote),
+      tailnetPage('https://laptop.tail.ts.net', through, { hosts: remote.hosts, logins: remote.logins }),
+      tailnetPage(undefined, through, remote),
+    ]).toEqual([false, false, false, false, false, false, false, false]);
+  });
+
+  it("lets the page served at a tailnet name load the tailnet's other machines, and keeps the 127.0.0.1 page to its own", () => {
+    expect(pageCsp(through, remote)).toContain("connect-src 'self' https://*.tail.ts.net;");
+    expect(pageCsp(through, remote)).toContain("img-src 'self' data: blob: https://*.tail.ts.net;");
+    expect(pageCsp(through, remote)).toContain("frame-src 'self' https://*.tail.ts.net;");
+    expect(pageCsp(through, remote)).toContain("media-src 'self' https://*.tail.ts.net;");
+    expect(pageCsp(through, remote)).toContain("script-src 'self' ");
+    expect(pageCsp(through, remote)).not.toMatch(/script-src[^;]*tail\.ts\.net/);
+    expect(pageCsp({ host: null, login: null, origin: 'http://127.0.0.1:1' }, remote)).toBe(PAGE_CSP);
   });
 });

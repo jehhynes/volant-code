@@ -7,7 +7,7 @@ import { REFUSAL } from '@volant/shared/routes/route';
 import type { ServerIdentity } from '@volant/shared/folders/serverRecord';
 import type { Access, ArtifactRoute, ControlRoute } from '@volant/shared/routes/route';
 import { CONSOLE_STREAM } from '@volant/shared/routes/sessionInputRoutes';
-import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PING } from '@volant/shared/routes/pageRoutes';
+import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PAIR_PAGE, PAGE_PING, PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { PAGE_STREAM } from '@volant/shared/routes/pageEvents';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
@@ -15,12 +15,12 @@ import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
 import { NO_ARTIFACT } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
 import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@volant/shared/routes/controlRoutes';
-import { cookieValue, deviceLabel, PAGE_COOKIE, pageCookie, pageOrigin, publicPageFile } from '../access/pageAccess.js';
+import { deviceLabel, fromThisMachine, pageCookie, pageOrigin, publicPageFile, tailnetPage } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
 import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
 import { deviceRoutes } from '../access/deviceRoutes.js';
-import { refuseSignedOut, signInPage } from '../access/pageSignIn.js';
+import { pairPage, refuseSignedOut, signInPage } from '../access/pageSignIn.js';
 import { failed, json, jsonCompressed, queryOf, readJson, refuseHeld } from './jsonReplies.js';
 import { PageStreams } from './pageStreams.js';
 import { handleRoute, handleStream, handleWorkItemStream } from './routeHandler.js';
@@ -59,6 +59,8 @@ export interface HttpServerOptions {
 /** What the web page's routes read. */
 export interface PageRoutes {
   access: PageAccess;
+  /** This environment's ID, which `/page/ping` and a page's pairing answer. */
+  environment?(): string;
   /** The remote hosts and logins the page is served to through `tailscale serve`; none without it. */
   remote?(): RemoteAccess;
   /** A file of the page itself, by its name under `/page/`, `index.html` for the page; null for none. */
@@ -183,8 +185,14 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const artifactRoutes: RouteHandler[] = [];
   const streamRoutes = new Map<string, StreamHandler>();
   const controlRoutes = new Map<string, RouteHandler & { route: ControlRoute<unknown, unknown> }>();
+  /** This environment's ID for the ping, left out before the store gave one. */
+  const environmentOf = (): { environment?: string } => {
+    const id = page?.environment?.() ?? null;
+
+    return id === null ? {} : { environment: id };
+  };
   const pageRoutes = page === undefined ? [] : [
-    handleRoute(PAGE_PING, (_input, { page: caller }) => ({ status: 200, body: { build: options.build ?? '', signedIn: caller!.signedIn } })),
+    handleRoute(PAGE_PING, (_input, { page: caller }) => ({ status: 200, body: { build: options.build ?? '', signedIn: caller!.signedIn, ...environmentOf(), protocol: PROTOCOL, local: caller!.local } })),
     handleRoute(APP_SHORTCUT, (query, { page: caller }) => shortcutDownload(query, caller!.origin)),
     handleRoute(EXTENSION_DOWNLOAD, (_query, { remote, page: caller }) => {
       const download = page.browser?.download(remote ? caller!.origin : null) ?? null;
@@ -215,7 +223,8 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }),
     ...(options.onRestart === undefined ? [] : [handleRoute(RESTART, async () => options.onRestart!())]),
   ];
-  const isDeclared = (path: string): boolean => routes.has(path) || streamRoutes.has(path) || controlRoutes.has(path) || artifactRoutes.some((one) => one.route.path === path);
+  // The router answers a page's pairing itself (`pairPage`), before any sign-in.
+  const isDeclared = (path: string): boolean => path === PAGE_PAIR_PAGE.path || routes.has(path) || streamRoutes.has(path) || controlRoutes.has(path) || artifactRoutes.some((one) => one.route.path === path);
 
   for (const handler of [...(options.routes ?? []), ...lifecycleRoutes, ...pageRoutes]) {
     if (isDeclared(handler.route.path)) {
@@ -242,7 +251,9 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     const logUpload = upload === null ? null : uploadLog(request, url, upload, options.log);
     const artifactRoute = artifactRoutes.find((one) => path.startsWith(one.route.path));
     const stream = streamRoutes.get(path);
-    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (request.method === 'GET' && (declared?.route.method === 'GET' || stream !== undefined));
+    // A preflight of another environment's page, and its pairing, which carry no cookie of this environment yet.
+    const crossOrigin = (request.method === 'OPTIONS' && (declared !== undefined || stream !== undefined || path === PAGE_PAIR_PAGE.path)) || (request.method === 'POST' && path === PAGE_PAIR_PAGE.path);
+    const isPageRoute = crossOrigin || path === '/' || path === '/page' || path.startsWith('/page/') || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (request.method === 'GET' && (declared?.route.method === 'GET' || stream !== undefined));
     // A post with the page's cookie, or a declared upload, and without the server token is the page's: one of its commands, or 404.
     const pagePost = request.method === 'POST' && request.headers.authorization === undefined && (request.headers.cookie !== undefined || upload !== null);
 
@@ -273,6 +284,38 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
     if (remote) {
       response.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
+
+    // Another environment's page in this tailnet may read and post here with credentials; the sign-in its cookie holds still decides each request.
+    const asked = request.headers.origin;
+    // Another page of this tailnet, whose own cookie this request must carry; any other origin is checked as this page's.
+    const otherPage = tailnetPage(asked, origin, remoteOf()) ? asked : undefined;
+
+    // What a remote request is answered with depends on its Origin, so a cached answer for one origin never serves another.
+    if (remote) {
+      response.setHeader('Vary', 'Origin');
+    }
+
+    if (otherPage !== undefined) {
+      response.setHeader('Access-Control-Allow-Origin', otherPage);
+      response.setHeader('Access-Control-Allow-Credentials', 'true');
+      response.setHeader('Access-Control-Expose-Headers', 'ETag');
+    }
+
+    if (request.method === 'OPTIONS') {
+      if (otherPage !== undefined) {
+        response.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, If-None-Match', 'Access-Control-Max-Age': '600' });
+        response.end();
+      } else {
+        json(response, 403, { error: 'Only a page in this tailnet may ask.', code: REFUSAL.origin });
+      }
+
+      return true;
+    }
+
+    if (request.method === 'POST' && path === PAGE_PAIR_PAGE.path) {
+      pairPage(request, response, origin, remoteOf(), page.access, page.environment?.() ?? null, (signIn) => streams.endSignIn(signIn));
+      return true;
     }
 
     if (request.method === 'GET' && path === '/') {
@@ -306,7 +349,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    const sendAsset = (name: string): void => sendPageAsset(request, response, name, page.asset(name), options.build ?? '', page.browser?.iframeEnabled?.() === true);
+    const sendAsset = (name: string): void => sendPageAsset(request, response, name, page.asset(name), options.build ?? '', page.browser?.iframeEnabled?.() === true, origin, remoteOf());
 
     // The installed page's manifest, icons, service worker and offline page, which a browser fetches without the cookie.
     if (request.method === 'GET' && path.startsWith('/page/') && publicPageFile(path.slice('/page/'.length))) {
@@ -316,7 +359,13 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
     const read = request.method === 'GET' && declared?.route.method === 'GET';
     const optionalCookie = read && declared.route.access.cookie === 'optional';
-    const signedIn = page.access.allows(request.headers.cookie, origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']));
+    // A read without `Origin` that names a page key, as a picture on another environment's page, uses the sign-in that opened the key's stream.
+    const named = url.searchParams.get('pageKey');
+    const keyOwner = asked === undefined && named !== null && page.isPage(named) ? streams.signInOf(named) : null;
+    const caller = page.access.signIn(request.headers.cookie, origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']), otherPage, keyOwner);
+    const signedIn = caller !== null;
+    // Local-only authority: this environment's own page, on this computer, at 127.0.0.1 or at its tailnet name through tailscale serve.
+    const local = caller !== null && caller.pageOrigin === null && (!remote || fromThisMachine(request.headers, remoteOf()));
 
     if (!optionalCookie && !signedIn) {
       logUpload?.('401', remote ? 'remote' : 'local', 0);
@@ -326,7 +375,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
     // Each signed-in request renews the cookie's Max-Age, as it renews the sign-in, so a computer in use stays signed in.
     if (!optionalCookie) {
-      response.setHeader('Set-Cookie', pageCookie(cookieValue(request.headers.cookie, PAGE_COOKIE)!, remote));
+      response.setHeader('Set-Cookie', pageCookie(caller!.value, remote, caller!.pageOrigin));
     }
 
     // The browser extension's routes through the page's origin, with the page's sign-in, which the extension's requests carry as the browser's
@@ -358,21 +407,23 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
      * stream of the same sign-in and from the same place, so one device never reads what another device's page has open.
      */
     const keyRefusal = (key: unknown): RefusalBody | null =>
-      typeof key !== 'string' || !page.isPage(key) ? pageClosed().body : !streams.heldBy(key, origin, page.access.sessionOf(request.headers.cookie)) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
+      typeof key !== 'string' || !page.isPage(key) ? pageClosed().body : !streams.heldBy(key, origin, caller?.hash ?? null) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
     /**
      * Why a declared route is refused before its input is read: a `POST` from another origin than the page's, or a local-only route from a paired
      * device; null otherwise. A read needs no `Origin`, which a browser leaves off a same-origin `GET`.
      */
     const callerRefusal = (route: { method: string; access: Pick<Access, 'localOnly'> }): RefusalBody | null =>
-      route.method === 'POST' && request.headers.origin !== origin.origin
+      route.method === 'POST' && asked !== (caller?.pageOrigin ?? origin.origin)
         ? { error: 'The page posts only from its own origin.', code: REFUSAL.origin }
-        : remote && route.access.localOnly
+        : !local && route.access.localOnly
           ? { error: 'Do this from the page on the computer that runs Volant Code.', code: REFUSAL.localOnly }
           : null;
     /** Why a route is refused for its page key: null for one that names none, or for this sign-in's own open page. */
     const scopeRefusal = (access: Pick<Access, 'scope'>): RefusalBody | null => (access.scope === 'none' ? null : keyRefusal(pageKey));
     // A route that names no page key gets none.
-    const contextOf = (access: Pick<Access, 'scope'>): RouteContext => ({ key: access.scope === 'none' ? '' : pageKey, remote, scopes: page.scopes });
+    // A route treats this computer's own page at its tailnet name as this computer's, not as a paired device's.
+    const remoteCaller = remote && !local;
+    const contextOf = (access: Pick<Access, 'scope'>): RouteContext => ({ key: access.scope === 'none' ? '' : pageKey, remote: remoteCaller, scopes: page.scopes });
 
     // A declared stream: checked against its access and its page key's owner before its query is parsed and it opens.
     if (stream !== undefined) {
@@ -383,7 +434,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       } else if (refused !== null) {
         json(response, 403, refused);
       } else {
-        const malformed = stream.open({ request, response, origin, signIn: page.access.sessionOf(request.headers.cookie), key: contextOf(stream.route.access).key, scopes: page.scopes }, queryOf(url.searchParams));
+        const malformed = stream.open({ request, response, origin, signIn: caller?.hash ?? null, key: contextOf(stream.route.access).key, scopes: page.scopes }, queryOf(url.searchParams));
 
         if (malformed !== null) {
           json(response, 400, { error: malformed, code: REFUSAL.invalidInput });
@@ -422,7 +473,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         const context = contextOf(route.access);
 
         if (optionalCookie || route.response === 'download') {
-          context.page = { origin: origin.origin, signedIn };
+          context.page = { origin: origin.origin, signedIn, local };
         }
 
         const answer = declared.answer(route.response === 'download' ? url.search : queryOf(url.searchParams), context);
@@ -439,7 +490,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
             if (declared.route.access.scope === 'none' && !stillAllowed()) {
               unsent();
               json(response, 403, DEVICE_GONE);
-            } else if (route.access.scope === 'none' && !page.access.allows(request.headers.cookie, origin)) {
+            } else if (route.access.scope === 'none' && (caller === null || !page.access.signedIn(caller.hash, origin))) {
               unsent();
               json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
             } else if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
@@ -463,7 +514,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           const now = stillAllowed() ? keyRefusal(key) : DEVICE_GONE;
 
           if (typeof key === 'string' && now === null) {
-            Promise.resolve(declared.answer(body, { key, remote, scopes: page.scopes })).then(
+            Promise.resolve(declared.answer(body, { key, remote: remoteCaller, scopes: page.scopes })).then(
               (reply) => json(response, reply.status, reply.body),
               (error: unknown) => failed(response, error),
             );

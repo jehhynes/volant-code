@@ -1,8 +1,10 @@
 // The page's sign-in as a browser meets it: the link or pairing code exchanged for its cookie, and the answer without one.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
-import { deviceLabel, PAGE_CSP, pageCookie, PAIR_CSP, pairHtml, SIGNED_OUT_HTML } from './pageAccess.js';
-import type { PageAccess, PageOrigin } from './pageAccess.js';
+import { PAGE_PAIR_PAGE, PROTOCOL } from '@volant/shared/routes/pageRoutes';
+import { failed, json, readJson } from '../routes/jsonReplies.js';
+import { deviceLabel, PAGE_CSP, pageCookie, PAIR_CSP, pairHtml, SIGNED_OUT_HTML, tailnetPage } from './pageAccess.js';
+import type { PageAccess, PageOrigin, RemoteAccess } from './pageAccess.js';
 
 /**
  * `GET /page`: exchanges a page link's one-time token, or on a remote host a pairing code, for the page's sign-in cookie, ends the open pages of
@@ -51,4 +53,43 @@ export function refuseSignedOut(response: ServerResponse, page: boolean, remote:
     response.writeHead(401, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify({ error: 'unauthorized', code: REFUSAL.signedOut }));
   }
+}
+
+/**
+ * `POST /v1/page/pair-page`: another environment's page in this tailnet exchanges a pairing code this environment gave out for a sign-in bound
+ * to its origin, under that origin's cookie, through an allowed remote host and login; it answers this environment's ID and protocol.
+ */
+export function pairPage(request: IncomingMessage, response: ServerResponse, origin: PageOrigin, remote: RemoteAccess, access: PageAccess, environment: string | null, endSignIn: (signIn: string | null) => void): void {
+  const asked = request.headers.origin;
+
+  // Checked before the body is read, so a refused origin uses no code and no attempt.
+  if (!tailnetPage(asked, origin, remote) || environment === null || !/^application\/json\b/.test(request.headers['content-type'] ?? '')) {
+    json(response, 403, { error: 'Pair another page from a page in this tailnet, reached through tailscale serve.', code: REFUSAL.origin });
+    return;
+  }
+
+  readJson(request).then(
+    (body) => {
+      const input = PAGE_PAIR_PAGE.input.parse(body);
+
+      if ('error' in input) {
+        json(response, 400, { error: input.error, code: REFUSAL.invalidInput });
+        return;
+      }
+
+      // The sign-in this one replaces, whose open pages end with it.
+      const previous = access.sessionOf(request.headers.cookie, asked);
+      const cookie = access.exchangeCode(input.value.code, request.headers.cookie, origin, deviceLabel(request.headers['user-agent']), asked);
+
+      if (cookie === null) {
+        json(response, 403, { error: 'That code is wrong or has expired. Take a new one from Pair a device on that environment.', code: REFUSAL.wrongCode });
+        return;
+      }
+
+      endSignIn(previous);
+      response.setHeader('Set-Cookie', pageCookie(cookie, true, asked));
+      json(response, 200, { environment, protocol: PROTOCOL });
+    },
+    (error: unknown) => failed(response, error),
+  );
 }

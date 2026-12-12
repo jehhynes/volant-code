@@ -38,7 +38,7 @@ describe('RemoteAccessReader', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(r.reader.current().hosts).toEqual([]);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(r.reader.current()).toEqual({ hosts: ['pc.tail1234.ts.net'], logins: ['alex@example.com'] });
+    expect(r.reader.current()).toEqual({ hosts: ['pc.tail1234.ts.net'], logins: ['alex@example.com'], machine: { host: 'pc.tail1234.ts.net', addresses: [] } });
     expect(r.lines).toHaveLength(2);
     expect(r.calls()).toBe(3);
 

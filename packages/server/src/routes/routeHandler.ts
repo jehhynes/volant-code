@@ -31,7 +31,7 @@ export interface RouteContext {
   key: string;
   remote: boolean;
   /** The checked origin and sign-in for a download or a read with an optional cookie. */
-  page?: { origin: string; signedIn: boolean };
+  page?: { origin: string; signedIn: boolean; local: boolean };
   /** The pages' scopes, which the router checks a `work-item` or `session` route against; the page port's alone. */
   scopes?: ScopeSource;
 }

@@ -19,6 +19,8 @@ export interface DeviceView {
   label: string;
   host: string | null;
   login: string | null;
+  /** The origin of another environment's page this sign-in serves; null for this environment's own page. */
+  pageOrigin: string | null;
   createdAt: number;
   usedAt: number;
   current: boolean;
@@ -43,7 +45,7 @@ export const DEVICES: Route<Record<string, never>, { devices: DeviceView[] }> = 
   path: `${PAGE_COMMAND_PATH}page-devices`,
   input: nothing,
   response: objectOf<{ devices: DeviceView[] }>({
-    devices: arrayOf(objectOf<DeviceView>({ id: stringSchema, label: stringSchema, host: nullOr(stringSchema), login: nullOr(stringSchema), createdAt: numberSchema, usedAt: numberSchema, current: booleanSchema })),
+    devices: arrayOf(objectOf<DeviceView>({ id: stringSchema, label: stringSchema, host: nullOr(stringSchema), login: nullOr(stringSchema), pageOrigin: nullOr(stringSchema), createdAt: numberSchema, usedAt: numberSchema, current: booleanSchema })),
   }),
   access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,

@@ -27,7 +27,7 @@ export class RemoteAccessReader {
   /** Counts reads, so a Tailscale answer for an earlier read is dropped. */
   private reads = 0;
   /** Tailscale's name and owner as last read, kept while web.tailscale stays on, so a change of the lists does not drop them until it answers again. */
-  private tailscale: { host: string; login: string } | null = null;
+  private tailscale: { host: string; login: string; addresses: string[] } | null = null;
   private changed: () => void = () => {};
   private retry: ReturnType<typeof setTimeout> | null = null;
 
@@ -89,7 +89,7 @@ export class RemoteAccessReader {
   #allowed(web: RemoteSettings): RemoteAccess {
     return this.tailscale === null
       ? { hosts: [...web.allowedHosts], logins: [...web.allowedLogins] }
-      : { hosts: [...new Set([this.tailscale.host, ...web.allowedHosts])], logins: [...new Set([...web.allowedLogins, this.tailscale.login])] };
+      : { hosts: [...new Set([this.tailscale.host, ...web.allowedHosts])], logins: [...new Set([...web.allowedLogins, this.tailscale.login])], machine: { host: this.tailscale.host, addresses: this.tailscale.addresses } };
   }
 
   /** Asks Tailscale for this machine's name and owner, and asks again later while it does not answer; `retrying` logs only a change. */

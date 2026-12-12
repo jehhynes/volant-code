@@ -12,9 +12,9 @@ export function tailscaleCli(platform: NodeJS.Platform = process.platform): Tail
 
 /**
  * This machine's Tailscale name and its owner's login from `tailscale status --json`: `Self.DNSName` without its
- * final dot, and the `LoginName` of `Self.UserID` in `User`, both lowercased; or why not.
+ * final dot, and the `LoginName` of `Self.UserID` in `User`, both lowercased, and its Tailscale addresses (`Self.TailscaleIPs`); or why not.
  */
-export async function tailscaleIdentity(exec: Exec, cli: TailscaleCli): Promise<{ host: string; login: string } | { error: string }> {
+export async function tailscaleIdentity(exec: Exec, cli: TailscaleCli): Promise<{ host: string; login: string; addresses: string[] } | { error: string }> {
   let result = await exec('tailscale', ['status', '--json'], { timeoutMs: 10_000 });
   const installed = cli.installed;
 
@@ -31,7 +31,7 @@ export async function tailscaleIdentity(exec: Exec, cli: TailscaleCli): Promise<
   }
 
   try {
-    const status = JSON.parse(result.stdout) as { BackendState?: unknown; Self?: { DNSName?: unknown; UserID?: unknown }; User?: Record<string, { LoginName?: unknown }> };
+    const status = JSON.parse(result.stdout) as { BackendState?: unknown; Self?: { DNSName?: unknown; UserID?: unknown; TailscaleIPs?: unknown }; User?: Record<string, { LoginName?: unknown }> };
     const host = typeof status.Self?.DNSName === 'string' ? status.Self.DNSName.replace(/\.$/, '').toLowerCase() : '';
     const userId = status.Self?.UserID;
     // A user ID can be larger than a JavaScript number holds exactly, so the owner is the one user whose key reads as the same number, and none
@@ -51,7 +51,9 @@ export async function tailscaleIdentity(exec: Exec, cli: TailscaleCli): Promise<
       return { error: "Tailscale named no login for this machine's owner" };
     }
 
-    return { host, login: login.toLowerCase() };
+    const addresses = Array.isArray(status.Self?.TailscaleIPs) ? status.Self.TailscaleIPs.filter((one): one is string => typeof one === 'string') : [];
+
+    return { host, login: login.toLowerCase(), addresses };
   } catch {
     return { error: 'tailscale status did not answer JSON' };
   }

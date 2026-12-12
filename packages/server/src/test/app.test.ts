@@ -365,7 +365,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec } });
 
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
-    expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'] });
+    expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
     expect(lines).toContain('page: served to other devices as https://pc.tail1.ts.net through tailscale serve');
     // The Tailscale login is personal, so the log leaves it out.
     expect(lines.join('\n')).not.toContain('alex@example.com');
@@ -403,7 +403,7 @@ describe('createServerApp', () => {
 
     writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
-    expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'] });
+    expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
     expect(lines).toContain('page: served to other devices as https://pc.tail1.ts.net through tailscale serve');
     // The Tailscale login is personal, so the log leaves it out.
     expect(lines.join('\n')).not.toContain('alex@example.com');
@@ -411,7 +411,7 @@ describe('createServerApp', () => {
     // A change of the lists with web.tailscale still on keeps Tailscale's name and owner while it asks again.
     writeSettings({ sessions: { installHooks: false }, web: { allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (asked === 2 ? true : null));
-    expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net'], logins: ['a@example.com', 'alex@example.com'] });
+    expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
 
     // A change elsewhere in the file reads nothing again; the page's settings-reloaded event shows the reload ran.
     const before = changed;

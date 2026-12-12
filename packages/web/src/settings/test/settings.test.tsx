@@ -345,8 +345,8 @@ describe('Settings on the web page', () => {
 
   it('lists the paired devices on Devices once it shows, signs one out, and pairs a device with a QR code and code, showing a refusal', async () => {
     const now = Date.now();
-    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', createdAt: now, usedAt: now, current: false };
-    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, createdAt: now, usedAt: now, current: true };
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://laptop.tail.ts.net', createdAt: now, usedAt: now, current: false };
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true };
 
     answers['page-devices'] = { status: 200, body: { devices: [phone, own] } };
     answers['page-pair'] = { status: 409, body: { error: 'Pairing a device needs remote access.' } };
@@ -358,6 +358,8 @@ describe('Settings on the web page', () => {
     expect(named('page-devices')).toHaveLength(1);
     expect(texts('.settings-devices .device-name')).toEqual(['Android · Chrome', 'Windows · Edge (this browser)']);
     expect(texts('.settings-devices .device-detail').map((text) => text?.split(' · ')[0])).toEqual(['pc.tail.ts.net as alex@example.com', 'This computer']);
+    // A sign-in another environment's page holds names that page.
+    expect(texts('.settings-devices .device-detail')[0]).toContain(' · for the page at https://laptop.tail.ts.net · ');
     // The list is its own section, before Remote access.
     expect(host.querySelector('.settings-devices')?.closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Paired devices');
 
@@ -764,7 +766,7 @@ describe('Settings on the web page', () => {
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
     answers['page-settings-read'] = { status: 200, body: config(undefined, { settings: { path: 'C:/s.json', version: null, value: undefined, error: 'Unexpected token } in JSON at position 4' } }) };
-    answers['page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', createdAt: Date.now(), usedAt: Date.now(), current: false }] } };
+    answers['page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: Date.now(), usedAt: Date.now(), current: false }] } };
     const { pane } = start();
 
     pane.open('devices');

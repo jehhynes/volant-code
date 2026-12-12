@@ -76,6 +76,8 @@ export const MIGRATIONS: readonly string[] = [
     createdAt INTEGER NOT NULL,
     copiedFrom TEXT
   );`,
+  // 121: the origin of the page a sign-in serves, when it is another environment's page; null for this environment's own.
+  'ALTER TABLE pageSessions ADD COLUMN pageOrigin TEXT;',
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -186,7 +188,8 @@ export const SCHEMA = `
     usedAt INTEGER NOT NULL,
     label TEXT NOT NULL DEFAULT '',
     host TEXT,
-    login TEXT
+    login TEXT,
+    pageOrigin TEXT
   );
 
   CREATE TABLE pagePrefs (

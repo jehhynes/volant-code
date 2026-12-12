@@ -10,8 +10,9 @@ import { openFileSync } from '../files/openFile.js';
 import type { OpenedFd } from '../files/openFile.js';
 import { ARTIFACT_CSP } from '../files/artifactFiles.js';
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
-import { PAGE_CSP } from '../access/pageAccess.js';
-import { json, takesGzip } from './jsonReplies.js';
+import { pageCsp } from '../access/pageAccess.js';
+import type { PageOrigin, RemoteAccess } from '../access/pageAccess.js';
+import { json, takesGzip, vary } from './jsonReplies.js';
 import { NO_ARTIFACT } from './commandResult.js';
 
 /** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */
@@ -102,7 +103,7 @@ export function sendArtifact(response: ServerResponse, file: ArtifactFile | null
   response.writeHead(200, {
     'Content-Type': file.mime,
     'Cache-Control': 'no-cache',
-    Vary: 'Origin',
+    Vary: vary(response, 'Origin'),
     ...(file.sandboxed ? { 'Content-Security-Policy': `${ARTIFACT_CSP}; connect-src ${asked.files}` } : {}),
     ...(asked.origin === 'null' ? { 'Access-Control-Allow-Origin': 'null' } : {}),
   });
@@ -127,9 +128,10 @@ export interface PageAsset {
 
 /**
  * Sends a file of the page under the page's own headers: 404 for none. `index.html` carries the server's build, so the page can tell when a
- * restarted server serves another page, and an `ETag` the browser asks with; `framed` lets the browser extension frame the page.
+ * restarted server serves another page, and an `ETag` the browser asks with; `framed` lets the browser extension frame the page; its CSP is the
+ * one for where it is served (`pageCsp`).
  */
-export function sendPageAsset(request: IncomingMessage, response: ServerResponse, name: string, asset: PageAsset | null, build: string, framed: boolean): void {
+export function sendPageAsset(request: IncomingMessage, response: ServerResponse, name: string, asset: PageAsset | null, build: string, framed: boolean, origin: PageOrigin, remote: RemoteAccess): void {
   if (asset === null) {
     json(response, 404, { error: 'not found' });
     return;
@@ -137,7 +139,8 @@ export function sendPageAsset(request: IncomingMessage, response: ServerResponse
 
   const gzip = asset.gzip !== undefined && takesGzip(request.headers['accept-encoding']);
   const body = name === 'index.html' ? String(asset.body).replaceAll('{{build}}', build) : asset.body;
-  const csp = framed ? PAGE_CSP.replace("frame-ancestors 'none'", `frame-ancestors chrome-extension://${BROWSER_EXTENSION_ID}`) : PAGE_CSP;
+  const own = pageCsp(origin, remote);
+  const csp = framed ? own.replace("frame-ancestors 'none'", `frame-ancestors chrome-extension://${BROWSER_EXTENSION_ID}`) : own;
   // A 304 keeps the browser's cached CSP, so the validator must change with the framing policy too.
   const etag = name === 'index.html' ? { ETag: `"${createHash('sha256').update(body).update(csp).digest('base64url').slice(0, 22)}"` } : {};
 
@@ -152,7 +155,7 @@ export function sendPageAsset(request: IncomingMessage, response: ServerResponse
     'Cache-Control': asset.immutable === true ? 'private, max-age=31536000, immutable' : 'no-cache',
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': csp,
-    ...(asset.gzip === undefined ? {} : { Vary: 'Accept-Encoding' }),
+    ...(asset.gzip === undefined ? {} : { Vary: vary(response, 'Accept-Encoding') }),
     ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
     ...etag,
   });

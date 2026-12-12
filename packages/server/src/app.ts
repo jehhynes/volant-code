@@ -15,6 +15,8 @@ import type { PageConsole } from './sessions/console.js';
 
 export interface PageAppDeps {
   access: Store['access'];
+  /** This environment's ID. */
+  environment?(): string;
   now(): number;
   remote: Pick<RemoteAccessReader, 'current' | 'onChange'>;
   address: Pick<PageAddress, 'attach'>;
@@ -49,6 +51,7 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
     conversation: (key, write) => deps.pageEvents.open(key, write),
     page: {
       access: new PageAccess(deps.access, deps.now),
+      ...(deps.environment === undefined ? {} : { environment: deps.environment }),
       remote: () => deps.remote.current(),
       asset: deps.asset,
       opened: (installed, _remote, signIn) => {

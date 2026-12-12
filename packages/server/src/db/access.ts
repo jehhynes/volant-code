@@ -1,20 +1,25 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 
-/** The device a web page sign-in belongs to: its name, and the remote host and login a paired device came through, null on this computer. */
+/**
+ * The device a web page sign-in belongs to: its name, the remote host and login a paired device came through, null on this computer, and the
+ * origin of another environment's page it serves, null for this environment's own page.
+ */
 export interface PageDevice {
   label: string;
   host: string | null;
   login: string | null;
+  pageOrigin?: string | null;
 }
 
 /** A remembered web page sign-in: its cookie's SHA-256, when it was made and last used, and its device. */
 export interface PageSession extends PageDevice {
+  pageOrigin: string | null;
   hash: string;
   createdAt: number;
   usedAt: number;
 }
 
-const COLUMNS = 'hash, createdAt, usedAt, label, host, login';
+const COLUMNS = 'hash, createdAt, usedAt, label, host, login, pageOrigin';
 /** The order the device list shows and trimming keeps: the sign-in used last first. */
 const NEWEST = 'usedAt DESC, createdAt DESC';
 
@@ -40,7 +45,7 @@ export function decodePageSession(row: Record<string, unknown>): PageSession {
     return value;
   };
 
-  return { hash: text('hash'), createdAt: time('createdAt'), usedAt: time('usedAt'), label: text('label'), host: optionalText('host'), login: optionalText('login') };
+  return { hash: text('hash'), createdAt: time('createdAt'), usedAt: time('usedAt'), label: text('label'), host: optionalText('host'), login: optionalText('login'), pageOrigin: row['pageOrigin'] === undefined ? null : optionalText('pageOrigin') };
 }
 
 /** The web page's sign-ins and their devices, in the `pageSessions` table. */
@@ -56,7 +61,7 @@ export class AccessQueries {
   constructor(db: DatabaseSync) {
     this.#get = db.prepare(`SELECT ${COLUMNS} FROM pageSessions WHERE hash = ?`);
     this.#list = db.prepare(`SELECT ${COLUMNS} FROM pageSessions ORDER BY ${NEWEST}`);
-    this.#save = db.prepare(`INSERT INTO pageSessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (hash) DO UPDATE SET usedAt = excluded.usedAt`);
+    this.#save = db.prepare(`INSERT INTO pageSessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (hash) DO UPDATE SET usedAt = excluded.usedAt`);
     this.#rename = db.prepare('UPDATE pageSessions SET label = ? WHERE hash = ? AND label = ?');
     this.#delete = db.prepare('DELETE FROM pageSessions WHERE hash = ?');
     this.#deleteAll = db.prepare('DELETE FROM pageSessions');
@@ -77,7 +82,7 @@ export class AccessQueries {
 
   /** Stores a sign-in with its device, or for one already stored only the time it was last used. */
   savePageSession(hash: string, at: number, device: PageDevice = { label: '', host: null, login: null }): void {
-    this.#save.run(hash, at, at, device.label, device.host, device.login);
+    this.#save.run(hash, at, at, device.label, device.host, device.login, device.pageOrigin ?? null);
   }
 
   /** Renames a sign-in's device from `from` to `to`; false when it has another name by then, or no sign-in has the hash. */

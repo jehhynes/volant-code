@@ -7,7 +7,7 @@ import { AccessQueries, decodePageSession } from '../access.js';
 import { Store } from '../store.js';
 import { migrated } from './migrated.js';
 
-const ROW = { hash: 'h', createdAt: 100, usedAt: 200, label: 'Mac · Safari', host: null, login: null };
+const ROW = { hash: 'h', createdAt: 100, usedAt: 200, label: 'Mac · Safari', host: null, login: null, pageOrigin: null };
 
 describe('decodePageSession', () => {
   it('reads a sign-in on this computer and one paired through a remote host', () => {
@@ -44,8 +44,8 @@ describe('AccessQueries', () => {
     access.savePageSession('a', 100);
     access.savePageSession('b', 200, { label: 'Android · Chrome', host: 'pc.example.com', login: 'someone@example.com' });
     expect(access.pageSessions()).toEqual([
-      { hash: 'b', createdAt: 200, usedAt: 200, label: 'Android · Chrome', host: 'pc.example.com', login: 'someone@example.com' },
-      { hash: 'a', createdAt: 100, usedAt: 100, label: '', host: null, login: null },
+      { hash: 'b', createdAt: 200, usedAt: 200, label: 'Android · Chrome', host: 'pc.example.com', login: 'someone@example.com', pageOrigin: null },
+      { hash: 'a', createdAt: 100, usedAt: 100, label: '', host: null, login: null, pageOrigin: null },
     ]);
   });
 

@@ -29,17 +29,67 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export type PageSessions = Pick<AccessQueries, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'deletePageSessions' | 'trimPageSessions'>;
 
 /**
- * The Set-Cookie value that signs a browser in with a cookie value; `Secure` for a device that reaches the page
- * through a remote host, which is always HTTPS.
+ * The cookie that holds a sign-in: `vc_page` for this environment's own page, and for another environment's page at `pageOrigin` a name of
+ * its own, so a device signed in to both keeps both.
  */
-export function pageCookie(value: string, secure = false): string {
-  return `${PAGE_COOKIE}=${value}; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`;
+export function pageCookieName(pageOrigin: string | null): string {
+  return pageOrigin === null ? PAGE_COOKIE : `${PAGE_COOKIE}_${createHash('sha256').update(pageOrigin).digest('hex').slice(0, 16)}`;
+}
+
+/**
+ * The Set-Cookie value that signs a browser in with a cookie value, for this environment's own page or another's at `pageOrigin`; `Secure` for
+ * a device that reaches the page through a remote host, which is always HTTPS.
+ */
+export function pageCookie(value: string, secure = false, pageOrigin: string | null = null): string {
+  return `${pageCookieName(pageOrigin)}=${value}; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`;
+}
+
+/** The sign-in a request uses: its stored key, its cookie's value, and the other environment's page it serves, null for this one's. */
+export interface PageSignIn {
+  hash: string;
+  value: string;
+  pageOrigin: string | null;
+}
+
+/**
+ * Whether `asked`, a request's `Origin`, is another page in this environment's tailnet, reached through a remote host: `https://`, no port,
+ * and one machine name in the domain of this machine's Tailscale name, such as `https://laptop.example.ts.net` for `desktop.example.ts.net`.
+ */
+export function tailnetPage(asked: string | undefined, origin: PageOrigin, remote: RemoteAccess): asked is string {
+  const domain = tailnetDomain(remote);
+
+  if (asked === undefined || origin.host === null || asked === origin.origin || domain === null) {
+    return false;
+  }
+
+  const match = /^https:\/\/[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.(.+)$/.exec(asked);
+
+  return match !== null && match[2] === domain;
 }
 
 /** The names the page also answers as through `tailscale serve`, and the Tailscale logins a request through them must carry. */
 export interface RemoteAccess {
   hosts: readonly string[];
   logins: readonly string[];
+  /** This machine as Tailscale names it, once it answered: its name, whose domain is its tailnet's, and its Tailscale addresses. */
+  machine?: { host: string; addresses: readonly string[] } | undefined;
+}
+
+/** This machine's tailnet's domain, such as `example.ts.net`, from its Tailscale name; null before Tailscale named it. */
+export function tailnetDomain(remote: RemoteAccess): string | null {
+  const host = remote.machine?.host ?? '';
+
+  return host.includes('.') ? host.slice(host.indexOf('.') + 1) : null;
+}
+
+/**
+ * Whether a request through `tailscale serve` came from this machine itself: `X-Forwarded-For`, which serve sets from the connection, names one
+ * address, and it is one of this machine's Tailscale addresses. Anything missing or ambiguous is not.
+ */
+export function fromThisMachine(headers: IncomingHttpHeaders, remote: RemoteAccess): boolean {
+  const forwarded = headers['x-forwarded-for'];
+
+  return typeof forwarded === 'string' && !forwarded.includes(',') && (remote.machine?.addresses ?? []).includes(forwarded.trim());
 }
 
 /**
@@ -116,6 +166,7 @@ export function knownDevice(label: string): boolean {
 /** A remembered sign-in as the device list shows it: its ID, the start of its hash, its device, and when it was made and last used. */
 export interface PageDeviceView extends PageDevice {
   id: string;
+  pageOrigin: string | null;
   createdAt: number;
   usedAt: number;
 }
@@ -199,7 +250,7 @@ export class PageAccess {
    * A new cookie value for a token not used yet and not expired, given out for where the request came from, which it uses up; null otherwise.
    * The sign-in the request's Cookie header already holds is forgotten, so signing in again leaves no old cookie valid.
    */
-  exchange(token: string, header?: string, origin: PageOrigin = LOCAL_ORIGIN, label = ''): string | null {
+  exchange(token: string, header?: string, origin: PageOrigin = LOCAL_ORIGIN, label = '', pageOrigin: string | null = null): string | null {
     const entry = this.#tokens.get(token);
 
     this.#drop(token);
@@ -208,7 +259,7 @@ export class PageAccess {
       return null;
     }
 
-    const previous = cookieValue(header, PAGE_COOKIE);
+    const previous = cookieValue(header, pageCookieName(pageOrigin));
 
     if (previous !== null) {
       this.sessions.deletePageSessions(hashOf(previous));
@@ -216,7 +267,7 @@ export class PageAccess {
 
     const cookie = randomBytes(32).toString('hex');
 
-    this.sessions.savePageSession(hashOf(cookie), this.now(), { label, host: origin.host, login: origin.login });
+    this.sessions.savePageSession(hashOf(cookie), this.now(), { label, host: origin.host, login: origin.login, pageOrigin });
     this.sessions.trimPageSessions(this.now() - PAGE_SESSION_MS, PAGE_SESSIONS_KEPT);
     return cookie;
   }
@@ -225,7 +276,7 @@ export class PageAccess {
    * A typed pairing code, in any case and with or without its dash, exchanged as its token is, only through a remote host; null for a wrong one.
    * After `PAIR_CODE_TRIES` wrong codes every code given out is dropped, its link with it.
    */
-  exchangeCode(code: string, header: string | undefined, origin: PageOrigin, label: string): string | null {
+  exchangeCode(code: string, header: string | undefined, origin: PageOrigin, label: string, pageOrigin: string | null = null): string | null {
     const token = origin.host === null ? undefined : this.#codes.get(code.toUpperCase().replace(/[^A-Z0-9]/g, ''));
 
     if (token === undefined) {
@@ -240,7 +291,7 @@ export class PageAccess {
       return null;
     }
 
-    return this.exchange(token, header, origin, label);
+    return this.exchange(token, header, origin, label, pageOrigin);
   }
 
   /**
@@ -248,24 +299,50 @@ export class PageAccess {
    * comes from, which counts as a use. A sign-in whose name does not say its system and browser, as one made before names were kept, takes
    * `label` when that one does; a full name stays.
    */
-  allows(header: string | undefined, origin: PageOrigin = LOCAL_ORIGIN, label?: string): boolean {
-    const given = cookieValue(header, PAGE_COOKIE);
+  allows(header: string | undefined, origin: PageOrigin = LOCAL_ORIGIN, label?: string, asked?: string): boolean {
+    return this.signIn(header, origin, label, asked) !== null;
+  }
 
+  /**
+   * The sign-in a request uses, as `allows` checks it, or null. A request whose `Origin` (`asked`) is another page's uses only the cookie named
+   * for that page, given out for it. One without `Origin` that names a page key's stream (`keyOwner`, the stored key of the sign-in that opened
+   * it), as a picture, media or a download on another environment's page, uses the cookie that holds that sign-in when it carries it. Any
+   * other uses this environment's own page's cookie alone, and the key's check then refuses a key another sign-in holds.
+   */
+  signIn(header: string | undefined, origin: PageOrigin = LOCAL_ORIGIN, label?: string, asked?: string, keyOwner?: string | null): PageSignIn | null {
+    if (asked !== undefined && asked !== origin.origin) {
+      return this.#valid(cookieValue(header, pageCookieName(asked)), pageCookieName(asked), origin, label, asked);
+    }
+
+    if (asked === undefined && keyOwner != null) {
+      const name = cookieNames(header).find((one) => one.startsWith(PAGE_COOKIE) && hashOf(cookieValue(header, one) ?? '') === keyOwner);
+
+      if (name !== undefined) {
+        return this.#valid(cookieValue(header, name), name, origin, label, undefined);
+      }
+    }
+
+    return this.#valid(cookieValue(header, PAGE_COOKIE), PAGE_COOKIE, origin, label, null);
+  }
+
+  /** The sign-in a cookie holds when it is valid for where the request comes from and the page it serves, counting a use; null otherwise. */
+  #valid(given: string | null, name: string, origin: PageOrigin, label: string | undefined, pageOrigin: string | null | undefined): PageSignIn | null {
     if (given === null || !/^[0-9a-f]{64}$/.test(given)) {
-      return false;
+      return null;
     }
 
     const hash = hashOf(given);
     const session = this.sessions.pageSession(hash);
     const now = this.now();
 
-    if (session === null || session.host !== origin.host || session.login !== origin.login) {
-      return false;
+    // A cookie holds only the sign-in given out under its name, for the page it serves.
+    if (session === null || session.host !== origin.host || session.login !== origin.login || pageCookieName(session.pageOrigin) !== name || (pageOrigin !== undefined && session.pageOrigin !== pageOrigin)) {
+      return null;
     }
 
     if (now - session.usedAt > PAGE_SESSION_MS) {
       this.sessions.deletePageSessions(hash);
-      return false;
+      return null;
     }
 
     if (now - session.usedAt >= PAGE_SESSION_TOUCH_MS) {
@@ -276,19 +353,22 @@ export class PageAccess {
       this.sessions.renamePageSession(hash, session.label, label);
     }
 
-    return true;
+    return { hash, value: given, pageOrigin: session.pageOrigin };
   }
 
-  /** The stored key of the sign-in a Cookie header names, whether or not it is valid, or null for none. */
-  sessionOf(header: string | undefined): string | null {
-    const given = cookieValue(header, PAGE_COOKIE);
+  /**
+   * The stored key of the sign-in a Cookie header's cookie for this environment's own page, or for another's at `pageOrigin`, names, whether or
+   * not it is valid, or null for none.
+   */
+  sessionOf(header: string | undefined, pageOrigin: string | null = null): string | null {
+    const given = cookieValue(header, pageCookieName(pageOrigin));
 
     return given === null ? null : hashOf(given);
   }
 
   /** The remembered sign-ins, the one used last first, each with its ID, the first 8 characters of its hash. */
   devices(): PageDeviceView[] {
-    return this.sessions.pageSessions().map(({ hash, label, host, login, createdAt, usedAt }) => ({ id: deviceId(hash), label, host, login, createdAt, usedAt }));
+    return this.sessions.pageSessions().map(({ hash, label, host, login, pageOrigin, createdAt, usedAt }) => ({ id: deviceId(hash), label, host, login, pageOrigin, createdAt, usedAt }));
   }
 
   /** The stored key of the one sign-in with this ID, or null when none or several have it. */
@@ -358,6 +438,11 @@ export function pairHtml(wrong: boolean): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Volant Code</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:16px system-ui,sans-serif}main{max-width:24rem;padding:24px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{line-height:1.4}.wrong{color:#f48771}input,button{font:inherit;font-size:20px;padding:10px 12px;border-radius:4px;box-sizing:border-box;width:100%;margin-top:8px}input{background:#121314;color:#bfbfbf;border:1px solid #333536;text-transform:uppercase;letter-spacing:2px}button{background:#2f5eea;color:#ffffff;border:0}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}.wrong{color:#ad0707}input{background:#ffffff;color:#202020;border-color:#d8d8d8}}</style></head><body><main><h1>Pair this device</h1><p>On the computer that runs Volant Code, open the web page, choose More Actions, then Pair a device, and scan its code, or type the code it shows here.</p>${wrong ? '<p class="wrong" role="alert">That code is wrong or has expired. Get a new one from Pair a device.</p>' : ''}<form method="get" action="/page"><input name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="Pairing code" required><button type="submit">Pair</button></form></main><script>${PAIR_SCRIPT}</script></body></html>`;
 }
 
+/** The names of a Cookie header's cookies. */
+function cookieNames(header: string | undefined): string[] {
+  return (header ?? '').split(';').map((part) => part.trim().split('=')[0]!).filter((name) => name !== '');
+}
+
 /** A cookie's value from a Cookie header, or null. */
 export function cookieValue(header: string | undefined, name: string): string | null {
   for (const part of (header ?? '').split(';')) {
@@ -373,6 +458,22 @@ export function cookieValue(header: string | undefined, name: string): string | 
 
 /** The page's own CSP: its own scripts and its inline boot script by hash, styles and fonts, its artifact frames from this origin, and no network beyond the server. */
 export const PAGE_CSP = "default-src 'self'; script-src 'self' " + PAGE_SCRIPT_HASHES.join(' ') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data:; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+/**
+ * The page's CSP where it is served: on a remote host, its streams, reads, pictures, media and artifact frames may also come from the other
+ * machines of this machine's tailnet, the environments the page reaches; this computer's `127.0.0.1` page reaches only its own.
+ */
+export function pageCsp(origin: PageOrigin, remote: RemoteAccess): string {
+  const domain = tailnetDomain(remote);
+
+  if (origin.host === null || domain === null) {
+    return PAGE_CSP;
+  }
+
+  const others = `https://*.${domain}`;
+
+  return PAGE_CSP.replace(/(img-src|media-src|frame-src|connect-src) ([^;]+)/g, `$1 $2 ${others}`);
+}
 
 /** Whether a request's Host header names this server on the loopback, so a page reached through another name (DNS rebinding) is refused. */
 export function loopbackHost(host: string | undefined, port: number): boolean {

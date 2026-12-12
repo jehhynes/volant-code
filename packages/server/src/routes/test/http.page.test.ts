@@ -1,3 +1,4 @@
+import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { PAGE_ASSETS } from '@volant/web';
 import { pageAsset } from '../../install/pageAssets.js';
 import { gzipSync } from 'node:zlib';
@@ -199,6 +200,7 @@ describe('the web page routes', () => {
     const shown = (key: string): PageScope => ({ kind: 'page', key, folder, title: 'T', scopeGen: 3, workItemId: 4, cwd: folder, worktrees: [folder], sessionFolder: folder, sessionId: 's1' });
     const page: PageRoutes = {
       access: new PageAccess(store.access),
+      environment: () => '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f',
       remote: () => remoteAccess,
       browser: {
         iframeEnabled: () => iframe.enabled,
@@ -590,7 +592,7 @@ describe('the web page routes', () => {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0',
     });
 
-    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
+    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true, environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', protocol: PROTOCOL, local: true });
     expect(store.access.pageSession(hash)?.label).toBe('');
   });
 
@@ -603,7 +605,7 @@ describe('the web page routes', () => {
 
     const ping = await send(http.port, 'GET', '/page/ping', { Cookie: `vc_page=${cookie}` });
 
-    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
+    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true, environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', protocol: PROTOCOL, local: true });
     expect(store.access.pageSession(hash)?.usedAt).toBeGreaterThanOrEqual(now);
   });
 
@@ -613,7 +615,7 @@ describe('the web page routes', () => {
     const ping = await send(http.port, 'GET', '/page/ping', { Cookie: cookie });
 
     expect(ping.status).toBe(200);
-    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
+    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true, environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', protocol: PROTOCOL, local: true });
     expect(ping.headers).toMatchObject({ 'content-type': 'application/json', 'cache-control': 'no-store' });
     expect(ping.headers['set-cookie']).toBeUndefined();
     expect(ping.headers.vary).toBeUndefined();
@@ -623,7 +625,7 @@ describe('the web page routes', () => {
 
     expect(shown.headers['etag']).toMatch(/^"[\w-]{22}"$/);
     expect((await send(http.port, 'GET', '/page/', { Cookie: cookie, 'If-None-Match': String(shown.headers['etag']) })).status).toBe(304);
-    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { Cookie: 'vc_page=' + '0'.repeat(64) })).body)).toEqual({ build: 'b7', signedIn: false });
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { Cookie: 'vc_page=' + '0'.repeat(64) })).body)).toEqual({ build: 'b7', signedIn: false, environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', protocol: PROTOCOL, local: false });
 
     // The page's watchdog sees a named event; a comment never reaches its script.
     const text = await new Promise<string>((done) => {
@@ -696,7 +698,7 @@ describe('the web page routes', () => {
     expect((await send(http.port, 'GET', '/page/page.js', {})).status).toBe(401);
     const ping = await send(http.port, 'GET', '/page/ping', {});
     expect(ping.status).toBe(200);
-    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: false });
+    expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: false, environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', protocol: PROTOCOL, local: false });
     expect(ping.headers['set-cookie']).toBeUndefined();
     expect((await send(http.port, 'GET', '/page/ping', { Host: `evil.example:${http.port}` })).status).toBe(403);
     expect((await send(http.port, 'GET', '/page/manifest.webmanifest', { Host: `evil.example:${http.port}` })).status).toBe(403);
@@ -721,7 +723,7 @@ describe('the web page routes', () => {
     expect(root.status).toBe(303);
     expect(root.headers['location']).toBe('/page/');
     expect(root.headers['strict-transport-security']).toBe('max-age=31536000');
-    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', ts)).body)).toEqual({ build: 'b7', signedIn: false });
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', ts)).body)).toEqual({ build: 'b7', signedIn: false, environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', protocol: PROTOCOL, local: false });
     expect((await send(http.port, 'GET', '/page/manifest.webmanifest', ts)).status).toBe(200);
     expect((await send(http.port, 'GET', '/page/ping', { ...ts, 'X-Forwarded-Proto': 'http' })).status).toBe(403);
     expect((await send(http.port, 'GET', '/page/ping', { ...ts, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
@@ -742,6 +744,87 @@ describe('the web page routes', () => {
 
     expect(wrong.status).toBe(403);
     expect(wrong.body).toContain('That code is wrong or has expired.');
+  });
+
+  it("pairs another environment's page in the tailnet by code, under a cookie of its own bound to its origin, and answers it with CORS", async () => {
+    await serve();
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'], machine: { host: 'pc.tail.ts.net', addresses: ['100.64.0.1'] } };
+
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'X-Forwarded-Host': 'pc.tail.ts.net', 'Tailscale-User-Login': 'alex@example.com' };
+    const laptop = 'https://laptop.tail.ts.net';
+    const code = async (): Promise<string> => (JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body) as { code: string }).code;
+    const pairPage = (headers: Record<string, string>, body: unknown) => send(http.port, 'POST', '/v1/page/pair-page', { ...ts, ...headers }, body);
+
+    // A preflight from a page of this tailnet is answered; one from elsewhere, or from a name with a port, is not.
+    const preflight = await send(http.port, 'OPTIONS', '/page/ping', { ...ts, Origin: laptop, 'Access-Control-Request-Method': 'GET' });
+
+    expect([preflight.status, preflight.headers['access-control-allow-origin'], preflight.headers['access-control-allow-credentials']]).toEqual([204, laptop, 'true']);
+    expect((await send(http.port, 'OPTIONS', '/page/ping', { ...ts, Origin: 'https://evil.example.com' })).status).toBe(403);
+    expect((await send(http.port, 'OPTIONS', '/page/ping', { ...ts, Origin: `${laptop}:8443` })).status).toBe(403);
+
+    // Refused before the code is read, from another origin or without JSON, so the code still works.
+    const first = await code();
+
+    expect((await pairPage({ Origin: 'https://evil.example.com', 'Content-Type': 'application/json' }, { code: first })).status).toBe(403);
+    expect((await pairPage({ Origin: laptop, 'Content-Type': 'text/plain' }, { code: first })).status).toBe(403);
+    expect((await pairPage({ Origin: laptop, 'Content-Type': 'application/json' }, { code: 'AAAA-AAAA' })).status).toBe(403);
+
+    const paired = await pairPage({ Origin: laptop, 'Content-Type': 'application/json' }, { code: first });
+    const cookie = String(paired.headers['set-cookie']).split(';')[0]!;
+
+    expect([paired.status, JSON.parse(paired.body), paired.headers['access-control-allow-origin']]).toEqual([200, { environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', protocol: PROTOCOL }, laptop]);
+    expect(String(paired.headers['set-cookie'])).toMatch(/^vc_page_[0-9a-f]{16}=[0-9a-f]{64}; HttpOnly; Secure; SameSite=Strict; Path=\//);
+    // The code is used up.
+    expect((await pairPage({ Origin: laptop, 'Content-Type': 'application/json' }, { code: first })).status).toBe(403);
+
+    const ping = (headers: Record<string, string>) => send(http.port, 'GET', '/page/ping', { ...ts, ...headers }).then((answer) => [JSON.parse(answer.body).signedIn, JSON.parse(answer.body).local, answer.headers['access-control-allow-origin'], answer.headers['vary']]);
+
+    // The cookie signs in only the page it was paired for, never this environment's own page or another page of the tailnet.
+    expect(await ping({ Cookie: cookie, Origin: laptop })).toEqual([true, false, laptop, 'Origin']);
+    expect(await ping({ Cookie: cookie })).toEqual([false, false, undefined, 'Origin']);
+    expect(await ping({ Cookie: cookie, Origin: 'https://desk.tail.ts.net' })).toEqual([false, false, 'https://desk.tail.ts.net', 'Origin']);
+
+    // This computer's own page at its tailnet name is local; another device's, and another page's sign-in from this computer, are not.
+    const own = new URL((JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const here = { ...ts, 'X-Forwarded-For': '100.64.0.1' };
+    const ownCookie = String((await send(http.port, 'GET', `${own.pathname}${own.search}`, here)).headers['set-cookie']).split(';')[0]!;
+
+    expect(await ping({ ...here, Cookie: ownCookie })).toEqual([true, true, undefined, 'Origin']);
+    expect(await ping({ Cookie: ownCookie })).toEqual([true, false, undefined, 'Origin']);
+    expect(await ping({ ...here, Cookie: cookie, Origin: laptop })).toEqual([true, false, laptop, 'Origin']);
+    expect(await ping({ ...here, 'X-Forwarded-For': '100.64.0.1, 100.64.0.9', Cookie: ownCookie })).toEqual([true, false, undefined, 'Origin']);
+
+    // The paired page's stream, and a picture it shows, which carries no Origin, read with its own sign-in though the browser holds both cookies.
+    writeFileSync(join(dir, 'w1', 'shot.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { ...ts, Origin: laptop, Cookie: cookie } }, (response) => response.resume());
+
+    stream.on('error', () => {});
+    stream.end();
+    await until(() => (http.clients() === 1 ? true : null));
+
+    const both = `${ownCookie}; ${cookie}`;
+    const picture = '/v1/conversation/local-file?pageKey=page-1&path=shot.png';
+
+    expect((await send(http.port, 'GET', picture, { ...ts, Cookie: both })).status).toBe(200);
+    // This environment's own page cannot use the paired page's key.
+    expect((await send(http.port, 'GET', '/v1/conversation/local-file?pageKey=page-1&path=shot.png', { ...ts, Cookie: ownCookie })).status).toBe(403);
+    // A post from the paired page is taken; one from another page of the tailnet, or from this environment's own page, with the browser's
+    // cookies is not, nor a read from this page's own origin that names the paired page's key.
+    const focus = (headers: Record<string, string>) => send(http.port, 'POST', '/v1/conversation/page-focus', { ...ts, 'Content-Type': 'application/json', ...headers }, { pageKey: 'page-1', focused: true }).then((answer) => answer.status);
+
+    expect(await focus({ Origin: laptop, Cookie: both })).toBe(200);
+    expect(await focus({ Origin: 'https://desk.tail.ts.net', Cookie: both })).toBe(401);
+    expect(await focus({ Origin: 'https://pc.tail.ts.net', Cookie: both })).toBe(403);
+    expect(await focus({ Origin: 'https://pc.tail.ts.net', Cookie: cookie })).toBe(401);
+    expect((await send(http.port, 'GET', picture, { ...ts, Origin: 'https://pc.tail.ts.net', Cookie: both })).status).toBe(403);
+
+    // Pairing the same page again ends the open pages of the sign-in it replaces, and leaves this environment's own sign-in.
+    const again = await pairPage({ Origin: laptop, 'Content-Type': 'application/json', Cookie: both }, { code: await code() });
+
+    expect(again.status).toBe(200);
+    await until(() => (http.clients() === 0 ? true : null));
+    expect(await ping({ Cookie: cookie, Origin: laptop })).toEqual([false, false, laptop, 'Origin']);
+    expect(await ping({ Cookie: ownCookie })).toEqual([true, false, undefined, 'Origin']);
   });
 
   it('pairs a device only from this computer, by link or code once, with a Secure cookie bound to its host and login, and lists and revokes devices', async () => {

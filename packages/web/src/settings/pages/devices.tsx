@@ -107,7 +107,7 @@ export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers 
                   {one.current ? ' (this browser)' : ''}
                 </span>
                 <span class="device-detail">
-                  {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`} · last used {timeAt(one.usedAt, Date.now())}
+                  {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`}{one.pageOrigin === null ? '' : ` · for the page at ${one.pageOrigin}`} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>
               <button type="button" class="dialog-button secondary" title="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>

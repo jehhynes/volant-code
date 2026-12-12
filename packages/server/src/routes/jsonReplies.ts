@@ -33,6 +33,13 @@ export function readJson(request: IncomingMessage, emptyOk = false): Promise<unk
   });
 }
 
+/** The `Vary` header with `name` added to what the response already varies by, as `Origin` for another environment's page. */
+export function vary(response: ServerResponse, name: string): string {
+  const before = response.getHeader('Vary');
+
+  return before === undefined ? name : [...new Set([...String(before).split(/,\s*/), name])].join(', ');
+}
+
 export function json(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify(body));
@@ -76,12 +83,12 @@ export function jsonCompressed(request: IncomingMessage, response: ServerRespons
   const etag = reply.etag === undefined ? {} : { ETag: `"${reply.etag}${gzip ? '-gzip' : ''}"` };
 
   if (etag.ETag !== undefined && reply.status === 200 && request.headers['if-none-match'] === etag.ETag) {
-    response.writeHead(304, { ...etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
+    response.writeHead(304, { ...etag, 'Cache-Control': 'no-cache', Vary: vary(response, 'Accept-Encoding') });
     response.end();
     return;
   }
 
-  response.writeHead(reply.status, { 'Content-Type': 'application/json', 'Cache-Control': reply.noStore === true ? 'no-store' : 'no-cache', Vary: 'Accept-Encoding', ...etag, ...(gzip ? { 'Content-Encoding': 'gzip' } : {}) });
+  response.writeHead(reply.status, { 'Content-Type': 'application/json', 'Cache-Control': reply.noStore === true ? 'no-store' : 'no-cache', Vary: vary(response, 'Accept-Encoding'), ...etag, ...(gzip ? { 'Content-Encoding': 'gzip' } : {}) });
   response.end(gzip ? gzipSync(text) : text);
 }
 

@@ -1,15 +1,71 @@
-import type { DownloadRoute, PublicReadRoute } from './route.js';
-import { booleanSchema, objectOf, oneOf, stringSchema, type Schema } from './schema.js';
+import type { DownloadRoute, PublicReadRoute, Route } from './route.js';
+import { absentOr, arrayOf, booleanSchema, integerSchema, objectOf, oneOf, stringSchema, type Schema } from './schema.js';
+
+/**
+ * The protocol a page and an environment speak (docs/multi-environment.md § The page and its environments): each side states its own version,
+ * the oldest version of the other side it works with, and the capabilities it supports. Builds need not match.
+ */
+export interface Protocol {
+  version: number;
+  oldest: number;
+  capabilities: string[];
+}
+
+/** This build's protocol, the page's and the server's alike. */
+export const PROTOCOL: Protocol = { version: 1, oldest: 1, capabilities: [] };
+
+const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSchema, oldest: integerSchema, capabilities: arrayOf(stringSchema) });
+
+/**
+ * Whether two sides' protocols work together, or which side is too old: `environment` when the environment's version is below the page's oldest,
+ * `page` when the page's is below the environment's oldest. An environment that states no protocol is older than every page that checks one.
+ */
+export function protocolFit(page: Protocol, environment: Protocol | null): 'fits' | 'environment' | 'page' {
+  if (environment === null || environment.version < page.oldest) {
+    return 'environment';
+  }
+
+  return page.version < environment.oldest ? 'page' : 'fits';
+}
+
+export interface PagePing {
+  build: string;
+  signedIn: boolean;
+  /** The environment's ID (step 1), and its protocol; absent from a server older than both. */
+  environment?: string | undefined;
+  protocol?: Protocol | undefined;
+  /** The request came from the environment's own computer, which may pair devices and open VS Code. */
+  local?: boolean | undefined;
+}
 
 export const PAGE_PING = {
   method: 'GET',
   path: '/page/ping',
   input: objectOf({}),
-  response: objectOf<{ build: string; signedIn: boolean }>({ build: stringSchema, signedIn: booleanSchema }),
+  response: objectOf<PagePing>({ build: stringSchema, signedIn: booleanSchema, environment: absentOr(stringSchema), protocol: absentOr(protocolSchema), local: absentOr(booleanSchema) }),
   access: { scope: 'none', localOnly: false, cookie: 'optional' },
   cache: 'no-store',
   timeoutMs: 5_000,
-} satisfies PublicReadRoute<object, { build: string; signedIn: boolean }>;
+} satisfies PublicReadRoute<object, PagePing>;
+
+/** What an environment answers a page that paired with it: its ID and its protocol. */
+export interface PagePaired {
+  environment: string;
+  protocol: Protocol;
+}
+
+/**
+ * Pairs another environment's page with this one: the page at its own origin posts a pairing code this environment gave out, and gets a sign-in
+ * cookie for that origin (multi-environment.md § The page and its environments). Only through an allowed remote host and Tailscale login.
+ */
+export const PAGE_PAIR_PAGE = {
+  method: 'POST',
+  path: '/v1/page/pair-page',
+  input: objectOf<{ code: string }>({ code: stringSchema }),
+  response: objectOf<PagePaired>({ environment: stringSchema, protocol: protocolSchema }),
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: 10_000,
+} satisfies Route<{ code: string }, PagePaired, 'POST'>;
 
 const shortcutBrowser = oneOf('chrome', 'edge');
 const shortcutInstallation = oneOf('standard', 'user', 'program-files', 'program-files-x86');

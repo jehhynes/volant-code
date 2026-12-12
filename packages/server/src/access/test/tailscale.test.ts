@@ -6,7 +6,7 @@ import { tailscaleCli, tailscaleIdentity } from '../tailscale.js';
 const STATUS = `{
   "Version": "1.98.4",
   "BackendState": "Running",
-  "Self": { "ID": "n1", "HostName": "PC", "DNSName": "PC.tail1234.ts.net.", "OS": "windows", "UserID": 9007199254740993 },
+  "Self": { "ID": "n1", "HostName": "PC", "DNSName": "PC.tail1234.ts.net.", "OS": "windows", "UserID": 9007199254740993, "TailscaleIPs": ["100.64.0.1", "fd7a:115c:a1e0::1"] },
   "Peer": { "k": { "DNSName": "phone.tail1234.ts.net.", "UserID": 2 } },
   "User": {
     "2": { "ID": 2, "LoginName": "other@example.com" },
@@ -29,7 +29,7 @@ describe('tailscaleIdentity', () => {
   it("reads this machine's name and its owner's login, a user ID beyond a JavaScript number included", async () => {
     const calls: string[][] = [];
 
-    expect(await tailscaleIdentity(fakeExec({ tailscale: result({ stdout: STATUS }) }, calls), tailscaleCli('linux'))).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
+    expect(await tailscaleIdentity(fakeExec({ tailscale: result({ stdout: STATUS }) }, calls), tailscaleCli('linux'))).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com', addresses: ['100.64.0.1', 'fd7a:115c:a1e0::1'] });
     expect(calls).toEqual([['tailscale', 'status', '--json']]);
   });
 
@@ -42,7 +42,7 @@ describe('tailscaleIdentity', () => {
       const calls: string[][] = [];
       const envs: Array<Record<string, string> | undefined> = [];
 
-      expect(await tailscaleIdentity(fakeExec({ [installed]: result({ stdout: STATUS }) }, calls, envs), tailscaleCli(platform))).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
+      expect(await tailscaleIdentity(fakeExec({ [installed]: result({ stdout: STATUS }) }, calls, envs), tailscaleCli(platform))).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com', addresses: ['100.64.0.1', 'fd7a:115c:a1e0::1'] });
       expect(calls.map((call) => call[0])).toEqual(['tailscale', installed]);
       expect(envs).toEqual([undefined, env]);
     }
@@ -62,7 +62,7 @@ describe('tailscaleIdentity', () => {
     expect(await answer({ stdout: STATUS.replace('"Alex@Example.com"', 'null') })).toEqual({ error: "Tailscale named no login for this machine's owner" });
     expect(await answer({ stdout: 'not json' })).toEqual({ error: 'tailscale status did not answer JSON' });
     // With no Self.UserID, a peer's user is never taken for the owner.
-    expect(await answer({ stdout: STATUS.replace(', "UserID": 9007199254740993 }', ' }') })).toEqual({ error: "Tailscale named no login for this machine's owner" });
+    expect(await answer({ stdout: STATUS.replace('"UserID": 9007199254740993, ', '') })).toEqual({ error: "Tailscale named no login for this machine's owner" });
     // Two users whose IDs read as the same number leave the owner unknown.
     expect(await answer({ stdout: STATUS.replace('"2": { "ID": 2,', '"9007199254740992": { "ID": 9007199254740992,') })).toEqual({ error: "Tailscale named no login for this machine's owner" });
   });
