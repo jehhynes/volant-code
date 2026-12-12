@@ -308,15 +308,12 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     return null;
   };
 
-  /** The list column's head: Back, which closes the browser as Task Manager's does, its title and Refresh. */
+  /** The list column's head: its title and Refresh. It has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back. */
   const SideHead = (): VNode => {
     const view = useSlice(slice);
 
     return (
       <div class="wt-list-head">
-        <button type="button" class="icon wt-list-back" data-action="worktrees-back" title="Back" aria-label="Back" onClick={close}>
-          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-        </button>
         <h2>Worktrees</h2>
         <button class="icon" type="button" data-action="worktrees-refresh" title="Refresh" aria-label="Refresh" disabled={view.loading} onClick={commands.refresh}>
           <span class={`codicon codicon-refresh${view.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>

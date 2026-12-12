@@ -342,10 +342,11 @@ describe('the worktree browser', () => {
     expect(root.classList.contains('drawer-open')).toBe(false);
     expect(items()[2]!.getAttribute('aria-current')).toBe('true');
 
-    // The list's Back in the drawer closes the browser, and the drawer with it.
+    // The list in the drawer has no Back; the icon strip's Worktrees closes the browser, and the drawer with it.
     act(() => back()!.click());
     await rendered();
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-back"]')!.click());
+    expect(fixture.root.querySelector('.wt-list-head button.icon:not([data-action="worktrees-refresh"])')).toBeNull();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="icon-strip-worktrees"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('.wt-list')).toBeNull();
     expect(root.classList.contains('drawer-open')).toBe(false);
@@ -505,14 +506,15 @@ describe('the worktree browser', () => {
       expect(location.hash).toBe('#list');
     });
 
-    it("closes the browser with its list's Back, as Task Manager's, taking a phone's entry with it", async () => {
+    it("has no Back in its list's head on a phone, where the browser's back closes it and takes its entry", async () => {
       await open(390);
       expect(worktreesEntry(history.state)).toEqual({ path: null });
-      expect(fixture.root.querySelector('.wt-list-head > [data-action="worktrees-back"]:first-child')).not.toBeNull();
+      expect(fixture.root.querySelector('.wt-list-head > h2:first-child')).not.toBeNull();
+      expect(fixture.root.querySelector('.wt-list-head [data-action="worktrees-back"]')).toBeNull();
 
       const left = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
 
-      act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-back"]')!.click());
+      history.back();
       await left;
       await rendered();
       expect(fixture.root.querySelector('.wt-list')).toBeNull();
@@ -520,11 +522,13 @@ describe('the worktree browser', () => {
       expect(fixture.root.querySelector('[data-action="bottom-bar-work"]')!.classList.contains('active')).toBe(true);
     });
 
-    it("closes the browser with its list's Back on a wide page, back to the work item", async () => {
+    it("has no Back in its list's head on a wide page, where the icon strip's Worktrees closes it, back to the work item", async () => {
       await open();
       act(() => items()[1]!.click());
       await rendered();
-      act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-back"]')!.click());
+      expect(fixture.root.querySelector('.wt-list-head > h2:first-child')).not.toBeNull();
+      expect(fixture.root.querySelector('[data-action="worktrees-back"]')).toBeNull();
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="icon-strip-worktrees"]')!.click());
       await rendered();
       expect(fixture.root.querySelector('.wt-list')).toBeNull();
       expect(fixture.root.querySelector('[data-action="icon-strip-worktrees"]')!.getAttribute('aria-pressed')).toBe('false');

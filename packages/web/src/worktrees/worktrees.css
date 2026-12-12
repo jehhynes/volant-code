@@ -1,9 +1,7 @@
 /* The worktree browser (worktreeBrowser.tsx): its list in the work items list's column, one group per repository drawn as the list's groups
    (list.css), and the worktree chosen in the
    conversation's place, a strip of Changes and Files over the same panes a work item shows. */
-.wt-list-head { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-stack); min-width: 0; min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 1.5); background: var(--vc-bar-background);
-  /* Back leads the head, as Task Manager's does (heldSessions.css). */
-  & .wt-list-back { flex: none; justify-content: center; }
+.wt-list-head { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-stack); min-width: 0; min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 3); background: var(--vc-bar-background);
   & h2 { flex: 1; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen Refresh is 44 px square with its glyph at 20 px, as in the other top bars. */
