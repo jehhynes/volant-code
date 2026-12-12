@@ -14,6 +14,8 @@ interface Control {
   readonly left: number;
   readonly right: number;
   readonly fits: boolean;
+  /** The drawn width of its label, 0 when the label is hidden; null with no label. */
+  readonly labelWidth: number | null;
   readonly labelFits: boolean | null;
   readonly shaFits: boolean | null;
   /** Whether it holds the dot that says another worktree has new changes. */
@@ -93,7 +95,7 @@ async function bars(width: number, touch: boolean, phone = false): Promise<Bar[]
         controls: [...bar.querySelectorAll<HTMLElement>('button[data-action]')].map((one) => {
           const box = one.getBoundingClientRect();
 
-          return { action: one.dataset['action']!, left: box.left, right: box.right, fits: fits(one)!, labelFits: fits(one.querySelector('.bar-dropdown-label')), shaFits: fits(one.querySelector('.changes-range-sha')), dot: one.querySelector('.worktree-dot') !== null };
+          return { action: one.dataset['action']!, left: box.left, right: box.right, fits: fits(one)!, labelFits: fits(one.querySelector('.bar-dropdown-label')), labelWidth: one.querySelector('.bar-dropdown-label')?.getBoundingClientRect().width ?? null, shaFits: fits(one.querySelector('.changes-range-sha')), dot: one.querySelector('.worktree-dot') !== null };
         }),
       };
     });
@@ -178,6 +180,8 @@ describe('the Changes bar in a real browser', () => {
         }
 
         for (const one of bar.controls) expect(one.fits, `${bar.name}: ${one.action}`).toBe(true);
+        // On a phone the chip is its icon, dot and chevron alone; the tree it opens names the worktree.
+        expect(bar.controls.find((one) => one.action === 'tree-flyout')!.labelWidth, bar.name).toBe(0);
         // Go to keeps its count down to 375 px.
         if (width >= 375) expect(bar.controls.find((one) => one.action === 'changes-menu')!.labelFits, bar.name).toBe(true);
       }
