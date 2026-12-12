@@ -450,29 +450,10 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
 
 /**
  * View options, at the bar's end: Hide viewed files, Wrap long lines, Collapse all and Expand all, the layout, then Ignore whitespace and which
- * date commits show, and Refresh last, as the list reads itself again when the worktree's files change. On a phone, whose bar has no room for
- * the range, it starts with what the diffs compare, which opens the range menu in its place.
+ * date commits show, and Refresh last, as the list reads itself again when the worktree's files change.
  */
 function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesView; wrapped: boolean; tree: BarTree; empty: boolean; close: () => void }): VNode {
   const handlers = ChangesBarHandlersContext.use();
-  const [ranges, setRanges] = useState(false);
-  const shown = useRef<HTMLDivElement>(null);
-
-  // The range menu replaces the focused Comparing row, so the focus goes to the range checked.
-  useLayoutEffect(() => {
-    if (ranges) shown.current?.querySelector<HTMLElement>('.menu-option[aria-checked="true"]')?.focus();
-  }, [ranges]);
-
-  if (ranges) {
-    return (
-      <div class="range-step" ref={shown}>
-        <RangeMenu changes={changes} tree={tree} close={close} />
-      </div>
-    );
-  }
-
-  const commits = changes.list?.commits ?? [];
-  const base = changes.list?.base ?? null;
   // Refresh, Ignore whitespace and the commit dates close the menu; the rest leave it open to choose again.
   const then = (act: () => void) => () => {
     close();
@@ -494,11 +475,6 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
 
   return (
     <div class="glass changes-menu changes-more-menu" role="group" aria-label="View options">
-      <button type="button" class="menu-option more-range" data-action="changes-more-range" aria-haspopup="menu" title={`Comparing: ${rangeTitle(changes.range, commits, base, tree.stack ?? null)}`} onClick={() => setRanges(true)}>
-        <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
-        <span class="menu-option-text">Comparing: {rangeLabel(changes.range, commits, base)}</span>
-        <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
-      </button>
       <div class="menu-heading">View</div>
       {check('changes-hide-viewed', handlers.hideViewed, 'Hide viewed files', changes.hideViewed, empty)}
       {check('changes-wrap', handlers.wrap, 'Wrap long lines', wrapped, empty)}

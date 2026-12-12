@@ -570,7 +570,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-option-text')].map((one) => one.textContent)).toEqual(['Comparing: All changes', 'Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Show commit dates as committed', 'Refresh']);
+    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-option-text')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Show commit dates as committed', 'Refresh']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     await rendered();
@@ -1037,7 +1037,7 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
   });
 
-  it("on a phone, names the files on Go to, with the lines atop its menu, and chooses the range from ⋯", async () => {
+  it("on a phone, names the files on Go to, with the lines atop its menu, and keeps the range on the bar", async () => {
     await fixture.start(390);
     await fixture.openTab();
 
@@ -1053,17 +1053,22 @@ describe('the Changes tree', () => {
     act(() => bar().querySelector<HTMLElement>('[data-action="changes-menu"]')!.click());
     await rendered();
 
-    // ⋯ starts with what the diffs compare, which opens the range menu in its place.
+    // The phone's bar keeps the range, as other widths do; View options starts with its own settings.
     act(() => bar().querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect(bar().querySelector('.changes-more-menu > .menu-option:first-child')!.textContent).toBe('Comparing: All changes');
-    act(() => bar().querySelector<HTMLElement>('[data-action="changes-more-range"]')!.click());
+    expect(bar().querySelector('.changes-more-menu > :first-child')!.textContent).toBe('View');
+    expect(bar().querySelector('[data-action="changes-more-range"]')).toBeNull();
+    act(() => bar().querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect(bar().querySelector('.changes-more-menu')).toBeNull();
+    const range = bar().querySelector<HTMLElement>('[data-action="changes-range"]')!;
+
+    expect(range.textContent).toBe('All changes');
+    act(() => range.focus());
+    act(() => range.click());
+    await rendered();
     expect(bar().querySelector('.range-menu [data-action="range-all"]')!.getAttribute('aria-checked')).toBe('true');
-    // The focus goes to the range checked, and Down reaches the rows past the base, which is not a row.
-    expect((document.activeElement as HTMLElement).dataset['action']).toBe('range-all');
-    for (let step = 0; step < 6; step++) {
+    // Down goes from the button to the first row, and on to the rows past the base, which is not a row.
+    for (let step = 0; step < 7; step++) {
       act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     }
     expect((document.activeElement as HTMLElement).dataset['action']).toBe('range-change-base');

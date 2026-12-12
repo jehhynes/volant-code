@@ -19,7 +19,7 @@
 }
 .changes-goto { flex: none; }
 /* The worktree chip gives way before the range, which names what the diffs compare. */
-.changes-bar > :is(.worktree-chip, .worktree-chip-anchor) { flex-shrink: 4; }
+.changes-bar > :is(.worktree-chip, .worktree-chip-anchor, .worktree-label) { flex-shrink: 4; }
 .changes-menu { position: absolute; z-index: var(--vc-z-changes-menu); top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); }
 .changes-spacer { flex: 1; }
 .changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -373,27 +373,21 @@
   & .codicon { flex: none; font-size: var(--vc-icon); color: var(--vc-muted); }
   & .worktree-label-name { overflow: hidden; text-overflow: ellipsis; }
 }
-/* What only a phone's bars show: the range at the top of View options, and the flyout's scrim. */
-.changes-more-menu > .more-range, .tree-scrim { display: none; }
+/* What only a phone shows: the flyout's scrim. */
+.tree-scrim { display: none; }
 .file-more-anchor { display: inline-flex; flex: none; }
 /* Diff in Files' ⋯ only on a phone, whose bar has no room for its button. */
 :where(html:not(.phone)) .file-more-menu > [data-phone] { display: none; }
-/* The range menu in ⋯'s place lies under the bar, as the bar's own does. */
-.range-step { display: contents; }
 .file-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); }
 .changes-goto-head { flex: none; margin: 0 0 var(--vc-space); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-secondary); }
-/* View options starts with its first heading, with no rule above it; a phone's starts with the range, which the rule parts from View. */
-.changes-more-menu > .menu-heading:first-child, :where(html:not(.phone)) .changes-more-menu > .more-range:first-child + .menu-heading { margin-top: 0; border-top: none; }
+/* View options starts with its first heading, with no rule above it. */
+.changes-more-menu > .menu-heading:first-child { margin-top: 0; border-top: none; }
 /* A file's status letter ends its row, whether a folder follows its name or not. */
 .tree-status { margin-left: auto; }
 
-/* A phone's repository bars (Changes, Files and the worktree browser's) name a lone worktree in the chip's place, and the range moves to the top
-   of View options. */
+/* A phone's repository bars (Changes, Files and the worktree browser's) name a lone worktree in the chip's place. */
 :where(html.phone) .worktree-label { display: inline-flex; }
 :where(html.phone) .changes-bar > :is(.worktree-chip, .worktree-chip-anchor, .worktree-label) { max-width: 58%; }
-/* The range's anchor is the bar's child, drawn as its contents (above). */
-:where(html.phone) .changes-bar > .changes-range-anchor { display: none; }
-:where(html.phone) .changes-more-menu > .more-range { display: flex; }
 /* A file shown in Changes, which has the way back too: the chip keeps its icon, dot and chevron, and on a phone a lone worktree's name gives
    way first, so the file's name takes the row. A phone's file keeps its path in its tooltip, and its tools but Quote are in its ⋯. */
 .diff-view:not(.files-view) > .changes-bar:has(.changes-file-head) .worktree-chip-name, :where(html.phone) .changes-bar:has(.changes-file-head) .worktree-chip-name { display: none; }
