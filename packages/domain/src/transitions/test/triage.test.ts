@@ -297,6 +297,13 @@ describe('History', () => {
     });
   });
 
+  it("words a stale result that the operator's Start carried out without saying it waits for Start", () => {
+    const changes = triageSucceeded(result({ item: triaging({ startRequested: true }) }), succeeded({ stale: true }), NOW);
+
+    expect(changes).toMatchObject({ item: { status: { status: 'queued' } }, fact: { ...TRIAGED, stale: false } });
+    expect(triageLine((changes as { fact: TriageFact }).fact).text).toBe('Triage chose support:case');
+  });
+
   it('words a failure with its error, and a cancellation', () => {
     expect(triageLine(FAILED_FACT)).toEqual({ category: 'triage', icon: 'error', text: 'Triage failed', detail: 'The classifier timed out.', tone: 'error', says: ['error'] });
     expect(triageLine({ type: 'triage-cancelled' })).toEqual({ category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the server stopped', says: ['error'] });

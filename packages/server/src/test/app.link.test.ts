@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Exec } from '@volant/domain/contract/harness';
 import { LINK_CODE, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
+import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
+import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { createServerApp } from '../root.js';
+import type { Snapshot } from '../read-model/snapshot.js';
 import { listenHttp } from '../routes/http.js';
 import type { LinkPost, LinkResponse } from '../link/linkSender.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
@@ -105,5 +108,92 @@ describe('two environments', () => {
     expect(await routeOf(desk, LINKS.path)({})).toMatchObject({ status: 200, body: { grants: [expect.objectContaining({ environment: laptopId, machine: 'laptop.example.ts.net' })] } });
     expect(await routeOf(desk, LINK_REVOKE.path)({ environment: laptopId })).toEqual({ status: 200, body: { revoked: 1 } });
     expect(await routeOf(desk, LINKS.path)({})).toMatchObject({ status: 200, body: { grants: [] } });
+  });
+
+  it("start a desk ticket on the laptop through the page's start-ticket, whose notice removes the desk work item, answer a repeat with the same work item, and hold the desk's automatic start when the ticket returns", async () => {
+    // Whether issue #7 is assigned, and the assignment's key.
+    const assigned = { on: true, key: KEY };
+    // The laptop's lookup finds the ticket blocked, so its queued work item starts no session in this test.
+    const blocker = { url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'Blocker' };
+    const issue = { ...TICKET, sourceId: null, assigned: true, pool: false, sortAt: null, enteredAt: null, keyed: true };
+    const source = (polls: boolean) => ({
+      name: 'github',
+      poll: async () => ({ tickets: polls && assigned.on ? [issue] : [] }),
+      lookup: async (url: string) => (url === URL7 ? { ticket: { ...issue, assigned: assigned.on, blockers: [blocker] }, assignmentKey: assigned.on ? assigned.key : null } : null),
+      keyOfBranch: () => null,
+      context: async () => ({ context: 'Issue 7 text' }),
+      // The desk reads the claimed ticket's assignment, which the notice claimed.
+      assignmentAt: async () => ({ ticket: { ...TICKET, open: true }, assignmentKey: assigned.on ? assigned.key : null, assigned: assigned.on }),
+    });
+    const playbooks = { 'dev:triage': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { description: 'Develop', autoStart: true, template: 'Develop {{ticket.ref}}.' } };
+    const sources = { github: { repo: 'o/r', logins: ['alex'], project: { owner: 'o', number: 1 }, namespace: 'dev', triagePlaybook: 'dev:triage' } };
+    // The desk's classifier chooses dev:develop.
+    const classify: Exec = async (file, args, options) => (args[0] === '-p' ? { code: 0, stdout: JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }), stderr: '', missing: false, timedOut: false } : withWhois(file, args, options));
+
+    // Auto-start is off at first, so the desk's own work item waits for Start.
+    writeSettings({ sessions: { installHooks: false, autoStart: false }, sources, playbooks, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
+
+    const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: classify, makeSource: () => ({ source: source(true) }) } });
+
+    closers.push(() => desk.close());
+
+    const http = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: desk.routes, page: desk.page!, conversation: desk.conversation!, windowClosed: desk.windowClosed! });
+
+    closers.push(() => http.close());
+    await toggleSource(desk, { name: 'github', enabled: true });
+
+    const deskId = desk.store.environment.get()!.id;
+    const ticketId = await until(() => desk.store.work.findTicket('github', '7')?.id ?? null);
+    const deskItem = await until(() => desk.store.work.workItemsForTicket(ticketId).find((one) => one.status === 'unstarted') ?? null);
+
+    // The desk's row carries what another environment needs to start the ticket.
+    expect((desk.services.snapshot() as Snapshot).workItems.find((one) => one.id === deskItem.id)?.startElsewhere).toEqual({ source: 'github', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:develop' });
+
+    const laptopHome = tempHome();
+
+    closers.push(() => laptopHome.remove());
+    mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
+    migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
+
+    const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
+
+    closers.push(() => laptop.close());
+    await toggleSource(laptop, { name: 'github', enabled: true });
+
+    const laptopId = laptop.store.environment.get()!.id;
+    const code = (await routeOf(desk, LINK_CODE.path)({})) as { status: number; body: { code: string } };
+
+    expect((await routeOf(laptop, LINK_PAIR_WITH.path)({ project: 'acme', code: code.body.code })).status).toBe(200);
+
+    // The page sends the laptop the desk row's ticket with the playbook chosen; the laptop makes its work item and tells the desk.
+    const start = { opId: 'r-1', project: 'acme', source: 'github', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:develop', playbook: 'dev:develop', guidance: 'Mind the cache' };
+    const started = await routeOf(laptop, START_TICKET.path)({ pageKey: laptop.page!.opened(false, false, 'sign-in-a'), ...start });
+
+    expect(started).toMatchObject({ status: 200, body: { workItemId: expect.any(Number) } });
+
+    const laptopItem = (started.body as { workItemId: number }).workItemId;
+
+    expect(laptop.store.work.workItem(laptopItem)).toMatchObject({ status: 'queued', playbook: 'dev:develop', guidance: 'Mind the cache' });
+    await until(() => (desk.store.work.workItem(deskItem.id) === null ? true : null));
+    expect(desk.store.link.ticketWork(ticketId)).toBe(laptopId);
+
+    // The answer was lost: the page sends the same request again, from a reloaded page of the same sign-in, and gets the same work item.
+    expect(await routeOf(laptop, START_TICKET.path)({ pageKey: laptop.page!.opened(false, false, 'sign-in-a'), ...start })).toEqual(started);
+    expect(laptop.store.work.workItemsForTicket(laptop.store.work.findTicket('github', '7')!.id).map((one) => one.id)).toEqual([laptopItem]);
+
+    // The ticket leaves and returns to the desk, auto-start now on: its playbook would start by itself, but the ticket was last worked on the laptop.
+    expect(await routeOf(desk, AUTO_START_SET.path)({ enabled: true })).toEqual({ status: 200, body: { done: true } });
+    await until(() => ((desk.services.snapshot() as Snapshot).autoStart ? true : null));
+    assigned.on = false;
+    await desk.services.sources.poll('github');
+    await until(() => (desk.store.work.ticket(ticketId)?.assigned === false ? true : null));
+    assigned.on = true;
+    assigned.key = 'I:B';
+    await desk.services.sources.poll('github');
+
+    const held = await until(() => desk.store.work.workItemsForTicket(ticketId).find((one) => one.status === 'unstarted') ?? null);
+
+    expect(held).toMatchObject({ playbook: 'dev:develop', error: expect.stringMatching(/^Would have started automatically; the ticket was last worked in laptop/) });
   });
 });

@@ -322,6 +322,13 @@ describe('GithubSource.poll', () => {
       expect(gh).toHaveBeenCalledTimes(8);
     });
 
+    it("takes the key from the confirming read, not from a stale stored ticket or a search result outside scope", async () => {
+      // The search lists issue 1 without its status; the store last read it with no operator assignee.
+      const gh = fakeGh(SINGLE_SELECT, search(node(1, null)), issue(1, '🔍 Review'));
+
+      expect(await new GithubSource(config(), gh).poll([stored(1, { keyed: false })])).toEqual({ tickets: [expect.objectContaining({ sourceKey: '1', assigned: true, keyed: true })] });
+    });
+
     it('with includeClosed, keeps a closed issue that is still assigned', async () => {
       const gh = fakeGh(SINGLE_SELECT, search(), issue(4, '🔍 Review', ['work-login'], 'CLOSED'), issue(5, '🆕 New', ['work-login'], 'CLOSED'));
 
