@@ -70,7 +70,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     const feature = linksFeature(ports, {
       settings: { iframeBrowser: () => now.enabled, subscribe },
       connection: { connected: () => true },
-      list: { row: () => now.row, icons: () => ({}), review: () => false, rowByKey, subscribe: listOwner.subscribe },
+      list: { row: () => now.row, icons: () => ({}), iconsOf: () => ({}), review: () => false, rowByKey, subscribe: listOwner.subscribe },
       // A work item with a session and a state, whose History shows: its links do not open on Browser ahead of the conversation.
       session: { scope: () => scope, session: () => session(), state: () => state, subscribe },
       selection: { wanted: () => 1, wantedEnvironment: () => null, placeholder: () => null, subscribe },

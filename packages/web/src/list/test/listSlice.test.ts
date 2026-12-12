@@ -154,6 +154,40 @@ describe('the list slice', () => {
       expect(list.managedTwice()).toBe(true);
     });
 
+    it("gives each row the source logos and harness marks of the environment that supplied it, whatever the managing one's header declares", () => {
+      const { environments } = two({ on: true });
+      const list = listSlice(new Store(), environments, { scope: () => null });
+      const laptopIcon = { ...GITHUB_ICON, color: '#123456' };
+      // A harness registered on the laptop alone, and a source kind both register with their own logos.
+      const antigravity = { id: 'antigravity', label: 'Antigravity', icon: 'M1 1' };
+
+      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(1, { order: [1], harness: { id: 'antigravity', live: true } })])], header: project('acme', 'env-a') });
+      list.apply(LAPTOP, { type: 'list', groups: [listGroup('progress', [listRow(2, { order: [2], harness: { id: 'antigravity', live: true } })])], header: { ...project('acme', 'env-a'), sources: [{ kind: 'github', icon: laptopIcon, enabled: true, title: 'GitHub', sources: [] }], harnesses: [antigravity] } });
+
+      const own = list.rowByKey('item:1')!;
+      const laptop = list.rowByKey('item:env-b/2')!;
+
+      expect(list.managing()).toBe(OWN.address);
+      expect(list.icons()).toEqual({ github: GITHUB_ICON });
+      expect([list.iconsOf(own), list.iconsOf(laptop)]).toEqual([{ github: GITHUB_ICON }, { github: laptopIcon }]);
+      expect([list.harnessesOf(own), list.harnessesOf(laptop)]).toEqual([[], [antigravity]]);
+    });
+
+    it("gives the header of the environment whose work item the page shows, for its session's harness, else the page's own", () => {
+      const { environments } = two({ on: true });
+      let shownEnvironment: string | null = null;
+      const list = listSlice(new Store(), environments, { scope: () => null }, () => shownEnvironment);
+      const laptopHeader = { ...project('acme', 'env-a'), harnesses: [{ id: 'antigravity', label: 'Antigravity', icon: 'M1 1' }] };
+      const ownHeader = project('acme', 'env-a');
+
+      list.apply(OWN, { type: 'list', groups: [], header: ownHeader });
+      list.apply(LAPTOP, { type: 'list', groups: [], header: laptopHeader });
+      expect(list.shownHeader()).toBe(ownHeader);
+      shownEnvironment = LAPTOP.address;
+      expect(list.shownHeader()).toBe(laptopHeader);
+      expect(list.get().header).toBe(ownHeader);
+    });
+
     it("bands merged Done rows by the page's clock from their done time", () => {
       const now = new Date(2026, 11, 12, 15).getTime();
       const groups = mergeGroups(

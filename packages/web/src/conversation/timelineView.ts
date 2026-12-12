@@ -38,7 +38,7 @@ export interface TimelineOwners {
   readonly session: Pick<SessionSlice, 'get'>;
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key'>;
   readonly settings: Pick<WebSettingsSlice, 'get'>;
-  readonly list: Pick<ListSlice, 'get'>;
+  readonly list: Pick<ListSlice, 'shownHeader'>;
   readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
@@ -152,7 +152,7 @@ export function timelineView(
       connected: connection.connected(),
       foldReplyDetails,
       messageTimes,
-      asker: askerOf(list.get().header, shown.session),
+      asker: askerOf(list.shownHeader(), shown.session),
       drafting: composer.newDraft.drafting(shown.scope?.workItemId == null ? null : composer.keyOf(shown.scope.workItemId)),
       prompt: asking.prompt?.owner === asked.owner() ? asking.prompt : null,
       owner: asked.owner(),

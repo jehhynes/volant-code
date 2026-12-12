@@ -357,6 +357,11 @@ export function pinnedGroup(groups: readonly PageGroup[]): PageGroup | null {
   return rows.length === 0 ? null : { key: 'pinned', title: 'Pinned', glyph: '\u{eba0}', empty: null, rows };
 }
 
+/** The source kinds' logos for every row, or for each row by the environment that supplied it. */
+export type RowIcons = Readonly<Record<string, SourceIcon>> | ((row: PageRow) => Readonly<Record<string, SourceIcon>>);
+/** The registered harnesses for every row, or for each row by the environment that supplied it. */
+export type RowHarnesses = readonly HarnessDescriptor[] | ((row: PageRow) => readonly HarnessDescriptor[]);
+
 /** A row drawn again only when its row or its place in the list changed (`kept`). */
 const KeptRow = kept(Row);
 const NO_ICONS: Readonly<Record<string, SourceIcon>> = {};
@@ -407,7 +412,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
  * `closeOn(rowKey)` changes. `harnesses` are the registered harnesses, whose marks end the rows' line 3.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: readonly HarnessDescriptor[] = []): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = []): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
   }
@@ -415,8 +420,11 @@ export function renderList(groups: readonly PageGroup[], selected: number | stri
   return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} harnesses={harnesses} />;
 }
 
-function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, harnesses }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string; showItemNumbers: boolean; harnesses: readonly HarnessDescriptor[] }) {
+function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, harnesses }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: RowIcons; closeOn: (row: string) => string; showItemNumbers: boolean; harnesses: RowHarnesses }) {
   const actions = ListActionsContext.use();
+  // Each row's descriptors are its own environment's, so another computer's source or harness shows its own logo and mark.
+  const iconsFor = typeof icons === 'function' ? icons : () => icons;
+  const harnessesFor = typeof harnesses === 'function' ? harnesses : () => harnesses;
   // The Pinned group's rows that need the operator, from the groups they are in, with no question mark to say so: Blocked on you's, which get the dot.
   const dots = new Set(pinnedEntries(groups.filter((group) => group.key !== 'pinned')).filter((entry) => pinnedNeedsYou(entry) && !((entry.row.questions ?? 0) > 0)).map((entry) => rowKey(entry.row)));
   const pinnedListed = groups.some((group) => group.key === 'pinned');
@@ -435,12 +443,12 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? `item:${selected}` : selected} renderRow={(row, index) => (
-              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} showItemNumbers={showItemNumbers} harnesses={harnesses} />
+              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={iconsFor(row)} showItemNumbers={showItemNumbers} harnesses={harnessesFor(row)} />
             )} />
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} harnesses={harnesses} dot={group.key === 'pinned' && dots.has(rowKey(row))} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={iconsFor(row)} showItemNumbers={showItemNumbers} harnesses={harnessesFor(row)} dot={group.key === 'pinned' && dots.has(rowKey(row))} />
               ))}
             </ul>
           );

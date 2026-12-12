@@ -41,7 +41,7 @@ export interface HistoryPorts {
 /** The owners whose selectors History reads and whose commands it calls, each passed whole. */
 export interface HistoryOwners {
   /** The open work item's row, which offers its ticket's History, and the source icons; a change of the list moves the timeline. */
-  list: Pick<ListSlice, 'row' | 'icons' | 'subscribe'>;
+  list: Pick<ListSlice, 'row' | 'iconsOf' | 'subscribe'>;
   /** The open work item's scope and the state the page pins; a new pinned state moves the timeline. */
   session: Pick<SessionSlice, 'scope' | 'state' | 'subscribe'>;
   /** Whether this is this computer's page, which can open a folder in VS Code. */
@@ -74,7 +74,7 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
       key: row?.history?.key ?? row?.ticket ?? '',
       title: scope?.title ?? row?.title ?? '',
       sourceKind: row?.sourceKind ?? null,
-      sourceIcon: row === null ? undefined : list.icons()[row.sourceKind],
+      sourceIcon: row === null ? undefined : list.iconsOf(row)[row.sourceKind],
       playbook: row === null || row.playbook === '' ? null : row.playbook,
       status: row?.mark?.title ?? null,
       needsYou: needsYou(row),

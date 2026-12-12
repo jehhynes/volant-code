@@ -69,7 +69,7 @@ export interface LinksOwners {
   settings: Pick<WebSettingsSlice, 'iframeBrowser' | 'subscribe'>;
   connection: Pick<ConnectionSlice, 'connected'>;
   /** The open work item's row, whether it is in Ready for review, the source kinds' logos and any row by its key. */
-  list: Pick<ListSlice, 'row' | 'review' | 'icons' | 'rowByKey' | 'subscribe'>;
+  list: Pick<ListSlice, 'row' | 'review' | 'icons' | 'iconsOf' | 'rowByKey' | 'subscribe'>;
   session: Pick<SessionSlice, 'scope' | 'session' | 'state' | 'subscribe'>;
   /** The work item asked for and the one opening under its placeholder. */
   selection: Pick<SelectionSlice, 'wanted' | 'wantedEnvironment' | 'placeholder' | 'subscribe'>;
@@ -348,7 +348,12 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     links: () => (browserTab() ? iframe.tabs : undefined),
     link: () => iframe.selected,
     browser: () => showBrowser(),
-    icons: owners.list.icons,
+    // The logos of the environment that holds the work item.
+    icons: () => {
+      const row = owners.list.row();
+
+      return row === null ? owners.list.icons() : owners.list.iconsOf(row);
+    },
     iframe: () => iframe,
     Pane: () => h(BrowserPane, { iframe, links: tabs, row: owners.list.row(), review: owners.list.review(), external, getExtension }),
     openLink: (url) => openLink(url, '', false),
@@ -474,7 +479,11 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     row: poolRow,
     show: showPool,
     end: () => tabs.endPool(),
-    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: owners.list.icons, open: showTab, close: closeTab }),
+    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: () => {
+      const row = poolRow();
+
+      return row === null ? owners.list.icons() : owners.list.iconsOf(row);
+    }, open: showTab, close: closeTab }),
     Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension }),
   };
 

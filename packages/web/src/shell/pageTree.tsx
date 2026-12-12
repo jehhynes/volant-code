@@ -92,7 +92,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked' | 'headerOf' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing'>;
   readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -357,7 +357,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return [
       ...tree(
-        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, ports.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
+        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.shownHeader(), row: listed.row(), dot }, ports.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
         renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
         kindShown(choice.main(), scope.workItemId),
         side ? kindShown(choice.side(), scope.workItemId) : null,

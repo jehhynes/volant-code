@@ -521,7 +521,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const pinned = pinnedGroup(shown.groups);
     const listedGroups = pinned === null ? shown.groups : [pinned, ...shown.groups];
 
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get(), listed.harnesses()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /**
    * The left vertical icon strip, drawn into its host by the page's tree; while the maximized column covers the page (`covered`) the list is a
@@ -538,7 +538,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     });
     return h(StatusIconStrip, {
       groups: listed.get().groups,
-      icons: listed.icons(),
+      icons: listed.iconsOf,
       openWorkItem: openRowKey(),
       // A pinned icon opens its work item, leaving Settings, Task Manager and the worktree browser, and its menu opens Customize.
       onOpenPinned: (key) => {

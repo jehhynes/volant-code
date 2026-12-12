@@ -1,11 +1,12 @@
 // The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons while the list is not beside the page,
 // then one button per non-Done status group in sidebar order with count bubbles, and Worktrees / Task Manager / Settings pinned to the bottom.
-import type { PageGroup, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import { SourceLogo } from './listHeader.js';
 import { WorkTile } from './workIcon.js';
 import { rowKey } from './listState.js';
+import type { RowIcons } from './list.js';
 
 /** The status groups shown in the icon strip, in sidebar fallback order, with fallback titles and codicon glyphs. */
 export const STRIP_GROUPS = [
@@ -69,7 +70,7 @@ const HOLD_MS = 500;
  * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, and the needs-you dot while it needs the operator;
  * a press opens it, a right click or a held touch opens Customize. `active` while it is open.
  */
-function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: Readonly<Record<string, SourceIcon>>; onOpen(key: string): void; onCustomize(key: string): void }): VNode {
+function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: RowIcons; onOpen(key: string): void; onCustomize(key: string): void }): VNode {
   const { row } = entry;
   const id = row.workItemId!;
   // The row's key names its environment too, so equal IDs of two environments open their own.
@@ -117,7 +118,7 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
       onPointerCancel={release}
       onPointerLeave={release}
     >
-      <WorkTile icon={row.tile?.icon ?? null} color={row.tile?.color ?? null} fallback={<SourceLogo enabled={true} icon={icons[row.sourceKind]} />} class="strip-tile" />
+      <WorkTile icon={row.tile?.icon ?? null} color={row.tile?.color ?? null} fallback={<SourceLogo enabled={true} icon={(typeof icons === 'function' ? icons(row) : icons)[row.sourceKind]} />} class="strip-tile" />
       {pinnedNeedsYou(entry) ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}
     </button>
   );
@@ -172,7 +173,7 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
 export interface StatusIconStripProps {
   groups: readonly PageGroup[];
   /** The source kinds' logos (`sourceIcons`), which a pinned work item without an icon shows. */
-  icons?: Readonly<Record<string, SourceIcon>> | undefined;
+  icons?: RowIcons | undefined;
   /** The open work item, whose pinned icon is marked. */
   /** The key of the open work item's row (`rowKey`), whose pinned icon is active; null with none. */
   openWorkItem?: string | null | undefined;

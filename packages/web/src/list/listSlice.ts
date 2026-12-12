@@ -198,6 +198,13 @@ export function listSlice(
     slice.set({ groups: mergeGroups(lists, now()), header: (managing() ?? shownNow[0])?.list.header ?? null });
   };
   const rows = (): readonly ListRow[] => slice.get().groups.flatMap((group) => group.rows);
+  /** The header of the environment that supplied a row: another environment's by its address, the page's own for its own rows. */
+  const headerAt = (address: string | null | undefined): PageHeader | null => {
+    const supplier = environments.all().find((one) => (address == null ? one.environment.own : one.environment.address === address));
+
+    return supplier === undefined ? null : (sent.get().lists.get(supplier.environment.address)?.header ?? null);
+  };
+  const headerOfRow = (row: PageRow): PageHeader | null => headerAt((row as Partial<Pick<ListRow, 'environment'>>).environment);
   /** Whether a row is the shown environment's. */
   const inShown = (row: ListRow): boolean => (row.environment ?? null) === shownAddress();
   /** The list's row of the selected work item, which carries its actions; null before a select or while the list lacks it. */
@@ -221,8 +228,14 @@ export function listSlice(
     rowByKey: (key: string): ListRow | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
-    /** The registered harnesses, whose marks the rows draw, from the list's header. */
+    /** The registered harnesses of the list's header, the managing environment's. */
     harnesses: (): readonly HarnessDescriptor[] => slice.get().header?.harnesses ?? NO_HARNESSES,
+    /** The source kinds' logos a row shows, declared by the environment that supplied it. */
+    iconsOf: (row: PageRow): Readonly<Record<string, SourceIcon>> => sourceIcons(headerOfRow(row)),
+    /** The harnesses whose mark a row shows, registered in the environment that supplied it. */
+    harnessesOf: (row: PageRow): readonly HarnessDescriptor[] => headerOfRow(row)?.harnesses ?? NO_HARNESSES,
+    /** The header of the environment the page shows a work item of, else the page's own: its harnesses name that work item's sessions. */
+    shownHeader: (): PageHeader | null => headerAt(shownAddress()),
     /** The page's title. */
     title: (): string => 'Volant Code',
     /** The first row waiting on you in Blocked on you, which the empty conversation pane offers, with its environment (null for the page's own). */

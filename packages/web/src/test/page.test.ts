@@ -690,6 +690,22 @@ describe('drawing', () => {
     expect(line3(3).querySelector('.row-harness')!.textContent).toBe('other');
   });
 
+  it("draws each row's harness mark and source logo from the descriptors of the environment that supplied it", () => {
+    const root = document.createElement('div');
+    const laptopIcon = { ...GITHUB_ICON, color: '#123456' };
+    const laptop = (row: PageRow): boolean => (row as { environment?: string }).environment !== undefined;
+    const rows = [listRow(1, { harness: { id: 'codex', live: true } }), { ...listRow(2, { harness: { id: 'codex', live: true } }), environment: 'https://laptop.example.ts.net', environmentId: 'env-b' }];
+
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), false, (row) => ({ github: laptop(row) ? laptopIcon : GITHUB_ICON }), undefined, false, (row) => (laptop(row) ? [] : HARNESSES)));
+    const at = (key: string) => root.querySelector<HTMLElement>(`[data-row="${key}"]`)!;
+
+    expect(at('item:1').querySelector('.row-harness')!.getAttribute('aria-label')).toBe('Codex');
+    // The laptop registers no Codex: its row shows the harness's ID, not this computer's mark.
+    expect(at('item:env-b/2').querySelector('.row-harness')!.textContent).toBe('codex');
+    expect(at('item:env-b/2').innerHTML).toContain('#123456');
+    expect(at('item:1').innerHTML).not.toContain('#123456');
+  });
+
   it("shows each source logo on line 1, and hides the playbook namespace while preserving it in title, and a stand-in playbook", () => {
     const root = document.createElement('div');
     const icons = { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
