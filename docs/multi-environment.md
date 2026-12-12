@@ -1,6 +1,6 @@
 # Running a project in several environments
 
-This design builds on the architecture [architecture.md](architecture.md) describes, and is being built in the order of [Build order](#build-order): steps 1 to 5 are built (environment IDs and projects, the page's per-environment connection, cross-origin sign-in with the version check, the merged list with alerts across environments and the dialogs' environment switchers, and pairing between environments with the notice), and [product.md](product.md)'s opening, Scope and Non-goals describe it.
+This design builds on the architecture [architecture.md](architecture.md) describes, and is being built in the order of [Build order](#build-order): steps 1 to 5 are built (environment IDs and projects, the page's per-environment connection, cross-origin sign-in with the version check, the merged list with alerts across environments and the dialogs' environment switchers, and pairing between environments with the notice), step 6's server side is built (the ticket lookup, the rules of an environment that does not manage a project, the `start-ticket` route that starts a ticket and queues its notice, and the held automatic start) while its page side, Start in… with its default environment and its outcome unknown, is not yet, and [product.md](product.md)'s opening, Scope and Non-goals describe it.
 
 The priority is simplicity. A simpler design that meets the goals replaces this one.
 
