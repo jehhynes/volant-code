@@ -78,7 +78,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const keyBefore = link.key();
     // A new stream's hello, before the page has selected its work item again on it, keeps what the page shows, so a reconnect within the grace
     // period changes nothing the operator sees.
-    const keep = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore && data.scope == null && wanted() !== null && session.scope()?.workItemId === wanted();
+    const keep = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore?.value && data.scope == null && wanted() !== null && session.scope()?.workItemId === wanted();
     const scopeBefore = session.scope();
     const stateBefore = session.state();
 

@@ -9,6 +9,7 @@ import type { ChangeRow, ChangesList, DiffData } from '@volant/shared/routes/cha
 import { errorOf, rangeQuery } from '../files/repositoryModel.js';
 import type { RowContent } from '../diff/types.js';
 import { listeners } from '../shell/listeners.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** A file's diff as read: on its way, read, or why not. */
 export type DiffEntry = { state: 'loading' } | { state: 'ok'; data: DiffData; version: string } | { state: 'error'; error: string };
@@ -58,7 +59,7 @@ interface CachedDiff {
 
 export interface DiffSchedulerDeps {
   requests: RequestDeps;
-  key(): string | null;
+  key(): PageKey | null;
   /** The repository whose list's diffs are read. */
   repository: RepositorySlice;
   /** The rows the Changes tab shows, in the list's order. */

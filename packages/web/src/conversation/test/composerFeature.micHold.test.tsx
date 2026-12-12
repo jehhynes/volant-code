@@ -11,6 +11,7 @@ import type { DictationEnd } from '../dictation.js';
 import type { PressEnd } from '../pageVoice.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import { MIC_HOLD_SEND } from '../voiceControls.js';
+import { pageKey } from '../../test/pageKeys.js';
 
 // Immediates, not timer turns, which the tests' fake timers hold.
 const flush = async () => {
@@ -63,7 +64,7 @@ function start() {
     },
     {
       session: { scope: () => scope, session: () => shown.get().session, subscribe: shown.subscribe as never },
-      connection: { connected: () => shown.get().connected, key: () => 'pk', state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
+      connection: { connected: () => shown.get().connected, key: () => pageKey('pk'), state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
       selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
       layout: { listing: () => false, subscribe: () => () => {} },
       tabs: { homeShown: () => true, homeChosen: () => true, showHome: () => {} },

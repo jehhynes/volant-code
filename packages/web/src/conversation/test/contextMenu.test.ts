@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Store } from '../../shell/store.js';
 import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { contextMenu } from '../contextMenu.js';
+import { keyOf } from '../../test/pageKeys.js';
 
 const details = { provider: 'claude', model: 'opus', effort: null, parts: null, windows: null, usageNote: '', limit: null };
 let closing = new AbortController();
@@ -21,7 +22,7 @@ function start() {
     new Store(),
     { callRoute: (() => new Promise((resolve) => (answer = () => resolve({ value: { details } })))) as never, newOp: () => 'op' },
     { scope: () => page.state.scope, session: () => page.state.session },
-    { key: () => page.state.key, connected: () => page.state.connected },
+    { key: () => keyOf(page.state.key), connected: () => page.state.connected },
     createRef(),
     closing.signal,
   );

@@ -3,9 +3,9 @@
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
-import { connectionSlice } from '../connection/connectionSlice.js';
+import { ownEnvironment } from '../connection/environment.js';
+import { pageEnvironments } from '../connection/environments.js';
 import { upload } from '../connection/call.js';
-import { pageCommands } from '../connection/pageCommands.js';
 import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
 import { consoleFeature } from '../console/consoleFeature.js';
 import type { ConsoleModule } from '../console/consoleFeature.js';
@@ -88,7 +88,7 @@ export interface PageDeps {
   fetch: typeof fetch;
   /** The link kinds that name the link tabs, which the page's entry file lists. */
   linkKinds: LinkKinds;
-  EventSource: new (url: string) => EventSource;
+  EventSource: new (url: string, init?: EventSourceInit) => EventSource;
   now(): number;
   /** Loads Mermaid's script on first use; resolves false when the server has none. */
   loadMermaid?(): Promise<boolean>;
@@ -183,22 +183,23 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
   const reloadFailedFonts = fontReloader(document);
   let wasLive = false;
-  // The page's connection (connectionSlice.ts): it owns the stream, says whether the page is live, offline or signed out, and holds its page key.
-  const link = connectionSlice(store, {
-    open: () => new deps.EventSource(standalone() ? '/v1/conversation/events?page=1&installed=1' : '/v1/conversation/events?page=1'),
+  // The page's environments (environments.ts): today only the one that served the page. Its connection owns its stream, says whether the
+  // page is live, offline or signed out, and holds its page key; its commands carry that key and an `opId` (pageCommands.ts).
+  const environments = pageEnvironments(store, [ownEnvironment(location, deps.local)], {
+    EventSource: deps.EventSource,
+    installed: () => standalone(),
+    requests: timers,
     events: EVENTS,
-    event: (type, raw) => hooks.event(type, raw),
+    event: (_environment, type, raw) => hooks.event(type, raw),
     fetch: (url, init) => deps.fetch(url, init),
     now: () => deps.now(),
     setTimeout: (run, ms) => setTimeout(run, ms),
     clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
     build: deps.build ?? null,
-    local: deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname),
     reload: () => (deps.reload ?? (() => location.reload()))(),
     signal,
   });
-  // The page's commands (pageCommands.ts), with the page key and an `opId`.
-  const { post, callRoute, callRetrying, newOp } = pageCommands(timers, link, () => deps.now());
+  const { link, post, callRoute, callRetrying, newOp } = environments.own;
 
   signal.addEventListener(
     'abort',
@@ -637,6 +638,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     markdownLinks,
     dropFileIcons,
     dropWorkIcons,
+    environments,
     link,
     session,
     listed,

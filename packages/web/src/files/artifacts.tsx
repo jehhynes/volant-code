@@ -7,6 +7,7 @@ import { timeAgo as ago } from '@volant/shared/time';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
 import type { FileSpec } from './fileView.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { PageKey } from '../connection/environment.js';
 
 /** The Artifacts tab: the work item's artifacts newest first, each by its type's icon, its title and when it changed; a click opens one in the page. */
 export function renderArtifacts(artifacts: readonly ArtifactView[], now: number, open: (path: string) => void): VNode {
@@ -35,7 +36,7 @@ export function renderArtifacts(artifacts: readonly ArtifactView[], now: number,
  * text, data and code in the diff viewer's file mode, and for anything else a note that it cannot be shown. Each version loads its files again
  * (`?v=`). Its path is its real path, an external artifact's `file` or its place in `artifactsDir`, which the head shows by `shown`.
  */
-export function artifactFileSpec(key: string, artifact: ArtifactView, doc: { html: Markup | null | undefined; text?: string | null | undefined } | undefined, artifactsDir: string | null, shown: (path: string) => string = (path) => path): FileSpec {
+export function artifactFileSpec(key: PageKey, artifact: ArtifactView, doc: { html: Markup | null | undefined; text?: string | null | undefined } | undefined, artifactsDir: string | null, shown: (path: string) => string = (path) => path): FileSpec {
   const kind = artifactKind(artifact);
   const url = `${artifactUrl(key, artifact.path)}?v=${artifact.updatedAt}`;
   const folder = (artifactsDir ?? '').replaceAll('\\', '/').replace(/\/$/, '');

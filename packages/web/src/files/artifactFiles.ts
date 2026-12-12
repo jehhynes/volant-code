@@ -1,11 +1,16 @@
 import { ARTIFACT } from '@volant/shared/routes/fileRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { ViewKind } from './fileRenderers.js';
+import type { PageKey } from '../connection/environment.js';
+import { environmentUrl } from '../connection/environment.js';
 
 
-/** The URL of an artifact's file for the page key, which the sandboxed frame's own relative files also resolve against. */
-export function artifactUrl(key: string, path: string): string {
-  return `${ARTIFACT.path}${encodeURIComponent(key)}/${path.split('/').map(encodeURIComponent).join('/')}`;
+/**
+ * The URL of an artifact's file for the page key, at the key's environment, which the sandboxed frame's own relative files also resolve
+ * against.
+ */
+export function artifactUrl(key: PageKey, path: string): string {
+  return `${environmentUrl(key.environment, ARTIFACT.path)}${encodeURIComponent(key.value)}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
 /** Whether an artifact opens in the sandboxed frame: a page or an SVG, whose scripts must reach neither the page nor the network. */

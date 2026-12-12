@@ -5,6 +5,7 @@ import type { LocalFileView } from '@volant/shared/routes/fileRoutes';
 import { routeUrl } from '../connection/call.js';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
 import type { LinkAnswer, Markup } from '../markdown/markdown.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** What the server answers for a local file or folder. */
 export type LocalFileData = LocalFileView;
@@ -62,7 +63,7 @@ export function linkTarget(href: string): { path: string; line: number | null } 
 }
 
 /** The server's view of a local file for a page key, or its bytes for a picture or PDF (`raw`). */
-export function localFileUrl(key: string, path: string, raw = false): string {
+export function localFileUrl(key: PageKey, path: string, raw = false): string {
   return routeUrl(raw ? LOCAL_FILE_RAW : LOCAL_FILE, key, { path });
 }
 
@@ -113,7 +114,7 @@ export function fileTabLink(target: string): LinkAnswer {
 
 /** Where a conversation's relative links and pictures resolve: the page key, and the shown session and its folder, which the server resolves them in. */
 export interface ReplyPlace {
-  key: string;
+  key: PageKey;
   sessionId: string | null;
   cwd: string | null;
 }
@@ -223,7 +224,7 @@ export function watchPictures(root: HTMLElement, signal: AbortSignal): void {
 }
 
 /** A Markdown file as the page draws an artifact: its relative pictures from its folder and its relative links opening in file tabs. */
-export function localMarkdown(key: string, data: LocalFileData): Markup {
+export function localMarkdown(key: PageKey, data: LocalFileData): Markup {
   const dir = data.path.slice(0, data.path.lastIndexOf('/'));
   const decoded = decodedTarget;
   const base = (src: string): string | null => {

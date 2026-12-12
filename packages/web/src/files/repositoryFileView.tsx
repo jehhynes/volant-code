@@ -14,6 +14,7 @@ import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, rangeQuery } from './repositoryModel.js';
 import type { FileOpen } from './repositoryModel.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
 export function FileToggle({ onDiff }: { onDiff: () => void }): VNode {
@@ -43,7 +44,8 @@ export type FileSelection = { readonly path: string; readonly range: LineRange; 
 
 /** Where a file view's pictures are read: the page key, the worktree and its `file-raw` route, the work item's or the browser's. */
 export interface RawPlace {
-  readonly key: string;
+  /** Null before the page has a key, when no file has been read to show. */
+  readonly key: PageKey | null;
   readonly wt: string;
   readonly route: typeof FILE_RAW;
   /** The browser's own base, which its reads name (`Repository.base`); null in a work item. */
@@ -52,7 +54,7 @@ export interface RawPlace {
 
 /** `file-raw`'s address for a path of the file view's revision. */
 function rawUrl(place: RawPlace, file: FileOpen, path: string): string {
-  return routeUrl(place.route, place.key, { wt: place.wt, path, side: file.side, ...rangeQuery(file.range, place.base ?? null) });
+  return place.key === null ? '' : routeUrl(place.route, place.key, { wt: place.wt, path, side: file.side, ...rangeQuery(file.range, place.base ?? null) });
 }
 
 /** One of the caller's tools as a row of File actions (⋯), as Open in tab; `phone` for a row only a phone lists, its tool being on the bar elsewhere, as Show diff for Diff. */

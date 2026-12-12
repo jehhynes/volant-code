@@ -140,7 +140,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const panePorts: PanePorts = {
     key,
     loadDiff,
-    place: () => ({ key: key() ?? '', wt: repo.get().wt ?? '', route: ITEM_ROUTES.fileRaw }),
+    place: () => ({ key: key(), wt: repo.get().wt ?? '', route: ITEM_ROUTES.fileRaw }),
     worktrees: () => {
       const rows = list.get().rows;
 
@@ -190,7 +190,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const ticks = viewedTicks({
     repository: repo,
     changes,
-    scope: () => ({ pageKey: connection.key(), scopeGen: session.scope()?.scopeGen ?? -1 }),
+    scope: () => ({ pageKey: connection.key()?.value ?? null, scopeGen: session.scope()?.scopeGen ?? -1 }),
     // With the page key the tick was clicked under, not the one the page has when a queued tick goes.
     markViewed: ({ pageKey, ...tick }) => call((name, body, options) => ports.post(name, { ...body, pageKey }, options), MARK_VIEWED, { opId: ports.newOp(), ...tick }),
     workItemId: () => session.scope()?.workItemId ?? null,

@@ -5,6 +5,7 @@ import { call, read, routeUrl } from '../call.js';
 import type { Post, Posted } from '../call.js';
 import { FAILURE_TEXT } from '../request.js';
 import { UNDECLARED } from '../../../scripts/browser-process.mjs';
+import { OTHER, pageKey } from '../../test/pageKeys.js';
 
 /** A post that records what it was given and answers `answer`. */
 function posting(answer: Posted) {
@@ -98,45 +99,53 @@ describe("the typed client's reads", () => {
   const responding = (status: number, body: unknown, etag: string | null = null) => ({ status, ok: status >= 200 && status < 300, headers: new Headers(etag === null ? {} : { ETag: etag }), json: async () => body }) as unknown as Response;
 
   it("addresses a read by its declaration's path, the page key and the given input in order, encoded", () => {
-    expect(routeUrl(DIFF, 'pk 1', { wt: 'D:/w', path: 'docs/a b&c.md', sides: '0', ws: 'ignore' })).toBe('/v1/conversation/diff?pageKey=pk%201&wt=D%3A%2Fw&path=docs%2Fa%20b%26c.md&sides=0&ws=ignore');
-    expect(routeUrl(FILE_RAW, 'pk', { wt: 'w', path: 'shot.png', side: 'base', from: 'HEAD', to: 'worktree' })).toBe('/v1/conversation/file-raw?pageKey=pk&wt=w&path=shot.png&side=base&from=HEAD&to=worktree');
+    expect(routeUrl(DIFF, pageKey('pk 1'), { wt: 'D:/w', path: 'docs/a b&c.md', sides: '0', ws: 'ignore' })).toBe('/v1/conversation/diff?pageKey=pk%201&wt=D%3A%2Fw&path=docs%2Fa%20b%26c.md&sides=0&ws=ignore');
+    expect(routeUrl(FILE_RAW, pageKey('pk'), { wt: 'w', path: 'shot.png', side: 'base', from: 'HEAD', to: 'worktree' })).toBe('/v1/conversation/file-raw?pageKey=pk&wt=w&path=shot.png&side=base&from=HEAD&to=worktree');
   });
 
   it("reads within the declaration's deadline with the sign-in's cookie and answers the parsed value and its ETag", async () => {
     const { deps, sent, timers } = requesting(() => responding(200, tree, '"t1"'));
 
-    expect(await read(deps, TREE, 'pk', { wt: 'w' })).toEqual({ value: tree, etag: '"t1"' });
+    expect(await read(deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ value: tree, etag: '"t1"' });
     expect(sent).toEqual([{ url: '/v1/conversation/tree?pageKey=pk&wt=w', headers: undefined, credentials: 'same-origin' }]);
     expect(timers.map((one) => one.ms)).toEqual([TREE.timeoutMs]);
+  });
+
+  it("reads and addresses another environment's route at its address, sending its cookie cross-origin", async () => {
+    const { deps, sent } = requesting(() => responding(200, tree));
+
+    expect(routeUrl(TREE, pageKey('pk', OTHER), { wt: 'w' })).toBe('https://laptop.example.ts.net/v1/conversation/tree?pageKey=pk&wt=w');
+    await read(deps, TREE, pageKey('pk', OTHER), { wt: 'w' });
+    expect(sent).toEqual([{ url: 'https://laptop.example.ts.net/v1/conversation/tree?pageKey=pk&wt=w', headers: undefined, credentials: 'include' }]);
   });
 
   it('sends the ETag it holds and answers unchanged for a 304', async () => {
     const { deps, sent } = requesting(() => responding(304, null));
 
-    expect(await read(deps, TREE, 'pk', { wt: 'w' }, '"t1"')).toEqual({ unchanged: true });
+    expect(await read(deps, TREE, pageKey('pk'), { wt: 'w' }, '"t1"')).toEqual({ unchanged: true });
     expect(sent[0]!.headers).toEqual({ 'If-None-Match': '"t1"' });
   });
 
   it("keeps a read out of the browser's cache when asked, as a local file's contents are", async () => {
     const { deps, sent } = requesting(() => responding(200, tree));
 
-    await read(deps, TREE, 'pk', { wt: 'w' });
-    await read(deps, TREE, 'pk', { wt: 'w' }, null, 'no-store');
+    await read(deps, TREE, pageKey('pk'), { wt: 'w' });
+    await read(deps, TREE, pageKey('pk'), { wt: 'w' }, null, 'no-store');
     expect(sent.map((one) => one.cache)).toEqual([undefined, 'no-store']);
   });
 
   it("passes a refusal through with the server's reason and its other fields, and says why when the server gave none", async () => {
     const stale = { error: 'The chosen commit is no longer on this branch.', stale: true };
 
-    expect(await read(requesting(() => responding(409, stale)).deps, CHANGES, 'pk', { wt: 'w', from: 'a'.repeat(40), to: 'b'.repeat(40) })).toEqual({ failed: { status: 409, body: stale } });
-    expect(await read(requesting(() => responding(500, null)).deps, TREE, 'pk', { wt: 'w' })).toEqual({ failed: { status: 500, body: { error: 'Volant Code could not load this (status 500). Try again.' } } });
+    expect(await read(requesting(() => responding(409, stale)).deps, CHANGES, pageKey('pk'), { wt: 'w', from: 'a'.repeat(40), to: 'b'.repeat(40) })).toEqual({ failed: { status: 409, body: stale } });
+    expect(await read(requesting(() => responding(500, null)).deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ failed: { status: 500, body: { error: 'Volant Code could not load this (status 500). Try again.' } } });
   });
 
   it('turns a 200 answer the declaration does not read into a failure, never a value', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     for (const body of [{ ...tree, ignored: undefined }, { ...tree, scopeGen: '3' }, [], null]) {
-      expect(await read(requesting(() => responding(200, body)).deps, TREE, 'pk', { wt: 'w' })).toEqual({ failed: { status: 200, body: { error: FAILURE_TEXT.bad } } });
+      expect(await read(requesting(() => responding(200, body)).deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ failed: { status: 200, body: { error: FAILURE_TEXT.bad } } });
     }
 
     expect(warn).toHaveBeenCalledWith('Volant Code: /v1/conversation/tree answered in another form: ignored: Expected a list.');
@@ -147,7 +156,7 @@ describe("the typed client's reads", () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     await call(posting({ status: 200, body: {} }).post, SETTINGS_READ, {});
-    await read(requesting(() => responding(200, [])).deps, TREE, 'pk', { wt: 'w' });
+    await read(requesting(() => responding(200, [])).deps, TREE, pageKey('pk'), { wt: 'w' });
     await call(posting({ status: 409, body: { error: 'Stale.' } }).post, SETTINGS_READ, {});
 
     expect(warn.mock.calls.map(([text]) => UNDECLARED.test(String(text)))).toEqual([true, true]);
@@ -155,10 +164,10 @@ describe("the typed client's reads", () => {
   });
 
   it('answers no answer, and one past its deadline, as a failure that says the server did not answer', async () => {
-    expect(await read(requesting(() => Promise.reject(new TypeError('Failed to fetch'))).deps, TREE, 'pk', { wt: 'w' })).toEqual({ failed: { status: 0, body: { error: 'The server did not answer: TypeError: Failed to fetch' } } });
+    expect(await read(requesting(() => Promise.reject(new TypeError('Failed to fetch'))).deps, TREE, pageKey('pk'), { wt: 'w' })).toEqual({ failed: { status: 0, body: { error: 'The server did not answer: TypeError: Failed to fetch' } } });
 
     const { deps, timers } = requesting(() => new Promise<Response>(() => {}));
-    const reading = read(deps, TREE, 'pk', { wt: 'w' });
+    const reading = read(deps, TREE, pageKey('pk'), { wt: 'w' });
 
     timers[0]!.run();
     expect(await reading).toEqual({ failed: { status: 0, body: { error: 'The server did not answer: TimeoutError: That took too long.' } } });

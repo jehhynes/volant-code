@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BACKOFF_MS, Connection, GRACE_MS, HELLO_MS, PING_TIMEOUT_MS, WAKE_STALE_MS, WATCHDOG_MS } from '../connection.js';
 import type { ConnectionDeps, Stream } from '../connection.js';
+import { OWN } from '../../test/pageKeys.js';
 
 class FakeStream implements Stream {
   readonly listeners = new Map<string, Array<(event: { data?: unknown }) => void>>();
@@ -33,6 +34,7 @@ function harness(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) 
   const asked: string[] = [];
   let changes = 0;
   const deps: ConnectionDeps = {
+    environment: OWN,
     open: () => {
       const stream = new FakeStream();
 

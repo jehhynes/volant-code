@@ -16,6 +16,9 @@ import { artifactFileSpec, renderArtifacts } from './artifacts.js';
 import { FileViewer } from './fileView.js';
 import type { FileViews } from './fileView.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath } from './localLinks.js';
+import type { PageKey } from '../connection/environment.js';
+import { credentialsOf } from '../connection/environment.js';
+import { keyText } from '../connection/environment.js';
 
 /** How many opened artifacts' drawn HTML the page keeps for its current scope (`ArtifactReader`). */
 export const ARTIFACT_DOCS_KEPT = 8;
@@ -47,7 +50,7 @@ export function artifactReader(
   now: () => number,
   views: FileViews,
   artifacts: Pick<ArtifactsSlice, 'list' | 'dir'>,
-  link: { key(): string | null },
+  link: { key(): PageKey | null },
   session: { scope(): ScopeView | null },
   open: (path: string) => void,
 ): ArtifactReader {
@@ -57,7 +60,7 @@ export function artifactReader(
   const docKey = (path: string): string => {
     const scope = session.scope();
 
-    return `${link.key() ?? ''} ${scope?.workItemId ?? ''} ${scope?.scopeGen ?? ''} ${path}`;
+    return `${keyText(link.key())} ${scope?.workItemId ?? ''} ${scope?.scopeGen ?? ''} ${path}`;
   };
   /** The entries kept for the page key, work item and scope generation shown. */
   const current = (): Array<[string, Doc]> => {
@@ -85,13 +88,13 @@ export function artifactReader(
    * a relative link to another artifact opening that one in place, to another file in the folder in a new tab, and to a file elsewhere in a file
    * tab; Mermaid included. Only an artifact's latest version is kept; an answer for a version replaced since is dropped.
    */
-  const fill = async (key: string, artifact: ArtifactView): Promise<void> => {
+  const fill = async (key: PageKey, artifact: ArtifactView): Promise<void> => {
     const path = artifact.path;
     const kept = docKey(path);
     const entry: Doc = { updatedAt: artifact.updatedAt, html: undefined, text: undefined };
 
     keepDoc(kept, entry);
-    const response = await fetch(artifactUrl(key, path), { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+    const response = await fetch(artifactUrl(key, path), { credentials: credentialsOf(key.environment), cache: 'no-store' }).catch(() => null);
     const text = response?.ok === true ? await response.text() : null;
     const dir = artifacts.dir();
     /** Where a relative target lies: in the artifact route, or a local file by its absolute path (`artifactTarget`). */

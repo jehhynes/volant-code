@@ -10,6 +10,7 @@ import { ALL_CHANGES, AUTO, UNCOMMITTED, PEEKS_KEPT, errorOf, newReads, rangeOf,
 import type { ChangeRange, TreeChoices, TreeReads } from './repositoryModel.js';
 import { ownerKey, targetKey } from './repoTarget.js';
 import type { RepoRoutes, RepoTarget } from './repoTarget.js';
+import type { PageKey } from '../connection/environment.js';
 
 export interface Repository {
   /** The target followed (`targetKey`): the work item shown and its chosen worktree, or a worktree in the browser. */
@@ -46,7 +47,7 @@ export interface RepositoryDeps {
   /** The routes read through: the work item's or the browser's. */
   routes: RepoRoutes;
   /** The page key, null before the stream's hello. */
-  key(): string | null;
+  key(): PageKey | null;
   /** A list was read: the Changes tab gives its viewer the rows. */
   listRead(): void;
   /** The range's commit is no longer on the branch, as after a rebase: the Changes tab goes back to every change since the base. */
@@ -92,7 +93,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
   const based = (): { base?: string } => (slice.get().base === null ? {} : { base: slice.get().base! });
   const { routes } = deps;
   /** The page key and the worktree a read names, or null when there is no read to make. */
-  const where = (): { key: string; wt: string } | null => {
+  const where = (): { key: PageKey; wt: string } | null => {
     const key = deps.key();
     const wt = slice.get().wt;
 

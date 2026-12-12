@@ -2,6 +2,8 @@
 // by the declaration.
 import { PAGE_COMMAND_PATH } from '@volant/shared/routes/route';
 import type { FileRoute, Route, UploadRoute } from '@volant/shared/routes/route';
+import { credentialsOf, environmentUrl } from './environment.js';
+import type { PageKey } from './environment.js';
 import { FAILURE_TEXT, timedFetch } from './request.js';
 import type { RequestDeps } from './request.js';
 
@@ -39,24 +41,27 @@ export async function call<I extends Record<string, unknown>, O, P extends Poste
 /** A read's answer: its parsed value and `ETag`, unchanged since the `ETag` the page sent (304), or why it failed, its body saying why. */
 export type ReadAnswer<O> = { value: O; etag: string | null } | { unchanged: true } | { failed: { status: number; body: Record<string, unknown> } };
 
-/** A `GET` or upload route's address for a page key and its input, each field given a query parameter in the input's order. */
-export function routeUrl<I extends Record<string, string | undefined>>(route: Route<I, unknown, 'GET'> | FileRoute<I> | UploadRoute<I, unknown>, key: string, input: I): string {
-  const query = Object.entries({ pageKey: key, ...input }).filter((entry): entry is [string, string] => entry[1] !== undefined);
+/**
+ * A `GET` or upload route's address at the page key's environment, for the key and its input, each field given a query parameter in the
+ * input's order.
+ */
+export function routeUrl<I extends Record<string, string | undefined>>(route: Route<I, unknown, 'GET'> | FileRoute<I> | UploadRoute<I, unknown>, key: PageKey, input: I): string {
+  const query = Object.entries({ pageKey: key.value, ...input }).filter((entry): entry is [string, string] => entry[1] !== undefined);
 
-  return `${route.path}?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
+  return `${environmentUrl(key.environment, route.path)}?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
 }
 
 /**
- * Reads a `GET` route for a page key, giving up after the declaration's deadline, and parses the answer by the declaration. `etag`, the one an
+ * Reads a `GET` route at a page key's environment, giving up after the declaration's deadline, and parses the answer by the declaration. `etag`, the one an
  * earlier answer carried, makes an unchanged answer 304; `cache` is the browser cache's use, as `no-store` for a local file's contents. A
  * failure's body has an `error` sentence, the server's own when it gave one.
  */
-export async function read<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: Route<I, O, 'GET'>, key: string, input: I, etag: string | null = null, cache?: RequestCache): Promise<ReadAnswer<O>> {
+export async function read<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: Route<I, O, 'GET'>, key: PageKey, input: I, etag: string | null = null, cache?: RequestCache): Promise<ReadAnswer<O>> {
   let response: Response;
   let body: Record<string, unknown>;
 
   try {
-    response = await timedFetch(deps, route.timeoutMs)(routeUrl(route, key, input), { credentials: 'same-origin', ...(cache === undefined ? {} : { cache }), ...(etag === null ? {} : { headers: { 'If-None-Match': etag } }) });
+    response = await timedFetch(deps, route.timeoutMs)(routeUrl(route, key, input), { credentials: credentialsOf(key.environment), ...(cache === undefined ? {} : { cache }), ...(etag === null ? {} : { headers: { 'If-None-Match': etag } }) });
 
     if (response.status === 304 && etag !== null) {
       return { unchanged: true };
@@ -85,13 +90,13 @@ export async function read<I extends Record<string, string | undefined>, O>(deps
 export type Uploaded<O> = { value: O } | { failed: { status: number; body: Record<string, unknown> } };
 
 /**
- * Posts a file's bytes to an upload route for a page key, giving up after the declaration's deadline, and parses the answer by the declaration.
+ * Posts a file's bytes to an upload route at a page key's environment, giving up after the declaration's deadline, and parses the answer by the declaration.
  * It rejects, as `fetch` does, when no answer comes or `signal` aborts it.
  */
-export async function upload<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: UploadRoute<I, O>, key: string, input: I, file: Blob, signal: AbortSignal): Promise<Uploaded<O>> {
+export async function upload<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: UploadRoute<I, O>, key: PageKey, input: I, file: Blob, signal: AbortSignal): Promise<Uploaded<O>> {
   const response = await timedFetch(deps, route.timeoutMs)(routeUrl(route, key, input), {
     method: 'POST',
-    credentials: 'same-origin',
+    credentials: credentialsOf(key.environment),
     headers: { 'Content-Type': file.type === '' ? 'application/octet-stream' : file.type },
     body: file,
     signal,

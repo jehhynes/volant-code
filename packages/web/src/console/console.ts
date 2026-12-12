@@ -51,7 +51,9 @@ export interface TermOptions {
 export interface ConsoleOptions {
   /** The console stream's URL, with the page key and the session. */
   url: string;
-  EventSource: new (url: string) => EventSource;
+  EventSource: new (url: string, init?: EventSourceInit) => EventSource;
+  /** How the stream opens: another environment's sends its cookie cross-origin. */
+  init?: EventSourceInit;
   /** Types keys into the session at the console's size; `data` is empty to resize alone. Resolves null once typed, else why not. */
   type(data: string, size: { cols: number; rows: number }): Promise<string | null>;
   /** Puts the selected text on the clipboard. */
@@ -892,7 +894,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     }
 
     colours = scheme.matches ? new LightColors() : null;
-    const own = new options.EventSource(options.url);
+    const own = new options.EventSource(options.url, options.init);
 
     source = own;
 

@@ -14,6 +14,7 @@ import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
 import { HIDDEN_STOP, NO_RESULT, NO_RESULT_MS, SESSION_STOP } from '../dictation.js';
 import { keepNewDraft } from '../drafts.js';
 import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
+import { keyOf } from '../../test/pageKeys.js';
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
@@ -138,7 +139,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
     },
     {
       session: { scope: () => shownSession.get().scope, session: () => shownSession.get().session, subscribe: shownSession.subscribe as never },
-      connection: { connected: () => shownConnection.get().connected, key: () => shownConnection.get().key, state: () => 'live', check: () => {}, subscribe: (listener) => shownConnection.subscribe(() => listener()) },
+      connection: { connected: () => shownConnection.get().connected, key: () => keyOf(shownConnection.get().key), state: () => 'live', check: () => {}, subscribe: (listener) => shownConnection.subscribe(() => listener()) },
       selection,
       layout,
       tabs: { homeShown: reads.homeShown ?? (() => true), homeChosen: reads.homeChosen ?? reads.homeShown ?? (() => true), showHome: reads.showHome ?? (() => {}) },

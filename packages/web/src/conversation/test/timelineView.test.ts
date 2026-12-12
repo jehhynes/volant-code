@@ -3,6 +3,7 @@ import { Store } from '../../shell/store.js';
 import { timelineView } from '../timelineView.js';
 import { NO_SESSION } from '../sessionSlice.js';
 import type { Asked } from '../interactions.js';
+import { pageKey } from '../../test/pageKeys.js';
 
 /** The time the test's clock gives. */
 const NOW = 1_700_000_000_000;
@@ -21,7 +22,7 @@ describe('the timeline view (timelineView.ts)', () => {
       { store: new Store(), signal: page.signal, now: () => NOW, panel },
       {
         session: { get: () => NO_SESSION },
-        connection: { connected: () => true, key: () => 'k' },
+        connection: { connected: () => true, key: () => pageKey('k') },
         settings: { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false, holdToTalk: false, scheme: null, background: null }) },
         list: { get: () => ({ groups: [], header: null }) },
         asked: { get: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), interrupt: vi.fn(async () => {}) },

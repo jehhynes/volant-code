@@ -24,7 +24,10 @@ class FakeSource {
   readonly listeners = new Map<string, Array<(event: { data: string }) => void>>();
   closed = false;
 
-  constructor(readonly url: string) {
+  constructor(
+    readonly url: string,
+    readonly init?: EventSourceInit,
+  ) {
     FakeSource.all.push(this);
   }
 
@@ -163,7 +166,7 @@ class FakeTerm implements ConsoleTerm {
 
 const tick = (ms = 0): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-function mounted(type: ConsoleOptions['type'] = async () => null) {
+function mounted(type: ConsoleOptions['type'] = async () => null, init?: EventSourceInit) {
   const host = document.createElement('div');
   const terms: FakeTerm[] = [];
   const typed: Array<{ data: string; size: { cols: number; rows: number } }> = [];
@@ -183,6 +186,7 @@ function mounted(type: ConsoleOptions['type'] = async () => null) {
     {
       url: '/v1/conversation/console?pageKey=pk&sessionId=s',
       EventSource: FakeSource as unknown as typeof EventSource,
+      ...(init === undefined ? {} : { init }),
       type: async (data, size) => {
         typed.push({ data, size });
         return type(data, size);
@@ -226,6 +230,15 @@ function systemScheme(light: boolean) {
 /** A CLI's dark theme: a sent message's row and text, its grey and amber text, and an ANSI red. */
 const DARK_DRAWN = '\u001b[48;2;55;55;55m\u001b[38;2;255;255;255mhi\u001b[m \u001b[38;2;153;153;153mgrey \u001b[38:2::255:193:7mamber\u001b[31m red';
 const LIGHT_DRAWN = '\u001b[48;2;240;240;240m\u001b[38;2;0;0;0mhi\u001b[m \u001b[38;2;102;102;102mgrey \u001b[38:2::150:108:30mamber\u001b[31m red';
+
+describe("the console's stream", () => {
+  it("opens another environment's stream with its cookie, and the page's own as the browser does by default", () => {
+    mounted(undefined, { withCredentials: true }).console.dispose();
+    expect(FakeSource.last.init).toEqual({ withCredentials: true });
+    mounted().console.dispose();
+    expect(FakeSource.last.init).toBeUndefined();
+  });
+});
 
 describe("the console's colours", () => {
   afterEach(() => {

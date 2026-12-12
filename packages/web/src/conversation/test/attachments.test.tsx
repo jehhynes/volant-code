@@ -3,6 +3,7 @@ import { mount } from '../../shell/island.js';
 import { AttachedFiles, attachments } from '../attachments.js';
 import type { Attached } from '../attachments.js';
 import { Store } from '../../shell/store.js';
+import { OTHER, pageKey } from '../../test/pageKeys.js';
 
 const file = (id: number, name: string, path: string | null, image = false): Attached => ({ id, name, path, image, abort: null });
 /** Draws the chips into host's list, which it answers. */
@@ -51,6 +52,18 @@ describe('attachment chips', () => {
 });
 
 describe('attachment uploads', () => {
+  it("sends a file attached to another environment's work item to that environment, with its cookie", async () => {
+    localStorage.clear();
+    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ path: '/tmp/shot.png', image: true }), { status: 200 }));
+    const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, vi.fn());
+
+    files.load(1);
+    files.add(1, pageKey('page-1', OTHER), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('/tmp/shot.png'));
+    expect(String(fetch.mock.calls[0]![0])).toMatch(/^https:\/\/laptop\.example\.ts\.net\/v1\/conversation\/[^?]+\?pageKey=page-1&/);
+    expect(fetch.mock.calls[0]![1].credentials).toBe('include');
+  });
+
   it('retries one failed browser request and keeps the attached file when the server answers', async () => {
     localStorage.clear();
     const fetch = vi.fn()
@@ -62,7 +75,7 @@ describe('attachment uploads', () => {
 
     files.load(1);
     files.subscribe((next) => paths.push(next.get(1)?.[0]?.path ?? null));
-    expect(files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })])).toEqual([]);
+    expect(files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })])).toEqual([]);
     await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('C:/Temp/shot.png'));
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[1]![0]).toBe(`${fetch.mock.calls[0]![0]}&retry=1`);
@@ -78,7 +91,7 @@ describe('attachment uploads', () => {
     const refused = vi.fn();
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
-    files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(files.of(1)).toEqual([]);
@@ -92,7 +105,7 @@ describe('attachment uploads', () => {
     const expired = vi.fn();
     const files = attachments(new Store(), { ...timers, fetch }, { check: expired }, refused);
 
-    files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(expired).toHaveBeenCalledOnce();
@@ -110,7 +123,7 @@ describe('attachment uploads', () => {
       const refused = vi.fn();
       const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
-      files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
       await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('C:/Temp/shot.png'));
       expect(setItem).toHaveBeenCalled();
       expect(files.of(1)).toMatchObject([{ name: 'shot.png', path: 'C:/Temp/shot.png', image: true }]);
@@ -130,7 +143,7 @@ describe('attachment uploads', () => {
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
     try {
-      files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+      files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
       await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
       expect(refused).toHaveBeenCalledWith(1, 'That did not work. Try again.');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('/v1/conversation/upload answered in another form'));
@@ -147,7 +160,7 @@ describe('attachment uploads', () => {
     const refused = vi.fn();
     const files = attachments(new Store(), { fetch, setTimeout: (run) => deadlines.push(run), clearTimeout: () => {} }, { check: vi.fn() }, refused);
 
-    files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(deadlines).toHaveLength(1));
     deadlines[0]!();
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
@@ -163,7 +176,7 @@ describe('attachment uploads', () => {
     const refused = vi.fn();
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, refused);
 
-    files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    files.add(1, pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     const id = files.of(1)[0]!.id;
 
     expect(files.remove(1, id)).toBe(true);
@@ -181,7 +194,7 @@ describe('attachment uploads', () => {
     // This tab started before the other kept its file.
     const files = attachments(new Store(), { ...timers, fetch }, { check: vi.fn() }, vi.fn());
 
-    other.add(4, 'page-1', 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    other.add(4, pageKey('page-1'), 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
     await vi.waitFor(() => expect(other.of(4)[0]?.path).toBe('C:/Temp/notes.txt'));
     expect(files.of(4)).toEqual([]);
     files.load(4);
@@ -202,7 +215,7 @@ describe('attachment uploads', () => {
     const files = attachments(new Store(), { ...timers, fetch: vi.fn(() => new Promise<Response>(() => {})) }, { check: vi.fn() }, vi.fn());
     const next = attachments(new Store(), { ...timers, fetch: vi.fn() }, { check: vi.fn() }, vi.fn());
 
-    files.add(4, 'page-1', 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    files.add(4, pageKey('page-1'), 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
     expect(files.of(4)).toMatchObject([{ name: 'notes.txt', path: null }]);
     next.load(4);
     expect(next.of(4)).toEqual([]);

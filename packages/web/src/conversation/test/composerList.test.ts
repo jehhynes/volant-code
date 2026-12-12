@@ -4,6 +4,7 @@ import { Store } from '../../shell/store.js';
 import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { composerInput } from '../composerInput.js';
 import { composerList } from '../composerList.js';
+import { keyOf } from '../../test/pageKeys.js';
 
 const timers = { fetch: () => Promise.reject(new Error('No reads here.')), setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
 
@@ -16,7 +17,7 @@ function start() {
     new Store(),
     { requests: timers as never, callRoute: (() => new Promise((resolve) => (answer = (commands) => resolve({ value: { commands } })))) as never },
     { scope: () => page.state.scope, session: () => page.state.session },
-    { key: () => page.state.key },
+    { key: () => keyOf(page.state.key) },
     { choice: () => chosen, latest: (one) => one === chosen },
     composerInput(),
   );

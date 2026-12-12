@@ -11,6 +11,7 @@ import type { FileEntry, FileOpen, TreeChoices, TreeOption } from './repositoryM
 import type { FileSelection } from './repositoryFileView.js';
 import type { RepositorySlice } from './repository.js';
 import type { LineRange } from '../diff/types.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** What a repository tab's slice holds alike. */
 export interface TabView {
@@ -31,7 +32,7 @@ export const newTabView = (): TabView => ({ open: false, tree: newChoices(), fly
 export interface TabDeps {
   repository: RepositorySlice;
   requests: RequestDeps;
-  key(): string | null;
+  key(): PageKey | null;
   /** Puts a quote of lines at the end of the message being written, for the conversation the page shows. */
   quote?(text: string): void;
 }

@@ -17,6 +17,8 @@ import { rendererOf } from './fileRenderers.js';
 import type { ViewKind } from './fileRenderers.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { Readable, Store } from '../shell/store.js';
+import type { PageKey } from '../connection/environment.js';
+import { keyText } from '../connection/environment.js';
 
 type LocalEntry = { readonly state: 'loading' } | { readonly state: 'ok'; readonly data: Readonly<LocalFileData>; readonly version: string; readonly etag: string | null } | { readonly state: 'error'; readonly error: string };
 
@@ -143,7 +145,7 @@ export class LocalFiles {
     store: Store,
     private readonly requests: RequestDeps,
     private readonly views: FileViews,
-    private readonly link: { key(): string | null },
+    private readonly link: { key(): PageKey | null },
     private readonly session: { scope(): ScopeView | null },
     private readonly tabs: { closeTab(id: string): void },
     private readonly repository: { openFolder(path: string): void },
@@ -183,7 +185,7 @@ export class LocalFiles {
 
   /** What the page shows: its page key and scope generation, so an answer read for an earlier one, as before a reconnect or a change of session, is dropped. */
   #shown(): string {
-    return `${this.link.key() ?? ''} ${this.session.scope()?.scopeGen ?? ''}`;
+    return `${keyText(this.link.key())} ${this.session.scope()?.scopeGen ?? ''}`;
   }
 
   /** Follows the page's work item (`followItem` in documents.ts): another one closes every file tab; a new session of the same one does not. */
@@ -438,7 +440,7 @@ export function viewKind(data: LocalFileData | null): ViewKind {
 }
 
 /** A picture's or PDF's bytes, with its modification time, so a new version loads again. */
-function rawUrl(pageKey: string, data: LocalFileData): string {
+function rawUrl(pageKey: PageKey, data: LocalFileData): string {
   const url = localFileUrl(pageKey, data.path, true);
 
   return data.modified == null ? url : `${url}&v=${data.modified}`;

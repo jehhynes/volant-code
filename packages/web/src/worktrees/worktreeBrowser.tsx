@@ -19,6 +19,7 @@ import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } fr
 import type { BrowsedRepository, BrowsedWorktree, BrowseStatusRow } from '@volant/shared/routes/worktreeRoutes';
 import { MenuRow } from '../tabs/strip.js';
 import { browseTabs } from './browseTabs.js';
+import type { PageKey } from '../connection/environment.js';
 
 export interface WorktreeBrowserView {
   readonly open: boolean;
@@ -41,7 +42,7 @@ export interface WorktreeBrowserView {
 
 export interface WorktreeBrowserPorts {
   requests: RequestDeps;
-  key(): string | null;
+  key(): PageKey | null;
   /** Whether this is this computer's page, which can open VS Code. */
   local(): boolean;
   post: Post<Answer>;

@@ -15,6 +15,7 @@ import { TREE_FLYOUT_MAX_WIDTH, TREE_PIN_KEY, TREE_WIDTH_KEY, treePinned } from 
 import type { TreeMode } from './repositoryModel.js';
 import { diffLayout, storedLayout, storedWrap } from './wrapPreference.js';
 import type { TabCommands, TabView } from './repositoryTab.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** The tree's button on the bar while the tree is not pinned: VS Code's sidebar toggle, so it reads as showing a panel rather than as another list. */
 export function TreeButton({ flyout, files, onClick, buttonRef }: { flyout: boolean; files: boolean; onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }): VNode {
@@ -34,7 +35,7 @@ export interface Shown {
 /** What the pane draws the file view with, the same for both tabs. */
 export interface PanePorts {
   /** The page key, null before the stream's hello. */
-  key(): string | null;
+  key(): PageKey | null;
   /** Where the file views' pictures are read. */
   place(): RawPlace;
   /** The worktrees the tabs choose among, the one shown and choosing another; null before they are read. The browser's one worktree is its only row. */

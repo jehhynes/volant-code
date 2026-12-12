@@ -14,10 +14,11 @@ import type { Readable, Store } from '../shell/store.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { StackData } from '@volant/shared/routes/changeRoutes';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
+import type { PageKey } from '../connection/environment.js';
 
 export interface BrowseTabsPorts {
   requests: RequestDeps;
-  key(): string | null;
+  key(): PageKey | null;
   local(): boolean;
   loadDiff(): Promise<DiffModule | null>;
   /** Which of the two tabs shows. */
@@ -110,7 +111,7 @@ export function browseTabs(store: Store, ports: BrowseTabsPorts) {
   const panePorts: PanePorts = {
     key,
     loadDiff,
-    place: () => ({ key: key() ?? '', wt: repo.get().wt ?? '', route: BROWSE_ROUTES.fileRaw, base: repo.get().base }),
+    place: () => ({ key: key(), wt: repo.get().wt ?? '', route: BROWSE_ROUTES.fileRaw, base: repo.get().base }),
     // The worktree shown, its only row, so the bars name it as a work item's do its one worktree.
     worktrees: () => {
       const { wt, reads } = repo.get();

@@ -1,10 +1,11 @@
-// The connection slice: the page's connection to the server, which owns the stream
-// (connection.ts), and what others read of it: its state as the page draws it, the page key the stream's `hello` gave, whether commands can
-// go now, and whether the page is this computer's. Only this module writes it, after each change the connection reports.
+// The connections slice: the page's connection to each environment it reaches, each owning its stream (connection.ts), kept by the
+// environment's address, and what others read of each: its state as the page draws it, the page key the stream's `hello` gave, whether
+// commands can go now, and whether the page is on the environment's computer. Only this module writes it, after each change a connection reports.
 import { Connection } from './connection.js';
 import type { ConnectionDeps, ConnectionState } from './connection.js';
 import { dotView } from './connectionView.js';
 import type { ConnectionView, DotView } from './connectionView.js';
+import type { Environment, PageKey } from './environment.js';
 import type { Store } from '../shell/store.js';
 
 interface PageConnection {
@@ -12,13 +13,15 @@ interface PageConnection {
   readonly view: ConnectionView;
   /** Whether commands can go: from each `hello`, and while the connection is live or lost only within its grace period. */
   readonly connected: boolean;
-  /** The page key the server gave in `hello`, which every command names; null before the first. */
-  readonly key: string | null;
+  /** The page key the environment gave in `hello`, which every command to it names; null before the first. */
+  readonly key: PageKey | null;
 }
 
-export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed'> {
-  /** Whether the page is this computer's, which may pair devices and open VS Code. */
-  readonly local: boolean;
+export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'environment' | 'open' | 'event'> {
+  /** Opens the environment's conversation stream. */
+  open(environment: Environment): ReturnType<ConnectionDeps['open']>;
+  /** Each event of an environment's stream; false for one the page could not read. */
+  event(environment: Environment, type: string, data: string): boolean | void;
   /** Reloads the page, for Update ready and an installed app with no browser reload. */
   reload(): void;
   /** Ends the window listeners with the page. */
@@ -27,55 +30,84 @@ export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed'> {
 
 const viewOf = (connection: Connection): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
 
-/** Adds the connection slice to the store and gives the connection's selectors and operations. */
-export function connectionSlice(store: Store, deps: ConnectionSliceDeps) {
-  const connection: Connection = new Connection({
-    ...deps,
-    changed: () => {
-      // Commands may go through the grace period, so the composer stays as it was until the page is offline.
-      slice.set({ ...slice.get(), view: viewOf(connection), connected: connection.usable });
-    },
-  });
-  const slice = store.own<'connection', PageConnection>('connection', { view: viewOf(connection), connected: false, key: null });
+/**
+ * Adds the connections slice to the store, with one connection for each of `environments`, and gives each connection's selectors and
+ * operations, in the order of `environments`.
+ */
+export function connectionSlices(store: Store, environments: readonly Environment[], deps: ConnectionSliceDeps) {
+  const slice = store.own<'connections', ReadonlyMap<string, PageConnection>>('connections', new Map());
 
-  // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the watchdog:
-  // in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the stream a wake
-  // may close.
-  const wake = (): void => void deps.setTimeout(() => connection.wake(), 0);
+  /** The connection to one environment, kept in the slice under its address. */
+  const connectionOf = (environment: Environment) => {
+    const update = (change: (before: PageConnection) => PageConnection): void => {
+      const next = new Map(slice.get());
 
-  for (const type of ['online', 'focus', 'pageshow'] as const) {
-    window.addEventListener(type, wake, { signal: deps.signal });
-  }
+      next.set(environment.address, change(next.get(environment.address)!));
+      slice.set(next);
+    };
+    const connection: Connection = new Connection({
+      ...deps,
+      environment,
+      open: () => deps.open(environment),
+      event: (type, data) => deps.event(environment, type, data),
+      changed: () => {
+        // Commands may go through the grace period, so the composer stays as it was until the page is offline.
+        update((before) => ({ ...before, view: viewOf(connection), connected: connection.usable }));
+      },
+    });
+    const own = (): PageConnection => slice.get().get(environment.address)!;
 
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake(), { signal: deps.signal });
+    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null }));
 
-  return {
-    // ---- Selectors ----
-    state: (): ConnectionState => slice.get().view.state,
-    /** The connection as the page draws it. */
-    view: (): ConnectionView => slice.get().view,
-    /** The connection's dot beside the list's title and in the conversation's head; none before the page first connected. */
-    dot: (): DotView | null => dotView(slice.get().view, deps.now()),
-    connected: (): boolean => slice.get().connected,
-    key: (): string | null => slice.get().key,
-    local: (): boolean => deps.local,
-    /** Runs `listener` after each change of the connection, its page key or whether commands can go. */
-    subscribe: (listener: () => void): (() => void) => slice.subscribe(() => listener()),
+    // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the
+    // watchdog: in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the
+    // stream a wake may close.
+    const wake = (): void => void deps.setTimeout(() => connection.wake(), 0);
 
-    // ---- Operations ----
-    /** The stream's `hello` came: its page key, when it names one, and commands can go. */
-    hello: (key: string | undefined): void => slice.set({ ...slice.get(), key: key ?? slice.get().key, connected: true }),
-    /** A command answered 401: the sign-in may have gone with the stream still open, so the connection asks the server. */
-    check: (): void => connection.check(),
-    start: (): void => connection.start(),
-    /** Tries at once, as Retry and Try now ask. */
-    retryNow: (): void => connection.retryNow(),
-    /** Resolves true once the connection is live within `ms`, false otherwise. */
-    whenLive: (ms: number): Promise<boolean> => connection.whenLive(ms),
-    /** Reloads the page, for Update ready's Reload and the More menu's on an installed app. */
-    reload: (): void => deps.reload(),
-    close: (): void => connection.close(),
+    for (const type of ['online', 'focus', 'pageshow'] as const) {
+      window.addEventListener(type, wake, { signal: deps.signal });
+    }
+
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake(), { signal: deps.signal });
+
+    return {
+      /** The environment this connection reaches. */
+      environment,
+
+      // ---- Selectors ----
+      state: (): ConnectionState => own().view.state,
+      /** The connection as the page draws it. */
+      view: (): ConnectionView => own().view,
+      /** The connection's dot beside the list's title and in the conversation's head; none before the page first connected. */
+      dot: (): DotView | null => dotView(own().view, deps.now()),
+      connected: (): boolean => own().connected,
+      /** The page key the environment gave, with the environment, so whatever is built from it reaches that environment. */
+      key: (): PageKey | null => own().key,
+      /** Whether the page is on the environment's computer, which may pair devices and open VS Code. */
+      local: (): boolean => environment.local,
+      /** Runs `listener` after each change of this connection, its page key or whether commands can go. */
+      subscribe: (listener: () => void): (() => void) =>
+        slice.subscribe((next, before) => {
+          if (next.get(environment.address) !== before.get(environment.address)) listener();
+        }),
+
+      // ---- Operations ----
+      /** The stream's `hello` came: its page key, when it names one, and commands can go. */
+      hello: (key: string | undefined): void => update((before) => ({ ...before, key: key === undefined || key === before.key?.value ? before.key : { environment, value: key }, connected: true })),
+      /** A command answered 401: the sign-in may have gone with the stream still open, so the connection asks the server. */
+      check: (): void => connection.check(),
+      start: (): void => connection.start(),
+      /** Tries at once, as Retry and Try now ask. */
+      retryNow: (): void => connection.retryNow(),
+      /** Resolves true once the connection is live within `ms`, false otherwise. */
+      whenLive: (ms: number): Promise<boolean> => connection.whenLive(ms),
+      /** Reloads the page, for Update ready's Reload and the More menu's on an installed app. */
+      reload: (): void => deps.reload(),
+      close: (): void => connection.close(),
+    };
   };
+
+  return environments.map((environment) => connectionOf(environment));
 }
 
-export type ConnectionSlice = ReturnType<typeof connectionSlice>;
+export type ConnectionSlice = ReturnType<typeof connectionSlices>[number];

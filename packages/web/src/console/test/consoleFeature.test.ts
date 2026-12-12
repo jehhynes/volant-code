@@ -9,6 +9,8 @@ import type { Answer } from '../../connection/request.js';
 import { h } from 'preact';
 import { mount } from '../../shell/island.js';
 import { Panes } from '../../shell/panes.js';
+import { OTHER, pageKey } from '../../test/pageKeys.js';
+import type { PageKey } from '../../connection/environment.js';
 
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'], switchTo: null, switchRefusal: null }, background: null, context: null, limit: null, ...patch });
@@ -16,7 +18,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // The Console feature built from its ports, the page's key, scope and session, and its panes, no page around it.
 describe('the Console feature (consoleFeature.ts)', () => {
-  const build = (options: { answer?: Answer; answers?: Answer[]; module?: ConsoleModule | null } = {}) => {
+  const build = (options: { answer?: Answer; answers?: Answer[]; module?: ConsoleModule | null; key?: PageKey } = {}) => {
     const mounts: Array<{ host: HTMLElement; options: ConsoleOptions; disposed: boolean }> = [];
     const posts: Array<{ name: string; body: Record<string, unknown> }> = [];
     const now = { scope, session: session() as SessionView | null, pool: null as string | null };
@@ -38,7 +40,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
       signal: page.signal,
     };
     const fallback = conversationKind({ choose: () => {} }, () => null);
-    const feature = consoleFeature(ports, { key: () => 'pk' }, { scope: () => now.scope, session: () => now.session }, { choose: () => {} }, { shown: () => now.pool }, fallback);
+    const feature = consoleFeature(ports, { key: () => options.key ?? pageKey('pk') }, { scope: () => now.scope, session: () => now.session }, { choose: () => {} }, { shown: () => now.pool }, fallback);
     const pane = (): HTMLElement => document.body.appendChild(document.createElement('div'));
     const tree = document.createElement('div');
     /** Draws the console's `Covered`, then the panes with the Console's pane in `host`, or in none, as the page draws them; `other` shows something else. */
@@ -79,6 +81,20 @@ describe('the Console feature (consoleFeature.ts)', () => {
     draw(column);
     expect(column.contains(host)).toBe(true);
     expect(mounts).toHaveLength(1);
+  });
+
+  it("gives another environment's console its address and a cross-origin cookie, and the page's own its path", async () => {
+    const other = build({ key: pageKey('pk', OTHER) });
+
+    other.draw(other.pane());
+    await tick();
+    expect([other.mounts[0]!.options.url, other.mounts[0]!.options.init]).toEqual(['https://laptop.example.ts.net/v1/conversation/console?pageKey=pk&sessionId=s', { withCredentials: true }]);
+
+    const own = build();
+
+    own.draw(own.pane());
+    await tick();
+    expect([own.mounts[0]!.options.url, own.mounts[0]!.options.init]).toEqual(['/v1/conversation/console?pageKey=pk&sessionId=s', undefined]);
   });
 
   it('ends the console once no pane shows it, and with the panes', async () => {

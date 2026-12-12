@@ -6,6 +6,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { RequestDeps } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** Where the page keeps each work item's attached files, over a reload. */
 const ATTACHMENTS = 'volant.attachments';
@@ -74,7 +75,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
     device.writeJson(ATTACHMENTS, all);
   };
   /** Sends one file to the server for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
-  const upload = async (workItemId: number, key: string, scopeGen: number, file: File, entry: Attached): Promise<void> => {
+  const upload = async (workItemId: number, key: PageKey, scopeGen: number, file: File, entry: Attached): Promise<void> => {
     let error: string | null = null;
     let taken: { path: string; image: boolean } | null = null;
 
@@ -137,7 +138,7 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
      * Sends files to the server for a work item's next message, at most 10 MB each and 10 to a message, each as a chip at once; answers why any
      * were refused.
      */
-    add(workItemId: number, key: string, scopeGen: number, files: readonly File[]): string[] {
+    add(workItemId: number, key: PageKey, scopeGen: number, files: readonly File[]): string[] {
       load(workItemId);
       const added: Array<{ entry: Attached; file: File }> = [];
       const refused: string[] = [];

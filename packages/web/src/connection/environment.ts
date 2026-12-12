@@ -1,0 +1,51 @@
+// The environments the page reaches (docs/multi-environment.md § The page and its environments): each one Volant Code server, kept by its
+// address. The page's own environment, the server that served it, is reached by relative paths with its own origin's cookie; another is
+// reached at its address, with that environment's cookie sent cross-origin.
+
+/** One environment the page reaches. */
+export interface Environment {
+  /** Its page address, an origin such as `https://desktop.example.ts.net`: the key the page keeps it by. */
+  readonly address: string;
+  /** It served this page. */
+  readonly own: boolean;
+  /** The page runs on its computer, at a loopback address, so it may pair devices and open VS Code there. */
+  readonly local: boolean;
+}
+
+/** The page key an environment's stream gave, valid only at that environment. */
+export interface PageKey {
+  readonly environment: Environment;
+  readonly value: string;
+}
+
+const LOOPBACK = new Set(['127.0.0.1', 'localhost']);
+
+/** The environment that served the page at `location`; `local` overrides the loopback test, as a test's page does. */
+export function ownEnvironment(location: { origin: string; hostname: string }, local?: boolean): Environment {
+  return { address: location.origin, own: true, local: local ?? LOOPBACK.has(location.hostname) };
+}
+
+/** Another environment, at its address. The page is never on its computer: one environment runs per computer. */
+export function otherEnvironment(address: string): Environment {
+  return { address, own: false, local: false };
+}
+
+/** The URL of a path at the environment: the path itself for the page's own, else the path at the environment's address. */
+export function environmentUrl(environment: Environment, path: string): string {
+  return environment.own ? path : `${environment.address}${path}`;
+}
+
+/** The credentials a request to the environment sends: its own origin's cookie, or another environment's, which goes cross-origin. */
+export function credentialsOf(environment: Environment): RequestCredentials {
+  return environment.own ? 'same-origin' : 'include';
+}
+
+/** How an event stream at the environment opens: another environment's sends its cookie cross-origin. */
+export function streamInit(environment: Environment): EventSourceInit | undefined {
+  return environment.own ? undefined : { withCredentials: true };
+}
+
+/** A page key as text, for a cache or freshness key: the environment's address with the key, since two environments may give the same key. */
+export function keyText(key: PageKey | null): string {
+  return key === null ? '' : `${key.environment.address} ${key.value}`;
+}

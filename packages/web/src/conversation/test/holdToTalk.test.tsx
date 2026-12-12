@@ -14,6 +14,7 @@ import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 import { HOLD_CANCEL_PX, HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import type { PressEnd } from '../pageVoice.js';
+import { pageKey } from '../../test/pageKeys.js';
 
 // Immediates, not timer turns: a timer turn takes about 15 ms on Windows, and many times that on a busy machine.
 const flush = async () => {
@@ -108,7 +109,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     },
     {
       session: session_,
-      connection: { connected: () => shown.get().connected, key: () => 'pk', state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
+      connection: { connected: () => shown.get().connected, key: () => pageKey('pk'), state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
       selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
       layout,
       tabs: { homeShown: () => chat && !maximized, homeChosen: () => chat, showHome: () => {} },

@@ -34,6 +34,7 @@ import type { ShownPrompt } from './interactions.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@volant/domain/list/group';
+import { keyText } from '../connection/environment.js';
 
 /** What the timeline's controls do, given by the conversation that draws it; the cards' own are `CardActions`. */
 export interface TimelineActions {
@@ -115,7 +116,7 @@ type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open
  * shows.
  */
 function replyMarkdown(text: string, place: ReplyPlace | null) {
-  return place === null ? renderReply(text) : renderReply(text, `${place.key}\n${placeName(place)}`, (src) => replyPicture(place, src));
+  return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}`, (src) => replyPicture(place, src));
 }
 
 function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {

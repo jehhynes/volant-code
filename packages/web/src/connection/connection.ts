@@ -1,8 +1,10 @@
-// The page's connection to its server: one state for every surface, the same on this computer and on a
+// The page's connection to one environment's server: one state for every surface, the same on this computer and on a
 // paired device. The page owns its stream: it closes it on any error and opens a new one with backoff, never leaving it to the browser's own
 // reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped server behave the same. It never reloads the page.
 
 import { PAGE_PING } from '@volant/shared/routes/pageRoutes';
+import { credentialsOf, environmentUrl } from './environment.js';
+import type { Environment } from './environment.js';
 
 /**
  * - `connecting`: no `hello` yet since the page started.
@@ -36,7 +38,9 @@ export interface Stream {
 }
 
 export interface ConnectionDeps {
-  /** Opens the page's conversation stream. */
+  /** The environment the connection reaches. */
+  readonly environment: Environment;
+  /** Opens the page's conversation stream at the environment. */
   open(): Stream;
   /** The stream's event types the page reads; each event goes to `event`, which answers false for one it could not read. */
   events: readonly string[];
@@ -323,7 +327,7 @@ export class Connection {
       }
     };
 
-    void this.deps.fetch(PAGE_PING.path, { cache: 'no-store', credentials: 'same-origin', signal: abort.signal }).then(
+    void this.deps.fetch(environmentUrl(this.deps.environment, PAGE_PING.path), { cache: 'no-store', credentials: credentialsOf(this.deps.environment), signal: abort.signal }).then(
       async (response) => {
         const answer = PAGE_PING.response.parse(response.ok ? await response.json().catch(() => null) : null);
 

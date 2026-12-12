@@ -25,6 +25,7 @@ import type { TabKind } from '../tabs/tabs.js';
 import { artifactsSlice } from './artifactsSlice.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
 import { soon } from '../shell/soon.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** The documents' fields of a work item's kept tabs (`TabSet`): the artifact shown, and the file tabs in their order with the index of the one shown. */
 type DocumentSet = {
@@ -72,7 +73,7 @@ export interface DocumentPorts {
  * the composer, which quotes a file's lines.
  */
 export interface DocumentOwners {
-  connection: { key(): string | null; subscribe(listener: () => void): () => void };
+  connection: { key(): PageKey | null; subscribe(listener: () => void): () => void };
   session: { scope(): ScopeView | null; session(): SessionView | null; subscribe(listener: (next: { session: SessionView | null }, before: { session: SessionView | null }) => void): () => void };
   tabs: Pick<TabCommands, 'shown' | 'showing' | 'saved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
   repository: { openFolder(path: string): void };

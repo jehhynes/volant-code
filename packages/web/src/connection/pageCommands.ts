@@ -1,9 +1,10 @@
-// The page's commands: each posts with the page key and an `opId`, and fails at once while the page is
+// The page's commands to one environment: each posts to it with its page key and an `opId`, and fails at once while the page is
 // offline or signed out.
 import type { Route as Declared } from '@volant/shared/routes/route';
 import { call } from './call.js';
 import type { Called } from './call.js';
 import type { ConnectionSlice } from './connectionSlice.js';
+import { credentialsOf, environmentUrl } from './environment.js';
 import { COMMAND_MS, FAILURE_TEXT, request } from './request.js';
 import type { Answer, RequestDeps } from './request.js';
 
@@ -14,7 +15,7 @@ export interface CommandOptions {
   opId?: string;
 }
 
-export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'state' | 'key' | 'whenLive' | 'check'>, now: () => number) {
+export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'environment' | 'state' | 'key' | 'whenLive' | 'check'>, now: () => number) {
   let opId = 0;
   const newOp = (): string => `${now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   /**
@@ -31,8 +32,8 @@ export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 's
     const op = options.opId ?? newOp();
     const answer = await request(
       timers,
-      `/v1/conversation/${name}`,
-      () => ({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: link.key(), opId: op, ...(typeof body === 'function' ? body() : body) }) }),
+      environmentUrl(link.environment, `/v1/conversation/${name}`),
+      () => ({ method: 'POST', credentials: credentialsOf(link.environment), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: link.key()?.value ?? null, opId: op, ...(typeof body === 'function' ? body() : body) }) }),
       { timeout: options.timeout ?? COMMAND_MS, retryFor: options.retryFor ?? 0, ready: (ms) => link.whenLive(ms), now: () => Date.now() },
     );
 

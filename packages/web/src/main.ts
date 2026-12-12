@@ -55,7 +55,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     { now: () => deps.now(), fetch: deps.fetch, frame: deps.frame, signal },
   );
 
-  link.start();
+  page.environments.start();
   tree.mount();
 
   return {
@@ -67,7 +67,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       page.dropFileIcons();
       page.dropWorkIcons();
       toast.close();
-      link.close();
+      page.environments.close();
     },
   };
 }

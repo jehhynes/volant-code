@@ -11,6 +11,7 @@ import { showPane } from '../../test/pageFixtures.js';
 import { mount } from '../../shell/island.js';
 import { SCROLL_KEY } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
+import { keyOf, pageKey } from '../../test/pageKeys.js';
 
 const artifact = (path: string, updatedAt = 1_000, type: ArtifactView['type'] = 'markdown'): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: path, ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt });
 const scope = (scopeGen: number): ScopeView => ({ kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen, workItem: null, workItemId: 1, cwd: null, worktrees: [], sessionId: null });
@@ -42,7 +43,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
       () => 2_000,
       new FileViews(store, { loadDiff: async () => null, now: () => 2_000 }, { quote: () => {} }, { scope: () => now.scope }),
       { list: () => now.artifacts, dir: () => 'D:/w/.wip' },
-      { key: () => now.key },
+      { key: () => keyOf(now.key) },
       { scope: () => now.scope },
       () => {},
     );
@@ -59,13 +60,13 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
   };
 
   it('reads a Markdown artifact, and once read has the page draw it with its links to other artifacts opening in place', async () => {
-    const { fetches, changed, mermaid, host, tree, show } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan\n\n[other](other.md) [gone](gone.md)\n\n```mermaid\ngraph TD\n```' });
+    const { fetches, changed, mermaid, host, tree, show } = build({ [artifactUrl(pageKey('pk'), 'chat/plan.md')]: '# Plan\n\n[other](other.md) [gone](gone.md)\n\n```mermaid\ngraph TD\n```' });
 
     show(artifact('chat/plan.md'));
     expect(host.querySelector('.artifact-doc')!.textContent).toBe('Loading…');
     changed.mockClear();
     await flush();
-    expect(fetches).toEqual([artifactUrl('pk', 'chat/plan.md')]);
+    expect(fetches).toEqual([artifactUrl(pageKey('pk'), 'chat/plan.md')]);
     expect(changed).toHaveBeenCalledTimes(1);
 
     show(artifact('chat/plan.md'));
@@ -84,7 +85,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
   });
 
   it("reads a new version again, keeping the reader's place, and comes back to the kept place of a document shown anew", async () => {
-    const { fetches, host, tree, show } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan', [artifactUrl('pk', 'chat/other.md')]: '# Other' });
+    const { fetches, host, tree, show } = build({ [artifactUrl(pageKey('pk'), 'chat/plan.md')]: '# Plan', [artifactUrl(pageKey('pk'), 'chat/other.md')]: '# Other' });
 
     show(artifact('chat/other.md'));
     await flush();
@@ -99,7 +100,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     // The reader scrolls; a new version is read while the old one's place is kept, and shows there once read.
     host.querySelector<HTMLElement>('.artifact-doc')!.scrollTop = 300;
     show(artifact('chat/plan.md', 2_000));
-    expect(fetches.filter((url) => url === artifactUrl('pk', 'chat/plan.md'))).toHaveLength(2);
+    expect(fetches.filter((url) => url === artifactUrl(pageKey('pk'), 'chat/plan.md'))).toHaveLength(2);
     // Loading… is shorter, so the browser brings the document to its top meanwhile.
     host.querySelector<HTMLElement>('.artifact-doc')!.scrollTop = 0;
     host.querySelector<HTMLElement>('.artifact-doc')!.dispatchEvent(new Event('scroll'));
@@ -115,7 +116,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
   });
 
   it('keeps the Markdown scroll place across switching to Source and back', async () => {
-    const { host, tree, show } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan\n\nBody' });
+    const { host, tree, show } = build({ [artifactUrl(pageKey('pk'), 'chat/plan.md')]: '# Plan\n\nBody' });
 
     show(artifact('chat/plan.md'));
     await flush();

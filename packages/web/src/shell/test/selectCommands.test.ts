@@ -6,6 +6,7 @@ import { selectCommands } from '../selectCommands.js';
 import { selection as selectionSlice } from '../selection.js';
 import type { Target } from '../selection.js';
 import { Store } from '../store.js';
+import { pageKey } from '../../test/pageKeys.js';
 
 /**
  * The commands over the real selection and layout slices: `shown` is the scope the page shows, `phone` and `wide` its layout, `wanted` the work
@@ -17,7 +18,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
   const sent: Target[] = [];
   const shown = options.shown === undefined ? scope : options.shown;
   const selection = selectionSlice(store, {
-    key: () => 'k',
+    key: () => pageKey('k'),
     shown: () => (shown?.workItemId == null ? null : { workItemId: shown.workItemId, sessionId: null }),
     send: (target) => {
       sent.push(target);

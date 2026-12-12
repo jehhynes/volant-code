@@ -2,7 +2,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Store } from '../../shell/store.js';
 import { GRACE_MS } from '../connection.js';
 import type { Stream } from '../connection.js';
-import { connectionSlice } from '../connectionSlice.js';
+import { connectionSlices } from '../connectionSlice.js';
+import { ownEnvironment } from '../environment.js';
+import type { Environment } from '../environment.js';
+import { OTHER } from '../../test/pageKeys.js';
 
 /** A stream whose events and failure the test sends. */
 class FakeStream implements Stream {
@@ -20,7 +23,7 @@ class FakeStream implements Stream {
 }
 
 /** A connection slice over fake streams, a clock and timers run by hand; the page's `hello` handler takes each hello's key, as the page does. */
-function harness(local = true) {
+function harness(local = true, environments: (own: Environment) => Environment[] = (own) => [own]) {
   let now = 0;
   const timers: Array<{ at: number; run: () => void; id: number }> = [];
   let ids = 0;
@@ -33,22 +36,28 @@ function harness(local = true) {
 
   onTestFinished(() => ended.abort());
 
-  const link = connectionSlice(new Store(), {
-    open: () => {
+  const opened: Array<{ environment: Environment; stream: FakeStream }> = [];
+  const credentials: Array<RequestCredentials | undefined> = [];
+  const links = connectionSlices(new Store(), environments(ownEnvironment({ origin: 'http://127.0.0.1:47600', hostname: '127.0.0.1' }, local)), {
+    open: (environment) => {
       const stream = new FakeStream();
 
       streams.push(stream);
+      opened.push({ environment, stream });
       return stream;
     },
     events: ['hello'],
-    event: (type, data) => {
+    event: (environment, type, data) => {
       if (type === 'hello') {
-        link.hello((JSON.parse(data) as { key?: string }).key);
-        atHello.push(link.connected());
+        const to = links.find((one) => one.environment === environment)!;
+
+        to.hello((JSON.parse(data) as { key?: string }).key);
+        atHello.push(to.connected());
       }
     },
-    fetch: (url) => {
+    fetch: (url, init) => {
       asked.push(url);
+      credentials.push(init.credentials);
       return Promise.reject(new TypeError('Failed to fetch'));
     },
     now: () => now,
@@ -63,10 +72,11 @@ function harness(local = true) {
     },
     random: () => 0.5,
     build: 'b1',
-    local,
     reload: () => undefined,
     signal: ended.signal,
   });
+
+  const link = links[0]!;
 
   link.subscribe(() => changes++);
   const advance = (ms: number): void => {
@@ -78,7 +88,7 @@ function harness(local = true) {
     }
   };
 
-  return { link, streams, asked, advance, atHello, changes: () => changes, end: () => ended.abort() };
+  return { link, links, streams, opened, asked, credentials, advance, atHello, changes: () => changes, end: () => ended.abort() };
 }
 
 describe('the connection slice', () => {
@@ -88,18 +98,22 @@ describe('the connection slice', () => {
     expect([link.state(), link.connected(), link.key()]).toEqual(['connecting', false, null]);
     link.start();
     streams[0]!.emit('hello', { key: 'k1' });
-    expect([link.state(), link.connected(), link.key()]).toEqual(['live', true, 'k1']);
+    expect([link.state(), link.connected(), link.key()]).toEqual(['live', true, { environment: link.environment, value: 'k1' }]);
     // The hello itself lets commands go, before the connection marks itself live.
     expect(atHello).toEqual([true]);
     expect(changes()).toBeGreaterThan(0);
+    const key = link.key();
+
     streams[0]!.emit('hello', {});
-    expect(link.key()).toBe('k1');
+    streams[0]!.emit('hello', { key: 'k1' });
+    // The same key is the same object, so what compares keys sees no change.
+    expect(link.key()).toBe(key);
 
     // Lost: commands still go within the grace period, not after it.
     streams[0]!.emit('error');
     expect([link.state(), link.connected()]).toEqual(['reconnecting', true]);
     advance(GRACE_MS);
-    expect([link.state(), link.connected(), link.key()]).toEqual(['offline', false, 'k1']);
+    expect([link.state(), link.connected(), link.key()?.value]).toEqual(['offline', false, 'k1']);
     expect(link.view()).toMatchObject({ state: 'offline', lastLiveAt: 0, update: false });
 
     link.close();
@@ -151,5 +165,31 @@ describe('the connection slice', () => {
     expect(await tries(() => window.dispatchEvent(new Event('online')))).toBe(0);
     expect(duringEvent).toBe(0);
     link.close();
+  });
+
+  it("keeps each environment's connection apart: its own stream, state, page key and listeners, and its sign-in check at its own address", () => {
+    const { links, opened, asked, credentials } = harness(true, (own) => [own, OTHER]);
+    const [own, other] = links as [(typeof links)[number], (typeof links)[number]];
+    let otherChanges = 0;
+
+    other.subscribe(() => otherChanges++);
+    own.start();
+    other.start();
+    expect(opened.map((one) => one.environment)).toEqual([own.environment, OTHER]);
+    opened[0]!.stream.emit('hello', { key: 'same' });
+    expect([own.state(), other.state(), other.key()]).toEqual(['live', 'connecting', null]);
+    expect(otherChanges).toBe(0);
+
+    opened[1]!.stream.emit('hello', { key: 'same' });
+    // Two environments may give the same key; each key names its own environment.
+    expect([own.key()?.environment, other.key()?.environment]).toEqual([own.environment, OTHER]);
+    expect(other.local()).toBe(false);
+
+    own.check();
+    other.check();
+    expect(asked).toEqual(['/page/ping', 'https://laptop.example.ts.net/page/ping']);
+    expect(credentials).toEqual(['same-origin', 'include']);
+    own.close();
+    other.close();
   });
 });

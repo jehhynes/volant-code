@@ -9,6 +9,7 @@ import { LINK_ANSWER_MS } from '../../tabs/linksFeature.js';
 import { rendered } from '../../test/rendered.js';
 import { extensionHost, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { pageKey } from '../../test/pageKeys.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -136,10 +137,10 @@ describe('local file link targets', () => {
   it("draws a local Markdown file with its relative pictures and links against its own folder", () => {
     const host = document.createElement('div');
 
-    host.innerHTML = Markup.html(localMarkdown('pk', file({ path: 'D:/w/.wip/review.md', kind: 'markdown', contents: '# Review\n\n![shot](shots/a%20b.png) [code](../src/a.ts#L3) [abs](D:/w/b.md) [top](#review) [&](x&y.md)' })));
+    host.innerHTML = Markup.html(localMarkdown(pageKey('pk'), file({ path: 'D:/w/.wip/review.md', kind: 'markdown', contents: '# Review\n\n![shot](shots/a%20b.png) [code](../src/a.ts#L3) [abs](D:/w/b.md) [top](#review) [&](x&y.md)' })));
 
     expect(host.querySelector('h1')!.textContent).toBe('Review');
-    expect(host.querySelector('img')!.getAttribute('src')).toBe(localFileUrl('pk', 'D:/w/.wip/shots/a b.png', true));
+    expect(host.querySelector('img')!.getAttribute('src')).toBe(localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a b.png', true));
     expect([...host.querySelectorAll<HTMLElement>('a.path-link')].map((one) => one.dataset['target'])).toEqual(['D:/w/src/a.ts#L3', 'D:/w/b.md', 'D:/w/.wip/x&y.md']);
     // A link to a place in the file goes to its heading's anchor.
     expect(host.querySelector<HTMLElement>('a.anchor-link')!.dataset['target']).toBe('review');
@@ -148,7 +149,7 @@ describe('local file link targets', () => {
 });
 
 describe("a reply's picture", () => {
-  const place = { key: 'pk', sessionId: 's', cwd: 'D:/w' };
+  const place = { key: pageKey('pk'), sessionId: 's', cwd: 'D:/w' };
   /** The path a picture's address asks the local file route for, null for none. */
   const asked = (src: string, at = place): string | null => {
     const url = replyPicture(at, src);
@@ -462,7 +463,7 @@ describe('local file tabs', () => {
     await rendered();
     await flush();
 
-    expect(localGets()).toEqual([localFileUrl('pk', '.wip/review.md')]);
+    expect(localGets()).toEqual([localFileUrl(pageKey('pk'), '.wip/review.md')]);
     expect(tabs()).toEqual([['review.md', true]]);
     // The file viewer's head: its type, its name, and its path inside the session's folder.
     expect(root.querySelector('.file-viewer .artifact-type')!.getAttribute('aria-label')).toBe('Markdown document');
@@ -475,16 +476,16 @@ describe('local file tabs', () => {
     link('Review').click();
     await rendered();
     await flush();
-    expect(localGets()).toEqual([localFileUrl('pk', '.wip/review.md'), localFileUrl('pk', '.wip/review.md')]);
+    expect(localGets()).toEqual([localFileUrl(pageKey('pk'), '.wip/review.md'), localFileUrl(pageKey('pk'), '.wip/review.md')]);
     expect(tabs()).toEqual([['review.md', true]]);
     expect(root.querySelector('.file-viewer .artifact-doc h1')!.textContent).toBe('Review');
 
     root.querySelector<HTMLElement>('.file-viewer a.path-link')!.click();
     await rendered();
     await flush();
-    expect(localGets()[2]).toBe(localFileUrl('pk', 'D:/w/.wip/shots/a.png'));
+    expect(localGets()[2]).toBe(localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a.png'));
     expect(tabs()).toEqual([['review.md', false], ['a.png', true]]);
-    expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(localFileUrl('pk', 'D:/w/.wip/shots/a.png', true));
+    expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a.png', true));
 
     // Closing the tab shown shows its neighbour, and closing the last leaves the file tabs.
     root.querySelector<HTMLElement>('.local-tab.selected [data-action="local-close"]')!.click();
@@ -525,7 +526,7 @@ describe('local file tabs', () => {
     link('pdf').click();
     await rendered();
     await flush();
-    expect(root.querySelector('.file-viewer iframe.artifact-pdf')!.getAttribute('src')).toBe(localFileUrl('pk', 'D:/w/doc.pdf', true));
+    expect(root.querySelector('.file-viewer iframe.artifact-pdf')!.getAttribute('src')).toBe(localFileUrl(pageKey('pk'), 'D:/w/doc.pdf', true));
     expect(root.querySelector('.file-viewer iframe')!.hasAttribute('sandbox')).toBe(false);
 
     link('log').click();
@@ -573,13 +574,13 @@ describe('local file tabs', () => {
     link('note').click();
     await rendered();
     await flush();
-    expect(root.querySelector('.file-viewer audio.media')!.getAttribute('src')).toBe(`${localFileUrl('pk', 'D:/w/note.mp3', true)}&v=5`);
+    expect(root.querySelector('.file-viewer audio.media')!.getAttribute('src')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/note.mp3', true)}&v=5`);
     expect(root.querySelector('.file-viewer .artifact-type')!.getAttribute('aria-label')).toBe('Recording');
     link('demo').click();
     await rendered();
     await flush();
-    expect(root.querySelector('.file-viewer video.media')!.getAttribute('src')).toBe(`${localFileUrl('pk', 'D:/w/demo.mp4', true)}&v=6`);
-    expect(root.querySelector('.file-viewer a[title="Open in new window"]')!.getAttribute('href')).toBe(`${localFileUrl('pk', 'D:/w/demo.mp4', true)}&v=6`);
+    expect(root.querySelector('.file-viewer video.media')!.getAttribute('src')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/demo.mp4', true)}&v=6`);
+    expect(root.querySelector('.file-viewer a[title="Open in new window"]')!.getAttribute('href')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/demo.mp4', true)}&v=6`);
   });
 
   it("wraps a code tab's long lines as the Changes tab's diffs do, by this device's choice, which its Wrap toggles for both", async () => {
@@ -619,7 +620,7 @@ describe('local file tabs', () => {
     await rendered();
     await flush();
     await flush();
-    expect(localGets()).toEqual([localFileUrl('pk', 'D:/w/src/a b.ts')]);
+    expect(localGets()).toEqual([localFileUrl(pageKey('pk'), 'D:/w/src/a b.ts')]);
     expect(files).toEqual([{ path: 'D:/w/src/a b.ts', contents: 'const b = 2;', line: 7 }]);
     expect(tabs()).toEqual([['a b.ts', true]]);
   });
@@ -673,7 +674,7 @@ describe('local file tabs', () => {
     link('Review').click();
     await rendered();
     await flush();
-    expect(localGets()).toEqual([localFileUrl('pk', '.wip/review.md')]);
+    expect(localGets()).toEqual([localFileUrl(pageKey('pk'), '.wip/review.md')]);
     expect(root.querySelector('.file-viewer .artifact-doc h1')!.textContent).toBe('Review');
     expect(root.querySelector('.file-viewer a.path-link')).not.toBeNull();
 
@@ -916,11 +917,11 @@ describe('local file tabs', () => {
       link('a.png').click();
       await rendered();
       await flush();
-      expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(`${localFileUrl('pk', 'D:/w/.wip/shots/a.png', true)}&v=1`);
+      expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a.png', true)}&v=1`);
 
       answers['D:/w/.wip/shots/a.png'] = { status: 200, body: file({ path: 'D:/w/.wip/shots/a.png', name: 'a.png', kind: 'image', modified: 2 }) };
       await tick();
-      expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(`${localFileUrl('pk', 'D:/w/.wip/shots/a.png', true)}&v=2`);
+      expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a.png', true)}&v=2`);
     });
   });
 });

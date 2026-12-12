@@ -11,6 +11,7 @@ import { changesTab, newChanges } from '../../changes/changes.js';
 import { PAGE_ASSETS } from '@volant/web';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { stylesheet } from '../../test/css.js';
+import { pageKey } from '../../test/pageKeys.js';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
 const eight = [0, 1, 2, 3, 4, 5, 6, 7].map(artifact);
@@ -101,7 +102,7 @@ describe('the artifact tabs', () => {
 
     expect(tabPaths(markup)).toEqual(['@3/summary.md']);
     expect(menu.querySelector('[data-path="chat/a7.md"]')!.getAttribute('title')).toBe('chat/a7.md');
-    expect(artifactUrl('k', outside.path)).toBe('/v1/conversation/artifact/k/%403/summary.md');
+    expect(artifactUrl(pageKey('k'), outside.path)).toBe('/v1/conversation/artifact/k/%403/summary.md');
     // In More, its row's tooltip is its real path.
     const hidden = parse(html(drawSideSwitch('history', { ...state, artifacts: [...eight, { ...outside, updatedAt: 0 }] }, false, { history: true, openArtifactPath: null, fit: room(2), now: 2_000 }), '.tab-more-button')).querySelector('.tab-menu')!;
 

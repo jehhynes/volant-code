@@ -1,6 +1,7 @@
 // The selection slice: opening a work item. One operation holds the page's latest choice,
 // the select request that asks the server for it, and how the choice shows until the server shows it. Only this module writes the slice.
 import type { Store } from './store.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** A work item and the session of it to show: an earlier one, read-only, or null for its current one. */
 export interface Target {
@@ -35,7 +36,7 @@ interface Selection {
   /** What the server last took for this page key; null while unknown. */
   readonly bound: Target | null;
   /** The select on its way, with the page key it went on; one at a time, whatever the choice does meanwhile. */
-  readonly request: { readonly target: Target; readonly key: string } | null;
+  readonly request: { readonly target: Target; readonly key: PageKey } | null;
 }
 
 const SHOWN: Shows = { as: 'shown' };
@@ -45,7 +46,7 @@ export type Answered = 'taken' | 'failed' | 'refused' | 'late';
 
 export interface SelectionDeps {
   /** The page key of the stream; null before its `hello`. */
-  key(): string | null;
+  key(): PageKey | null;
   /** What the server shows the page: its scope's work item and earlier session; null with none. */
   shown(): Target | null;
   /** Sends `select` for the target, answering its status and the server's reason for a refusal. */

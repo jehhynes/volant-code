@@ -15,6 +15,7 @@ import { questionLedger } from '@volant/shared/conversation/questions';
 import { renderMarkdown } from '../markdown.js';
 import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { pageKey } from '../../test/pageKeys.js';
 
 // Text from a ticket, a session, a file's path or the operator stays text wherever the page draws it: a tag in it is never an element, and a
 // quote or an ampersand in it never ends or adds an attribute.
@@ -91,7 +92,7 @@ describe('text with markup characters', () => {
     expect([changesLink.dataset['action'], changesLink.dataset['path'], changesLink.title]).toEqual(['changes-file', `docs/${name}`, `docs/${name}`]);
     expect([...changesLink.attributes].map((one) => one.name)).toEqual(['class', 'title', 'tabindex', 'role', 'data-action', 'data-path']);
 
-    const local = drawn(<FileBody kind="markdown" name={TRICKY} html={localMarkdown('pk', { path: 'D:/w/docs/x.md', kind: 'markdown', contents: `[open](${href})` } as Parameters<typeof localMarkdown>[1])} />);
+    const local = drawn(<FileBody kind="markdown" name={TRICKY} html={localMarkdown(pageKey('pk'), { path: 'D:/w/docs/x.md', kind: 'markdown', contents: `[open](${href})` } as Parameters<typeof localMarkdown>[1])} />);
     const localLink = local.querySelector('a')!;
 
     expect([localLink.dataset['action'], localLink.dataset['target'], localLink.title]).toEqual(['local-file', `D:/w/docs/${name}`, `D:/w/docs/${name}`]);

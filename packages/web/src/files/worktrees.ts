@@ -10,6 +10,7 @@ import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
 import type { Store } from '../shell/store.js';
 import { errorOf } from './repositoryModel.js';
 import { soon } from '../shell/soon.js';
+import type { PageKey } from '../connection/environment.js';
 
 export interface Worktrees {
   /** The work item the list is for. */
@@ -23,7 +24,7 @@ export interface Worktrees {
 
 export interface WorktreesDeps {
   requests: RequestDeps;
-  key(): string | null;
+  key(): PageKey | null;
   post: Post<Answer>;
   newOp(): string;
   /** The shown work item's scope: its worktrees whose folders exist, in the list's order, and the pick as the server last sent it. */

@@ -9,6 +9,7 @@ import type { Markup } from '../../markdown/markdown.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { html } from '../../test/html.js';
 import { artifact as pageArtifact, showPane } from '../../test/pageFixtures.js';
+import { OTHER, pageKey } from '../../test/pageKeys.js';
 
 const artifact = (path: string, type: ArtifactView['type'], patch: Partial<ArtifactView> = {}): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: 'Rollout steps', ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt: 1_000, ...patch });
 const parse = (markup: string): HTMLElement => {
@@ -24,7 +25,7 @@ const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined
 
   const views = new FileViews(new Store(), { loadDiff: async () => null, now: () => now }, { quote: () => {} }, { scope: () => null });
 
-  showPane(document.createElement('div'), pane, h(FileViewer, { views, spec: artifactFileSpec('key', one, doc, null) }));
+  showPane(document.createElement('div'), pane, h(FileViewer, { views, spec: artifactFileSpec(pageKey('key'), one, doc, null) }));
   return pane.innerHTML;
 };
 
@@ -47,7 +48,7 @@ describe('artifacts', () => {
 
     expect(page).toContain('sandbox="allow-scripts"');
     expect(page).not.toContain('allow-same-origin');
-    expect(page).toContain(`src="${artifactUrl('key', 'chat/p.html')}?v=1500"`);
+    expect(page).toContain(`src="${artifactUrl(pageKey('key'), 'chat/p.html')}?v=1500"`);
     expect(svg).toContain('<iframe');
     expect(drawArtifact(pageArtifact('chat/p.png', 'image', 'png'))).toContain('<img class="media"');
     expect(drawArtifact(pageArtifact('chat/v.mp4', 'video', 'mp4'))).toContain('<video');
@@ -75,7 +76,8 @@ describe('artifacts', () => {
     head.innerHTML = drawArtifact(pageArtifact('chat/a.md', 'markdown', 'md'));
     expect(head.querySelector('a[title="Open in new window"]')).toBeNull();
     expect(head.querySelector('button[data-action="artifact-window"]')).not.toBeNull();
-    expect(artifactUrl('k y', 'chat/a b.md')).toBe('/v1/conversation/artifact/k%20y/chat/a%20b.md');
+    expect(artifactUrl(pageKey('k y'), 'chat/a b.md')).toBe('/v1/conversation/artifact/k%20y/chat/a%20b.md');
+    expect(artifactUrl(pageKey('k y', OTHER), 'chat/a b.md')).toBe('https://laptop.example.ts.net/v1/conversation/artifact/k%20y/chat/a%20b.md');
     expect(markdownBody('---\ntitle: x\n---\n# Body')).toBe('# Body');
   });
 });

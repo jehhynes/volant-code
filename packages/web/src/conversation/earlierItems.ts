@@ -6,6 +6,7 @@ import type { Called } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Answer } from '../connection/request.js';
 import type { SessionSlice } from './sessionSlice.js';
+import { keyText } from '../connection/environment.js';
 
 /** Calls a declared route (call.ts) with the page key. */
 export type CallRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>) => Promise<Called<O, Answer>>;
@@ -22,11 +23,11 @@ export function earlierItems(callRoute: CallRoute, connection: Pick<ConnectionSl
         return false;
       }
 
-      const shown = `${connection.key()} ${session.scope()?.scopeGen} ${current.id}`;
+      const shown = `${keyText(connection.key())} ${session.scope()?.scopeGen} ${current.id}`;
       const answer = await callRoute(CONVERSATION_HISTORY, { scopeGen: session.scope()?.scopeGen ?? -1, sessionId: current.id, before: oldest?.id ?? null });
 
       // A page that moved on meanwhile never takes another conversation's history.
-      if ('value' in answer && shown === `${connection.key()} ${session.scope()?.scopeGen} ${session.session()?.id}`) {
+      if ('value' in answer && shown === `${keyText(connection.key())} ${session.scope()?.scopeGen} ${session.session()?.id}`) {
         const before = session.items().length;
 
         session.earlier(answer.value.items, answer.value.more);

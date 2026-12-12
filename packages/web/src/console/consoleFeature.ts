@@ -16,6 +16,8 @@ import { consoleNote, hasConsole, offersTerminal, STRUCTURED_NOTE } from './cons
 import type { TabKind } from '../tabs/tabs.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
 import { consoleKind } from './consoleTab.js';
+import type { PageKey } from '../connection/environment.js';
+import { environmentUrl, keyText, streamInit } from '../connection/environment.js';
 
 /** What the console's script, `console.js`, offers once loaded. */
 export interface ConsoleModule {
@@ -28,7 +30,7 @@ export interface ConsolePorts {
   post: Post<Answer>;
   /** A new `opId` for a command. */
   newOp(): string;
-  EventSource: new (url: string) => EventSource;
+  EventSource: new (url: string, init?: EventSourceInit) => EventSource;
   /** Loads the console's script and styles (`loadConsole`); null when they cannot load. */
   load(): Promise<ConsoleModule | null>;
   /** Ends a console kept with the page. */
@@ -96,7 +98,7 @@ export function consoleFeature(
    * Opens a console for the session shown, by the page key, scope generation, session and launch (`id`), which the server ends a console for,
    * mounted once its script has loaded while it is in the page; one that left the page meanwhile ends, and shows again as another.
    */
-  const open = (id: string, pageKey: string, sessionId: string, launch: string | null): Screen => {
+  const open = (id: string, pageKey: PageKey, sessionId: string, launch: string | null): Screen => {
     const host = document.createElement('div');
     const screen: Screen = { id, host, mounted: null, ended: false };
 
@@ -120,8 +122,9 @@ export function consoleFeature(
 
       host.replaceChildren();
       screen.mounted = module.mount(host, {
-        url: `/v1/conversation/console?pageKey=${encodeURIComponent(pageKey)}&sessionId=${encodeURIComponent(sessionId)}`,
+        url: environmentUrl(pageKey.environment, `/v1/conversation/console?pageKey=${encodeURIComponent(pageKey.value)}&sessionId=${encodeURIComponent(sessionId)}`),
         EventSource: ports.EventSource,
+        ...(streamInit(pageKey.environment) === undefined ? {} : { init: streamInit(pageKey.environment)! }),
         type: async (data, size) => {
           const answer = await call(ports.post, CONSOLE_INPUT, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), sessionId, launch, data, ...size });
 
@@ -137,7 +140,7 @@ export function consoleFeature(
    * One console's screen in its pane, by its id: the console a pool ticket covered when it is the same, else a new one; it ends with the screen
    * unless a pool ticket covers it then. A change of layout moves it as it is.
    */
-  const Shown = ({ id, pageKey, sessionId, launch }: { id: string; pageKey: string; sessionId: string; launch: string | null }) => {
+  const Shown = ({ id, pageKey, sessionId, launch }: { id: string; pageKey: PageKey; sessionId: string; launch: string | null }) => {
     const box = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
@@ -199,7 +202,7 @@ export function consoleFeature(
       return h('p', { class: 'empty' }, why ?? 'Connecting to the server…');
     }
 
-    const id = `${key} ${session.scope()?.scopeGen ?? ''} ${current.id} ${current.launch ?? ''}`;
+    const id = `${keyText(key)} ${session.scope()?.scopeGen ?? ''} ${current.id} ${current.launch ?? ''}`;
     const shown = h(Shown, { key: id, id, pageKey: key, sessionId: current.id, launch: current.launch });
 
     return current.modes.switchTo === 'structured' ? h('div', { class: 'console-with-switch' }, [h(Switch, { key: `${current.id} ${current.launch ?? ''}`, sessionId: current.id, to: 'structured', refusal: current.modes.switchRefusal }), shown]) : shown;

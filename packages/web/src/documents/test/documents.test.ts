@@ -12,6 +12,7 @@ import type { TabKind, TabView } from '../../tabs/tabs.js';
 import { markdownHandlers, showKindPane } from '../../test/pageFixtures.js';
 import { mount } from '../../shell/island.js';
 import { pageMoments } from '../../shell/moments.js';
+import { pageKey } from '../../test/pageKeys.js';
 
 const SEEN = 'volant.artifactsSeen';
 const artifact = (path: string, updatedAt: number): ArtifactView => ({ path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt });
@@ -86,7 +87,7 @@ describe('the documents (documents.ts)', () => {
     const feature = documents(
       ports,
       {
-        connection: { key: () => 'pk', subscribe: () => () => {} },
+        connection: { key: () => pageKey('pk'), subscribe: () => () => {} },
         session: { scope: () => shownSession.get().scope, session: () => null, subscribe: shownSession.subscribe },
         tabs,
         repository: { openFolder: () => {} },

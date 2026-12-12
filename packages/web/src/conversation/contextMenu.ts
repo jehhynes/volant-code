@@ -10,10 +10,11 @@ import type { Store } from '../shell/store.js';
 import type { ComposerServer } from './composerServer.js';
 import type { ContextDetailsState, ContextMenuState, ContextMeter, ContextMeterActions } from './contextMeter.js';
 import type { SessionSlice } from './sessionSlice.js';
+import type { PageKey } from '../connection/environment.js';
 
 /** What details were asked for: the page key, scope generation and session then. */
 interface Asked {
-  readonly key: string | null;
+  readonly key: PageKey | null;
   readonly scopeGen: number | null;
   readonly sessionId: string;
 }
