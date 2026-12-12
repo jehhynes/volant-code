@@ -314,13 +314,9 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       deps.quote?.(quoteText(path, start, end, old ? 'old' : 'new', list === null ? null : pointName(old ? list.from : list.to, list), data === null ? [] : patchLines(data, old ? 'old' : 'new', start, end)));
     },
 
-    /** The way back: from a file shown over the diffs to the diffs, else from another range to every change since the base. */
+    /** The way back from a file shown over the diffs to the diffs; another range returns to every change from the range menu. */
     back(): void {
-      if (slice.get().file !== null) {
-        commands.closeFile();
-      } else {
-        setRange(ALL_CHANGES);
-      }
+      if (slice.get().file !== null) commands.closeFile();
     },
 
     /** Diff, in a revision shown over the diffs: the revision gives way to its row's diff. */

@@ -289,11 +289,16 @@ describe('the Changes list', () => {
 
   /** What the bar says the diffs compare. */
   const rangeButton = () => root.querySelector<HTMLElement>('.changes-range')!;
-  /** Chooses a range from the tree: the uncommitted changes, every change (the bar's way back), or a commit by its subject. */
+  /** Chooses a range: every change from the range menu's first row, the uncommitted changes from the tree, or a commit by its subject there. */
   const pick = async (text: string) => {
+    if (text === 'All changes') {
+      act(() => rangeButton().click());
+      await rendered();
+    }
+
     const target =
       text === 'All changes'
-        ? root.querySelector<HTMLElement>('[data-action="changes-back"]')!
+        ? root.querySelector<HTMLElement>('.range-menu [data-action="range-all"]')!
         : text === 'Uncommitted changes'
           ? root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!
           : [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('.tree-row')!;

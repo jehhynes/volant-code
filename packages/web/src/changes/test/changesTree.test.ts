@@ -880,7 +880,7 @@ describe('the Changes tree', () => {
     const back = () => fixture.root.querySelector<HTMLElement>('.changes-bar [data-action="changes-back"]');
 
     expect(back()!.getAttribute('aria-label')).toBe('Back to the diffs');
-    // Back starts the bar for a file and for a range alike, after only the tree's button while the tree is not pinned.
+    // Back starts the bar for a file shown, after only the tree's button while the tree is not pinned.
     const actions = () => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action']);
 
     expect(actions()[0]).toBe('changes-back');
@@ -889,15 +889,18 @@ describe('the Changes tree', () => {
     expect(actions().slice(0, 2)).toEqual(['tree-flyout', 'changes-back']);
     back()!.click();
     await rendered();
-    expect(actions().slice(0, 3)).toEqual(['tree-flyout', 'changes-back', 'changes-menu']);
+    // A range other than every change has no back arrow (operator decision 2026-12-12): the range menu's first row leads back.
+    expect(actions().slice(0, 3)).toEqual(['tree-flyout', 'changes-menu', 'changes-range']);
+    expect(back()).toBeNull();
     expect(fixture.root.querySelector('.file-overlay')).toBeNull();
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('3333333 query the match pool by exact distance');
-    expect(back()!.getAttribute('aria-label')).toBe('Back to every change since the base');
-    back()!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click());
+    await rendered();
+    expect(fixture.root.querySelector('.range-menu .menu-option')!.getAttribute('data-action')).toBe('range-all');
+    fixture.root.querySelector<HTMLElement>('.range-menu [data-action="range-all"]')!.click();
     await rendered();
     await fixture.flush();
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
-    expect(back()).toBeNull();
   });
 
   it("splits this branch's commits into Not pushed and Pushed, then its upstream's counts as of the last fetch, whose diff shows Outgoing", async () => {

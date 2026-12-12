@@ -26,7 +26,7 @@
   /* A failed read's cause takes a line of its own under the controls, wrapping, so it is read whole. */
   &.error { order: 1; flex-basis: 100%; padding: 0 calc(var(--vc-space) * 1.5) var(--vc-space); color: var(--vc-error); white-space: normal; }
 }
-/* After the chip, the way back (a file shown, then a range other than every change). */
+/* After the chip, the way back from a file shown. */
 .changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }

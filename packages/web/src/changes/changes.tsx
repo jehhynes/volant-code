@@ -8,7 +8,7 @@ import { validBaseName } from '@volant/domain/git/baseName';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
-import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf, sameRange } from '../files/repositoryModel.js';
+import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
 import { branchName, commitCount, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
 import type { ComparePoint, RangeKind } from './rangeModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
@@ -93,7 +93,7 @@ function Counts({ row }: { row: ChangeRow }) {
 
 /** What the Changes tab's bar and its menus do. */
 export interface ChangesBarHandlers {
-  /** The way back: from a file shown over the diffs, else from another range to every change since the base. */
+  /** The way back from a file shown over the diffs. */
   back(): void;
   /** Shows a changed file's diff, from the Go to menu. */
   open(path: string): void;
@@ -373,7 +373,7 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
 export interface BarTree {
   /** The tree's button on the bar, null while the tree is pinned. */
   treeButton: ComponentChildren;
-  /** A file shows over the diffs, so the bar's back closes it before it changes the range. */
+  /** A file shows over the diffs, which the bar's back closes. */
   fileOpen: boolean;
   /** The file shown, after the way back: the file viewer's head (`FileHead`). */
   file?: ComponentChildren;
@@ -556,13 +556,9 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   return (
     <>
       {[
-    // The tree's button first, then the way back from a range other than every change since the base, where a file's way back is too.
+    // The tree's button and the chip first. A range other than every change has no way back of its own: the range menu's first row is All
+    // changes (operator decision 2026-12-12).
     treeButton,
-    !sameRange(changes.range, ALL_CHANGES) ? (
-      <button class="changes-back" type="button" data-action="changes-back" title="Back to every change since the base" aria-label="Back to every change since the base" onClick={handlers.back}>
-        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-      </button>
-    ) : null,
     <Menu as="span" class="changes-goto-anchor" place={inBar} rows=".change-row" button={(open, toggle) => (
       <button class={`bar-dropdown changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-expanded={open} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} aria-label={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} ref={goTo} onClick={toggle}>
         <span class="bar-dropdown-label">{list === null ? 'Go to' : goToCount(list)}</span>

@@ -361,11 +361,16 @@ describe('the Changes list', () => {
 
   /** What the bar says the diffs compare. */
   const rangeButton = () => root.querySelector<HTMLElement>('.changes-range')!;
-  /** Chooses a range from the tree: the uncommitted changes, every change (the bar's way back), or a commit by its subject. */
+  /** Chooses a range: every change from the range menu's first row, the uncommitted changes from the tree, or a commit by its subject there. */
   const pick = async (text: string) => {
+    if (text === 'All changes') {
+      act(() => rangeButton().click());
+      await rendered();
+    }
+
     const target =
       text === 'All changes'
-        ? root.querySelector<HTMLElement>('[data-action="changes-back"]')!
+        ? root.querySelector<HTMLElement>('.range-menu [data-action="range-all"]')!
         : text === 'Uncommitted changes'
           ? root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!
           : [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('.tree-row')!;
@@ -380,13 +385,13 @@ describe('the Changes list', () => {
     await flush();
   };
 
-  it('names the range the diffs compare in the bar, with a way back to every change since the base', async () => {
+  it('names the range the diffs compare in the bar, whose menu leads back to every change since the base', async () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: structuredClone({ ...LIST, from: FIRST, to: HEAD }) }, { status: 200, body: structuredClone(LIST) });
     await start();
     await openList();
     expect(rangeButton().textContent).toBe('All changes');
     expect(rangeButton().title).toBe('Comparing: All changes since the base, 0123456');
-    // The tree and the range button's menu choose the range; the bar has no way back while it shows every change.
+    // The tree and the range button's menu choose the range; the bar has no back arrow for a range (operator decision 2026-12-12).
     expect(root.querySelector('.range-menu, [data-action="changes-back"]')).toBeNull();
 
     await pick('Second change');
