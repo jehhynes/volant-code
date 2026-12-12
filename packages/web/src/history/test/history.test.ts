@@ -572,6 +572,27 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
+  it("opens the pinned state's local pictures in the picture viewer, as the conversation opens a reply's", async () => {
+    vi.useFakeTimers();
+    answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
+    const { page, source } = start();
+    const lightbox = () => root.querySelector<HTMLElement>('#lightbox > .lightbox');
+
+    await hello(source);
+    source.emit('state', { state: pinned({ body: 'Before and after:\n\n![Before](D:/w/.wip/before.png) ![After](.wip/after.png)' }) });
+    await openTab();
+    await flush();
+    const after = root.querySelector<HTMLImageElement>('.hist-now-body img[alt="After"]')!;
+
+    expect(new URL(after.src).searchParams.get('path')).toBe('.wip/after.png');
+    act(() => after.click());
+    await rendered();
+    expect(lightbox()!.querySelector('.lightbox-count')!.textContent).toBe('2 of 2');
+    expect(lightbox()!.querySelector('.lightbox-caption')!.textContent).toBe('After');
+    expect(lightbox()!.querySelector('.lightbox-slide:not([aria-hidden]) img')!.getAttribute('src')).toBe(after.getAttribute('src'));
+    page.close();
+  });
+
   it('pages through the work item\'s states in a sheet from Earlier states or a timeline headline, by buttons, picker and keys', async () => {
     vi.useFakeTimers();
     const older = Array.from({ length: 3 }, (_, index) => entry(`r${index}`, T0 + index * MINUTE, { category: 'state', icon: 'pulse', text: `State ${index}`, stateId: `r${index}`, body: `Body ${index}`, shortId: index === 0 ? '7c21' : 'abc12345' }));

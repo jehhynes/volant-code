@@ -9,7 +9,12 @@ import { stripQuestionMarkup } from '../conversation/questionDisplay.js';
 import { timeAt, timeAgo as ago } from '@volant/shared/time';
 import { UnreadDot } from '../tabs/strip.js';
 import { SourceLogo } from '../list/listHeader.js';
-import { renderMarkdown } from '../markdown/markdown.js';
+import { createContext } from 'preact';
+import { useContext } from 'preact/hooks';
+import { renderPlaced } from '../markdown/markdown.js';
+import { keyText } from '../connection/environment.js';
+import { placeName, replyPicture } from '../files/localLinks.js';
+import type { ReplyPlace } from '../files/localLinks.js';
 import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
@@ -546,8 +551,15 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
   );
 }
 
+/** Where a state's body's pictures are read, as the conversation reads its replies' (`ReplyPlace`); null before the page has a key. */
+export const HistoryPlaceContext = createContext<ReplyPlace | null>(null);
+
+/** A state's body as a document, its local pictures read in History's place, each opening the picture viewer as a document's does. */
 function Markdown({ text, class: name }: { text: string; class: string }) {
-  return <MarkdownBody class={`${name} md-doc body`}>{trusted(renderMarkdown(stripQuestionMarkup(text)))}</MarkdownBody>;
+  const place = useContext(HistoryPlaceContext);
+  const html = renderPlaced(stripQuestionMarkup(text), place === null ? null : `${keyText(place.key)}\n${placeName(place)}`, (src) => (place === null ? null : replyPicture(place, src)));
+
+  return <MarkdownBody class={`${name} md-doc body`}>{trusted(html)}</MarkdownBody>;
 }
 
 function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pinned: boolean; local: boolean; stateSection: string | null }) {

@@ -713,6 +713,32 @@ export function renderReply(text: string, place: string | null = null, base: (pa
   return html;
 }
 
+/** `renderPlaced`'s HTML by its place and text. */
+const placedDocuments = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
+
+/**
+ * Markdown a session wrote, drawn as a document outside its conversation, such as a state's body in History: as `renderMarkdown` draws it, its
+ * pictures that are not on the web resolved by `base` in `place`, as `renderReply` resolves a reply's; only a text with such a picture is
+ * rendered again, kept by `place` and its text. With no place, every picture not on the web is drawn as its note alone.
+ */
+export function renderPlaced(text: string, place: string | null, base: (path: string) => string | null): Markup {
+  const plain = renderMarkdown(text);
+
+  if (place === null || !Markup.html(plain).includes('<span class="picture broken">')) {
+    return plain;
+  }
+
+  const key = `${place}\0${text}`;
+  let html = placedDocuments.get(key);
+
+  if (html === undefined) {
+    html = made(linkify(markdown.render(text), base));
+    placedDocuments.set(key, html);
+  }
+
+  return html;
+}
+
 export function renderInline(text: string): Markup {
   return made(linkify(markdown.renderInline(text)));
 }
