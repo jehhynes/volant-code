@@ -737,7 +737,7 @@ describe('the web page routes', () => {
     expect(signedOut.body).not.toContain('wrong or has expired');
     expect(signedOut.headers['content-security-policy']).toBe(`default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${createHash('sha256').update(PAIR_SCRIPT).digest('base64')}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
     expect(signedOut.body).toContain(`<script>${PAIR_SCRIPT}</script>`);
-    expect(signedOut.body).toMatch(/<input name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="Pairing code" required>/);
+    expect(signedOut.body).toMatch(/<input name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="Pairing code" required>/);
     expect((await send(http.port, 'GET', '/page', ts)).status).toBe(200);
 
     const wrong = await send(http.port, 'GET', '/page?code=AAAA-AAAA', ts);
