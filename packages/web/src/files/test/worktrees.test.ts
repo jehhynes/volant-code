@@ -345,6 +345,19 @@ describe("a work item's worktrees", () => {
     // REPOSITORIES and the chip name the worktree, so a phone's tree drops its head (changes.css).
     expect(fixture.tree().querySelector('.tree-head')!.classList.contains('with-repositories')).toBe(true);
 
+    // Choosing a worktree keeps the flyout open, scrolled to the rows under REPOSITORIES, the first of them focused.
+    const start = scroller.querySelector<HTMLElement>(':scope > .repos-section')!.nextElementSibling as HTMLElement;
+
+    // The rows start 160 px down the scrolled tree.
+    start.getBoundingClientRect = () => new DOMRect(0, 260 - (scrolledTo ?? 0), 300, 24);
+    scroller.getBoundingClientRect = () => new DOMRect(0, 100, 300, 500);
+    act(() => fixture.tree().querySelector<HTMLElement>('.worktree-row .tree-row[data-path="/wt/auth"]')!.click());
+    await rendered();
+    expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
+    expect(scrolledTo).toBe(160);
+    expect(document.activeElement).toBe(fixture.tree().querySelector('.repos-section ~ .tree-section-head .tree-row'));
+    expect(document.activeElement!.textContent).toContain('CHANGES');
+
     // A second click hides it.
     act(() => chip.click());
     await rendered();
@@ -384,8 +397,10 @@ describe("a work item's worktrees", () => {
     act(() => rows[1]!.querySelector<HTMLElement>('.tree-row')!.click());
     await rendered();
     await vi.waitFor(() => expect(posted('/v1/conversation/worktree-pick')).toHaveLength(1));
-    // Choosing one closes the flyout, as choosing a file does.
-    expect(files().classList.contains('tree-open')).toBe(false);
+    // Choosing one keeps the flyout open, its FILES focused, so a file can be chosen next; choosing a file closes it.
+    expect(files().classList.contains('tree-open')).toBe(true);
+    expect(document.activeElement).toBe(files().querySelector('.repos-section ~ .tree-section-head .tree-row'));
+    expect(document.activeElement!.textContent).toContain('FILES');
     void source;
   });
 

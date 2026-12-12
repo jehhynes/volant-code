@@ -87,6 +87,12 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   const scrollTreeTop = useRef(false);
   /** Whether the next draw focuses the tree's search box, in the flyout Ctrl+P opened. */
   const focusTreeSearch = useRef(false);
+  /**
+   * The worktree just chosen in the flyout and where the tree was scrolled to then. Its row keeps the focus while it is read, so no row of the
+   * worktree before is focused to be chosen; once read, the tree scrolls to its rows under REPOSITORIES and focuses the first, unless the
+   * operator has scrolled or moved the focus since.
+   */
+  const revealChosen = useRef<{ path: string; top: number | null } | null>(null);
   const chipRef = useRef<HTMLButtonElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
@@ -345,6 +351,27 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       }
     }
 
+    const scroller = treeRef.current?.querySelector<HTMLElement>('.tree-scroll') ?? null;
+
+    if (revealChosen.current !== null && scroller !== null) {
+      const chosen = revealChosen.current;
+      const row = [...scroller.querySelectorAll<HTMLElement>(':scope > .repos-section .tree-row[data-action="worktree-choose"]')].find((one) => one.dataset['path'] === chosen.path);
+
+      if (chosen.top === null) {
+        // A click focuses no button in Safari, so the chosen row takes the focus here.
+        row?.focus({ preventScroll: true });
+        chosen.top = scroller.scrollTop;
+      }
+
+      if (latest.current.commands.repository.get().switching === null) {
+        revealChosen.current = null;
+
+        if (scroller.scrollTop === chosen.top && row !== undefined && document.activeElement === row) {
+          revealRows(scroller);
+        }
+      }
+    }
+
     if (focusTreeSearch.current) {
       focusTreeSearch.current = false;
       treeRef.current?.querySelector<HTMLInputElement>('input[data-tree-search]')?.focus();
@@ -358,8 +385,22 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
 
   const place = ports.place();
   const listed = ports.worktrees();
-  // Choosing a worktree in the flyout closes it, as choosing a file does.
-  const choice: WorktreeChoice | null = listed === null ? null : { ...listed, choose: (path) => (listed.choose(path), pinned || commands.flyout(false)) };
+  // Choosing a worktree in the flyout keeps it open, scrolled to that worktree's rows, so its commits and files can be chosen next; choosing
+  // one of those closes it (operator decision 2026-12-12).
+  const choice: WorktreeChoice | null =
+    listed === null
+      ? null
+      : {
+          ...listed,
+          choose: (path) => {
+            listed.choose(path);
+
+            if (!pinned) {
+              revealChosen.current = { path, top: null };
+              redraw(undefined);
+            }
+          },
+        };
   const repository = commands.repository.get();
   const chip = <WorktreeChip choice={choice} folder={repository.wt ?? repository.reads.stack?.root ?? ''} canPin={canPin} pressed={pinned || view.flyout} onClick={chipClick} buttonRef={chipRef} />;
 
@@ -387,4 +428,16 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} place={place} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
     </div>
   );
+}
+
+/** Scrolls the tree to what it lists under REPOSITORIES, the shown worktree's own rows, and focuses the first of those rows, where there is one. */
+function revealRows(scroller: HTMLElement): void {
+  const start = scroller.querySelector<HTMLElement>(':scope > .repos-section')?.nextElementSibling ?? null;
+
+  if (start === null) {
+    return;
+  }
+
+  scroller.scrollTop += start.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  scroller.querySelector<HTMLElement>(':scope > .repos-section ~ * .tree-row')?.focus({ preventScroll: true });
 }
