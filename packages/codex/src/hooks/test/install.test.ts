@@ -22,7 +22,7 @@ const folder = (name: string) => join(dir, name, '.volant').replaceAll('\\', '/'
 const group = (command: string) => ({ hooks: [{ type: 'command', command, timeout: 10 }] });
 const contract = (volantFolder: string) => group(`node "${volantFolder}/contract.mjs"`);
 const install = (volantFolder: string, running: (folder: string) => Promise<boolean>, log: (line: string) => void = () => {}) =>
-  installCodexHooks({ codexPath: () => 'codex', nodePath: () => 'node', volantFolder, codexHome, env: {}, trust: async () => null, serverRunning: running, log });
+  installCodexHooks({ launch: () => ({ file: 'codex', args: [], program: 'codex' }), nodePath: () => 'node', volantFolder, codexHome, env: {}, trust: async () => null, serverRunning: running, log });
 
 describe('installCodexHooks', () => {
   it("removes and logs the entries of a Volant Code folder that no longer exists, keeping an existing folder's", async () => {

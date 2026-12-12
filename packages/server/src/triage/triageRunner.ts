@@ -1,5 +1,6 @@
 import type { FlowAction, FlowEvent } from '../flow/flow.js';
 import type { ActedOn } from '@volant/domain/transitions/triage';
+import type { HarnessDetection } from '../harnesses/detection.js';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { HarnessDeclaration, HarnessKind } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
@@ -14,6 +15,8 @@ export interface TriageRunnerDeps {
   sources: Pick<SourcesService, 'source'>;
   harnesses: Pick<Registry<HarnessDeclaration & Pick<HarnessKind, 'classify'>>, 'get' | 'all'>;
   settings(): Pick<Settings, 'models' | 'harnesses'>;
+  /** Each harness's status: triage, which no one watches, runs only in a Ready harness, after one still Checking gets its result. */
+  detection: Pick<HarnessDetection, 'settled' | 'status' | 'reason'>;
   /** The folder the classifier runs in. */
   cwd: string;
   send(event: FlowEvent): void;
@@ -22,6 +25,9 @@ export interface TriageRunnerDeps {
   now(): number;
   log(line: string, level?: LogLevel): void;
 }
+
+/** How long triage waits for its harness, still Checking, to get its first result. */
+const SETTLE_MS = 15_000;
 
 /** Runs a triage action: reads the ticket's context from its source and has the configured harness classify it. */
 export class TriageRunner {
@@ -73,6 +79,18 @@ export class TriageRunner {
       const label = deps.harnesses.get(harness)?.label ?? harness;
       deps.log(`triage: the model ${action.model} is not a ${label} model, so triage uses ${label}'s default. Change Settings › Triage › Model.`, 'warn');
     }
+    const kind = deps.harnesses.get(harness);
+    const readMs = limitMs - (deps.now() - startedAt);
+
+    // The wait for a harness still Checking counts against the triage's time, so the clock and the server's stop are read again after it.
+    if (kind !== undefined && readMs > 0) {
+      await deps.detection.settled(harness, Math.min(SETTLE_MS, readMs));
+
+      if (deps.stopped()) {
+        return;
+      }
+    }
+
     const leftMs = limitMs - (deps.now() - startedAt);
     const input = {
       systemPrompt: action.systemPrompt,
@@ -84,12 +102,16 @@ export class TriageRunner {
       timeoutSeconds: Math.ceil(leftMs / 1000),
       cwd: deps.cwd,
     };
-    const kind = deps.harnesses.get(harness);
-    const classified = leftMs <= 0
+    const unready = kind === undefined || deps.detection.status(harness) === 'ready' ? null : deps.detection.reason(harness);
+    const classified = readMs <= 0
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
         ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change Settings › Sessions › Default harness.` })
-        : kind.classify(input, harnessValues(deps.settings().harnesses, harness));
+        : unready !== null
+          ? Promise.resolve({ error: `Triage cannot run: ${unready}` })
+          : leftMs <= 0
+            ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds.` })
+            : kind.classify(input, harnessValues(deps.settings().harnesses, harness));
     const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 
     deps.send(

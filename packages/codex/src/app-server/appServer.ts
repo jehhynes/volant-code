@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import type { Launch } from '@volant/domain/contract/harness';
 import { randomUUID } from 'node:crypto';
 import { Duplex } from 'node:stream';
 import WebSocket from 'ws';
@@ -18,7 +19,8 @@ export interface RpcConnection {
 }
 
 export interface AppServerDeps {
-  codexPath(): string;
+  /** How Codex runs, as detection last found it; read at each connection. */
+  launch(): Launch;
   codexHome: string;
   env: Record<string, string>;
   log(line: string): void;
@@ -146,16 +148,17 @@ export class AppServer {
 async function connectDaemon(deps: AppServerDeps, receive: (message: Json) => void, closed: (error: string) => void): Promise<RpcConnection> {
   // A thread's CLAUDE_ARTIFACTS_DIR is its own (`artifactsConfig`), never one the server inherited from a session that started it.
   const { CLAUDE_ARTIFACTS_DIR: _inherited, ...inherited } = cliEnvironment(process.env);
-  const env = { ...inherited, ...deps.env, ...executableDirOnPath(deps.codexPath()), CODEX_HOME: deps.codexHome };
+  const launch = deps.launch();
+  const env = { ...inherited, ...deps.env, ...executableDirOnPath(launch.program), CODEX_HOME: deps.codexHome };
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(deps.codexPath(), ['app-server', 'daemon', 'start'], { env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    const child = spawn(launch.file, [...launch.args, 'app-server', 'daemon', 'start'], { env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     let stderr = '';
     child.stderr.on('data', (data: Buffer) => { stderr = (stderr + data.toString()).slice(-4096); });
     const timer = setTimeout(() => { child.kill(); reject(new AppServerError('Codex daemon did not start within 30 seconds.')); }, 30_000);
     child.once('error', (error) => { clearTimeout(timer); reject(error); });
     child.once('exit', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new AppServerError(`Codex daemon failed: ${stderr.trim() || `exit ${code}`}`)); });
   });
-  const proxy = spawn(deps.codexPath(), ['app-server', 'proxy'], { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  const proxy = spawn(launch.file, [...launch.args, 'app-server', 'proxy'], { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   const socket = new WebSocket('ws://localhost', {
     // proxy forwards the control socket, including the WebSocket handshake and framing. Node accepts a { readable, writable } pair, which
     // @types/node's Duplex.from omits.

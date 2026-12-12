@@ -82,6 +82,8 @@ describe('stopping the server', () => {
     const poll = deferred();
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
 
+    // Detection, which runs at startup, has ended, so the poll is the operation the stop waits for.
+    await app.services.detection.all();
     await toggleSource(app, { name: 'github', enabled: true });
     expect(busyWith(app.activity)).toEqual(['a source is being read']);
 
@@ -244,6 +246,8 @@ describe('stopping the server', () => {
     const poll = deferred();
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
 
+    // Detection, which runs at startup, has ended, so the poll is the operation the stop waits for.
+    await app.services.detection.all();
     await toggleSource(app, { name: 'github', enabled: true });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 

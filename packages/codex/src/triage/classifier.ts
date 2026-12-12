@@ -1,13 +1,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { classifierPrompt, classifierSchema, validateClassification } from '@volant/domain/harnesses/classifier';
-import type { ClassifyInput, ClassifyResult, Exec } from '@volant/domain/contract/harness';
+import type { ClassifyInput, ClassifyResult, Exec, Launch } from '@volant/domain/contract/harness';
 import { modeArgs } from '../args.js';
+import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { lastErrorLine, parseRunLog } from './log.js';
 import { codexRouting } from './routing.js';
 
 export interface CodexClassifyInput extends ClassifyInput {
-  codexPath: string;
+  launch: Launch;
   env: Record<string, string>;
   /** Codex's config.toml, whose model endpoint the run keeps. */
   configPath: string;
@@ -30,7 +31,8 @@ export async function classifyCodex(input: CodexClassifyInput, exec: Exec): Prom
     // Codex's strict output schema requires every property to be required.
     schema.required = Object.keys(schema.properties);
     writeFileSync(schemaPath, JSON.stringify(schema));
-    const result = await exec(input.codexPath, [
+    const result = await exec(input.launch.file, [
+      ...input.launch.args,
       'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check',
       // Before the classifier's own overrides, so those win.
       ...routing.args,
@@ -47,7 +49,7 @@ export async function classifyCodex(input: CodexClassifyInput, exec: Exec): Prom
     });
 
     if (result.missing) {
-      return { error: `${input.codexPath} was not found. Install Codex or set its path.` };
+      return { error: CODEX_NOT_FOUND };
     }
 
     if (result.timedOut) {

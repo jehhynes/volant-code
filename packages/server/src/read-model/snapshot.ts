@@ -1,5 +1,6 @@
 import type { LinkPeerView } from '@volant/shared/routes/linkRoutes';
 import type { HarnessDeclarations, HarnessSessionView } from '@volant/domain/contract/harness';
+import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
 import type { Approval, Comment, Link, Harness, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
 import type { Playbook } from '@volant/domain/settings/playbook';
@@ -63,6 +64,10 @@ export interface SnapshotInputs {
   keyLabels: KeyLabels;
   /** The registered harnesses, in display order. */
   harnesses: HarnessDescriptor[];
+  /** Why a queued start in each harness that is not Ready waits, by harness ID. */
+  harnessWaits: Record<string, string>;
+  /** Each registered harness's status by ID. */
+  harnessStatuses: Record<string, HarnessStatus>;
   now: number;
   configDir: string;
   /** Each shown pull request's and issue's state on its host, by its link's canonical key, as last read; absent where none is read. */
@@ -117,6 +122,8 @@ export interface WorkItemView extends WorkItem {
   workedIn?: string;
   /** Each registered harness's label by ID, for the texts that name a harness. */
   harnessLabels: Readonly<Record<string, string>>;
+  /** Each registered harness's status by ID, which decides the harnesses its actions offer. */
+  harnessStatuses: Readonly<Record<string, HarnessStatus>>;
   /** The latest session's harness, else the one its next session starts in. */
   latestHarness: Harness;
   /** Who continues its latest session after a usage limit that session's CLI waits for itself (`HarnessSessionView.limitContinues`). */
@@ -285,7 +292,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
 
     return others.filter((item) => item.playbook !== null && counted.has(item.playbook) && started.has(item.id)).length;
   };
-  const queue = queueRecords(store, settings.sessions.concurrency);
+  const queue = queueRecords(store, settings.sessions.concurrency, inputs.harnessWaits);
   const view = (item: WorkItem): WorkItemView => {
     const ticket = tickets.get(item.ticketId)!;
     const own = triages.get(item.id) ?? [];
@@ -320,6 +327,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       ...((elsewhere) => (elsewhere === null ? {} : { startElsewhere: elsewhere }))(startElsewhere(item, ticket, stored.length)),
       ...((worked) => (worked === null ? {} : { workedIn: worked }))(workedIn(ticket)),
       harnessLabels,
+      harnessStatuses: inputs.harnessStatuses,
       latestHarness: harness,
       limitContinues: sessionViews.at(-1)?.view.limitContinues ?? null,
       repository: ticketRepository(settings, ticket, inputs.repoFolders),

@@ -4,7 +4,7 @@ import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // the draft; only this module writes it, and the page's header and Chat tab read it through `drafting`.
 import { ITEM_SESSION_STOP_MS, PAGE_SESSION, HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
-import { chosenModel, modelReady, NO_HARNESS, OTHER_MODEL, withMode } from '../list/newSession.js';
+import { chosenModel, harnessChoice, modelReady, NO_HARNESS, OTHER_MODEL, withMode } from '../list/newSession.js';
 import { chosenMode } from '../list/modeSelect.js';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -17,7 +17,7 @@ import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
 
 /** A draft's harnesses and models while the server lists them. */
-const LOADING = { installed: null, models: {}, choices: {}, modes: {} } as const;
+const LOADING = { installed: null, models: {}, choices: {}, modes: {}, warnings: {} } as const;
 
 /** Adds the `newDraft` slice to the store; it reads the work item and session shown, whether commands can go and the page's choice of a work item or session. */
 export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'callRoute' | 'callRetrying' | 'newOp'>, session: Pick<SessionSlice, 'scope' | 'session'>, connection: Pick<ConnectionSlice, 'connected'>, selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>, keyOf: (workItemId: number) => string = String) {
@@ -52,21 +52,39 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
 
     const installed = 'value' in answer ? answer.value.harnesses : [];
     const preferred = 'value' in answer ? answer.value.defaultHarness : '';
-    const listed = { installed, models: 'value' in answer ? answer.value.models : {}, choices: 'value' in answer ? answer.value.modelChoices : {}, modes: 'value' in answer ? answer.value.modes : {} };
+    const listed = { installed, models: 'value' in answer ? answer.value.models : {}, choices: 'value' in answer ? answer.value.modelChoices : {}, modes: 'value' in answer ? answer.value.modes : {}, warnings: 'value' in answer ? (answer.value.warnings ?? {}) : {} };
     const has = (id: string) => installed.some((one) => one.id === id);
     const { harness, model } = slice.get()!;
+
+    // Why the draft does not start in the harness it asked for, shown with the warning of the one it takes.
+    let note: string | null = null;
 
     if (installed.length === 0) {
       update(listed);
       showToast(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_HARNESS : 'The server did not answer.')));
     } else if (!has(harness)) {
-      update({ ...listed, harness: has(preferred) ? preferred : installed[0]!.id, model: '', otherModel: '' });
+      // The shown session's harness, which the draft starts at, or with none the default, is not offered: say why, and which one the draft takes.
+      const choice = harnessChoice(harness === '' ? preferred : harness, preferred, installed, 'value' in answer ? (answer.value.statuses ?? {}) : {}, 'value' in answer ? (answer.value.unavailable ?? {}) : {});
+
+      update({ ...listed, harness: choice.harness, model: '', otherModel: '' });
       keep(slice.get()!, text());
+      note = choice.note;
     } else if (model !== '' && model !== OTHER_MODEL && !(listed.choices[harness] ?? []).some((one) => one.id === model)) {
       update({ ...listed, model: OTHER_MODEL, otherModel: model });
       keep(slice.get()!, text());
     } else {
       update(listed);
+    }
+
+    warn(note);
+  };
+  /** Shows `note`, then the warning of the harness the draft takes, such as a Signed out one's, in one toast. */
+  const warn = (note: string | null = null): void => {
+    const draft = slice.get();
+    const message = [note, draft === null ? undefined : draft.warnings[draft.harness]].filter((one) => one != null).join(' ');
+
+    if (message !== '') {
+      showToast(message);
     }
   };
 
@@ -120,6 +138,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
       if (draft !== null && !draft.sending && id !== draft.harness) {
         update({ harness: id, model: '', otherModel: '', mode: '' });
         keep(slice.get()!, text);
+        warn();
       }
     },
     /** The Model list: '' for Default, `OTHER_MODEL` for Other…, else a choice's id; `text` is the box's text. */

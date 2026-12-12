@@ -1,8 +1,8 @@
-import type { Exec, HarnessKind } from '@volant/domain/contract/harness';
+import type { Exec, HarnessKind, Launch } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Registry } from '@volant/shared/registry';
 import { executableDirOnPath } from '@volant/core/exec';
-import { harnessValues } from '@volant/domain/harnesses/harness';
+import { PATH_KEY, harnessValues } from '@volant/domain/harnesses/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Track } from '../activity.js';
 
@@ -17,6 +17,11 @@ export interface HookInstallsDeps {
   harnesses: Pick<Registry<Pick<HarnessKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>>, 'all'>;
   settings(): HookSettings;
   exec: Exec;
+  /**
+   * The launch of each harness's program that detection found, whose folder starts the PATH its sessions get; null until it finds one, and a
+   * harness's hooks wait for it, so a trust never runs an unresolved command.
+   */
+  launch(harness: string): Launch | null;
   track: Track;
   /** The errors changed, so the web page needs a new snapshot. */
   changed(): void;
@@ -53,7 +58,7 @@ export class HookInstalls {
   /** Hook commands name the Node.js, and a harness's trust may need its CLI; each change, and turning hooks on or off, applies without a server restart. */
   reload(before: HookSettings): void {
     const after = this.deps.settings();
-    const programs = ({ sessions, harnesses }: HookSettings) => JSON.stringify([sessions.nodePath, ...this.deps.harnesses.all().map(([id, kind]) => harnessValues(harnesses, id)[kind.program.setting])]);
+    const programs = ({ sessions, harnesses }: HookSettings) => JSON.stringify([sessions.nodePath, ...this.deps.harnesses.all().map(([id, kind]) => harnessValues(harnesses, id)[PATH_KEY])]);
     const paths = programs(after) !== programs(before);
 
     if (paths) {
@@ -71,18 +76,34 @@ export class HookInstalls {
   }
 
   /**
+   * Detection found a harness's program, first or elsewhere: Node.js is checked again on the PATH its sessions now get, and its hooks, whose trust
+   * may run the program, are installed. Until then its hooks wait, so startup's install leaves out the harnesses detection has not found yet.
+   */
+  launchChanged(harness: string): void {
+    this.deps.track('Node.js is being checked', () => this.checkNode());
+
+    if (this.deps.settings().sessions.installHooks) {
+      this.deps.track('hooks are being installed', () => this.install(harness));
+    }
+  }
+
+  /**
    * Runs `<sessions.nodePath> --version` with the PATH each agent the server starts gets: the server's, with an absolute path's directory of that
    * agent first. A Claude background session started by an already running Claude service has that service's environment instead.
    */
   private async checkNode(): Promise<void> {
     const check = ++this.nodeChecks;
-    const { sessions, harnesses } = this.deps.settings();
+    const { sessions } = this.deps.settings();
     const { nodePath } = sessions;
     const envs = new Map<string, { agents: string[]; env: Record<string, string> }>();
 
     for (const [id, { program }] of this.deps.harnesses.all()) {
+      const launch = this.deps.launch(id);
+
+      if (launch === null) continue;
+
       const agent = program.name;
-      const env = executableDirOnPath(String(harnessValues(harnesses, id)[program.setting]));
+      const env = executableDirOnPath(launch.program);
       const key = JSON.stringify(env);
       envs.set(key, { agents: [...(envs.get(key)?.agents ?? []), agent], env });
     }
@@ -140,11 +161,14 @@ export class HookInstalls {
     );
   }
 
-  /** Installs each harness's hooks. */
-  private async install(): Promise<void> {
+  /** Installs the hooks of each harness whose program detection found, or only `only`'s; `launchChanged` installs another's once found. */
+  private async install(only?: string): Promise<void> {
     await Promise.all(
-      this.deps.harnesses.all().map(([harness, kind]) => {
+      this.deps.harnesses.all().filter(([harness]) => only === undefined || harness === only).map(([harness, kind]) => {
         const install = (this.installs.get(harness) ?? Promise.resolve()).then(async () => {
+          // Read when the install runs, after the ones before it: a path changed meanwhile is Checking again.
+          if (this.deps.launch(harness) === null) return;
+
           this.installed.add(harness);
           const error = await kind.installHooks();
 

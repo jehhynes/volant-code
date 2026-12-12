@@ -46,6 +46,7 @@ Claude Code CLI lifecycle, Code Mode, hooks, roster, auth, usage, rate limits, a
 - [M172. Asking Claude Code for plan usage once, without a session, 2026-11-26](#m172-asking-claude-code-for-plan-usage-once-without-a-session-2026-11-26)
 - [M173. Running a Claude session on a second subscription with `CLAUDE_CODE_OAUTH_TOKEN`, 2026-11-27](#m173-running-a-claude-session-on-a-second-subscription-with-claude_code_oauth_token-2026-11-27)
 - [M188. Permission prompts in terminal and structured sessions, 2026-12-12](#m188-permission-prompts-in-terminal-and-structured-sessions-2026-12-12)
+- [M190. Version and sign-in status for detection, 2026-12-12](#m190-version-and-sign-in-status-for-detection-2026-12-12)
 
 ## M3. One-shot classifier
 
@@ -649,3 +650,13 @@ Current use: the composer's context meter shows the request size against the mod
   - Structured: `can_use_tool` carries `agent_id`, `permission_suggestions`, `decision_reason`, `blocked_path` and `tool_use_id`. Two subagents' requests were open at once and were answered by `request_id` in either order. `updatedPermissions` with an `addRules` suggestion to `localSettings` wrote `<cwd>/.claude/settings.local.json` and the command did not ask again; a `session` suggestion wrote nothing; applying part of a set did not stop the next request. A deny's `message` reached the subagent verbatim. An `interrupt` while a background subagent's request was open killed the agent and sent `control_cancel_request` for the request.
 - **Not measured:** where the folder option ("Yes, and always allow access to <folder> from this project") keeps its folder; a foreground subagent's No (every subagent asked for ran in the background); the auto-block countdown on 2.1.346; whether the amend field takes a bracketed paste (Volant Code pastes); whether Claude skips a queued dialog that a rule just saved covers; whether a structured `task_started`'s `task_id` equals the subagent's `agent_id`.
 - **Used by:** [packages/claude/src/terminal/permissions.ts](../../packages/claude/src/terminal/permissions.ts), [packages/claude/src/structured/requests.ts](../../packages/claude/src/structured/requests.ts).
+
+## M190. Version and sign-in status for detection, 2026-12-12
+
+- **Version:** Claude Code 2.1.346 (native build, `%USERPROFILE%\.local\bin\claude.exe`) on Windows 11 Pro 10.0.26300.
+- **Experiment:** `claude --version`, then `claude auth status --json` signed in and with an empty scratch `CLAUDE_CONFIG_DIR`.
+- **Result:**
+  - `--version` prints `2.1.346 (Claude Code)` on stdout and exits 0.
+  - `auth status --json` signed in exits 0 with `loggedIn: true`, `authMethod: "claude.ai"` and `apiProvider`, plus account fields (email, organization ID and name, subscription and plan tier), which Volant Code never reads into a value.
+  - Signed out it exits 1 with the same JSON shape: `loggedIn: false`, `authMethod: "none"`, `loginExpiresAt: null` and no account fields.
+- **Used by:** [packages/claude/src/program.ts](../../packages/claude/src/program.ts).

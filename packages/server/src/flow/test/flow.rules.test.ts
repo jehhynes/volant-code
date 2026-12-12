@@ -268,6 +268,8 @@ describe('ad-hoc', () => {
       harnessRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
+      // The queue starts it.
+      unattended: true,
     });
     expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', title: 'Write hello.txt', repoRoot: 'D:/scratch' });
     expect(h.item(1)).toMatchObject({ playbook: null, taskPrompt: '  Write hello.txt\nthen report done', status: 'running' });

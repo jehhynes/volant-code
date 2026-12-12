@@ -1,4 +1,4 @@
-import type { HarnessDeclarations, HarnessKind, HarnessSessionView } from '../../contract/harness.js';
+import type { HarnessDeclarations, HarnessKind, HarnessProgram, HarnessSessionView } from '../../contract/harness.js';
 import type { Session } from '../../model.js';
 // Domain cannot depend on the harness packages, which depend on it, so domain's tests take the built-in harnesses' real declarations, launches
 // and instructions from their source files, imported here only; the server's flow and store tests use the same set.
@@ -27,6 +27,11 @@ export function builtInSessions(installHooks: () => boolean): Record<string, Pic
 /** A harness's settings by ID. */
 export const harnessSettings = (id: string) => HARNESSES.find(([one]) => one === id)?.[1].settings;
 
+/** A stub harness's program: one no lookup finds, whose detection answers a version and a sign-in. */
+export function stubProgram(name: string, candidates: HarnessProgram['candidates'] = () => []): HarnessProgram {
+  return { name, command: name.toLowerCase(), candidates, install: { url: 'https://example.com' }, detect: async () => ({ version: '1.0.0', signedIn: true }) };
+}
+
 /** A session of a stub harness: one the server holds and opens in its own terminal, which takes messages. */
 const stubView = (session: Session): HarnessSessionView => ({
   displayId: session.shortId,
@@ -50,7 +55,7 @@ export const STUB_HARNESSES: HarnessDeclarations = [
     {
       label: 'Acme',
       icon: '',
-      program: { name: 'Acme', setting: 'path' },
+      program: stubProgram('Acme'),
       ownsModel: (model) => model.startsWith('acme-'),
       view: stubView,
       modes: { run: 'only', mode: 'terminal' },
@@ -72,7 +77,7 @@ export const STUB_HARNESSES: HarnessDeclarations = [
     {
       label: 'Beta',
       icon: '',
-      program: { name: 'Beta', setting: 'path' },
+      program: stubProgram('Beta'),
       ownsModel: (model) => model.startsWith('beta-'),
       view: stubView,
       modes: { run: 'only', mode: 'terminal' },

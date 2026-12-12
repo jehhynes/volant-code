@@ -1,5 +1,6 @@
 import type { WorkQueries } from '../db/work.js';
 import type { QueueWait, Ticket, WorkItem, Harness } from '@volant/domain/model';
+import type { StartKind } from '@volant/domain/harnesses/detection';
 import type { Applied } from '@volant/domain/transitions/domain';
 import { itemHarness, queueWaits } from '@volant/domain/transitions/starts';
 import { freshRefusal, liveWorktree, queueRecords, queuedItem, startSession } from './startsStore.js';
@@ -55,13 +56,15 @@ function setupWait(store: CommandStore, context: StartContext, item: WorkItem, h
     return "Another session claims the ticket's assignment. Retry to queue setup.";
   }
 
-  const wait = queueWaits(queueRecords(store, context.settings.sessions.concurrency), queued, context.now)[0];
+  // The chosen harness was checked as a manual start's (harnessRefusal), which a Signed out or Checking harness passes.
+  const wait = queueWaits(queueRecords(store, context.settings.sessions.concurrency, {}), queued, context.now)[0];
   const why: Record<QueueWait['kind'], string> = {
     slot: 'All session slots are in use.',
     session: 'A session of the ticket is in a turn.',
     snoozed: 'The ticket is snoozed.',
     blockers: 'The ticket has open blockers.',
     limit: 'That harness is at a usage limit.',
+    harness: 'That harness is not ready.',
   };
 
   return wait === undefined ? null : `${why[wait.kind]} Retry to queue setup.`;
@@ -85,9 +88,17 @@ export function applyRetry(store: CommandStore, context: StartContext & Pick<Har
   }
 
   switch (outcome.changes.next) {
-    case 'start':
+    case 'start': {
+      // A standalone session starts again at once, in its own harness, as a manual start.
+      const refused = context.harnessRefusal(itemHarness(context.settings, context.playbooks, item!));
+
+      if (refused !== null) {
+        return refused;
+      }
+
       startSession(store, context, item!);
       break;
+    }
     case 'setup': {
       const refused = context.harnessRefusal(outcome.changes.harness) ?? setupWait(store, context, item!, outcome.changes.harness);
 
@@ -151,7 +162,7 @@ export function applyMarkDone(store: StatusStore, context: StatusContext, event:
 
 /** What New session in this work item… asks of the harnesses: why the chosen harness cannot take an interactive session now, or null. */
 export interface HarnessRefusals {
-  harnessRefusal(harness: Harness): string | null;
+  harnessRefusal(harness: Harness, kind?: StartKind): string | null;
   interactiveRefusal(harness: Harness): string | null;
 }
 
@@ -185,7 +196,8 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
   }
 
   const { prompt, harness, model, mode, reopened, approval, stop } = outcome.changes;
-  const refused = context.harnessRefusal(harness) ?? context.interactiveRefusal(harness) ?? freshRefusal(store, context, item!);
+  // Continue in another harness… stops a working session first, so it takes only a Ready harness.
+  const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? context.interactiveRefusal(harness) ?? freshRefusal(store, context, item!);
 
   if (refused !== null) {
     return { refused };

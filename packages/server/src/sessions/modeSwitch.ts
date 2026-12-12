@@ -20,6 +20,8 @@ export interface ModeSwitchDeps {
   /** The session's harness, as registered; undefined for one that is not. */
   harness(session: Session): Pick<HarnessKind, 'switchMode'> | undefined;
   harnessView(session: Session): HarnessSessionView;
+  /** Why the harness's status refuses a switch's new leg, which runs its program at once, as a Checking harness does; null when it may run. */
+  harnessRefusal(harness: string): string | null;
   lanes: Pick<SessionLanes, 'run'>;
   /** Applies a switch step to the flow: why it was refused, or null. */
   step(sessionId: string, step: SwitchStep): string | null;
@@ -72,7 +74,8 @@ export class ModeSwitch {
         const kind = this.deps.harness(session)!;
         const answer = await kind.switchMode!(
           { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork },
-          async (step) => this.deps.step(sessionId, step),
+          // The harness may have become unavailable while the switch read its state: refused here, the old process keeps running.
+          async (step) => (step.step === 'begun' ? this.deps.harnessRefusal(session.harness) : null) ?? this.deps.step(sessionId, step),
           { current: () => operation.current() && !late.late },
         );
 
@@ -105,7 +108,8 @@ export class ModeSwitch {
       return NO_SWITCH;
     }
 
-    return view.modes.switchRefusal ?? (session.launchId == null ? 'The session has no process to switch.' : null);
+    // A switch ends the running process before it starts the other leg, so it needs a harness that may start one.
+    return view.modes.switchRefusal ?? (session.launchId == null ? 'The session has no process to switch.' : null) ?? this.deps.harnessRefusal(session.harness);
   }
 }
 

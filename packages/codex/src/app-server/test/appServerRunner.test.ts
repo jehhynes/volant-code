@@ -60,3 +60,23 @@ describe("a thread's start settings", () => {
     expect(runner.startSettings(session)).toEqual({ model: 'gpt-a', effort: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' });
   });
 });
+
+describe('a start whose app-server cannot run', () => {
+  it('fails without naming the local path, which only the log gets', async () => {
+    const program = join(tmpdir(), 'gone', 'codex.exe');
+    const spawnError = Object.assign(new Error(`spawn ${program} ENOENT`), { code: 'ENOENT', syscall: `spawn ${program}`, path: program });
+    const denied = Object.assign(new Error(`spawn ${program} EACCES`), { code: 'EACCES', syscall: `spawn ${program}`, path: program });
+    const logs: string[] = [];
+    const start = (error: Error) => {
+      const appServer = { request: async () => { throw error; }, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+      const runner = new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, log: (line) => logs.push(line) });
+      return runner.start({ sessionId: 's1', workItemId: 1, cwd: tmpdir(), permissionMode: 'auto', model: null, prompt: 'go', name: 'n' } as never);
+    };
+
+    expect(await start(spawnError)).toEqual({ error: 'Codex was not found. Install it or set its path in Settings.', missing: true });
+    const other = await start(denied);
+    expect(other).toEqual({ error: expect.any(String) });
+    expect(JSON.stringify(other)).not.toContain(program);
+    expect(logs.filter((line) => line.includes(program))).toHaveLength(2);
+  });
+});

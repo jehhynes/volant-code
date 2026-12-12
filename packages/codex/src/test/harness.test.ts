@@ -14,7 +14,7 @@ import { threadOf, threadRecord } from '../sessions/record.js';
 import { isThread } from '../view.js';
 
 /** Codex's own settings, read from a `sessions` object as the server reads them. */
-const settings = (model: string, codexPath = 'codex'): HarnessValues => ({ ...fieldDefaults(CODEX_SETTINGS.fields), path: codexPath, model });
+const settings = (model: string): HarnessValues => ({ ...fieldDefaults(CODEX_SETTINGS.fields), model });
 /** Unused: these tests run no session operation. */
 const threads = {} as ThreadResumePorts;
 const stops = {} as Omit<CodexStopPorts, 'consoles'>;
@@ -22,7 +22,7 @@ const consoles = { ensure: vi.fn(), end: vi.fn(), close: vi.fn(), unended: vi.fn
 const reads = {} as CodexReadPorts;
 const instructions = {} as CodexInstructionPorts;
 /** Codex's runners, given so the harness builds none; unused unless a test passes its own. */
-const runners = (given: object = {}) => ({ thread: {}, codexPath: () => 'codex', nodePath: () => 'node', volantFolder: tmpdir(), ...given }) as unknown as CodexRunnerPorts;
+const runners = (given: object = {}) => ({ thread: {}, launch: () => ({ file: 'custom-codex', args: [], program: 'custom-codex' }), nodePath: () => 'node', volantFolder: tmpdir(), ...given }) as unknown as CodexRunnerPorts;
 const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12, cwd: tmpdir() };
 
 afterEach(() => {
@@ -80,7 +80,7 @@ describe('codexHarness', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
-  it("runs triage with the configured CLI, its environment and Codex's config.toml, and is not available without the CLI", async () => {
+  it("runs triage with the launch detection found, its environment and Codex's config.toml", async () => {
     const codexHome = mkdtempSync(join(tmpdir(), 'volant-codex-'));
 
     try {
@@ -91,10 +91,9 @@ describe('codexHarness', () => {
       });
       const harness = codexHarness({ conversation: {} as never, exec, appServer: { request: vi.fn() as never, close: () => {} }, codexHome, env: { CODEX_HOME: codexHome }, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
 
-      expect(await harness.classify(INPUT, settings('', 'custom-codex'))).toMatchObject({ playbook: 'dev:build' });
+      expect(await harness.classify(INPUT, settings(''))).toMatchObject({ playbook: 'dev:build' });
       expect(exec.mock.calls[0]![0]).toBe('custom-codex');
       expect(exec.mock.calls[0]![2].env).toEqual({ CODEX_HOME: codexHome });
-      expect(await harness.available(settings('', join(codexHome, 'missing.exe')))).toBe(false);
     } finally {
       rmSync(codexHome, { recursive: true, force: true });
     }

@@ -66,7 +66,7 @@ export class StructuredRunner {
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
 
     if ('error' in spawned) {
-      return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error };
+      return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
     }
 
     const begun = await this.#begin(spawned.holder, action.sessionId, launchId, action.prompt);

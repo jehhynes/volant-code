@@ -549,8 +549,8 @@ describe('the queue during a usage limit', () => {
 
     expect(h.triaged(triage, 'dev:develop')).toEqual([]);
     expect(h.status(2)).toBe('queued');
-    expect(queueWaits(queueRecords(h.store, 5), queuedItem(h.store, h.item(2), 'claude'), h.now)).toEqual([{ kind: 'limit', harness: 'claude', until: RESET }]);
-    expect(queueWaits(queueRecords(h.store, 5), queuedItem(h.store, h.item(2), 'codex'), h.now)).toEqual([]);
+    expect(queueWaits(queueRecords(h.store, 5, {}), queuedItem(h.store, h.item(2), 'claude'), h.now)).toEqual([{ kind: 'limit', harness: 'claude', until: RESET }]);
+    expect(queueWaits(queueRecords(h.store, 5, {}), queuedItem(h.store, h.item(2), 'codex'), h.now)).toEqual([]);
 
     h.now = RESET;
     expect(h.act({ type: 'tick' })).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 2 })]);

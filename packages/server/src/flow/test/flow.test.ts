@@ -174,6 +174,8 @@ describe('triage', () => {
       harnessRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
+      // Start queues the work item, and the queue starts it.
+      unattended: true,
     });
     expect(h.item(1)).toMatchObject({ status: 'running', taskPrompt: start.prompt });
     expect(h.store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'starting', cwd: 'D:/git/widgets', harness: 'claude' });

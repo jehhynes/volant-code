@@ -14,7 +14,7 @@ const ACTION: Extract<FlowAction, { type: 'triage' }> = { type: 'triage', triage
  * A triage runner over the `github` source `source` answers for, with `sessions.harness` set to `acme`, which is registered with a classifier
  * that records each input when `registered`, built from its declared ports alone.
  */
-function triage(source: Partial<Source> | undefined, options: { now?: () => number; registered?: boolean } = {}) {
+function triage(source: Partial<Source> | undefined, options: { now?: () => number; registered?: boolean; detection?: ConstructorParameters<typeof TriageRunner>[0]['detection']; stopped?: () => boolean } = {}) {
   const sent: FlowEvent[] = [];
   const classified: ClassifyInput[] = [];
   const harnesses = registry<HarnessDeclaration & Pick<HarnessKind, 'classify'>>();
@@ -24,12 +24,13 @@ function triage(source: Partial<Source> | undefined, options: { now?: () => numb
   }
 
   const runner = new TriageRunner({
+    detection: options.detection ?? { settled: async () => {}, status: () => 'ready', reason: () => null },
     sources: { source: (name) => (name === 'github' && source !== undefined ? (source as Source) : undefined) },
     harnesses,
     settings: () => ({ models: { default: { harness: 'acme' } }, harnesses: {} }),
     cwd: 'D:/volant',
     send: (event) => sent.push(event),
-    stopped: () => false,
+    stopped: options.stopped ?? (() => false),
     now: options.now ?? (() => T0),
     log: () => {},
   });
@@ -69,5 +70,67 @@ describe('running a triage', () => {
 
     await t.runner.run(ACTION);
     expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Sessions › Default harness.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+  });
+
+  describe('in a harness still Checking', () => {
+    /** Detection whose wait takes `waitMs` of the clock and leaves the harness `after`; `waits` records each wait's bound. */
+    function checking(clock: { at: number }, waitMs: number, after: 'ready' | 'checking') {
+      let status: 'ready' | 'checking' = 'checking';
+      const waits: number[] = [];
+      const detection = {
+        settled: async (_id: string, ms: number) => {
+          waits.push(ms);
+          clock.at += waitMs;
+          status = after;
+        },
+        status: () => status,
+        reason: () => (status === 'ready' ? null : 'Checking Acme.'),
+      };
+
+      return { detection, waits };
+    }
+
+    it('waits no longer than the time left, then gives the classifier what is left after the wait', async () => {
+      const clock = { at: T0 };
+      const { detection, waits } = checking(clock, 8_000, 'ready');
+      const t = triage({ context: async () => ((clock.at += 50_000), { context: 'Issue 5 text' }) }, { now: () => clock.at, registered: true, detection });
+
+      await t.runner.run(ACTION);
+      expect(waits).toEqual([10_000]);
+      expect(t.classified.map(({ timeoutSeconds }) => timeoutSeconds)).toEqual([2]);
+      expect(t.sent).toMatchObject([{ type: 'triage-succeeded' }]);
+    });
+
+    it('fails with the reason when the harness is still Checking after the wait', async () => {
+      const clock = { at: T0 };
+      const { detection } = checking(clock, 1_000, 'checking');
+      const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { now: () => clock.at, registered: true, detection });
+
+      await t.runner.run(ACTION);
+      expect(t.sent).toMatchObject([{ type: 'triage-failed', error: 'Triage cannot run: Checking Acme.' }]);
+      expect(t.classified).toEqual([]);
+    });
+
+    it('fails without classifying when the wait took the rest of the time', async () => {
+      const clock = { at: T0 };
+      const { detection } = checking(clock, 10_000, 'ready');
+      const t = triage({ context: async () => ((clock.at += 50_000), { context: 'Issue 5 text' }) }, { now: () => clock.at, registered: true, detection });
+
+      await t.runner.run(ACTION);
+      expect(t.sent).toMatchObject([{ type: 'triage-failed', error: 'Triage did not finish within 60 seconds.' }]);
+      expect(t.classified).toEqual([]);
+    });
+
+    it('sends nothing when the server stops during the wait', async () => {
+      let stopped = false;
+      const clock = { at: T0 };
+      const { detection } = checking(clock, 1_000, 'ready');
+      const settled = detection.settled;
+      const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { now: () => clock.at, registered: true, stopped: () => stopped, detection: { ...detection, settled: async (id, ms) => { await settled(id, ms); stopped = true; } } });
+
+      await t.runner.run(ACTION);
+      expect(t.sent).toEqual([]);
+      expect(t.classified).toEqual([]);
+    });
   });
 });

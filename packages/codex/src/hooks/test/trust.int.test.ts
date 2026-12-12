@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { trustHooks } from '../trust.js';
 import { EDIT, LISTED, OURS } from './trustFixtures.js';
 
+/** Node.js, which runs each stub app-server script. */
+const NODE = { file: process.execPath, args: [], program: process.execPath };
+
 describe('trustHooks', () => {
   let dir: string;
 
@@ -48,20 +51,20 @@ process.stdin.setEncoding('utf8').on('data', (chunk) => {
   it("writes the hashes of Volant Code's hooks through the app-server", async () => {
     const script = server({ initialize: { result: {} }, 'hooks/list': { result: LISTED }, 'config/batchWrite': { result: { status: 'ok' } } });
 
-    expect(await trustHooks(process.execPath, OURS, {}, 10_000, [script])).toBeNull();
+    expect(await trustHooks(NODE, OURS, {}, 10_000, [script])).toBeNull();
     expect(received().map((request) => request.method)).toEqual(['initialize', 'hooks/list', 'config/batchWrite']);
     expect(received()[2]!.params).toEqual({ edits: [{ keyPath: 'hooks.state', mergeStrategy: 'upsert', value: EDIT }] });
   });
 
   it('reports a server that refuses, exits or does not answer as a trust failure', async () => {
-    expect(await trustHooks(process.execPath, OURS, {}, 10_000, [server({ initialize: { error: { message: 'no' } } })])).toBe("Codex did not trust Volant Code's hooks: no");
-    expect(await trustHooks(process.execPath, OURS, {}, 10_000, [server({ initialize: 'exit' })])).toBe("Codex did not trust Volant Code's hooks: Codex stopped before it answered the hook trust request.");
-    expect(await trustHooks(process.execPath, OURS, {}, 300, [server({ initialize: 'silent' })])).toBe("Codex did not trust Volant Code's hooks: Codex did not answer the hook trust request within 0.3 seconds.");
+    expect(await trustHooks(NODE, OURS, {}, 10_000, [server({ initialize: { error: { message: 'no' } } })])).toBe("Codex did not trust Volant Code's hooks: no");
+    expect(await trustHooks(NODE, OURS, {}, 10_000, [server({ initialize: 'exit' })])).toBe("Codex did not trust Volant Code's hooks: Codex stopped before it answered the hook trust request.");
+    expect(await trustHooks(NODE, OURS, {}, 300, [server({ initialize: 'silent' })])).toBe("Codex did not trust Volant Code's hooks: Codex did not answer the hook trust request within 0.3 seconds.");
   });
 
   it('reports a Codex CLI that is not found as missing, not as a trust failure', async () => {
     const missing = join(dir, 'missing.exe');
 
-    expect(await trustHooks(missing, OURS, {}, 10_000)).toBe(`Codex was not found at ${missing}. Install it or set harnesses.codex.path.`);
+    expect(await trustHooks({ file: missing, args: [], program: missing }, OURS, {}, 10_000)).toBe('Codex was not found. Install it or set its path in Settings.');
   });
 });

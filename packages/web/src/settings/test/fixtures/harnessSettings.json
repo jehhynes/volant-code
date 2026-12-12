@@ -34,11 +34,19 @@
         "help": "New Claude sessions run in this mode. A session keeps its mode until you switch it on its Console tab."
       },
       {
+        "key": "enabled",
+        "label": "On",
+        "type": "boolean",
+        "default": true,
+        "help": "Offer Claude Code for new work when it is installed."
+      },
+      {
         "key": "path",
         "label": "Claude Code path",
-        "type": "path",
-        "help": "Its full path, when Volant Code’s PATH does not include it.",
-        "default": "claude",
+        "type": "text",
+        "default": "",
+        "hint": "Found by detection",
+        "help": "Its full path, when Volant Code should not look for it itself.",
         "advanced": true
       },
       {
@@ -74,11 +82,19 @@
   "codex": {
     "fields": [
       {
+        "key": "enabled",
+        "label": "On",
+        "type": "boolean",
+        "default": true,
+        "help": "Offer Codex for new work when it is installed."
+      },
+      {
         "key": "path",
         "label": "Codex path",
-        "type": "path",
-        "help": "Its full path, when Volant Code’s PATH does not include it, as for a Codex installed through nvm.",
-        "default": "codex",
+        "type": "text",
+        "default": "",
+        "hint": "Found by detection",
+        "help": "Its full path, when Volant Code should not look for it itself.",
         "advanced": true
       },
       {

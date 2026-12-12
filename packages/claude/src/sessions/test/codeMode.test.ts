@@ -390,7 +390,7 @@ function marker(sessionId: string, fields: Record<string, unknown>): void {
 
 function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
   return new CodeModeRunner({
-    claudePath: () => 'claude',
+    launch: () => ({ file: 'claude', args: [], program: 'claude' }),
     volantFolder,
     hooks: () => hooks,
     holder: () => Promise.resolve(lookup),
@@ -622,12 +622,12 @@ describe('CodeModeRunner.start', () => {
       holder.entries.push({ ...entry(request.session, true), cwd: volantFolder });
       return { session: request.session, pid: 100 };
     };
-    expect(await runner({ claudePath: () => 'missing-claude' }).start(ACTION)).toEqual({ error: 'Claude Code was not found at missing-claude. Install it or set harnesses.claude.path.' });
+    expect(await runner({ launch: () => ({ file: 'missing-claude', args: [], program: 'missing-claude' }) }).start(ACTION)).toEqual({ error: 'Claude Code was not found. Install it or set its path in Settings.' });
   });
 
   it('names an absolute missing executable before asking the holder to spawn', async () => {
     const missing = join(volantFolder, 'missing', 'claude');
-    expect(await runner({ claudePath: () => missing }).start(ACTION)).toEqual({ error: `Claude Code was not found at ${missing}. Install it or set harnesses.claude.path.` });
+    expect(await runner({ launch: () => ({ file: missing, args: [], program: missing }) }).start(ACTION)).toEqual({ error: 'Claude Code was not found. Install it or set its path in Settings.', missing: true });
   });
 
   it('generates the session ID and launch when the action names none', async () => {

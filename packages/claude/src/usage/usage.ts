@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UsageWindow } from '@volant/shared/routes/sessionRoutes';
+import type { Launch } from '@volant/domain/contract/harness';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
 import { claudeRouting } from '../routing.js';
@@ -118,7 +119,7 @@ export function parseUsage(stdout: string): { windows: UsageWindow[] } | { error
  * Asks Claude Code for the plan usage once, in an empty temporary folder it removes after, with the routing variables of the
  * operator's settings as triage gets them. Claude Code makes the network call with its own sign-in.
  */
-export async function readUsage(claudePath: string, settingsPath: string, exec: Exec, timeoutMs = USAGE_TIMEOUT_MS): Promise<{ windows: UsageWindow[] } | { error: string }> {
+export async function readUsage(launch: Launch, settingsPath: string, exec: Exec, timeoutMs = USAGE_TIMEOUT_MS): Promise<{ windows: UsageWindow[] } | { error: string }> {
   const routing = claudeRouting(settingsPath);
 
   if ('error' in routing) {
@@ -128,10 +129,10 @@ export async function readUsage(claudePath: string, settingsPath: string, exec: 
   const cwd = mkdtempSync(join(tmpdir(), 'volant-usage-'));
 
   try {
-    const result = await exec(claudePath, usageArgs(), { cwd, stdin: USAGE_INPUT, timeoutMs, env: { ...routing.env, ...claudeEnvironment(claudePath) } });
+    const result = await exec(launch.file, [...launch.args, ...usageArgs()], { cwd, stdin: USAGE_INPUT, timeoutMs, env: { ...routing.env, ...claudeEnvironment(launch.program) } });
     const parsed = parseUsage(result.stdout);
 
-    return 'windows' in parsed || result.code === 0 ? parsed : { error: failureOf(claudePath, result, timeoutMs, { cwd }) };
+    return 'windows' in parsed || result.code === 0 ? parsed : { error: failureOf(result, timeoutMs, { cwd }) };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

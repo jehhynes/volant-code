@@ -22,11 +22,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -120,10 +122,12 @@
             "model": "opus",
             "permissionMode": "acceptEdits",
             "mode": "terminal",
+            "enabled": true,
             "path": "/opt/claude/bin/claude",
             "codeMode": true
           },
           "codex": {
+            "enabled": true,
             "path": "/opt/codex/bin/codex",
             "model": "gpt-6",
             "permissionMode": "plan"
@@ -201,11 +205,13 @@
             "model": "",
             "permissionMode": "manual",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -285,11 +291,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "bypassPermissions"
           }
@@ -381,11 +389,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -428,7 +438,7 @@
           }
         }
       },
-      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a string. sessions.claudePath must be a path. sessions.codexPath must be a path. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a string. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
+      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a string. sessions.claudePath must be a string. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a string. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -441,8 +451,7 @@
       "sessions.concurrency must be a whole number from 1 to 10.",
       "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
       "sessions.model must be a string.",
-      "sessions.claudePath must be a path.",
-      "sessions.codexPath must be a path.",
+      "sessions.claudePath must be a string.",
       "sessions.nodePath must be a path.",
       "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
       "sessions.codex.model must be a string.",
@@ -477,11 +486,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -560,11 +571,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -645,11 +658,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -729,11 +744,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -776,15 +793,12 @@
           }
         }
       },
-      "settingsError": "sessions.claudePath must be a path. sessions.codexPath must be a path.",
+      "settingsError": null,
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
-    "check": [
-      "sessions.claudePath must be a path.",
-      "sessions.codexPath must be a path."
-    ]
+    "check": []
   },
   {
     "name": "code mode not a flag",
@@ -813,11 +827,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -899,11 +915,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -985,11 +1003,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -1124,11 +1144,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -1327,11 +1349,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }
@@ -1462,11 +1486,13 @@
             "model": "",
             "permissionMode": "auto",
             "mode": "terminal",
-            "path": "claude",
+            "enabled": true,
+            "path": "",
             "codeMode": false
           },
           "codex": {
-            "path": "codex",
+            "enabled": true,
+            "path": "",
             "model": "",
             "permissionMode": "auto"
           }

@@ -31,7 +31,7 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({})) {
       if (result !== undefined) void Promise.resolve(result).then(value => receive({ id: message['id'], result: value }));
     } };
   });
-  const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
+  const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
   cleanup.push(() => appServer.close());
   return { appServer, connect, close, sent, emit: (message: Json) => emit(message), disconnect: () => disconnect('connection lost') };
 }

@@ -4,7 +4,7 @@ import { boardTicketsOf } from '../boardTickets.js';
 import type { PoolView, Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import type { ShownSession } from '../snapshot.js';
 import { session as shown } from '../../test/viewFixtures.js';
-import { HARNESS_LABELS, HARNESSES } from '../../test/helpers.js';
+import { HARNESS_LABELS, HARNESS_STATUSES, HARNESSES } from '../../test/helpers.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
@@ -19,7 +19,7 @@ function item(id: number, owner: Ticket, status: WorkItemView['status'], playboo
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
     createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, arrivedAt: null, doneAt: null, doneReason: null,
-    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktrees: [], links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], harnessLabels: HARNESS_LABELS, latestHarness: 'claude', limitContinues: null, repository: null,
+    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktrees: [], links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], harnessLabels: HARNESS_LABELS, harnessStatuses: HARNESS_STATUSES, latestHarness: 'claude', limitContinues: null, repository: null,
   };
 }
 

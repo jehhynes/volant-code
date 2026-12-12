@@ -11,6 +11,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M136. Codex's model list in the app-server, 2026-11-22](#m136-codexs-model-list-in-the-app-server-2026-11-22)
 - [M151. gh and git in Codex's Windows sandbox, 2026-11-24](#m151-gh-and-git-in-codexs-windows-sandbox-2026-11-24)
 - [M189. Codex approvals through the app-server, 2026-12-12](#m189-codex-approvals-through-the-app-server-2026-12-12)
+- [M190. Version and sign-in status for detection, 2026-12-12](#m190-version-and-sign-in-status-for-detection-2026-12-12)
 
 ## M42. Codex triage
 
@@ -103,3 +104,14 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
   - Under Volant Code's auto mode the reviewer answered the request itself (`item/autoApprovalReview/*`, `guardianWarning`) and no request reached the client.
 - **Not measured:** Codex sub-agents; what the auto-reviewer does when it refuses or escalates; whether the Console can set reviewer `user`; whether a thread's status shows `waitingOnApproval` while the auto-reviewer reviews.
 - **Used by:** [packages/codex/src/conversation/adapter.ts](../../packages/codex/src/conversation/adapter.ts).
+
+## M190. Version and sign-in status for detection, 2026-12-12
+
+- **Version:** Codex CLI 0.177.1 (`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe`; an npm `codex.cmd` shim is also on PATH) on Windows 11 Pro 10.0.26300.
+- **Experiment:** `codex --version`, then `codex login status` signed in and with an empty scratch `CODEX_HOME`.
+- **Result:**
+  - `--version` prints `codex-cli 0.177.1` on stdout and exits 0.
+  - `login status` writes to stderr, not stdout: `Logged in using ChatGPT` with exit 0, and `Not logged in` with exit 1. With a scratch `CODEX_HOME` under the system temporary folder it first warns that it could not create its PATH aliases, then answers as usual.
+  - The npm shim `codex.cmd` runs `"%_prog%" "%dp0%\node_modules\@openai\codex\bin\codex.js" %*`, where `_prog` is the shim folder's `node.exe` or `node`; Node's `spawn` cannot run it without a shell.
+- **Not measured:** the API-key sign-in's wording (`Logged in using an API key - …`, from Codex's source), which Volant Code reads as the method only.
+- **Used by:** [packages/codex/src/program.ts](../../packages/codex/src/program.ts), [packages/core/src/program.ts](../../packages/core/src/program.ts).

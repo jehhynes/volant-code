@@ -111,6 +111,54 @@ export interface HarnessSessionView {
   limitContinues: string | null;
 }
 
+/** How the server runs a harness's program: the executable and the arguments before the program's own, run without a shell. */
+export interface Launch {
+  file: string;
+  args: readonly string[];
+  /** The program found, such as an npm shim that `file`, Node.js, runs; an absolute one's folder goes first on the PATH its runs get. */
+  program: string;
+}
+
+/** A harness's program as a lookup found it: where, the file found, and how to run it. */
+export interface ProgramFound {
+  /** `override`: the operator's `harnesses.<id>.path`; `path`: on the server's PATH; `location`: one of the module's known install locations. */
+  found: 'override' | 'path' | 'location';
+  /** The file found, such as an npm shim that `launch` runs through Node.js. */
+  path: string;
+  launch: Launch;
+}
+
+/**
+ * What a harness's program says of itself: its version, and whether it is signed in where a local status command answers, with the sign-in's
+ * method only, such as "Claude subscription", never an account, organization or token.
+ */
+export interface Detection {
+  version: string | null;
+  /** Null when the harness has no local status command or it did not answer. */
+  signedIn: boolean | null;
+  method?: string;
+}
+
+/** How a harness's program is found, run and checked, and the commands the operator runs to install, update and sign in to it. */
+export interface HarnessProgram {
+  /** Its name, such as `Claude Code`. */
+  name: string;
+  /** Its command, looked up on the server's PATH. */
+  command: string;
+  /** Its known install locations on `platform`, in the order looked in: absolute paths, from the operator's home and the server's variables. */
+  candidates(platform: string, env: Readonly<Record<string, string | undefined>>, home: string): string[];
+  /** The oldest version tested to have every feature Volant Code relies on; an older one is Outdated. */
+  minVersion?: string;
+  install: { url: string; command?: string };
+  update?: readonly string[];
+  signIn?: readonly string[];
+  /**
+   * Its version and sign-in, read through `launch` with `exec` in the environment its sessions get under `values`, its settings, from the server's
+   * `env`; an error when it does not answer a version it can read.
+   */
+  detect(launch: Launch, ports: { exec: Exec; env: Readonly<Record<string, string | undefined>>; values: HarnessValues }): Promise<Detection | { error: string }>;
+}
+
 /** What the server knows of a harness without running it: enough to check settings.json and draw its settings and sessions. */
 export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   settings: HarnessSettings;
@@ -122,8 +170,8 @@ export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   modes: ModeSupport;
   /** The variables of its sessions' shells that the report command sends to the server, by which it tells the copy that ran it; none when it tells none. */
   environment?: readonly string[];
-  /** Its CLI's name, and the key of its setting that holds the CLI's path, whose folder starts the PATH its sessions get. */
-  program: { name: string; setting: string };
+  /** Its program; the server finds it, from `harnesses.<id>.path` or its own lookup, and gives every run of it the launch it found (`HarnessPorts.launch`). */
+  program: HarnessProgram;
 }
 
 /**
@@ -201,8 +249,6 @@ export interface HarnessKind extends HarnessDeclaration {
   observe(sessions: Session[]): Promise<Observations>;
   /** Stops the timers and watches it started and closes its connections, once no operation of the server uses them; never ends a session. */
   close(): void;
-  /** Whether the server finds its CLI. */
-  available(settings: HarnessValues): Promise<boolean>;
   /**
    * Its configured model, '' for its CLI's default, and the New session form's choices; `named` holds the other models settings.json
    * names that may be its own: the triage model and its task playbooks' models, without those another registered harness owns.
@@ -374,8 +420,8 @@ export interface StopFailure { error: string; cancelled?: true }
  * `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers on the page or in its Console tab; its value
  * is the state detail the session waits with, which its harness's view reads.
  */
-/** `launchId`: the launch of a Code Mode session's process. */
-export type StartResult = { shortId: string; nativeSessionId: string; startPrompt?: string; launchId?: string; pending?: string } | { error: string };
+/** `launchId`: the launch of a Code Mode session's process. `missing`: the start failed because its program was not found. */
+export type StartResult = { shortId: string; nativeSessionId: string; startPrompt?: string; launchId?: string; pending?: string } | { error: string; missing?: true };
 
 /** The session a runner's stop acts on; a deleted session's row is gone, so the harness passes what the runner needs. */
 export interface SessionTarget {
@@ -479,6 +525,8 @@ export interface ExecOptions {
   timeoutMs: number;
   /** Variables added to the CLI environment. */
   env?: Record<string, string>;
+  /** `env` is the whole environment, not added to the server's, so a variable it leaves out is not set. */
+  replaceEnv?: true;
 }
 
 /** Runs a CLI without a shell, so a prompt's leading slash command reaches it unchanged. */
@@ -539,6 +587,11 @@ export interface HarnessPorts<Holder> {
   exec: Exec;
   /** The harness's own settings, as settings.json holds them now. */
   values(): HarnessValues;
+  /**
+   * How every run of its program starts: the launch detection last found, else its path override, else its bare command; read at each run, so
+   * a change applies to the next one.
+   */
+  launch(): Launch;
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   /** Whether Install hooks is on. */

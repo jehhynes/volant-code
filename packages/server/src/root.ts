@@ -10,7 +10,7 @@ import { RepeatedLog } from '@volant/core/log';
 import { spawnExec } from '@volant/core/exec';
 import { Store } from './db/store.js';
 import { artifactsDir, volantFolderOf } from '@volant/core/folders/paths';
-import { sessionViewOf } from '@volant/domain/harnesses/harness';
+import { harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
 import type { CodeHost } from '@volant/domain/contract/codeHost';
 import type { Exec } from '@volant/domain/contract/harness';
@@ -105,6 +105,8 @@ import { HookInstalls } from './sessions/hookInstalls.js';
 import { ENDS, SessionLanes } from './sessions/lanes.js';
 import type { OperationKind } from './sessions/lanes.js';
 import { LimitContinue } from './sessions/limitContinue.js';
+import { HarnessDetection, harnessStatusRoutes } from './harnesses/detection.js';
+import { startAllowed } from '@volant/domain/harnesses/detection';
 import { harnessDefects, harnessModesRefusal, harnessPorts, registerHarnesses } from './sessions/harnessPorts.js';
 import type { Harnesses } from './sessions/harnessPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
@@ -188,6 +190,8 @@ export interface ServiceParts {
 /** The session services, and the steps that start, stop and close them in turn. */
 export interface Services {
   harnesses: Harnesses;
+  /** What each harness's program is on this computer. */
+  detection: HarnessDetection;
   sources: SourcesService;
   flow: FlowRunner;
   reports: ReportService;
@@ -236,6 +240,25 @@ export function composeServices(parts: ServiceParts): Services {
   const lanes = new SessionLanes({ deadlines: parts.deadlines, changed: parts.changedNow, starting: (sessionId) => store.sessions.session(sessionId)?.state === 'starting' });
   // The root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
   const harnesses: Harnesses = registry();
+  // Detection reads the declarations, so it is made before the harnesses, whose runs take the launches it finds.
+  let detectedEarly = false;
+  const detection = new HarnessDetection({
+    harnesses: () => parts.harnesses,
+    values: (id) => harnessValues(config.current().settings.harnesses, id),
+    exec: parts.exec,
+    env: parts.env,
+    osHome: parts.osHome,
+    // A status change re-runs the queue; one before the services start is applied when they do.
+    changed: () => {
+      changed();
+      if (run.running()) void flow.send({ type: 'tick' });
+      else detectedEarly = true;
+    },
+    // Runs only after startup begins, once `hooks` is made.
+    launchChanged: (id) => hooks.launchChanged(id),
+    now,
+    log,
+  });
 
   registerHarnesses(harnesses, parts.harnesses, (id, declaration) =>
     harnessPorts(
@@ -244,6 +267,7 @@ export function composeServices(parts: ServiceParts): Services {
         env: parts.env,
         volantFolder,
         exec: parts.exec,
+        launch: () => detection.launch(id),
         config: () => config.current(),
         run,
         idleMs: parts.idleReleaseMs ?? IDLE_MS,
@@ -287,7 +311,7 @@ export function composeServices(parts: ServiceParts): Services {
   const environment = parts.environment;
   const manages = (): boolean => environment === undefined || managesHere(config.current().settings.projects, environment());
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
-  const starts = new SessionStarts({ harnesses, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
+  const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
@@ -296,12 +320,13 @@ export function composeServices(parts: ServiceParts): Services {
     reports: parts.reports,
     harnesses,
     reportCommand: () => reports.reportCommand(),
-    triage: new TriageRunner({ sources, harnesses, settings: () => config.current().settings, cwd: volantFolder, send, stopped, now, log }),
+    triage: new TriageRunner({ sources, harnesses, detection, settings: () => config.current().settings, cwd: volantFolder, send, stopped, now, log }),
     starts,
     lanes,
     findSetupWorktrees: () => roster.findSetupWorktrees(),
     unguard: (sessionId) => held.guard(sessionId, null),
     guarded: (sessionId) => held.isGuarded(sessionId),
+    detection,
     activity: parts.activity,
     track,
     stopped,
@@ -322,10 +347,11 @@ export function composeServices(parts: ServiceParts): Services {
     now,
     log,
   });
-  const hooks = new HookInstalls({ harnesses, settings: () => config.current().settings, exec: parts.exec, track, changed, log });
-  const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, harnesses, kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, ...(environment === undefined ? {} : { environment }), now });
+  const hooks = new HookInstalls({ harnesses, launch: (id) => detection.foundLaunch(id), settings: () => config.current().settings, exec: parts.exec, track, changed, log });
+  const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, harnesses, harnessWaits: () => detection.waits(), harnessStatus: (id) => detection.status(id), kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, ...(environment === undefined ? {} : { environment }), now });
 
   config.onReload((_next, before) => {
+    detection.reload((id) => harnessValues(before.settings.harnesses, id));
     hooks.reload(before.settings);
     sources.reload();
     minute.wake();
@@ -333,6 +359,7 @@ export function composeServices(parts: ServiceParts): Services {
 
   return {
     harnesses,
+    detection,
     sources,
     flow,
     reports,
@@ -343,10 +370,14 @@ export function composeServices(parts: ServiceParts): Services {
     minute,
     holder,
     lanes,
-    resumes: sessionResumes(harnesses, store.sessions, checkFolder),
-    startup: () => recoverOnStartup({ hooks, work: store.work, starts, send, roster, reports }),
+    resumes: sessionResumes(harnesses, store.sessions, (harness) => detection.resumeRefusal(harness), checkFolder),
+    startup: () => {
+      track('harnesses are being detected', () => detection.all());
+      return recoverOnStartup({ hooks, work: store.work, starts, send, roster, reports });
+    },
     start: () => {
       run.start();
+      if (detectedEarly) void flow.send({ type: 'tick' });
       roster.start();
       minute.start();
       sources.start();
@@ -721,7 +752,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom }),
     }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
-    ...harnessListRoutes(registered, () => config.current()),
+    ...harnessListRoutes(registered, () => config.current(), services.detection),
+    ...harnessStatusRoutes(services.detection),
     ...linkCommands({ access: linkAccess, sender: linkSender, remote: () => remote.current(), managed }),
     ...newSessionRoutes({
       harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
@@ -751,7 +783,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       handoffs: new Handoffs({
         sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId),
         harnesses: registered,
-        installed: () => installedHarnesses(registered, () => config.current()),
+        installed: () => installedHarnesses(registered, () => config.current(), (id) => startAllowed(services.detection.status(id), 'continue')),
         start: (workItemId, prompt, harness, model, made, carried) => flow.startItemSession(workItemId, prompt, harness, model, made, carried),
         artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, settings().sessions.artifactsFolder),
         now,
@@ -773,6 +805,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         session: (id) => store.sessions.session(id),
         harness: (session) => registered.get(session.harness),
         harnessView,
+        harnessRefusal: (harness) => services.detection.resumeRefusal(harness),
         lanes: services.lanes,
         step: (sessionId, step) => flow.send({ type: 'mode-switch', sessionId, step }).refused,
         sessionsChanged: () => conversation.sessionsChanged(),

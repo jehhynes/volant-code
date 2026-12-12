@@ -62,7 +62,6 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
     },
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => {},
-    available: async () => true,
     models: async (settings: HarnessValues) => ({ configured: settings['model'] as string, choices: [{ id: 'acme-small', label: 'Acme small' }] }),
     classify: async (input) => {
       script.classified.push(input);
@@ -190,6 +189,8 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     });
 
     closers.push(() => app.close());
+    // Detection, which startup runs, finds Acme's program.
+    await app.services.detection.all();
 
     const page = app.page!.opened(false, false, 'operator');
     const frames: string[] = [];
@@ -203,7 +204,7 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     // New session offers Acme alone, as the default, with its configured model and its choices.
     expect(await routeOf(app, HARNESS_LIST.path)({ pageKey: page })).toEqual({
       status: 200,
-      body: { defaultHarness: 'acme', harnesses: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }] }, modes: { acme: null } },
+      body: { defaultHarness: 'acme', harnesses: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }] }, modes: { acme: null }, warnings: {}, unavailable: {}, statuses: { acme: 'ready' } },
     });
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'claude', prompt: 'Hello' })).toEqual({ status: 400, body: { error: 'Choose Acme.' } });
 

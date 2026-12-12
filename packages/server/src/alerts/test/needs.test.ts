@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { needsMessage, needsReason, newlyNeeding } from '../needs.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
-import { HARNESS_LABELS, HARNESSES } from '../../test/helpers.js';
+import { HARNESS_LABELS, HARNESS_STATUSES, HARNESSES } from '../../test/helpers.js';
 import { approvalOf, session as shown } from '../../test/viewFixtures.js';
 import { heldRecord } from '@volant/claude';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -59,6 +59,7 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     playbookChoices: [],
     waits: [],
     harnessLabels: HARNESS_LABELS,
+    harnessStatuses: HARNESS_STATUSES,
     limitContinues: null,
     latestHarness: 'claude',
     ticket: { id, source: 'github', sourceKey: String(100 + id), ref: `#${100 + id}`, number: String(100 + id), repo: '', sourceId: null, title: `Issue ${id}`, url: `https://github.com/o/r/issues/${100 + id}`, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: NOW, repoRoot: '', adhocKey: null, blockers: [] },

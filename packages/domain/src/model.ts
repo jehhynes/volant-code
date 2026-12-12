@@ -319,7 +319,9 @@ export type QueueWait =
   | { kind: 'snoozed' }
   | { kind: 'blockers'; blockers: TicketBlocker[] }
   /** A session of the harness the work item starts in stopped at a usage limit, until `until`. */
-  | { kind: 'limit'; harness: Harness; until: number };
+  | { kind: 'limit'; harness: Harness; until: number }
+  /** The harness the work item starts in is not Ready, such as not installed or signed out; `reason` says so, naming it. */
+  | { kind: 'harness'; harness: Harness; reason: string };
 
 /** A claim keeps its reporting work item and playbook after that work item is deleted. */
 export interface Claim {

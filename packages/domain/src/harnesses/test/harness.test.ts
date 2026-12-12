@@ -3,6 +3,7 @@ import type { ModeSupport, HarnessDeclaration, HarnessDeclarations, HarnessSessi
 import type { ConversationAdapter } from '../../contract/conversation.js';
 import type { Session } from '../../model.js';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
+import { stubProgram } from './harnesses.js';
 import { activeModes, checkModes, NO_TERMINAL, noConsoleOf, sessionViewOf, startMode } from '../harness.js';
 
 /** A field of a made-up harness holding its new sessions' mode, as `launch.mode` names it. */
@@ -15,7 +16,7 @@ const session = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness:
 function harness(modes: ModeSupport, shown: SessionModes): HarnessDeclaration {
   const view = (one: Session): HarnessSessionView => ({ displayId: one.shortId, messageResumes: true, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null, modes: shown, limitContinues: 'Kite waits' });
 
-  return { label: 'Kite', icon: '', program: { name: 'Kite', setting: 'kitePath' }, settings: SETTINGS, ownsModel: () => false, view, modes };
+  return { label: 'Kite', icon: '', program: stubProgram('Kite'), settings: SETTINGS, ownsModel: () => false, view, modes };
 }
 
 /** An adapter with the members named, each a function. */

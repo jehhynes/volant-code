@@ -1,12 +1,12 @@
 import { classifierPrompt, classifierSchema, validateClassification } from '@volant/domain/harnesses/classifier';
-import type { ClassifyInput as SharedClassifyInput, ClassifyResult } from '@volant/domain/contract/harness';
+import type { ClassifyInput as SharedClassifyInput, ClassifyResult, Launch } from '@volant/domain/contract/harness';
 import type { TriageChoice } from '@volant/domain/transitions/triage';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
 import { claudeRouting } from '../routing.js';
 
 export interface ClassifyInput extends SharedClassifyInput {
-  claudePath: string;
+  launch: Launch;
   /** Claude's user settings, whose routing variables the run gets. */
   settingsPath: string;
 }
@@ -63,11 +63,11 @@ export async function classify(input: ClassifyInput, exec: Exec): Promise<Classi
     return routing;
   }
 
-  const env = { ...routing.env, ...claudeEnvironment(input.claudePath) };
-  const result = await exec(input.claudePath, classifierArgs(input), { cwd: input.cwd, stdin: input.context, timeoutMs, env });
+  const env = { ...routing.env, ...claudeEnvironment(input.launch.program) };
+  const result = await exec(input.launch.file, [...input.launch.args, ...classifierArgs(input)], { cwd: input.cwd, stdin: input.context, timeoutMs, env });
 
   if (result.code !== 0) {
-    return { error: failureOf(input.claudePath, result, timeoutMs, { cwd: input.cwd }) };
+    return { error: failureOf(result, timeoutMs, { cwd: input.cwd }) };
   }
 
   return parseClassifierOutput(result.stdout, input.choices, input.rates, input.focusIds);

@@ -12,7 +12,8 @@ export const ACME = {
   label: 'Acme',
   icon: 'M4 4h16v16H4z',
   color: { light: '#aa3300', dark: '#ff8844' },
-  program: { name: 'Acme', setting: 'path' },
+  // Acme runs no program of its own: detection finds Node.js in its place, and its check answers a version and a sign-in.
+  program: { name: 'Acme', command: 'acme', candidates: () => [process.execPath], install: { url: 'https://example.com/acme' }, detect: async () => ({ version: '1.0.0', signedIn: true }) },
   settings: {
     fields: [
       { key: 'path', label: 'Acme path', type: 'path', default: 'acme', advanced: true },

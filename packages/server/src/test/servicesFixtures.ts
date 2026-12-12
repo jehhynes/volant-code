@@ -35,6 +35,9 @@ import { PageScopes } from '../access/pageScopes.js';
 import { PageEvents } from '../page/pageEvents.js';
 import { composeServices } from '../root.js';
 import type { ServiceParts, Services } from '../root.js';
+import type { HarnessDetection } from '../harnesses/detection.js';
+import { statusReason } from '@volant/domain/harnesses/detection';
+import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { ConfigService } from '../settings/configService.js';
 import { PluginRegistry } from '../sources/plugins.js';
@@ -496,6 +499,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
   };
   const services = composeServices(parts);
 
+  readyHarnesses(services.detection);
   built.push(services);
   /** Calls `listener` at each change the services report. */
   const onChange = (listener: () => void) => void changes.push(listener);
@@ -503,6 +507,30 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
   return { store, cli, source, services, parts, logs, late, recheck, codex, activity, holder, onChange };
 }
 
+
+/**
+ * Has detection find every harness Ready at once, with no check run, as for an installed, signed-in CLI, so starts go ahead as before detection;
+ * its launches stay the configured path or the bare command. Detection's own tests check its results.
+ */
+export function readyHarnesses(detection: HarnessDetection): void {
+  vi.spyOn(detection, 'refresh').mockResolvedValue();
+  vi.spyOn(detection, 'status').mockReturnValue('ready');
+  vi.spyOn(detection, 'reason').mockReturnValue(null);
+  // Hooks install with the configured path or the bare command, as found.
+  vi.spyOn(detection, 'foundLaunch').mockImplementation((id) => detection.launch(id));
+}
+
+/**
+ * Has detection answer the status `statuses` holds for each harness, Ready for one it leaves out, with that status's reason, and run no check; the
+ * test changes `statuses` and sends the tick a detection's change sends.
+ */
+export function heldStatuses(services: Pick<Services, 'detection' | 'harnesses'>, statuses: Record<string, HarnessStatus>): void {
+  const { detection, harnesses } = services;
+  const status = (id: string) => statuses[id] ?? 'ready';
+
+  vi.spyOn(detection, 'status').mockImplementation(status);
+  vi.spyOn(detection, 'reason').mockImplementation((id) => statusReason(harnesses.get(id)?.label ?? id, status(id), null, undefined));
+}
 
 /** A fake runner whose observation and stops a test sets. */
 export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[] } {

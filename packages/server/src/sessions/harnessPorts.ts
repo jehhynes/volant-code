@@ -1,4 +1,4 @@
-import type { Exec, HarnessDeclaration, HarnessKind, HarnessContributions, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
+import type { Exec, Launch, HarnessDeclaration, HarnessKind, HarnessContributions, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
 import type { ConversationAdapter } from '@volant/domain/contract/conversation';
 import type { FlowEvent } from '../flow/flow.js';
 import type { RepeatedLog } from '@volant/core/log';
@@ -30,6 +30,8 @@ export interface HarnessPortsDeps {
   env: Readonly<Record<string, string | undefined>>;
   volantFolder: string;
   exec: Exec;
+  /** The launch of the harness's program that detection found. */
+  launch(): Launch;
   config(): Config;
   run: Pick<RunState, 'running'>;
   idleMs: number;
@@ -64,6 +66,7 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
     env: deps.env,
     volantFolder: deps.volantFolder,
     exec: deps.exec,
+    launch: () => deps.launch(),
     values: () => harnessValues(harnesses(), id),
     nodePath: () => sessions().nodePath,
     hooks: () => sessions().installHooks,

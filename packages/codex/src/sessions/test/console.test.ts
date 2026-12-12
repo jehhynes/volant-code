@@ -56,7 +56,7 @@ function setup() {
     session: (id) => sessions.get(id) ?? null,
     label: (session) => `volant · ad-hoc · adhoc 1 ${session.nativeSessionId}`,
     workItemKey: (id) => (id === 1 ? 'adhoc 1' : null),
-    codexPath: () => '/Codex/bin/codex',
+    launch: () => ({ file: '/Codex/bin/codex', args: [], program: '/Codex/bin/codex' }),
     codexHome: 'D:\\cxh',
     env: { EXTRA: '1' },
     hasTurns: async () => turns,

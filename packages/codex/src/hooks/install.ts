@@ -3,12 +3,14 @@ import { join } from 'node:path';
 import { executableDirOnPath } from '@volant/core/exec';
 import { goneFolders, isProfileFolder, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
 import type { LogLevel } from '@volant/domain/contract/log';
+import type { Launch } from '@volant/domain/contract/harness';
 import { codexHookCommand, planCodexHookRemoval, planCodexHooks } from './hooks.js';
+import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { trustHooks } from './trust.js';
 
 export interface CodexHookDeps {
-  /** Read at each use, so a change to `harnesses.codex.path` applies to the next trust call. */
-  codexPath(): string;
+  /** How Codex runs, as detection last found it; read at each trust call. */
+  launch(): Launch;
   /** The Volant Code folder, which holds the contract hook's script. */
   volantFolder: string;
   /** Codex's home, `CODEX_HOME` or `~/.codex`, which holds hooks.json. */
@@ -64,10 +66,17 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
     return `Volant Code could not add its hooks to ${hooksPath}: ${(error as Error).message}`;
   }
 
-  const env = { ...deps.env, ...executableDirOnPath(deps.codexPath()), CODEX_HOME: deps.codexHome };
-  const trust = deps.trust ?? ((wanted: ReadonlySet<string>) => trustHooks(deps.codexPath(), wanted, env));
+  const launch = deps.launch();
+  const env = { ...deps.env, ...executableDirOnPath(launch.program), CODEX_HOME: deps.codexHome };
+  const trust = deps.trust ?? ((wanted: ReadonlySet<string>) => trustHooks(launch, wanted, env));
 
-  return trust(new Set([codexHookCommand(contractPath, nodePath)]));
+  const trusted = await trust(new Set([codexHookCommand(contractPath, nodePath)]));
+
+  if (trusted === CODEX_NOT_FOUND) {
+    deps.log?.(`hooks: Codex was not found at ${launch.file}`, 'warn');
+  }
+
+  return trusted;
 }
 
 /**

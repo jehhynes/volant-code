@@ -5,7 +5,7 @@ import { doneSince } from '../rows.js';
 import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { buildSnapshot } from '../snapshot.js';
 import type { SnapshotInputs } from '../snapshot.js';
-import { HARNESSES } from '../../test/helpers.js';
+import { HARNESS_STATUSES, HARNESSES } from '../../test/helpers.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { migrated } from '../../test/migrated.js';
@@ -40,6 +40,8 @@ const inputs = (now = T0): SnapshotInputs => ({
   sourceErrors: {},
   kinds: {},
   harnesses: HARNESSES,
+  harnessWaits: {},
+  harnessStatuses: HARNESS_STATUSES,
   now,
   configDir: 'C:/cfg',
 });

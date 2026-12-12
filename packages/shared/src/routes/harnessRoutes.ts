@@ -1,0 +1,74 @@
+// Harness detection: what each registered harness's program is on this computer, and its Refresh.
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
+import type { Route } from './route.js';
+import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+
+/**
+ * What detection last found for a harness: Ready, Not found, Outdated (older than the oldest version its module supports), Signed out, Off (the
+ * operator's switch), Checking (no result yet) or Error (its program did not answer its version).
+ */
+export const HARNESS_STATUSES = ['checking', 'ready', 'not-found', 'outdated', 'signed-out', 'off', 'error'] as const;
+export type HarnessStatus = (typeof HARNESS_STATUSES)[number];
+
+/** One harness as detection last found it on the environment's computer. */
+export interface HarnessState {
+  id: string;
+  status: HarnessStatus;
+  /** Why work in it waits or is refused; null when Ready. */
+  reason: string | null;
+  version: string | null;
+  /** The oldest version its module supports; null when it declares none. */
+  minVersion: string | null;
+  /** Where its program was found; null when it was not. */
+  found: 'override' | 'path' | 'location' | null;
+  /** The file found, or the override tried; left out for a paired device, as the path setting is. */
+  path?: string;
+  /** Its sign-in method, such as "ChatGPT", when signed in and its program says how. */
+  signIn: string | null;
+  enabled: boolean;
+  /** When its last detection ended; null while the first runs. */
+  checkedAt: number | null;
+  /** Its program's name and the commands that install, update and sign in to it, as the operator runs them. */
+  program: { name: string; install: { url: string; command?: string }; update?: string; signIn?: string };
+}
+
+export interface HarnessStates {
+  harnesses: HarnessState[];
+}
+
+/** `stale`: detect again each harness whose result is over ten minutes old; `all`: every harness, or only `harness`; `none`: only read. */
+export interface HarnessStatusInput {
+  refresh: 'none' | 'stale' | 'all';
+  harness?: string;
+}
+
+const statusSchema = oneOf(...HARNESS_STATUSES);
+
+export const harnessStateSchema = objectOf<HarnessState>({
+  id: stringSchema,
+  status: statusSchema,
+  reason: nullOr(stringSchema),
+  version: nullOr(stringSchema),
+  minVersion: nullOr(stringSchema),
+  found: nullOr(oneOf('override', 'path', 'location')),
+  path: absentOr(stringSchema),
+  signIn: nullOr(stringSchema),
+  enabled: booleanSchema,
+  checkedAt: nullOr(numberSchema),
+  program: objectOf<HarnessState['program']>({
+    name: stringSchema,
+    install: objectOf<HarnessState['program']['install']>({ url: stringSchema, command: absentOr(stringSchema) }),
+    update: absentOr(stringSchema),
+    signIn: absentOr(stringSchema),
+  }),
+});
+
+/** Each registered harness as detection found it, after detecting again as `refresh` asks; answers once that detection ends. */
+export const HARNESS_STATUS: Route<HarnessStatusInput, HarnessStates> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}harnesses/status`,
+  input: objectOf<HarnessStatusInput>({ refresh: oneOf('none', 'stale', 'all'), harness: absentOr(stringSchema) }),
+  response: objectOf<HarnessStates>({ harnesses: arrayOf(harnessStateSchema) }),
+  access: { localOnly: false, scope: 'page' },
+  timeoutMs: COMMAND_MS,
+};

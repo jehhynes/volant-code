@@ -3,6 +3,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SessionRunner } from '@volant/domain/contract/harness';
+import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
 import type { Activity } from '../activity.js';
 
 /** The built-in harnesses as the server registers them, with a stub mark. */
@@ -18,6 +19,9 @@ export const SERVICE_HARNESSES = [
 ];
 
 export const HARNESS_LABELS: Record<string, string> = { claude: 'Claude', codex: 'Codex' };
+
+/** The built-in harnesses' statuses, each detected Ready. */
+export const HARNESS_STATUSES: Record<string, HarnessStatus> = { claude: 'ready', codex: 'ready' };
 
 export function tempHome(): { home: string; remove(): void } {
   const home = mkdtempSync(join(tmpdir(), 'volant-home-'));

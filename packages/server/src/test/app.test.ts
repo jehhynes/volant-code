@@ -11,7 +11,7 @@ import { GithubCodeHost } from '@volant/github';
 import { describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
 import { createServerApp } from '../root.js';
-import { noneInstalled } from '../new-session/harnessList.js';
+import { noneOffered } from '../new-session/harnessList.js';
 import { parseAction as parseOperatorAction } from '../work-item-actions/operatorEvents.js';
 import { parseReport } from '@volant/shared/routes/controlRoutes';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -178,6 +178,7 @@ describe('session harness metadata', () => {
     writeSettings({ sessions: { installHooks: false }, models: { default: { harness: 'codex' } }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
+    await app.services.detection.all();
     expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ status: 200, body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
     const before = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ body: { defaultHarness: 'codex' } });
@@ -194,6 +195,7 @@ describe('session harness metadata', () => {
     const harnesses = [['codex', { ...codexDeclaration!, label: 'Codex here' }], ['claude', { ...claudeDeclaration!, label: 'Claude here' }]] as const;
     const app = await createServerApp({ notifier, contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
+    await app.services.detection.all();
 
     expect(app.services.harnesses.all().map(([id, { label }]) => [id, label])).toEqual([['codex', 'Codex here'], ['claude', 'Claude here']]);
     expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude here' }] } });
@@ -250,8 +252,13 @@ describe('session harness metadata', () => {
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    expect(await routeOf(app, HARNESS_LIST.path)({})).toEqual({ status: 200, body: { defaultHarness: 'claude', harnesses: [], models: {}, modelChoices: {}, modes: {}, error: 'Neither Claude nor Codex is installed.' } });
-    expect([noneInstalled([]), noneInstalled(['Claude']), noneInstalled(['Ada', 'Ben', 'Claude'])]).toEqual(['No harness is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);
+    await app.services.detection.all();
+    expect(await routeOf(app, HARNESS_LIST.path)({})).toEqual({
+      status: 200,
+      body: { defaultHarness: 'claude', harnesses: [], models: {}, modelChoices: {}, modes: {}, warnings: {}, unavailable: { claude: 'Claude is not installed.', codex: 'Codex is not installed.' }, statuses: {}, error: 'Neither Claude nor Codex is installed.' },
+    });
+    const missing = (label: string) => ({ label, reason: `${label} is not installed.` });
+    expect([noneOffered([]), noneOffered([missing('Claude')]), noneOffered(['Ada', 'Ben', 'Claude'].map(missing))]).toEqual(['No harness is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);
   });
 });
 

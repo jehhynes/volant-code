@@ -65,7 +65,7 @@ describe('readUsage', () => {
       return { code: 0, stdout: recorded, stderr: '', missing: false, timedOut: false };
     };
 
-    expect(await readUsage('C:/tools/claude.exe', settings, exec)).toMatchObject({ windows: [{ minutes: 300, usedPercent: 42 }, { minutes: 10_080 }, { limit: 'Fable' }] });
+    expect(await readUsage({ file: 'C:/tools/claude.exe', args: [], program: 'C:/tools/claude.exe' }, settings, exec)).toMatchObject({ windows: [{ minutes: 300, usedPercent: 42 }, { minutes: 10_080 }, { limit: 'Fable' }] });
     const run = runs[0]!;
 
     expect(run.file).toBe('C:/tools/claude.exe');
@@ -89,13 +89,13 @@ describe('readUsage', () => {
     };
     const settings = join(dir, 'none.json');
 
-    expect(await readUsage('claude', settings, failing({ stderr: 'Not logged in.' }))).toEqual({ error: 'Not logged in.' });
-    expect(await readUsage('claude', settings, failing({ code: null, timedOut: true }), 5_000)).toEqual({ error: 'claude did not finish within 5 seconds.' });
-    expect(await readUsage('claude', settings, failing({ code: 0, stdout: '' }))).toEqual({ error: 'Claude Code did not answer the usage request; this version may not offer it.' });
+    expect(await readUsage({ file: 'claude', args: [], program: 'claude' }, settings, failing({ stderr: 'Not logged in.' }))).toEqual({ error: 'Not logged in.' });
+    expect(await readUsage({ file: 'claude', args: [], program: 'claude' }, settings, failing({ code: null, timedOut: true }), 5_000)).toEqual({ error: 'Claude Code did not finish within 5 seconds.' });
+    expect(await readUsage({ file: 'claude', args: [], program: 'claude' }, settings, failing({ code: 0, stdout: '' }))).toEqual({ error: 'Claude Code did not answer the usage request; this version may not offer it.' });
     expect(cwds.every((cwd) => !existsSync(cwd))).toBe(true);
     // Unreadable settings stop the run, as they stop triage, so it never bypasses the operator's endpoint.
     writeFileSync(join(dir, 'bad.json'), '{');
-    expect(await readUsage('claude', join(dir, 'bad.json'), failing({}))).toEqual({ error: `Claude's settings at ${join(dir, 'bad.json')} are not valid JSON.` });
+    expect(await readUsage({ file: 'claude', args: [], program: 'claude' }, join(dir, 'bad.json'), failing({}))).toEqual({ error: `Claude's settings at ${join(dir, 'bad.json')} are not valid JSON.` });
     expect(cwds).toHaveLength(3);
   });
 });

@@ -1,5 +1,6 @@
 import { harnessDescriptor } from '@volant/domain/harnesses/harness';
 import type { HarnessKind } from '@volant/domain/contract/harness';
+import type { HarnessStatus } from '@volant/shared/routes/harnessRoutes';
 import type { Registry } from '@volant/shared/registry';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { canonicalFolder } from '../new-session/folders.js';
@@ -18,6 +19,10 @@ export interface SnapshotInputsDeps {
   lanes: Pick<SessionLanes, 'resumingIds'>;
   hooks: Pick<HookInstalls, 'errors'>;
   harnesses: Pick<Registry<HarnessKind>, 'all'>;
+  /** Why a queued start in each harness that is not Ready waits. */
+  harnessWaits(): Record<string, string>;
+  /** Each registered harness's status. */
+  harnessStatus(id: string): HarnessStatus;
   /** The source kind's plugin label; undefined for a kind with no plugin. */
   kindInfo(kind: string): { label: string; icon?: SourceIcon } | undefined;
   /** The registered source kinds' key labels (`keyLabelsOf`). */
@@ -66,6 +71,8 @@ export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, deps.kindInfo(kind) ?? { label: kind }])),
       keyLabels: deps.keyLabels(),
       harnesses: deps.harnesses.all().map(harnessDescriptor),
+      harnessWaits: deps.harnessWaits(),
+      harnessStatuses: Object.fromEntries(deps.harnesses.all().map(([id]) => [id, deps.harnessStatus(id)])),
       now: deps.now(),
       configDir: deps.configDir,
       repoFolders: realFolders(settings.repos),

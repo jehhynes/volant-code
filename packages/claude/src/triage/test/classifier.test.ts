@@ -11,7 +11,7 @@ const CHOICES = [
   { name: 'dev:develop', description: 'Build a change', focus: null },
   { name: 'dev:question', description: 'Answer a question', focus: null },
 ];
-const INPUT: ClassifyInput = { claudePath: 'claude', settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), systemPrompt: 'Classify the issue.\n\nChoose one playbook:\n- dev:develop: Build a change\n- dev:question: Answer a question\n', choices: CHOICES, rates: false, focusIds: [], context: 'Issue #1 text', model: 'claude-sonnet-5', timeoutSeconds: 180, cwd: 'C:/home/.volant' };
+const INPUT: ClassifyInput = { launch: { file: 'claude', args: [], program: 'claude' }, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), systemPrompt: 'Classify the issue.\n\nChoose one playbook:\n- dev:develop: Build a change\n- dev:question: Answer a question\n', choices: CHOICES, rates: false, focusIds: [], context: 'Issue #1 text', model: 'claude-sonnet-5', timeoutSeconds: 180, cwd: 'C:/home/.volant' };
 const SCHEMA =
   '{"type":"object","properties":{"playbook":{"type":"string","enum":["dev:develop","dev:question"]}},' +
   '"required":["playbook"],"additionalProperties":false}';
@@ -114,7 +114,7 @@ describe('classify', () => {
     const exec = vi.fn<Exec>(async () => ran({ stdout: OUTPUT }));
     const claudePath = join(tmpdir(), 'nvm', 'bin', 'claude');
 
-    await classify({ ...INPUT, claudePath }, exec);
+    await classify({ ...INPUT, launch: { file: claudePath, args: [], program: claudePath } }, exec);
 
     const env = exec.mock.calls[0]![2].env!;
     expect(env[Object.keys(env).find((name) => name.toUpperCase() === 'PATH')!]!.split(delimiter)[0]).toBe(join(tmpdir(), 'nvm', 'bin'));
@@ -152,8 +152,8 @@ describe('classify', () => {
 
   it('fails with the CLI error, a timeout, or a missing CLI', async () => {
     expect(await classify(INPUT, async () => ran({ code: 1, stderr: 'API Error: 529 Overloaded\n' }))).toEqual({ error: 'API Error: 529 Overloaded' });
-    expect(await classify(INPUT, async () => ran({ code: null, timedOut: true }))).toEqual({ error: 'claude did not finish within 180 seconds.' });
-    expect(await classify({ ...INPUT, cwd: tmpdir() }, async () => ran({ code: null, missing: true }))).toEqual({ error: 'Claude Code was not found at claude. Install it or set harnesses.claude.path.' });
-    expect(await classify(INPUT, async () => ran({ code: 2 }))).toEqual({ error: 'claude exited with code 2.' });
+    expect(await classify(INPUT, async () => ran({ code: null, timedOut: true }))).toEqual({ error: 'Claude Code did not finish within 180 seconds.' });
+    expect(await classify({ ...INPUT, cwd: tmpdir() }, async () => ran({ code: null, missing: true }))).toEqual({ error: 'Claude Code was not found. Install it or set its path in Settings.' });
+    expect(await classify(INPUT, async () => ran({ code: 2 }))).toEqual({ error: 'Claude Code exited with code 2.' });
   });
 });

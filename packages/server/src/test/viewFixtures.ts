@@ -3,7 +3,7 @@ import type { Approval, Session as StoredSession } from '@volant/domain/model';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { PoolView, Snapshot, WorkItemView } from '../read-model/snapshot.js';
 import type { HistoryHarnesses } from '../read-model/history.js';
-import { HARNESS_LABELS, HARNESSES } from './helpers.js';
+import { HARNESS_LABELS, HARNESS_STATUSES, HARNESSES } from './helpers.js';
 import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 
 // Fixtures for the rows and the read model, which build from a snapshot.
@@ -88,6 +88,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     playbookChoices: [],
     waits: [],
     harnessLabels: HARNESS_LABELS,
+    harnessStatuses: HARNESS_STATUSES,
     latestHarness: patch.sessions?.at(-1)?.harness ?? 'claude',
     limitContinues: patch.sessions?.at(-1)?.view.limitContinues ?? null,
     repository: null,

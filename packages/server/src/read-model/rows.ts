@@ -396,6 +396,8 @@ export function waitTexts(item: WorkItemView): { text: string; title: string }[]
         return { text: `Starts when ${refList(wait.blockers)} ${wait.blockers.length === 1 ? 'closes' : 'close'}`, title: blockersTitle(wait.blockers) };
       case 'limit':
         return { text: `Starts when the usage limit resets, ${limitTime(wait.until, null)}`, title: `A ${item.harnessLabels[wait.harness] ?? wait.harness} session stopped at a usage limit, so new ${item.harnessLabels[wait.harness] ?? wait.harness} sessions wait until it resets at ${limitTime(wait.until, null, true)}.` };
+      case 'harness':
+        return { text: `Waits: ${wait.reason}`, title: `${wait.reason} It starts once ${item.harnessLabels[wait.harness] ?? wait.harness} is ready.` };
     }
   });
 }

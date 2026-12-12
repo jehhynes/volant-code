@@ -166,7 +166,7 @@ function codexDaemon(refusals: number) {
   let refused = 0;
   let interrupted = false;
   const appServer = new AppServer({
-    codexPath: () => 'unused',
+    launch: () => ({ file: 'unused', args: [], program: 'unused' }),
     codexHome: join(temp.home, '.codex'),
     env: {},
     log: () => {},

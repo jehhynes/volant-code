@@ -16,6 +16,8 @@ export type StartSession = {
   kind: SessionKind;
   /** The `repos` entry whose checkout `cwd` must be, when its folder is the start's; the server refuses a folder that is not a checkout. */
   clone?: string;
+  /** A start no one asked for now, as the queue's, which runs only in a Ready harness; a manual start leaves it out. */
+  unattended?: true;
 } & StartAction;
 
 /** A session's start as its harness reported it (HarnessKind.start, reconcile). */

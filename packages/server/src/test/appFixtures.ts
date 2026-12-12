@@ -1,10 +1,10 @@
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
-import { claude, heldRecord } from '@volant/claude';
+import { basename, delimiter, join, resolve } from 'node:path';
+import { CLAUDE, claude, heldRecord } from '@volant/claude';
 import type { Exec } from '@volant/claude';
-import { codex } from '@volant/codex';
+import { CODEX, codex } from '@volant/codex';
 import type { SessionRunner } from '@volant/domain/contract/harness';
 import type { Contributions } from '../contributions.js';
 import { Store } from '../db/store.js';
@@ -71,7 +71,16 @@ export function useAppHome(): void {
     mkdirSync(join(temp.home, '.volant'), { recursive: true });
     migrated.write(join(temp.home, '.volant', 'volant.db'));
     // No test may start the real Codex. Outside Windows the default `codex` is found on PATH, also while a test's settings fail to load.
-    vi.stubEnv('PATH', (process.env['PATH'] ?? '').split(delimiter).filter((dir) => !['codex', 'codex.cmd', 'codex.exe'].some((name) => existsSync(join(dir, name)))).join(delimiter));
+    const path = (process.env['PATH'] ?? '').split(delimiter).filter((dir) => !['codex', 'codex.cmd', 'codex.exe'].some((name) => existsSync(join(dir, name))));
+    // Detection finds the fake Claude Code and Codex first on PATH, which `noCli` answers as installed and signed in.
+    const bin = join(temp.home, 'bin');
+
+    mkdirSync(bin);
+    for (const name of ['claude', 'codex']) {
+      writeFileSync(join(bin, process.platform === 'win32' ? `${name}.exe` : name), '', { mode: 0o755 });
+    }
+
+    vi.stubEnv('PATH', [bin, ...path].join(delimiter));
   });
 
   afterEach(async () => {
@@ -84,10 +93,22 @@ export function useAppHome(): void {
   });
 }
 
-/** Answers only the server's Node.js check. */
+/** What a fake harness program answers detection's checks: a supported version, signed in. */
+const PROBES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  claude: { '--version': `${CLAUDE.program.minVersion!} (Claude Code)\n`, 'auth status --json': '{"loggedIn":true,"authMethod":"claude.ai"}\n' },
+  codex: { '--version': `codex-cli ${CODEX.program.minVersion!}\n`, 'login status': 'Logged in using ChatGPT\n' },
+};
+
+/** Answers only the server's Node.js check and detection's checks of a Claude Code or Codex program, by its file's name. */
 export const noCli: Exec = async (file, args) => {
   if (file === 'node' && args.join(' ') === '--version') {
     return { code: 0, stdout: 'v24.0.0\n', stderr: '', missing: false, timedOut: false };
+  }
+
+  const probe = PROBES[basename(file).replace(/\.exe$/i, '')]?.[args.join(' ')];
+
+  if (probe !== undefined) {
+    return { code: 0, stdout: probe, stderr: '', missing: false, timedOut: false };
   }
 
   throw new Error(`unexpected call ${file} ${args.join(' ')}`);
@@ -133,6 +154,8 @@ export async function start(log: (line: string) => void = () => {}) {
   // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
   const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli } });
   closers.push(() => app.close());
+  // Detection, which startup runs, has found the fake programs.
+  await app.services.detection.all();
 
   return app;
 }

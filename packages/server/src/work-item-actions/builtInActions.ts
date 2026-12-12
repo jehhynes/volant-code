@@ -1,5 +1,6 @@
 // The built-in work item actions, each an operator event the flow runs, in the row menu's order.
 import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
+import { startAllowed } from '@volant/domain/harnesses/detection';
 import { shownTitle } from '@volant/domain/model';
 import { MAX_NAME_CHARS } from '@volant/domain/transitions/operatorActions';
 import { NO_ITEM_SESSION } from '@volant/domain/transitions/workItemCommands';
@@ -123,13 +124,14 @@ function guidance(playbook: string | null, playbooks: string[]): ActionForm {
 }
 
 /**
- * Retry setup in another harness…'s form, for a setup that Retry runs again with no worktree linked while another harness is registered: the harness, by its label,
+ * Retry setup in another harness…'s form, for a setup that Retry runs again with no worktree linked while another harness may start: the harness, by its label,
  * starting at the latest session's; null when not offered.
  */
 function retryInForm(item: WorkItemView): ActionForm | null {
-  const labels = Object.values(item.harnessLabels);
+  // The harnesses a manual start may use, which a Signed out or Checking one is.
+  const labels = Object.entries(item.harnessLabels).flatMap(([id, label]) => (startAllowed(item.harnessStatuses[id] ?? 'checking', 'manual') ? [label] : []));
 
-  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isFolder(worktree.path)) || item.interactive === true || labels.length < 2) {
+  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isFolder(worktree.path)) || item.interactive === true || !labels.some((label) => label !== item.harnessLabels[item.latestHarness])) {
     return null;
   }
 
@@ -137,16 +139,16 @@ function retryInForm(item: WorkItemView): ActionForm | null {
     question: 'Retry worktree setup in another harness',
     detail: "Worktree setup starts now in the harness you choose. The task session that follows runs in the playbook's harness.",
     action: 'Retry',
-    fields: [{ kind: 'choice', key: 'choice', sets: 'harness', label: 'Harness', value: item.harnessLabels[item.latestHarness] ?? item.latestHarness, values: labels }],
+    fields: [{ kind: 'choice', key: 'choice', sets: 'harness', label: 'Harness', value: labels.find((label) => label === item.harnessLabels[item.latestHarness]) ?? labels[0]!, values: labels }],
   });
 }
 
 /**
- * Whether the work item offers Continue in another harness…: a session of it started, another harness is registered, and the work item is not
+ * Whether the work item offers Continue in another harness…: a session of it started, another harness is Ready, and the work item is not
  * triaging, queued or setting up; a done one only when it can be reopened. A session in any state carries, stopped, ended or failed included.
  */
 function continues(item: WorkItemView): boolean {
-  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.harnessLabels).length > 1 && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
+  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.harnessLabels).some((id) => id !== item.latestHarness && item.harnessStatuses[id] === 'ready') && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
 }
 
 /** Continue in another harness…'s form: the harness and model, which the page fills from `handoff-preview`, and a note for the new session. */

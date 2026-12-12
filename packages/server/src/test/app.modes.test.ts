@@ -20,6 +20,8 @@ import type { Contributions } from '../contributions.js';
 import { closers, noCli, routeOf, temp, useAppHome } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
+// A made-up harness's program is Node.js, which detection finds on every computer.
+import { stubProgram } from '../../../domain/src/harnesses/test/harnesses.js';
 
 useAppHome();
 
@@ -36,6 +38,8 @@ interface Calls {
   asked?: string[];
   /** What the next switch answers: a refusal, or null to switch through the three steps. */
   switchAnswer?: { error: string; background?: true } | null;
+  /** Runs as a switch has read its state, before its first step. */
+  beforeBegin?: () => void;
 }
 
 /** A harness's settings with no fields, or with a select of the modes that `launch.mode` names, whose default is `mode`. */
@@ -74,7 +78,6 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     stop: async (_action, settle) => settle(null),
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => void calls.closed.push(`${id} runtime`),
-    available: async () => true,
     models: async () => ({ configured: '', choices: [] }),
     classify: async () => ({ error: 'No triage here.' }),
     prepare: (_values, _uuid, mode) => {
@@ -102,6 +105,8 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
               return calls.switchAnswer;
             }
 
+            calls.beforeBegin?.();
+
             const ending = { version: 1, data: { phase: 'ending' } };
             const starting = { version: 1, data: { phase: 'starting' } };
             const refused = (await settle({ step: 'begun', to: action.to, expectedLaunch: action.launchId, previousRecord: null, harnessRecord: ending })) ??
@@ -124,7 +129,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     }),
   });
 
-  return [id, { label, icon: '', program: { name: label, setting: `${id}Path` }, settings, ownsModel: () => false, view, modes, create: runtime }];
+  return [id, { label, icon: '', program: stubProgram(label, () => [process.execPath]), settings, ownsModel: () => false, view, modes, create: runtime }];
 }
 
 /** Starts a server with `harnesses` and no source, code host or snapshot worker; it logs to `log`. */
@@ -343,6 +348,33 @@ describe('switching and interrupting from the page', () => {
     calls.switchAnswer = null;
     expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'b', sessionId, to: 'terminal', endsBackgroundWork: true })).toMatchObject({ status: 200 });
     expect(calls.asked).toEqual([`switch ${sessionId} terminal false`, `switch ${sessionId} terminal true`]);
+  });
+
+  it('refuses a switch whose harness became unavailable before its first step, so the old process keeps running', async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const before = app.store.sessions.session(sessionId)!;
+
+    // Admitted while Ready; the program is gone by the time the switch would end the old process.
+    calls.beforeBegin = () => void vi.spyOn(app.services.detection, 'status').mockReturnValue('not-found');
+
+    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, to: 'terminal' })).toMatchObject({ status: 409, body: { error: 'Swap is not installed.' } });
+    expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
+    expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: before.launchId, harnessRecord: before.harnessRecord, state: before.state });
+  });
+
+  it('refuses a switch while its harness is Checking, since the new leg would run a program detection has not found', async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+
+    vi.spyOn(app.services.detection, 'status').mockReturnValue('checking');
+
+    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, to: 'terminal' })).toMatchObject({ status: 409, body: { error: 'Checking Swap.' } });
+    expect(calls.asked).toEqual([]);
   });
 
   it("refuses a switch while the session's view refuses one, and for a harness that does not switch", async () => {

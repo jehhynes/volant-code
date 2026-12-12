@@ -46,6 +46,7 @@ function starts(stored: Session[], harnesses: Record<string, ReturnType<typeof h
   for (const [id, kind] of Object.entries(harnesses)) registered.add(id, kind as unknown as HarnessKind);
 
   const subject = new SessionStarts({
+    detection: { settled: async () => {}, status: () => 'ready', reason: () => null, refresh: async () => {} },
     harnesses: registered,
     sessions: { session: (id) => sessions.get(id) ?? null, activeSessions: () => [...sessions.values()].filter((one) => one.state !== 'ended') },
     lanes,
@@ -168,6 +169,8 @@ describe('SessionStarts.start', () => {
     expect(acme.kind.start).not.toHaveBeenCalled();
 
     const started = subject.start(action());
+    // Delete runs once the harness starts the session.
+    await vi.waitFor(() => expect(acme.kind.start).toHaveBeenCalled());
     sessions.delete('s1');
     finish({ shortId: 'short-1', nativeSessionId: 'native-1' });
     await started;

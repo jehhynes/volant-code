@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isFolder } from '../git/worktrees.js';
+import { startAllowed } from '@volant/domain/harnesses/detection';
+import type { HarnessDetection } from '../harnesses/detection.js';
 import type { FlowAction, FlowEvent, FlowResult } from './flow.js';
 import type { Store } from '../db/store.js';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -59,6 +61,8 @@ export interface FlowRunnerDeps {
   unguard(sessionId: string): void;
   /** Whether the resume guard holds leftover pids for the session, which Stop ends. */
   guarded(sessionId: string): boolean;
+  /** Each harness's status as detection last found it, which starts check. */
+  detection: Pick<HarnessDetection, 'status' | 'reason' | 'waits'>;
   activity: Pick<Activity, 'whenResumed'>;
   track: Track;
   /** Whether the server stopped, so a conversation read that ends later applies nothing. */
@@ -366,7 +370,12 @@ export class FlowRunner {
         },
         modes: (harness) => harnesses.get(harness)?.modes,
         isFolder: this.deps.isFolder ?? isFolder,
-        harnessRefusal: (harness) => (harnesses.get(harness) !== undefined ? null : `Choose ${harnesses.all().map(([, kind]) => kind.label).join(' or ')}.`),
+        harnessRefusal: (harness, kind = 'manual') => {
+          if (harnesses.get(harness) === undefined) return `Choose ${harnesses.all().map(([, one]) => one.label).join(' or ')}.`;
+
+          return startAllowed(this.deps.detection.status(harness), kind) ? null : this.deps.detection.reason(harness);
+        },
+        harnessWaits: this.deps.detection.waits(),
         interactiveRefusal: (harness) => harnesses.get(harness)?.interactiveRefusal() ?? null,
         stopTarget: (session) => harnesses.get(session.harness)?.stopTarget(session) ?? null,
         view: (session) => sessionViewOf(harnesses.all(), session),

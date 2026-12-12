@@ -1,5 +1,6 @@
 import type { AssignmentEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
 import { applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from '../transitions/assignmentStore.js';
+import type { StartKind } from '@volant/domain/harnesses/detection';
 import { scheduleStarts, startSession } from '../transitions/startsStore.js';
 import type { StartSession, StartEvent } from '@volant/domain/transitions/sessionStart';
 import type { StartConfig } from '../transitions/startsStore.js';
@@ -94,8 +95,11 @@ export interface FlowContext extends StartConfig {
   now: number;
   /** This environment's ID, which decides whether it manages the project (`managesHere`); left out, it manages it. */
   environment?: string;
-  /** Why the operator's choice of `harness` is refused, such as one that is not registered; null when it is not. */
-  harnessRefusal(harness: Harness): string | null;
+  /**
+   * Why a start of `kind` (manual unless named) in `harness` is refused: one that is not registered, or whose status that kind of start does
+   * not take, such as Not found; null when it may start.
+   */
+  harnessRefusal(harness: Harness, kind?: StartKind): string | null;
   /** Why an interactive session cannot start in `harness` now (HarnessKind.interactiveRefusal); null when it can. */
   interactiveRefusal(harness: Harness): string | null;
   /** How the session's harness holds it and what the session waits on (HarnessKind.view). */
@@ -203,6 +207,7 @@ class Flow {
     // Each port is called on `context`, so a context whose ports are methods keeps its `this`.
     this.writes = {
       now: context.now,
+      harnessWaits: context.harnessWaits,
       settings: context.settings,
       playbooks: context.playbooks,
       report: context.report,
@@ -297,7 +302,7 @@ class Flow {
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
-        this.applied(applyNewSession(store, event, (event.harness === undefined ? null : context.harnessRefusal(harness)) ?? context.interactiveRefusal(harness), now));
+        this.applied(applyNewSession(store, event, context.harnessRefusal(harness) ?? context.interactiveRefusal(harness), now));
         startSession(store, writes, store.work.workItem(this.made!.workItemId)!);
         return;
       }
@@ -307,7 +312,7 @@ class Flow {
             store,
             {
               ...writes,
-              harnessRefusal: (harness) => context.harnessRefusal(harness),
+              harnessRefusal: (harness, kind) => context.harnessRefusal(harness, kind),
               interactiveRefusal: (harness) => context.interactiveRefusal(harness),
               stop: (stop) => applyStop(store, writes, stop, { resuming: (sessionId) => context.resuming?.(sessionId) === true, guarded: (sessionId) => context.guarded?.(sessionId) === true }),
             },

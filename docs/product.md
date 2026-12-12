@@ -57,6 +57,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 | Triage | A one-shot classification of a ticket that selects a playbook. |
 | Session | One agent conversation for a work item. |
 | Harness | The CLI that runs a session's agent loop and that Volant Code starts and observes: Claude Code or Codex. A harness runs the models it lists. |
+| Harness status | What detection last found for a harness on this computer: Ready, Not found, Outdated (older than the oldest version Volant Code supports), Signed out, Off (the operator's switch, `harnesses.<id>.enabled`), Checking or Error. A manual start may use a Ready, Signed out or Checking harness; Continue in another harness… and queued starts only a Ready one, so queued work waits in Not started with the reason ("Waits: Codex is signed out.") and starts once it is Ready. An ended session resumes only in a harness a manual start may use. |
 | Report | A structured signal a session sends Volant Code (progress, links, worktrees, questions, approval requests, or completion). |
 | State | A session's reported status summary describing what it is doing. |
 | Web UI | The responsive interface — Volant Code's only primary UI. |

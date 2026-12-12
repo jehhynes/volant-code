@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
+import type { Launch } from '@volant/domain/contract/harness';
 import { cliEnvironment } from '@volant/core/exec';
-import { codexNotFound } from '../sessions/cliErrors.js';
+import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 
 /** One step of the trust exchange: send the next request, finish with an error or null, or ignore the message. */
 export type TrustStep = { send: unknown } | { done: string | null } | null;
@@ -83,7 +84,7 @@ const failed = (reason: string) => `Codex did not trust Volant Code's hooks: ${r
  * Runs the trust exchange with `codex app-server` over stdio; resolves with the error to show, or null. A missing executable is reported as such,
  * not as a refusal. Tests pass a stub server's arguments.
  */
-export function trustHooks(codexPath: string, commands: ReadonlySet<string>, env: Record<string, string> = {}, timeoutMs = TRUST_TIMEOUT_MS, args = ['app-server']): Promise<string | null> {
+export function trustHooks(launch: Launch, commands: ReadonlySet<string>, env: Record<string, string> = {}, timeoutMs = TRUST_TIMEOUT_MS, args = ['app-server']): Promise<string | null> {
   return new Promise((resolve) => {
     const exchange = trustExchange(commands);
     let settled = false;
@@ -91,7 +92,7 @@ export function trustHooks(codexPath: string, commands: ReadonlySet<string>, env
     let child: ReturnType<typeof spawn>;
 
     try {
-      child = spawn(codexPath, args, { env: { ...cliEnvironment(process.env), ...env }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+      child = spawn(launch.file, [...launch.args, ...args], { env: { ...cliEnvironment(process.env), ...env }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     } catch (error) {
       resolve(failed((error as Error).message));
       return;
@@ -112,7 +113,7 @@ export function trustHooks(codexPath: string, commands: ReadonlySet<string>, env
       if (error.code === 'ENOENT' && !settled) {
         settled = true;
         clearTimeout(timer);
-        resolve(codexNotFound(codexPath));
+        resolve(CODEX_NOT_FOUND);
         return;
       }
 

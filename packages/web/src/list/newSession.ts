@@ -103,11 +103,36 @@ export interface NewSessionForm {
   readonly busy: boolean;
   /** Why the form cannot be used, such as a failed harness lookup, or null. */
   readonly error: string | null;
+  /** An offered harness's warning, such as a Signed out one's, by ID. */
+  readonly warnings: Readonly<Record<string, string>>;
+  /** Why the form starts at another harness than the default, which is not offered, or null. */
+  readonly fallback: string | null;
   /** The server's refusal of the last Start, Add or Run, or null; a change of folder, harness or schedule clears it, since it answered another form. */
   readonly refusal: string | null;
 }
 
-const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, harness: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
+const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, harness: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, warnings: {}, fallback: null, refusal: null };
+
+/**
+ * The harness a new session starts at, of those offered: `wanted` (the shown session's, or the default) when offered, else the default when
+ * Ready, else the first Ready one, else the default, else the first offered; '' with none. `note` says why `wanted` is not offered and which harness is taken, as "Codex is not
+ * installed. Using Claude instead."; null when `wanted` is taken or the server gave no reason.
+ */
+export function harnessChoice(
+  wanted: string,
+  defaultHarness: string,
+  installed: ReadonlyArray<{ id: string; label: string }>,
+  statuses: Readonly<Record<string, string>>,
+  unavailable: Readonly<Record<string, string>>,
+): { harness: string; note: string | null } {
+  const offered = (id: string) => installed.find((one) => one.id === id);
+  const ready = (one: { id: string }) => statuses[one.id] === 'ready';
+  const fallback = offered(defaultHarness);
+  const chosen = offered(wanted) ?? (fallback !== undefined && ready(fallback) ? fallback : undefined) ?? installed.find(ready) ?? fallback ?? installed[0];
+  const reason = unavailable[wanted];
+
+  return { harness: chosen?.id ?? '', note: reason === undefined || chosen === undefined || chosen.id === wanted ? null : `${reason} Using ${chosen.label} instead.` };
+}
 
 /** A request's `mode` field: none for the harness's default. */
 export function withMode(mode: SessionMode | undefined): { mode?: SessionMode } {
@@ -238,6 +263,7 @@ export function newSession(
       const offered = 'value' in harnesses ? harnesses.value : null;
       const installed = offered?.harnesses ?? [];
       const named = offered?.defaultHarness ?? '';
+      const choice = harnessChoice(named, named, installed, offered?.statuses ?? {}, offered?.unavailable ?? {});
 
       const header = list.get().header;
       // A folder typed while the server answered stays.
@@ -250,7 +276,9 @@ export function newSession(
         otherFolder: form.otherFolder || (folder !== '' && !offeredRepos({ places: listed }, header).some((repo) => samePath(repo.folder, folder))),
         installed,
         error: installed.length === 0 ? String(offered?.error ?? ('failed' in harnesses ? harnesses.failed.body['error'] : undefined) ?? NO_HARNESS) : null,
-        harness: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),
+        harness: choice.harness,
+        warnings: offered?.warnings ?? {},
+        fallback: choice.note,
         models: offered?.models ?? {},
         choices: offered?.modelChoices ?? {},
         modes: offered?.modes ?? {},

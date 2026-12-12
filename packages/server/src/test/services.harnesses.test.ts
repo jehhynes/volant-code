@@ -162,7 +162,7 @@ describe('activity since the earlier work item', () => {
 describe('Codex app-server resume', () => {
   async function stopped(cfg = config({ harness: 'codex' })) {
     // A Codex client the test answers, which no request leaves.
-    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const h = setup(cfg, () => T0, { appServer });
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
@@ -190,7 +190,7 @@ describe('Codex app-server resume', () => {
   });
 
   it("starts a Codex thread with Codex's contract and conversation rules as its developer instructions", async () => {
-    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const starts: Json[] = [];
     vi.spyOn(appServer, 'request').mockImplementation(async (method, params = {}) => {
       if (method === 'thread/start') {
@@ -211,7 +211,7 @@ describe('Codex app-server resume', () => {
   });
 
   it("gives Codex's conversation adapter the Codex session of a thread when a later Claude session has the same native ID", async () => {
-    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const listen = vi.spyOn(appServer, 'listen');
     const h = setup(config({ harness: 'codex' }), () => T0, { appServer });
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
@@ -307,7 +307,7 @@ describe('Codex sessions with a release pending', () => {
       if (method === 'thread/read' && gate !== null) await gate;
       return { thread: { id: 's1-thread', status: { type: status } } };
     };
-    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
       close: () => {},
       send(message) {
         if (message['id'] === undefined || message['method'] === undefined) return;
@@ -364,7 +364,7 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
       'thread/read': () => ({ thread: { id: 's1-thread', status: { type: status } } }),
       'thread/turns/list': () => ({ data: turns }),
     };
-    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
       deliver = receive;
       return {
         close: () => {},
@@ -567,7 +567,7 @@ describe("Codex's Console terminal, a terminal of its own beside its thread", ()
       reconcile: async () => [],
       installHooks: async () => null,
     };
-    const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
       close: () => {},
       send(message) {
         if (message['id'] === undefined || message['method'] === undefined) return;

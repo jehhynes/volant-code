@@ -47,8 +47,8 @@ describe('New session in this work item… beside a session in a turn', () => {
     expect(result).toEqual({ sessionId: made[0] });
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'ended' });
     expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s9', made[0]]);
-    expect(history(h).slice(-4)).toEqual(['item-session: item-session-stopping', 'stop-succeeded: stopped', 'item-session: item-session-started', 'session-started: session-started']);
     await h.activity.settled();
+    expect(history(h).slice(-4)).toEqual(['item-session: item-session-stopping', 'stop-succeeded: stopped', 'item-session: item-session-started', 'session-started: session-started']);
     h.services.stop();
   });
 

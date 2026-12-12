@@ -1,5 +1,6 @@
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
+import { PATH_KEY } from '@volant/domain/harnesses/harness';
 import type { EditorState } from './settingsModel.js';
 
 type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key';
@@ -154,8 +155,11 @@ export const defaultHarness = (state: EditorState): string | undefined => state.
 
 type HarnessPlace = 'card' | 'programs' | 'experiments';
 
-/** Where Settings puts a harness's field: on its Sessions card, or for a rarely changed one on Advanced, a path under Programs and the rest under Experiments. */
-const placeOf = (entry: Declared): HarnessPlace => (entry.advanced !== true ? 'card' : entry.type === 'path' ? 'programs' : 'experiments');
+/**
+ * Where Settings puts a harness's field: on its Sessions card, or for a rarely changed one on Advanced, its program's path (`PATH_KEY`) under
+ * Programs and the rest under Experiments.
+ */
+const placeOf = (entry: Declared): HarnessPlace => (entry.advanced !== true ? 'card' : entry.key === PATH_KEY ? 'programs' : 'experiments');
 
 /** The fields the harnesses declare for `place`, in the server's order of harnesses. */
 export const harnessFields = (state: EditorState, place: HarnessPlace, harness?: string): Field[] =>

@@ -32,6 +32,8 @@ export interface QueueRecords {
   concurrency: number;
   /** Every session that has not ended, in start order. */
   live: readonly LiveSession[];
+  /** Why a start in each harness that is not Ready waits, by harness ID. */
+  harnessWaits: Readonly<Record<string, string>>;
 }
 
 export interface StartRecords extends QueueRecords {
@@ -51,9 +53,9 @@ export function usedSlots(live: readonly LiveSession[]): number {
 
 /**
  * Everything that keeps a queued work item from starting; the scheduler starts it only when the list is empty. A
- * usage limit of the harness its next session starts in holds it until the reset.
+ * usage limit of the harness its next session starts in holds it until the reset, and a harness that is not Ready until it is.
  */
-export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem, now: number): QueueWait[] {
+export function queueWaits({ concurrency, live, harnessWaits }: QueueRecords, item: QueuedItem, now: number): QueueWait[] {
   const waits: QueueWait[] = [];
   const used = usedSlots(live);
 
@@ -78,6 +80,12 @@ export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem
 
   if (until !== null) {
     waits.push({ kind: 'limit', harness: item.harness, until });
+  }
+
+  const unready = harnessWaits[item.harness];
+
+  if (unready !== undefined) {
+    waits.push({ kind: 'harness', harness: item.harness, reason: unready });
   }
 
   return waits;

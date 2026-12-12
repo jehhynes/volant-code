@@ -4,7 +4,7 @@ import type { Session } from '@volant/domain/model';
 import { cliEnvironment, executableDirOnPath, executableFile } from '@volant/core/exec';
 import { HolderError } from '@volant/holder';
 import type { HolderLookup } from '@volant/holder';
-import type { SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
+import type { Launch, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import { isThread } from '../view.js';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */
@@ -21,8 +21,8 @@ export interface CodexTerminalsDeps {
   label(session: Session): string;
   /** The work item's key, `<source> <source key>`, which the holder lists with the terminal (`TerminalOwner`). */
   workItemKey(workItemId: number): string | null;
-  /** Read at each start, so a change to `harnesses.codex.path` applies to the next terminal. */
-  codexPath(): string;
+  /** How Codex runs, as detection last found it; read at each start. */
+  launch(): Launch;
   codexHome: string;
   /** Variables for every Codex process besides `CODEX_HOME`. */
   env: Record<string, string>;
@@ -150,17 +150,17 @@ export class CodexTerminals {
       throw new Error(now === null ? 'The session is gone.' : (noCodexTerminal(now) ?? 'The session changed; open the console again.'));
     }
 
-    const codexPath = this.deps.codexPath();
+    const launch = this.deps.launch();
     const env = cliEnvironment(this.deps.environment ?? process.env);
 
     const spawned = found.holder.spawn({
       session: terminal,
       label: this.deps.label(session!),
       owner: { session: sessionId, workItemId: session!.workItemId, key: this.deps.workItemKey(session!.workItemId), nativeSessionId: session!.nativeSessionId, role: 'console', ...(session!.launchId == null ? {} : { launch: session!.launchId }) },
-      file: executableFile(codexPath, this.deps.platform),
-      args: ['resume', '--no-alt-screen', '--remote', controlSocket(this.deps.codexHome), session!.nativeSessionId!],
+      file: executableFile(launch.file, this.deps.platform),
+      args: [...launch.args, 'resume', '--no-alt-screen', '--remote', controlSocket(this.deps.codexHome), session!.nativeSessionId!],
       cwd: session!.cwd,
-      env: { ...(env as Record<string, string>), ...this.deps.env, ...executableDirOnPath(codexPath, env, this.deps.platform), CODEX_HOME: this.deps.codexHome, TERM: 'xterm-256color' },
+      env: { ...(env as Record<string, string>), ...this.deps.env, ...executableDirOnPath(launch.program, env, this.deps.platform), CODEX_HOME: this.deps.codexHome, TERM: 'xterm-256color' },
       cols: COLS,
       rows: ROWS,
     });

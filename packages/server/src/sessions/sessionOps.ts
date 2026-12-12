@@ -34,13 +34,28 @@ type Harnesses = Pick<Registry<HarnessKind>, 'get' | 'all'>;
 /**
  * Resumes stored sessions through their harnesses, without a terminal: each answers why not, or null once resumed. A message's
  * resume finds an ended session when its harness has none; the page's Resume says why the harness cannot reach it, as the session's view does.
+ * `harnessRefusal` says why the harness's status refuses a resume, which runs its program at once.
  */
 export function sessionResumes(
   harnesses: Harnesses,
   sessions: Pick<SessionQueries, 'session'>,
+  harnessRefusal: (harness: string) => string | null,
   checkFolder: (path: string) => string | null = folderRefusal,
 ): { message(sessionId: string): Promise<string | null>; page(sessionId: string): Promise<string | null> } {
-  const resume = (session: Session | null) => (session === null ? undefined : resumeOf(sessionOpsOf(harnesses, session), session, checkFolder));
+  // An ended session resumes only in a harness whose program detection found and a manual start may use; a live one keeps taking messages
+  // without a resume.
+  const resume = (session: Session | null) => {
+    if (session === null) return undefined;
+
+    const ops = sessionOpsOf(harnesses, session);
+
+    if (ops.resume === undefined) return undefined;
+
+    // Checked before the resume runs, so a refused resume never reaches the harness.
+    const refused = harnessRefusal(session.harness);
+
+    return refused === null ? resumeOf(ops, session, checkFolder) : Promise.resolve(refused);
+  };
 
   return {
     message: (sessionId) => resume(sessions.session(sessionId)) ?? Promise.resolve(SESSION_ENDED),

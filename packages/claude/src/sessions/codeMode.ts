@@ -4,7 +4,8 @@ import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { executableDirOnPath, executableFile } from '@volant/core/exec';
 import { PERMISSION_MODES } from '../settings.js';
-import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@volant/domain/contract/harness';
+import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, Launch } from '@volant/domain/contract/harness';
+import type { LogLevel } from '@volant/domain/contract/log';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import { HolderError, processSystem } from '@volant/holder';
 import type { ProcessSystem } from '@volant/holder';
@@ -14,7 +15,7 @@ import type { Marker } from '../hooks/hooks.js';
 import { readMarkers } from '../hooks/install.js';
 import { createPermissionLog } from '../terminal/permissions.js';
 import type { TerminalPermissions } from '../terminal/permissions.js';
-import { claudeNotFound, failureOf } from '../exec.js';
+import { CLAUDE_NOT_FOUND, failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
 import { START_PROMPT } from '../view.js';
 import { heldOf } from './record.js';
@@ -225,8 +226,8 @@ function lastLines(screen: string, count = 5): string {
 }
 
 export interface CodeModeRunnerDeps {
-  /** Read at each use, so a change to `harnesses.claude.path` applies to the next start. */
-  claudePath(): string;
+  /** How Claude Code runs, as detection last found it; read at each use, so a change applies to the next start. */
+  launch(): Launch;
   /** The Volant Code folder, which holds the activity markers. */
   volantFolder: string;
   /** Whether hook markers are written (`sessions.installHooks`); held sessions need them. */
@@ -243,6 +244,8 @@ export interface CodeModeRunnerDeps {
   roster?(): Promise<Array<{ sessionId: string; pid?: number }> | { error: string }>;
   /** The environment a session's is built from; the server's by default. */
   environment?: NodeJS.ProcessEnv;
+  /** The server log, which may name local paths that session errors leave out. */
+  log?(line: string, level?: LogLevel): void;
   platform?: NodeJS.Platform;
   /** The idle limit; `CODE_MODE_IDLE_MS` by default, shorter for tests and live acceptance. */
   idleMs?: number;
@@ -396,7 +399,7 @@ export class CodeModeRunner implements SessionRunner {
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
 
     if ('error' in spawned) {
-      return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error };
+      return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
     }
 
     return this.check(spawned.holder, action.sessionId, nativeSessionId, launchId, this.deps.now(), codeMode).catch((error: unknown) => unconfirmed((error as Error).message));
@@ -453,7 +456,7 @@ export class CodeModeRunner implements SessionRunner {
    * Spawns a Claude process in the holder: in a pseudo-terminal, or with `io` `'pipe'` as a structured leg that reads and writes JSON lines.
    * `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run.
    */
-  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string | null, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
+  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string | null, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
@@ -464,11 +467,13 @@ export class CodeModeRunner implements SessionRunner {
       return { error: NO_PIPES };
     }
 
-    const claudePath = this.deps.claudePath();
-    const file = executableFile(claudePath, this.deps.platform);
+    const launch = this.deps.launch();
+    const file = executableFile(launch.file, this.deps.platform);
 
     if (isAbsolute(file) && !existsSync(file)) {
-      return { error: claudeNotFound(claudePath) };
+      this.deps.log?.(`Claude Code was not found at ${launch.file}.`, 'warn');
+
+      return { error: CLAUDE_NOT_FOUND, missing: true };
     }
 
     if (artifacts !== null) {
@@ -486,9 +491,9 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     try {
-      const env = codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode);
+      const env = codeModeEnvironment(this.deps.environment ?? process.env, launchId, launch.program, artifacts, codeMode);
 
-      await found.holder.spawn({ session: owner.session, label, owner: { ...owner, launch: launchId }, file, args, cwd, env, ...(io === 'pipe' ? { io } : { cols: COLS, rows: ROWS }) });
+      await found.holder.spawn({ session: owner.session, label, owner: { ...owner, launch: launchId }, file, args: [...launch.args, ...args], cwd, env, ...(io === 'pipe' ? { io } : { cols: COLS, rows: ROWS }) });
     } catch (error) {
       return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };
     }
@@ -569,7 +574,7 @@ export class CodeModeRunner implements SessionRunner {
       const lines = lastLines(screen.text);
 
       if (entry !== undefined && /execvp\(3\) failed[\s\S]*No such file or directory/.test(lines)) {
-        return { error: failureOf(this.deps.claudePath(), { code: entry.exitCode, stdout: '', stderr: lines, missing: true, timedOut: false }, 0, { cwd: entry.cwd }) };
+        return { error: failureOf({ code: entry.exitCode, stdout: '', stderr: lines, missing: true, timedOut: false }, 0, { cwd: entry.cwd }) };
       }
 
       return { error: `Claude exited with code ${String(entry?.exitCode ?? null)} before the session started${lines === '' ? '.' : `: ${lines}`}` };

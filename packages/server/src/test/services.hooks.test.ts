@@ -112,27 +112,29 @@ describe('Services', () => {
     const first = join(home, 'missing', 'codex');
     const second = join(home, 'other', 'codex');
     // The services's own Codex runner; neither path exists, so no Codex process starts.
-    const { services, activity } = setup(config({ installHooks: true, harnesses: { codex: { path: first } } }), () => T0, undefined, null);
+    const { services, activity, logs } = setup(config({ installHooks: true, harnesses: { codex: { path: first } } }), () => T0, undefined, null);
 
     await services.startup();
-    expect(services.snapshot().errors.hooks).toBe(`Codex was not found at ${first}. Install it or set harnesses.codex.path.`);
+    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
+    expect(logs).toContain(`hooks: Codex was not found at ${first}`);
 
     services.config.apply(config({ installHooks: true, harnesses: { codex: { path: second } } }));
     await activity.settled();
-    expect(services.snapshot().errors.hooks).toBe(`Codex was not found at ${second}. Install it or set harnesses.codex.path.`);
+    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
+    expect(logs).toContain(`hooks: Codex was not found at ${second}`);
   });
 
   it('clears the Codex hook error when a new harnesses.codex.path is trusted, and keeps it on a reload that leaves the path', async () => {
     const codex = new FakeCodex();
     const { services, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
 
-    codex.trustError = 'Codex was not found at codex. Install it or set harnesses.codex.path.';
+    codex.trustError = 'Codex was not found. Install it or set its path in Settings.';
     await services.startup();
     codex.trustError = null;
 
     services.config.apply(config({ installHooks: true, concurrency: 1 }));
     await activity.settled();
-    expect(services.snapshot().errors.hooks).toBe('Codex was not found at codex. Install it or set harnesses.codex.path.');
+    expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
 
     services.config.apply(config({ installHooks: true, harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
     await activity.settled();
@@ -172,7 +174,7 @@ describe('Services', () => {
     await new Promise((done) => setImmediate(done));
     expect(held).toHaveLength(1);
 
-    held[0]!('Codex was not found at codex. Install it or set harnesses.codex.path.');
+    held[0]!('Codex was not found. Install it or set its path in Settings.');
     await vi.waitFor(() => expect(held).toHaveLength(2));
     held[1]!(null);
     await startup;
@@ -187,10 +189,10 @@ describe('Services', () => {
 
     mkdirSync(join(home, '.claude'), { recursive: true });
     writeFileSync(join(home, '.claude', 'settings.json'), '[]');
-    codex.trustError = 'Codex was not found at codex. Install it or set harnesses.codex.path.';
+    codex.trustError = 'Codex was not found. Install it or set its path in Settings.';
     await services.startup();
     const both = services.snapshot().errors.hooks!;
-    const claude = both.replace(' Codex was not found at codex. Install it or set harnesses.codex.path.', '');
+    const claude = both.replace(' Codex was not found. Install it or set its path in Settings.', '');
     expect(claude).not.toBe(both);
     expect(claude).not.toBe('');
 

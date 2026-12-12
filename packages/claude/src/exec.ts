@@ -5,25 +5,23 @@ import { executableDirOnPath } from '@volant/core/exec';
 export { cliEnvironment, spawnExec } from '@volant/core/exec';
 export type { Exec, ExecOptions, ExecResult } from '@volant/domain/contract/harness';
 
-/** The message for a Claude Code CLI the server could not find. */
-export function claudeNotFound(claudePath: string): string {
-  return `Claude Code was not found at ${claudePath}. Install it or set harnesses.claude.path.`;
-}
+/** The message for a Claude Code CLI the server could not find; it names no path, as paired devices read it. */
+export const CLAUDE_NOT_FOUND = 'Claude Code was not found. Install it or set its path in Settings.';
 
 /**
  * The message for a failed run: the CLI's own error output when it gave one. `cwd` is the run's working directory, whose absence also fails
- * with ENOENT; `notFound` names a missing executable that is not Claude Code.
+ * with ENOENT. It names no program path, as paired devices read it.
  */
-export function failureOf(file: string, result: ExecResult, timeoutMs: number, options: { cwd?: string; notFound?: string } = {}): string {
+export function failureOf(result: ExecResult, timeoutMs: number, options: { cwd?: string } = {}): string {
   if (result.missing) {
-    return options.cwd !== undefined && !existsSync(options.cwd) ? `The directory ${options.cwd} was not found.` : (options.notFound ?? claudeNotFound(file));
+    return options.cwd !== undefined && !existsSync(options.cwd) ? `The directory ${options.cwd} was not found.` : CLAUDE_NOT_FOUND;
   }
 
   if (result.timedOut) {
-    return `${file} did not finish within ${timeoutMs / 1000} seconds.`;
+    return `Claude Code did not finish within ${timeoutMs / 1000} seconds.`;
   }
 
-  return result.stderr.trim() || resultText(result.stdout) || result.stdout.trim() || `${file} exited with code ${String(result.code)}.`;
+  return result.stderr.trim() || resultText(result.stdout) || result.stdout.trim() || `Claude Code exited with code ${String(result.code)}.`;
 }
 
 /**

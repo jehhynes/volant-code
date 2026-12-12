@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ const signals = { onHolderGone: () => {} } as unknown as ClaudeSignalPorts;
 const markers = {} as Omit<MarkerWatchPorts, 'read'>;
 const reports = {} as ClaudeReportPorts;
 /** Claude's runners, given so the harness builds none: `held` the holder's. */
-const runners = (held: object = {}) => ({ held, nodePath: () => 'node' }) as unknown as ClaudeRunnerPorts;
+const runners = (held: object = {}) => ({ held, nodePath: () => 'node', launch: () => ({ file: 'custom-claude', args: [], program: 'custom-claude' }) }) as unknown as ClaudeRunnerPorts;
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
 const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.volant' };
 
@@ -39,7 +39,7 @@ describe('model choices', () => {
 });
 
 describe('claudeHarness', () => {
-  it("names Claude, offers its configured model with the choices, and runs triage with the configured CLI and Claude's settings", async () => {
+  it("names Claude, offers its configured model with the choices, and runs triage with the launch detection found and Claude's settings", async () => {
     const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: OUTPUT, stderr: '', missing: false, timedOut: false }));
     const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
 
@@ -48,7 +48,7 @@ describe('claudeHarness', () => {
     const models = await harness.models(settings({ model: 'claude-opus-4-1' }), ['claude-haiku-4-5']);
     expect(models.configured).toBe('claude-opus-4-1');
     expect(models.choices.map((one) => one.id)).toEqual(expect.arrayContaining(['claude-opus-4-1', 'claude-haiku-4-5']));
-    expect(await harness.classify(INPUT, settings({ path: 'custom-claude' }))).toMatchObject({ playbook: 'dev:develop' });
+    expect(await harness.classify(INPUT, settings({}))).toMatchObject({ playbook: 'dev:develop' });
     expect(exec.mock.calls[0]![0]).toBe('custom-claude');
   });
 
@@ -64,22 +64,6 @@ describe('claudeHarness', () => {
       writeFileSync(settingsPath, '{ not json');
       expect(await harness.installHooks()).toMatch(/settings/i);
       expect(readFileSync(settingsPath, 'utf8')).toBe('{ not json');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('is available when the configured CLI is found, and not when it is missing', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'volant-claude-'));
-    const cli = join(dir, 'claude.exe');
-    const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(dir, 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
-
-    try {
-      writeFileSync(cli, '');
-      chmodSync(cli, 0o755);
-
-      expect(await harness.available(settings({ path: cli }))).toBe(true);
-      expect(await harness.available(settings({ path: join(dir, 'missing.exe') }))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

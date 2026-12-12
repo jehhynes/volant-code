@@ -1,4 +1,6 @@
 import { acceptingOlderHarness } from './olderNames.js';
+import { HARNESS_STATUSES } from './harnessRoutes.js';
+import type { HarnessStatus } from './harnessRoutes.js';
 // The New session form's routes: the harnesses a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
@@ -18,6 +20,12 @@ export interface HarnessList {
   modes: Record<string, { default: SessionMode } | null>;
   /** Why no harness is offered, when none is installed. */
   error?: string;
+  /** An offered harness's warning, such as a Signed out one's; absent from an earlier build. */
+  warnings?: Record<string, string>;
+  /** Why each registered harness that is not offered is not; absent from an earlier build. */
+  unavailable?: Record<string, string>;
+  /** Each offered harness's status, so the form falls back to a Ready one; absent from an earlier build. */
+  statuses?: Record<string, HarnessStatus>;
 }
 
 export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
@@ -31,6 +39,9 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
     modelChoices: recordOf(arrayOf(objectOf<ModelChoice>({ id: stringSchema, label: stringSchema }))),
     modes: recordOf(nullOr(objectOf<{ default: SessionMode }>({ default: sessionModeSchema }))),
     error: absentOr(stringSchema),
+    warnings: absentOr(recordOf(stringSchema)),
+    unavailable: absentOr(recordOf(stringSchema)),
+    statuses: absentOr(recordOf(oneOf(...HARNESS_STATUSES))),
   }),
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,

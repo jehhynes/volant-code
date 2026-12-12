@@ -1,5 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
+import { startAllowed } from '@volant/domain/harnesses/detection';
+import type { HarnessDetection } from '../harnesses/detection.js';
 import { join } from 'node:path';
 import type { FlowEvent } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
@@ -23,9 +25,17 @@ export interface SessionStartsDeps {
   log(line: string, level?: LogLevel): void;
   /** Why a session cannot run in a folder (`folderRefusal`); null when it can. */
   checkFolder(path: string): string | null;
+  /**
+   * Detection of the harnesses' programs: a start waits for a harness still Checking, so it runs what detection finds, and a start that finds
+   * its program missing detects that harness again.
+   */
+  detection: Pick<HarnessDetection, 'settled' | 'status' | 'reason' | 'refresh'>;
   /** Whether a folder is a git checkout's top folder; {@link hasCheckout} unless replaced. */
   hasCheckout?(folder: string): boolean;
 }
+
+/** How long a start waits for a harness still Checking to get its first result. */
+const SETTLE_MS = 15_000;
 
 /** Whether `folder` is a git checkout's top folder, holding `.git` as a folder or, for a linked worktree, a file. */
 export const hasCheckout = (folder: string): boolean => existsSync(join(folder, '.git'));
@@ -174,6 +184,16 @@ export class SessionStarts {
       return this.#failed(action.sessionId, missing);
     }
 
+    // A manual start may be admitted while its harness is Checking; it runs only what the detection finds, so a harness still Checking after the
+    // wait fails it. An unattended start, scheduled while its harness was Ready, fails when it no longer is; Retry queues it again.
+    await this.deps.detection.settled(action.harness, SETTLE_MS);
+
+    const status = this.deps.detection.status(action.harness);
+
+    if (status === 'checking' || !startAllowed(status, action.unattended === undefined ? 'manual' : 'unattended')) {
+      return this.#failed(action.sessionId, this.deps.detection.reason(action.harness) ?? 'The session could not start.');
+    }
+
     // Read while the row exists, since Delete during the start removes it.
     const target = harness.stopTarget(session);
     // A start that may have run resolves `pending` (HarnessKind.start), so a throw fails the start.
@@ -202,6 +222,10 @@ export class SessionStarts {
     }
 
     if ('error' in result) {
+      if (result.missing === true) {
+        void this.deps.detection.refresh(action.harness);
+      }
+
       return this.#failed(action.sessionId, result.error);
     }
 

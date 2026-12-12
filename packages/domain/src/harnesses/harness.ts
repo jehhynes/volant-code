@@ -2,9 +2,33 @@ import type { ModeSupport, HarnessDeclaration, HarnessSessionView, HarnessValues
 import type { ConversationAdapter } from '../contract/conversation.js';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
+import type { Field } from '@volant/shared/settings/field';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
 import type { Session, SessionMode } from '../model.js';
 import type { Settings } from '../settings/settings.js';
+
+/** The key of every harness's path override, `harnesses.<id>.path`, which detection reads; empty, or its bare command, for detection's own lookup. */
+export const PATH_KEY = 'path';
+/** The key of every harness's on switch, `harnesses.<id>.enabled`; only an explicit `false` turns it off. */
+export const ENABLED_KEY = 'enabled';
+
+/** The fields every harness declares for its program: its on switch and its path override, which stays local-only (`advanced`). */
+export function programFields(name: string): Field[] {
+  return [
+    { key: ENABLED_KEY, label: 'On', type: 'boolean', default: true, help: `Offer ${name} for new work when it is installed.` },
+    { key: PATH_KEY, label: `${name} path`, type: 'text', default: '', hint: 'Found by detection', help: 'Its full path, when Volant Code should not look for it itself.', advanced: true },
+  ];
+}
+
+/** Whether harness `id`'s switch is on in its values. */
+export function harnessEnabled(values: HarnessValues): boolean {
+  return values[ENABLED_KEY] !== false;
+}
+
+/** Harness `id`'s path override from its values; empty for none. */
+export function pathOverride(values: HarnessValues): string {
+  return typeof values[PATH_KEY] === 'string' ? (values[PATH_KEY] as string) : '';
+}
 
 export function harnessDescriptor([id, { label, icon, color }]: readonly [string, HarnessDeclaration]): HarnessDescriptor {
   return { id, label, icon, ...(color && { color }) };

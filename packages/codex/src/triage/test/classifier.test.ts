@@ -13,7 +13,7 @@ const ok: ExecResult = { code: 0, stdout: readFileSync(join(import.meta.dirname,
 beforeEach(() => {
   tempFolder = mkdtempSync(join(tmpdir(), 'triage-codex-'));
   configDir = mkdtempSync(join(tmpdir(), 'triage-codex-config-'));
-  input = { codexPath: 'custom-codex', env: { CODEX_HOME: join(tempFolder, 'auth') }, configPath: join(configDir, 'config.toml'), cwd: tempFolder, systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: true, focusIds: ['ticket'], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12 };
+  input = { launch: { file: 'custom-codex', args: [], program: 'custom-codex' }, env: { CODEX_HOME: join(tempFolder, 'auth') }, configPath: join(configDir, 'config.toml'), cwd: tempFolder, systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: true, focusIds: ['ticket'], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12 };
 });
 afterEach(() => {
   rmSync(tempFolder, { recursive: true, force: true });
@@ -62,7 +62,7 @@ describe('classifyCodex', () => {
     })).toEqual({ playbook: 'dev:build', immediacy: null, severity: null, focus: null });
   });
   it.each([
-    [{ ...ok, missing: true }, 'custom-codex was not found. Install Codex or set its path.'],
+    [{ ...ok, missing: true }, 'Codex was not found. Install it or set its path in Settings.'],
     [{ ...ok, timedOut: true }, 'Codex did not finish triage within 12 seconds.'],
     [{ ...ok, stdout: '{"type":"turn.failed","error":{"message":"Quota exhausted"}}' }, 'Codex did not finish triage: Quota exhausted'],
     [{ ...ok, code: 1, stderr: 'API refused' }, 'API refused'],

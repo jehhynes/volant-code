@@ -1,5 +1,6 @@
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
+import { programFields } from '@volant/domain/harnesses/harness';
 
 /** The modes a background Codex session can finish in; the others need a person to approve each action. */
 export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const;
@@ -16,7 +17,7 @@ const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your
 /** Codex's settings in settings.json's `harnesses.codex` object; `older` names their keys in `sessions` before each harness had its own object. */
 export const CODEX_SETTINGS: HarnessSettings = {
   fields: [
-    { key: 'path', label: 'Codex path', type: 'path', help: 'Its full path, when Volant Code’s PATH does not include it, as for a Codex installed through nvm.', default: 'codex', advanced: true },
+    ...programFields('Codex'),
     { key: 'model', label: 'Model', type: 'text', default: '', hint: "Codex's default" },
     { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
   ],
@@ -27,14 +28,13 @@ export const CODEX_SETTINGS: HarnessSettings = {
 
 /** Codex's own settings, as `CODEX_SETTINGS` declares them. */
 export interface CodexOwnSettings {
-  codexPath: string;
   model: string;
   permissionMode: string;
 }
 
 /** Codex's settings from the values settings.json holds for its fields, which settings checks by each field's type. */
 export function codexSettings(values: HarnessValues): CodexOwnSettings {
-  return { codexPath: values['path'] as string, model: values['model'] as string, permissionMode: values['permissionMode'] as string };
+  return { model: values['model'] as string, permissionMode: values['permissionMode'] as string };
 }
 
 /** Whether a model name is Codex's: an OpenAI model name. */

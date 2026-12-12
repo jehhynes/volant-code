@@ -36,7 +36,7 @@ function usageLimit(resetsAt: number | null, kind: 'usage' | 'throttle' = 'usage
 }
 
 function records(sessions: LiveSession[], items: QueuedItem[] = [], concurrency = 2): StartRecords {
-  return { concurrency, live: sessions, queued: items };
+  return { concurrency, live: sessions, queued: items, harnessWaits: {} };
 }
 
 describe('slots', () => {

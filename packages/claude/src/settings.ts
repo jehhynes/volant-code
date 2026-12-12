@@ -1,5 +1,6 @@
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
+import { programFields } from '@volant/domain/harnesses/harness';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
 import type { SessionMode } from '@volant/shared/sessionMode';
 
@@ -13,7 +14,7 @@ export const CLAUDE_SETTINGS: HarnessSettings = {
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
     // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).
     { key: 'mode', label: 'Mode', type: 'select', default: 'terminal', options: SESSION_MODES, help: 'New Claude sessions run in this mode. A session keeps its mode until you switch it on its Console tab.' },
-    { key: 'path', label: 'Claude Code path', type: 'path', help: 'Its full path, when Volant Code’s PATH does not include it.', default: 'claude', advanced: true },
+    ...programFields('Claude Code'),
     {
       key: 'codeMode',
       label: 'Code Mode',
@@ -32,13 +33,12 @@ export const CLAUDE_SETTINGS: HarnessSettings = {
 export interface ClaudeSettings {
   model: string;
   permissionMode: string;
-  claudePath: string;
   codeMode: boolean;
 }
 
 /** Claude's settings from the values settings.json holds for its fields, which settings checks by each field's type. */
 export function claudeSettings(values: HarnessValues): ClaudeSettings {
-  return { model: values['model'] as string, permissionMode: values['permissionMode'] as string, claudePath: values['path'] as string, codeMode: values['codeMode'] as boolean };
+  return { model: values['model'] as string, permissionMode: values['permissionMode'] as string, codeMode: values['codeMode'] as boolean };
 }
 
 /** The mode new Claude sessions start in (`harnesses.claude.mode`), terminal when settings.json holds no valid value. */

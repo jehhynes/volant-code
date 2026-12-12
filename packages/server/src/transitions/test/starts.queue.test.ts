@@ -10,7 +10,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
-const waitsOf = (h: Rig, id: number) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency), queuedItem(h.store, h.item(id), itemHarness(h.settings, h.playbooks, h.item(id))), h.now);
+const waitsOf = (h: Rig, id: number) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency, {}), queuedItem(h.store, h.item(id), itemHarness(h.settings, h.playbooks, h.item(id))), h.now);
 
 describe('queueWaits', () => {
   it('names the full slots of a queued work item, and starts it when a slot frees', () => {

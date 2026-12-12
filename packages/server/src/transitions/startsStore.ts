@@ -42,8 +42,8 @@ export function liveSessions(store: QueueStore): LiveSession[] {
   });
 }
 
-export function queueRecords(store: QueueStore, concurrency: number): QueueRecords {
-  return { concurrency, live: liveSessions(store) };
+export function queueRecords(store: QueueStore, concurrency: number, harnessWaits: Readonly<Record<string, string>>): QueueRecords {
+  return { concurrency, live: liveSessions(store), harnessWaits };
 }
 
 /** A queued work item with its ticket; `harness` is the harness its next session starts in. */
@@ -52,13 +52,15 @@ export function queuedItem(store: QueueStore, item: WorkItem, harness: Harness):
 }
 
 /** The queue's records for the scheduler; `harnessOf` names the harness a work item's next session starts in. */
-export function startRecords(store: QueueStore, concurrency: number, harnessOf: (item: WorkItem) => Harness): StartRecords {
-  return { ...queueRecords(store, concurrency), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, harnessOf(item))) };
+export function startRecords(store: QueueStore, concurrency: number, harnessWaits: Readonly<Record<string, string>>, harnessOf: (item: WorkItem) => Harness): StartRecords {
+  return { ...queueRecords(store, concurrency, harnessWaits), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, harnessOf(item))) };
 }
 
 /** The settings and harness choices a session's start reads. */
 export interface StartConfig {
   settings: Settings;
+  /** Why a queued start in each harness that is not Ready waits, by harness ID (HarnessDetection.waits). */
+  harnessWaits: Readonly<Record<string, string>>;
   playbooks: ReadonlyMap<string, Playbook>;
   /** The report command prefix, `<sessions.nodePath> "<Volant Code folder>/server.js" report`. */
   report: string;
@@ -120,10 +122,10 @@ export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, conte
 /**
  * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot. `fresh`, from New
  * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that harness instead, never a setup,
- * with its model when not null. `setupIn`, from Retry in another harness, starts setup in that harness instead, never a task. Returns the
- * session's ID, or null when the work item failed instead.
+ * with its model when not null. `setupIn`, from Retry in another harness, starts setup in that harness instead, never a task. `unattended`, for a
+ * start no one asked for now, as the queue's, runs only in a Ready harness. Returns the session's ID, or null when the work item failed instead.
  */
-export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; harness: Harness; model: string | null } | null = null, setupIn: Harness | null = null): string | null {
+export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; harness: Harness; model: string | null } | null = null, setupIn: Harness | null = null, unattended = false): string | null {
   const { now, settings } = context;
   const ticket = store.work.ticket(item.ticketId)!;
   const source = settings.sources[ticket.source];
@@ -279,6 +281,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     ...(fresh?.model != null ? { model: fresh.model } : native && playbook === null && item.model != null ? { model: item.model } : {}),
     mode,
     ...launch,
+    ...(unattended ? { unattended: true as const } : {}),
   });
 
   return id;
@@ -289,10 +292,10 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
  * slot only while its work item runs, so a question, an approval, a block, Done and Snoozed do not stall the queue.
  */
 export function scheduleStarts(store: StartStore & QueueStore, context: StartContext): void {
-  const records = () => startRecords(store, context.settings.sessions.concurrency, (item) => itemHarness(context.settings, context.playbooks, item));
+  const records = () => startRecords(store, context.settings.sessions.concurrency, context.harnessWaits, (item) => itemHarness(context.settings, context.playbooks, item));
 
   // Each start leaves its work item running, set up or failed, so it is no longer queued.
   for (let id = nextStart(records(), context.now); id !== null; id = nextStart(records(), context.now)) {
-    startSession(store, context, store.work.workItem(id)!);
+    startSession(store, context, store.work.workItem(id)!, null, null, true);
   }
 }

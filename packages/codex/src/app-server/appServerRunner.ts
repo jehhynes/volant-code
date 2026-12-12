@@ -10,6 +10,7 @@ import type { Json } from './appServer.js';
 import { codexPrompt } from '../args.js';
 import { answeredSettings, startSettings } from './threadSettings.js';
 import type { ThreadSettings } from './threadSettings.js';
+import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { threadOf, threadRecord } from '../sessions/record.js';
 import type { DeliveredInstructions } from '../sessions/record.js';
 
@@ -241,6 +242,15 @@ export class AppServerRunner implements SessionRunner {
         } catch { /* Keep the start pending until the daemon can confirm it. */ }
         return { nativeSessionId: threadId, shortId: threadId, pending: 'The first Codex message is unconfirmed. Volant Code will check again; Stop session or Delete before retrying.' };
       }
+      const system = error as NodeJS.ErrnoException | null;
+
+      // A spawn's error names the program's local path, which the session's error leaves out for paired devices.
+      if (system?.code === 'ENOENT' || typeof system?.syscall === 'string') {
+        this.deps.log?.(`Codex app-server start failed: ${String(error)}`);
+
+        return system.code === 'ENOENT' ? { error: CODEX_NOT_FOUND, missing: true } : { error: `Codex app-server start failed (${system.code ?? system.syscall}).` };
+      }
+
       return { error: `Codex app-server start failed: ${String(error)}` };
     }
   }

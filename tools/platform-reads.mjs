@@ -18,6 +18,7 @@ export const RULE_TABLES = [
   'packages/claude/src/sessions/scratchpad.ts',
   'packages/core/src/exec.ts',
   'packages/core/src/folders/hookFolders.ts',
+  'packages/core/src/program.ts',
   'packages/core/src/watchRules.ts',
   'packages/holder/src/processes.ts',
   'packages/holder/src/record.ts',

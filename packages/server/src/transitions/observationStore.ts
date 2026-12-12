@@ -1,5 +1,6 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
+import { itemHarness } from '@volant/domain/transitions/starts';
 import { adoptIdentity, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/harness';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from '@volant/domain/transitions/observation';
@@ -145,13 +146,14 @@ function finishSetup(store: ObservationStore, context: ObservationContext, item:
 
   store.sessions.updateSession(session.id, { outcome: 'done' });
 
-  // A snoozed ticket's task waits in the queue until the ticket wakes or is restored, and a blocked one until its blockers close.
+  // A snoozed ticket's task waits in the queue until the ticket wakes or is restored, a blocked one until its blockers close, and one whose
+  // harness is not Ready until it is.
   const ticket = store.work.ticket(item.ticketId)!;
 
-  if (ticket.snoozed || ticket.blockers.length > 0) {
+  if (ticket.snoozed || ticket.blockers.length > 0 || context.harnessWaits[itemHarness(context.settings, context.playbooks, item)] !== undefined) {
     queue(store, context.now, item.id);
   } else {
-    startSession(store, context, item);
+    startSession(store, context, item, null, null, true);
   }
 }
 

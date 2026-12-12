@@ -161,6 +161,8 @@ export function NewSessionForm({ session, header, local, switcher = null }: { se
               </div>
             </div>
           ) : null}
+          {form.fallback === null ? null : <p class="dialog-note" data-note="harness-fallback">{form.fallback}</p>}
+          {form.warnings[form.harness] === undefined ? null : <p class="dialog-note" data-note="harness-warning">{form.warnings[form.harness]}</p>}
           <label class="dialog-field">
             <span class="dialog-label">Model</span>
             <ModelSelect shown={form} setModel={session.setModel} setOtherModel={session.setOtherModel} />

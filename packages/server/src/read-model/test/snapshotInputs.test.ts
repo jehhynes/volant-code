@@ -25,6 +25,8 @@ describe('snapshotInputsOf', () => {
       lanes: { resumingIds: () => [] },
       hooks: { errors: () => ({ nodeError: null, hookErrors: {} }) },
       harnesses: { all: () => [] },
+      harnessWaits: () => ({}),
+      harnessStatus: () => 'ready',
       kindInfo: () => undefined,
       keyLabels: () => ({}),
       configDir: dir,
