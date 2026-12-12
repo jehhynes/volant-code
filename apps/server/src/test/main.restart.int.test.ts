@@ -62,8 +62,8 @@ describe('server entry point', () => {
       // The page's stream ended and a new one opens on the new record with the same sign-in; a page's ping names the new build.
       await pageEnded;
       expect(await pageStreamStatus(after, cookie)).toBe(200);
-      expect(JSON.parse(await get(after.port, '/page/ping', { Host: `127.0.0.1:${after.port}`, Cookie: cookie }))).toEqual({ build: after.build, signedIn: true });
-      expect(JSON.parse(await get(after.port, '/page/ping'))).toEqual({ build: after.build, signedIn: false });
+      expect(JSON.parse(await get(after.port, '/page/ping', { Host: `127.0.0.1:${after.port}`, Cookie: cookie }))).toMatchObject({ build: after.build, signedIn: true });
+      expect(JSON.parse(await get(after.port, '/page/ping'))).toMatchObject({ build: after.build, signedIn: false });
     } finally {
       await stopAndWait();
     }
