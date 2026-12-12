@@ -70,11 +70,11 @@ describe('a page that reaches two environments', () => {
   };
   const posted = (path: string) => posts.filter((one) => one.url.endsWith(path)).map((one) => one.url);
   /** An environment shows its work item: its `scope`, then its `hello` with the conversation. */
-  const shows = async (stream: Streams, title: string) => {
+  const shows = async (stream: Streams, title: string, sessions = [session()]) => {
     const shown = { ...scope, title, workItem: { ...scope.workItem, title } };
 
     act(() => stream.emit('scope', { scope: shown }));
-    act(() => stream.emit('hello', { key: 'k', scope: shown, sessions: [session()], items: [], more: false, state: null, artifacts: [] }));
+    act(() => stream.emit('hello', { key: 'k', scope: shown, sessions, items: [], more: false, state: null, artifacts: [] }));
     await rendered();
   };
 
@@ -250,6 +250,53 @@ describe('a page that reaches two environments', () => {
 
     await click('.toast.info .toast-open');
     expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]);
+    page.close();
+  });
+
+  it("keeps a secret answer typed for one environment's request out of another's request of the same session and request IDs", async () => {
+    const { page, own, laptop } = await start();
+    // Both environments' session `s` asks the same native request `q1`, as two copies of one session would.
+    const asking = [session({ state: 'waiting', waitingFor: 'question', interactions: [{ shape: 'request', id: 'q1', title: 'Claude asks you', kind: 'question', questions: [{ id: 'q0', question: 'Token?', options: [], secret: true }], decisions: [] }] })];
+    const field = () => root.querySelector<HTMLInputElement>('input[data-field="q1:q0"]')!;
+    const type = async (text: string) => {
+      act(() => {
+        field().value = text;
+        field().dispatchEvent(new Event('input'));
+      });
+      await rendered();
+    };
+    const answers = () => posts.filter((one) => one.url.endsWith('/answer')).map((one) => [one.url, one.body['answer']]);
+
+    await hellos(own, laptop);
+    await click('#list .row[data-row="item:1"]');
+    await shows(own, 'Desktop work', asking);
+    expect(field().type).toBe('password');
+    await type('desktop-secret');
+
+    await click('#list .row[data-row="item:env-b/1"]');
+    await shows(laptop, 'Laptop work', asking);
+    expect(field().value).toBe('');
+    await click('.question-submit');
+    // Nothing typed for the laptop's request: nothing is sent.
+    expect(answers()).toEqual([]);
+    await type('laptop-secret');
+    await click('.question-submit');
+    await vi.waitFor(() => expect(answers()).toEqual([[`${LAPTOP}/v1/conversation/answer`, { q0: 'laptop-secret' }]]));
+
+    // A secret answer is not kept once the page shows another session, so a request of the same ID asked again never shows it.
+    await click('#list .row[data-row="item:1"]');
+    await shows(own, 'Desktop work', asking);
+    expect(field().value).toBe('');
+    await type('desktop-secret');
+    await click('.question-submit');
+    await vi.waitFor(() => expect(answers().at(-1)).toEqual(['/v1/conversation/answer', { q0: 'desktop-secret' }]));
+
+    // The request ends: what was typed for it goes with it.
+    act(() => own.emit('session', { session: session() }));
+    await rendered();
+    act(() => own.emit('session', { session: asking[0] }));
+    await rendered();
+    expect(field().value).toBe('');
     page.close();
   });
 });

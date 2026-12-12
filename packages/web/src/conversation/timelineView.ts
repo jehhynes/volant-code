@@ -39,7 +39,7 @@ export interface TimelineOwners {
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key'>;
   readonly settings: Pick<WebSettingsSlice, 'get'>;
   readonly list: Pick<ListSlice, 'get'>;
-  readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
+  readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
   readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
@@ -139,6 +139,7 @@ export function timelineView(
   const data = (): TimelineData => {
     const shown = session.get();
     const asking = asked.get();
+    const owned = asked.shown();
     const { foldReplyDetails, messageTimes } = settings.get();
 
     return {
@@ -153,9 +154,10 @@ export function timelineView(
       messageTimes,
       asker: askerOf(list.get().header, shown.session),
       drafting: composer.newDraft.drafting(shown.scope?.workItemId == null ? null : composer.keyOf(shown.scope.workItemId)),
-      prompt: asking.prompt,
-      cards: asking.cards,
-      requestValues: asking.requestValues,
+      prompt: asking.prompt?.owner === asked.owner() ? asking.prompt : null,
+      owner: asked.owner(),
+      cards: owned.cards,
+      requestValues: owned.requestValues,
       dictation: dictation.view(),
       open: folds.get(),
       place: placeOf(shown.scope),

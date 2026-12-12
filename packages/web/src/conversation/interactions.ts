@@ -31,15 +31,22 @@ export const PROMPT_POLL_MS = 1_000;
 
 /** The prompt the session waits on in its terminal, as last read, for the session it was read for; a key being sent waits. */
 export interface ShownPrompt {
+  /** The environment and session it was read for (`ownerKey`). */
+  readonly owner: string;
   readonly sessionId: string;
   readonly prompt: Readonly<ScreenPrompt> | null;
   readonly sending: boolean;
 }
 
-/** What the page draws of what the session asks: each card it changed or sends, by key, what the operator picked or typed for a request's questions, and the terminal's prompt. */
+/**
+ * What the page draws of what the session asks: each card it changed or sends, what the operator picked or typed for a request's questions, and
+ * the terminal's prompt. Cards and values are kept by their owner, the environment and session they were typed in (`ownerKey`), so equal card
+ * and request IDs of another environment or session never take them.
+ */
 export interface Asked {
+  /** By `<owner> <card key>`. */
   readonly cards: ReadonlyMap<string, CardDraft>;
-  /** By `<request ID>:<question ID>`. */
+  /** By `<owner> <request ID>:<question ID>`. */
   readonly requestValues: ReadonlyMap<string, string>;
   readonly prompt: ShownPrompt | null;
 }
@@ -59,6 +66,8 @@ interface CardPosts {
   gen?: number;
   /** The message the answer became, once the server took it. */
   sentId?: string | null;
+  /** A draft not posted because the page reached another environment meanwhile, posted when its card shows again. */
+  skipped?: boolean;
 }
 
 /** The server's ports the interactions call through. */
@@ -66,9 +75,20 @@ export type InteractionServer = Pick<ComposerServer, 'callRoute' | 'callRetrying
 
 const NO_CARD: CardDraft = { local: null, sending: false, error: null };
 
+/** A card's or a request field's key in what the slice keeps: its owner's, then its own. */
+const slotOf = (owner: string, key: string): string => `${owner} ${key}`;
+
+/** The entries of one owner, by their own keys. */
+function ownedBy<T>(all: ReadonlyMap<string, T>, owner: string | null): ReadonlyMap<string, T> {
+  const prefix = owner === null ? null : slotOf(owner, '');
+
+  return new Map(prefix === null ? [] : [...all].filter(([slot]) => slot.startsWith(prefix)).map(([slot, value]) => [slot.slice(prefix.length), value]));
+}
+
 /**
  * Adds the `interactions` slice to the store. It reads the session shown (session slice), whether the page is connected, and the composer's record
- * of messages the server reported not sent; `signal` ends its timers with the page.
+ * of messages the server reported not sent; `signal` ends its timers with the page. `keyOf` gives a session's owner: its key qualified by the
+ * shown environment.
  */
 export function interactions(store: Store, server: InteractionServer, signal: AbortSignal, session: Pick<SessionSlice, 'get' | 'scope' | 'session' | 'subscribe'>, connection: Pick<ConnectionSlice, 'connected'>, composer: Pick<ComposerFeature, 'takeUnsent'>, keyOf: (sessionId: string) => string = (sessionId) => sessionId) {
   const { callRoute, callRetrying, newOp } = server;
@@ -84,44 +104,62 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       quiet = false;
     }
   };
-  const shownCard = (key: string): CardDraft => slice.get().cards.get(key) ?? NO_CARD;
-  const setCard = (key: string, change: Partial<CardDraft>, silent = false): void => {
+  /** The owner of what is typed for the session shown, null while none shows. */
+  const shownOwner = (): string | null => {
+    const current = session.session();
+
+    return current === null ? null : keyOf(current.id);
+  };
+  /** A card's own state, by its slot (`slotOf`). */
+  const shownCard = (slot: string): CardDraft => slice.get().cards.get(slot) ?? NO_CARD;
+  const setCard = (slot: string, change: Partial<CardDraft>, silent = false): void => {
     const cards = new Map(slice.get().cards);
 
-    cards.set(key, { ...shownCard(key), ...change });
+    cards.set(slot, { ...shownCard(slot), ...change });
     write({ ...slice.get(), cards }, silent);
   };
   const setPrompt = (prompt: ShownPrompt | null): void => write({ ...slice.get(), prompt });
   // The server keeps each card's draft for every page and window; a page shows its own change at once, until the server's `questions` follows.
   const posts = new Map<string, CardPosts>();
-  const postsOf = (key: string): CardPosts => {
-    let one = posts.get(key);
+  const postsOf = (slot: string): CardPosts => {
+    let one = posts.get(slot);
 
     if (one === undefined) {
       one = { pending: 0 };
-      posts.set(key, one);
+      posts.set(slot, one);
     }
 
     return one;
   };
   const cardNow = (key: string): LedgerCard | null => pageQuestions(session.get()).cards.get(key) ?? null;
-  const cardDraftOf = (key: string): SharedDraft | undefined => slice.get().cards.get(key)?.local ?? session.get().questions?.drafts[key];
-  /** Drops a card's own draft once the server holds it: nothing on its way, no comment waiting, and the last draft sent carried back. */
-  const settleCard = (key: string): boolean => {
-    const sent = postsOf(key);
+  /** The owner of the questions the page holds, null while it holds none. */
+  const questionsOwner = (): string | null => {
+    const questions = session.get().questions;
 
-    if (shownCard(key).local === null || sent.pending > 0 || sent.unsent === true || sent.awaiting !== undefined) {
+    return questions == null ? null : keyOf(questions.sessionId);
+  };
+  const cardDraftOf = (key: string): SharedDraft | undefined => {
+    const owner = shownOwner();
+
+    return (owner === null ? undefined : slice.get().cards.get(slotOf(owner, key))?.local) ?? session.get().questions?.drafts[key];
+  };
+  /** Drops a card's own draft once the server holds it: nothing on its way, no comment waiting, and the last draft sent carried back. */
+  const settleCard = (owner: string, key: string): boolean => {
+    const slot = slotOf(owner, key);
+    const sent = postsOf(slot);
+
+    if (shownCard(slot).local === null || sent.pending > 0 || sent.unsent === true || sent.awaiting !== undefined) {
       return false;
     }
 
-    setCard(key, { local: null });
+    setCard(slot, { local: null });
 
     // Events that came while it was on its way left the device's copy alone; the server's draft shown now is kept.
     const questions = session.get().questions;
     const held = questions?.drafts[key];
 
     if (questions != null && held !== undefined) {
-      keepOnDevice(questions.sessionId, key, held);
+      keepOnDevice(owner, questions.sessionId, key, held);
     }
 
     return true;
@@ -129,23 +167,27 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
   /** Marks each card's last draft carried back once the server's drafts hold it; an event from before the server took it leaves this page's. */
   const takeDrafts = (questions: unknown): void => {
     const held = (questions as { drafts?: Record<string, unknown> } | null | undefined)?.drafts ?? {};
+    const owner = questionsOwner();
 
-    for (const key of slice.get().cards.keys()) {
-      const sent = postsOf(key);
+    for (const key of owner === null ? [] : ownedBy(slice.get().cards, owner).keys()) {
+      const sent = postsOf(slotOf(owner!, key));
 
       if (sent.awaiting !== undefined && held[key] !== undefined && sameDraft(held[key]) === sent.awaiting) {
         sent.awaiting = undefined;
       }
 
-      settleCard(key);
+      settleCard(owner!, key);
     }
   };
-  /** Keeps a card's draft of the session whose questions the page holds on this device, so a server restart or a reload does not lose it. */
-  const keepOnDevice = (sessionId: string, key: string, draft: SharedDraft): void => {
+  /**
+   * Keeps a card's draft of the session whose questions the page holds on this device, so a server restart or a reload does not lose it; a
+   * draft of another environment's session of the same ID is not kept.
+   */
+  const keepOnDevice = (owner: string, sessionId: string, key: string, draft: SharedDraft): void => {
     const card = cardNow(key);
 
-    if (card !== null && session.get().questions?.sessionId === sessionId) {
-      keepCardDraft(keyOf(sessionId), card, draft);
+    if (card !== null && session.get().questions?.sessionId === sessionId && keyOf(sessionId) === owner) {
+      keepCardDraft(owner, card, draft);
     }
   };
   /**
@@ -169,7 +211,16 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       open.add(card.key);
 
       // The page's own draft is kept as it changes.
-      if (shownCard(card.key).local !== null || (posts.get(card.key)?.pending ?? 0) > 0) {
+      const slot = slotOf(keyOf(questions.sessionId), card.key);
+
+      const local = shownCard(slot).local;
+
+      if (local !== null || (posts.get(slot)?.pending ?? 0) > 0) {
+        // A comment whose post was skipped while the page reached another environment goes now that its card shows again.
+        if (local !== null && posts.get(slot)?.skipped === true && (posts.get(slot)?.pending ?? 0) === 0 && !commentTimers.has(slot) && questions.sessionId === shownId) {
+          void setDraft(card.key, local, true);
+        }
+
         continue;
       }
 
@@ -190,46 +241,53 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
   };
   /** A draft as text whatever its keys' order, to tell whether the server's draft is the one this page sent. */
   const sameDraft = (draft: unknown): string => JSON.stringify(draft, (_key, value: unknown) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value));
-  /** The conversation a card command goes to: the session shown, at the scope generation it is shown at. */
-  type CardTarget = { sessionId: string; scopeGen: number };
+  /** The conversation a card command goes to: the session shown, its owner, and the scope generation it is shown at. */
+  type CardTarget = { owner: string; sessionId: string; scopeGen: number };
   const cardTarget = (): CardTarget | null => {
     const current = session.session();
 
-    return current === null ? null : { sessionId: current.id, scopeGen: session.scope()?.scopeGen ?? -1 };
+    return current === null ? null : { owner: keyOf(current.id), sessionId: current.id, scopeGen: session.scope()?.scopeGen ?? -1 };
   };
-  /** Each card's comment waiting for the typing to pause, by `<session ID> <card key>`, with the conversation it was typed in. */
+  /** The scope generation a command for `target` goes at: the one shown now while its owner shows, as after a reconnect, else its own. */
+  const scopeGenOf = (target: CardTarget): number => (shownOwner() === target.owner ? (session.scope()?.scopeGen ?? target.scopeGen) : target.scopeGen);
+  /** Each card's comment waiting for the typing to pause, by its slot, with the conversation it was typed in. */
   const commentTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; target: CardTarget; key: string }>();
   /**
    * Shows a card's new draft and tells the server, for the conversation shown or the one given; `silent` asks for no draw, as while a Comment
    * field is typed in. The draft carries any comment still waiting, so its timer goes.
    */
   const setDraft = (key: string, draft: SharedDraft, silent = false, target: CardTarget | null = cardTarget()): Promise<void> => {
-    const sent = postsOf(key);
-    const waiting = target === null ? undefined : commentTimers.get(`${target.sessionId} ${key}`);
-
-    if (waiting !== undefined) {
-      clearTimeout(waiting.timer);
-      commentTimers.delete(`${target!.sessionId} ${key}`);
-    }
-
-    sent.unsent = false;
-    setCard(key, { local: draft, error: null }, silent);
-
     if (target === null) {
       return Promise.resolve();
     }
 
-    keepOnDevice(target.sessionId, key, draft);
+    const slot = slotOf(target.owner, key);
+    const sent = postsOf(slot);
+    const waiting = commentTimers.get(slot);
+
+    if (waiting !== undefined) {
+      clearTimeout(waiting.timer);
+      commentTimers.delete(slot);
+    }
+
+    // The page now reaches another environment, which may hold a session of the same ID: the draft is not sent there. The device keeps it.
+    if (keyOf(target.sessionId) !== target.owner) {
+      sent.skipped = true;
+      return Promise.resolve();
+    }
+
+    sent.unsent = false;
+    sent.skipped = false;
+    setCard(slot, { local: draft, error: null }, silent);
+    keepOnDevice(target.owner, target.sessionId, key, draft);
 
     const gen = (sent.gen ?? 0) + 1;
 
     sent.gen = gen;
     sent.pending++;
     sent.awaiting = sameDraft(draft);
-    // A conversation still shown goes at the generation it is shown at now, as after a reconnect.
-    const scopeGen = target.sessionId === session.session()?.id ? (session.scope()?.scopeGen ?? target.scopeGen) : target.scopeGen;
 
-    const answered = callRoute(CARD_DRAFT, { scopeGen, opId: newOp(), sessionId: target.sessionId, card: key, draft }).then((answer) => {
+    const answered = callRoute(CARD_DRAFT, { scopeGen: scopeGenOf(target), opId: newOp(), sessionId: target.sessionId, card: key, draft }).then((answer) => {
       sent.pending--;
 
       // Only the newest draft's answer counts; an older one's is overtaken by it.
@@ -240,13 +298,13 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         } else if ('failed' in answer) {
           // The server refused it: the server's draft shows.
           sent.awaiting = undefined;
-        } else if (sent.awaiting !== undefined && sameDraft(session.get().questions?.drafts[key]) === sent.awaiting) {
+        } else if (sent.awaiting !== undefined && questionsOwner() === target.owner && sameDraft(session.get().questions?.drafts[key]) === sent.awaiting) {
           // The server already showed this page the same draft, so no event will carry it.
           sent.awaiting = undefined;
         }
       }
 
-      settleCard(key);
+      settleCard(target.owner, key);
     });
 
     draftsSent.add(answered);
@@ -259,7 +317,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
   const flushComments = (): Promise<unknown> =>
     Promise.all(
       [...commentTimers.values()].map(({ target, key }) => {
-        const local = shownCard(key).local;
+        const local = shownCard(slotOf(target.owner, key)).local;
 
         return local === null ? undefined : setDraft(key, local, true, target);
       }),
@@ -271,26 +329,30 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
     const card = cardNow(key);
     const current = session.session();
+    const target = cardTarget();
     const given = card === null ? [] : draftAnswers(card, cardDraftOf(key));
 
-    if (card === null || given.length === 0 || shownCard(key).sending || current === null || current.conversation !== 'full' || !connection.connected()) {
+    if (card === null || given.length === 0 || current === null || target === null || shownCard(slotOf(target.owner, key)).sending || current.conversation !== 'full' || !connection.connected()) {
       return;
     }
 
+    const slot = slotOf(target.owner, key);
+
     // The page draws the card sending and brings the conversation to its end.
-    setCard(key, { sending: true, error: null });
+    setCard(slot, { sending: true, error: null });
 
     const op = newOp();
     const answers = given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' }));
-    const answer = await callRetrying(SEND, (): Send => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId: op, sessionId: current.id, launch: current.launch, answers }), SEND_RETRY_MS);
+    const answer = await callRetrying(SEND, (): Send => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, launch: current.launch, answers }), SEND_RETRY_MS);
     const id = 'value' in answer ? answer.value.message.id : null;
     const late = id === null ? undefined : composer.takeUnsent(id);
 
+    // The answer reaches the card it was sent from, whatever the page shows now.
     if ('failed' in answer || late !== undefined) {
-      setCard(key, { sending: false, error: late ?? ('failed' in answer ? String(answer.failed.body['error'] ?? 'Your message was not sent. Try again.') : 'Your message was not sent. Try again.') });
+      setCard(slot, { sending: false, error: late ?? ('failed' in answer ? String(answer.failed.body['error'] ?? 'Your message was not sent. Try again.') : 'Your message was not sent. Try again.') });
     } else {
-      postsOf(key).sentId = id;
-      setCard(key, { sending: false });
+      postsOf(slot).sentId = id;
+      setCard(slot, { sending: false });
     }
   };
   /** Moves a card to the step before or after, or by slug. */
@@ -323,14 +385,15 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       return;
     }
 
-    const typed = request.decisions.find((one) => one.id === decision)?.reason !== undefined ? (slice.get().requestValues.get(`${request.id}:reason`)?.trim() ?? '') : '';
+    const values = ownedBy(slice.get().requestValues, keyOf(current.id));
+    const typed = request.decisions.find((one) => one.id === decision)?.reason !== undefined ? (values.get(`${request.id}:reason`)?.trim() ?? '') : '';
     let answer: string | Record<string, string> | null = decision === null || typed === '' ? decision : { decision, reason: typed };
 
     if (decision === null) {
       const answers: Record<string, string> = {};
 
       for (const question of request.questions) {
-        const value = slice.get().requestValues.get(`${request.id}:${question.id}`)?.trim() ?? '';
+        const value = values.get(`${request.id}:${question.id}`)?.trim() ?? '';
 
         if (value === '') {
           showToast(`Answer "${question.question}" first.`);
@@ -362,9 +425,10 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       return 'This prompt has changed; answer the card again.';
     }
 
-    const typed = chosen.reason === undefined ? '' : (slice.get().requestValues.get(`${requestId}:reason`)?.trim() ?? '');
+    const target = cardTarget()!;
+    const typed = chosen.reason === undefined ? '' : (slice.get().requestValues.get(slotOf(target.owner, `${requestId}:reason`))?.trim() ?? '');
     const op = newOp();
-    const reply = await callRetrying(PERMISSION_ANSWER, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId: op, sessionId: current.id, launch: current.launch, requestId, decision, ...(typed === '' ? {} : { reason: typed }) }), SEND_RETRY_MS);
+    const reply = await callRetrying(PERMISSION_ANSWER, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, launch: current.launch, requestId, decision, ...(typed === '' ? {} : { reason: typed }) }), SEND_RETRY_MS);
 
     // The card shows why, in place, while it shows the same request.
     return 'failed' in reply ? String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its Console.') : null;
@@ -388,6 +452,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     }
 
     const sessionId = current.id;
+    const owner = keyOf(sessionId);
 
     promptAsking = true;
 
@@ -395,15 +460,17 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
     promptAsking = false;
 
-    if (session.session()?.id !== sessionId) {
+    // A read for another environment's session of the same ID is not this one's prompt: the next read is.
+    if (shownOwner() !== owner) {
+      void readPrompt();
       return;
     }
 
     const prompt = 'value' in answer ? answer.value.prompt : null;
     const shown = slice.get().prompt;
 
-    if (JSON.stringify(prompt) !== JSON.stringify(shown?.prompt ?? null) || shown?.sessionId !== sessionId) {
-      setPrompt({ sessionId, prompt, sending: shown?.sending === true && shown.sessionId === sessionId });
+    if (JSON.stringify(prompt) !== JSON.stringify(shown?.prompt ?? null) || shown?.owner !== owner) {
+      setPrompt({ owner, sessionId, prompt, sending: shown?.sending === true && shown.owner === owner });
     }
   };
   const promptTimer = setInterval(() => void readPrompt(), PROMPT_POLL_MS);
@@ -424,13 +491,16 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const answer = await callRoute(PROMPT_KEY, { scopeGen: session.scope()?.scopeGen ?? -1, opId: newOp(), sessionId: current.id, launch: current.launch, prompt: shown.prompt.id, key: key as PromptKeyName });
     const now = slice.get().prompt;
 
-    if ('value' in answer) {
+    // A warning of another environment's or session's shown since stays.
+    const stillShown = shownOwner() === shown.owner;
+
+    if (stillShown && 'value' in answer) {
       clearToast('warning');
-    } else {
+    } else if (stillShown && 'failed' in answer) {
       showToast(String(answer.failed.body['error'] ?? `The key was not sent to the session (status ${answer.failed.status}).`));
     }
 
-    if (press === presses && now?.sessionId === shown.sessionId) {
+    if (press === presses && now?.owner === shown.owner) {
       setPrompt({ ...now, sending: false });
     }
 
@@ -442,35 +512,65 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
    */
   const commentCard = (key: string, slug: string, text: string, keepStep: boolean): void => {
     const card = cardNow(key);
+    const target = cardTarget();
 
-    if (card === null) {
+    if (card === null || target === null) {
       return;
     }
 
+    const slot = slotOf(target.owner, key);
     const before = cardDraftOf(key);
     const commented = setComment(card, before, slug, text);
     const draft = keepStep && before !== undefined ? { ...commented, step: before.step } : commented;
-    const target = cardTarget();
 
     // Held as this page's until a card-draft carries it, whatever `questions` events come meanwhile.
-    postsOf(key).unsent = true;
+    postsOf(slot).unsent = true;
     // Next and Send follow the comment, since a comment alone answers the question: the card draws again only when that changes, as the
     // field already shows what was typed.
-    setCard(key, { local: draft }, picked(before?.picks[slug]) === picked(draft.picks[slug]));
+    setCard(slot, { local: draft }, picked(before?.picks[slug]) === picked(draft.picks[slug]));
+    keepOnDevice(target.owner, target.sessionId, key, draft);
 
-    if (target === null) {
+    // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
+    clearTimeout(commentTimers.get(slot)?.timer);
+    commentTimers.set(slot, { target, key, timer: setTimeout(() => setDraft(key, shownCard(slot).local ?? draft, true, target), COMMENT_SETTLE_MS) });
+  };
+  /** Drops what was typed for the shown session's requests and permission cards that ended, so a secret answer goes with its request. */
+  const dropEnded = (): void => {
+    const current = session.session();
+    const all = slice.get().requestValues;
+
+    if (current === null || all.size === 0) {
       return;
     }
 
-    keepOnDevice(target.sessionId, key, draft);
+    const prefix = slotOf(keyOf(current.id), '');
+    const open = [...current.interactions.flatMap((one) => (one.shape === 'request' ? [one.id] : [])), ...(current.permissions ?? []).map((one) => one.id)].map((id) => `${prefix}${id}:`);
+    const kept = new Map([...all].filter(([slot]) => !slot.startsWith(prefix) || open.some((field) => slot.startsWith(field))));
 
-    // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
-    const id = `${target.sessionId} ${key}`;
+    if (kept.size !== all.size) {
+      write({ ...slice.get(), requestValues: kept });
+    }
+  };
+  /** The owner shown last and its secret questions' fields, whose answers are dropped once the page shows another session. */
+  let left: { owner: string | null; secret: string[] } = { owner: null, secret: [] };
+  const leaveSecrets = (): void => {
+    const owner = shownOwner();
 
-    clearTimeout(commentTimers.get(id)?.timer);
-    commentTimers.set(id, { target, key, timer: setTimeout(() => setDraft(key, shownCard(key).local ?? draft, true, target), COMMENT_SETTLE_MS) });
+    if (owner !== left.owner && left.owner !== null && left.secret.length > 0) {
+      const gone = new Set(left.secret.map((field) => slotOf(left.owner!, field)));
+      const all = slice.get().requestValues;
+
+      if ([...gone].some((slot) => all.has(slot))) {
+        write({ ...slice.get(), requestValues: new Map([...all].filter(([slot]) => !gone.has(slot))) });
+      }
+    }
+
+    const secret = (session.session()?.interactions ?? []).flatMap((one) => (one.shape === 'request' ? one.questions.filter((question) => question.secret === true).map((question) => `${one.id}:${question.id}`) : []));
+
+    left = { owner, secret };
   };
   let flushing: Promise<unknown> | null = null;
+  let shownMemo: { owner: string | null; cardsFrom: ReadonlyMap<string, CardDraft>; valuesFrom: ReadonlyMap<string, string>; cards: ReadonlyMap<string, CardDraft>; requestValues: ReadonlyMap<string, string> } | null = null;
 
   // The server's drafts hold what this page changed once they carry the draft it sent last; the prompt is read again for each session shown.
   const stopFollowing = session.subscribe((next, before) => {
@@ -483,6 +583,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     }
 
     if (next.session !== before.session) {
+      dropEnded();
+      leaveSecrets();
       void readPrompt();
     }
   });
@@ -499,6 +601,19 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
   return {
     // ---- Selectors ----
     get: slice.get,
+    /** The owner of what is typed for the session shown (environment and session), null while none shows. */
+    owner: shownOwner,
+    /** The cards' and the requests' fields of the session shown, by their own keys; the same maps while they stay. */
+    shown: (): { cards: ReadonlyMap<string, CardDraft>; requestValues: ReadonlyMap<string, string> } => {
+      const owner = shownOwner();
+      const { cards, requestValues } = slice.get();
+
+      if (shownMemo === null || shownMemo.owner !== owner || shownMemo.cardsFrom !== cards || shownMemo.valuesFrom !== requestValues) {
+        shownMemo = { owner, cardsFrom: cards, valuesFrom: requestValues, cards: ownedBy(cards, owner), requestValues: ownedBy(requestValues, owner) };
+      }
+
+      return shownMemo;
+    },
     /** Runs `listener` after each change the page has to draw; a change it already shows, as a comment typed, runs none. */
     subscribe: (listener: (next: Asked, before: Asked) => void): (() => void) => slice.subscribe((next, before) => quiet || listener(next, before)),
 
@@ -510,14 +625,15 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       send: (key: string): void => void sendCard(key),
       dismiss: (key: string, slug: string): void => {
         const current = session.session();
+        const target = cardTarget();
 
-        if (current !== null) {
+        if (current !== null && target !== null) {
           const op = newOp();
 
           // Tried again with its opId after a lost answer, so a dismissal the server made is not refused as already dismissed.
-          void callRetrying(CARD_DISMISS, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId: op, sessionId: current.id, card: key, slug }), SEND_RETRY_MS).then((answer) => {
+          void callRetrying(CARD_DISMISS, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, card: key, slug }), SEND_RETRY_MS).then((answer) => {
             if ('failed' in answer) {
-              setCard(key, { error: String(answer.failed.body['error'] ?? 'The question was not skipped.') });
+              setCard(slotOf(target.owner, key), { error: String(answer.failed.body['error'] ?? 'The question was not skipped.') });
             }
           });
         }
@@ -585,10 +701,14 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     pressPromptKey: (key: string): void => void pressPromptKey(key),
     /** A request's option chosen, drawn at once, or its field typed in, which the field already shows. */
     requestValue: (field: string, value: string, redraw: boolean): void => {
-      const requestValues = new Map(slice.get().requestValues);
+      const owner = shownOwner();
 
-      requestValues.set(field, value);
-      write({ ...slice.get(), requestValues }, !redraw);
+      if (owner !== null) {
+        const requestValues = new Map(slice.get().requestValues);
+
+        requestValues.set(slotOf(owner, field), value);
+        write({ ...slice.get(), requestValues }, !redraw);
+      }
     },
     answerRequest: (requestId: string, decision: string | null): void => void answerRequest(requestId, decision),
     answerPermission,
@@ -614,14 +734,15 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     },
     /** A message this page sent that was not sent, with why: a card's answer goes back to its card; true when it was one. */
     notSent(messageId: string, error: string): boolean {
-      const key = [...posts].find(([, one]) => one.sentId === messageId)?.[0];
+      const owner = shownOwner();
+      const slot = owner === null ? undefined : [...posts].find(([one, sent]) => one.startsWith(slotOf(owner, '')) && sent.sentId === messageId)?.[0];
 
-      if (key === undefined) {
+      if (slot === undefined) {
         return false;
       }
 
-      postsOf(key).sentId = null;
-      setCard(key, { error });
+      postsOf(slot).sentId = null;
+      setCard(slot, { error });
       return true;
     },
     /**

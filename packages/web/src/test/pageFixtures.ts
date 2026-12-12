@@ -119,13 +119,14 @@ export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup
 /** What the timeline draws beside the page's state: the folds open, what the interactions draw and where pictures are read, none at first. */
 export interface TimelineUi {
   open: Set<string>;
+  owner: string | null;
   cards: Map<string, CardDraftShown>;
   requestValues: Map<string, string>;
   prompt: ShownPrompt | null;
   dictation: CardDictationState | null;
   place: ReplyPlace | null;
 }
-export const timelineUi = (): TimelineUi => ({ open: new Set(), cards: new Map(), requestValues: new Map(), prompt: null, dictation: null, place: null });
+export const timelineUi = (): TimelineUi => ({ open: new Set(), owner: null, cards: new Map(), requestValues: new Map(), prompt: null, dictation: null, place: null });
 /** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
 export const timelineOf = (state: Shown, ui: TimelineUi, now = Date.now()) =>
   h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline({ ...state, ...ui, asker: askerOf(state.header, state.session), drafting: false, now }, timelineHandlers(), cardHandlers()));

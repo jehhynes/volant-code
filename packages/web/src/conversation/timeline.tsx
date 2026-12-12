@@ -353,6 +353,8 @@ export interface TimelineData {
   readonly asker: string;
   readonly drafting: boolean;
   readonly prompt: ShownPrompt | null;
+  /** The environment and session what is typed belongs to, so a card or request of another with the same ID is drawn anew. */
+  readonly owner: string | null;
   readonly cards: ReadonlyMap<string, CardDraft>;
   readonly requestValues: ReadonlyMap<string, string>;
   /** The cards' mic (cardDictation.ts); null where the browser has no speech recognition. */
@@ -480,10 +482,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
         </ol>
       )}
       {(state.session.permissions ?? []).map((card) => (
-        <PermissionCardView key={card.id} card={card} session={state.session} who={state.asker} values={state.requestValues} actions={actions} now={() => Date.now()} />
+        <PermissionCardView key={`${state.owner ?? ''} ${card.id}`} card={card} session={state.session} who={state.asker} values={state.requestValues} actions={actions} now={() => Date.now()} />
       ))}
       {requests.length > 0
-        ? requests.map((request) => <Request key={request.id} request={request} values={state.requestValues} session={state.session} />)
+        ? requests.map((request) => <Request key={`${state.owner ?? ''} ${request.id}`} request={request} values={state.requestValues} session={state.session} />)
         : shownPrompt?.prompt != null && terminalPrompt !== undefined
           ? <Prompt prompt={shownPrompt.prompt} title={terminalPrompt.title} waitingFor={state.session.waitingFor} sending={shownPrompt.sending} />
           : null}
