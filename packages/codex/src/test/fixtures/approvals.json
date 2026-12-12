@@ -1,0 +1,76 @@
+{
+  "command": {
+    "method": "item/commandExecution/requestApproval",
+    "id": 0,
+    "params": {
+      "kind": "command",
+      "threadId": "thread-1",
+      "turnId": "01a26a78-6faa-78f2-bd62-e18e7168d7cf",
+      "itemId": "exec-f1709e4f-1f9b-4068-80a1-105ce7736396",
+      "startedAtMs": 1797082614749,
+      "environmentId": "local",
+      "command": "\"C:\\\\Users\\\\operator\\\\AppData\\\\Local\\\\Microsoft\\\\WindowsApps\\\\pwsh.exe\" -Command 'echo c1 > c1.txt'",
+      "cwd": "D:\\git\\widgets",
+      "commandActions": [
+        {
+          "type": "unknown",
+          "command": "echo c1 > c1.txt"
+        }
+      ],
+      "proposedExecpolicyAmendment": [
+        "C:\\Users\\operator\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "-Command",
+        "echo c1 > c1.txt"
+      ],
+      "availableDecisions": [
+        "accept",
+        {
+          "acceptWithExecpolicyAmendment": {
+            "execpolicy_amendment": [
+              "C:\\Users\\operator\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+              "-Command",
+              "echo c1 > c1.txt"
+            ]
+          }
+        },
+        "cancel"
+      ]
+    }
+  },
+  "fileChangeStarted": {
+    "method": "item/started",
+    "params": {
+      "item": {
+        "type": "fileChange",
+        "id": "exec-38f2a6da-71cd-4f15-8b9f-e9d36dcd2bfa",
+        "changes": [
+          {
+            "path": "D:\\git\\widgets\\c4.txt",
+            "kind": {
+              "type": "add"
+            },
+            "diff": "hi\n"
+          }
+        ],
+        "status": "inProgress",
+        "startedAtMs": 1797082680493,
+        "completedAtMs": null
+      },
+      "threadId": "thread-1",
+      "turnId": "01a26a79-8054-7093-9816-58b8eadb82f8",
+      "startedAtMs": 1797082680493
+    }
+  },
+  "fileChange": {
+    "method": "item/fileChange/requestApproval",
+    "id": 2,
+    "params": {
+      "threadId": "thread-1",
+      "turnId": "01a26a79-8054-7093-9816-58b8eadb82f8",
+      "itemId": "exec-38f2a6da-71cd-4f15-8b9f-e9d36dcd2bfa",
+      "startedAtMs": 1797082680803,
+      "reason": null,
+      "grantRoot": null
+    }
+  }
+}

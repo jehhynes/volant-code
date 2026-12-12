@@ -10,6 +10,8 @@ import { CodexConversationAdapter, codexContext, codexParts } from '../adapter.j
 import { threadRecord } from '../../sessions/record.js';
 
 const recorded = JSON.parse(readFileSync(new URL('../../test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
+/** Approval requests recorded from Codex CLI 0.177.1's app-server (`fixtures/README.md`). */
+const approvals = JSON.parse(readFileSync(new URL('../../test/fixtures/approvals.json', import.meta.url), 'utf8')) as { command: Json; fileChangeStarted: Json; fileChange: Json };
 const START = { model: 'gpt-a', effort: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' };
 
 const thread = (patch: Partial<Session> = {}): Session =>
@@ -147,25 +149,59 @@ describe("Codex's conversation adapter", () => {
     const [question, permission, other] = c.adapter.requests(thread());
 
     expect([question?.kind, permission?.kind, other?.kind]).toEqual(['question', 'permission', 'unsupported']);
-    expect(permission).toMatchObject({
-      shape: 'request',
-      id: '1:4',
-      title: 'npm test',
-      // A decision Codex adds later shows by its own name.
-      decisions: [{ id: 'accept', label: 'Allow once' }, { id: 'acceptForSession', label: 'Allow for this session' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Cancel' }, { id: 'later', label: 'later' }],
-    });
-    await expect(c.adapter.answer(thread(), permission!.id, 'always')).rejects.toThrow('Choose one of the offered decisions.');
+    // A command offers Allow once and Codex's own refusal; a plain decline, a session grant meant for files and a decision Codex adds later are
+    // not offered, nor answerable by their IDs.
+    expect(permission).toMatchObject({ shape: 'request', id: '1:4', title: 'npm test', decisions: [{ id: 'd0', label: 'Allow once' }, { id: 'd3', label: 'Deny and stop' }] });
+    for (const hidden of ['d1', 'd2', 'd4', 'accept']) await expect(c.adapter.answer(thread(), permission!.id, hidden)).rejects.toThrow('Choose one of the offered decisions.');
     await expect(c.adapter.answer(thread(), question!.id, {})).rejects.toThrow('Answer every question.');
     await expect(c.adapter.answer(thread(), other!.id, 'x')).rejects.toThrow('Answer this Codex request in its terminal.');
-    await c.adapter.answer(thread(), permission!.id, 'accept');
+    await c.adapter.answer(thread(), permission!.id, 'd0');
     expect(c.appServer.respond).toHaveBeenCalledWith(4, { decision: 'accept' });
-    await expect(c.adapter.answer(thread(), permission!.id, 'accept')).rejects.toThrow('This Codex request is no longer pending.');
+    await expect(c.adapter.answer(thread(), permission!.id, 'd0')).rejects.toThrow('This Codex request is no longer pending.');
 
     c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 5 } });
     expect(c.adapter.requests(thread()).map((one) => one.id)).toEqual([question!.id]);
     c.appServer.generation = 2;
     expect(c.adapter.requests(thread())).toEqual([]);
     expect(c.changed()).toBeGreaterThan(0);
+  });
+
+  it("offers a recorded command approval's Allow once and Deny and stop, leaving its execpolicy amendment out, and sends the chosen entry back", async () => {
+    const c = setup();
+
+    c.emit(approvals.command);
+    const [command] = c.adapter.requests(thread());
+
+    expect(command).toMatchObject({ kind: 'permission', decisions: [{ id: 'd0', label: 'Allow once' }, { id: 'd2', label: 'Deny and stop' }] });
+    await expect(c.adapter.answer(thread(), command!.id, 'd1')).rejects.toThrow('Choose one of the offered decisions.');
+    await c.adapter.answer(thread(), command!.id, 'd2');
+    expect(c.appServer.respond).toHaveBeenCalledWith(0, { decision: 'cancel' });
+  });
+
+  it('offers only the exact entries it knows: an object named like one, an inherited name or an unreadable list offers nothing', async () => {
+    const c = setup();
+    const offered = (availableDecisions: unknown, id: number) => {
+      c.emit({ method: 'item/fileChange/requestApproval', id, params: { threadId: 'thread-1', availableDecisions } });
+      return c.adapter.requests(thread()).find((one) => one.id === `1:${id}`)!;
+    };
+
+    const named = offered([{ acceptForSession: { scope: 'a' } }, 'toString', 'cancel'], 7);
+    expect(named.decisions).toEqual([{ id: 'd2', label: 'Deny and stop' }]);
+    for (const hidden of ['d0', 'd1']) await expect(c.adapter.answer(thread(), named.id, hidden)).rejects.toThrow('Choose one of the offered decisions.');
+    expect(offered({}, 8)).toMatchObject({ kind: 'unsupported', decisions: [] });
+    expect(c.appServer.respond).not.toHaveBeenCalled();
+  });
+
+  it('offers a recorded file change, which carries no decisions, Allow once, Allow these files for this session and Deny and stop, with its diff', async () => {
+    const c = setup();
+
+    c.emit(approvals.fileChangeStarted);
+    c.emit(approvals.fileChange);
+    const [change] = c.adapter.requests(thread());
+
+    expect(change).toMatchObject({ kind: 'permission', title: 'Codex needs permission\n\nD:\\git\\widgets\\c4.txt\nhi\n', decisions: [{ id: 'd0', label: 'Allow once' }, { id: 'd1', label: 'Allow these files for this session' }, { id: 'd2', label: 'Deny and stop' }] });
+    await c.adapter.answer(thread(), change!.id, 'd1');
+    expect(c.appServer.respond).toHaveBeenCalledWith(2, { decision: 'acceptForSession' });
   });
 
   it("measures the thread's context from its token usage, answers its details, and notes a settings change made outside Volant Code and its return", async () => {

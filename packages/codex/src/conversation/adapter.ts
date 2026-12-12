@@ -15,8 +15,16 @@ import { isThread } from '../view.js';
 /** How long an interrupt waits for Codex to report its turn completed. */
 export const INTERRUPT_MS = 30_000;
 const UNKNOWN = 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.';
-/** The labels of an approval's decisions Codex names; another decision shows by its name. */
-const DECISIONS: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Allow for this session', decline: 'Deny', cancel: 'Cancel' };
+/**
+ * The decisions Volant Code offers on an approval, by its method and the `availableDecisions` entry, a decision's name, with their labels; Codex
+ * sends no `availableDecisions` on a file change, which gets these in this order. `decline` is never offered: Codex's own refusal is `cancel`, which
+ * also ends the turn. The object entry `acceptWithExecpolicyAmendment` saves a prefix rule where Codex keeps its rules, a place not measured yet, so
+ * it is not offered either.
+ */
+const DECISIONS = new Map<string, ReadonlyMap<string, string>>([
+  ['item/commandExecution/requestApproval', new Map([['accept', 'Allow once'], ['cancel', 'Deny and stop']])],
+  ['item/fileChange/requestApproval', new Map([['accept', 'Allow once'], ['acceptForSession', 'Allow these files for this session'], ['cancel', 'Deny and stop']])],
+]);
 
 export interface CodexConversationDeps {
   appServer: AppServer;
@@ -36,7 +44,8 @@ export interface CodexConversationDeps {
 export class CodexConversationAdapter implements ConversationAdapter {
   #logs = new Map<string, ConversationSink>();
   #followed = new Map<string, string>();
-  #requests = new Map<string, { sessionId: string; generation: number; nativeId: string | number; method: string; params: Json; view: NativeRequest }>();
+  /** Open requests by ID; `entries` holds each `availableDecisions` entry by its ID, and an offered one is sent back unchanged as the answer. */
+  #requests = new Map<string, { sessionId: string; generation: number; nativeId: string | number; method: string; params: Json; entries: Map<string, unknown>; view: NativeRequest }>();
   #commands = new Map<string, SlashCommand[]>();
   #skillPaths = new Map<string, Map<string, string>>();
   #retryAt = new Map<string, number>();
@@ -263,11 +272,17 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const question = method === 'item/tool/requestUserInput';
       const permission = method === 'item/commandExecution/requestApproval' || method === 'item/fileChange/requestApproval';
       const questions = Array.isArray(params['questions']) ? params['questions'].map(object).map(q => ({ id: String(q['id']), question: String(q['question'] ?? q['header'] ?? ''), options: Array.isArray(q['options']) ? q['options'].map(o => String(object(o)['label'] ?? '')) : [], ...(q['isSecret'] === true ? { secret: true } : {}) })) : [];
-      const available = Array.isArray(params['availableDecisions']) ? params['availableDecisions'].filter((d): d is string => typeof d === 'string') : ['accept', 'decline', 'cancel'];
+      // Every entry keeps an ID of its own, an object one too, since two can share a kind; only those Volant Code offers show. A list that is
+      // present but not a list offers nothing.
+      const offered = DECISIONS.get(method) ?? new Map<string, string>();
+      const listed = params['availableDecisions'];
+      const available: unknown[] = listed === undefined || listed === null ? [...offered.keys()] : Array.isArray(listed) ? listed : [];
+      const entries = new Map(available.map((entry, index) => [`d${index}`, entry] as const));
       const file = this.#toolItems.get(`${session.id}:${String(params['itemId'])}`);
       const diffs = Array.isArray(file?.['changes']) ? file['changes'].map(object).map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') : '';
       const title = [String(params['command'] ?? params['reason'] ?? (question ? 'Codex has a question' : 'Codex needs permission')), diffs, params['additionalPermissions'] === undefined ? '' : JSON.stringify(params['additionalPermissions']), params['networkApprovalContext'] === undefined ? '' : JSON.stringify(params['networkApprovalContext'])].filter(Boolean).join('\n\n');
-      this.#requests.set(id, { sessionId: session.id, generation: this.deps.appServer.generation, nativeId: event['id'], method, params, view: { shape: 'request', id, kind: question ? 'question' : permission && available.length > 0 ? 'permission' : 'unsupported', title, questions, decisions: available.map(decision => ({ id: decision, label: DECISIONS[decision] ?? decision })) } });
+      const decisions = [...entries].flatMap(([decision, entry]) => { const label = typeof entry === 'string' ? offered.get(entry) : undefined; return label === undefined ? [] : [{ id: decision, label }]; });
+      this.#requests.set(id, { sessionId: session.id, generation: this.deps.appServer.generation, nativeId: event['id'], method, params, entries, view: { shape: 'request', id, kind: question ? 'question' : permission && decisions.length > 0 ? 'permission' : 'unsupported', title, questions, decisions } });
       this.deps.viewChanged();
     }
   }
@@ -277,7 +292,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (request === undefined || request.sessionId !== session.id || request.generation !== this.deps.appServer.generation) throw new Error('This Codex request is no longer pending.');
     if (request.view.kind === 'permission') {
       if (typeof answer !== 'string' || !request.view.decisions.some(decision => decision.id === answer)) throw new Error('Choose one of the offered decisions.');
-      await this.deps.appServer.respond(request.nativeId, { decision: answer });
+      await this.deps.appServer.respond(request.nativeId, { decision: request.entries.get(answer) });
     } else if (request.view.kind === 'question') {
       const answers = object(answer);
       if (request.view.questions.some(q => typeof answers[q.id] !== 'string' || String(answers[q.id]).trim() === '')) throw new Error('Answer every question.');

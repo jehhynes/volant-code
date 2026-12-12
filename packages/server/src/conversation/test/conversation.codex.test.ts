@@ -256,7 +256,7 @@ describe('Codex conversation adapter and shared service',()=>{
   it('replays native question cards and answers only a pending request in the current window and connection',async()=>{
     const p=setup();await p.service.poll();p.emit(recorded.question);
     const requests=p.adapter().requests(p.store.sessions.session('s1')!);
-    expect(requests).toEqual([{shape:'request',id:'1:0',kind:'question',title:'Codex has a question',questions:[{id:'color',question:'Which color do you choose?',options:['Red','Blue']}],decisions:[{id:'accept',label:'Allow once'},{id:'decline',label:'Deny'},{id:'cancel',label:'Cancel'}]}]);
+    expect(requests).toEqual([{shape:'request',id:'1:0',kind:'question',title:'Codex has a question',questions:[{id:'color',question:'Which color do you choose?',options:['Red','Blue']}],decisions:[]}]);
     // The page gets the request as the session's interaction, with no prompt in a terminal to read.
     expect((p.pageEvents.hello(p.key) as {sessions:Array<{interactions:readonly unknown[]}>}).sessions[0]!.interactions).toEqual(requests);
     const answer={...p.body,requestId:'1:0',answer:{color:'Red'}};
@@ -296,10 +296,11 @@ describe('Codex conversation adapter and shared service',()=>{
 
   it('validates permission decisions, leaves unsupported requests visible for the terminal, and removes resolved requests',async()=>{
     const p=setup();await p.service.poll();
-    p.emit({method:'item/commandExecution/requestApproval',id:4,params:{threadId:'thread-1',command:'test command',availableDecisions:['accept','decline']}});
-    expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'acceptForSession'})).status).toBe(409);
-    expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'decline'})).status).toBe(200);
-    expect(p.appServer.respond).toHaveBeenCalledWith(4,{decision:'decline'});
+    p.emit({method:'item/commandExecution/requestApproval',id:4,params:{threadId:'thread-1',command:'test command',availableDecisions:['accept','decline','cancel']}});
+    // The offered decline (d1) is not Volant Code's to offer on a command.
+    expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'d1'})).status).toBe(409);
+    expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'d2'})).status).toBe(200);
+    expect(p.appServer.respond).toHaveBeenCalledWith(4,{decision:'cancel'});
     p.emit({method:'mcpServer/elicitation/request',id:5,params:{threadId:'thread-1',reason:'Choose in terminal'}});
     expect(p.adapter().requests(p.store.sessions.session('s1')!)[0]?.kind).toBe('unsupported');
     expect((await answerVia(p.service, {...p.body,requestId:'1:5',answer:'accept'})).status).toBe(409);
