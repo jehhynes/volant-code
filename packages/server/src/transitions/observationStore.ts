@@ -185,7 +185,7 @@ function applyRoster(store: ObservationStore, context: ObservationContext, event
 
     if (adopted !== null) {
       apply(adopted);
-      listed.set(change.sessionId, { sessionId: change.sessionId, state: change.state, detail: change.detail });
+      listed.set(change.sessionId, { sessionId: change.sessionId, state: change.state, detail: change.detail, ...(change.started === true ? { started: true as const } : {}) });
     }
   }
 
@@ -194,7 +194,7 @@ function applyRoster(store: ObservationStore, context: ObservationContext, event
 
     if (found !== null) {
       write(store, context, found.steps);
-      apply(observeState(stateRecords(store, context, found.session), entry.state, entry.detail, entry.limit ?? null, now));
+      apply(observeState(stateRecords(store, context, found.session), entry.state, entry.detail, entry.limit ?? null, now, entry.started === true));
     }
   }
 
@@ -287,7 +287,7 @@ export function applyModeSwitch(store: ObservationStore, context: ObservationCon
 
   const { step } = event;
 
-  write(store, context, switchStepped(session!, step));
+  write(store, context, switchStepped(session!, step, now));
 
   if (step.step === 'failed' && step.ended === true) {
     const current = store.sessions.session(event.sessionId)!;

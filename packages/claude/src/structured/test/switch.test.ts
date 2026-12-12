@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ProviderEvent, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/provider';
+import type { MarkerReading, ProviderEvent, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 import type { HolderAccess, SessionEntry, TailOptions } from '@volant/holder';
 import { heldOf, heldRecord } from '../../sessions/record.js';
@@ -8,6 +8,7 @@ import { StructuredSessions } from '../live.js';
 import { ClaudeSwitch } from '../switch.js';
 import { ClaudeRunner } from '../dispatch.js';
 import { CodeModeRunner } from '../../sessions/codeMode.js';
+import { START_PROMPT } from '../../view.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
@@ -24,6 +25,8 @@ function session(patch: Partial<Session> = {}): Session {
 class Host {
   launch: string | null = 'L1';
   starting = false;
+  /** What the running leg's screen shows. */
+  screen = '';
   work = { background_tasks: 0, session_crons: 0 };
   readonly killed: Array<string | undefined> = [];
   readonly writes: string[] = [];
@@ -56,6 +59,7 @@ class Host {
         }
       },
       ack: async () => {},
+      screen: async () => ({ head: '', text: this.screen }),
       tail: async (options: TailOptions) => {
         this.#tail = options;
         options.onReplayed?.();
@@ -80,12 +84,13 @@ const ACTION: SwitchAction = { sessionId: 's1', to: 'terminal', launchId: 'L1', 
  * A switch over session s1 stored as `patch` says, with the flow's step check (launch and record) applied to it as the flow applies it, and a
  * runner whose resume spawns the other leg under the switch's launch.
  */
-async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ sessionId: string; pid?: number }> | { error: string }; leftovers?: Array<{ pid: number; created: string }> } = {}) {
+async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ sessionId: string; pid?: number }> | { error: string }; leftovers?: Array<{ pid: number; created: string }>; unmarked?: boolean } = {}) {
   const host = new Host();
   let stored: Session | null = session(patch);
   const steps: SwitchStep[] = [];
   const sent: ProviderEvent[] = [];
   const resumes: Array<{ mode: string | undefined; launch: string | undefined }> = [];
+  let clock = 100_000;
   const sessions = new StructuredSessions({ holder: async () => ({ holder: host.access() }), session: () => stored, send: () => {}, ending: () => false, transcriptLimit: () => null, now: () => 0, log: () => {} });
   const apply = (step: SwitchStep): string | null => {
     if (stored === null || stored.launchId !== step.expectedLaunch) return 'The session runs under another launch now.';
@@ -101,7 +106,9 @@ async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ s
       return { launchId: launch! };
     }),
     leftovers: vi.fn(async () => options.leftovers ?? []),
-    markers: () => new Map(),
+    // A terminal leg's SessionStart marks its launch once it runs, unless `unmarked`.
+    markers: (legs: Session[]): Map<string, MarkerReading> =>
+      new Map(legs.filter((leg) => !options.unmarked && heldOf(leg)?.mode === 'terminal' && leg.launchId === host.launch && !host.starting).map((leg) => [leg.nativeSessionId!, { at: 1, observed: { state: 'idle' as const, detail: null } }])),
     heldActivity: async (): Promise<{ clients: number; lastInputAt: number | null }> => ({ clients: 0, lastInputAt: null }),
   };
   const switches = new ClaudeSwitch({
@@ -115,8 +122,10 @@ async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ s
       sent.push(event);
       apply(event.step);
     },
-    now: () => 100_000,
-    sleep: async () => {},
+    now: () => clock,
+    sleep: async (ms: number) => {
+      clock += ms;
+    },
     log: () => {},
   });
 
@@ -145,6 +154,74 @@ describe("a switch of a Claude session's mode (§10)", () => {
     expect(host.killed).toEqual(['L1']);
     expect(resumes).toEqual([{ mode: 'terminal', launch: 'L2' }]);
     expect(stored()).toMatchObject({ launchId: 'L2', providerRecord: heldRecord(false, 'terminal') });
+  });
+
+  it('shows the terminal leg waiting on its start prompt until it starts, as a start does', async () => {
+    const prompted = await setup({}, { unmarked: true });
+
+    prompted.runner.resumeHeld.mockImplementationOnce(async (_target, _mode, _label, launch) => {
+      prompted.host.launch = launch ?? null;
+      prompted.host.screen = 'Do you trust the files in this folder?\n❯ 1. Yes, proceed\nEnter to confirm · Esc to cancel';
+      return { launchId: launch! };
+    });
+    expect(await prompted.run()).toBeNull();
+    expect(prompted.steps.at(-1)).toMatchObject({ step: 'done', launchId: 'L2', startPrompt: START_PROMPT });
+
+    // A leg that marks its launch has started; so has one with neither a marker nor a prompt past the start-prompt wait, as with hooks off.
+    const marked = await setup();
+
+    expect(await marked.run()).toBeNull();
+    expect(marked.steps.at(-1)).not.toHaveProperty('startPrompt');
+
+    const silent = await setup({}, { unmarked: true });
+
+    expect(await silent.run()).toBeNull();
+    expect(silent.steps.at(-1)).toMatchObject({ step: 'done' });
+    expect(silent.steps.at(-1)).not.toHaveProperty('startPrompt');
+  });
+
+  it('fails when the terminal leg exits as it starts, and leaves the switch to recovery when the holder stops answering then', async () => {
+    const exited = await setup({}, { unmarked: true });
+    let looks = 0;
+    const access = exited.host.access();
+
+    exited.host.access = () => ({ ...access, screen: async () => {
+      if (++looks === 1) exited.host.launch = null;
+      return { head: '', text: '' };
+    } }) as never;
+    expect(await exited.run()).toEqual({ error: expect.stringMatching(/exited as it started/) });
+    expect(exited.steps.map((one) => one.step)).toEqual(['begun', 'ended-old', 'failed']);
+    expect(exited.stored()).toMatchObject({ state: 'ended' });
+
+    const lost = await setup({}, { unmarked: true });
+    const lostAccess = lost.host.access();
+
+    lost.host.access = () => ({ ...lostAccess, screen: async () => {
+      throw new Error('The terminal host did not answer.');
+    } }) as never;
+    expect(await lost.run()).toEqual({ error: expect.stringMatching(/could not tell how the switch went/) });
+    expect(lost.steps.map((one) => one.step)).toEqual(['begun', 'ended-old']);
+    expect(heldOf(lost.stored()!)?.switching?.phase).toBe('starting');
+
+    // A Stop that took the switch during that read still ends the new leg under its launch.
+    const stopped = await setup({}, { unmarked: true });
+    const stoppedAccess = stopped.host.access();
+
+    stopped.host.access = () => ({ ...stoppedAccess, screen: async () => {
+      stopped.cancel();
+      throw new Error('The terminal host did not answer.');
+    } }) as never;
+    expect(await stopped.run()).toEqual({ error: expect.stringMatching(/was cancelled/) });
+    expect(stopped.host.killed).toEqual(['L1', 'L2']);
+  });
+
+  it('takes a terminal leg as started at once with hooks off, since no marker would say its prompt was answered', async () => {
+    const off = await setup({}, { unmarked: true });
+
+    (off.switches as unknown as { ports: { hooks: () => boolean } }).ports.hooks = () => false;
+    off.host.screen = 'Enter to confirm · Esc to cancel';
+    expect(await off.run()).toBeNull();
+    expect(off.steps.at(-1)).not.toHaveProperty('startPrompt');
   });
 
   it('refuses while a turn runs, and with background work until the operator agrees to end it (D4)', async () => {
@@ -274,11 +351,12 @@ describe('a switch whose outcome or quiet point moves while it runs (G-S)', () =
 });
 describe("a switch a stopped server left in the session's record (§10.2, G-S)", () => {
   /** Session s1 stored mid-switch from L1 to L2, in `phase`, with the holder running `launch` (null for none). */
-  async function leftAt(phase: 'ending' | 'starting', launch: string | null, options: { starting?: boolean; leftovers?: Array<{ pid: number; created: string }> } = {}) {
+  async function leftAt(phase: 'ending' | 'starting', launch: string | null, options: { starting?: boolean; leftovers?: Array<{ pid: number; created: string }>; screen?: string; unmarked?: boolean } = {}) {
     const record = heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase, tree: [{ pid: 900, created: '7' }] });
-    const one = await setup({ providerRecord: record }, options.leftovers === undefined ? {} : { leftovers: options.leftovers });
+    const one = await setup({ providerRecord: record }, { ...(options.leftovers === undefined ? {} : { leftovers: options.leftovers }), unmarked: options.unmarked === true });
 
     one.host.launch = launch;
+    one.host.screen = options.screen ?? '';
     one.host.starting = options.starting === true;
     await one.switches.recover([one.stored()!]);
     return one;
@@ -295,6 +373,35 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
 
   it('completes the switch when the holder runs the new leg, and waits while it is still starting or the holder cannot be read', async () => {
     expect((await leftAt('starting', 'L2')).steps).toMatchObject([{ step: 'done', launchId: 'L2' }]);
+    expect((await leftAt('starting', 'L2')).steps[0]).not.toHaveProperty('startPrompt');
+    expect((await leftAt('starting', 'L2', { screen: 'Enter to confirm · Esc to cancel', unmarked: true })).steps).toMatchObject([{ step: 'done', launchId: 'L2', startPrompt: START_PROMPT }]);
+    // Recovery looks once: no marker yet and no prompt on screen completes the switch as it is.
+    expect((await leftAt('starting', 'L2', { unmarked: true })).steps[0]).not.toHaveProperty('startPrompt');
+
+    // A screen the holder does not serve waits for the next read; a leg that exits during the look is settled as none running.
+    const unserved = await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) }, { unmarked: true });
+    const unservedAccess = unserved.host.access();
+
+    unserved.host.launch = 'L2';
+    unserved.host.access = () => ({ ...unservedAccess, screen: async () => {
+      throw new Error('The terminal host did not answer.');
+    } }) as never;
+    await unserved.switches.recover([unserved.stored()!]);
+    expect(unserved.steps).toEqual([]);
+
+    const exited = await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) }, { unmarked: true });
+    const exitedAccess = exited.host.access();
+
+    exited.host.launch = 'L2';
+    // Recovery's list finds it; the look after finds it gone.
+    exited.host.access = () => ({ ...exitedAccess, list: async () => {
+      const listed = await exitedAccess.list();
+
+      exited.host.launch = null;
+      return listed;
+    } }) as never;
+    await exited.switches.recover([exited.stored()!]);
+    expect(exited.steps).toMatchObject([{ step: 'failed', ended: true }]);
     expect((await leftAt('starting', 'L2', { starting: true })).steps).toEqual([]);
 
     const unread = await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) });

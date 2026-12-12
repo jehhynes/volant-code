@@ -51,14 +51,16 @@ export function switchStale(session: Session | null, step: SwitchStep): string |
  * A switch step's writes, once `switchStale` allowed it: each stores the provider's record; `done` also moves the session to its new launch,
  * with a usage-limit wait rebound to it so the server's continue reaches the new process, and drops the old process's tree.
  */
-export function switchStepped(session: Session, step: SwitchStep): SessionStep[] {
+export function switchStepped(session: Session, step: SwitchStep, now: number): SessionStep[] {
   if (step.step !== 'done') {
     return [{ type: 'session', sessionId: session.id, patch: { providerRecord: step.providerRecord } }];
   }
 
   const limit = session.rateLimit != null && session.rateLimit.launchId === step.expectedLaunch ? { rateLimit: { ...session.rateLimit, launchId: step.launchId } } : {};
+  // A new leg that waits on a prompt before it starts shows that wait until a read of its sessions sees it start, as a start does.
+  const waits = step.startPrompt === undefined ? {} : { state: 'waiting' as const, stateDetail: step.startPrompt, stateAt: now };
 
-  return [{ type: 'session', sessionId: session.id, patch: { providerRecord: step.providerRecord, launchId: step.launchId, lastTree: null, ...limit } }];
+  return [{ type: 'session', sessionId: session.id, patch: { providerRecord: step.providerRecord, launchId: step.launchId, lastTree: null, ...limit, ...waits } }];
 }
 
 /** What the flow reads of a session's provider view: what the session waits on. */
@@ -141,7 +143,7 @@ function asksInCard({ session, item, approval, questionCard }: StateRecords): bo
  * A live session's new state, from its provider's fast signal or a read of its sessions: the session's turn and the work item it settles. A turn that
  * ends at a limit keeps it until a turn ends without one; a new turn keeps it, so a limit hit again counts the attempts.
  */
-export function observeState(records: StateRecords, state: LiveState, given: string | null, limit: LimitReading | null, now: number): SessionChanges {
+export function observeState(records: StateRecords, state: LiveState, given: string | null, limit: LimitReading | null, now: number, started = false): SessionChanges {
   const { session, item, approval } = records;
   // A turn that ends asking lettered questions no message has answered waits on the operator's answer, not finished or blocked.
   const detail = state === 'idle' && given === null && asksInCard(records) ? QUESTION_CARD : given;
@@ -153,9 +155,16 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   const reopened = session.outcome === 'opened' ? { outcome: null, outcomeDetail: null } : {};
   const reading = TURN_ENDED.includes(state) ? (limit ?? (state === 'failed' && detail === 'rate_limit' ? UNREAD_LIMIT : null)) : undefined;
   const limited = reading === undefined ? {} : { rateLimit: reading === null ? null : limitFor(reading, session.rateLimit, session.launchId ?? null, now) };
+  // A prompt shown before the session started, as after a switch of its mode, is no turn: a turn after it begins as one after a turn end.
+  const prompted = records.waitsOn === 'start-prompt';
   // A new turn after the last one ended, as one the operator typed in the session's terminal.
-  const resumed = (state === 'running' || state === 'waiting') && (session.state === 'ended' || TURN_ENDED.includes(session.state));
+  const resumed = (state === 'running' || state === 'waiting') && (session.state === 'ended' || TURN_ENDED.includes(session.state) || prompted);
   const observations: SessionObservation[] = [{ sessionId: session.id, workItemId: session.workItemId, state: [session.state, state], ...(session.stateDetail === detail ? {} : { detail: [session.stateDetail, detail] }) }];
+
+  // Idle at the start after such a prompt ends no turn, so it settles nothing and keeps a usage-limit wait; a turn's own end after it does.
+  if (prompted && started && state === 'idle') {
+    return { steps: [{ type: 'session', sessionId: session.id, patch: { state, stateAt: now, stateDetail: detail, endedAt: null } }], observations };
+  }
   // stateAt must stay the `now` the work item steps below are applied at: limitFound tells a status this turn end wrote by statusAt === stateAt.
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { state, stateAt: now, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: now } : {}), ...reopened, ...limited } }];
   const current: Session = { ...session, state, stateDetail: detail, ...reopened, ...limited };

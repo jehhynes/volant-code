@@ -279,6 +279,8 @@ export interface ObservedSession {
   limit?: LimitReading;
   /** The ended session runs again under this new launch, as when a client outside Volant Code resumed it. */
   launchId?: string;
+  /** The state is only the session's start, as a held Claude session's SessionStart says, not the end of a turn. */
+  started?: true;
 }
 
 /** A held process's session under a new native ID, as after `/clear`, `/branch` or `/resume` in its terminal, with its own state. */
@@ -288,6 +290,8 @@ export interface IdentityChange {
   shortId: string;
   state: LiveState;
   detail: string | null;
+  /** The state is only the new ID's start, as `ObservedSession.started`. */
+  started?: true;
 }
 
 /** What a provider tells the flow about its sessions (`ProviderPorts.send`). */
@@ -350,7 +354,8 @@ export interface SwitchAction {
 export type SwitchStep =
   | { step: 'begun'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; providerRecord: ProviderRecord }
   | { step: 'ended-old'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; providerRecord: ProviderRecord }
-  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; launchId: string; providerRecord: ProviderRecord }
+  /** `startPrompt`: the new leg waits on a prompt before it starts; the session waits with this state detail, as a start's `startPrompt`. */
+  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; launchId: string; providerRecord: ProviderRecord; startPrompt?: string }
   | { step: 'failed'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; error: string; ended?: true; providerRecord: ProviderRecord };
 
 export type StopReason = 'operator' | 'release';

@@ -110,3 +110,24 @@ describe('a limit found after the turn ended', () => {
     expect(limitFound(session(), finished, USAGE, NOW)).toEqual([]);
   });
 });
+
+describe('a session that waited on a prompt before it started', () => {
+  const prompted = (patch: Partial<StateRecords> = {}) => records({ session: session({ state: 'waiting', stateDetail: 'start-prompt' }), waitsOn: 'start-prompt', ...patch });
+
+  it('takes idle at its start as no turn end, settling nothing and keeping its usage-limit wait', () => {
+    const limit = { ...USAGE, since: NOW, at: NOW, launchId: 'L2', attempts: 0, nextAt: NOW + 61 * MINUTE };
+    const changes = observeState(prompted({ session: session({ state: 'waiting', stateDetail: 'start-prompt', rateLimit: limit }) }), 'idle', null, null, NOW, true);
+
+    expect(changes.steps).toEqual([{ type: 'session', sessionId: 's1', patch: { state: 'idle', stateAt: NOW, stateDetail: null, endedAt: null } }]);
+  });
+
+  it("takes idle from a turn's own end after the prompt as that turn's end, and a turn after the prompt as a new one", () => {
+    expect(observeState(prompted(), 'idle', null, null, NOW).steps).toContainEqual({ type: 'work', item: item(), step: { type: 'end-run', session: expect.objectContaining({ state: 'idle' }) } });
+
+    const finished = item({ status: 'finished' });
+    const running = observeState(prompted({ item: finished }), 'running', null, null, NOW, true).steps;
+
+    expect(running[0]).toMatchObject({ patch: { state: 'running', turnAt: NOW } });
+    expect(running).toContainEqual({ type: 'work', item: finished, step: { type: 'status', patch: { status: 'running', error: null } } });
+  });
+});

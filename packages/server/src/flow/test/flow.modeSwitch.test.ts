@@ -39,6 +39,47 @@ describe('a switch of a session mode in the flow', () => {
     expect(h.store.ticketHistory(1)!.events.filter((event) => event.fact?.type === 'mode-switched').map((event) => event.fact)).toEqual([{ type: 'mode-switched', to: 'terminal' }]);
   });
 
+  it('shows a new leg that waits on a start prompt as waiting on it until a roster read sees it start, leaving the work item as it was', () => {
+    const { h, sessionId, launch, record: first } = running();
+    const status = h.store.work.workItem(1)!.status;
+
+    h.act({ type: 'mode-switch', sessionId, step: { step: 'done', to: 'terminal', expectedLaunch: launch, previousRecord: first, launchId: 'L2', providerRecord: record('done'), startPrompt: 'start-prompt' } });
+    expect(h.store.sessions.session(sessionId)).toMatchObject({ launchId: 'L2', state: 'waiting', stateDetail: 'start-prompt' });
+
+    h.act({ type: 'roster', sessions: [{ sessionId, state: 'idle', detail: null, started: true }] });
+    expect(h.store.sessions.session(sessionId)).toMatchObject({ state: 'idle', stateDetail: null });
+    expect(h.store.work.workItem(1)!.status).toBe(status);
+  });
+
+  it('keeps a usage-limit wait through a start prompt the switch showed, and reopens a settled task when a turn follows the prompt', () => {
+    const limited = running();
+    const resetsAt = limited.h.now + 60_000;
+
+    limited.h.act({ type: 'limit-found', sessionId: limited.sessionId, limit: { kind: 'usage', window: null, resetsAt, exact: true, cli: false, message: null } });
+    const status = limited.h.store.work.workItem(1)!.status;
+
+    limited.h.act({ type: 'mode-switch', sessionId: limited.sessionId, step: { step: 'done', to: 'terminal', expectedLaunch: limited.launch, previousRecord: limited.record, launchId: 'L2', providerRecord: record('done'), startPrompt: 'start-prompt' } });
+    limited.h.act({ type: 'roster', sessions: [{ sessionId: limited.sessionId, state: 'idle', detail: null, started: true }] });
+    expect(limited.h.store.sessions.session(limited.sessionId)).toMatchObject({ state: 'idle', rateLimit: { launchId: 'L2', resetsAt } });
+    expect(limited.h.store.work.workItem(1)!.status).toBe(status);
+
+    // The same through an ID the terminal moved to, as by /clear, whose SessionStart is its start.
+    const moved = running();
+    const movedResets = moved.h.now + 60_000;
+
+    moved.h.act({ type: 'limit-found', sessionId: moved.sessionId, limit: { kind: 'usage', window: null, resetsAt: movedResets, exact: true, cli: false, message: null } });
+    moved.h.act({ type: 'mode-switch', sessionId: moved.sessionId, step: { step: 'done', to: 'terminal', expectedLaunch: moved.launch, previousRecord: moved.record, launchId: 'L2', providerRecord: record('done'), startPrompt: 'start-prompt' } });
+    moved.h.act({ type: 'roster', sessions: [], identities: [{ sessionId: moved.sessionId, nativeSessionId: 'new-native-uuid', shortId: 'new-nati', state: 'idle', detail: null, started: true }] });
+    expect(moved.h.store.sessions.session(moved.sessionId)).toMatchObject({ state: 'idle', nativeSessionId: 'new-native-uuid', rateLimit: { resetsAt: movedResets } });
+
+    const { h, sessionId, launch, record: first } = running();
+
+    expect(h.store.work.workItem(1)!.status).not.toBe('running');
+    h.act({ type: 'mode-switch', sessionId, step: { step: 'done', to: 'terminal', expectedLaunch: launch, previousRecord: first, launchId: 'L2', providerRecord: record('done'), startPrompt: 'start-prompt' } });
+    h.act({ type: 'roster', sessions: [{ sessionId, state: 'running', detail: null }] });
+    expect(h.store.work.workItem(1)!.status).toBe('running');
+  });
+
   it('refuses a step whose launch or record moved on, as one that recovery or a later operation replaced, changing nothing', () => {
     const { h, sessionId, launch, record: first } = running();
 

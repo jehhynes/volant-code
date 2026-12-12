@@ -633,7 +633,7 @@ export class CodeModeRunner implements SessionRunner {
       const moved = candidates.length === 0 ? undefined : await this.confirmed(candidates, entry);
 
       if (moved !== undefined) {
-        identities.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }) });
+        identities.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }), ...(moved.event === 'SessionStart' && heldState(moved, session.promptless === true) !== null ? { started: true as const } : {}) });
       }
 
       if (marker !== undefined && session.stateDetail === START_PROMPT && heldOf(session)?.codeMode !== false) {
@@ -656,7 +656,7 @@ export class CodeModeRunner implements SessionRunner {
 
       const state = marker === undefined ? null : heldState(marker, session.promptless === true);
 
-      observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...tree });
+      observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...(state !== null && marker?.event === 'SessionStart' ? { started: true as const } : {}), ...tree });
     }
 
     // The idle limit ends a session after its turn; with hooks off no marker says whether a turn runs, so it ends one in any state. The

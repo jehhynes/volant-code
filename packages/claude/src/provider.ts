@@ -196,7 +196,7 @@ export function claudeProvider(deps: {
   const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId));
   const held = new HeldResume({ ...deps.held, runner });
 
-  const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });
+  const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, hooks: holder.hooks, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });
 
   const reports = new ClaudeReports(deps.reports);
   const stops = new ClaudeStop({

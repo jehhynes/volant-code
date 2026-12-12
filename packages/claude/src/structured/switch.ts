@@ -4,10 +4,10 @@ import type { ProviderRecord, Session, SessionMode } from '@volant/domain/model'
 import type { HolderAccess, HolderLookup, SessionEntry } from '@volant/holder';
 import type { SessionRunner } from '@volant/domain/contract/provider';
 import { INPUT_SETTLE_MS } from '../sessions/heldStop.js';
-import { NO_PIPES } from '../sessions/codeMode.js';
+import { NO_PIPES, START_PROMPT_MS, showsStartPrompt } from '../sessions/codeMode.js';
 import { heldOf, heldRecord, withRecord } from '../sessions/record.js';
 import type { HeldRecord } from '../sessions/record.js';
-import { NOT_HELD } from '../view.js';
+import { NOT_HELD, START_PROMPT } from '../view.js';
 import { initializeAnswer } from './stream.js';
 import type { StructuredSessions } from './live.js';
 import type { Roster } from './runner.js';
@@ -30,6 +30,8 @@ export interface ClaudeSwitchPorts {
   /** What a resume of the session starts with; null when no work item holds it. */
   launch(session: Session): ResumeLaunch | null;
   roster: Roster;
+  /** Whether Install hooks is on, so a terminal leg's marker says it started; without it only a prompt on screen is read. */
+  hooks?(): boolean;
   /** Tells the flow a step a recovery settles. */
   send(event: Extract<ProviderEvent, { type: 'mode-switch' }>): void;
   now(): number;
@@ -252,13 +254,26 @@ export class ClaudeSwitch {
       return fail(`The switch did not start ${WORDS[action.to]}. Send a message or Resume to start it.`);
     }
 
+    // A terminal leg is ready at its own launch's first marker; one that shows a prompt first, such as folder trust, waits on it, as a start does.
+    const start = action.to === 'terminal' ? await this.#startOf(holder!, { ...now, launchId: action.nextLaunchId, providerRecord: target.providerRecord }, operation) : 'ready';
+
     // Stop, Delete or the deadline may have taken the switch while the holder was read.
     if (!operation.current()) {
       await holder!.kill(session.id, action.nextLaunchId).catch(() => undefined);
       return fail(`The switch to ${WORDS[action.to]} was cancelled; send a message or Resume to start the session.`);
     }
 
-    const refusedDone = await settle({ step: 'done', to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, providerRecord: heldRecord(record.codeMode, action.to) });
+    if (start === 'unknown') {
+      return { error: `${UNKNOWN} The terminal host did not answer while the new leg started.` };
+    }
+
+    if (start === 'gone') {
+      return fail(`The switch did not start ${WORDS[action.to]}: it exited as it started. Send a message or Resume to start it.`);
+    }
+
+    const startPrompt = start === 'prompt';
+
+    const refusedDone = await settle({ step: 'done', to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, providerRecord: heldRecord(record.codeMode, action.to), ...(startPrompt ? { startPrompt: START_PROMPT } : {}) });
 
     if (refusedDone !== null) {
       await holder!.kill(session.id, action.nextLaunchId).catch(() => undefined);
@@ -272,6 +287,51 @@ export class ClaudeSwitch {
     }
 
     return null;
+  }
+
+  /**
+   * How the new terminal leg starts, as `CodeModeRunner`'s start check reads it: `ready` at its launch's first marker, `prompt` while its screen
+   * shows a prompt, such as folder trust, `gone` once it exited, `unknown` when the holder cannot be read. With neither a marker nor a prompt
+   * past the start-prompt wait, or once the switch was cancelled, it is `ready`, since only a prompt on screen says it waits; without
+   * `operation`, recovery's single look, the same holds at once.
+   */
+  async #startOf(holder: HolderAccess, leg: Session, operation: SessionOperation | null): Promise<'ready' | 'prompt' | 'gone' | 'unknown'> {
+    const until = this.ports.now() + START_PROMPT_MS;
+
+    // With hooks off no marker comes, and a prompt shown would never be seen answered, so the leg counts as started.
+    if (this.ports.hooks?.() === false) {
+      return 'ready';
+    }
+
+    for (;;) {
+      if (leg.nativeSessionId !== null && this.ports.runner.markers([leg]).has(leg.nativeSessionId)) {
+        return 'ready';
+      }
+
+      let screen: string;
+
+      try {
+        const entry = (await holder.list()).find((one) => one.session === leg.id && one.exitedAt === null && one.owner?.launch === leg.launchId);
+
+        if (entry === undefined) {
+          return 'gone';
+        }
+
+        screen = (await holder.screen(leg.id)).text;
+      } catch {
+        return 'unknown';
+      }
+
+      if (showsStartPrompt(screen)) {
+        return 'prompt';
+      }
+
+      if (operation === null || !operation.current() || this.ports.now() >= until) {
+        return 'ready';
+      }
+
+      await this.ports.sleep(POLL_MS);
+    }
   }
 
   /** Waits until the holder runs the new leg (not `starting`); false once it exited, null when the holder cannot tell. */
@@ -423,12 +483,19 @@ export class ClaudeSwitch {
         continue;
       }
 
-      if (entry !== undefined && launch === switching.next) {
-        step({ ...base, step: 'done', launchId: switching.next, providerRecord: heldRecord(record.codeMode, switching.to) });
+      // A new leg whose screen the holder does not serve waits for the next read; one that exited since the list is settled as none running.
+      const start = entry !== undefined && launch === switching.next && switching.to === 'terminal' ? await this.#startOf(found.holder, { ...session, launchId: switching.next, providerRecord: heldRecord(record.codeMode, switching.to) }, null) : 'ready';
+
+      if (start === 'unknown') {
         continue;
       }
 
-      if (entry !== undefined) {
+      if (entry !== undefined && launch === switching.next && start !== 'gone') {
+        step({ ...base, step: 'done', launchId: switching.next, providerRecord: heldRecord(record.codeMode, switching.to), ...(start === 'prompt' ? { startPrompt: START_PROMPT } : {}) });
+        continue;
+      }
+
+      if (entry !== undefined && start !== 'gone') {
         continue;
       }
 
