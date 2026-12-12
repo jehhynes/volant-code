@@ -369,6 +369,9 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
           ))}
         </div>
       </div>
+      {page.details?.map((detail) => (
+        <p class="settings-detail">{detail}</p>
+      ))}
       {page.notes.map((note) => (
         <p class="settings-note">{note}</p>
       ))}

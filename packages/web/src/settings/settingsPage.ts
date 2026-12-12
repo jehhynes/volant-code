@@ -277,6 +277,8 @@ export interface PageView {
   /** One line under the title saying what the page is for, or null. */
   lede: string | null;
   buttons: PageButton[];
+  /** Plain facts about the page, shown before its notes, which warn. */
+  details?: string[];
   notes: string[];
   errors: string[];
   message: string | null;

@@ -78,7 +78,8 @@ describe('Settings › Projects', () => {
     entry('+ New project').click();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(texts('.settings-note')).toEqual(['This environment: 6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f, https://pc.example.ts.net.']);
+    expect(texts('.settings-detail')).toEqual(['This environment: 6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f, https://pc.example.ts.net.']);
+    expect(texts('.settings-note')).toEqual([]);
 
     const box = host.querySelector<HTMLInputElement>('#settings-new-name')!;
 
@@ -89,7 +90,8 @@ describe('Settings › Projects', () => {
 
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'acme-storefront', managedBy: { id: HERE.id, address: HERE.address } } });
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('acme-storefront');
-    expect(texts('.settings-note')).toEqual(['Key: acme-storefront, fixed once created.', 'Managed by this environment.', 'It holds every source: github.', 'This environment: 6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f, https://pc.example.ts.net.']);
+    expect(texts('.settings-detail')).toEqual(['Key: acme-storefront, fixed once created.', 'It holds every source: github.', 'This environment: 6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f, https://pc.example.ts.net.']);
+    expect(texts('.settings-note')).toEqual(['Managed by this environment.']);
     expect(texts('.settings-nav-children[aria-label="Projects"] .settings-nav-label')).toEqual(['acme-storefront']);
     expect(buttons()).not.toContain('Use this environment');
 
@@ -105,11 +107,9 @@ describe('Settings › Projects', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('ACME Storefront');
+    expect(texts('.settings-detail')).toEqual(['Key: acme-storefront, fixed once created.', 'It holds every source; none is set up.', `This environment: ${HERE.id}, with no tailnet address while Tailscale is off or has not answered.`]);
     expect(texts('.settings-note')).toEqual([
-      'Key: acme-storefront, fixed once created.',
       `Names environment ${OTHER.id} at https://laptop.example.ts.net as the managing one; for now this environment still polls and starts the project's work.`,
-      'It holds every source; none is set up.',
-      `This environment: ${HERE.id}, with no tailnet address while Tailscale is off or has not answered.`,
       `This Volant Code folder was copied from environment ${OTHER.id} on another computer, so it has its own ID.`,
     ]);
     // The key is the page's own, not a field.
@@ -118,7 +118,7 @@ describe('Settings › Projects', () => {
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id } } });
-    expect(texts('.settings-note')[1]).toBe('Managed by this environment.');
+    expect(texts('.settings-note')[0]).toBe('Managed by this environment.');
     expect(buttons()).not.toContain('Use this environment');
 
     press('Remove project');
@@ -132,7 +132,7 @@ describe('Settings › Projects', () => {
     entry('ACME Storefront').click();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(texts('.settings-note')[1]).toBe('No managing environment is named, so this environment manages the project.');
+    expect(texts('.settings-note')[0]).toBe('No managing environment is named, so this environment manages the project.');
     expect(texts('.settings-nav-children[aria-label="Projects"] .settings-nav-label')).toEqual(['ACME Storefront']);
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
@@ -144,7 +144,7 @@ describe('Settings › Projects', () => {
     entry('ACME Storefront').click();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(texts('.settings-note')[1]).toBe('Managed by this environment.');
+    expect(texts('.settings-note')[0]).toBe('Managed by this environment.');
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id, address: HERE.address } } });

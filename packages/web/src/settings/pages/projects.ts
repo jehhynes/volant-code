@@ -14,16 +14,14 @@ export function managedHere(environment: EnvironmentInfo): JsonObject {
   return { id: environment.id, ...(environment.address === null ? {} : { address: environment.address }) };
 }
 
-/** Where this environment is, and what it was copied from. */
-function environmentNotes(environment: EnvironmentInfo | undefined): string[] {
-  if (environment === undefined) {
-    return [];
-  }
+/** Where this environment is. */
+function environmentLines(environment: EnvironmentInfo | undefined): string[] {
+  return environment === undefined ? [] : [`This environment: ${environment.id}, ${environment.address ?? 'with no tailnet address while Tailscale is off or has not answered'}.`];
+}
 
-  return [
-    `This environment: ${environment.id}, ${environment.address ?? 'with no tailnet address while Tailscale is off or has not answered'}.`,
-    ...(environment.copiedFrom === null ? [] : [`This Volant Code folder was copied from environment ${environment.copiedFrom} on another computer, so it has its own ID.`]),
-  ];
+/** What this folder was copied from, a warning. */
+function copiedNotes(environment: EnvironmentInfo | undefined): string[] {
+  return environment?.copiedFrom == null ? [] : [`This Volant Code folder was copied from environment ${environment.copiedFrom} on another computer, so it has its own ID.`];
 }
 
 /** Which environment `managedBy` names, and whether Use this environment would change it: a missing entry, another ID or another address. */
@@ -82,7 +80,10 @@ export const PROJECTS: SettingsPage = {
 
       const name = getAt(state.value ?? undefined, `projects.${key}.name`);
 
-      return settingsPage(state, typeof name === 'string' && name.trim() !== '' ? name : key, projectFields(state, key), buttons, [`Key: ${key}, fixed once created.`, manager.note, sourcesNote(state), ...environmentNotes(environment)], LEDE);
+      return {
+        ...settingsPage(state, typeof name === 'string' && name.trim() !== '' ? name : key, projectFields(state, key), buttons, [manager.note, ...copiedNotes(environment)], LEDE),
+        details: [`Key: ${key}, fixed once created.`, sourcesNote(state), ...environmentLines(environment)],
+      };
     }
 
     const { name: typed, touched } = state.newProject;
@@ -90,7 +91,8 @@ export const PROJECTS: SettingsPage = {
     return {
       ...newPage('New project'),
       lede: LEDE,
-      notes: environmentNotes(environment),
+      notes: copiedNotes(environment),
+      details: environmentLines(environment),
       newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens, fixed once created. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: typed === '' && !touched ? null : state.entryNameError('projects', typed.trim()) },
     };
   },

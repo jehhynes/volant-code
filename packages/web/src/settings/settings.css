@@ -80,6 +80,7 @@
   @media (hover: hover) { &:hover { background: var(--vc-error-background); } }
 }
 .settings-note { margin: var(--vc-space) 0; color: var(--vc-warning); }
+.settings-detail { margin: var(--vc-space) 0; color: var(--vc-muted); }
 .settings-error, .settings-field-error { margin: var(--vc-space) 0; color: var(--vc-error); }
 .settings-field-error { display: block; margin: 0; }
 .settings-message { margin: calc(var(--vc-space) * 2) 0; }
