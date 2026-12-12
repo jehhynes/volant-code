@@ -432,6 +432,8 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
   const draft = getAt(state.value ?? {}, `harnesses.${id}`);
   const switches = shownSwitches(isObject(draft) ? draft : {});
   const rows = modelsShown(list.models, switches, generations(state), found.ownProvider).filter((model) => model.rule !== 'alias');
+  // What each model shows without its own switch; a model's switch stores only a value that differs, so switching it back removes it.
+  const inherited = new Map(modelsShown(list.models, { models: {}, providers: switches.providers }, generations(state), found.ownProvider).map((model) => [model.id, model.shown]));
   const providerLabel = (provider: string | undefined): string => list.providers.find((one) => one.id === provider)?.label ?? provider ?? 'Other';
   const grouped = list.providers.length > 1;
   const known = new Set(list.providers.map((one) => one.id));
@@ -451,26 +453,20 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
       ...(model.rule === 'not-coding' ? ['not for coding'] : []),
       ...(model.rule === 'harness-hidden' ? [`hidden in ${name}`] : []),
       ...(model.rule === 'provider' ? [`${model.shown ? 'shown' : 'hidden'} with ${providerLabel(model.provider)}`] : []),
-      ...(model.rule === 'you' ? [`${model.shown ? 'shown' : 'hidden'} by you`] : []),
     ];
 
     return (
       <div class={`settings-model${model.shown ? '' : ' hidden'}`} data-model={model.id}>
         <span class="settings-model-text">
           <span class="settings-model-name">{model.label}</span>
-          {notes.length === 0 ? null : (
-            <span class="settings-help settings-model-note">
-              {notes.join(' · ')}
-              {model.rule === 'you' ? (
-                <>
-                  {' · '}
-                  <Reset title={`Let the rules decide whether ${model.label} shows`} onClick={() => on.setShown(id, 'models', model.id, null)} />
-                </>
-              ) : null}
-            </span>
-          )}
+          {notes.length === 0 ? null : <span class="settings-help settings-model-note">{notes.join(' · ')}</span>}
         </span>
-        <ShownSwitch checked={model.shown} label={`Show ${model.label}`} disabled={!eligible} onChange={(checked) => on.setShown(id, 'models', model.id, checked ? 'shown' : 'hidden')} />
+        <ShownSwitch
+          checked={model.shown}
+          label={`Show ${model.label}`}
+          disabled={!eligible}
+          onChange={(checked) => on.setShown(id, 'models', model.id, checked === inherited.get(model.id) ? null : checked ? 'shown' : 'hidden')}
+        />
       </div>
     );
   };

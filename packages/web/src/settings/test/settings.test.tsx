@@ -1185,7 +1185,7 @@ describe('Settings on the web page', () => {
       const toggle = (id: string, model: string) => card(id).querySelector<HTMLElement>(`[data-model="${model}"] .settings-switch-track`)!.click();
       const save = () => host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
 
-      it('lists the models ungrouped with one provider, noting the default, older generations, the endpoint and the switches set by you', async () => {
+      it('lists the models ungrouped with one provider, noting the default, older generations and the endpoint', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-5.0': 'shown' } } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
           model('gpt', { alias: true, family: 'gpt' }),
@@ -1201,7 +1201,7 @@ describe('Settings on the web page', () => {
         expect(models('codex')).toEqual([['', [
           ['GPT 6.2', 'Codex default', true],
           ['GPT 6.1', 'older generation', false],
-          ['GPT 5.0', 'shown by you · Reset', true],
+          ['GPT 5.0', '', true],
           ['Cyber', 'not for coding', false],
           ['Hid', 'hidden in Codex', false],
         ]]]);
@@ -1240,13 +1240,20 @@ describe('Settings on the web page', () => {
         expect(models('codex')[1]).toEqual(['google', [['Gemini 4', 'shown with Google', true]]]);
         expect(card('codex').querySelector('[data-provider="google"] .settings-model-provider .settings-model-note')!.textContent).toBe('shown by you · Reset');
         expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
+        // A model switch stores only a value that differs from its provider's; switching it back removes it and keeps the provider's.
+        card('codex').querySelector<HTMLElement>('[data-model="gemini-4"] .settings-switch-track')!.click();
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ providers: { google: 'shown' }, models: { 'gemini-4': 'hidden' } });
+        card('codex').querySelector<HTMLElement>('[data-model="gemini-4"] .settings-switch-track')!.click();
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ providers: { google: 'shown' } });
         buttonIn('[data-provider="google"] .settings-model-provider', 'Reset').click();
         await settle();
         expect(models('codex')[1]).toEqual(['google', [['Gemini 4', 'through your endpoint', false]]]);
         expect(host.querySelector('.settings-status')?.textContent ?? '').toBe('');
       });
 
-      it('writes the whole models map for a dotted ID, Reset removes it, and a save of switches alone leaves the card Ready', async () => {
+      it('writes the whole models map for a dotted ID, removes a switch set back to its rule, and a save of switches alone leaves the card Ready', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-5.0': 'hidden' } } } }) };
         answers['page-settings-save'] = (body) => {
           answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: body['value'], error: null } }) };
@@ -1264,9 +1271,11 @@ describe('Settings on the web page', () => {
         await settle(CHECK_DELAY_MS);
         expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.models')).toEqual({ 'gpt-5.0': 'hidden', 'gpt-6.0-sol': 'shown' });
         expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).not.toBeNull();
-        expect(models('codex')[0]![1]).toContainEqual(['GPT 6.0 Sol', 'shown by you · Reset', true]);
+        expect(models('codex')[0]![1]).toContainEqual(['GPT 6.0 Sol', '', true]);
+        expect(card('codex').querySelector('.settings-model .settings-link')).toBeNull();
 
-        buttonIn('[data-model="gpt-5.0"]', 'Reset').click();
+        // GPT 5.0 is its family's newest, so showing it again stores nothing.
+        toggle('codex', 'gpt-5.0');
         await settle(CHECK_DELAY_MS);
         expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.models')).toEqual({ 'gpt-6.0-sol': 'shown' });
         expect(models('codex')[0]![1]).toContainEqual(['GPT 5.0', '', true]);
@@ -1277,8 +1286,8 @@ describe('Settings on the web page', () => {
         expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
         expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).toBeNull();
 
-        // Resetting the last switch removes the map, and the harness's object with it.
-        buttonIn('[data-model="gpt-6.0-sol"]', 'Reset').click();
+        // Hiding the older generation again removes the last switch, the map, and the harness's object with it.
+        toggle('codex', 'gpt-6.0-sol');
         await settle(CHECK_DELAY_MS);
         save();
         await settle();
