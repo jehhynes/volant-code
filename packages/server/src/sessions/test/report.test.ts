@@ -5,7 +5,7 @@ import { parseReport } from '@volant/shared/routes/controlRoutes';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
 import { useServicesHome, T0, issue, setup } from '../../test/servicesFixtures.js';
-import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 useServicesHome();
@@ -67,7 +67,7 @@ describe('a report tool added by registration alone', () => {
     expect(await services.reports.report({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toEqual({ refused: null });
     expect(store.work.linksFor(1)).toMatchObject([{ label: 'Ready', target: 'https://example.com/note' }]);
 
-    const entries = historyView(store.ticketHistory(1)!, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS, tools).sections.flatMap((section) => section.entries);
+    const entries = historyView(store.ticketHistory(1)!, T0, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS, tools).sections.flatMap((section) => section.entries);
 
     // Both reports came at T0, so History may list them in either order.
     expect(entries.filter((entry) => entry.category === 'report').map((entry) => [entry.text, entry.refused, entry.lines]).sort()).toEqual([

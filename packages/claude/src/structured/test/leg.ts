@@ -1,4 +1,4 @@
-import type { ProviderEvent } from '@volant/domain/contract/provider';
+import type { HarnessEvent } from '@volant/domain/contract/harness';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { DeliveryOutcome } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
@@ -11,9 +11,9 @@ import { ReplayHolder } from './replay.js';
 
 export function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(false, 'structured'), launchId: 'L1', ...patch,
+    retiredIds: [], harnessRecord: heldRecord(false, 'structured'), launchId: 'L1', ...patch,
   };
 }
 
@@ -30,7 +30,7 @@ export const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 export function setup(name: string, patch: Partial<Session> = {}) {
   const holder = new ReplayHolder(name);
   let stored = session(patch);
-  const events: ProviderEvent[] = [];
+  const events: HarnessEvent[] = [];
   const timers: Array<{ run: () => void; ms: number; live: boolean }> = [];
   const heard: Array<[string, ...unknown[]]> = [];
   const logs: string[] = [];

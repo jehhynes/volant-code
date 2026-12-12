@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSettings } from '@volant/domain/settings/settings';
-import { DEFAULT_SETTINGS } from '../../test/providers.js';
+import { DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { PageEvents } from '../../page/pageEvents.js';
 import { PageSettings } from '../pageSettings.js';
 

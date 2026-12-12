@@ -9,7 +9,7 @@ export * from './triage/routing.js';
 export * from './app-server/appServer.js';
 export * from './app-server/appServerRunner.js';
 export * from './app-server/threadSettings.js';
-export * from './provider.js';
+export * from './harness.js';
 export * from './sessions/instructions.js';
 export * from './settings.js';
 export * from './view.js';

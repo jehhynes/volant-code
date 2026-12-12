@@ -18,7 +18,7 @@ import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, ReplyView, StateView } from '@volant/shared/routes/conversationRoutes';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
-import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, PROVIDERS, questionsOf, reply, scope, session, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
+import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, HARNESSES, questionsOf, reply, scope, session, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
 import { stylesheet } from './css.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
@@ -674,20 +674,20 @@ describe('drawing', () => {
     expect(bare.querySelector('.row-source')!.getAttribute('title')).toBe('gh 2');
   });
 
-  it("ends line 3 with the latest session's provider's mark, muted once its session ends, which alone draws the line", () => {
+  it("ends line 3 with the latest session's harness's mark, muted once its session ends, which alone draws the line", () => {
     const root = document.createElement('div');
     const details = [{ text: 'Waiting', title: null, tone: null }];
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { details, provider: { id: 'codex', live: true } }), listRow(2, { provider: { id: 'claude', live: false } }), listRow(3, { provider: { id: 'other', live: true } })])], null, new Set(), false, undefined, new Map(), false, {}, undefined, false, PROVIDERS));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { details, harness: { id: 'codex', live: true } }), listRow(2, { harness: { id: 'claude', live: false } }), listRow(3, { harness: { id: 'other', live: true } })])], null, new Set(), false, undefined, new Map(), false, {}, undefined, false, HARNESSES));
     const line3 = (id: number) => root.querySelector<HTMLElement>(`[data-work-item="${id}"] .row-details`)!;
 
-    expect([...line3(1).children].map((child) => child.className)).toEqual(['row-detail-list', 'provider row-provider']);
-    expect(line3(1).querySelector('.row-provider')!.getAttribute('aria-label')).toBe('Codex');
-    expect(line3(1).querySelector('.row-provider path')!.getAttribute('d')).toBe(PROVIDERS[1]!.icon);
+    expect([...line3(1).children].map((child) => child.className)).toEqual(['row-detail-list', 'harness row-harness']);
+    expect(line3(1).querySelector('.row-harness')!.getAttribute('aria-label')).toBe('Codex');
+    expect(line3(1).querySelector('.row-harness path')!.getAttribute('d')).toBe(HARNESSES[1]!.icon);
     // Muted once the session has ended or failed.
-    expect([...line3(2).children].map((child) => [child.className, child.getAttribute('title')])).toEqual([['provider row-provider idle', 'Claude']]);
-    // A provider without a descriptor shows its ID.
-    expect(line3(3).querySelector('.row-provider')!.textContent).toBe('other');
+    expect([...line3(2).children].map((child) => [child.className, child.getAttribute('title')])).toEqual([['harness row-harness idle', 'Claude']]);
+    // A harness without a descriptor shows its ID.
+    expect(line3(3).querySelector('.row-harness')!.textContent).toBe('other');
   });
 
   it("shows each source logo on line 1, and hides the playbook namespace while preserving it in title, and a stand-in playbook", () => {
@@ -814,22 +814,22 @@ describe('drawing', () => {
     const root = document.createElement('div');
 
     root.innerHTML = html(renderHeader({ scope, session: session({ state: 'running' }) }));
-    expect([...root.querySelector('button.picker')!.children].map((child) => child.className)).toEqual(['codicon codicon-loading codicon-modifier-spin state-icon tone-muted', 'provider', 'picker-text', 'codicon codicon-chevron-down']);
+    expect([...root.querySelector('button.picker')!.children].map((child) => child.className)).toEqual(['codicon codicon-loading codicon-modifier-spin state-icon tone-muted', 'harness', 'picker-text', 'codicon codicon-chevron-down']);
     expect(root.querySelector('.header > .codicon')).toBeNull();
-    // The provider's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
+    // The harness's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
     // names it; the button shows the work item's title over the session's name, both in its tooltip.
-    const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
-    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }), 'button.picker');
-    expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.provider')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
-      [['codicon', 'provider', 'title'], 'Codex', 'Review PR 21576'],
-      [['codicon', 'provider', 'title'], 'Claude', 'Fix the badge'],
-      [['codicon', 'provider', 'title'], null, 'Worktree setup session'],
+    const workItem = { ...scope.workItem!, harness: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, harness: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
+    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem }, session: session({ harness: 'codex' }) }), 'button.picker');
+    expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.harness')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
+      [['codicon', 'harness', 'title'], 'Codex', 'Review PR 21576'],
+      [['codicon', 'harness', 'title'], 'Claude', 'Fix the badge'],
+      [['codicon', 'harness', 'title'], null, 'Worktree setup session'],
     ]);
-    // A provider's mark is never on a background of its own, and an unknown provider's empty mark is hidden from a reader.
-    expect(root.querySelector('.session-row[data-session="e0"] .provider')!.getAttribute('aria-hidden')).toBe('true');
+    // A harness's mark is never on a background of its own, and an unknown harness's empty mark is hidden from a reader.
+    expect(root.querySelector('.session-row[data-session="e0"] .harness')!.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Review PR 21576');
-    expect(root.querySelector('button.picker .provider')!.getAttribute('aria-label')).toBe('Codex');
+    expect(root.querySelector('button.picker .harness')!.getAttribute('aria-label')).toBe('Codex');
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Review PR 21576 · Fix it');
     // From a server that sends no session name, or a session named as its work item, the title alone, said once.
     root.innerHTML = html(renderHeader({ scope, session: session() }));

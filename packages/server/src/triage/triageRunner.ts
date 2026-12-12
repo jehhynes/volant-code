@@ -1,19 +1,19 @@
 import type { FlowAction, FlowEvent } from '../flow/flow.js';
 import type { ActedOn } from '@volant/domain/transitions/triage';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ProviderDeclaration, ProviderKind } from '@volant/domain/contract/provider';
+import type { HarnessDeclaration, HarnessKind } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Registry } from '@volant/shared/registry';
 import { nothingNew } from '@volant/domain/transitions/triage';
-import { providerValues } from '@volant/domain/providers/provider';
-import { triageModel } from '@volant/domain/providers/classifier';
+import { harnessValues } from '@volant/domain/harnesses/harness';
+import { triageModel } from '@volant/domain/harnesses/classifier';
 import type { SourcesService } from '../sources/service.js';
 
 /** What running a triage reaches. */
 export interface TriageRunnerDeps {
   sources: Pick<SourcesService, 'source'>;
-  providers: Pick<Registry<ProviderDeclaration & Pick<ProviderKind, 'classify'>>, 'get' | 'all'>;
-  sessions(): Settings['sessions'];
+  harnesses: Pick<Registry<HarnessDeclaration & Pick<HarnessKind, 'classify'>>, 'get' | 'all'>;
+  settings(): Pick<Settings, 'models' | 'harnesses'>;
   /** The folder the classifier runs in. */
   cwd: string;
   send(event: FlowEvent): void;
@@ -23,7 +23,7 @@ export interface TriageRunnerDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Runs a triage action: reads the ticket's context from its source and has the configured provider classify it. */
+/** Runs a triage action: reads the ticket's context from its source and has the configured harness classify it. */
 export class TriageRunner {
   /** Triage model mismatches already logged since this server started. */
   private readonly warned = new Set<string>();
@@ -32,7 +32,7 @@ export class TriageRunner {
 
   async run(action: Extract<FlowAction, { type: 'triage' }>): Promise<void> {
     const { deps } = this;
-    const provider = deps.sessions().provider;
+    const harness = deps.settings().models.default.harness;
     const source = deps.sources.source(action.ticket.source);
 
     if (source === undefined) {
@@ -66,11 +66,11 @@ export class TriageRunner {
 
     const stale = nothingNew(action.actedOn, context.activityAt);
     const text = triageText(context.context, deps.now(), action.actedOn, stale);
-    const model = triageModel(provider, action.model, deps.providers.all());
-    if (model !== action.model && !this.warned.has(`${provider} ${action.model}`)) {
+    const model = triageModel(harness, action.model, deps.harnesses.all());
+    if (model !== action.model && !this.warned.has(`${harness} ${action.model}`)) {
       // Once per server start: the setting does not change between triages.
-      this.warned.add(`${provider} ${action.model}`);
-      const label = deps.providers.get(provider)?.label ?? provider;
+      this.warned.add(`${harness} ${action.model}`);
+      const label = deps.harnesses.get(harness)?.label ?? harness;
       deps.log(`triage: the model ${action.model} is not a ${label} model, so triage uses ${label}'s default. Change Settings › Triage › Model.`, 'warn');
     }
     const leftMs = limitMs - (deps.now() - startedAt);
@@ -84,12 +84,12 @@ export class TriageRunner {
       timeoutSeconds: Math.ceil(leftMs / 1000),
       cwd: deps.cwd,
     };
-    const kind = deps.providers.get(provider);
+    const kind = deps.harnesses.get(harness);
     const classified = leftMs <= 0
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
-        ? Promise.resolve({ error: `Triage needs a provider, and ${provider} is not one. Change Settings › Sessions › Default agent.` })
-        : kind.classify(input, providerValues(deps.sessions(), kind.settings));
+        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change Settings › Sessions › Default harness.` })
+        : kind.classify(input, harnessValues(deps.settings().harnesses, harness));
     const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 
     deps.send(

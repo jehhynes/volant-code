@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { onPath } from '@volant/core/exec';
-import { observeRunners } from '@volant/domain/providers/runner';
+import { observeRunners } from '@volant/domain/harnesses/runner';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
-import type { Exec, ProviderDeclaration, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@volant/domain/contract/provider';
+import type { Exec, HarnessDeclaration, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, HarnessContribution, HarnessPorts, HarnessRuntime, TitleReader } from '@volant/domain/contract/harness';
 import type { LogLevel, RepeatedWarnings } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import type { ModelChoice } from '@volant/shared/routes/newSessionRoutes';
@@ -72,7 +72,7 @@ export function withConfigured(choices: readonly ModelChoice[], configured: stri
  * server ends once its start returns the thread.
  */
 export function codexStopTarget(session: Session): StopTarget | null {
-  return session.state === 'ended' || (session.released && !session.releasing) || !isThread(session) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
+  return session.state === 'ended' || (session.released && !session.releasing) || !isThread(session) ? null : { sessionId: session.id, harness: session.harness, shortId: session.shortId };
 }
 
 /**
@@ -89,13 +89,13 @@ export async function codexReconcile(sessions: Session[], thread: Pick<SessionRu
 
 /** Every Codex session runs as a thread of the server's app-server, under a launch chosen before its start. */
 export function codexLaunch(newUuid: () => string): SessionLaunch {
-  return { launchId: newUuid(), providerRecord: threadRecord(null) };
+  return { launchId: newUuid(), harnessRecord: threadRecord(null) };
 }
 
 /** What Codex's app-server runner and its hooks are built from besides its home and variables. */
 export interface CodexRunnerPorts {
   thread: Pick<SessionRunner, 'start' | 'reconcile' | 'stop' | 'observe'>;
-  /** Read at each use, so a change to `sessions.codexPath` applies to the next trust call. */
+  /** Read at each use, so a change to `harnesses.codex.path` applies to the next trust call. */
   codexPath(): string;
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
@@ -141,7 +141,7 @@ export function codexRestore(session: Session, ports: CodexInstructionPorts): Re
 }
 
 /** Codex as the server knows it before running it. */
-export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, program: { name: 'Codex', setting: 'codexPath' }, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView, modes: { run: 'together' } };
+export const CODEX: HarnessDeclaration = { label: 'Codex', icon: ICON, program: { name: 'Codex', setting: 'path' }, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView, modes: { run: 'together' } };
 
 /** The warning of a read of Codex sessions that keeps failing. */
 export interface CodexReadPorts {
@@ -149,13 +149,13 @@ export interface CodexReadPorts {
 }
 
 /**
- * Codex as a provider. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
+ * Codex as a harness. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
  * need, `threads` the ports resuming its sessions' threads uses, `stops` those stopping and releasing its sessions use, `reads` the warning of
  * a read of its sessions that keeps failing, `consoles` its sessions' Console terminals, `instructions` the texts its session-start hook gives again,
  * `runners` what its runners are built from, and `conversation` the app-server connection and runner its conversation adapter reads threads
  * through; each part takes the runners from here. The model list is asked once per server start; a failed or slow answer is asked again next time.
  */
-export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): ProviderRuntime {
+export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): HarnessRuntime {
   const { thread, codexPath, nodePath, volantFolder, trust, log } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
@@ -220,11 +220,11 @@ const ENDING = 'a session is being ended';
  * Codex as the composition root registers it: its declaration, and its parts built from the server's ports around one connection to Codex's
  * daemon in its home (`CODEX_HOME`, else `~/.codex`).
  */
-export function codex(options: CodexOptions = {}): ProviderContribution<HolderLookup> {
+export function codex(options: CodexOptions = {}): HarnessContribution<HolderLookup> {
   return { ...CODEX, create: (ports) => createCodex(ports, options) };
 }
 
-function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions): ProviderRuntime {
+function createCodex(ports: HarnessPorts<HolderLookup>, options: CodexOptions): HarnessRuntime {
   const { sessions, lanes } = ports;
   const codexHome = ports.env['CODEX_HOME'] || join(ports.osHome, '.codex');
   const env = {};
@@ -243,7 +243,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
 
       return { permissionMode: ports.resumeLaunch(session)?.permissionMode ?? settings.permissionMode };
     },
-    saveRecord: (id, providerRecord) => sessions.update(id, { providerRecord }),
+    saveRecord: (id, harnessRecord) => sessions.update(id, { harnessRecord }),
     log: ports.log,
     created: (id, threadId) => sessions.update(id, { nativeSessionId: threadId, shortId: threadId }),
     instructions: codexStartInstructions,
@@ -254,7 +254,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
   const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `volant ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), lanes, log: ports.log });
   const thread = options.thread ?? runner;
 
-  return codexProvider({
+  return codexHarness({
     exec: ports.exec,
     appServer,
     codexHome,

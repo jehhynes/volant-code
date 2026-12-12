@@ -8,7 +8,7 @@ import type { ConversationState } from '@volant/domain/conversation/conversation
 import type { HistoryCategory, HistoryLine } from '@volant/domain/transitions/historyLine';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
 import type { Session, WorkItemStatus } from '@volant/domain/model';
-import type { ProviderSessionView, WaitKind } from '@volant/domain/contract/provider';
+import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
 import { factLine } from '@volant/domain/transitions/facts';
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { adhocLabel } from '@volant/domain/list/group';
@@ -209,19 +209,19 @@ function oneLine(text: string): string {
 
 const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 
-/** How History shows a session: as its provider views it, and its provider's name. */
-export interface HistoryProviders {
-  view(session: Session): ProviderSessionView;
-  label(provider: string): string;
+/** How History shows a session: as its harness views it, and its harness's name. */
+export interface HistoryHarnesses {
+  view(session: Session): HarnessSessionView;
+  label(harness: string): string;
 }
 
 /**
- * What a click on a session opens: the session in its provider, unless it still runs unreleased, its provider cannot resume it, or it has no
+ * What a click on a session opens: the session in its harness, unless it still runs unreleased, its harness cannot resume it, or it has no
  * native ID yet; then null. A session the terminal holder holds opens in every state, by its Volant Code session ID.
  */
-export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
+export function sessionOpen(session: Session, shown: HarnessSessionView): EntryLink['open'] | null {
   if (shown.console?.session !== undefined) {
-    return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
+    return { type: 'open', sessionId: session.id, cwd: session.cwd, harness: session.harness, session: session.id, workItemId: session.workItemId };
   }
 
   if (session.state !== 'starting' && session.state !== 'ended' && session.shortId !== null && (!session.released || session.releasing)) {
@@ -229,7 +229,7 @@ export function sessionOpen(session: Session, shown: ProviderSessionView): Entry
   }
 
   // A session Volant Code never held opens nowhere.
-  return session.nativeSessionId === null || !shown.held ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
+  return session.nativeSessionId === null || !shown.held ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, harness: session.harness, session: session.id, workItemId: session.workItemId };
 }
 
 /** A link to open a reported URL or file. */
@@ -252,7 +252,7 @@ class Builder {
   constructor(
     readonly history: TicketHistory,
     readonly reports: Registry<ReportTool>,
-    readonly providers: HistoryProviders,
+    readonly harnesses: HistoryHarnesses,
     readonly labels: KeyLabels,
   ) {
     for (const item of history.workItems) {
@@ -294,35 +294,35 @@ class Builder {
     };
   }
 
-  /** The short ID the session had at the event being worded, as its provider shows it. */
+  /** The short ID the session had at the event being worded, as its harness shows it. */
   shortId(sessionId: string | null): string | null {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
     const later = sessionId === null ? undefined : this.idChanges.get(sessionId)?.find((change) => change.eventId > this.eventId);
     const id = later?.before ?? session?.shortId ?? null;
 
-    return id === null || session === undefined ? id : this.providers.view({ ...session, shortId: id }).displayId;
+    return id === null || session === undefined ? id : this.harnesses.view({ ...session, shortId: id }).displayId;
   }
 
   /** ` in <mode>` for a session that runs in a mode, such as Code Mode; empty otherwise. */
   sessionMode(sessionId: string | null): string {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
-    const mode = session === undefined ? null : (this.providers.view(session).console?.session?.mode ?? null);
+    const mode = session === undefined ? null : (this.harnesses.view(session).console?.session?.mode ?? null);
 
     return mode === null ? '' : ` in ${mode}`;
   }
 
-  /** What the session waited on with `detail`, as its provider reads it. */
+  /** What the session waited on with `detail`, as its harness reads it. */
   waitsOn(sessionId: string, detail: string | null): WaitKind | null {
     const session = this.sessions.get(sessionId);
 
-    return session === undefined ? null : this.providers.view({ ...session, state: 'waiting', stateDetail: detail }).waitsOn;
+    return session === undefined ? null : this.harnesses.view({ ...session, state: 'waiting', stateDetail: detail }).waitsOn;
   }
 
-  /** Who continues the session after a usage limit its CLI waits for, in its provider's words. */
+  /** Who continues the session after a usage limit its CLI waits for, in its harness's words. */
   limitContinues(sessionId: string | null): string | null {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
 
-    return session === undefined ? null : this.providers.view(session).limitContinues;
+    return session === undefined ? null : this.harnesses.view(session).limitContinues;
   }
 
   /** `session abc12345`, or `the session` before it has a short ID. */
@@ -333,14 +333,14 @@ class Builder {
 
   sessionLink(sessionId: string | null): EntryLink[] {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
-    const shown = session === undefined ? null : this.providers.view(session);
+    const shown = session === undefined ? null : this.harnesses.view(session);
     const open = session === undefined || shown === null ? null : sessionOpen(session, shown);
 
     if (session === undefined || shown === null || open === null) {
       return [];
     }
 
-    const name = this.providers.label(session.provider);
+    const name = this.harnesses.label(session.harness);
     const sessionName = this.sessionName(sessionId);
 
     return shown.console?.session !== undefined
@@ -621,8 +621,8 @@ function sessionTime(sessions: readonly Session[], now: number): number {
  * The page model of a ticket's History: a header, then a section per work item, newest first, and one for the ticket; `labels` name
  * the sources in its keys.
  */
-export function historyView(history: TicketHistory, now: number, providers: HistoryProviders, labels: KeyLabels, reports: Registry<ReportTool> = reportTools()): HistoryView {
-  const builder = new Builder(history, reports, providers, labels);
+export function historyView(history: TicketHistory, now: number, harnesses: HistoryHarnesses, labels: KeyLabels, reports: Registry<ReportTool> = reportTools()): HistoryView {
+  const builder = new Builder(history, reports, harnesses, labels);
   const { ticket } = history;
   const items = new Set(history.workItems.map((item) => item.id));
   const byItem = new Map<number | null, Entry[]>();
@@ -797,9 +797,9 @@ const FIELD_NAMES: Record<PlainField, string> = {
   sourceKey: 'Key',
   adhocKey: 'Ad-hoc key',
   model: 'Model',
-  provider: 'Provider',
+  harness: 'Harness',
   titleOrigin: 'Title from',
-  lastProviderName: "Provider's title",
+  lastHarnessName: "The harness's title",
   name: 'Name',
   icon: 'Icon',
   color: 'Colour',
@@ -812,7 +812,7 @@ const FIELD_NAMES: Record<PlainField, string> = {
 
 /** The words for the coded values of fields that have them. */
 const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>> = {
-  titleOrigin: { generated: 'the first message', 'provider-manual': 'the name given in the provider', 'provider-auto': "the provider's title" },
+  titleOrigin: { generated: 'the first message', 'harness-manual': 'the name given in the harness', 'harness-auto': "the harness's title" },
   linkedBy: { report: 'a report', convention: 'its branch' },
 };
 

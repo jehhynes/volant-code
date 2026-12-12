@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import type { Exec } from '@volant/domain/contract/provider';
+import type { Exec } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { EnvironmentQueries, EnvironmentRecord } from '../db/environment.js';
 import { linuxMachineId } from './machine/linux.js';

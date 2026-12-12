@@ -1,20 +1,21 @@
-import type { Exec, ProviderKind } from '@volant/domain/contract/provider';
+import type { Exec, HarnessKind } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Registry } from '@volant/shared/registry';
 import { executableDirOnPath } from '@volant/core/exec';
-import { providerValues } from '@volant/domain/providers/provider';
+import { harnessValues } from '@volant/domain/harnesses/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Track } from '../activity.js';
 
 /** How long `<sessions.nodePath> --version` may take. */
 const NODE_CHECK_TIMEOUT_MS = 10_000;
 
-type SessionSettings = Settings['sessions'];
+/** What hook installs read: the Node.js and hooks switch, and each harness's program path. */
+type HookSettings = Pick<Settings, 'sessions' | 'harnesses'>;
 
-/** What checking Node.js and installing the providers' hooks reach. */
+/** What checking Node.js and installing the harnesses' hooks reach. */
 export interface HookInstallsDeps {
-  providers: Pick<Registry<Pick<ProviderKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>>, 'all'>;
-  sessions(): SessionSettings;
+  harnesses: Pick<Registry<Pick<HarnessKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>>, 'all'>;
+  settings(): HookSettings;
   exec: Exec;
   track: Track;
   /** The errors changed, so the web page needs a new snapshot. */
@@ -22,17 +23,17 @@ export interface HookInstallsDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Checks that `sessions.nodePath` runs and installs each provider's hooks, at the start and when settings change, and keeps their errors. */
+/** Checks that `sessions.nodePath` runs and installs each harness's hooks, at the start and when settings change, and keeps their errors. */
 export class HookInstalls {
-  /** Each provider's hook error from its last install, by its ID. */
+  /** Each harness's hook error from its last install, by its ID. */
   private hookErrors: Record<string, string | null> = {};
   /** Why `sessions.nodePath` cannot run, which the hooks and session reports need; shown with the hook errors. */
   private nodeError: string | null = null;
   /** Counts Node.js checks, so only the latest one sets `nodeError`. */
   private nodeChecks = 0;
-  /** Each provider's latest hook install; installs of one provider run in turn, so an older result never replaces a newer one. */
+  /** Each harness's latest hook install; installs of one harness run in turn, so an older result never replaces a newer one. */
   private readonly installs = new Map<string, Promise<void>>();
-  /** The providers whose hooks this server installed, whose entries it removes when it stops for good. */
+  /** The harnesses whose hooks this server installed, whose entries it removes when it stops for good. */
   private readonly installed = new Set<string>();
 
   constructor(private readonly deps: HookInstallsDeps) {}
@@ -44,26 +45,26 @@ export class HookInstalls {
   async startup(): Promise<void> {
     await this.checkNode();
 
-    if (this.deps.sessions().installHooks) {
+    if (this.deps.settings().sessions.installHooks) {
       await this.install();
     }
   }
 
-  /** Hook commands name the Node.js, and a provider's trust may need its CLI; each change, and turning hooks on or off, applies without a server restart. */
-  reload(before: SessionSettings): void {
-    const after = this.deps.sessions();
-    const programs = (sessions: SessionSettings) => JSON.stringify([sessions.nodePath, ...this.deps.providers.all().map(([, kind]) => providerValues(sessions, kind.settings)[kind.program.setting])]);
+  /** Hook commands name the Node.js, and a harness's trust may need its CLI; each change, and turning hooks on or off, applies without a server restart. */
+  reload(before: HookSettings): void {
+    const after = this.deps.settings();
+    const programs = ({ sessions, harnesses }: HookSettings) => JSON.stringify([sessions.nodePath, ...this.deps.harnesses.all().map(([id, kind]) => harnessValues(harnesses, id)[kind.program.setting])]);
     const paths = programs(after) !== programs(before);
 
     if (paths) {
       this.deps.track('Node.js is being checked', () => this.checkNode());
     }
 
-    if (after.installHooks) {
-      if (!before.installHooks || paths) {
+    if (after.sessions.installHooks) {
+      if (!before.sessions.installHooks || paths) {
         this.deps.track('hooks are being installed', () => this.install());
       }
-    } else if (before.installHooks) {
+    } else if (before.sessions.installHooks) {
       // The hooks stay installed but their markers are no longer read, so an install error no longer applies.
       this.deps.track('hooks are being installed', () => this.clear());
     }
@@ -75,13 +76,13 @@ export class HookInstalls {
    */
   private async checkNode(): Promise<void> {
     const check = ++this.nodeChecks;
-    const sessions = this.deps.sessions();
+    const { sessions, harnesses } = this.deps.settings();
     const { nodePath } = sessions;
     const envs = new Map<string, { agents: string[]; env: Record<string, string> }>();
 
-    for (const [, { program, settings }] of this.deps.providers.all()) {
+    for (const [id, { program }] of this.deps.harnesses.all()) {
       const agent = program.name;
-      const env = executableDirOnPath(String(providerValues(sessions, settings)[program.setting]));
+      const env = executableDirOnPath(String(harnessValues(harnesses, id)[program.setting]));
       const key = JSON.stringify(env);
       envs.set(key, { agents: [...(envs.get(key)?.agents ?? []), agent], env });
     }
@@ -105,14 +106,14 @@ export class HookInstalls {
   }
 
   /**
-   * Removes the hook entries of each provider this server installed hooks for, after any install in flight, for a server that stops for good, so
+   * Removes the hook entries of each harness this server installed hooks for, after any install in flight, for a server that stops for good, so
    * a test server's entries do not outlive it in the operator's CLI settings. A restart onto a new build keeps them for its successor.
    */
   async removeForGood(): Promise<void> {
     await Promise.allSettled([...this.installs.values()]);
 
-    for (const [provider, kind] of this.deps.providers.all()) {
-      if (!this.installed.has(provider)) {
+    for (const [harness, kind] of this.deps.harnesses.all()) {
+      if (!this.installed.has(harness)) {
         continue;
       }
 
@@ -124,39 +125,39 @@ export class HookInstalls {
     }
   }
 
-  /** Clears each provider's hook error after any install in flight, so that install cannot bring its error back. */
+  /** Clears each harness's hook error after any install in flight, so that install cannot bring its error back. */
   private async clear(): Promise<void> {
     await Promise.all(
-      this.deps.providers.all().map(([provider]) => {
-        const clear = (this.installs.get(provider) ?? Promise.resolve()).then(() => {
-          delete this.hookErrors[provider];
+      this.deps.harnesses.all().map(([harness]) => {
+        const clear = (this.installs.get(harness) ?? Promise.resolve()).then(() => {
+          delete this.hookErrors[harness];
           this.deps.changed();
         });
 
-        this.installs.set(provider, clear);
+        this.installs.set(harness, clear);
         return clear;
       }),
     );
   }
 
-  /** Installs each provider's hooks. */
+  /** Installs each harness's hooks. */
   private async install(): Promise<void> {
     await Promise.all(
-      this.deps.providers.all().map(([provider, kind]) => {
-        const install = (this.installs.get(provider) ?? Promise.resolve()).then(async () => {
-          this.installed.add(provider);
+      this.deps.harnesses.all().map(([harness, kind]) => {
+        const install = (this.installs.get(harness) ?? Promise.resolve()).then(async () => {
+          this.installed.add(harness);
           const error = await kind.installHooks();
 
           // Logged once per new error, as each settings reload installs again.
-          if (error !== null && error !== this.hookErrors[provider]) {
+          if (error !== null && error !== this.hookErrors[harness]) {
             this.deps.log(`hooks: ${error}`, 'warn');
           }
 
-          this.hookErrors[provider] = error;
+          this.hookErrors[harness] = error;
           this.deps.changed();
         });
 
-        this.installs.set(provider, install.catch(() => {}));
+        this.installs.set(harness, install.catch(() => {}));
         return install;
       }),
     );

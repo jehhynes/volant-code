@@ -1,5 +1,5 @@
-import { classifierPrompt, classifierSchema, validateClassification } from '@volant/domain/providers/classifier';
-import type { ClassifyInput as SharedClassifyInput, ClassifyResult } from '@volant/domain/contract/provider';
+import { classifierPrompt, classifierSchema, validateClassification } from '@volant/domain/harnesses/classifier';
+import type { ClassifyInput as SharedClassifyInput, ClassifyResult } from '@volant/domain/contract/harness';
 import type { TriageChoice } from '@volant/domain/transitions/triage';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
@@ -11,8 +11,8 @@ export interface ClassifyInput extends SharedClassifyInput {
   settingsPath: string;
 }
 
-export { classifierPrompt } from '@volant/domain/providers/classifier';
-export type { ClassifyResult } from '@volant/domain/contract/provider';
+export { classifierPrompt } from '@volant/domain/harnesses/classifier';
+export type { ClassifyResult } from '@volant/domain/contract/harness';
 
 /** One-shot triage with no tools, settings, MCP servers or saved transcript. */
 export function classifierArgs(input: ClassifyInput): string[] {

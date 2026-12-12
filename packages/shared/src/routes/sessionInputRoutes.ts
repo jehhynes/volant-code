@@ -38,7 +38,7 @@ export const PERMISSION_REASON_CHARS = 2_000;
 export type PermissionAnswer = { scopeGen: number; opId: string; sessionId: string; launch: string | null; requestId: string; decision: string; reason?: string };
 
 /**
- * Answers a permission card of the page's session (design §4.3): its provider writes the answer, or the server presses its keys under its screen
+ * Answers a permission card of the page's session (design §4.3): its harness writes the answer, or the server presses its keys under its screen
  * checks. 409 with why not, such as "Already answered" or that the session runs another launch. A repeated `opId` answers the first result.
  */
 export const PERMISSION_ANSWER: Route<PermissionAnswer, { answered: true }> = {
@@ -77,7 +77,7 @@ export const INTERRUPT: Route<Interrupt, { interrupted: true }> = {
 };
 
 /**
- * A switch of the page's session to the other mode of a provider whose modes switch. `endsBackgroundWork`: the operator agreed to end the
+ * A switch of the page's session to the other mode of a harness whose modes switch. `endsBackgroundWork`: the operator agreed to end the
  * background work the session runs, which a switch otherwise refuses.
  */
 export type SwitchMode = { scopeGen: number; opId: string; sessionId: string; to: SessionMode; endsBackgroundWork?: boolean };
@@ -241,7 +241,7 @@ export const PICKER_FILES: Route<{ q: string }, { files: PickerFile[] }, 'GET'> 
   timeoutMs: READ_MS,
 };
 
-/** The provider's dark-to-light terminal colour mapping, as hex RGB strings. */
+/** The harness's dark-to-light terminal colour mapping, as hex RGB strings. */
 export interface TerminalColorMap {
   text: Readonly<Record<string, string>>;
   background: Readonly<Record<string, string>>;

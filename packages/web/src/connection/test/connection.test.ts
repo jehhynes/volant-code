@@ -25,7 +25,7 @@ class FakeStream implements Stream {
 type Ping = { build?: string; signedIn?: boolean } | 'down' | 'hang';
 
 /** A connection over fake streams, pings answered from a list, a clock and timers run by hand, and random fixed at its middle (no jitter). */
-function harness(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) {
+function rig(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) {
   let now = 0;
   const timers: Array<{ at: number; run: () => void; id: number }> = [];
   let ids = 0;
@@ -104,7 +104,7 @@ function harness(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) 
 
 describe('the page connection', () => {
   it('is live on its first hello, passes events on but not the tick, and is offline when no hello came within the grace period', async () => {
-    const live = harness();
+    const live = rig();
 
     live.connection.start();
     expect(live.connection.state).toBe('connecting');
@@ -114,7 +114,7 @@ describe('the page connection', () => {
     expect(live.connection.state).toBe('live');
     expect(live.events).toEqual(['list {"type":"list"}', 'hello {"type":"hello"}']);
 
-    const never = harness();
+    const never = rig();
 
     never.connection.start();
     await never.advance(GRACE_MS - 1);
@@ -125,7 +125,7 @@ describe('the page connection', () => {
   });
 
   it('is not live on a hello the page could not read, and is once a readable one comes', async () => {
-    const live = harness();
+    const live = rig();
 
     live.connection.start();
     live.last().emit('hello', { type: 'hello', unreadable: true });
@@ -137,7 +137,7 @@ describe('the page connection', () => {
   });
 
   it('closes a failed stream itself and opens a new one after asking the server, the same for a refused connection and a closed one, never reloading', async () => {
-    const { connection, streams, asked, advance, last } = harness([{ build: 'b1', signedIn: true }, { build: 'b1', signedIn: true }]);
+    const { connection, streams, asked, advance, last } = rig([{ build: 'b1', signedIn: true }, { build: 'b1', signedIn: true }]);
 
     connection.start();
     last().emit('hello');
@@ -167,7 +167,7 @@ describe('the page connection', () => {
   });
 
   it('changes nothing the operator sees within the grace period, and is offline after it until a hello', async () => {
-    const { connection, advance, last } = harness(['down', 'down', 'down', { build: 'b1', signedIn: true }]);
+    const { connection, advance, last } = rig(['down', 'down', 'down', { build: 'b1', signedIn: true }]);
 
     connection.start();
     last().emit('hello');
@@ -188,7 +188,7 @@ describe('the page connection', () => {
   });
 
   it('waits longer between attempts, up to 30 s, varied by the jitter, and starts again from the shortest on Try now', async () => {
-    const low = harness([], 'b1', 0);
+    const low = rig([], 'b1', 0);
     const waits: number[] = [];
 
     low.connection.start();
@@ -210,7 +210,7 @@ describe('the page connection', () => {
   });
 
   it('opens a stream again that brought nothing, not even the tick, for the watchdog time, and one a hello never came on', async () => {
-    const { connection, streams, advance, last } = harness([{ build: 'b1', signedIn: true }, { build: 'b1', signedIn: true }]);
+    const { connection, streams, advance, last } = rig([{ build: 'b1', signedIn: true }, { build: 'b1', signedIn: true }]);
 
     connection.start();
     last().emit('hello');
@@ -232,7 +232,7 @@ describe('the page connection', () => {
   });
 
   it('opens a silent stream again at once when the page comes back, and tries a lost one at once', async () => {
-    const { connection, streams, asked, advance, last } = harness([{ build: 'b1', signedIn: true }, { build: 'b1', signedIn: true }]);
+    const { connection, streams, asked, advance, last } = rig([{ build: 'b1', signedIn: true }, { build: 'b1', signedIn: true }]);
 
     connection.start();
     last().emit('hello');
@@ -248,7 +248,7 @@ describe('the page connection', () => {
   });
 
   it("offers a reload for another build, never one for the same build or one it never knew, and stops for a gone sign-in", async () => {
-    const other = harness([{ build: 'b2', signedIn: true }]);
+    const other = rig([{ build: 'b2', signedIn: true }]);
 
     other.connection.start();
     other.last().emit('error');
@@ -258,14 +258,14 @@ describe('the page connection', () => {
     other.last().emit('hello');
     expect(other.connection.state).toBe('live');
 
-    const unknown = harness([{ build: 'b2', signedIn: true }], null);
+    const unknown = rig([{ build: 'b2', signedIn: true }], null);
 
     unknown.connection.start();
     unknown.last().emit('error');
     await unknown.advance(BACKOFF_MS[0]!);
     expect(unknown.connection.update).toBe(false);
 
-    const out = harness([{ build: 'b1', signedIn: false }]);
+    const out = rig([{ build: 'b1', signedIn: false }]);
 
     out.connection.start();
     out.last().emit('hello');
@@ -278,7 +278,7 @@ describe('the page connection', () => {
   });
 
   it('ignores a malformed ping and reconnects without offering its build as an update', async () => {
-    const { connection, streams, last, advance } = harness([{ build: 'b2' }, { build: 'b1', signedIn: true }]);
+    const { connection, streams, last, advance } = rig([{ build: 'b2' }, { build: 'b1', signedIn: true }]);
 
     connection.start();
     last().emit('hello');
@@ -294,7 +294,7 @@ describe('the page connection', () => {
   });
 
   it('gives up a ping that hangs and tries again; check() asks without closing a live stream', async () => {
-    const { connection, streams, asked, advance, last } = harness(['hang', { build: 'b1', signedIn: true }, { build: 'b1', signedIn: false }]);
+    const { connection, streams, asked, advance, last } = rig(['hang', { build: 'b1', signedIn: true }, { build: 'b1', signedIn: false }]);
 
     connection.start();
     last().emit('error');
@@ -312,7 +312,7 @@ describe('the page connection', () => {
   });
 
   it('gives a stream lost while a sign-in check runs its attempt once the check ends', async () => {
-    const { connection, streams, advance, last } = harness(['hang', { build: 'b1', signedIn: true }]);
+    const { connection, streams, advance, last } = rig(['hang', { build: 'b1', signedIn: true }]);
 
     connection.start();
     last().emit('hello');
@@ -324,7 +324,7 @@ describe('the page connection', () => {
   });
 
   it('answers whenLive at once while live, when the hello comes, and false once offline or after the time given', async () => {
-    const { connection, advance, last } = harness([{ build: 'b1', signedIn: true }]);
+    const { connection, advance, last } = rig([{ build: 'b1', signedIn: true }]);
 
     connection.start();
 

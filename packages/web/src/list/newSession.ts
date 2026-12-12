@@ -1,9 +1,10 @@
+import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // The New session form: the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
 // it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
 import { samePath } from '@volant/domain/git/repo';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
-import type { ProviderDescriptor, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
-import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, HARNESS_LIST_AT_OLDER_PATH, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { call } from '../connection/call.js';
 import { chosenMode } from './modeSelect.js';
@@ -17,8 +18,8 @@ import type { ListSlice } from './listSlice.js';
 /** How long after the last key the form asks the server about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
 
-/** What a form says when the server finds no provider's CLI and gives no reason. */
-export const NO_PROVIDER = 'No provider is installed.';
+/** What a form says when the server finds no harness's CLI and gives no reason. */
+export const NO_HARNESS = 'No harness is installed.';
 
 /** How the form runs a first message: an interactive session now, a task when there is room, or a task that waits for Start. */
 export type RunAs = 'now' | 'queue' | 'wait';
@@ -81,18 +82,18 @@ export interface NewSessionForm {
   readonly folderOpen: boolean;
   readonly places: Readonly<FolderPlaces> | null;
   readonly browser: FolderBrowser | null;
-  readonly provider: string;
-  /** The providers whose CLI the server finds, in its order; null while they load. */
-  readonly installed: ReadonlyArray<Readonly<ProviderDescriptor>> | null;
-  /** Each provider's configured model, which Default names. */
+  readonly harness: string;
+  /** The harnesses whose CLI the server finds, in its order; null while they load. */
+  readonly installed: ReadonlyArray<Readonly<HarnessDescriptor>> | null;
+  /** Each harness's configured model, which Default names. */
   readonly models: Readonly<Record<string, string>>;
   readonly choices: Readonly<Record<string, ReadonlyArray<{ readonly id: string; readonly label: string }>>>;
   /** The chosen model: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
   readonly model: string;
   readonly otherModel: string;
-  /** For each provider whose modes switch, the mode its setting gives a new session; null for any other. */
+  /** For each harness whose modes switch, the mode its setting gives a new session; null for any other. */
   readonly modes: Readonly<Record<string, { default: SessionMode } | null>>;
-  /** The mode chosen, or '' for the provider's default. */
+  /** The mode chosen, or '' for the harness's default. */
   readonly mode: SessionMode | '';
   readonly prompt: string;
   readonly run: RunAs;
@@ -100,15 +101,15 @@ export interface NewSessionForm {
   /** The schedule Run a schedule now runs, or '' for none. */
   readonly schedule: string;
   readonly busy: boolean;
-  /** Why the form cannot be used, such as a failed provider lookup, or null. */
+  /** Why the form cannot be used, such as a failed harness lookup, or null. */
   readonly error: string | null;
-  /** The server's refusal of the last Start, Add or Run, or null; a change of folder, provider or schedule clears it, since it answered another form. */
+  /** The server's refusal of the last Start, Add or Run, or null; a change of folder, harness or schedule clears it, since it answered another form. */
   readonly refusal: string | null;
 }
 
-const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
+const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, harness: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
 
-/** A request's `mode` field: none for the provider's default. */
+/** A request's `mode` field: none for the harness's default. */
 export function withMode(mode: SessionMode | undefined): { mode?: SessionMode } {
   return mode === undefined ? {} : { mode };
 }
@@ -217,7 +218,7 @@ export function newSession(
     subscribe: slice.subscribe,
     /**
      * The + button's form: the folder used last, else the first repository the server's folders list, else the list's first as it answers,
-     * shown as its repository when it is a listed one; the default provider and Default model; Run as as this device chose last.
+     * shown as its repository when it is a listed one; the default harness and Default model; Run as as this device chose last.
      */
     open: async (): Promise<void> => {
       const opId = `header-${now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -226,7 +227,7 @@ export function newSession(
       slice.set({ ...BLANK, opId, run: lastRun() });
       dialogs.open('new');
 
-      const [providers, places] = await Promise.all([call(post, PROVIDER_LIST, {}), call(post, FOLDERS, { path: null })]);
+      const [harnesses, places] = await Promise.all([call(post, HARNESS_LIST_AT_OLDER_PATH, {}), call(post, FOLDERS, { path: null })]);
 
       if (!live(opId)) {
         return;
@@ -234,9 +235,9 @@ export function newSession(
 
       const listed = 'value' in places && !('folders' in places.value) ? places.value : null;
       const form = slice.get();
-      const offered = 'value' in providers ? providers.value : null;
-      const installed = offered?.providers ?? [];
-      const named = offered?.defaultProvider ?? '';
+      const offered = 'value' in harnesses ? harnesses.value : null;
+      const installed = offered?.harnesses ?? [];
+      const named = offered?.defaultHarness ?? '';
 
       const header = list.get().header;
       // A folder typed while the server answered stays.
@@ -248,8 +249,8 @@ export function newSession(
         // A folder no listed repository has shows as Other folder…, and stays there as it changes.
         otherFolder: form.otherFolder || (folder !== '' && !offeredRepos({ places: listed }, header).some((repo) => samePath(repo.folder, folder))),
         installed,
-        error: installed.length === 0 ? String(offered?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null,
-        provider: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),
+        error: installed.length === 0 ? String(offered?.error ?? ('failed' in harnesses ? harnesses.failed.body['error'] : undefined) ?? NO_HARNESS) : null,
+        harness: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),
         models: offered?.models ?? {},
         choices: offered?.modelChoices ?? {},
         modes: offered?.modes ?? {},
@@ -323,12 +324,12 @@ export function newSession(
       stopCheck();
       update({ folder: path, folderError: null, browser: null, refusal: null });
     },
-    /** Another installed provider, whose models differ, so the model goes back to Default. */
-    chooseProvider: (provider: string): void => {
+    /** Another installed harness, whose models differ, so the model goes back to Default. */
+    chooseHarness: (harness: string): void => {
       const form = slice.get();
 
-      if (provider !== form.provider && (form.installed ?? []).some((one) => one.id === provider)) {
-        update({ provider, model: '', otherModel: '', mode: '', refusal: null });
+      if (harness !== form.harness && (form.installed ?? []).some((one) => one.id === harness)) {
+        update({ harness, model: '', otherModel: '', mode: '', refusal: null });
       }
     },
     /** More options, which hides the schedule to run as it closes. */
@@ -365,14 +366,14 @@ export function newSession(
       const model = chosenModel(form.model, form.otherModel);
       const answer = scheduled
         ? await call(manager.post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
-        : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), provider: form.provider, model, ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.provider])) });
+        : await call(post, NEW_SESSION, withOlderHarness({ opId: form.opId, folder: form.folder.trim(), harness: form.harness, model, ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.harness])) }));
 
       if (slice.get().opId !== form.opId) return;
 
       if ('failed' in answer) {
         const now = slice.get();
-        // A folder, provider or schedule changed while the server answered gets no refusal of the form sent.
-        const same = now.folder === form.folder && now.provider === form.provider && now.schedule === form.schedule;
+        // A folder, harness or schedule changed while the server answered gets no refusal of the form sent.
+        const same = now.folder === form.folder && now.harness === form.harness && now.schedule === form.schedule;
 
         update({ busy: false, refusal: same ? String(answer.failed.body['error'] ?? 'The server did not answer.') : null });
         return;

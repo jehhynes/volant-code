@@ -1,5 +1,5 @@
 /**
- * A permission card (design §4.4): a tool call the session's agent waits on the operator to allow, with who asks, what it runs, the provider's
+ * A permission card (design §4.4): a tool call the session's agent waits on the operator to allow, with who asks, what it runs, the harness's
  * answers, a Deny's reason, the agent's own deadline, and the Console for what the card leaves out. Allow always saves a rule for later prompts,
  * so it takes two presses: the first arms it, the second sends it; any change of the card, or a press elsewhere, disarms it.
  */
@@ -18,12 +18,12 @@ export interface PermissionCardActions {
   interrupt(): void;
 }
 
-/** Text with `code` spans, as a provider's labels and summaries write commands and rules. */
+/** Text with `code` spans, as a harness's labels and summaries write commands and rules. */
 export function codeSpans(text: string): (string | VNode)[] {
   return text.split('`').map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
 }
 
-/** Who asks, as the card's title says it: the session's agent by its provider's name, or one of its agents. */
+/** Who asks, as the card's title says it: the session's agent by its harness's name, or one of its agents. */
 export function askerText(card: Pick<PermissionCard, 'asker' | 'tool'>, who: string): string {
   return card.asker.kind === 'main' ? `${who} asks to use ${card.tool}` : `${who}'s ${card.asker.label} asks to use ${card.tool}`;
 }

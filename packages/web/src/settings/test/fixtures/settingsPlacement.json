@@ -116,77 +116,69 @@
   {
     "name": "invalid sessions",
     "value": {
-      "sessions": {
-        "nodePath": "C:/Program Files/node.exe",
-        "installHooks": "y",
-        "concurrency": 11,
-        "provider": "gemini",
-        "codex": "x",
-        "codeMode": 1,
-        "claudePath": "",
-        "permissionMode": "yolo",
-        "model": 3
-      }
+      "sessions": {"nodePath": "C:/Program Files/node.exe", "installHooks": "y", "concurrency": 11},
+      "models": {"default": {"harness": "gemini"}},
+      "harnesses": {"claude": {"codeMode": 1, "path": "", "permissionMode": "yolo", "model": 3}, "codex": "x"}
     },
     "issues": [
-      {"path": "sessions.codex", "message": "sessions.codex must be an object.", "scope": "file"},
-      {"path": "sessions.provider", "message": "sessions.provider must be one of claude, codex.", "scope": "file"},
       {"path": "sessions.concurrency", "message": "sessions.concurrency must be a whole number from 1 to 10.", "scope": "file"},
-      {"path": "sessions.model", "message": "sessions.model must be a string.", "scope": "file"},
-      {
-        "path": "sessions.permissionMode",
-        "message": "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
-        "scope": "file"
-      },
-      {"path": "sessions.claudePath", "message": "sessions.claudePath must be a path.", "scope": "file"},
-      {"path": "sessions.codeMode", "message": "sessions.codeMode must be true or false.", "scope": "file"},
       {
         "path": "sessions.nodePath",
         "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
         "scope": "file"
       },
-      {"path": "sessions.installHooks", "message": "sessions.installHooks must be true or false.", "scope": "file"}
+      {"path": "sessions.installHooks", "message": "sessions.installHooks must be true or false.", "scope": "file"},
+      {"path": "models.default.harness", "message": "models.default.harness must be one of claude, codex.", "scope": "file"},
+      {"path": "harnesses.claude.model", "message": "harnesses.claude.model must be a string.", "scope": "file"},
+      {
+        "path": "harnesses.claude.permissionMode",
+        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "scope": "file"
+      },
+      {"path": "harnesses.claude.path", "message": "harnesses.claude.path must be a path.", "scope": "file"},
+      {"path": "harnesses.claude.codeMode", "message": "harnesses.claude.codeMode must be true or false.", "scope": "file"},
+      {"path": "harnesses.codex", "message": "harnesses.codex must be an object.", "scope": "file"}
     ],
     "placed": [
-      {"message": "sessions.codex must be an object.", "field": null, "page": "sessions"},
-      {"message": "sessions.provider must be one of claude, codex.", "field": "sessions.provider", "page": "sessions"},
       {"message": "sessions.concurrency must be a whole number from 1 to 10.", "field": "sessions.concurrency", "page": "sessions"},
-      {"message": "sessions.model must be a string.", "field": "sessions.model", "page": "sessions"},
-      {
-        "message": "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
-        "field": "sessions.permissionMode",
-        "page": "sessions"
-      },
-      {"message": "sessions.claudePath must be a path.", "field": "sessions.claudePath", "page": "advanced"},
-      {"message": "sessions.codeMode must be true or false.", "field": "sessions.codeMode", "page": "advanced"},
       {
         "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
         "field": "sessions.nodePath",
         "page": "advanced"
       },
-      {"message": "sessions.installHooks must be true or false.", "field": "sessions.installHooks", "page": "advanced"}
+      {"message": "sessions.installHooks must be true or false.", "field": "sessions.installHooks", "page": "advanced"},
+      {"message": "models.default.harness must be one of claude, codex.", "field": "models.default.harness", "page": "sessions"},
+      {"message": "harnesses.claude.model must be a string.", "field": "harnesses.claude.model", "page": "sessions"},
+      {
+        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "field": "harnesses.claude.permissionMode",
+        "page": "sessions"
+      },
+      {"message": "harnesses.claude.path must be a path.", "field": "harnesses.claude.path", "page": "advanced"},
+      {"message": "harnesses.claude.codeMode must be true or false.", "field": "harnesses.claude.codeMode", "page": "advanced"},
+      {"message": "harnesses.codex must be an object.", "field": null, "page": "sessions"}
     ]
   },
   {
     "name": "invalid codex keys",
-    "value": {"sessions": {"codex": {"permissionMode": "manual", "model": 1, "sandbox": "x"}, "codexPath": ""}},
+    "value": {"harnesses": {"codex": {"permissionMode": "manual", "model": 1, "sandbox": "x", "path": ""}}},
     "issues": [
-      {"path": "sessions.codex.sandbox", "message": "sessions.codex.sandbox is not a setting.", "scope": "file"},
-      {"path": "sessions.codexPath", "message": "sessions.codexPath must be a path.", "scope": "file"},
-      {"path": "sessions.codex.model", "message": "sessions.codex.model must be a string.", "scope": "file"},
+      {"path": "harnesses.codex.sandbox", "message": "harnesses.codex.sandbox is not a setting.", "scope": "file"},
+      {"path": "harnesses.codex.path", "message": "harnesses.codex.path must be a path.", "scope": "file"},
+      {"path": "harnesses.codex.model", "message": "harnesses.codex.model must be a string.", "scope": "file"},
       {
-        "path": "sessions.codex.permissionMode",
-        "message": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "path": "harnesses.codex.permissionMode",
+        "message": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
         "scope": "file"
       }
     ],
     "placed": [
-      {"message": "sessions.codex.sandbox is not a setting.", "field": null, "page": "sessions"},
-      {"message": "sessions.codexPath must be a path.", "field": "sessions.codexPath", "page": "advanced"},
-      {"message": "sessions.codex.model must be a string.", "field": "sessions.codex.model", "page": "sessions"},
+      {"message": "harnesses.codex.sandbox is not a setting.", "field": null, "page": "sessions"},
+      {"message": "harnesses.codex.path must be a path.", "field": "harnesses.codex.path", "page": "advanced"},
+      {"message": "harnesses.codex.model must be a string.", "field": "harnesses.codex.model", "page": "sessions"},
       {
-        "message": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-        "field": "sessions.codex.permissionMode",
+        "message": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "field": "harnesses.codex.permissionMode",
         "page": "sessions"
       }
     ]
@@ -673,17 +665,12 @@
     "name": "valid everything",
     "value": {
       "plugins": ["D:/plugins/forum.js"],
-      "sessions": {
-                    "provider": "codex",
-                    "concurrency": 3,
-                    "model": "opus",
-                    "permissionMode": "plan",
-                    "codex": {"model": "gpt-5", "permissionMode": "bypassPermissions"},
-                    "claudePath": "C:/bin/claude.exe",
-                    "codexPath": "codex",
-                    "codeMode": true,
-                    "installHooks": false
-                  },
+      "sessions": {"concurrency": 3, "installHooks": false},
+      "models": {"default": {"harness": "codex"}},
+      "harnesses": {
+                     "claude": {"model": "opus", "permissionMode": "plan", "path": "C:/bin/claude.exe", "codeMode": true},
+                     "codex": {"model": "gpt-5", "permissionMode": "bypassPermissions", "path": "codex"}
+                   },
       "triage": {"model": "haiku", "concurrency": 1, "timeoutSeconds": 60},
       "web": {
                "port": 0,
@@ -747,7 +734,7 @@
         "dev:h": {"description": "H", "template": "Do", "returnOf": ["dev:h"]},
         "dev:i": {"description": "I", "template": "Do", "focus": "nowhere"},
         "dev:j": {"description": "J", "template": "Do", "model": 3},
-        "dev:k": {"description": "K", "template": "Do", "provider": "codex", "permissionMode": "manual"},
+        "dev:k": {"description": "K", "template": "Do", "harness": "codex", "permissionMode": "manual"},
         "dev:l": {"description": "L", "template": "Do", "permissionMode": "nope"},
         "dev:m": {"description": "M", "kind": "triage", "template": "Choose {{ticket.title}}", "rates": "yes"},
         "dev:n": {"description": "N", "template": "Do", "autoStart": "yes"},
@@ -757,7 +744,7 @@
         "dev:r": {"description": "R", "template": "Do {{nope}}"},
         "dev:t": {"description": "T", "kind": "triage", "template": "Choose", "focus": "changes"},
         "dev:u": {"description": "U", "kind": "triage", "template": "Choose", "returnOf": ["dev:a"]},
-        "dev:v": {"description": "V", "template": "Do", "provider": "gemini"},
+        "dev:v": {"description": "V", "template": "Do", "harness": "gemini"},
         "dev:w": {"description": "W", "template": "Do", "extra": 1}
       }
     },
@@ -798,7 +785,7 @@
       {"path": "playbooks.dev:r.template", "message": "playbooks.dev:r: Unknown template variable: nope.", "scope": "playbook"},
       {"path": "playbooks.dev:t.focus", "message": "playbooks.dev:t: focus must be one of ticket, pr.", "scope": "playbook"},
       {"path": "playbooks.dev:u.returnOf", "message": "playbooks.dev:u: returnOf applies only to a task playbook.", "scope": "playbook"},
-      {"path": "playbooks.dev:v.provider", "message": "playbooks.dev:v: provider must be one of claude, codex.", "scope": "playbook"},
+      {"path": "playbooks.dev:v.harness", "message": "playbooks.dev:v: harness must be one of claude, codex.", "scope": "playbook"},
       {"path": "playbooks.dev:w", "message": "playbooks.dev:w: Unknown keys: extra.", "scope": "playbook"}
     ],
     "placed": [
@@ -822,7 +809,7 @@
       {"message": "playbooks.dev:r: Unknown template variable: nope.", "playbook": "dev:r"},
       {"message": "playbooks.dev:t: focus must be one of ticket, pr.", "playbook": "dev:t"},
       {"message": "playbooks.dev:u: returnOf applies only to a task playbook.", "playbook": "dev:u"},
-      {"message": "playbooks.dev:v: provider must be one of claude, codex.", "playbook": "dev:v"},
+      {"message": "playbooks.dev:v: harness must be one of claude, codex.", "playbook": "dev:v"},
       {"message": "playbooks.dev:w: Unknown keys: extra.", "playbook": "dev:w"}
     ],
     "playbooks": {
@@ -853,7 +840,7 @@
       "dev:r": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: nope."]]]},
       "dev:t": {"loose": ["focus must be one of ticket, pr."], "message": null, "fields": []},
       "dev:u": {"loose": ["returnOf applies only to a task playbook."], "message": null, "fields": []},
-      "dev:v": {"loose": [], "message": null, "fields": [["provider", ["provider must be one of claude, codex."]]]},
+      "dev:v": {"loose": [], "message": null, "fields": [["harness", ["harness must be one of claude, codex."]]]},
       "dev:w": {"loose": ["Unknown keys: extra."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
       "namespace:dev": [
         ["dev:a", ["description is required."]],
@@ -875,34 +862,34 @@
         ["dev:r", ["Unknown template variable: nope."]],
         ["dev:t", ["focus must be one of ticket, pr."]],
         ["dev:u", ["returnOf applies only to a task playbook."]],
-        ["dev:v", ["provider must be one of claude, codex."]],
+        ["dev:v", ["harness must be one of claude, codex."]],
         ["dev:w", ["Unknown keys: extra."]]
       ]
     }
   },
   {
     "name": "playbook under the default agent",
-    "value": {"sessions": {"provider": "codex"}, "playbooks": {"dev:s": {"description": "S", "template": "Do", "permissionMode": "manual"}}},
+    "value": {"models": {"default": {"harness": "codex"}}, "playbooks": {"dev:s": {"description": "S", "template": "Do", "permissionMode": "manual"}}},
     "issues": [
       {
         "path": "playbooks.dev:s",
-        "message": "playbooks.dev:s: sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "message": "playbooks.dev:s: models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
         "scope": "playbook"
       }
     ],
     "placed": [
       {
-        "message": "playbooks.dev:s: sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "message": "playbooks.dev:s: models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
         "playbook": "dev:s"
       }
     ],
     "playbooks": {
       "dev:s": {
-        "loose": ["sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."],
+        "loose": ["models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."],
         "message": null,
         "fields": []
       },
-      "namespace:dev": [["dev:s", ["sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."]]]
+      "namespace:dev": [["dev:s", ["models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."]]]
     }
   }
 ]

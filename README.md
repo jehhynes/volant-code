@@ -46,7 +46,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Pick from a queue.** A source can have a pool of unclaimed tickets, each triaged in advance, for you to pick from.
 - **GitHub project boards.** A browser extension marks the cards Volant Code is working on with their status and playbook, hides snoozed cards, and adds Open in Volant Code.
 - **Schedules.** Run a playbook every morning, every Monday or on demand, with no ticket at all.
-- **Claude Code and Codex.** Pick the provider per playbook.
+- **Claude Code and Codex.** Pick the harness per playbook.
 
 <p align="center">
   <img src="docs/images/phone-list.png" alt="The work item list on a phone" width="300">
@@ -59,7 +59,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Volant Code never writes to your ticket sources** and never changes git state. The sessions it starts make every change, through the skills and prompts you give them.
 - **Your permissions, your call.** Sessions run as you, with your sign-ins. Claude Code and Codex sessions both default to their `auto` permission mode, and settings or a playbook can change that. What a session may do is what its prompt and permission mode allow, so keep the steps that publish behind an approval.
 - **Nothing hidden.** Every failure shows on its work item with its cause, and failed work is never retried behind your back.
-- **Local first.** The server, its database and your settings live on your machine. There is no Volant Code account or hosted service; your agent providers and ticket sources keep their own accounts.
+- **Local first.** The server, its database and your settings live on your machine. There is no Volant Code account or hosted service; your agent harnesses and ticket sources keep their own accounts.
 
 ## Bring your own playbooks
 

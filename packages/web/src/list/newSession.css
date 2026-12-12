@@ -1,4 +1,4 @@
-/* The New session form: the folder combo box and its list, the provider switch, Run as and More options, and the folder browser. */
+/* The New session form: the folder combo box and its list, the harness switch, Run as and More options, and the folder browser. */
 .folder-field { position: relative; }
 .folder-combo { display: flex; align-items: stretch;
   & .folder-input { flex: 1; min-width: 0; padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -18,11 +18,11 @@
 .folder-empty { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); color: var(--vc-muted); }
 .folder-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-icon); margin: 0 0 var(--vc-gap-stack); overflow-wrap: anywhere; }
 .folder-crumb-gap { color: var(--vc-muted); }
-.provider-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-control); overflow: hidden; }
-.provider-option { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
-  & + .provider-option { border-left: 1px solid var(--vc-raised-border, transparent); }
+.harness-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-control); overflow: hidden; }
+.harness-option { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  & + .harness-option { border-left: 1px solid var(--vc-raised-border, transparent); }
 }
-.provider-option-mark { display: inline-flex; font-size: var(--vc-icon); }
+.harness-option-mark { display: inline-flex; font-size: var(--vc-icon); }
 .run-as .dialog-choice { min-height: var(--vc-target, var(--vc-choice-height)); padding: 0 calc(var(--vc-space) * 3); }
 .more-options-toggle { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); }
 .more-options .dialog-field { margin: var(--vc-gap-stack) 0 0; }

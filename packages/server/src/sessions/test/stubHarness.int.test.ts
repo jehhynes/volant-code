@@ -1,4 +1,4 @@
-import type { ClassifyInput, ProviderValues, StartAction, StopAction, ProviderContribution, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
+import type { ClassifyInput, HarnessValues, StartAction, StopAction, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
 import type { PolledTicket, SourcePlugin } from '@volant/domain/contract/source';
 import type { Session } from '@volant/domain/model';
 import type { ConversationPorts } from '@volant/domain/contract/conversation';
@@ -6,7 +6,7 @@ import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import type { HolderLookup } from '@volant/holder';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import { ANSWER } from '@volant/shared/routes/sessionInputRoutes';
-import { NEW_SESSION, PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
+import { NEW_SESSION, HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { LOCAL_FILE } from '@volant/shared/routes/fileRoutes';
 import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
@@ -41,21 +41,21 @@ interface AcmeScript {
   replies: Map<string, string[]>;
   /** The approval its sessions wait on, which the page answers. */
   requests: Map<string, NativeRequest>;
-  ports?: ProviderPorts<HolderLookup>;
+  ports?: HarnessPorts<HolderLookup>;
   conversation?: ConversationPorts;
 }
 
 /**
- * Acme's runtime, as a provider package outside the repository would build it from the server's ports: it starts a session at once, reads
+ * Acme's runtime, as a harness package outside the repository would build it from the server's ports: it starts a session at once, reads
  * replies the test queues, takes messages, asks one approval through its own protocol, and stops without a terminal holder.
  */
-function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): ProviderRuntime {
+function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): HarnessRuntime {
   script.ports = ports;
 
   return {
     // Acme sessions take messages but never resume, and have no terminal; Acme has no timed work and no folders of its own.
     session: () => ({}),
-    stopTarget: (session) => (session.state === 'ended' ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId }),
+    stopTarget: (session) => (session.state === 'ended' ? null : { sessionId: session.id, harness: session.harness, shortId: session.shortId }),
     stop: async (action, settle) => {
       script.stops.push(action);
       await settle(null);
@@ -63,12 +63,12 @@ function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): Pr
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => {},
     available: async () => true,
-    models: async (settings: ProviderValues) => ({ configured: settings['acme.model'] as string, choices: [{ id: 'acme-small', label: 'Acme small' }] }),
+    models: async (settings: HarnessValues) => ({ configured: settings['model'] as string, choices: [{ id: 'acme-small', label: 'Acme small' }] }),
     classify: async (input) => {
       script.classified.push(input);
       return { playbook: 'desk:fix', immediacy: null, severity: null, focus: null };
     },
-    prepare: () => ({ launchId: ACME_LAUNCH, providerRecord: { version: 1, data: { acme: true } } }),
+    prepare: () => ({ launchId: ACME_LAUNCH, harnessRecord: { version: 1, data: { acme: true } } }),
     start: async (action) => {
       script.started.push(action);
       return { shortId: `acme-${action.sessionId}`, nativeSessionId: `native-${action.sessionId}`, ...(action.launchId === undefined ? {} : { launchId: action.launchId }) };
@@ -114,7 +114,7 @@ function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): Pr
         cannotSend: () => null,
         close: () => {},
         requests: (session) => [...(script.requests.has(session.id) ? [script.requests.get(session.id)!] : [])],
-      // Structured providers must take Interrupt; this one has no turn to end.
+      // Structured harnesses must take Interrupt; this one has no turn to end.
       interrupt: async () => 'No turn runs.',
         answer: async (session, id, answer) => {
           if (script.requests.get(session.id)?.id !== id) throw new Error('Acme has no such request.');
@@ -151,12 +151,12 @@ function decoded(frames: readonly string[]): PageEvent[] {
   });
 }
 
-describe('a provider Volant Code does not ship, with no built-in provider registered', () => {
+describe('a harness Volant Code does not ship, with no built-in harness registered', () => {
   it('drives New session, triage, a start, conversation, a local file, the minute timer, an approval and Stop through the routes, the snapshot worker and the page stream', async () => {
     const folder = temp.home;
 
     writeSettings({
-      sessions: { acme: { model: 'acme-large' } },
+      harnesses: { acme: { model: 'acme-large' } },
       sources: { desk: { kind: 'acme-desk', triagePlaybook: 'triage:desk' } },
       playbooks: {
         'triage:desk': { kind: 'triage', description: 'Classify desk tickets', template: 'Classify.' },
@@ -174,13 +174,13 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
 
     const script: AcmeScript = { classified: [], started: [], sent: [], answers: [], stops: [], replies: new Map(), requests: new Map() };
     const { script: worker, contributions } = await testRoot('acmeRoot.mjs');
-    const [[id, declaration]] = contributions.providers as unknown as [[string, ProviderContribution<HolderLookup>]];
-    const acme: Contributions['providers'] = [[id, { ...declaration, create: (ports) => acmeRuntime(ports, script) }]];
+    const [[id, declaration]] = contributions.harnesses as unknown as [[string, HarnessContribution<HolderLookup>]];
+    const acme: Contributions['harnesses'] = [[id, { ...declaration, create: (ports) => acmeRuntime(ports, script) }]];
     // The server checks the Node.js its hooks run; Acme runs no program.
     const exec = vi.fn(noCli);
     let ids = 0;
     const app = await createServerApp({
-      contributions: { ...contributions, providers: acme },
+      contributions: { ...contributions, harnesses: acme },
       sourcePlugins: [DESK],
       codeHosts: () => [],
       home: temp.home,
@@ -201,13 +201,13 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
     });
 
     // New session offers Acme alone, as the default, with its configured model and its choices.
-    expect(await routeOf(app, PROVIDER_LIST.path)({ pageKey: page })).toEqual({
+    expect(await routeOf(app, HARNESS_LIST.path)({ pageKey: page })).toEqual({
       status: 200,
-      body: { defaultProvider: 'acme', providers: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }] }, modes: { acme: null } },
+      body: { defaultHarness: 'acme', harnesses: [{ id: 'acme', label: 'Acme', icon: 'M4 4h16v16H4z', color: { light: '#aa3300', dark: '#ff8844' } }], models: { acme: 'acme-large' }, modelChoices: { acme: [{ id: 'acme-small', label: 'Acme small' }] }, modes: { acme: null } },
     });
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, provider: 'claude', prompt: 'Hello' })).toEqual({ status: 400, body: { error: 'Choose Acme.' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'claude', prompt: 'Hello' })).toEqual({ status: 400, body: { error: 'Choose Acme.' } });
 
-    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, provider: 'acme', model: 'acme-small', prompt: 'Tidy the readme' });
+    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'acme', model: 'acme-small', prompt: 'Tidy the readme' });
 
     expect(made).toMatchObject({ status: 200, body: { folder, run: 'now' } });
 
@@ -215,10 +215,10 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
 
     // The start: Acme is given the prompt, its permission mode and the chosen model, under the launch it prepared.
     await vi.waitFor(() => expect(script.started).toHaveLength(1));
-    expect(script.started[0]).toMatchObject({ sessionId: 's1', workItemId, provider: 'acme', cwd: folder, prompt: 'Tidy the readme', permissionMode: 'careful', model: 'acme-small', launchId: ACME_LAUNCH, providerRecord: { version: 1, data: { acme: true } } });
+    expect(script.started[0]).toMatchObject({ sessionId: 's1', workItemId, harness: 'acme', cwd: folder, prompt: 'Tidy the readme', permissionMode: 'careful', model: 'acme-small', launchId: ACME_LAUNCH, harnessRecord: { version: 1, data: { acme: true } } });
     // The contract closes with Acme's own words on asking the operator.
     expect(script.started[0]!.contract).toContain('Ask the operator in your reply.');
-    await vi.waitFor(() => expect(app.store.sessions.session('s1')).toMatchObject({ provider: 'acme', state: 'running', shortId: 'acme-s1', nativeSessionId: 'native-s1', launchId: ACME_LAUNCH }));
+    await vi.waitFor(() => expect(app.store.sessions.session('s1')).toMatchObject({ harness: 'acme', state: 'running', shortId: 'acme-s1', nativeSessionId: 'native-s1', launchId: ACME_LAUNCH }));
 
     // The snapshot worker shows the session through Acme's declaration.
     const rows = async () => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: PageListGroup[] }).groups.flatMap((group) => group.rows);
@@ -229,9 +229,9 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
     // first build, which waits on the worker loading @volant/server; on a macOS runner that took over a second.
     await vi.waitFor(async () => expect((await row())?.actions.map((action) => action.id)).toContain('stop'), { timeout: 10_000 });
     expect((await row())?.mark?.kind).toBe('running');
-    expect((app.services.snapshot() as Snapshot).providers.map(({ id: one, label }) => [one, label])).toEqual([['acme', 'Acme']]);
+    expect((app.services.snapshot() as Snapshot).harnesses.map(({ id: one, label }) => [one, label])).toEqual([['acme', 'Acme']]);
 
-    // Triage: the desk's ticket is classified by Acme, the only and so default provider.
+    // Triage: the desk's ticket is classified by Acme, the only and so default harness.
     expect(await toggleSource(app, { pageKey: page, name: 'desk', enabled: true })).toEqual({ status: 200, body: { done: true } });
     await vi.waitFor(() => expect(script.classified).toHaveLength(1), { timeout: 10_000 });
     expect(script.classified[0]!.context).toContain('Ticket D-7: Printer jams');
@@ -285,7 +285,7 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
 
     // Stop: Acme stops its own session and the work item is blocked as stopped by the operator.
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: 'stop', workItemId, id: 'stop' })).toEqual({ status: 200, body: { done: true } });
-    await vi.waitFor(() => expect(script.stops.map(({ sessionId, provider, shortId }) => [sessionId, provider, shortId])).toEqual([['s1', 'acme', 'acme-s1']]));
+    await vi.waitFor(() => expect(script.stops.map(({ sessionId, harness, shortId }) => [sessionId, harness, shortId])).toEqual([['s1', 'acme', 'acme-s1']]));
     await vi.waitFor(() => expect(app.store.work.workItem(workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
     await vi.waitFor(() => expect(app.store.sessions.session('s1')).toMatchObject({ state: 'ended' }));
     // Besides the read of the machine ID at startup, with reg on Windows and ioreg on macOS, everything the server ran was Acme's node.

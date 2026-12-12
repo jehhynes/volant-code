@@ -4,7 +4,7 @@ import type { DeleteEvent, DeleteRecords } from '@volant/domain/transitions/dele
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
 import type { FactLog } from '@volant/domain/transitions/historyLine';
 import type { Session } from '@volant/domain/model';
-import type { StopTarget } from '@volant/domain/contract/provider';
+import type { StopTarget } from '@volant/domain/contract/harness';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 
@@ -16,7 +16,7 @@ export interface DeleteStore {
 }
 
 /**
- * Loads Delete's records, asking each session's provider for its stop target before the row goes, runs it, and writes its changes and History
+ * Loads Delete's records, asking each session's harness for its stop target before the row goes, runs it, and writes its changes and History
  * fact. The refusal, or the stop targets for the stop effects.
  */
 export function applyDelete(store: DeleteStore, log: FactLog<CommandFact>, stopTarget: (session: Session) => StopTarget | null, event: DeleteEvent): { refused: string } | { stops: StopTarget[] } {

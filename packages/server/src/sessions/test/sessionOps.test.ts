@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registry } from '@volant/shared/registry';
-import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { sessionResumes } from '../sessionOps.js';
 
@@ -21,18 +21,18 @@ function folder(): string {
   return root;
 }
 
-/** A provider whose sessions resume through `resume`, and the stored session in `cwd`. */
+/** A harness whose sessions resume through `resume`, and the stored session in `cwd`. */
 function resumable(cwd: string) {
   const resume = vi.fn(async (): Promise<string | null> => null);
-  const providers = registry<ProviderKind>();
-  const stored = { id: 's1', workItemId: 1, provider: 'acme', state: 'ended', cwd } as Session;
+  const harnesses = registry<HarnessKind>();
+  const stored = { id: 's1', workItemId: 1, harness: 'acme', state: 'ended', cwd } as Session;
 
-  providers.add('acme', { session: () => ({ resume }) } as unknown as ProviderKind);
-  return { resume, providers, stored, sessions: { session: (id: string) => (id === stored.id ? stored : null) } };
+  harnesses.add('acme', { session: () => ({ resume }) } as unknown as HarnessKind);
+  return { resume, harnesses, stored, sessions: { session: (id: string) => (id === stored.id ? stored : null) } };
 }
 
 describe('resuming a stored session', () => {
-  it("refuses a resume in a folder deleted or replaced by a file, naming it, before the provider's resume makes anything under it", async () => {
+  it("refuses a resume in a folder deleted or replaced by a file, naming it, before the harness's resume makes anything under it", async () => {
     const root = folder();
     const gone = join(root, 'deleted');
     const file = join(root, 'notes.txt');
@@ -40,8 +40,8 @@ describe('resuming a stored session', () => {
     writeFileSync(file, 'x');
 
     for (const [cwd, why] of [[gone, `The folder ${gone} does not exist.`], [file, `${file} is not a folder.`]] as const) {
-      const { resume, providers, sessions } = resumable(cwd);
-      const resumes = sessionResumes(providers, sessions);
+      const { resume, harnesses, sessions } = resumable(cwd);
+      const resumes = sessionResumes(harnesses, sessions);
 
       // The page's Resume and a message's resume each check it; the holder restart's is HeldSessions' test.
       expect(await resumes.page('s1')).toBe(why);
@@ -50,10 +50,10 @@ describe('resuming a stored session', () => {
     }
   });
 
-  it("resumes a session whose folder is there through its provider's resume", async () => {
-    const { resume, providers, sessions } = resumable(folder());
+  it("resumes a session whose folder is there through its harness's resume", async () => {
+    const { resume, harnesses, sessions } = resumable(folder());
 
-    expect(await sessionResumes(providers, sessions).page('s1')).toBeNull();
+    expect(await sessionResumes(harnesses, sessions).page('s1')).toBeNull();
     expect(resume).toHaveBeenCalledTimes(1);
   });
 });

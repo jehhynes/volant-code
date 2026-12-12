@@ -3,19 +3,19 @@ import type { ScheduleSettings } from '../../../../domain/src/settings/settings.
 import { AUTO_START_OFF } from '../../../../domain/src/transitions/triage.js';
 import type { FlowAction } from '../flow.js';
 import { only } from './flowFixtures.js';
-import { Harness, issue, playbooks, settings } from './flowHarness.js';
+import { Rig, issue, playbooks, settings } from './flowRig.js';
 
 // `sessions.autoStart` off: work that would queue without the operator waits in Not started; what the operator starts, and what is queued already, is unchanged.
 
 const triageId = (action: FlowAction | undefined) => (action as Extract<FlowAction, { type: 'triage' }>).triageId;
-const succeeded = (h: Harness, action: FlowAction | undefined) => h.act({ type: 'triage-succeeded', triageId: triageId(action), context: 'c', playbook: 'support:defect', immediacy: null, severity: null, model: null });
-const turn = (h: Harness, autoStart: boolean) => {
+const succeeded = (h: Rig, action: FlowAction | undefined) => h.act({ type: 'triage-succeeded', triageId: triageId(action), context: 'c', playbook: 'support:defect', immediacy: null, severity: null, model: null });
+const turn = (h: Rig, autoStart: boolean) => {
   h.settings = { ...h.settings, sessions: { ...h.settings.sessions, autoStart } };
 };
 
 describe('auto-start off', () => {
   it('leaves the work item of a playbook that starts by itself unstarted after triage, with the reason, until the operator starts it', () => {
-    const h = new Harness({ settings: settings({ sessions: { autoStart: false } }) });
+    const h = new Rig({ settings: settings({ sessions: { autoStart: false } }) });
     const [triage] = h.poll(issue('1'));
 
     expect(succeeded(h, triage)).toEqual([]);
@@ -26,7 +26,7 @@ describe('auto-start off', () => {
   });
 
   it('does not queue what waited while it was off once it is on again', () => {
-    const h = new Harness({ settings: settings({ sessions: { autoStart: false } }) });
+    const h = new Rig({ settings: settings({ sessions: { autoStart: false } }) });
     const [triage] = h.poll(issue('1'));
 
     succeeded(h, triage);
@@ -37,7 +37,7 @@ describe('auto-start off', () => {
   });
 
   it('keeps a work item queued before it was turned off queued, and starts it when a slot frees', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
     const [first, second] = h.poll(issue('1'), issue('2'));
     const session = h.started(only(succeeded(h, first), 'start-session'));
 
@@ -51,7 +51,7 @@ describe('auto-start off', () => {
   });
 
   it('queues an ad-hoc prompt the operator asked to start', () => {
-    const h = new Harness({ settings: settings({ sessions: { autoStart: false } }) });
+    const h = new Rig({ settings: settings({ sessions: { autoStart: false } }) });
 
     expect(only(h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', start: true }), 'start-session').workItemId).toBe(1);
   });
@@ -61,17 +61,17 @@ describe('auto-start off', () => {
     const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
     const OPS = { 'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees' } };
     const WEEKLY: ScheduleSettings = { playbook: 'ops:cleanup', repo: 'widgets', every: 'week', day: 'fri', at: 12 * 60 };
-    const harness = () => {
-      const h = new Harness({ settings: settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: false } }), playbooks: playbooks(undefined, OPS) });
+    const rig = () => {
+      const h = new Rig({ settings: settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: false } }), playbooks: playbooks(undefined, OPS) });
 
       h.now = at(15, 10);
       h.act({ type: 'tick' });
       return h;
     };
-    const items = (h: Harness) => h.store.work.workItemsForTicket(h.store.work.findTicket('schedule', 'cleanup')!.id);
+    const items = (h: Rig) => h.store.work.workItemsForTicket(h.store.work.findTicket('schedule', 'cleanup')!.id);
 
     it('leaves a due run of a playbook that starts by itself unstarted, with the reason', () => {
-      const h = harness();
+      const h = rig();
 
       h.now = at(16, 12);
       expect(h.act({ type: 'tick' })).toEqual([]);
@@ -79,7 +79,7 @@ describe('auto-start off', () => {
     });
 
     it('starts Run now, which the operator pressed', () => {
-      const h = harness();
+      const h = rig();
 
       expect(only(h.act({ type: 'run-schedule', name: 'cleanup' }), 'start-session')).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets' });
       expect(items(h)).toMatchObject([{ status: 'running', error: null }]);

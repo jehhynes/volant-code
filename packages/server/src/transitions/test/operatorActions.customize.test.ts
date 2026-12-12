@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { Harness, issue } from '../../flow/test/flowHarness.js';
+import { Rig, issue } from '../../flow/test/flowRig.js';
 import { buildSnapshot } from '../../read-model/snapshot.js';
 import { listedRow, readModel } from '../../read-model/readModel.js';
 import { inputs } from '../../read-model/test/snapshotFixtures.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { historyView } from '../../read-model/history.js';
-import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** The work item's row as the page lists it now. */
-function rowOf(h: Harness, id: number) {
-  const snapshot = buildSnapshot(h.store, { ...inputs(), settings: h.settings, playbooks: [...h.playbooks], now: h.now }, BUILT_IN_PROVIDERS);
+function rowOf(h: Rig, id: number) {
+  const snapshot = buildSnapshot(h.store, { ...inputs(), settings: h.settings, playbooks: [...h.playbooks], now: h.now }, BUILT_IN_HARNESSES);
 
   return listedRow(readModel(snapshot, h.now, 'C:/w', LINK_KINDS, WORK_ACTIONS), { workItemId: id })!;
 }
 
 describe('Customize', () => {
   it("shows the name in place of the ticket's title, with the ticket's title beside it, and keeps it while a poll changes the ticket's title", () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'customize', workItemId: 1, name: '  Inbox badge  ' }).refused).toBeNull();
@@ -34,7 +34,7 @@ describe('Customize', () => {
   });
 
   it("clears the name with null, a blank name or the ticket's own title, so the ticket's title shows and follows the source again", () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     for (const name of [null, '   ', 'Issue 1']) {
@@ -51,7 +51,7 @@ describe('Customize', () => {
   });
 
   it('refuses a name over 120 characters, one of several lines, or an unknown work item, and changes nothing', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
     h.act({ type: 'customize', workItemId: 1, name: 'Mine' });
 
@@ -62,11 +62,11 @@ describe('Customize', () => {
     expect(h.send({ type: 'customize', workItemId: 1, name: 'x'.repeat(120) }).refused).toBeNull();
   });
 
-  it("keeps a standalone session's name over its provider's titles, and shows the provider's title again once cleared", () => {
-    const h = new Harness();
-    h.act({ type: 'new-session', repoRoot: 'D:/git/widgets-app', provider: 'codex', prompt: 'Find the badge bug' });
+  it("keeps a standalone session's name over its harness's titles, and shows the harness's title again once cleared", () => {
+    const h = new Rig();
+    h.act({ type: 'new-session', repoRoot: 'D:/git/widgets-app', harness: 'codex', prompt: 'Find the badge bug' });
     h.act({ type: 'customize', workItemId: 1, name: 'Badge' });
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Inbox badge fix', origin: 'provider-manual' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Inbox badge fix', origin: 'harness-manual' });
 
     expect(rowOf(h, 1)).toMatchObject({ title: 'Badge', sourceTitle: 'Inbox badge fix' });
 
@@ -76,7 +76,7 @@ describe('Customize', () => {
   });
 
   it('records each rename in History as yours, with the name, and the cleared name', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
     h.act({ type: 'customize', workItemId: 1, name: 'Inbox badge' });
     h.act({ type: 'customize', workItemId: 1, name: null });
@@ -87,7 +87,7 @@ describe('Customize', () => {
     ]);
 
     // The name's own change is not listed again under the line that says it, and History's head shows the name while it is set.
-    const view = historyView(h.store.ticketHistory(1)!, h.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
+    const view = historyView(h.store.ticketHistory(1)!, h.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS);
     const renames = view.sections.flatMap((section) => section.entries).filter((entry) => entry.icon === 'edit');
 
     expect(renames.map((entry) => [entry.text, entry.detail, entry.lines])).toEqual([
@@ -97,11 +97,11 @@ describe('Customize', () => {
     expect(view.title).toBe('Issue 1');
 
     h.act({ type: 'customize', workItemId: 1, name: 'Inbox badge' });
-    expect(historyView(h.store.ticketHistory(1)!, h.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).title).toBe('Inbox badge');
+    expect(historyView(h.store.ticketHistory(1)!, h.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).title).toBe('Inbox badge');
   });
 
   it("shows the icon's shapes on the tile in its colour, grey without one, and a colour alone on a tile with no icon", () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect('tile' in rowOf(h, 1)).toBe(false);
@@ -118,7 +118,7 @@ describe('Customize', () => {
   });
 
   it('refuses an icon the page has not, and a colour outside the list, and changes nothing', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'customize', workItemId: 1, icon: 'not-an-icon' }).refused).toBe('There is no icon named not-an-icon.');
@@ -127,7 +127,7 @@ describe('Customize', () => {
   });
 
   it('pins up to five work items, in the order pinned, refuses a sixth, and takes it once another is unpinned', () => {
-    const h = new Harness();
+    const h = new Rig();
 
     h.poll(...['1', '2', '3', '4', '5', '6'].map((n) => issue(n)));
     for (const id of [3, 1, 5, 2, 4]) {
@@ -149,7 +149,7 @@ describe('Customize', () => {
   });
 
   it('keeps a work item pinned and listed once it is done, and drops the pin with a deleted work item', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'), issue('2'));
     h.act({ type: 'customize', workItemId: 1, pinned: true });
     h.act({ type: 'customize', workItemId: 2, pinned: true });
@@ -166,12 +166,12 @@ describe('Customize', () => {
   });
 
   it('records a pin and a whole customize in History as yours', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
     h.act({ type: 'customize', workItemId: 1, pinned: true });
     h.act({ type: 'customize', workItemId: 1, name: 'Release', icon: 'rocket', color: 'green' });
 
-    const view = historyView(h.store.ticketHistory(1)!, h.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
+    const view = historyView(h.store.ticketHistory(1)!, h.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS);
     const entries = view.sections.flatMap((section) => section.entries).filter((entry) => entry.icon === 'pinned' || entry.icon === 'symbol-color');
 
     expect(entries.map((entry) => [entry.text, entry.detail, entry.lines])).toEqual([

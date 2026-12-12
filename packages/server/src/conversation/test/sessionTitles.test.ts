@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import { SessionTitles } from '../sessionTitles.js';
 
-const session = (id: string, provider: string, nativeSessionId: string) => ({ id, provider, nativeSessionId, retiredIds: [], cwd: 'D:/repo' });
+const session = (id: string, harness: string, nativeSessionId: string) => ({ id, harness, nativeSessionId, retiredIds: [], cwd: 'D:/repo' });
 
 /** Title readers whose names the test sets, by native session ID, with the sessions each was asked for. */
 function readers() {
   const names = new Map<string, string>();
   const asked: string[] = [];
-  const reader = (provider: string) => ({
+  const reader = (harness: string) => ({
     title: (one: Pick<Session, 'nativeSessionId'>) => {
-      asked.push(`${provider} ${one.nativeSessionId}`);
+      asked.push(`${harness} ${one.nativeSessionId}`);
       return names.get(one.nativeSessionId!) ?? null;
     },
   });
@@ -19,7 +19,7 @@ function readers() {
 }
 
 describe('the name each CLI gives a session', () => {
-  it("asks the session's own provider's reader and counts each change of a shown name in version", () => {
+  it("asks the session's own harness's reader and counts each change of a shown name in version", () => {
     const r = readers();
     const titles = new SessionTitles({ readers: r.readers });
 
@@ -37,7 +37,7 @@ describe('the name each CLI gives a session', () => {
     expect(r.asked).toEqual(['alpha n1', 'alpha n1', 'alpha n1', 'beta n2', 'beta n2']);
   });
 
-  it('gives a session of a provider without a reader no name', () => {
+  it('gives a session of a harness without a reader no name', () => {
     const r = readers();
 
     r.names.set('n1', 'Named');

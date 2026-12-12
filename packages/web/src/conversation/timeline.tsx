@@ -491,16 +491,16 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   );
 }
 
-/** Who asks in the session's terminal: its provider's name as the server describes it, else its ID. */
+/** Who asks in the session's terminal: its harness's name as the server describes it, else its ID. */
 export function askerOf(header: PageHeader | null, session: SessionView | null): string {
-  const provider = session?.provider;
+  const harness = session?.harness;
 
-  return header?.providers.find((one) => one.id === provider)?.label ?? provider ?? 'The session';
+  return header?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? 'The session';
 }
 
 /**
  * The row at the end of the timeline while the session is in a turn: "Starting…" or "Thinking…" with the spinner while it works on a reply, or
- * what its provider reads it does, such as "Bash: npm test";
+ * what its harness reads it does, such as "Bash: npm test";
  * while it waits on the operator in the terminal, "Waiting for your answer", "Waiting for permission" or "Waiting in the terminal" with a still
  * icon in the warning colour, and `who` asks there. A request the page answers draws its own card instead.
  */
@@ -568,7 +568,7 @@ export function backgroundRow(session: SessionView | null): VNode | null {
 
 /**
  * A permission prompt, question form or start prompt a session waits on in its terminal, as its screen shows it,
- * under its provider's `title`: the prompt's lines, a button per numbered option, which presses its digit, Next (→) on a question form, and
+ * under its harness's `title`: the prompt's lines, a button per numbered option, which presses its digit, Next (→) on a question form, and
  * Cancel (Esc). Typed answers stay in the terminal, so the note says to answer there only when no option shows.
  */
 export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenPrompt; title: string; waitingFor: string | null; sending: boolean }): VNode {
@@ -603,8 +603,8 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
 }
 
 /**
- * A request a session asks through its provider's protocol: a permission with its decisions as buttons under the provider's labels and, when its
- * provider takes one, a field whose text goes with one of them, such as a Deny's reason; or questions
+ * A request a session asks through its harness's protocol: a permission with its decisions as buttons under the harness's labels and, when its
+ * harness takes one, a field whose text goes with one of them, such as a Deny's reason; or questions
  * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
 function Request({ request, values, session }: { request: NativeRequest; values: ReadonlyMap<string, string>; session: SessionView | null }): VNode {

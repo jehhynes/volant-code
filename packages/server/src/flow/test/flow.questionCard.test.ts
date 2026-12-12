@@ -2,24 +2,24 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { groupOf, holdsSlot, markOf, QUESTION_CARD, waitsOnQuestion } from '../../../../domain/src/list/group.js';
-import { sessionViewOf } from '../../../../domain/src/providers/provider.js';
-import { PROVIDERS, heldRecord, threadRecord } from '../../../../domain/src/providers/test/providers.js';
-import { Harness, issue, playbooks, settings } from './flowHarness.js';
+import { sessionViewOf } from '../../../../domain/src/harnesses/harness.js';
+import { HARNESSES, heldRecord, threadRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
+import { Rig, issue, playbooks, settings } from './flowRig.js';
 
 /** Starts the action's session as a Code Mode session held in the terminal holder. */
-function held(h: Harness, action: FlowAction | undefined): string {
+function held(h: Rig, action: FlowAction | undefined): string {
   if (action?.type !== 'start-session') {
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
   }
 
-  h.store.sessions.updateSession(action.sessionId, { providerRecord: heldRecord(true) });
+  h.store.sessions.updateSession(action.sessionId, { harnessRecord: heldRecord(true) });
   h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: `${action.sessionId}-native`, shortId: `${action.sessionId}-short`, launchId: 'launch-1' });
 
   return action.sessionId;
 }
 
 /** A held task session of a playbook: `dev:question` offers approval, so a turn without a card blocks; `dev:read` offers neither, so it finishes. */
-function heldTask(h: Harness, playbook = 'dev:question'): string {
+function heldTask(h: Rig, playbook = 'dev:question'): string {
   const [triage] = h.poll(issue('7'));
 
   h.triaged(triage, playbook);
@@ -27,16 +27,16 @@ function heldTask(h: Harness, playbook = 'dev:question'): string {
   return held(h, h.act({ type: 'start', workItemId: 1 })[0]);
 }
 
-const harness = (sessions: NonNullable<Parameters<typeof settings>[0]>['sessions'] = { codeMode: true }) => new Harness({ settings: settings({ sessions }), playbooks: playbooks(undefined, { 'dev:read': { description: 'Read it', template: 'Read {{ticket.title}}.' } }) });
+const rig = (patch: Parameters<typeof settings>[0] = { harnesses: { claude: { codeMode: true } } }) => new Rig({ settings: settings(patch), playbooks: playbooks(undefined, { 'dev:read': { description: 'Read it', template: 'Read {{ticket.title}}.' } }) });
 
-/** The row's view of the work item, as the list groups and marks it, with each session as its provider shows it. */
-function row(h: Harness) {
-  return { ...h.item(1), sessions: h.store.sessions.sessionsFor(1).map((session) => ({ ...session, view: sessionViewOf(PROVIDERS, session) })), triage: null, approvalSends: false };
+/** The row's view of the work item, as the list groups and marks it, with each session as its harness shows it. */
+function row(h: Rig) {
+  return { ...h.item(1), sessions: h.store.sessions.sessionsFor(1).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: null, approvalSends: false };
 }
 
 describe('a turn that ends with an unanswered question card', () => {
   it('leaves the work item running with the Answer a question mark in Blocked on you, holding no slot, until the next message runs a turn', () => {
-    const h = harness();
+    const h = rig();
     const id = heldTask(h);
 
     h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
@@ -65,7 +65,7 @@ describe('a turn that ends with an unanswered question card', () => {
   });
 
   it('keeps a work item that would finish from becoming finished, so it never counts as ready', () => {
-    const h = harness();
+    const h = rig();
     const id = heldTask(h, 'dev:read');
 
     h.questionCards.add(id);
@@ -82,13 +82,13 @@ describe('a turn that ends with an unanswered question card', () => {
   });
 
   it('waits the same way for a Codex app-server session', () => {
-    const h = harness({ provider: 'codex' });
+    const h = rig({ harness: 'codex' });
     const [triage] = h.poll(issue('7'));
 
     h.triaged(triage, 'dev:read');
     const start = h.act({ type: 'start', workItemId: 1 })[0] as Extract<FlowAction, { type: 'start-session' }>;
     h.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
-    expect(h.store.sessions.session(start.sessionId)?.providerRecord).toEqual(threadRecord(null));
+    expect(h.store.sessions.session(start.sessionId)?.harnessRecord).toEqual(threadRecord(null));
 
     h.questionCards.add(start.sessionId);
     h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
@@ -99,7 +99,7 @@ describe('a turn that ends with an unanswered question card', () => {
 
   it('settles as before for a standalone session, a report, an unassigned ticket, or a server that reads no cards', () => {
     // A standalone session stays open between turns and shows no question.
-    const standalone = harness();
+    const standalone = rig();
     const conversation = standalone.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;
     standalone.act({ type: 'session-started', sessionId: conversation.sessionId, nativeSessionId: 'n', shortId: 'n-short', launchId: 'launch-1' });
     standalone.questionCards.add(conversation.sessionId);
@@ -110,7 +110,7 @@ describe('a turn that ends with an unanswered question card', () => {
     standalone.store.close();
 
     // An approval report decides the turn.
-    const approved = harness();
+    const approved = rig();
     const asked = heldTask(approved);
     approved.questionCards.add(asked);
     approved.report(asked, { kind: 'approval', prompt: '/publish', summary: 'Posts it.', report: null });
@@ -120,7 +120,7 @@ describe('a turn that ends with an unanswered question card', () => {
     approved.store.close();
 
     // A ticket that left the assigned state during the turn is done when it ends.
-    const unassigned = harness();
+    const unassigned = rig();
     const left = heldTask(unassigned);
     unassigned.questionCards.add(left);
     unassigned.poll(issue('7', false));
@@ -129,7 +129,7 @@ describe('a turn that ends with an unanswered question card', () => {
     unassigned.store.close();
 
     // A server that reads no cards leaves the rule as it was.
-    const none = harness();
+    const none = rig();
     const plain = heldTask(none);
     none.act({ type: 'state-observed', sessionId: plain, state: 'idle', detail: null });
     expect(none.status(1)).toBe('blocked');
@@ -137,7 +137,7 @@ describe('a turn that ends with an unanswered question card', () => {
   });
 
   it('settles the work item when the held session ends while it waits on the answer', () => {
-    const h = harness();
+    const h = rig();
     const id = heldTask(h, 'dev:read');
 
     h.questionCards.add(id);

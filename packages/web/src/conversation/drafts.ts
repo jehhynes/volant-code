@@ -10,15 +10,15 @@ import { device } from '../shell/deviceStorage.js';
 const DRAFTS = 'volant.drafts';
 /** Where the page keeps the work items whose draft holds dictated words. */
 const DICTATED = 'volant.dictated';
-/** Where the page keeps New session in this work item…'s draft, by work item, with its provider and opId. */
+/** Where the page keeps New session in this work item…'s draft, by work item, with its harness and opId. */
 const NEW_DRAFTS = 'volant.newDrafts';
 
-/** New session in this work item…'s draft as kept: its provider, its model as its Model list holds it, its text and the opId its send keeps. */
+/** New session in this work item…'s draft as kept: its harness, its model as its Model list holds it, its text and the opId its send keeps. */
 export interface KeptNewDraft {
-  provider: string;
+  harness: string;
   model: string;
   otherModel: string;
-  /** The Mode chosen, or '' for the provider's default; '' for a draft kept before Mode existed. */
+  /** The Mode chosen, or '' for the harness's default; '' for a draft kept before Mode existed. */
   mode: SessionMode | '';
   text: string;
   opId: string;
@@ -73,8 +73,10 @@ const newDrafts = (): Record<string, KeptNewDraft> =>
   Object.fromEntries(
     Object.entries(record(NEW_DRAFTS)).flatMap(([id, one]): Array<[string, KeptNewDraft]> => {
       const draft = one as Record<string, unknown> | null;
+      // A draft kept before harnesses were named so holds its harness as `provider`; the next edit writes it as `harness`.
+      const harness = draft === null || typeof draft !== 'object' ? undefined : (draft['harness'] ?? draft['provider']);
 
-      if (draft === null || typeof draft !== 'object' || typeof draft['provider'] !== 'string' || typeof draft['text'] !== 'string' || typeof draft['opId'] !== 'string') {
+      if (draft === null || typeof draft !== 'object' || typeof harness !== 'string' || typeof draft['text'] !== 'string' || typeof draft['opId'] !== 'string') {
         return [];
       }
 
@@ -83,7 +85,7 @@ const newDrafts = (): Record<string, KeptNewDraft> =>
 
       const mode = draft['mode'] === 'terminal' || draft['mode'] === 'structured' ? draft['mode'] : '';
 
-      return [[id, { provider: draft['provider'], model, otherModel, mode, text: draft['text'], opId: draft['opId'] }]];
+      return [[id, { harness, model, otherModel, mode, text: draft['text'], opId: draft['opId'] }]];
     }),
   );
 
@@ -99,7 +101,7 @@ export function keepNewDraft(item: string, draft: KeptNewDraft | null): void {
   if (draft === null) {
     delete all[item];
   } else {
-    all[item] = { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, mode: draft.mode, text: draft.text, opId: draft.opId };
+    all[item] = { harness: draft.harness, model: draft.model, otherModel: draft.otherModel, mode: draft.mode, text: draft.text, opId: draft.opId };
   }
 
   device.writeJson(NEW_DRAFTS, all);

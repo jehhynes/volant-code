@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { needsMessage, needsReason, newlyNeeding } from '../needs.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
-import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
+import { HARNESS_LABELS, HARNESSES } from '../../test/helpers.js';
 import { approvalOf, session as shown } from '../../test/viewFixtures.js';
 import { heldRecord } from '@volant/claude';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -15,7 +15,7 @@ function session(patch: Partial<Session> = {}): Session {
     id: 's1',
     workItemId: 1,
     kind: 'task',
-    provider: 'claude',
+    harness: 'claude',
     nativeSessionId: 'aaaa1111-native',
     shortId: 'aaaa1111',
     cwd: 'D:/git/widgets',
@@ -58,9 +58,9 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     reopenable: false,
     playbookChoices: [],
     waits: [],
-    providerLabels: PROVIDER_LABELS,
+    harnessLabels: HARNESS_LABELS,
     limitContinues: null,
-    latestProvider: 'claude',
+    latestHarness: 'claude',
     ticket: { id, source: 'github', sourceKey: String(100 + id), ref: `#${100 + id}`, number: String(100 + id), repo: '', sourceId: null, title: `Issue ${id}`, url: `https://github.com/o/r/issues/${100 + id}`, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: NOW, repoRoot: '', adhocKey: null, blockers: [] },
     triage: null,
     state: null,
@@ -82,7 +82,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     repos: [],
     schedules: [],
     autoStart: true,
-    providers: PROVIDERS,
+    harnesses: HARNESSES,
     sources: ['github'],
     sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],
     namespaces: { github: 'dev' },
@@ -165,7 +165,7 @@ describe('needsMessage', () => {
     expect(needsMessage(item(2, 'running', { sessions: [session({ state: 'waiting' })] }))).toBe('Volant Code: Issue 2 — Answer a question');
     expect(needsMessage(item(3, 'blocked', { sessions: [ended] }))).toBe('Volant Code: Issue 3 — Blocked');
     // A held turn that ended on an unanswered question card.
-    expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', providerRecord: heldRecord(true) })] }))).toBe('Volant Code: Issue 4 — Answer a question');
+    expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', harnessRecord: heldRecord(true) })] }))).toBe('Volant Code: Issue 4 — Answer a question');
     // A system notification shows the title and the reason apart.
     expect(needsReason(item(1, 'awaiting-approval', { sessions: [ended] }))).toBe('Review, then approve');
   });

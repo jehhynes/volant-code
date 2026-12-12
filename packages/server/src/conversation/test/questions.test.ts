@@ -107,7 +107,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       // An ended held session and an ended app-server thread take a message, which resumes them; one whose start gave it no ID takes none.
       store.sessions.updateSession('s2', { state: 'ended' });
       expect(questions.waiting(running)).toBe(2);
-      store.sessions.updateSession('s2', { providerRecord: threadRecord(null), provider: 'codex' });
+      store.sessions.updateSession('s2', { harnessRecord: threadRecord(null), harness: 'codex' });
       expect(questions.waiting(running)).toBe(2);
       store.sessions.updateSession('s2', { nativeSessionId: null });
       expect(questions.waiting(running)).toBe(0);

@@ -2,7 +2,7 @@ import { watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { homedir } from 'node:os';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ProviderDeclarations } from '@volant/domain/contract/provider';
+import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { PluginRegistry, PluginSet } from '../sources/plugins.js';
 import { configOf, filePluginPaths, movedSettings, readSettingsText, repoFolderIssues, settingsPath, writeAtomic } from './config.js';
 import type { Config, SettingsText } from './config.js';
@@ -13,7 +13,7 @@ const RELOAD_DEBOUNCE_MS = 300;
 export interface ConfigServiceDeps {
   /** The folder holding settings.json. */
   configDir: string;
-  providers: ProviderDeclarations;
+  harnesses: HarnessDeclarations;
   /** The source plugins: the set in force, and the sets a file names. */
   plugins: Pick<PluginRegistry, 'current' | 'resolve'>;
   /** The default repository each source's tickets record, which the file may not change. */
@@ -52,7 +52,7 @@ export class ConfigService {
     // Read until the file is the same after its plugins import, so the plugins and settings agree and a move never overwrites a newer change;
     // the watcher starts later, so it would not tell of a change made meanwhile.
     for (;;) {
-      await deps.plugins.use(filePluginPaths(read, deps.providers) ?? []);
+      await deps.plugins.use(filePluginPaths(read, deps.harnesses) ?? []);
 
       const again = readSettingsText(deps.configDir);
 
@@ -128,7 +128,7 @@ export class ConfigService {
     this.pending = setTimeout(async () => {
       // One read, so the plugins resolved and the settings and playbooks loaded are of the same file, and apply together.
       const read = readSettingsText(this.deps.configDir);
-      const paths = filePluginPaths(read, this.deps.providers);
+      const paths = filePluginPaths(read, this.deps.harnesses);
       const resolved = paths === null ? this.deps.plugins.current : await this.deps.plugins.resolve(paths);
 
       // The file changed while the plugins were imported; the change's own reload applies the newer file.
@@ -182,19 +182,19 @@ function loadMoving(deps: ConfigServiceDeps, read: SettingsText, previous: Confi
  * wrote moved repo roots: a refused move keeps `previous` with why; a failed write loads the moved text from memory and says why it was not written.
  */
 function loadMoved(deps: ConfigServiceDeps, read: SettingsText, previous: Config | undefined, plugins: PluginSet): { config: Config; wrote: boolean } {
-  const { providers } = deps;
+  const { harnesses } = deps;
   const recorded = deps.recorded();
-  const moved = movedSettings(read, providers, recorded, plugins, deps.stored(), deps.home ?? homedir());
+  const moved = movedSettings(read, harnesses, recorded, plugins, deps.stored(), deps.home ?? homedir());
 
   if (moved === null) {
-    return { config: configOf(read, providers, previous, recorded, plugins), wrote: false };
+    return { config: configOf(read, harnesses, previous, recorded, plugins), wrote: false };
   }
 
   if ('refused' in moved) {
-    return { config: { ...configOf(read, providers, previous, recorded, plugins), settingsError: moved.refused, settingsWarnings: [] }, wrote: false };
+    return { config: { ...configOf(read, harnesses, previous, recorded, plugins), settingsError: moved.refused, settingsWarnings: [] }, wrote: false };
   }
 
-  const config = configOf({ text: moved.text }, providers, previous, recorded, plugins);
+  const config = configOf({ text: moved.text }, harnesses, previous, recorded, plugins);
 
   try {
     (deps.write ?? ((text: string) => writeAtomic(settingsPath(deps.configDir), text)))(moved.text);

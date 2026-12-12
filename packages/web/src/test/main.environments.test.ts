@@ -20,7 +20,7 @@ class Streams extends FakeSource {
   }
 }
 
-const header = (project: string): PageHeader => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: [], project: { key: project, name: project === 'acme' ? 'ACME' : 'Home lab', managedBy: null } });
+const header = (project: string): PageHeader => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: { key: project, name: project === 'acme' ? 'ACME' : 'Home lab', managedBy: null } });
 
 describe('a page that reaches two environments', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

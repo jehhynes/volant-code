@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@volant/claude';
 import { Store } from '../db/store.js';
-import type { SessionRunner } from '@volant/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/harness';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -57,7 +57,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker', 
     // The worker builds the page's views from the composition root, as in production; this thread's Claude resumes through the fake runner.
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
-      contributions: { ...contributions, providers: fakeProviders(runner) },
+      contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
       home: temp.home,
@@ -75,7 +75,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker', 
     closers.push(() => store.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
     await app.activity.settled();
-    store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true });
+    store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true });
 
     const page = app.page!.opened();
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select', workItemId: 1 })).body as { scopeGen: number };
@@ -157,7 +157,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
-      contributions: { ...contributions, providers: fakeProviders(runner) },
+      contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
       home: temp.home,
@@ -174,7 +174,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
     closers.push(() => store.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
     await app.activity.settled();
-    store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true, lastTree: tree });
+    store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true, lastTree: tree });
 
     const page = app.page!.opened();
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select', workItemId: 1 })).body as { scopeGen: number };

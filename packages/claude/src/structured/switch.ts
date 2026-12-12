@@ -1,8 +1,8 @@
-import type { MarkerReading, ProviderEvent, ResumeLaunch, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/provider';
+import type { MarkerReading, HarnessEvent, ResumeLaunch, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/harness';
 import { backgroundCounts } from '@volant/domain/list/group';
-import type { ProviderRecord, Session, SessionMode } from '@volant/domain/model';
+import type { HarnessRecord, Session, SessionMode } from '@volant/domain/model';
 import type { HolderAccess, HolderLookup, SessionEntry } from '@volant/holder';
-import type { SessionRunner } from '@volant/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/harness';
 import { INPUT_SETTLE_MS } from '../sessions/heldStop.js';
 import { NO_PIPES, START_PROMPT_MS, showsStartPrompt } from '../sessions/codeMode.js';
 import { heldOf, heldRecord, withRecord } from '../sessions/record.js';
@@ -33,7 +33,7 @@ export interface ClaudeSwitchPorts {
   /** Whether Install hooks is on, so a terminal leg's marker says it started; without it only a prompt on screen is read. */
   hooks?(): boolean;
   /** Tells the flow a step a recovery settles. */
-  send(event: Extract<ProviderEvent, { type: 'mode-switch' }>): void;
+  send(event: Extract<HarnessEvent, { type: 'mode-switch' }>): void;
   now(): number;
   sleep(ms: number): Promise<void>;
   log(line: string, level?: 'warn'): void;
@@ -146,7 +146,7 @@ export class ClaudeSwitch {
     const from = action.launchId;
     const tree = entry.tree ?? (entry.pid > 0 ? [{ pid: entry.pid, created: '' }] : []);
     const begun = withRecord(record, { switching: { to: action.to, from, next: action.nextLaunchId, phase: 'ending', tree } });
-    const refusedBegin = await settle({ step: 'begun', to: action.to, expectedLaunch: from, previousRecord: session.providerRecord ?? null, providerRecord: begun });
+    const refusedBegin = await settle({ step: 'begun', to: action.to, expectedLaunch: from, previousRecord: session.harnessRecord ?? null, harnessRecord: begun });
 
     if (refusedBegin !== null) {
       return { error: refusedBegin };
@@ -161,7 +161,7 @@ export class ClaudeSwitch {
     if ('live' in ended) {
       const still = withRecord(record, { switching: undefined });
 
-      await settle({ step: 'failed', to: action.to, expectedLaunch: from, previousRecord: begun, error: `The switch to ${WORDS[action.to]} was interrupted; the session still runs in ${WORDS[record.mode]}: ${ended.live}`, providerRecord: still });
+      await settle({ step: 'failed', to: action.to, expectedLaunch: from, previousRecord: begun, error: `The switch to ${WORDS[action.to]} was interrupted; the session still runs in ${WORDS[record.mode]}: ${ended.live}`, harnessRecord: still });
       return { error: `The session still runs in ${WORDS[record.mode]}: ${ended.live}` };
     }
 
@@ -198,18 +198,18 @@ export class ClaudeSwitch {
   }
 
   /** After the old leg's exit: leftovers, then the other mode's leg under the switch's new launch, and `done` once the holder runs it. */
-  async #startNew(session: Session, record: HeldRecord, begun: ProviderRecord, action: SwitchAction, settle: Settle, operation: SessionOperation): Promise<{ error: string } | null> {
+  async #startNew(session: Session, record: HeldRecord, begun: HarnessRecord, action: SwitchAction, settle: Settle, operation: SessionOperation): Promise<{ error: string } | null> {
     const from = action.launchId;
-    const switching = heldOf({ provider: 'claude', providerRecord: begun })!.switching!;
+    const switching = heldOf({ harness: 'claude', harnessRecord: begun })!.switching!;
     const starting = withRecord(record, { switching: { ...switching, phase: 'starting' } });
-    const refusedEnd = await settle({ step: 'ended-old', to: action.to, expectedLaunch: from, previousRecord: begun, providerRecord: starting });
+    const refusedEnd = await settle({ step: 'ended-old', to: action.to, expectedLaunch: from, previousRecord: begun, harnessRecord: starting });
 
     if (refusedEnd !== null) {
       return { error: refusedEnd };
     }
 
     const fail = async (error: string): Promise<{ error: string }> => {
-      await settle({ step: 'failed', to: action.to, expectedLaunch: from, previousRecord: starting, error, ended: true, providerRecord: heldRecord(record.codeMode, action.to) });
+      await settle({ step: 'failed', to: action.to, expectedLaunch: from, previousRecord: starting, error, ended: true, harnessRecord: heldRecord(record.codeMode, action.to) });
       return { error };
     };
     const left = await this.ports.runner.leftovers?.(switching.tree);
@@ -225,7 +225,7 @@ export class ClaudeSwitch {
       return fail(`The switch to ${WORDS[action.to]} was cancelled; send a message or Resume to start the session.`);
     }
 
-    const target = { ...now, providerRecord: heldRecord(record.codeMode, action.to) };
+    const target = { ...now, harnessRecord: heldRecord(record.codeMode, action.to) };
     const resumed =
       (await this.ports.runner.resumeHeld?.(target, launch.permissionMode, launch.label, action.nextLaunchId, now.promptless === true ? { contract: launch.contract, name: launch.name, model: launch.model } : undefined)) ??
       ({ error: 'The runner cannot resume sessions.' } as const);
@@ -255,7 +255,7 @@ export class ClaudeSwitch {
     }
 
     // A terminal leg is ready at its own launch's first marker; one that shows a prompt first, such as folder trust, waits on it, as a start does.
-    const start = action.to === 'terminal' ? await this.#startOf(holder!, { ...now, launchId: action.nextLaunchId, providerRecord: target.providerRecord }, operation) : 'ready';
+    const start = action.to === 'terminal' ? await this.#startOf(holder!, { ...now, launchId: action.nextLaunchId, harnessRecord: target.harnessRecord }, operation) : 'ready';
 
     // Stop, Delete or the deadline may have taken the switch while the holder was read.
     if (!operation.current()) {
@@ -273,7 +273,7 @@ export class ClaudeSwitch {
 
     const startPrompt = start === 'prompt';
 
-    const refusedDone = await settle({ step: 'done', to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, providerRecord: heldRecord(record.codeMode, action.to), ...(startPrompt ? { startPrompt: START_PROMPT } : {}) });
+    const refusedDone = await settle({ step: 'done', to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, harnessRecord: heldRecord(record.codeMode, action.to), ...(startPrompt ? { startPrompt: START_PROMPT } : {}) });
 
     if (refusedDone !== null) {
       await holder!.kill(session.id, action.nextLaunchId).catch(() => undefined);
@@ -471,7 +471,7 @@ export class ClaudeSwitch {
       const entry = entries.find((one) => one.session === session.id && one.exitedAt === null);
       const launch = entry?.owner?.launch;
       const step = (one: SwitchStep) => this.ports.send({ type: 'mode-switch', sessionId: session.id, step: one });
-      const base = { to: switching.to, expectedLaunch: switching.from, previousRecord: session.providerRecord ?? null };
+      const base = { to: switching.to, expectedLaunch: switching.from, previousRecord: session.harnessRecord ?? null };
 
       if (entry?.starting === true) {
         continue;
@@ -479,19 +479,19 @@ export class ClaudeSwitch {
 
       if (entry !== undefined && launch === switching.from) {
         this.ports.log(`session ${session.id}: the switch to ${WORDS[switching.to]} was interrupted; it still runs in ${WORDS[record.mode]}`, 'warn');
-        step({ ...base, step: 'failed', error: `The switch to ${WORDS[switching.to]} was interrupted; the session still runs in ${WORDS[record.mode]}.`, providerRecord: withRecord(record, { switching: undefined }) });
+        step({ ...base, step: 'failed', error: `The switch to ${WORDS[switching.to]} was interrupted; the session still runs in ${WORDS[record.mode]}.`, harnessRecord: withRecord(record, { switching: undefined }) });
         continue;
       }
 
       // A new leg whose screen the holder does not serve waits for the next read; one that exited since the list is settled as none running.
-      const start = entry !== undefined && launch === switching.next && switching.to === 'terminal' ? await this.#startOf(found.holder, { ...session, launchId: switching.next, providerRecord: heldRecord(record.codeMode, switching.to) }, null) : 'ready';
+      const start = entry !== undefined && launch === switching.next && switching.to === 'terminal' ? await this.#startOf(found.holder, { ...session, launchId: switching.next, harnessRecord: heldRecord(record.codeMode, switching.to) }, null) : 'ready';
 
       if (start === 'unknown') {
         continue;
       }
 
       if (entry !== undefined && launch === switching.next && start !== 'gone') {
-        step({ ...base, step: 'done', launchId: switching.next, providerRecord: heldRecord(record.codeMode, switching.to), ...(start === 'prompt' ? { startPrompt: START_PROMPT } : {}) });
+        step({ ...base, step: 'done', launchId: switching.next, harnessRecord: heldRecord(record.codeMode, switching.to), ...(start === 'prompt' ? { startPrompt: START_PROMPT } : {}) });
         continue;
       }
 
@@ -510,7 +510,7 @@ export class ClaudeSwitch {
           ? `Earlier processes of this session still run (pids ${leftovers.map((one) => one.pid).join(', ')}).`
           : `The switch did not start ${WORDS[switching.to]}; send a message or Resume to start it.`;
 
-      step({ ...base, step: 'failed', error, ended: true, providerRecord: heldRecord(record.codeMode, switching.to) });
+      step({ ...base, step: 'failed', error, ended: true, harnessRecord: heldRecord(record.codeMode, switching.to) });
     }
   }
 }

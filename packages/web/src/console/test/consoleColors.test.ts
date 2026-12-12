@@ -6,7 +6,7 @@ import { TERMINAL } from './terminal.js';
 const lightParams = (params: string) => mapParams(params, TERMINAL.lightColors);
 
 describe("the console's light colours", () => {
-  it("gives each of a provider's dark theme colours its light theme colour, in either SGR form", () => {
+  it("gives each of a harness's dark theme colours its light theme colour, in either SGR form", () => {
     // A sent message's row and its text, secondary text, the mode line, a diff's added line and the permission colour two purposes share.
     expect(lightParams('48;2;55;55;55')).toBe('48;2;240;240;240');
     expect(lightParams('38;2;255;255;255')).toBe('38;2;0;0;0');

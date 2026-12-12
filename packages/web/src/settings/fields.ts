@@ -92,6 +92,34 @@ export function setAt(root: JsonObject, path: string, value: Json | undefined): 
   return copy;
 }
 
+/**
+ * `value` without a harness's object, `harnesses` or `models.default` that a cleared field left empty: each holds only declared fields, so an
+ * empty one reads as absent. Other empty objects, such as a source of its kind's defaults (`sources.board: {}`), mean something and stay.
+ */
+export function withoutEmptyHarnesses(value: JsonObject): JsonObject {
+  const empty = (entry: Json | undefined): boolean => isObject(entry) && Object.keys(entry).length === 0;
+  const next: JsonObject = { ...value };
+  const harnesses = next['harnesses'];
+
+  if (isObject(harnesses)) {
+    const kept = Object.fromEntries(Object.entries(harnesses).filter(([, entry]) => !empty(entry)));
+
+    if (Object.keys(kept).length === 0) delete next['harnesses'];
+    else next['harnesses'] = kept;
+  }
+
+  const models = next['models'];
+
+  if (isObject(models) && empty(models['default'])) {
+    const { default: _empty, ...rest } = models;
+
+    if (Object.keys(rest).length === 0) delete next['models'];
+    else next['models'] = rest;
+  }
+
+  return next;
+}
+
 /** Reads a settings field's input; undefined removes the key, so the default applies. Text that is not a number is kept, so the check names the field. */
 export function readField(kind: FieldKind, input: string, checked = false, keepEmpty = false): Json | undefined {
   const trimmed = input.trim();
@@ -116,20 +144,20 @@ export function withCurrent(options: readonly FieldOption[], current: Json | und
   return typeof current === 'string' && current !== '' && !options.some((option) => option.value === current) ? [...options, { value: current, label: `${current} (missing)` }] : [...options];
 }
 
-/** A provider's name as the server gives it, else its ID. */
-export const providerName = (state: EditorState, provider: string): string => state.config.providerLabels[provider] || provider;
+/** A harness's name as the server gives it, else its ID. */
+export const harnessName = (state: EditorState, harness: string): string => state.config.harnessLabels[harness] || harness;
 
-/** The agent sessions run in when `sessions.provider` is unset: the server's first provider. */
-export const defaultProvider = (state: EditorState): string | undefined => state.config.providers[0];
+/** The harness sessions run in when `models.default.harness` is unset: the server's first harness. */
+export const defaultHarness = (state: EditorState): string | undefined => state.config.harnesses[0];
 
-type ProviderPlace = 'card' | 'programs' | 'experiments';
+type HarnessPlace = 'card' | 'programs' | 'experiments';
 
-/** Where Settings puts a provider's field: on its Sessions card, or for a rarely changed one on Advanced, a path under Programs and the rest under Experiments. */
-const placeOf = (entry: Declared): ProviderPlace => (entry.advanced !== true ? 'card' : entry.type === 'path' ? 'programs' : 'experiments');
+/** Where Settings puts a harness's field: on its Sessions card, or for a rarely changed one on Advanced, a path under Programs and the rest under Experiments. */
+const placeOf = (entry: Declared): HarnessPlace => (entry.advanced !== true ? 'card' : entry.type === 'path' ? 'programs' : 'experiments');
 
-/** The fields the providers declare for `place`, in the server's order of providers. */
-export const providerFields = (state: EditorState, place: ProviderPlace, provider?: string): Field[] =>
-  (provider === undefined ? state.config.providers : [provider]).flatMap((id) => (state.config.providerSettings[id]?.fields ?? []).filter((entry) => placeOf(entry) === place).map((entry) => declaredField(entry, `sessions.${entry.key}`)));
+/** The fields the harnesses declare for `place`, in the server's order of harnesses. */
+export const harnessFields = (state: EditorState, place: HarnessPlace, harness?: string): Field[] =>
+  (harness === undefined ? state.config.harnesses : [harness]).flatMap((id) => (state.config.harnessSettings[id]?.fields ?? []).filter((entry) => placeOf(entry) === place).map((entry) => declaredField(entry, `harnesses.${id}.${entry.key}`)));
 
 /** A section's declared field at `key` as the editor draws it at `prefix.key`; a schedule's `day` is found by its `type` too. */
 export const declaredAt = (fields: readonly Declared[], prefix: string, key: string, type?: Declared['type']): Field =>

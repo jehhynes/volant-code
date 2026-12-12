@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CarriedEntry } from '@volant/domain/conversation/handoff';
-import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { Handoffs } from '../handoff.js';
 
@@ -16,23 +16,23 @@ afterEach(() => {
   }
 });
 
-const session = (id: string, provider: string, nativeSessionId: string | null, startedAt = T0): Session =>
-  ({ id, workItemId: 4, kind: 'task', provider, nativeSessionId, shortId: null, cwd: 'D:/git/widgets', state: 'idle', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] }) as Session;
+const session = (id: string, harness: string, nativeSessionId: string | null, startedAt = T0): Session =>
+  ({ id, workItemId: 4, kind: 'task', harness, nativeSessionId, shortId: null, cwd: 'D:/git/widgets', state: 'idle', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] }) as Session;
 
-/** A provider whose exporter reads `read` by native ID and whose every model takes `window`. */
-const provider = (label: string, read: Record<string, CarriedEntry[] | { error: string }>, window: number | null): ProviderKind =>
-  ({ label, exportConversation: async (one: Session) => read[one.nativeSessionId ?? ''] ?? [], contextWindow: async () => window }) as unknown as ProviderKind;
+/** A harness whose exporter reads `read` by native ID and whose every model takes `window`. */
+const harness = (label: string, read: Record<string, CarriedEntry[] | { error: string }>, window: number | null): HarnessKind =>
+  ({ label, exportConversation: async (one: Session) => read[one.nativeSessionId ?? ''] ?? [], contextWindow: async () => window }) as unknown as HarnessKind;
 
 /** Handoffs over `sessions` of Acme and Beta, Beta's one model taking `window`; `extra` replaces deps. */
 function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { error: string }>, window: number | null = 1_000, extra: Partial<ConstructorParameters<typeof Handoffs>[0]> = {}) {
   const kinds = new Map([
-    ['acme', provider('Acme', read, 1_000)],
-    ['beta', provider('Beta', read, window)],
+    ['acme', harness('Acme', read, 1_000)],
+    ['beta', harness('Beta', read, window)],
   ]);
 
   return new Handoffs({
     sessionsFor: () => sessions,
-    providers: { get: (id) => kinds.get(id) },
+    harnesses: { get: (id) => kinds.get(id) },
     installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [{ id: `${id}-1`, label: `${id}-1` }] })),
     start: async () => ({ refused: 'not started in this test' }),
     now: () => T0,
@@ -105,13 +105,13 @@ describe('Handoffs', () => {
     const growing = [...sessions];
     const changing = new Handoffs({
       sessionsFor: () => [...growing],
-      providers: { get: () => ({ label: 'Acme', exportConversation: async () => (growing.push({ ...session('s2', 'acme', 'a2'), cwd }), said.a1), contextWindow: async () => 1_000 }) as unknown as ProviderKind },
-      installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as ProviderKind, configured: '', choices: [{ id: 'beta-1', label: 'beta-1' }] }],
+      harnesses: { get: () => ({ label: 'Acme', exportConversation: async () => (growing.push({ ...session('s2', 'acme', 'a2'), cwd }), said.a1), contextWindow: async () => 1_000 }) as unknown as HarnessKind },
+      installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [{ id: 'beta-1', label: 'beta-1' }] }],
       start,
       now: () => T0,
     });
 
-    expect(await changing.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: "The work item's sessions changed while Volant Code read them. Open Continue on another provider… again." });
+    expect(await changing.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: "The work item's sessions changed while Volant Code read them. Open Continue in another harness… again." });
     expect(prompts).toHaveLength(2);
   });
 });

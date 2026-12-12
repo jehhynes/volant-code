@@ -13,11 +13,11 @@ import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
-import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Session, Ticket } from '@volant/domain/model';
-import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { TicketHistory } from '../db/store.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,7 +29,7 @@ import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
 import { historyView } from '../read-model/history.js';
-import { HISTORY_PROVIDERS } from './viewFixtures.js';
+import { HISTORY_HARNESSES } from './viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
@@ -40,7 +40,7 @@ import type { Contributions } from '../contributions.js';
 import { doneSince } from '../read-model/rows.js';
 import { questionIndex } from '../conversation/questions.js';
 import { migrated } from './migrated.js';
-import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testProviders, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './servicesFixtures.js';
+import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testHarnesses, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './servicesFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -162,8 +162,8 @@ describe('claim reports', () => {
 });
 
 describe('Services', () => {
-  it('triages with the default provider, falls back from a mismatched model, and follows a provider reload', async () => {
-    const cfg = config({ provider: 'codex' });
+  it('triages with the default harness, falls back from a mismatched model, and follows a harness reload', async () => {
+    const cfg = config({ harness: 'codex' });
     cfg.settings.triage = { ...cfg.settings.triage, model: 'claude-sonnet-5-5' };
     const { store, cli, source, services, activity, logs } = setup(cfg);
     source.result = { tickets: [issue('7')] };
@@ -176,7 +176,7 @@ describe('Services', () => {
     expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', model: null, error: null });
     expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's default. Change Settings › Triage › Model.");
 
-    services.config.apply({ ...cfg, settings: { ...cfg.settings, sessions: { ...cfg.settings.sessions, provider: 'claude' } } });
+    services.config.apply({ ...cfg, settings: { ...cfg.settings, models: { default: { harness: 'claude' } } } });
     source.result = { tickets: [issue('7'), issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
@@ -185,7 +185,7 @@ describe('Services', () => {
   });
 
   it('records Codex triage failures without invoking Claude', async () => {
-    const { store, cli, source, services, activity } = setup(config({ provider: 'codex' }));
+    const { store, cli, source, services, activity } = setup(config({ harness: 'codex' }));
     cli.codexClassifyResult = fail('Codex quota exhausted');
     source.result = { tickets: [issue('7')] };
     await services.sources.poll('github');
@@ -372,7 +372,7 @@ describe('Services', () => {
   });
 
   it("fails a Code Mode start with Claude's message and ends its process", async () => {
-    const { store, holder, source, services, activity } = setup(config({ codeMode: true }));
+    const { store, holder, source, services, activity } = setup(config({ harnesses: { claude: { codeMode: true } } }));
     // Claude's line when Code Mode cannot start.
     const off = "Code Mode (experimental) isn't available: it needs settings that Claude Code downloads from Anthropic, and this session doesn't download them (DISABLE_TELEMETRY, DO_NOT_TRACK, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC or CLAUDE_CODE_DISABLE_FEATURE_FLAGS turns that off). Starting with the ordinary tools.";
     holder.output = `Claude Code\n${off}\n`;
@@ -386,7 +386,7 @@ describe('Services', () => {
   });
 
   it("keeps Claude's wrapped start refusal readable in the failed work item's snapshot", async () => {
-    const { holder, source, services, activity } = setup(config({ codeMode: true }));
+    const { holder, source, services, activity } = setup(config({ harnesses: { claude: { codeMode: true } } }));
     const reason = "Code Mode (experimental) isn't available: for now it only works with Opus 5.5, Sonnet 5.5 and later models.";
     holder.output = reason + '\r\n  Starting\u001b[7;12Hwith the ordinary tools. For details see\u001b[7;57Hhttps://example.org/models.\r\n❯ Reply with OK\r\n· Grooving…';
     source.result = { tickets: [issue('8')] };
@@ -440,7 +440,7 @@ describe('Services', () => {
   describe('History of a start it could not confirm', () => {
     /** The ticket's History entries as the page shows them: each one's text, detail and tone. */
     const entries = (store: Store, ticketId: number) =>
-      historyView(JSON.parse(JSON.stringify(store.ticketHistory(ticketId))) as TicketHistory, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, detail, tone }) => ({ text, detail, tone })));
+      historyView(JSON.parse(JSON.stringify(store.ticketHistory(ticketId))) as TicketHistory, T0, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, detail, tone }) => ({ text, detail, tone })));
 
     it('shows why a start the runner reports unconfirmed stays starting', async () => {
       const why = 'The terminal host did not confirm the start: The connection closed.';
@@ -487,8 +487,8 @@ describe('Services', () => {
     const codexAppServer = fakeRunner({ reconcile: settles('codexAppServer') });
     const { store, services, activity } = setup(config(), () => T0, { codeMode, codexAppServer });
 
-    services.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
-    services.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
+    services.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, harness: 'claude' });
+    services.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, harness: 'codex' });
     await activity.settled();
     // The server stopped before either start returned: the Claude session keeps the IDs stored before its spawn, and the Codex one the thread ID and
     // short ID its runner stores together once the daemon creates the thread.
@@ -499,8 +499,8 @@ describe('Services', () => {
     await services.startup();
 
     expect(reconciled).toEqual({ codeMode: ['s1'], codexAppServer: ['s2'] });
-    expect(store.sessions.session('s1')).toMatchObject({ provider: 'claude', state: 'running', shortId: 's1-confirmed', nativeSessionId: 's1-native', launchId: before.claude.launchId, providerRecord: heldRecord(false) });
-    expect(store.sessions.session('s2')).toMatchObject({ provider: 'codex', state: 'running', shortId: 's2-confirmed', nativeSessionId: 's2-native', launchId: before.codex.launchId, providerRecord: threadRecord(null) });
+    expect(store.sessions.session('s1')).toMatchObject({ harness: 'claude', state: 'running', shortId: 's1-confirmed', nativeSessionId: 's1-native', launchId: before.claude.launchId, harnessRecord: heldRecord(false) });
+    expect(store.sessions.session('s2')).toMatchObject({ harness: 'codex', state: 'running', shortId: 's2-confirmed', nativeSessionId: 's2-native', launchId: before.codex.launchId, harnessRecord: threadRecord(null) });
     expect(before.claude.launchId).not.toBeNull();
     expect(before.codex.launchId).not.toBeNull();
     // Settling sends no prompt again: each start ran once.
@@ -533,13 +533,13 @@ describe('Services', () => {
     const codexAppServer = fakeRunner();
     const { store, services, activity } = setup(config({ concurrency: 3 }), () => T0, { codeMode, codexAppServer });
 
-    services.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
-    services.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' });
-    services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/git/widgets', start: true, provider: 'claude' });
+    services.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, harness: 'claude' });
+    services.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, harness: 'codex' });
+    services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/git/widgets', start: true, harness: 'claude' });
     await activity.settled();
     // A database an earlier server left: a session it ran with claude --bg and one with codex exec, beside a held one.
-    store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
-    store.sessions.updateSession('s2', { providerRecord: null });
+    store.sessions.updateSession('s1', { harnessRecord: null, launchId: null });
+    store.sessions.updateSession('s2', { harnessRecord: null });
 
     await services.startup();
     await activity.settled();
@@ -713,7 +713,7 @@ describe('Services', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
     try {
       // A prune every second, so the second passes run no 5 s marker or 30 s roster timer.
-      const { services, logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { providers: testProviders({}, new FakeCodex(), 1_000) });
+      const { services, logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { harnesses: testHarnesses({}, new FakeCodex(), 1_000) });
       const dir = join(home, '.volant', 'activity');
       const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
       const stale = (id: string) => {
@@ -778,34 +778,34 @@ describe('Services', () => {
     expect(store.sessions.session('s1')?.state).toBe('waiting');
   });
 
-  it('closes the providers it built when a later one cannot be registered, such as an ID registered twice, and leaves the store as it was', () => {
+  it('closes the harnesses it built when a later one cannot be registered, such as an ID registered twice, and leaves the store as it was', () => {
     const closed: string[] = [];
     const store = migrated.open();
 
     // A source settings.json no longer names, whose state a built sources service would remove.
     store.setSourceEnabled('retired', true);
-    const recorded = ([id, contribution]: Contributions['providers'][number]) =>
+    const recorded = ([id, contribution]: Contributions['harnesses'][number]) =>
       [id, { ...contribution, create: (ports: Parameters<typeof contribution.create>[0]) => {
-        const provider = contribution.create(ports);
-        return { ...provider, close: () => (closed.push(id), provider.close()) };
+        const harness = contribution.create(ports);
+        return { ...harness, close: () => (closed.push(id), harness.close()) };
       } }] as const;
-    const [claude, codex] = testProviders();
+    const [claude, codex] = testHarnesses();
 
-    expect(() => setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { providers: [recorded(claude!), recorded(codex!), recorded(claude!)], store })).toThrow('The provider claude is registered twice.');
+    expect(() => setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { harnesses: [recorded(claude!), recorded(codex!), recorded(claude!)], store })).toThrow('The harness claude is registered twice.');
     expect(closed).toEqual(['claude', 'codex']);
     expect([...store.enabledSources()]).toEqual(['retired']);
   });
 
-  it("lets a provider read its ports while it is built, such as a session's conversation rules, which hold the lines of a provider registered before it", () => {
-    const [claude, codex] = testProviders();
+  it("lets a harness read its ports while it is built, such as a session's conversation rules, which hold the lines of a harness registered before it", () => {
+    const [claude, codex] = testHarnesses();
     let rules: string | null = null;
     const eager = [claude![0], { ...claude![1], create: (ports: Parameters<NonNullable<typeof claude>[1]['create']>[0]) => {
-      rules = ports.rules({ id: 's1', workItemId: 1, provider: 'codex', cwd: 'D:/git/widgets' } as Session);
+      rules = ports.rules({ id: 's1', workItemId: 1, harness: 'codex', cwd: 'D:/git/widgets' } as Session);
       return claude![1].create(ports);
     } }] as const;
 
-    const { services } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { providers: [codex!, eager] });
-    const { view, ask } = services.providers.get('codex')!.instructions.rules;
+    const { services } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { harnesses: [codex!, eager] });
+    const { view, ask } = services.harnesses.get('codex')!.instructions.rules;
 
     expect(rules).toContain(artifactsDir('D:/git/widgets', 1));
     expect(rules).toContain(view);

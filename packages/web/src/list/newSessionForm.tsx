@@ -3,7 +3,7 @@ import type { ComponentChild } from 'preact';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { GrowingText } from '../dialogs/grow.js';
-import { ProviderMark } from '../shell/providerIcons.js';
+import { HarnessMark } from '../shell/harnessIcons.js';
 import { FolderBrowser } from './folderBrowser.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import { ModelSelect } from './modelSelect.js';
@@ -40,7 +40,7 @@ function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; labe
 }
 
 /**
- * The form: Repository, with the chosen one's folder under it, and its Other folder…'s Folder; Provider (hidden with one installed), Model, an
+ * The form: Repository, with the chosen one's folder under it, and its Other folder…'s Folder; Harness (hidden with one installed), Model, an
  * optional First message, Run as once there is one, and More options' Run a schedule now, which hides the other fields; or the folder browser
  * over it. With no repository listed, Folder alone shows, saying where to add them. `local`: whether the page is this computer's.
  */
@@ -147,14 +147,14 @@ export function NewSessionForm({ session, header, local, switcher = null }: { se
           </div>
           )}
           {installed === null ? (
-            <p class="dialog-detail">Loading the providers…</p>
+            <p class="dialog-detail">Loading the harnesses…</p>
           ) : installed.length > 1 ? (
             <div class="dialog-field">
-              <span class="dialog-label">Provider</span>
-              <div class="provider-switch" role="group" aria-label="Provider">
+              <span class="dialog-label">Harness</span>
+              <div class="harness-switch" role="group" aria-label="Harness">
                 {installed.map((one) => (
-                  <button type="button" class="provider-option" data-action="list-provider" data-provider={one.id} aria-pressed={one.id === form.provider} onClick={() => session.chooseProvider(one.id)}>
-                    <ProviderMark provider={one.id} mark={one} class="provider-option-mark" />
+                  <button type="button" class="harness-option" data-action="list-harness" data-harness={one.id} aria-pressed={one.id === form.harness} onClick={() => session.chooseHarness(one.id)}>
+                    <HarnessMark harness={one.id} mark={one} class="harness-option-mark" />
                     <span>{one.label}</span>
                   </button>
                 ))}
@@ -165,10 +165,10 @@ export function NewSessionForm({ session, header, local, switcher = null }: { se
             <span class="dialog-label">Model</span>
             <ModelSelect shown={form} setModel={session.setModel} setOtherModel={session.setOtherModel} />
           </label>
-          {form.modes[form.provider] == null ? null : (
+          {form.modes[form.harness] == null ? null : (
             <label class="dialog-field">
               <span class="dialog-label">Mode</span>
-              <ModeSelect offered={form.modes[form.provider]} mode={form.mode} setMode={session.setMode} />
+              <ModeSelect offered={form.modes[form.harness]} mode={form.mode} setMode={session.setMode} />
             </label>
           )}
           <label class="dialog-field">

@@ -562,12 +562,12 @@
             },
             {
               "id": "continue",
-              "label": "Continue on another provider…",
+              "label": "Continue in another harness…",
               "icon": "arrow-swap",
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the provider you choose that reads the file first. Tool calls, tool results and attached files are left out.",
+                "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the harness you choose that reads the file first. Tool calls, tool results and attached files are left out.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -583,7 +583,7 @@
                     "label": "Note for the new session (optional)"
                   }
                 ],
-                "question": "Continue on another provider",
+                "question": "Continue in another harness",
                 "action": "Continue"
               }
             },
@@ -715,7 +715,7 @@
             "ticketId": 3,
             "key": "gh 105"
           },
-          "provider": {
+          "harness": {
             "id": "claude",
             "live": true
           },
@@ -806,12 +806,12 @@
             },
             {
               "id": "continue",
-              "label": "Continue on another provider…",
+              "label": "Continue in another harness…",
               "icon": "arrow-swap",
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the provider you choose that reads the file first. Tool calls, tool results and attached files are left out.",
+                "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the harness you choose that reads the file first. Tool calls, tool results and attached files are left out.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -827,7 +827,7 @@
                     "label": "Note for the new session (optional)"
                   }
                 ],
-                "question": "Continue on another provider",
+                "question": "Continue in another harness",
                 "action": "Continue"
               }
             },
@@ -959,7 +959,7 @@
             "ticketId": 1,
             "key": "gh 101"
           },
-          "provider": {
+          "harness": {
             "id": "claude",
             "live": true
           },
@@ -1012,12 +1012,12 @@
             },
             {
               "id": "continue",
-              "label": "Continue on another provider…",
+              "label": "Continue in another harness…",
               "icon": "arrow-swap",
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the provider you choose that reads the file first. Tool calls, tool results and attached files are left out.",
+                "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the harness you choose that reads the file first. Tool calls, tool results and attached files are left out.",
                 "danger": false,
                 "clear": null,
                 "fields": [
@@ -1033,7 +1033,7 @@
                     "label": "Note for the new session (optional)"
                   }
                 ],
-                "question": "Continue on another provider",
+                "question": "Continue in another harness",
                 "action": "Continue"
               }
             },
@@ -1170,7 +1170,7 @@
             "ticketId": 6,
             "key": "gh 103"
           },
-          "provider": {
+          "harness": {
             "id": "claude",
             "live": false
           },
@@ -2476,7 +2476,7 @@
             "ticketId": 5,
             "key": "gh 102"
           },
-          "provider": {
+          "harness": {
             "id": "claude",
             "live": false
           },
@@ -2515,7 +2515,7 @@
     ],
     "schedules": [],
     "autoStart": true,
-    "providers": [
+    "harnesses": [
       {
         "id": "claude",
         "label": "Claude",
@@ -2866,7 +2866,7 @@
           "ticketId": 5,
           "key": "gh 102"
         },
-        "provider": {
+        "harness": {
           "id": "claude",
           "live": false
         },
@@ -2912,12 +2912,12 @@
         "actions": [
           {
             "id": "continue",
-            "label": "Continue on another provider…",
+            "label": "Continue in another harness…",
             "icon": "arrow-swap",
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the provider you choose that reads the file first. Tool calls, tool results and attached files are left out.",
+              "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the harness you choose that reads the file first. Tool calls, tool results and attached files are left out.",
               "danger": false,
               "clear": null,
               "fields": [
@@ -2933,7 +2933,7 @@
                   "label": "Note for the new session (optional)"
                 }
               ],
-              "question": "Continue on another provider",
+              "question": "Continue in another harness",
               "action": "Continue"
             }
           },
@@ -3044,7 +3044,7 @@
           "ticketId": 16,
           "key": "gh 130"
         },
-        "provider": {
+        "harness": {
           "id": "claude",
           "live": false
         },

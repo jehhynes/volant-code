@@ -4,7 +4,7 @@ This guide covers a source build on Ubuntu 26.04 x86_64 with GNOME on Wayland an
 
 ## System dependencies
 
-Use Node.js 26 or newer, npm, Git and the CLI of each provider you use, and VS Code if you use the web UI's Open in VS Code. Older Codex CLIs may lack the app-server protocol Volant Code uses; [docs/research/acceptance-runs.md](research/acceptance-runs.md) records the versions tested on Linux.
+Use Node.js 26 or newer, npm, Git and the CLI of each harness you use, and VS Code if you use the web UI's Open in VS Code. Older Codex CLIs may lack the app-server protocol Volant Code uses; [docs/research/acceptance-runs.md](research/acceptance-runs.md) records the versions tested on Linux.
 
 On Ubuntu 26.04 the distribution repositories provide:
 
@@ -14,7 +14,7 @@ sudo apt install git curl ca-certificates python3 build-essential \
   nodejs npm
 ```
 
-For Open in VS Code, install [VS Code for Linux](https://code.visualstudio.com/docs/setup/linux). Install and sign in to the CLI of each provider you use, such as the [Codex CLI](https://developers.openai.com/codex/cli/); Claude is not needed for a Codex-only setup, and `npm ci` installs no provider CLI. For other sources, see [Node.js downloads](https://nodejs.org/en/download).
+For Open in VS Code, install [VS Code for Linux](https://code.visualstudio.com/docs/setup/linux). Install and sign in to the CLI of each harness you use, such as the [Codex CLI](https://developers.openai.com/codex/cli/); Claude is not needed for a Codex-only setup, and `npm ci` installs no harness CLI. For other sources, see [Node.js downloads](https://nodejs.org/en/download).
 
 If Node.js comes from a version manager, keep that installation rather than adding a second one, and set `sessions.nodePath` to its absolute executable path when the server started at login cannot find `node` on PATH. Check the versions your shell uses:
 

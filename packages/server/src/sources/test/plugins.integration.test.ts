@@ -1,4 +1,4 @@
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -6,7 +6,7 @@ import type { PolledTicket } from '@volant/domain/contract/source';
 import { createServerApp } from '../../root.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/readModel.js';
-import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
 import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -53,7 +53,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   writeSettings(settings);
   const contexts: string[] = [];
   const app = await createServerApp({
-    contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
+    contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
     codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {

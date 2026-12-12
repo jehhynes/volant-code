@@ -5,7 +5,7 @@ import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { executableDirOnPath, executableFile } from '@volant/core/exec';
 import { PERMISSION_MODES } from '../settings.js';
-import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@volant/domain/contract/provider';
+import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@volant/domain/contract/harness';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import { HolderError, processSystem } from '@volant/holder';
 import type { ProcessSystem } from '@volant/holder';
@@ -56,7 +56,7 @@ const REMOVED =
 
 /**
  * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
- * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `sessions.claudePath`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
+ * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `harnesses.claude.path`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
  * passes through. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential
  * variables, so it runs as the operator's own `claude` does.
  */
@@ -225,7 +225,7 @@ function lastLines(screen: string, count = 5): string {
 }
 
 export interface CodeModeRunnerDeps {
-  /** Read at each use, so a change to `sessions.claudePath` applies to the next start. */
+  /** Read at each use, so a change to `harnesses.claude.path` applies to the next start. */
   claudePath(): string;
   /** The Volant Code folder, which holds the activity markers. */
   volantFolder: string;
@@ -411,7 +411,7 @@ export class CodeModeRunner implements SessionRunner {
    * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,

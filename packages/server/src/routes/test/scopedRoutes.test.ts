@@ -55,7 +55,7 @@ function setup() {
 
 /** Starts session `id` of work item 3 in `cwd`, which becomes its current session, and binds the page to it unless `bind` is false. */
 function started(t: ReturnType<typeof setup>, id: string, cwd: string, bind = true): void {
-  t.store.sessions.insertSession(session({ id, workItemId: 3, cwd, providerRecord: heldRecord(true), startedAt: NOW + t.store.sessions.sessionsFor(3).length }) as StoredSession);
+  t.store.sessions.insertSession(session({ id, workItemId: 3, cwd, harnessRecord: heldRecord(true), startedAt: NOW + t.store.sessions.sessionsFor(3).length }) as StoredSession);
 
   if (bind) {
     t.scopes.update(t.view.view);
@@ -84,7 +84,7 @@ describe('the router’s scope check', () => {
       'the session ended and a new one is current',
       ({ store, scopes, view }) => {
         store.sessions.updateSession('s3', { state: 'ended' });
-        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
+        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
         scopes.update(view.view);
       },
     ],
@@ -124,7 +124,7 @@ describe('the router’s scope check', () => {
 
   it('answers 409 to a session route that names neither its session nor a generation once a new session is current, and lets a work item read go on', async () => {
     const replace = ({ store, scopes, view }: ReturnType<typeof setup>) => {
-      store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
+      store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
       scopes.update(view.view);
     };
     const t = setup();
@@ -324,7 +324,7 @@ describe('a read that answers after an await', () => {
     }
   });
 
-  it('answers no context details or commands once the page moved while the provider read them', async () => {
+  it('answers no context details or commands once the page moved while the harness read them', async () => {
     const service = {
       contextDetails: async () => ({ status: 200, body: { details: {} } }),
       commands: async () => ({ status: 200, body: { commands: [] } }),

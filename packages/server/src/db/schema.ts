@@ -78,6 +78,20 @@ export const MIGRATIONS: readonly string[] = [
   );`,
   // 121: the origin of the page a sign-in serves, when it is another environment's page; null for this environment's own.
   'ALTER TABLE pageSessions ADD COLUMN pageOrigin TEXT;',
+  // 122: "provider" becomes "harness": the columns, the title origins, a continuation's History fact and History's field changes that name them.
+  `ALTER TABLE workItems RENAME COLUMN provider TO harness;
+  ALTER TABLE workItems RENAME COLUMN lastProviderName TO lastHarnessName;
+  ALTER TABLE sessions RENAME COLUMN provider TO harness;
+  ALTER TABLE sessions RENAME COLUMN providerRecord TO harnessRecord;
+  UPDATE workItems SET titleOrigin = 'harness-' || substr(titleOrigin, 10) WHERE titleOrigin IN ('provider-manual', 'provider-auto');
+  UPDATE events SET fact = json_remove(json_set(fact, '$.harness', json_extract(fact, '$.provider')), '$.provider')
+    WHERE json_extract(fact, '$.type') = 'continued' AND json_type(fact, '$.provider') IS NOT NULL;
+  UPDATE eventChanges SET change = json_set(change, '$.field', CASE json_extract(change, '$.field') WHEN 'provider' THEN 'harness' ELSE 'lastHarnessName' END)
+    WHERE json_extract(change, '$.type') = 'field' AND json_extract(change, '$.entity') = 'workItem' AND json_extract(change, '$.field') IN ('provider', 'lastProviderName');
+  UPDATE eventChanges SET change = json_set(change,
+      '$.from', CASE WHEN json_extract(change, '$.from') IN ('provider-manual', 'provider-auto') THEN 'harness-' || substr(json_extract(change, '$.from'), 10) ELSE json_extract(change, '$.from') END,
+      '$.to', CASE WHEN json_extract(change, '$.to') IN ('provider-manual', 'provider-auto') THEN 'harness-' || substr(json_extract(change, '$.to'), 10) ELSE json_extract(change, '$.to') END)
+    WHERE json_extract(change, '$.type') = 'field' AND json_extract(change, '$.entity') = 'workItem' AND json_extract(change, '$.field') = 'titleOrigin';`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -149,10 +163,10 @@ export const SCHEMA = `
     arrivedAt INTEGER,
     readyAt INTEGER,
     guidance TEXT,
-    provider TEXT,
+    harness TEXT,
     interactive INTEGER NOT NULL DEFAULT 0,
     titleOrigin TEXT,
-    lastProviderName TEXT,
+    lastHarnessName TEXT,
     model TEXT,
     name TEXT,
     icon TEXT,
@@ -257,7 +271,7 @@ export const SCHEMA = `
     id TEXT PRIMARY KEY,
     workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
     kind TEXT NOT NULL CHECK (kind IN ('setup', 'task')),
-    provider TEXT NOT NULL,
+    harness TEXT NOT NULL,
     nativeSessionId TEXT,
     shortId TEXT,
     cwd TEXT NOT NULL,
@@ -278,7 +292,7 @@ export const SCHEMA = `
     promptless INTEGER NOT NULL DEFAULT 0,
     rateLimit TEXT,
     turnAt INTEGER,
-    providerRecord TEXT,
+    harnessRecord TEXT,
     currentAt INTEGER NOT NULL DEFAULT 0,
     currents TEXT NOT NULL DEFAULT '[]'
   );

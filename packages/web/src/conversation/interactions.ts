@@ -1,5 +1,5 @@
 // What a session asks the operator, answered on the page: the question cards of its replies, whose drafts
-// the server keeps for every page, the requests its provider asks through its own protocol, and the prompts it shows in its terminal, which the
+// the server keeps for every page, the requests its harness asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
 import type { CardDraft as SharedDraft, LedgerCard, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScreenPrompt } from '@volant/shared/routes/sessionRoutes';

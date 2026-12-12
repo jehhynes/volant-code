@@ -1,7 +1,7 @@
 import { PIPELESS } from './pipeless.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
-import type { ProviderEvent, SessionRunner, ResumeLaunch } from '@volant/domain/contract/provider';
+import type { HarnessEvent, SessionRunner, ResumeLaunch } from '@volant/domain/contract/harness';
 import type { HolderLookup, SessionEntry } from '@volant/holder';
 import { HOOKS_REQUIRED } from '../codeMode.js';
 import { HeldResume } from '../heldResume.js';
@@ -13,9 +13,9 @@ const LAUNCH: ResumeLaunch = { permissionMode: 'auto', model: 'haiku', label: 'T
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'ended', stateAt: 0,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'ended', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: 5, released: true, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
+    retiredIds: [], harnessRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 
@@ -27,7 +27,7 @@ function entry(id: string, exited = false): SessionEntry {
 function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   const sessions = new Map(stored === null ? [] : [[stored.id, stored]]);
   const entries: SessionEntry[] = [];
-  const events: ProviderEvent[] = [];
+  const events: HarnessEvent[] = [];
   const logs: string[] = [];
   const guarded = new Map<string, number[] | null>();
   const resuming = new Set<string>();
@@ -255,7 +255,7 @@ describe('HeldResume resume', () => {
 describe('HeldResume of a session Volant Code did not hold', () => {
   it('refuses to resume it, whatever its state, and starts nothing', async () => {
     for (const state of ['ended', 'running'] as const) {
-      const h = ports(session({ state, providerRecord: null, launchId: null }));
+      const h = ports(session({ state, harnessRecord: null, launchId: null }));
 
       expect(await new HeldResume(h.ports).resume('s1')).toEqual(NOT_HELD);
       expect(h.runner.resumeHeld).not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import type { IdentityChange, MarkerReading, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopFailure, StopReason } from '@volant/domain/contract/provider';
+import type { IdentityChange, MarkerReading, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopFailure, StopReason } from '@volant/domain/contract/harness';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import { heldOf, isStructured } from '../sessions/record.js';
 import type { StructuredInput } from './input.js';
@@ -34,7 +34,7 @@ export class ClaudeRunner implements SessionRunner {
     }
 
     // A switch that began during the read decides its session: the read may have found neither leg running.
-    const switching = (id: string) => this.switching(id) || heldOf(this.session(id) ?? { provider: '', providerRecord: null })?.switching !== undefined;
+    const switching = (id: string) => this.switching(id) || heldOf(this.session(id) ?? { harness: '', harnessRecord: null })?.switching !== undefined;
     const left = new Set(sessions.filter((session) => switching(session.id)).map((session) => session.id));
     const kept = read.sessions.filter((entry) => !left.has(entry.sessionId));
     // Each live structured session's launch the holder runs, followed from its kept lines with a reattach `initialize` (D1).
@@ -64,7 +64,7 @@ export class ClaudeRunner implements SessionRunner {
   }
 
   resumeHeld(
-    session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,

@@ -153,7 +153,7 @@ describe('classify', () => {
   it('fails with the CLI error, a timeout, or a missing CLI', async () => {
     expect(await classify(INPUT, async () => ran({ code: 1, stderr: 'API Error: 529 Overloaded\n' }))).toEqual({ error: 'API Error: 529 Overloaded' });
     expect(await classify(INPUT, async () => ran({ code: null, timedOut: true }))).toEqual({ error: 'claude did not finish within 180 seconds.' });
-    expect(await classify({ ...INPUT, cwd: tmpdir() }, async () => ran({ code: null, missing: true }))).toEqual({ error: 'Claude Code was not found at claude. Install it or set sessions.claudePath.' });
+    expect(await classify({ ...INPUT, cwd: tmpdir() }, async () => ran({ code: null, missing: true }))).toEqual({ error: 'Claude Code was not found at claude. Install it or set harnesses.claude.path.' });
     expect(await classify(INPUT, async () => ran({ code: 2 }))).toEqual({ error: 'claude exited with code 2.' });
   });
 });

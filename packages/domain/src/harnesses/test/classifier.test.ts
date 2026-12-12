@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { classifierPrompt, classifierSchema, triageModel, validateClassification } from '../classifier.js';
-import { PROVIDERS, STUB_PROVIDERS } from './providers.js';
+import { HARNESSES, STUB_HARNESSES } from './harnesses.js';
 
 const choices = [{ name: 'dev:build', description: 'Build', focus: null }];
 
 describe('triageModel', () => {
   it.each(['claude-sonnet-5-5', 'Claude-opus-4-1', 'sonnet', 'opus[1m]', 'haiku'])('defaults a Claude model %s on Codex', (model) => {
-    expect(triageModel('codex', model, PROVIDERS)).toBeNull();
+    expect(triageModel('codex', model, HARNESSES)).toBeNull();
   });
   it.each(['gpt-6.1', 'chatgpt-4o-latest', 'codex-mini-latest', 'o3', 'o4-mini'])('defaults an OpenAI model %s on Claude', (model) => {
-    expect(triageModel('claude', model, PROVIDERS)).toBeNull();
+    expect(triageModel('claude', model, HARNESSES)).toBeNull();
   });
   it('preserves matching and unknown model names and an unset override', () => {
-    expect(triageModel('codex', 'gpt-6.1', PROVIDERS)).toBe('gpt-6.1');
-    expect(triageModel('claude', 'claude-sonnet-5-5', PROVIDERS)).toBe('claude-sonnet-5-5');
-    expect(triageModel('codex', 'custom-model', PROVIDERS)).toBe('custom-model');
-    expect(triageModel('claude', 'custom-model', PROVIDERS)).toBe('custom-model');
-    expect(triageModel('codex', null, PROVIDERS)).toBeNull();
+    expect(triageModel('codex', 'gpt-6.1', HARNESSES)).toBe('gpt-6.1');
+    expect(triageModel('claude', 'claude-sonnet-5-5', HARNESSES)).toBe('claude-sonnet-5-5');
+    expect(triageModel('codex', 'custom-model', HARNESSES)).toBe('custom-model');
+    expect(triageModel('claude', 'custom-model', HARNESSES)).toBe('custom-model');
+    expect(triageModel('codex', null, HARNESSES)).toBeNull();
   });
-  it('defaults a model another registered provider owns, whichever providers are registered', () => {
-    expect(triageModel('acme', 'beta-1', STUB_PROVIDERS)).toBeNull();
-    expect(triageModel('acme', 'acme-1', STUB_PROVIDERS)).toBe('acme-1');
-    expect(triageModel('acme', 'gpt-6.1', STUB_PROVIDERS)).toBe('gpt-6.1');
+  it('defaults a model another registered harness owns, whichever harnesses are registered', () => {
+    expect(triageModel('acme', 'beta-1', STUB_HARNESSES)).toBeNull();
+    expect(triageModel('acme', 'acme-1', STUB_HARNESSES)).toBe('acme-1');
+    expect(triageModel('acme', 'gpt-6.1', STUB_HARNESSES)).toBe('gpt-6.1');
   });
 });
 

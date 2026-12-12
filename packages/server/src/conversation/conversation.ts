@@ -1,14 +1,14 @@
 import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@volant/domain/conversation/conversation';
-import type { Provider, Session } from '@volant/domain/model';
-import type { ProviderSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/provider';
+import type { Harness, Session } from '@volant/domain/model';
+import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
 import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { artifactsDir } from '@volant/core/folders/paths';
-import { activeModes, runsIn, SESSION_ENDED } from '@volant/domain/providers/provider';
+import { activeModes, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
 import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
@@ -16,7 +16,7 @@ import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
 import { waitsOnLimit } from '@volant/domain/transitions/limit';
 import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
-import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
@@ -58,19 +58,19 @@ export interface ArtifactServed {
 /** What a conversation poll is, as a restart onto a new build or a stopping server names it while it waits. */
 const CONVERSATION_READ = 'conversations are being read';
 
-/** How often the server polls provider adapters for conversation changes. */
+/** How often the server polls harness adapters for conversation changes. */
 export const CONVERSATION_POLL_MS = 300;
 
 /** Items a window's `hello` and each `history` page carry. */
 export const PAGE_ITEMS = 100;
 /** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
 export const RELOAD_TO_ANSWER = 'Reload the page to answer this prompt.';
-/** How soon messages a provider held, as on a menu in the terminal, are tried again. */
+/** How soon messages a harness held, as on a menu in the terminal, are tried again. */
 export const HELD_RETRY_MS = 1_000;
 
-/** How a session shows in a window's Conversation view: the page's view of it, with its provider typed, and whether it is a setup session or a task's. */
-export interface SessionView extends Omit<PageSessionView, 'provider'> {
-  provider?: Provider;
+/** How a session shows in a window's Conversation view: the page's view of it, with its harness typed, and whether it is a setup session or a task's. */
+export interface SessionView extends Omit<PageSessionView, 'harness'> {
+  harness?: Harness;
   kind: 'setup' | 'task';
 }
 
@@ -104,8 +104,8 @@ export interface StateView {
 /** An artifact of the window's work item; `path` is `<owner>/<file>` in the window's `artifactsDir`. */
 export type ArtifactView = Artifact;
 
-/** `state` as the page shows it, with `shown`, its session's provider view, giving the session's short ID, and its work item's latest session. */
-export function stateView(state: ConversationState, session: Session | null, latestSessionId: string | null, shown: ProviderSessionView | null, own = true): StateView {
+/** `state` as the page shows it, with `shown`, its session's harness view, giving the session's short ID, and its work item's latest session. */
+export function stateView(state: ConversationState, session: Session | null, latestSessionId: string | null, shown: HarnessSessionView | null, own = true): StateView {
   return {
     id: state.id,
     sessionId: state.sessionId,
@@ -127,13 +127,13 @@ function sessionType(kind: Session['kind'], interactive: boolean): string {
 }
 
 /**
- * `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it; `tracked`: the server follows its turns now
- * (`ProviderKind.followsTurns`).
+ * `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it; `tracked`: the server follows its turns now
+ * (`HarnessKind.followsTurns`).
  */
-export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
+export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, tracked: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
-  // A message to an ended session resumes it first when its provider can (`messageResumes`).
+  // A message to an ended session resumes it first when its harness can (`messageResumes`).
   const resumable = shown.messageResumes;
   // An ended session its start never gave an ID has nothing to resume, so the page offers no Resume.
   const noMessages = shown.noMessages ?? (session.state === 'ended' && session.nativeSessionId === null ? NEVER_STARTED : null);
@@ -148,7 +148,7 @@ export function sessionView(session: Session, shown: ProviderSessionView, curren
           : null;
 
   return {
-    provider: session.provider,
+    harness: session.harness,
     id: session.id,
     kind: session.kind,
     title: `${sessionType(session.kind, interactive)} ${session.shortId ?? session.id}`,
@@ -174,7 +174,7 @@ function artifactChange(change: { artifact: Artifact } | { path: string; removed
 }
 
 /** When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the server's next attempt. */
-function limitOf(session: Session, shown: ProviderSessionView): { until: number; retry: boolean; throttle?: boolean } | null {
+function limitOf(session: Session, shown: HarnessSessionView): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
 
   if (limit == null || !waitsOnLimit(session) || !shown.held) {
@@ -239,7 +239,7 @@ export interface SessionEntry {
   title: string;
   state: SessionView['state'];
   startedAt: number;
-  provider?: Provider;
+  harness?: Harness;
   /** When it was the work item's session, oldest first (`currentSpans`). */
   spans?: CurrentSpan[];
 }
@@ -252,8 +252,8 @@ export interface WorkItemEntry {
   state: SessionView['state'] | null;
   conversation: SessionView['conversation'] | null;
   unread: number;
-  /** The current session's provider; left out with no session or from an older session record. */
-  provider?: Provider;
+  /** The current session's harness; left out with no session or from an older session record. */
+  harness?: Harness;
   /** On the web page, the current session's name as its CLI gives it, else its first message, else its session type; left out with no session. */
   sessionTitle?: string;
   /** On the web page, when the current session was the work item's session, oldest first (`currentSpans`); left out with no session. */
@@ -291,7 +291,7 @@ export interface ConversationQuestions {
 }
 
 export interface ConversationServiceDeps {
-  /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
+  /** The registered harnesses' adapters by harness ID, given where they write each session's conversation; each serves its harness's sessions. */
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog, delivery: ConversationPorts['delivery']): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
     ConversationDeps['store'] &
@@ -304,10 +304,10 @@ export interface ConversationServiceDeps {
   /** The page's events, which the service registers its `hello` part with and sends its events through. */
   pageEvents: Pick<PageEvents, 'changed' | 'forget' | 'hello' | 'isOpen' | 'keys' | 'notify' | 'pages' | 'register' | 'remember' | 'shows'>;
   questions: ConversationQuestions;
-  /** Each provider's reader of the names its CLI gives sessions, by the provider's ID. */
+  /** Each harness's reader of the names its CLI gives sessions, by the harness's ID. */
   titles: ReadonlyMap<string, TitleReader>;
   input: HeldInput;
-  /** Whether the server follows the session's turns now (`ProviderKind.followsTurns`). */
+  /** Whether the server follows the session's turns now (`HarnessKind.followsTurns`). */
   tracked(session: Session): boolean;
   now(): number;
   newId(): string;
@@ -323,8 +323,8 @@ export interface ConversationServiceDeps {
   ending?(sessionId: string): Promise<void> | null;
   /** Something the page's list shows changed: a work item's entry, which its row shows. */
   listChanged?(): void;
-  /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
-  providerView(session: Session): ProviderSessionView;
+  /** A session as its harness shows it: its short ID, whether it takes messages, and why not. */
+  harnessView(session: Session): HarnessSessionView;
   /** The Volant Code folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
   volantFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
@@ -333,7 +333,7 @@ export interface ConversationServiceDeps {
 }
 
 /**
- * The conversation layer in the server: it follows every live session's conversation through its provider's
+ * The conversation layer in the server: it follows every live session's conversation through its harness's
  * adapter, keeps the conversation in the store, and serves each window the conversation of its own work item's current session only.
  */
 export class ConversationService {
@@ -344,7 +344,7 @@ export class ConversationService {
   readonly #external = new Map<number, ExternalArtifacts>();
   #timer: NodeJS.Timeout | null = null;
   readonly #polling = new Set<ConversationAdapter>();
-  /** The polls running, which `stop` waits for, as they read and write the store after their provider reads. */
+  /** The polls running, which `stop` waits for, as they read and write the store after their harness reads. */
   readonly #polls = new Set<Promise<void>>();
   /** A session's conversation log, for the notes the service writes itself. */
   readonly #noteLog: (session: Session) => ConversationLog;
@@ -457,7 +457,7 @@ export class ConversationService {
   }
 
   /**
-   * Polls each provider independently; an unfinished poll skips its next tick. A poll runs as an operation a server restart waits for, and a tick
+   * Polls each harness independently; an unfinished poll skips its next tick. A poll runs as an operation a server restart waits for, and a tick
    * while the server is paused for a restart or stopping reads nothing.
    */
   async poll(): Promise<void> {
@@ -474,13 +474,13 @@ export class ConversationService {
   }
 
   async #pollOnce(): Promise<void> {
-    await Promise.all([...this.#adapters].map(async ([provider, adapter]) => {
+    await Promise.all([...this.#adapters].map(async ([harness, adapter]) => {
       if (this.#polling.has(adapter)) return;
       this.#polling.add(adapter);
-      // Each provider's reads fail and recover on their own.
-      const key = `conversation-read-${provider}`;
+      // Each harness's reads fail and recover on their own.
+      const key = `conversation-read-${harness}`;
       try {
-        await adapter.poll(this.deps.sessions.activeSessions().filter((session) => session.provider === provider));
+        await adapter.poll(this.deps.sessions.activeSessions().filter((session) => session.harness === harness));
         this.#repeated.recovered(key, 'sessions: conversations readable again');
       } catch (error) { this.#repeated.warn(key, `sessions: could not read conversations: ${plainError(error)}`); }
       finally { this.#polling.delete(adapter); }
@@ -553,17 +553,17 @@ export class ConversationService {
     return session === null || adapter?.pending?.(session) !== true || read === undefined ? null : this.deps.activity.run(CONVERSATION_READ, () => read(session)).catch(ignorePaused);
   }
 
-  /** The adapter of the session's provider, for answering its permission requests; none for a session its provider takes no messages for. */
+  /** The adapter of the session's harness, for answering its permission requests; none for a session its harness takes no messages for. */
   adapter(session: Session): ConversationAdapter | undefined {
     return this.#adapter(session);
   }
 
-  /** The adapter of the session's provider; none for a session its provider takes no messages for, as one it does not hold or one of a provider not registered. */
-  #adapter(session: Session): ConversationAdapter | undefined { return this.deps.providerView(session).noMessages === null ? this.#adapters.get(session.provider) : undefined; }
+  /** The adapter of the session's harness; none for a session its harness takes no messages for, as one it does not hold or one of a harness not registered. */
+  #adapter(session: Session): ConversationAdapter | undefined { return this.deps.harnessView(session).noMessages === null ? this.#adapters.get(session.harness) : undefined; }
 
   #view(session: Session, interactive = this.deps.work.workItem(session.workItemId)?.interactive === true): SessionView {
     const adapter = this.#adapter(session);
-    const shown = this.deps.providerView(session);
+    const shown = this.deps.harnessView(session);
     // Native requests come from a session in structured mode, and a prompt in the terminal from one in terminal mode, only when its adapter reads the prompts its sessions show.
     const requests = runsIn(shown, 'structured') ? adapter?.requests : undefined;
     const prompts = runsIn(shown, 'terminal') && adapter?.prompts !== undefined ? shown.pending : [];
@@ -597,7 +597,7 @@ export class ConversationService {
     const { sessionId } = scope;
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
-    if (session === null || session.state === 'ended' || adapter?.answer === undefined || !runsIn(this.deps.providerView(session), 'structured')) return { status: 409, body: { error: 'This session has no pending request.' } };
+    if (session === null || session.state === 'ended' || adapter?.answer === undefined || !runsIn(this.deps.harnessView(session), 'structured')) return { status: 409, body: { error: 'This session has no pending request.' } };
     // A page of an older build answers a permission prompt as a request; this build answers it only through its card.
     if (adapter.permissions?.open(session).some((one) => one.id === requestId) === true) return { status: 409, body: { error: RELOAD_TO_ANSWER } };
     // The answer takes the session's lane, after a Stop or resume admitted before it, and under the launch the page answered.
@@ -625,7 +625,7 @@ export class ConversationService {
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
 
-    if (session === null || adapter?.interrupt === undefined || !runsIn(this.deps.providerView(session), 'structured')) return 'This session has no turn to interrupt.';
+    if (session === null || adapter?.interrupt === undefined || !runsIn(this.deps.harnessView(session), 'structured')) return 'This session has no turn to interrupt.';
     if (session.state !== 'running' && session.state !== 'waiting') return 'No turn runs.';
 
     const launch = session.launchId ?? null;
@@ -636,7 +636,7 @@ export class ConversationService {
   }
 
   /**
-   * A message its provider counted as sent that its agent dropped before taking it (`ConversationPorts.undelivered`): it leaves the conversation
+   * A message its harness counted as sent that its agent dropped before taking it (`ConversationPorts.undelivered`): it leaves the conversation
    * as a message not sent does, and goes back to the composers showing its session.
    */
   /**
@@ -651,7 +651,7 @@ export class ConversationService {
     this.sessionsChanged();
   }
 
-  /** What a provider saw of a message the server sent (`ConversationPorts.delivery`): settles its delivery and tells the windows once. */
+  /** What a harness saw of a message the server sent (`ConversationPorts.delivery`): settles its delivery and tells the windows once. */
   delivery(sessionId: string, ids: readonly string[], evidence: DeliveryEvidence): void {
     if (this.#closed) return;
 
@@ -742,7 +742,7 @@ export class ConversationService {
     const earlier = all
       .slice(0, -1)
       .sort((a, b) => b.startedAt - a.startedAt)
-      .map((one) => ({ ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.providerView(one)), spans: spans.get(one.id) ?? [] }));
+      .map((one) => ({ ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [] }));
 
     return {
       workItemId: item.id,
@@ -751,7 +751,7 @@ export class ConversationService {
       state: view?.state ?? null,
       conversation: view?.conversation ?? null,
       unread: session === null ? 0 : this.deps.conversations.unreadCount(session.id),
-      ...(view?.provider === undefined ? {} : { provider: view.provider }),
+      ...(view?.harness === undefined ? {} : { harness: view.harness }),
       ...(session === null ? {} : { sessionTitle: this.#sessionName(session, item.interactive === true), sessionSpans: spans.get(session.id) ?? [] }),
       ...(earlier.length === 0 ? {} : { sessions: earlier }),
     };
@@ -766,12 +766,12 @@ export class ConversationService {
 
   /** The session's terminal prompts, read through its adapter; none for a session not in terminal mode or whose adapter does not read the prompts it shows. */
   prompts(session: Session): TerminalPrompts | undefined {
-    return runsIn(this.deps.providerView(session), 'terminal') ? this.#adapter(session)?.prompts : undefined;
+    return runsIn(this.deps.harnessView(session), 'terminal') ? this.#adapter(session)?.prompts : undefined;
   }
 
-  /** The conversation adapter of a registered provider; none for one not registered. */
-  adapterOf(provider: string): ConversationAdapter | undefined {
-    return this.#adapters.get(provider);
+  /** The conversation adapter of a registered harness; none for one not registered. */
+  adapterOf(harness: string): ConversationAdapter | undefined {
+    return this.#adapters.get(harness);
   }
 
   /**
@@ -964,9 +964,9 @@ export class ConversationService {
     if (showing !== null && left !== undefined) {
       this.#leftOpen.delete(showing);
 
-      // Only a provider that types messages as one joins them, into a session in terminal mode; another sends each alone, whatever its paste time.
+      // Only a harness that types messages as one joins them, into a session in terminal mode; another sends each alone, whatever its paste time.
       const session = this.deps.sessions.session(showing);
-      const joins = session !== null && this.#adapter(session)?.joinMessages !== undefined && runsIn(this.deps.providerView(session), 'terminal');
+      const joins = session !== null && this.#adapter(session)?.joinMessages !== undefined && runsIn(this.deps.harnessView(session), 'terminal');
 
       for (const messages of joins ? pastedTogether(left) : left.map((message) => [message])) {
         this.#settleLeftOpen(messages);
@@ -1131,7 +1131,7 @@ export class ConversationService {
     const session = latest === null || latest.sessionId === null ? null : this.deps.sessions.session(latest.sessionId);
     const newest = session === null ? null : (this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id ?? null);
 
-    return latest === null ? null : stateView(latest, session, newest, session === null ? null : this.deps.providerView(session), own !== null);
+    return latest === null ? null : stateView(latest, session, newest, session === null ? null : this.deps.harnessView(session), own !== null);
   }
 
   /** Sends each of the windows its state again when it changed: a new or updated state, a mark seen, or a newer session of its work item. */
@@ -1406,7 +1406,7 @@ export class ConversationService {
             if (current.state !== 'ended') {
               deliver(current, launch);
             } else {
-              // An ended session resumes under a new launch, which the message is then sent to; its provider waits until the resumed session
+              // An ended session resumes under a new launch, which the message is then sent to; its harness waits until the resumed session
               // can take it. The message names that launch, so a server that restarts while it is typed settles it in that launch.
               void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
                 const resumed = this.deps.sessions.session(sessionId);
@@ -1447,7 +1447,7 @@ export class ConversationService {
     return message;
   }
 
-  /** What holds the session's messages back now: an open permission request of its provider, or one whose answer has not settled; null for none. */
+  /** What holds the session's messages back now: an open permission request of its harness, or one whose answer has not settled; null for none. */
   #blocked(sessionId: string): MessageHold | null {
     const session = this.deps.sessions.session(sessionId);
     let blocker: { requestId: string } | null;
@@ -1511,7 +1511,7 @@ export class ConversationService {
       return;
     }
 
-    // A message its provider held keeps its reason until its provider says otherwise.
+    // A message its harness held keeps its reason until its harness says otherwise.
     this.#waiting.delete(sessionId);
 
     for (const id of ids) {
@@ -1597,7 +1597,7 @@ export class ConversationService {
     if (this.#closed) return;
     const message = this.deps.conversations.message(id);
 
-    // Its provider wrote nothing and gave it back: it waits in its session's queue again, before any message sent after it.
+    // Its harness wrote nothing and gave it back: it waits in its session's queue again, before any message sent after it.
     if (outcome.delivery === 'held') {
       if (message !== null && message.delivery === 'open' && !message.withdrawn) {
         this.#waiting.set(message.sessionId, [...(this.#waiting.get(message.sessionId) ?? []), id]);
@@ -1657,7 +1657,7 @@ export class ConversationService {
       return;
     }
 
-    // A sent message waits for its provider confirmation.
+    // A sent message waits for its harness confirmation.
     for (const settled of settleDelivery(this.deps.conversations, message.sessionId, [id], outcome.delivery === 'uncertain' ? { kind: 'uncertain', error: outcome.error } : { kind: 'sent' })) {
       this.#changed(message.sessionId, { type: 'message', message: settled });
     }
@@ -1665,7 +1665,7 @@ export class ConversationService {
 
   /** Ends the send of each typed message this server is sending, by message ID, once its outcome is in. */
   readonly #sending = new Map<string, () => void>();
-  /** Each unwritten message's send, by message ID, which starts again after its provider held it, until another outcome. */
+  /** Each unwritten message's send, by message ID, which starts again after its harness held it, until another outcome. */
   readonly #starts = new Map<string, () => void>();
   /** The messages waiting in each session's queue, by session ID, in the order they were sent (design §7). */
   readonly #waiting = new Map<string, string[]>();
@@ -1786,7 +1786,7 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
   return [...groups.values()].map((group) => [...group].sort((a, b) => a.ord - b.ord));
 }
 
-/** The text a message is sent as: its words, after the tags Volant Code puts before a dictated message. A provider's terminal escapes it itself. */
+/** The text a message is sent as: its words, after the tags Volant Code puts before a dictated message. A harness's terminal escapes it itself. */
 export function typedText(message: Pick<ConversationMessage, 'origin' | 'text'>): string {
   return `${messageTags(message.origin === 'voice')}${message.text}`;
 }
@@ -1798,10 +1798,10 @@ const UNSENT_KEPT = 100;
 const SLASH_COMMAND = /^\/[\w:.-]+(?: [^\n]*)?$/;
 
 /** An earlier session as a page's dropdown lists it, under the name `#sessionName` gives it. */
-function sessionEntry(session: Session, title: string, shown: ProviderSessionView): SessionEntry {
+function sessionEntry(session: Session, title: string, shown: HarnessSessionView): SessionEntry {
   const view = sessionView(session, shown, false, true);
 
-  return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, provider: session.provider };
+  return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, harness: session.harness };
 }
 
 /** The real path of the file an artifact tag names, or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Exec, ExecResult } from '@volant/domain/contract/provider';
+import type { Exec, ExecResult } from '@volant/domain/contract/harness';
 import { RemoteAccessReader } from '../remoteAccess.js';
 
 const status = (state: string): string =>

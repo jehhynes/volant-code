@@ -1,15 +1,15 @@
 import type { Issue } from '@volant/shared/routes/settingsRoutes';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
-import { providerSettings } from '../../test/providerSettings.js';
+import { harnessSettings } from '../../test/harnessSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
-  providerSettings: providerSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
-  providers: ['claude', 'codex'],
-  providerLabels: { claude: 'Claude', codex: 'Codex' },
+  harnessSettings: harnessSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
+  harnesses: ['claude', 'codex'],
+  harnessLabels: { claude: 'Claude', codex: 'Codex' },
   templateVariables: ['ticket.title'],
   sourceKinds: ['github', 'zoho', 'forum'],
   inUse: {},

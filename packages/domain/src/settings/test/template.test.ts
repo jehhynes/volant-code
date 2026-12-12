@@ -13,7 +13,7 @@ describe('render', () => {
 });
 
 const TOOLS = reportTools();
-/** The providers' paragraphs on how to ask, as Claude's and Codex's instructions give them. */
+/** The harnesses' paragraphs on how to ask, as Claude's and Codex's instructions give them. */
 const ASK = "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.";
 const CODEX_ASK = 'Ask the operator only with the question report. Do not write a file for a question.';
 
@@ -75,7 +75,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(sessionContract('s-5', 'R', ['stage', 'done'], ASK, TOOLS)).not.toContain('question s-5');
   });
 
-  it('leaves out the paragraph on asking for a provider not registered', () => {
+  it('leaves out the paragraph on asking for a harness not registered', () => {
     expect(sessionContract('s-6', 'R', ['stage', 'done'], null, TOOLS)).toBe(
       [
         'Report to Volant Code with these commands:',

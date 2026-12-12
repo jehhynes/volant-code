@@ -12,12 +12,12 @@ import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
-import { sessionViewOf } from '@volant/domain/providers/provider';
-import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Session, Ticket } from '@volant/domain/model';
-import type { SessionRunner, StartAction, StopAction, StopFailure } from '@volant/domain/contract/provider';
+import type { SessionRunner, StartAction, StopAction, StopFailure } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
@@ -29,7 +29,7 @@ import { repoKeysOf } from '../read-model/snapshot.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { triageText } from '../triage/triageRunner.js';
-import { BUILT_IN_PROVIDERS } from './providers.js';
+import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts, Services } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
@@ -160,21 +160,21 @@ describe('activity since the earlier work item', () => {
 });
 
 describe('Codex app-server resume', () => {
-  async function stopped(cfg = config({ provider: 'codex' })) {
+  async function stopped(cfg = config({ harness: 'codex' })) {
     // A Codex client the test answers, which no request leaves.
     const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const h = setup(cfg, () => T0, { appServer });
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const started = h.store.sessions.session('s1')!;
-    expect(started).toMatchObject({ providerRecord: threadRecord(null) });
+    expect(started).toMatchObject({ harnessRecord: threadRecord(null) });
     h.services.flow.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     return { ...h, started, appServer };
   }
 
   it("gives a Codex session Codex's question report, contract paragraph and conversation rules", async () => {
-    const h = setup(config({ provider: 'codex' }));
+    const h = setup(config({ harness: 'codex' }));
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const session = h.store.sessions.session('s1')!;
@@ -199,7 +199,7 @@ describe('Codex app-server resume', () => {
       }
       return {};
     });
-    const h = setup(config({ provider: 'codex' }), () => T0, { appServer, codexAppServer: undefined });
+    const h = setup(config({ harness: 'codex' }), () => T0, { appServer, codexAppServer: undefined });
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: home, start: true });
     await h.activity.settled();
 
@@ -213,17 +213,17 @@ describe('Codex app-server resume', () => {
   it("gives Codex's conversation adapter the Codex session of a thread when a later Claude session has the same native ID", async () => {
     const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const listen = vi.spyOn(appServer, 'listen');
-    const h = setup(config({ provider: 'codex' }), () => T0, { appServer });
+    const h = setup(config({ harness: 'codex' }), () => T0, { appServer });
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const thread = h.store.sessions.session('s1')!;
     h.services.flow.send({ type: 'adhoc', prompt: 'Other', repoRoot: 'D:/repo', start: false });
     const other = h.store.work.workItemsForTicket(h.store.work.tickets('adhoc').at(-1)!.id)[0]!;
-    h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, provider: 'claude', providerRecord: null, startedAt: T0 + 1 });
+    h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, harness: 'claude', harnessRecord: null, startedAt: T0 + 1 });
     const titles: Array<[number, string]> = [];
     const unexpected = () => { throw new Error('Unexpected call'); };
 
-    h.services.providers.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, log: () => {} });
+    h.services.harnesses.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', harnessTitle: (workItemId, title) => titles.push([workItemId, title]), viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, log: () => {} });
     for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'Named in Codex' } });
 
     expect(h.store.sessions.sessionByNativeId(thread.nativeSessionId!)!.id).toBe('claude-1');
@@ -232,7 +232,7 @@ describe('Codex app-server resume', () => {
   });
 
   it('resumes an ended thread once with the start options, and holds it again under a new launch', async () => {
-    const h = await stopped(config({ provider: 'codex', codex: { permissionMode: 'plan', model: 'gpt-test' } }));
+    const h = await stopped(config({ harness: 'codex', harnesses: { codex: { permissionMode: 'plan', model: 'gpt-test' } } }));
     const resumes: Json[] = [];
     vi.spyOn(h.appServer, 'request').mockImplementation(async (method, params = {}) => {
       if (method === 'thread/resume') resumes.push(params);
@@ -282,11 +282,11 @@ describe('Codex sessions a roster read could not observe', () => {
       reconcile: async () => [],
       installHooks: async () => null,
     };
-    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     await h.services.roster.read();
-    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), state: 'idle' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), state: 'idle' });
 
     unknown = true;
     during = () => h.store.sessions.updateSession('s1', { state: 'running', stateDetail: null });
@@ -316,13 +316,13 @@ describe('Codex sessions with a release pending', () => {
       },
     }) });
     const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
-    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
     h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), nativeSessionId: 's1-thread', state: 'idle' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), nativeSessionId: 's1-thread', state: 'idle' });
 
     // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is cancelled.
     const held = deferred();
@@ -379,11 +379,11 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
     } });
     // The services's own Codex runner sends each thread state as a marker, as this one does.
     const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => T0 });
-    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     services = h.services;
     const pageScopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => h.store.work.worktreesFor(ticketId), worktreePick: (workItemId) => h.store.pageState.worktreeView(workItemId).pick }, newKey: () => 'k' });
-    const service = claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity: h.activity,
       store: h.store,
       pageScopes,
@@ -403,7 +403,7 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
     await h.activity.settled();
     deliver({ method: 'turn/started', params: { threadId: 's1-thread', turn: { id: 't1', status: 'inProgress' } } });
     const item = h.store.sessions.session('s1')!.workItemId;
-    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), state: 'running' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), state: 'running' });
     expect(h.store.work.workItem(item)?.status).toBe('running');
 
     const logs: string[] = [];
@@ -482,11 +482,11 @@ describe("Codex terminals in the holder", () => {
       reconcile: async () => [],
       installHooks: async () => null,
     };
-    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
 
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), nativeSessionId: 's1-thread' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), nativeSessionId: 's1-thread' });
 
     const ends = vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
 
@@ -575,14 +575,14 @@ describe("Codex's Console terminal, a terminal of its own beside its thread", ()
         queueMicrotask(() => receive({ id: message['id'], result: result as Json }));
       },
     }) });
-    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer, appServer });
+    const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer, appServer });
 
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
 
     const item = h.store.sessions.session('s1')!.workItemId;
-    const terminal = () => h.services.providers.get('codex')!.session(h.store.sessions.session('s1')!).terminal!();
+    const terminal = () => h.services.harnesses.get('codex')!.session(h.store.sessions.session('s1')!).terminal!();
 
     expect(h.store.work.workItem(item)).toMatchObject({ status: 'running' });
     return { ...h, stops, item, terminal, appServer };
@@ -675,7 +675,7 @@ describe('rate limits', () => {
     const codeMode = runner({
       markers: (sessions) => new Map(sessions.filter((session) => session.nativeSessionId !== null).map((session) => [session.nativeSessionId!, { at: now, observed }])),
     });
-    const context = setup(config({ codeMode: true }), () => now, { codeMode });
+    const context = setup(config({ harnesses: { claude: { codeMode: true } } }), () => now, { codeMode });
     const typed: string[] = [];
     const guards: Array<() => string | null> = [];
 
@@ -777,7 +777,7 @@ describe('rate limits', () => {
   it('releases an idle Codex app-server thread an hour after its turn, but not one waiting on its usage limit', async () => {
     let now = T0;
     const codexAppServer = runner();
-    const context = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
+    const context = setup(config({ harness: 'codex' }), () => now, { codexAppServer });
 
     context.services.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
     context.services.flow.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/git/widgets', start: true });
@@ -812,7 +812,7 @@ describe('rate limits', () => {
         return { sessions: sessions.map((session) => ({ sessionId: session.id, state: 'failed' as const, detail: 'rate_limit' })) };
       },
     });
-    const context = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
+    const context = setup(config({ harness: 'codex' }), () => now, { codexAppServer });
 
     context.services.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
@@ -886,7 +886,7 @@ describe('rate limits', () => {
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: session.id === 's1' ? observed.state : 'running', detail: null })) }),
       markers: (sessions) => new Map(sessions.filter((session) => session.id === 's1').map((session) => [session.nativeSessionId!, { at: T0, observed }])),
     });
-    const cfg = config({ codeMode: true });
+    const cfg = config({ harnesses: { claude: { codeMode: true } } });
     cfg.settings.sources['github']!.setupPrompt = '/init-worktree {{ticket.sourceKey}}';
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('dev:develop', { description: 'Build it', autoStart: true, requiresWorktree: true, template: 'Build.' })]);
     const t = setup(cfg, () => T0, { codeMode });
@@ -936,24 +936,24 @@ describe('rate limits', () => {
     await t.services.limits.run();
     expect(t.typed).toEqual([]);
 
-    t.store.sessions.updateSession(t.id, { launchId: t.store.sessions.session(t.id)!.rateLimit!.launchId, providerRecord: null });
+    t.store.sessions.updateSession(t.id, { launchId: t.store.sessions.session(t.id)!.rateLimit!.launchId, harnessRecord: null });
     await t.services.limits.run();
     expect(t.typed).toEqual([]);
     t.services.stop();
   });
 });
 
-describe('stop through a provider registered at run time', () => {
-  const session = (provider: string): Session => ({ id: 's9', workItemId: 1, kind: 'task', provider, cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'acme-native', shortId: 'acme-7' });
+describe('stop through a harness registered at run time', () => {
+  const session = (harness: string): Session => ({ id: 's9', workItemId: 1, kind: 'task', harness, cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'acme-native', shortId: 'acme-7' });
 
-  /** A provider no shared code knows, whose stop target carries its own data, which only its own stop reads. */
+  /** A harness no shared code knows, whose stop target carries its own data, which only its own stop reads. */
   function acme(h: ReturnType<typeof setup>, stop: (action: StopAction) => StopFailure | null) {
     const stops: StopAction[] = [];
 
-    h.services.providers.add('acme', {
-      ...h.services.providers.get('claude')!,
+    h.services.harnesses.add('acme', {
+      ...h.services.harnesses.get('claude')!,
       label: 'Acme',
-      stopTarget: (one) => ({ sessionId: one.id, provider: 'acme', shortId: one.shortId, data: { daemon: 'acme-daemon', job: 7 } }),
+      stopTarget: (one) => ({ sessionId: one.id, harness: 'acme', shortId: one.shortId, data: { daemon: 'acme-daemon', job: 7 } }),
       stop: async (action, settle) => {
         stops.push(action);
         await settle(stop(action));
@@ -963,7 +963,7 @@ describe('stop through a provider registered at run time', () => {
     return stops;
   }
 
-  it("stops a deleted session by the provider's own stop target, which carries the data its stop reads", async () => {
+  it("stops a deleted session by the harness's own stop target, which carries the data its stop reads", async () => {
     const h = setup(config(), () => T0, { codeMode: fakeRunner() });
     const stops = acme(h, () => null);
 
@@ -972,12 +972,12 @@ describe('stop through a provider registered at run time', () => {
     expect(h.services.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();
 
-    expect(stops).toEqual([{ type: 'stop-session', sessionId: 's9', provider: 'acme', shortId: 'acme-7', reason: 'operator', data: { daemon: 'acme-daemon', job: 7 } }]);
+    expect(stops).toEqual([{ type: 'stop-session', sessionId: 's9', harness: 'acme', shortId: 'acme-7', reason: 'operator', data: { daemon: 'acme-daemon', job: 7 } }]);
     expect(h.store.work.workItem(1)).toBeNull();
     h.services.stop();
   });
 
-  it("shows a failed stop on the work item, and a Stop of a session whose provider is not registered as failed", async () => {
+  it("shows a failed stop on the work item, and a Stop of a session whose harness is not registered as failed", async () => {
     const h = setup(config(), () => T0, { codeMode: fakeRunner() });
 
     acme(h, () => ({ error: 'The acme daemon did not answer.' }));
@@ -988,11 +988,11 @@ describe('stop through a provider registered at run time', () => {
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
     expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: The acme daemon did not answer.' });
 
-    h.store.sessions.updateSession('s9', { provider: 'gone' });
+    h.store.sessions.updateSession('s9', { harness: 'gone' });
     expect(h.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
-    expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: gone is not a provider.' });
+    expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: gone is not a harness.' });
     h.services.stop();
   });
 });

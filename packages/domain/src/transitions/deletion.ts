@@ -1,7 +1,7 @@
 import type { CommandFact } from './commandHistory.js';
 import type { Outcome } from './domain.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { StopTarget } from '../contract/provider.js';
+import type { StopTarget } from '../contract/harness.js';
 
 /**
  * Delete: the work item goes, and foreign keys take what it owns: its triages, sessions, comments, conversations and page
@@ -13,14 +13,14 @@ export type DeleteEvent = { type: 'delete'; workItemId: number };
 export interface DeleteRecords {
   /** The work item, or null when it does not exist. */
   item: Pick<WorkItem, 'id' | 'ticketId'> | null;
-  /** Its sessions, oldest first, each with the stop target its provider gave before the row goes; null when nothing of it runs that Volant Code ends. */
+  /** Its sessions, oldest first, each with the stop target its harness gave before the row goes; null when nothing of it runs that Volant Code ends. */
   sessions: readonly { session: Pick<Session, 'id' | 'state'>; stop: StopTarget | null }[];
   /** Its ticket, with whether the ticket has another work item; null with no work item. */
   ticket: (Pick<Ticket, 'id' | 'snoozed' | 'pool'> & { otherWorkItems: boolean }) | null;
 }
 
 export interface DeleteChanges {
-  /** The sessions to stop, each by its provider's stop target, which travels in the stop effect because the session's row is gone by then. */
+  /** The sessions to stop, each by its harness's stop target, which travels in the stop effect because the session's row is gone by then. */
   stops: StopTarget[];
   workItemId: number;
   /** The ticket whose snooze ends, or null. */
@@ -28,7 +28,7 @@ export interface DeleteChanges {
 }
 
 /**
- * Deletes the work item and stops each of its sessions its provider can still end, a starting one included. A session the server cannot end
+ * Deletes the work item and stops each of its sessions its harness can still end, a starting one included. A session the server cannot end
  * while it starts, which has no short ID to stop yet, refuses the delete until it has started. A snoozed ticket with no work item left and not in the pool stops being
  * snoozed, or it would stay hidden on GitHub boards until it left scope.
  */

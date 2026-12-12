@@ -9,7 +9,7 @@ export * from './sessions/codeMode.js';
 export * from './sessions/conversationRules.js';
 export * from './usage/limit.js';
 export * from './usage/usage.js';
-export * from './provider.js';
+export * from './harness.js';
 export * from './sessions/instructions.js';
 export * from './settings.js';
 export * from './view.js';

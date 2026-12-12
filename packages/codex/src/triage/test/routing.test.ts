@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('codexRouting', () => {
-  it('carries the selected provider with nested tables and quoted names, and no other provider', () => {
+  it('carries the selected harness with nested tables and quoted names, and no other harness', () => {
     const path = configWith([
       "model_provider = 'my proxy'",
       'developer_instructions = """',
@@ -50,13 +50,13 @@ describe('codexRouting', () => {
     });
   });
 
-  it('carries a quoted openai_base_url key for the built-in provider', () => {
+  it('carries a quoted openai_base_url key for the built-in harness', () => {
     const path = configWith('model_provider = "openai"\n"openai_base_url" = "http://127.0.0.1:8319/v1"\n\n[features]\nfoo = true\n');
 
     expect(codexRouting(path)).toEqual({ args: ['-c', 'model_provider="openai"', '-c', 'openai_base_url="http://127.0.0.1:8319/v1"'] });
   });
 
-  it('carries a provider defined with dotted keys', () => {
+  it('carries a harness defined with dotted keys', () => {
     const path = configWith('model_provider = "p"\nmodel_providers.p.base_url = "http://p/v1"\nmodel_providers.p.name = "p"\n');
 
     expect(asConfig((codexRouting(path) as { args: string[] }).args)).toEqual({ model_provider: 'p', model_providers: { p: { base_url: 'http://p/v1', name: 'p' } } });

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { CODE_MODE_ON, conversationRules, markerState, projectSlug, readMarkers, claude, heldRecord, isHeld } from '@volant/claude';
 import { describeGithub, GithubSource, parseGithubConfig } from '@volant/github';
-import type { ClaudeProvider, Exec, ExecResult } from '@volant/claude';
+import type { ClaudeHarness, Exec, ExecResult } from '@volant/claude';
 import { codex } from '@volant/codex';
 import type { AppServer } from '@volant/codex';
 import type { Contributions } from '../contributions.js';
@@ -18,14 +18,14 @@ import { Store } from '../db/store.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
 import { reportTools } from '@volant/domain/reports/reports';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { HolderError, PROTOCOL, recordPath } from '@volant/holder';
 import type { SessionEntry, SpawnRequest } from '@volant/holder';
-import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Session, Ticket } from '@volant/domain/model';
-import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
@@ -44,7 +44,7 @@ import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import { triageText } from '../triage/triageRunner.js';
-import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from './providers.js';
+import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from './harnesses.js';
 import { Activity } from '../activity.js';
 import { sessionOpsOf } from '../sessions/sessionOps.js';
 import { doneSince } from '../read-model/rows.js';
@@ -60,7 +60,7 @@ export const T0 = Date.UTC(2026, 9, 3, 12);
 export const claudeCopy = (nativeSessionId: string) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
 
 export let home: string;
-/** The services `setup` built, whose providers' timers and watches run from then until they are closed. */
+/** The services `setup` built, whose harnesses' timers and watches run from then until they are closed. */
 const built: Services[] = [];
 
 /** Gives each test of the calling file a new home, and closes the services it built. A test file calls it, so a worker without isolation runs it per file. */
@@ -83,11 +83,11 @@ export function sessionOwner(store: Store, sessionId = 's1'): void {
   const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Owner', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
   const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: T0 } as never);
 
-  store.sessions.insertSession({ id: sessionId, workItemId: item.id, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/git/widgets', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: true, releasing: false, question: null, reports: [], retiredIds: [] });
+  store.sessions.insertSession({ id: sessionId, workItemId: item.id, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/git/widgets', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: true, releasing: false, question: null, reports: [], retiredIds: [] });
 }
 
 export function playbook(name: string, entry: unknown): [string, Playbook] {
-  const parsed = parsePlaybook(name, entry, BUILT_IN_PROVIDERS);
+  const parsed = parsePlaybook(name, entry, BUILT_IN_HARNESSES);
 
   if ('error' in parsed) {
     throw new Error(parsed.error);
@@ -101,11 +101,13 @@ export const PLAYBOOKS = new Map([
   playbook('dev:develop', { description: 'Build it', autoStart: true, reports: ['done', 'approval', 'worktree'], template: 'Build {{ticket.sourceKey}}.' }),
 ]);
 
-export function config(patch: Partial<Settings['sessions']> = {}): Config {
+export function config({ harness, harnesses, ...sessions }: Partial<Settings['sessions']> & { harness?: string; harnesses?: Readonly<Record<string, Readonly<Record<string, unknown>>>> } = {}): Config {
   return {
     settings: {
       ...DEFAULT_SETTINGS,
-      sessions: { ...DEFAULT_SETTINGS.sessions, installHooks: true, ...patch },
+      sessions: { ...DEFAULT_SETTINGS.sessions, installHooks: true, ...sessions },
+      models: { default: { harness: harness ?? DEFAULT_SETTINGS.models.default.harness } },
+      harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, ...harnesses?.[id] }])),
       repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
       sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },
     },
@@ -399,12 +401,12 @@ export class FakeHolder implements HolderConnection {
   close(): void {}
 }
 
-/** Has the services's Claude provider read the hook markers, as its timer and watch do. */
+/** Has the services's Claude harness read the hook markers, as its timer and watch do. */
 export function readMarkersOf(services: Services): void {
-  (services.providers.get('claude') as unknown as ClaudeProvider).readMarkers();
+  (services.harnesses.get('claude') as unknown as ClaudeHarness).readMarkers();
 }
 
-/** Fakes for the providers' runners, Claude's held (Code Mode) runner and Codex's app-server one, and a Codex client a test watches; each provider builds its own otherwise. */
+/** Fakes for the harnesses' runners, Claude's held (Code Mode) runner and Codex's app-server one, and a Codex client a test watches; each harness builds its own otherwise. */
 export interface FakeRunners {
   codeMode?: SessionRunner;
   /** Codex's app-server runner; undefined has Codex build its own, a fake when left out. */
@@ -413,10 +415,10 @@ export interface FakeRunners {
 }
 
 /**
- * The built-in providers, with `runners` and the fake Codex trust in place of what they build, and Claude's runner waiting with `sleep`; Codex's
+ * The built-in harnesses, with `runners` and the fake Codex trust in place of what they build, and Claude's runner waiting with `sleep`; Codex's
  * app-server runner is a fake unless `runners` gives another.
  */
-export function testProviders(runners: FakeRunners = {}, fake: FakeCodex | null = null, markerPruneMs?: number, sleep?: (ms: number) => Promise<void>): Contributions['providers'] {
+export function testHarnesses(runners: FakeRunners = {}, fake: FakeCodex | null = null, markerPruneMs?: number, sleep?: (ms: number) => Promise<void>): Contributions['harnesses'] {
   return [
     ['claude', claude({ makeArtifactsDir: () => {}, ...(sleep === undefined ? {} : { sleep }), ...(runners.codeMode === undefined ? {} : { runner: runners.codeMode }), ...(markerPruneMs === undefined ? {} : { pruneMs: markerPruneMs }) })],
     ['codex', codex({ ...(!('codexAppServer' in runners) ? { thread: appServerRunner() } : runners.codexAppServer === undefined ? {} : { thread: runners.codexAppServer }), ...(fake === null ? {} : { trust: fake.trust }), ...(runners.appServer === undefined ? {} : { appServer: runners.appServer }) })],
@@ -456,18 +458,18 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     writeFileSync(recordPath(join(home, '.volant')), JSON.stringify({ protocol: PROTOCOL, build: 'b', port: 4100, token: 'holder-token', pid: holder.welcome.pid, startedAt: '2026-11-18T00:00:00.000Z' }));
   }
 
-  const providers = testProviders(runners, codex, undefined, sleep);
+  const harnesses = testHarnesses(runners, codex, undefined, sleep);
   const log = (line: string) => void logs.push(line);
   const configDir = join(home, 'cfg');
   const changes: (() => void)[] = [];
   const changed = () => changes.forEach((listener) => listener());
   const parts: ServiceParts = {
     home: home,
-    providers,
+    harnesses,
     osHome: home,
     env: {},
     configDir,
-    config: new ConfigService({ configDir, providers, plugins: new PluginRegistry(home, undefined, []), recorded: () => store.work.defaultRepositories(), stored: () => store.work.reposBySource(), log }, cfg),
+    config: new ConfigService({ configDir, harnesses, plugins: new PluginRegistry(home, undefined, []), recorded: () => store.work.defaultRepositories(), stored: () => store.work.reposBySource(), log }, cfg),
     store,
     exec: cli.exec,
     git: cli.git,
@@ -532,20 +534,20 @@ export async function twoSessions(codeMode: SessionRunner) {
   context.services.flow.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
   context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await context.activity.settled();
-  context.store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
-  context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-2' });
+  context.store.sessions.updateSession('s1', { harnessRecord: null, launchId: null });
+  context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-2' });
 
   return context;
 }
 
 /** A held session whose transcript the real Claude conversation adapter reads, with each wait between its reads counted; `codeMode` sets its runner's answers. */
 export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
-  const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner(codeMode) });
+  const context = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode: fakeRunner(codeMode) });
   const { services, activity, store } = context;
   const sleeps: number[] = [];
   let ids = 0;
   const pageScopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => 'k' });
-  const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
     activity: context.activity,
     store,
     pageScopes,
@@ -581,9 +583,9 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   return { ...context, service, session, sleeps, lines, append };
 }
 
-/** The page's Resume of the session, through its provider; null for one its provider cannot resume. */
+/** The page's Resume of the session, through its harness; null for one its harness cannot resume. */
 export function resume(context: { services: Services; store: Store }, sessionId: string): Promise<string | null> | null {
-  return sessionOpsOf(context.services.providers, context.store.sessions.session(sessionId)!).resume === undefined ? null : context.services.resumes.page(sessionId);
+  return sessionOpsOf(context.services.harnesses, context.store.sessions.session(sessionId)!).resume === undefined ? null : context.services.resumes.page(sessionId);
 }
 
 /** A client outside Volant Code resumed the session with this native ID, as a Codex resume hook reports. */
@@ -591,6 +593,6 @@ export function resumedElsewhere(context: { services: Services; store: Store }, 
   const session = context.store.sessions.sessionByNativeId(nativeSessionId);
 
   if (session !== null) {
-    sessionOpsOf(context.services.providers, session).resumedElsewhere?.();
+    sessionOpsOf(context.services.harnesses, session).resumedElsewhere?.();
   }
 }

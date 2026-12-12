@@ -4,9 +4,9 @@ import type { Session } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
-import type { ContextParts, ContextView, NativeRequest, ProviderContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { ContextParts, ContextView, NativeRequest, HarnessContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
-import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
@@ -93,7 +93,7 @@ export interface CodexConversationDeps {
   appServer: AppServer;
   runner: AppServerRunner;
   store: { sessions: ConversationPorts['store']['sessions']; conversations: Pick<ConversationPorts['store']['conversations'], 'openMessages' | 'updateMessage' | 'message'> };
-  /** The latest Codex session with the thread ID, so an event never reaches another provider's session with the same native ID. */
+  /** The latest Codex session with the thread ID, so an event never reaches another harness's session with the same native ID. */
   sessionByNativeId(threadId: string): Session | null;
   /** Where the session's conversation items go; asked once per session. */
   sink(session: Session): ConversationSink;
@@ -102,7 +102,7 @@ export interface CodexConversationDeps {
   viewChanged(): void;
   /** An approval ended (design §3.3): the server notes it and releases the messages it held. */
   permissionEnded?(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
-  providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
+  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void;
 }
 
 /** Codex history and structured events, with message confirmation by client ID. No terminal or transcript parsing. */
@@ -165,10 +165,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
    * The context meter's details: the model and effort of the thread's latest settings, else of its start, the
    * latest request's tokens and the plan usage windows; the server adds the session's limit.
    */
-  details(session: Session): ProviderContextDetails {
+  details(session: Session): HarnessContextDetails {
     const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session);
     return {
-      provider: 'codex',
+      harness: 'codex',
       model: settings?.model ?? null,
       effort: settings?.effort ?? null,
       parts: this.#parts.get(session.id) ?? null,
@@ -221,7 +221,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       try {
         const thread = await this.deps.runner.follow(session);
         if (this.#closed) return;
-        if (typeof thread['name'] === 'string') this.deps.providerTitle?.(session.workItemId, thread['name'], 'provider-manual');
+        if (typeof thread['name'] === 'string') this.deps.harnessTitle?.(session.workItemId, thread['name'], 'harness-manual');
         await this.#history(session);
         if (this.#closed) return;
         this.#followed.set(session.id, this.#revision(session));
@@ -268,7 +268,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (!this.pending(session)) return;
     const thread = await this.deps.runner.follow(session);
     if (this.#closed) return;
-    if (typeof thread['name'] === 'string') this.deps.providerTitle?.(session.workItemId, thread['name'], 'provider-manual');
+    if (typeof thread['name'] === 'string') this.deps.harnessTitle?.(session.workItemId, thread['name'], 'harness-manual');
     await this.#history(session);
     if (this.#closed) return;
     this.#followed.set(session.id, this.#revision(session));
@@ -312,7 +312,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') return;
     if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {
-      this.deps.providerTitle?.(session.workItemId, params['threadName'], 'provider-manual');
+      this.deps.harnessTitle?.(session.workItemId, params['threadName'], 'harness-manual');
       return;
     }
     if (event['method'] === 'thread/settings/updated') {

@@ -9,10 +9,10 @@ const STARTED = Date.UTC(2026, 11, 11, 10, 20, 30);
 const BUDGET = 32_000;
 
 describe('handoffFile', () => {
-  it('says what it carries, then each session with entries oldest first under its provider and start, each message under its role and each run of tool calls as a list', () => {
+  it('says what it carries, then each session with entries oldest first under its harness and start, each message under its role and each run of tool calls as a list', () => {
     const sessions: CarriedSession[] = [
       {
-        provider: 'Claude',
+        harness: 'Claude',
         startedAt: STARTED,
         carried: [
           { role: 'user', text: 'Add a retry.' },
@@ -22,8 +22,8 @@ describe('handoffFile', () => {
         ],
       },
       // A session with no entries, as a start that never took one, adds nothing.
-      { provider: 'Codex', startedAt: STARTED + 60_000, carried: [] },
-      { provider: 'Codex', startedAt: STARTED + 120_000, carried: { error: 'Codex has no rollout of thread t1.' } },
+      { harness: 'Codex', startedAt: STARTED + 60_000, carried: [] },
+      { harness: 'Codex', startedAt: STARTED + 120_000, carried: { error: 'Codex has no rollout of thread t1.' } },
     ];
     const markdown = [
       '# Conversation so far',
@@ -64,8 +64,8 @@ describe('handoffFile', () => {
       { role: 'tool', text: `T${n}. ${'y'.repeat(BUDGET * 0.04)}` },
     ];
     const sessions: CarriedSession[] = [
-      { provider: 'Claude', startedAt: STARTED, carried: Array.from({ length: 20 }, (_, n) => turn(n)).flat() },
-      { provider: 'Codex', startedAt: STARTED + 60_000, carried: Array.from({ length: 20 }, (_, n) => turn(n + 20)).flat() },
+      { harness: 'Claude', startedAt: STARTED, carried: Array.from({ length: 20 }, (_, n) => turn(n)).flat() },
+      { harness: 'Codex', startedAt: STARTED + 60_000, carried: Array.from({ length: 20 }, (_, n) => turn(n + 20)).flat() },
     ];
 
     const file = handoffFile(sessions, BUDGET);
@@ -101,11 +101,11 @@ describe('handoffFile', () => {
   it('keeps the part read first within its size when a gap note tips it over, dropping any entry but the first request', () => {
     const big = (from: number) => Array.from({ length: 400 }, (_, i) => `${'z'.repeat(BUDGET * 4 - 700 + from + i)}`);
     // No user message: the newest assistant message alone, and after it its gap note.
-    const noRequest = big(0).map((text): CarriedSession[] => [{ provider: 'Codex', startedAt: STARTED, carried: [{ role: 'assistant', text: 'Earlier.' + 'q'.repeat(400) }, { role: 'assistant', text }] }]);
+    const noRequest = big(0).map((text): CarriedSession[] => [{ harness: 'Codex', startedAt: STARTED, carried: [{ role: 'assistant', text: 'Earlier.' + 'q'.repeat(400) }, { role: 'assistant', text }] }]);
     // A session that could not be read, chosen with the first request, and a newest message that fits only without its gap note.
     const unread = big(-400).map((text): CarriedSession[] => [
-      { provider: 'Claude', startedAt: STARTED, carried: { error: 'Claude Code has no transcript of session s1.' } },
-      { provider: 'Codex', startedAt: STARTED + 60_000, carried: [{ role: 'user', text: 'Add a retry.' }, { role: 'assistant', text: 'Earlier.' + 'q'.repeat(400) }, { role: 'assistant', text }] },
+      { harness: 'Claude', startedAt: STARTED, carried: { error: 'Claude Code has no transcript of session s1.' } },
+      { harness: 'Codex', startedAt: STARTED + 60_000, carried: [{ role: 'user', text: 'Add a retry.' }, { role: 'assistant', text: 'Earlier.' + 'q'.repeat(400) }, { role: 'assistant', text }] },
     ]);
     const files = [...noRequest, ...unread].map((one) => handoffFile(one, BUDGET)).filter((file) => file.readThrough !== null);
 
@@ -115,7 +115,7 @@ describe('handoffFile', () => {
     expect(unread.map((one) => handoffFile(one, BUDGET)).every((file) => file.markdown.split('\n').slice(0, file.readThrough ?? undefined).includes('Add a retry.'))).toBe(true);
   });
   it('stands whole, for the fit check to refuse, when not one user or assistant message fits what is read first', () => {
-    const sessions: CarriedSession[] = [{ provider: 'Codex', startedAt: STARTED, carried: [{ role: 'assistant', text: 'x'.repeat(BUDGET * 5) }, { role: 'tool', text: 'Shell: npm test' }] }];
+    const sessions: CarriedSession[] = [{ harness: 'Codex', startedAt: STARTED, carried: [{ role: 'assistant', text: 'x'.repeat(BUDGET * 5) }, { role: 'tool', text: 'Shell: npm test' }] }];
     const file = handoffFile(sessions, BUDGET);
 
     expect(file).toEqual({ markdown: file.markdown, readThrough: null, readTokens: tokensOf(file.markdown) });
@@ -178,9 +178,9 @@ describe('handoffPrompt', () => {
   });
 });
 
-describe("Continue on another provider…'s History entry", () => {
-  it('names the provider and model, and how many messages of about how many tokens it carried', () => {
-    expect(commandLine({ type: 'continued', provider: 'Codex', model: 'gpt-6-luna', messages: 14, tokens: 12_431 })).toEqual({ category: 'you', tone: 'accent', icon: 'arrow-swap', text: 'You continued it on Codex (gpt-6-luna), carrying 14 messages (about 12,400 tokens)' });
-    expect(commandLine({ type: 'continued', provider: 'Claude', model: 'opus', messages: 1, tokens: 12 }).text).toBe('You continued it on Claude (opus), carrying 1 message (about 12 tokens)');
+describe("Continue in another harness…'s History entry", () => {
+  it('names the harness and model, and how many messages of about how many tokens it carried', () => {
+    expect(commandLine({ type: 'continued', harness: 'Codex', model: 'gpt-6-luna', messages: 14, tokens: 12_431 })).toEqual({ category: 'you', tone: 'accent', icon: 'arrow-swap', text: 'You continued it on Codex (gpt-6-luna), carrying 14 messages (about 12,400 tokens)' });
+    expect(commandLine({ type: 'continued', harness: 'Claude', model: 'opus', messages: 1, tokens: 12 }).text).toBe('You continued it on Claude (opus), carrying 1 message (about 12 tokens)');
   });
 });

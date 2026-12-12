@@ -1,6 +1,6 @@
 import { holdsSlot } from '../list/group.js';
-import { providerLimitUntil } from './limit.js';
-import type { QueueWait, Session, SessionState, Ticket, WorkItem, Provider } from '../model.js';
+import { harnessLimitUntil } from './limit.js';
+import type { QueueWait, Session, SessionState, Ticket, WorkItem, Harness } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
 
@@ -13,7 +13,7 @@ import type { Settings } from '../settings/settings.js';
 export const TURN_IN_PROGRESS: readonly SessionState[] = ['starting', 'running', 'waiting'];
 
 /** A session that has not ended, with its work item and ticket as the queue reads them. */
-export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'provider' | 'rateLimit'> & {
+export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'harness' | 'rateLimit'> & {
   item: Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'playbook' | 'interactive'> & {
     /** The work item's latest session. */
     latest: Pick<Session, 'id' | 'state' | 'outcome' | 'stateDetail'>;
@@ -21,10 +21,10 @@ export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'provider' 
   ticket: Pick<Ticket, 'snoozed'>;
 };
 
-/** A queued work item, with its ticket and the provider its next session starts in. */
+/** A queued work item, with its ticket and the harness its next session starts in. */
 export type QueuedItem = Pick<WorkItem, 'id' | 'ticketId' | 'queuedAt'> & {
   ticket: Pick<Ticket, 'snoozed' | 'blockers' | 'claimKey'>;
-  provider: Provider;
+  harness: Harness;
 };
 
 export interface QueueRecords {
@@ -51,7 +51,7 @@ export function usedSlots(live: readonly LiveSession[]): number {
 
 /**
  * Everything that keeps a queued work item from starting; the scheduler starts it only when the list is empty. A
- * usage limit of the provider its next session starts in holds it until the reset.
+ * usage limit of the harness its next session starts in holds it until the reset.
  */
 export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem, now: number): QueueWait[] {
   const waits: QueueWait[] = [];
@@ -75,10 +75,10 @@ export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem
     waits.push({ kind: 'blockers', blockers: item.ticket.blockers });
   }
 
-  const until = providerLimitUntil(live, item.provider, now);
+  const until = harnessLimitUntil(live, item.harness, now);
 
   if (until !== null) {
-    waits.push({ kind: 'limit', provider: item.provider, until });
+    waits.push({ kind: 'limit', harness: item.harness, until });
   }
 
   return waits;
@@ -94,9 +94,9 @@ export function nextStart(records: StartRecords, now: number): number | null {
   return order.find((item) => item.ticket.claimKey == null && queueWaits(records, item, now).length === 0)?.id ?? null;
 }
 
-/** The provider a work item's next session starts in: its playbook's, else its own choice while it has none, else `sessions.provider`. */
-export function itemProvider(settings: Pick<Settings, 'sessions'>, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'provider'>): Provider {
+/** The harness a work item's next session starts in: its playbook's, else its own choice while it has none, else `models.default.harness`. */
+export function itemHarness(settings: Pick<Settings, 'models'>, playbooks: ReadonlyMap<string, Playbook>, item: Pick<WorkItem, 'playbook' | 'harness'>): Harness {
   const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
 
-  return playbook === null ? (item.provider ?? settings.sessions.provider) : ((playbook.kind === 'task' ? playbook.provider : null) ?? settings.sessions.provider);
+  return playbook === null ? (item.harness ?? settings.models.default.harness) : ((playbook.kind === 'task' ? playbook.harness : null) ?? settings.models.default.harness);
 }

@@ -23,7 +23,7 @@ export default defineConfig({
         '../shared/src/reports/reportArgs.ts',
         '../domain/src/conversation/{conversation,conversationRules}.ts',
         '../domain/src/git/repo.ts',
-        '../domain/src/providers/provider.ts',
+        '../domain/src/harnesses/harness.ts',
         '../domain/src/reports/reports.ts',
         '../domain/src/transitions/{approval,commandHistory,domain,doneCheck,facts,focus,historyLine,limit,observation,serverHistory,sessionHistory,sessionStart,starts}.ts',
       ],

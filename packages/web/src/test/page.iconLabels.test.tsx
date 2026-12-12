@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Shown } from './pageFixtures.js';
 import { stateIcon, renderHeader } from '../conversation/header.js';
-import { ProviderMark } from '../shell/providerIcons.js';
+import { HarnessMark } from '../shell/harnessIcons.js';
 import { mount, unmount } from '../shell/island.js';
 import { act } from 'preact/test-utils';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
@@ -92,7 +92,7 @@ describe('the tab strips', () => {
     ];
 
     // GitHub and Zoho declare a logo; the plug kind declares none.
-    const declared: Shown = { ...state, header: { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }, { kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repos: [], schedules: [], autoStart: true, providers: [] } };
+    const declared: Shown = { ...state, header: { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }, { kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repos: [], schedules: [], autoStart: true, harnesses: [] } };
 
     for (const strip of [
       draw(drawTabs('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, now: 0, changes }, true)),
@@ -125,18 +125,18 @@ describe('the tab strips', () => {
     expect(css).toContain('.menu.conversation-menu { max-width: 720px; }');
   });
 
-  it('puts provider marks in one column without a background in the conversation dropdown', () => {
-    // After the state codicon, on the button and every row, an unknown provider's empty mark as wide as a mark.
-    expect(css).toContain(':is(.conversation-row, button.picker) > .provider { width: 16px; justify-content: center; }');
-    expect(css).toContain(':is(.conversation-row, button.picker) > .provider { order: 1; }');
+  it('puts harness marks in one column without a background in the conversation dropdown', () => {
+    // After the state codicon, on the button and every row, an unknown harness's empty mark as wide as a mark.
+    expect(css).toContain(':is(.conversation-row, button.picker) > .harness { width: 16px; justify-content: center; }');
+    expect(css).toContain(':is(.conversation-row, button.picker) > .harness { order: 1; }');
     expect(css).toContain('button.picker > .codicon-chevron-down { order: 2; }');
     // No rule gives the mark a background of its own.
-    expect(css).not.toMatch(/\.provider(?![-\w])[^{,]*\{[^}]*background/);
+    expect(css).not.toMatch(/\.harness(?![-\w])[^{,]*\{[^}]*background/);
   });
 
   it('centres conversation dropdown icons in boxes on whole pixels', () => {
     // Each icon in a 16 px box that centres its glyph, the codicons at their own 16 px grid; no baseline alignment or offset.
-    expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > :is(.codicon, .provider), .conversation-menu .menu-gutter > .codicon { display: flex; flex: none; align-items: center; justify-content: center; height: 16px; line-height: 1; }');
+    expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > :is(.codicon, .harness), .conversation-menu .menu-gutter > .codicon { display: flex; flex: none; align-items: center; justify-content: center; height: 16px; line-height: 1; }');
     expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > .codicon { font-size: 16px; }');
     expect(css).not.toMatch(/conversation-(?:menu|row)[^{]*\{[^}]*(?:vertical-align|margin-top|top:)/);
     // The rows and the button centre their items; no rule aligns them otherwise.
@@ -200,26 +200,26 @@ describe('the tab strips', () => {
   });
 });
 
-describe("Claude's provider mark", () => {
+describe("Claude's harness mark", () => {
   it('uses the declared mark colour, on a pressed button too', () => {
     const host = document.createElement('div');
-    mount(host, <ProviderMark provider="acme" mark={{ label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } }} />);
-    const property = /:is\(\.provider, \.provider-option-mark\)\[style\] \{ color: var\((--[\w-]+)\); \}/.exec(css)![1]!;
+    mount(host, <HarnessMark harness="acme" mark={{ label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } }} />);
+    const property = /:is\(\.harness, \.harness-option-mark\)\[style\] \{ color: var\((--[\w-]+)\); \}/.exec(css)![1]!;
     expect(host.querySelector('span')!.style.getPropertyValue(property)).toBe('light-dark(#112233, #aabbcc)');
-    // A pressed provider option takes the selected tint, on which the mark keeps its own colour.
-    expect(css).not.toMatch(/\[aria-pressed="true"\] :is\(\.provider, \.provider-option-mark\)/);
+    // A pressed harness option takes the selected tint, on which the mark keeps its own colour.
+    expect(css).not.toMatch(/\[aria-pressed="true"\] :is\(\.harness, \.harness-option-mark\)/);
   });
 
   it('keeps the Claude mark\'s colour in a hovered or focused menu row', () => {
-    // No rule recolours a provider's mark on a hovered or focused row, so it stays orange in the dark theme, as Codex's mark keeps its colour.
-    const markRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector]) => selector!.replace(/\/\*[\s\S]*?\*\//g, '').trim()).filter((selector) => /\.provider/.test(selector));
+    // No rule recolours a harness's mark on a hovered or focused row, so it stays orange in the dark theme, as Codex's mark keeps its colour.
+    const markRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector]) => selector!.replace(/\/\*[\s\S]*?\*\//g, '').trim()).filter((selector) => /\.harness/.test(selector));
     expect(markRules.length).toBeGreaterThan(3);
-    expect(markRules.filter((selector) => /:hover|:focus/.test(selector) && /\.provider(-option-mark)?\b/.test(selector.split(/[ >+~]/).pop() ?? ''))).toEqual([]);
+    expect(markRules.filter((selector) => /:hover|:focus/.test(selector) && /\.harness(-option-mark)?\b/.test(selector.split(/[ >+~]/).pop() ?? ''))).toEqual([]);
   });
 });
 
 describe('a session waiting at a limit', () => {
-  it('reads Usage limit for a quota and Rate limited for a provider throttle', () => {
+  it('reads Usage limit for a quota and Rate limited for a harness throttle', () => {
     const until = Date.now() + 3_600_000;
 
     expect(stateIcon('idle', null, { until, retry: false }).text).toMatch(/^Usage limit · resumes /);

@@ -1,21 +1,21 @@
 import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
 import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
-import type { IdentityChange, LiveState, ObservedSession, ProviderEvent, ProviderSessionView, SwitchStep } from '../contract/provider.js';
+import type { IdentityChange, LiveState, ObservedSession, HarnessEvent, HarnessSessionView, SwitchStep } from '../contract/harness.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
 import { backoff, limitFor, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import type { SessionObservation } from './sessionHistory.js';
 
 /**
- * Session observations: what a provider observed of its sessions, and the usage limits their turns ended
- * at. Each provider translates its own signals into these events; each transition takes the records it declares and returns the steps its store
+ * Session observations: what a harness observed of its sessions, and the usage limits their turns ended
+ * at. Each harness translates its own signals into these events; each transition takes the records it declares and returns the steps its store
  * module writes, in order.
  */
 
 export type ObservationEvent =
-  | ProviderEvent
+  | HarnessEvent
   /**
-   * A read of a provider's sessions: a listed session is alive, an unlisted one has ended. `checked` lists the sessions the read looked
+   * A read of a harness's sessions: a listed session is alive, an unlisted one has ended. `checked` lists the sessions the read looked
    * for, so a session whose start completed during the read is not ended; all when absent.
    */
   | { type: 'roster'; sessions: ObservedSession[]; checked?: string[]; identities?: IdentityChange[] }
@@ -23,7 +23,7 @@ export type ObservationEvent =
   | { type: 'limit-attempt'; sessionId: string; error: string | null }
   /** The server did not continue a session waiting on its limit, because the operator acted in its terminal since. */
   | { type: 'limit-skipped'; sessionId: string; reason: string }
-  /** A step of a switch of the session's mode, as its provider reports it (`ProviderKind.switchMode`). */
+  /** A step of a switch of the session's mode, as its harness reports it (`HarnessKind.switchMode`). */
   | { type: 'mode-switch'; sessionId: string; step: SwitchStep };
 
 /** Whether an observation read from `launchId` is about the launch the session runs under now; one without a launch is. */
@@ -32,7 +32,7 @@ export function ofLaunch(session: Pick<Session, 'launchId'>, launchId: string | 
 }
 
 /**
- * Why a switch step no longer applies, or null: the session must still run under the step's expected launch with the record the provider built
+ * Why a switch step no longer applies, or null: the session must still run under the step's expected launch with the record the harness built
  * the step on, so a step of a switch that recovery or another operation moved on changes nothing (G-S).
  */
 export function switchStale(session: Session | null, step: SwitchStep): string | null {
@@ -44,27 +44,27 @@ export function switchStale(session: Session | null, step: SwitchStep): string |
     return 'The session runs under another launch now.';
   }
 
-  return JSON.stringify(session.providerRecord ?? null) === JSON.stringify(step.previousRecord) ? null : 'The session changed during the switch.';
+  return JSON.stringify(session.harnessRecord ?? null) === JSON.stringify(step.previousRecord) ? null : 'The session changed during the switch.';
 }
 
 /**
- * A switch step's writes, once `switchStale` allowed it: each stores the provider's record; `done` also moves the session to its new launch,
+ * A switch step's writes, once `switchStale` allowed it: each stores the harness's record; `done` also moves the session to its new launch,
  * with a usage-limit wait rebound to it so the server's continue reaches the new process, and drops the old process's tree.
  */
 export function switchStepped(session: Session, step: SwitchStep, now: number): SessionStep[] {
   if (step.step !== 'done') {
-    return [{ type: 'session', sessionId: session.id, patch: { providerRecord: step.providerRecord } }];
+    return [{ type: 'session', sessionId: session.id, patch: { harnessRecord: step.harnessRecord } }];
   }
 
   const limit = session.rateLimit != null && session.rateLimit.launchId === step.expectedLaunch ? { rateLimit: { ...session.rateLimit, launchId: step.launchId } } : {};
   // A new leg that waits on a prompt before it starts shows that wait until a read of its sessions sees it start, as a start does.
   const waits = step.startPrompt === undefined ? {} : { state: 'waiting' as const, stateDetail: step.startPrompt, stateAt: now };
 
-  return [{ type: 'session', sessionId: session.id, patch: { providerRecord: step.providerRecord, launchId: step.launchId, lastTree: null, ...limit, ...waits } }];
+  return [{ type: 'session', sessionId: session.id, patch: { harnessRecord: step.harnessRecord, launchId: step.launchId, lastTree: null, ...limit, ...waits } }];
 }
 
-/** What the flow reads of a session's provider view: what the session waits on. */
-export type FlowView = Pick<ProviderSessionView, 'waitsOn'>;
+/** What the flow reads of a session's harness view: what the session waits on. */
+export type FlowView = Pick<HarnessSessionView, 'waitsOn'>;
 
 export const TURN_ENDED: readonly SessionState[] = ['idle', 'failed'];
 
@@ -116,8 +116,8 @@ export const restoreApproval = (item: WorkItem, cause: string | null): SessionSt
 /** A session observed in a state, with the records its turn's end or start decides. */
 export interface StateRecords {
   session: Session;
-  /** What the session waits on, as its provider reads it. */
-  waitsOn: ProviderSessionView['waitsOn'];
+  /** What the session waits on, as its harness reads it. */
+  waitsOn: HarnessSessionView['waitsOn'];
   /** The session's work item when the session is its latest and it is not done. */
   item: WorkItem | null;
   approval: Pick<Approval, 'state'> | null;
@@ -137,7 +137,7 @@ function asksInCard({ session, item, approval, questionCard }: StateRecords): bo
 }
 
 /**
- * A live session's new state, from its provider's fast signal or a read of its sessions: the session's turn and the work item it settles. A turn that
+ * A live session's new state, from its harness's fast signal or a read of its sessions: the session's turn and the work item it settles. A turn that
  * ends at a limit keeps it until a turn ends without one; a new turn keeps it, so a limit hit again counts the attempts.
  */
 export function observeState(records: StateRecords, state: LiveState, given: string | null, limit: LimitReading | null, now: number, started = false): SessionChanges {
@@ -150,7 +150,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   }
 
   const reopened = session.outcome === 'opened' ? { outcome: null, outcomeDetail: null } : {};
-  // Only the provider's limit reading says a turn stopped at a limit; the state's detail is display text.
+  // Only the harness's limit reading says a turn stopped at a limit; the state's detail is display text.
   const reading = TURN_ENDED.includes(state) ? limit : undefined;
   const limited = reading === undefined ? {} : { rateLimit: reading === null ? null : limitFor(reading, session.rateLimit, session.launchId ?? null, now) };
   // A prompt shown before the session started, as after a switch of its mode, is no turn: a turn after it begins as one after a turn end.
@@ -168,7 +168,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   const current: Session = { ...session, state, stateDetail: detail, ...reopened, ...limited };
   const atLimit = waitsOnLimit(current);
 
-  // A turn's end decides whether the session is still needed. Its provider's release decides when it ends, and whether a new turn
+  // A turn's end decides whether the session is still needed. Its harness's release decides when it ends, and whether a new turn
   // cancels it: a held Claude session's waits until it is idle past the limit again, and a Codex thread's is refused while a turn runs. Only
   // the latest session of an open work item waits on its limit; the end rule ends a replaced one's wait.
   if (TURN_ENDED.includes(state) && (!atLimit || item === null)) {
@@ -244,7 +244,7 @@ function setupState({ item, worktree }: StateRecords, session: Session, state: L
 }
 
 /**
- * A state from the provider's fast signal sets the state of a live session only, because a killed process can leave its last signal behind. A
+ * A state from the harness's fast signal sets the state of a live session only, because a killed process can leave its last signal behind. A
  * session waiting on a prompt before it starts leaves that state only when a read of its sessions lists its process.
  */
 export function stateObserved(records: StateRecords, event: Extract<ObservationEvent, { type: 'state-observed' }>, now: number): SessionChanges {
@@ -304,7 +304,7 @@ export function listedSession(session: Session | null, entry: ObservedSession): 
   return listed.state === 'starting' ? null : { steps, session: listed };
 }
 
-/** An active session a read of its provider's sessions no longer lists: its process is gone, so a later resume is never released. */
+/** An active session a read of its harness's sessions no longer lists: its process is gone, so a later resume is never released. */
 export function unlisted(session: Session, now: number): SessionChanges {
   return {
     steps: [
@@ -325,7 +325,7 @@ export interface EndRecords {
 /**
  * The process the server held for the session is gone. Interrupted work blocks its work item with the cause rather than taking the
  * roster's end path, whose `finished` rule would read it as a finished run; a session whose turn had ended leaves its work item as it was. A
- * session the server does not hold ends only through a read of its provider's sessions.
+ * session the server does not hold ends only through a read of its harness's sessions.
  */
 export function sessionEnded({ session, item, approval }: EndRecords, event: Extract<ObservationEvent, { type: 'session-ended' }>, now: number): SessionStep[] {
   if (session === null || session.state === 'ended' || session.state === 'starting') {
@@ -361,7 +361,7 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
 }
 
 /**
- * The idle limit ends a session its provider found idle past it: one whose turn ended, or one in any state whose turns it cannot
+ * The idle limit ends a session its harness found idle past it: one whose turn ended, or one in any state whose turns it cannot
  * follow, as while Install hooks is off; never while the session waits on its usage limit, keeping its process, which may be waiting for the reset
  * itself.
  */

@@ -4,7 +4,7 @@ import type WebSocket from 'ws';
 import type { Json } from '../appServer.js';
 import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
 import type { Session } from '@volant/domain/model';
-import type { StartAction } from '@volant/domain/contract/provider';
+import type { StartAction } from '@volant/domain/contract/harness';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -127,11 +127,11 @@ describe('Codex app-server connection', () => {
 describe('Codex app-server runner', () => {
   function setup(handler?: (method: string, params: Json) => unknown) {
     const dir = mkdtempSync(join(tmpdir(), 'vc-appserver-')); cleanup.push(() => rmSync(dir, { force: true, recursive: true }));
-    const session = { id: 's1', provider: 'codex', nativeSessionId: null, state: 'starting', providerRecord: threadRecord(null), released: false, cwd: dir, workItemId: 1 } as Session;
+    const session = { id: 's1', harness: 'codex', nativeSessionId: null, state: 'starting', harnessRecord: threadRecord(null), released: false, cwd: dir, workItemId: 1 } as Session;
     const state = vi.fn();
     const limitFound = vi.fn();
     const p = peer(handler ?? ((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'idle' } } }));
-    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', saveRecord: (_id, record) => { session.providerRecord = record; }, state, limitFound, now: () => 1 });
+    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1 });
     const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'plan', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
     return { ...p, runner, session, state, limitFound, action };
   }
@@ -502,7 +502,7 @@ describe('Codex app-server runner', () => {
 
   it('leaves a session that is not a thread alone when its native ID gets a compaction, giving it no instructions or record', async () => {
     const p=setup(method=>method==='thread/turns/list'?{data:[]}:{thread:{status:{type:'idle'}}});
-    const legacy={...p.session,id:'s2',nativeSessionId:'exec-1',state:'idle',providerRecord:null} as Session;
+    const legacy={...p.session,id:'s2',nativeSessionId:'exec-1',state:'idle',harnessRecord:null} as Session;
     const saveRecord=vi.fn();
     const runner=new AppServerRunner({...p.runner.deps,sessionByNative:()=>legacy,currentInstructions:()=>'contract and rules',saveRecord});
     await runner.history('exec-1');
@@ -510,7 +510,7 @@ describe('Codex app-server runner', () => {
     await runner.history('exec-1');
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toEqual([]);
     expect(saveRecord).not.toHaveBeenCalled();
-    expect(legacy.providerRecord).toBeNull();
+    expect(legacy.harnessRecord).toBeNull();
   });
 
   it('keeps history and Stop independent of a failed instruction refresh, then retries on rejoin', async () => {

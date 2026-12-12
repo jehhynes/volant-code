@@ -6,7 +6,7 @@ import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { contextMenu } from '../contextMenu.js';
 import { keyOf } from '../../test/pageKeys.js';
 
-const details = { provider: 'claude', model: 'opus', effort: null, parts: null, windows: null, usageNote: '', limit: null };
+const details = { harness: 'claude', model: 'opus', effort: null, parts: null, windows: null, usageNote: '', limit: null };
 let closing = new AbortController();
 
 afterEach(() => {

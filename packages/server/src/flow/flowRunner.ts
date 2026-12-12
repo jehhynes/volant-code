@@ -4,7 +4,7 @@ import type { FlowAction, FlowEvent, FlowResult } from './flow.js';
 import type { Store } from '../db/store.js';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Playbook } from '@volant/domain/settings/playbook';
-import type { ProviderKind, StopFailure } from '@volant/domain/contract/provider';
+import type { HarnessKind, StopFailure } from '@volant/domain/contract/harness';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import type { SessionMode, SessionState } from '@volant/domain/model';
 import type { Settings } from '@volant/domain/settings/settings';
@@ -13,7 +13,7 @@ import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
 import { handle } from './flow.js';
 import { recordRefusal } from './eventLog.js';
-import { providerValues, SESSION_ENDED, sessionViewOf } from '@volant/domain/providers/provider';
+import { harnessValues, SESSION_ENDED, sessionViewOf } from '@volant/domain/harnesses/harness';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
@@ -46,7 +46,7 @@ export interface FlowRunnerDeps {
   config(): { settings: Settings; playbooks: ReadonlyMap<string, Playbook> };
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
-  providers: Pick<Registry<ProviderKind>, 'get' | 'all'>;
+  harnesses: Pick<Registry<HarnessKind>, 'get' | 'all'>;
   /** The report command prefix sessions run. */
   reportCommand(): string;
   triage: Pick<TriageRunner, 'run'>;
@@ -126,10 +126,10 @@ export class FlowRunner {
    * Starts a new session of the work item with the operator's first message, as New session in this work item… does, with `model` when not
    * null: the session, or why not. `made` runs with the session in the event's transaction. A session of the ticket in a turn is stopped first,
    * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause. With `carried`,
-   * Continue on another provider…'s, the work item's own sessions that have not ended are stopped too.
+   * Continue in another harness…'s, the work item's own sessions that have not ended are stopped too.
    */
-  async startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode): Promise<{ sessionId: string } | { refused: string }> {
-    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }), ...(mode === undefined ? {} : { mode }), ...(carried === undefined ? {} : { carried }) };
+  async startItemSession(workItemId: number, prompt: string, harness: string | undefined, model: string | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode): Promise<{ sessionId: string } | { refused: string }> {
+    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(harness === undefined ? {} : { harness }), ...(model === null ? {} : { model }), ...(mode === undefined ? {} : { mode }), ...(carried === undefined ? {} : { carried }) };
     let stops: Promise<string | null>[] = [];
     const first = this.itemSession(event, made, (stopping) => {
       // Before the stops run, so no result is missed.
@@ -255,10 +255,10 @@ export class FlowRunner {
    * it, except one with `now`, which waits behind it, since that end may wait for the idle limit. A stop past its deadline fails as one that may not have ended the session; its late result applies only while no later operation started.
    */
   private stop(action: StopSession): Promise<void> {
-    const provider = this.deps.providers.get(action.provider);
+    const harness = this.deps.harnesses.get(action.harness);
 
-    if (provider === undefined) {
-      return this.settleStop(action, { error: `${action.provider} is not a provider.` });
+    if (harness === undefined) {
+      return this.settleStop(action, { error: `${action.harness} is not a harness.` });
     }
 
     if (action.reason === 'release' && action.now !== true && this.deps.lanes.pending(action.sessionId, ENDS)) {
@@ -272,12 +272,12 @@ export class FlowRunner {
         // A start that ran first in the lane gave the session the IDs its stop targets; a session Delete removed keeps the target read before. The
         // launch it runs under goes with it, also for an ended session a resume runs for, so a write that lands late never ends a later launch.
         const session = this.deps.store.sessions.session(action.sessionId);
-        const target = session === null ? null : provider.stopTarget(session);
+        const target = session === null ? null : harness.stopTarget(session);
         const launch = session?.launchId == null ? {} : { launchId: session.launchId };
         const run: StopSession = { ...action, ...(target ?? {}), ...launch };
         const ignored = () => this.deps.log(`${action.reason === 'release' ? 'release' : 'stop'} of session ${action.sessionId} finished after a later operation started; its result was ignored`, 'warn');
 
-        return provider.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored())));
+        return harness.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored())));
       },
       (deadlineMs) => this.settleStop(action, { error: `no answer within ${deadlineMs / 1000} seconds, so the session may still be running.` }),
     );
@@ -335,7 +335,7 @@ export class FlowRunner {
   }
 
   private apply(event: FlowEvent, done?: (result: FlowResult) => void): FlowResult {
-    const { store, providers } = this.deps;
+    const { store, harnesses } = this.deps;
     const { settings, playbooks } = this.deps.config();
     const ending = turnEnds(store, event);
 
@@ -355,24 +355,24 @@ export class FlowRunner {
         report: this.deps.reportCommand(),
         reports: this.deps.reports,
         newSessionId: this.deps.newSessionId,
-        prepare: (provider, mode) => {
-          const kind = providers.get(provider);
+        prepare: (harness, mode) => {
+          const kind = harnesses.get(harness);
 
-          return kind?.prepare(providerValues(settings.sessions, kind.settings), randomUUID, mode) ?? {};
+          return kind?.prepare(harnessValues(settings.harnesses, harness), randomUUID, mode) ?? {};
         },
-        modes: (provider) => providers.get(provider)?.modes,
+        modes: (harness) => harnesses.get(harness)?.modes,
         isFolder: this.deps.isFolder ?? isFolder,
-        providerRefusal: (provider) => (providers.get(provider) !== undefined ? null : `Choose ${providers.all().map(([, kind]) => kind.label).join(' or ')}.`),
-        interactiveRefusal: (provider) => providers.get(provider)?.interactiveRefusal() ?? null,
-        stopTarget: (session) => providers.get(session.provider)?.stopTarget(session) ?? null,
-        view: (session) => sessionViewOf(providers.all(), session),
+        harnessRefusal: (harness) => (harnesses.get(harness) !== undefined ? null : `Choose ${harnesses.all().map(([, kind]) => kind.label).join(' or ')}.`),
+        interactiveRefusal: (harness) => harnesses.get(harness)?.interactiveRefusal() ?? null,
+        stopTarget: (session) => harnesses.get(session.harness)?.stopTarget(session) ?? null,
+        view: (session) => sessionViewOf(harnesses.all(), session),
         refusesMessages: (session) => {
-          const view = sessionViewOf(providers.all(), session);
+          const view = sessionViewOf(harnesses.all(), session);
 
           return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? SESSION_ENDED : null);
         },
-        providerSettings: (provider) => providers.get(provider)?.settings,
-        instructions: (provider) => providers.get(provider)?.instructions,
+        harnessSettings: (harness) => harnesses.get(harness)?.settings,
+        instructions: (harness) => harnesses.get(harness)?.instructions,
         questionCard: (sessionId) => questionCardOpen(store, sessionId),
         resuming: (sessionId) => this.deps.lanes.resuming(sessionId),
         guarded: (sessionId) => this.deps.guarded(sessionId),
@@ -403,7 +403,7 @@ export class FlowRunner {
     return result;
   }
 
-  /** Reports a stop's or release's result to the flow, once its provider has one, while `current` says it still applies. */
+  /** Reports a stop's or release's result to the flow, once its harness has one, while `current` says it still applies. */
   private async settleStop(action: StopSession, failure: StopFailure | null, current: () => boolean = () => true): Promise<void> {
     const { leftovers, resuming } = action;
     const marks = { ...(leftovers === true ? { leftovers: true as const } : {}), ...(resuming === true ? { resuming: true as const } : {}) };

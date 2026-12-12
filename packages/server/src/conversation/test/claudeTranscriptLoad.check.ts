@@ -23,7 +23,7 @@ it(`reads a ${BACKLOG_MB} MB backlog to its last reply without holding up other 
   dir = mkdtempSync(join(tmpdir(), 'transcript-backlog-'));
   const store = migrated.open();
   storeOwners(store, [7], { s1: 7 });
-  const session: Session = { ...store.sessions.session('s1')!, nativeSessionId: 'native-1', providerRecord: heldRecord(true) };
+  const session: Session = { ...store.sessions.session('s1')!, nativeSessionId: 'native-1', harnessRecord: heldRecord(true) };
   const folder = join(dir, 'projects', projectSlug(session.cwd));
   const at = (ms: number): string => new Date(Date.UTC(2026, 11, 5, 12) + ms).toISOString();
 
@@ -97,7 +97,7 @@ it(`stores thousands of short replies without holding up other work longer than 
   dir = mkdtempSync(join(tmpdir(), 'transcript-replies-'));
   const store = migrated.open();
   storeOwners(store, [7], { s1: 7 });
-  const session: Session = { ...store.sessions.session('s1')!, nativeSessionId: 'native-1', providerRecord: heldRecord(true) };
+  const session: Session = { ...store.sessions.session('s1')!, nativeSessionId: 'native-1', harnessRecord: heldRecord(true) };
   const folder = join(dir, 'projects', projectSlug(session.cwd));
   const at = (ms: number): string => new Date(Date.UTC(2026, 11, 5, 12) + ms).toISOString();
   const replies = 6000;
@@ -158,7 +158,7 @@ it(`rebuilds the reply index after a restart from the transcript's last 8 MB and
   dir = mkdtempSync(join(tmpdir(), 'transcript-restart-'));
   const store = migrated.open();
   storeOwners(store, [7], { s1: 7 });
-  const session: Session = { ...store.sessions.session('s1')!, nativeSessionId: 'native-1', providerRecord: heldRecord(true) };
+  const session: Session = { ...store.sessions.session('s1')!, nativeSessionId: 'native-1', harnessRecord: heldRecord(true) };
   const folder = join(dir, 'projects', projectSlug(session.cwd));
   const path = join(folder, 'native-1.jsonl');
   const at = (ms: number): string => new Date(Date.UTC(2026, 11, 5, 12) + ms).toISOString();

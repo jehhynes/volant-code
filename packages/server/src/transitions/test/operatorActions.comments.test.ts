@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Harness, HOUR, issue, T0 } from '../../flow/test/flowHarness.js';
+import { Rig, HOUR, issue, T0 } from '../../flow/test/flowRig.js';
 
 describe('Comments', () => {
   it('adds a trimmed comment to an open or done work item and logs its text, oldest first', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'comment', workItemId: 1, text: '  Waiting on Dana.\nAsk again Monday.\n' }).refused).toBeNull();
@@ -22,7 +22,7 @@ describe('Comments', () => {
   });
 
   it('refuses a blank comment or an unknown work item and stores nothing', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'comment', workItemId: 1, text: ' \n\t' }).refused).toBe('The comment is empty.');
@@ -31,7 +31,7 @@ describe('Comments', () => {
   });
 
   it('deletes the comments with their work item', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
     h.act({ type: 'comment', workItemId: 1, text: 'Note' });
     h.act({ type: 'delete', workItemId: 1 });

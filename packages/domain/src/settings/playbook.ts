@@ -1,6 +1,6 @@
 import { playbookOptions, reportTools } from '../reports/reports.js';
-import type { ProviderDeclarations } from '../contract/provider.js';
-import type { PermissionMode, Provider } from '../model.js';
+import type { HarnessDeclarations } from '../contract/harness.js';
+import type { PermissionMode, Harness } from '../model.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import type { Issue } from '@volant/shared/settings/issue';
 import { FOCUS_PAGES, type FocusPage } from '../contract/source.js';
@@ -22,9 +22,9 @@ export interface TaskPlaybook extends PlaybookBase {
   kind: 'task';
   autoStart: boolean;
   requiresWorktree: boolean;
-  /** The agent its sessions run in; null takes `sessions.provider`. */
-  provider: Provider | null;
-  /** Null takes the provider's `sessions` setting. */
+  /** The harness its sessions run in; null takes `models.default.harness`. */
+  harness: Harness | null;
+  /** Null takes the harness's `sessions` setting. */
   permissionMode: PermissionMode | null;
   model: string | null;
   /** Empty by default: the session's turn then ends finished, in Ready for review. */
@@ -56,7 +56,9 @@ export interface PlaybookError {
 export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { error: string; key?: string };
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
-const TASK_KEYS = ['autoStart', 'requiresWorktree', 'provider', 'permissionMode', 'model', 'reports', 'approvalSends', 'returnOf', 'focus'];
+/** `harness`'s key before harnesses were named so, read when `harness` is not set. */
+export const OLDER_HARNESS_KEY = 'provider';
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', OLDER_HARNESS_KEY, 'permissionMode', 'model', 'reports', 'approvalSends', 'returnOf', 'focus'];
 const KEYS = ['description', 'kind', 'rates', 'template', ...TASK_KEYS];
 
 type Json = Record<string, unknown>;
@@ -84,10 +86,11 @@ function list(entry: Json, key: string): string[] | { error: string; key: string
 }
 
 /**
- * Parses one entry under `playbooks` in settings.json. `name` is its key, `<namespace>:<name>`. `providers` are those it may name;
- * `defaultProvider` is `sessions.provider`, the agent of a playbook that names none, whose permission mode must suit it.
+ * Parses one entry under `playbooks` in settings.json. `name` is its key, `<namespace>:<name>`. `harnesses` are those it may name;
+ * `defaultHarness` is `models.default.harness`, the harness of a playbook that names none, whose permission mode must suit it. A playbook's
+ * older `provider` key is read as `harness` where that is not set.
  */
-export function parsePlaybook(name: string, value: unknown, providers: ProviderDeclarations, defaultProvider: Provider = providers[0]?.[0] ?? ''): PlaybookResult {
+export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDeclarations, defaultHarness: Harness = harnesses[0]?.[0] ?? ''): PlaybookResult {
   if (!isPlaybookName(name)) {
     return { error: 'Namespace and name must be lowercase letters, digits and hyphens.' };
   }
@@ -102,7 +105,8 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
     return { error: `Unknown keys: ${unknown.join(', ')}.` };
   }
 
-  const strings = Object.fromEntries(['description', 'kind', 'provider', 'permissionMode', 'model', 'focus', 'template'].map((key) => [key, text(value, key)]));
+  const harnessKey = Object.hasOwn(value, 'harness') || !Object.hasOwn(value, OLDER_HARNESS_KEY) ? 'harness' : OLDER_HARNESS_KEY;
+  const strings = Object.fromEntries(['description', 'kind', harnessKey, 'permissionMode', 'model', 'focus', 'template'].map((key) => [key, text(value, key)]));
   const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => [key, flag(value, key)]));
   const lists = Object.fromEntries(['reports', 'returnOf'].map((key) => [key, list(value, key)]));
   const invalid = [...Object.values(strings), ...Object.values(flags), ...Object.values(lists)].find((field) => field !== null && typeof field === 'object' && 'error' in field);
@@ -113,7 +117,7 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
 
   const description = strings['description'] as string | null;
   const kind = (strings['kind'] as string | null) ?? 'task';
-  const provider = strings['provider'] as string | null;
+  const harness = strings[harnessKey] as string | null;
   const permissionMode = strings['permissionMode'] as string | null;
   const model = strings['model'] as string | null;
   const focus = strings['focus'] as string | null;
@@ -137,25 +141,25 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
     return { error: 'rates applies only to a triage playbook.', key: 'rates' };
   }
 
-  const ids = providers.map(([id]) => id);
+  const ids = harnesses.map(([id]) => id);
 
-  if (provider !== null && !ids.includes(provider)) {
-    return { error: `provider must be one of ${ids.join(', ')}.`, key: 'provider' };
+  if (harness !== null && !ids.includes(harness)) {
+    return { error: `${harnessKey} must be one of ${ids.join(', ')}.`, key: harnessKey };
   }
 
-  const modes = [...new Set(providers.flatMap(([, declared]) => declared.settings.permissionModes))];
+  const modes = [...new Set(harnesses.flatMap(([, declared]) => declared.settings.permissionModes))];
 
   if (permissionMode !== null && !modes.includes(permissionMode)) {
     return { error: `permissionMode must be one of ${modes.join(', ')}.`, key: 'permissionMode' };
   }
 
-  const runs = providers.find(([id]) => id === (provider ?? defaultProvider))?.[1];
+  const runs = harnesses.find(([id]) => id === (harness ?? defaultHarness))?.[1];
 
   if (runs !== undefined && kind === 'task' && permissionMode !== null && !runs.settings.permissionModes.includes(permissionMode)) {
     const own = runs.settings.permissionModes.join(', ');
 
     return {
-      error: provider === null ? `sessions.provider runs this playbook in ${runs.label}, whose permissionMode must be one of ${own}.` : `A ${runs.label} playbook's permissionMode must be one of ${own}.`,
+      error: harness === null ? `models.default.harness runs this playbook in ${runs.label}, whose permissionMode must be one of ${own}.` : `A ${runs.label} playbook's permissionMode must be one of ${own}.`,
     };
   }
 
@@ -206,6 +210,8 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
     return { playbook: { name, description, kind, rates, template }, ...(warnings.length > 0 ? { warnings } : {}) };
   }
 
+  const ignored = harnessKey === 'harness' && Object.hasOwn(value, OLDER_HARNESS_KEY) ? [olderKeyIgnored(name)] : [];
+
   return {
     playbook: {
       name,
@@ -213,7 +219,7 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
       kind,
       autoStart,
       requiresWorktree,
-      provider: provider as Provider | null,
+      harness: harness as Harness | null,
       permissionMode: permissionMode as PermissionMode | null,
       model: model || null,
       reports: PLAYBOOK_REPORTS.filter((entry) => reports.includes(entry)),
@@ -222,7 +228,14 @@ export function parsePlaybook(name: string, value: unknown, providers: ProviderD
       focus: focus as FocusPage | null,
       template,
     },
+    ...(ignored.length > 0 ? { warnings: ignored } : {}),
   };
+}
+
+function olderKeyIgnored(name: string): Issue {
+  const path = `playbooks.${name}.${OLDER_HARNESS_KEY}`;
+
+  return { path, message: `${path} is ignored because playbooks.${name}.harness is set; remove it.`, scope: 'warning' };
 }
 
 /** Whether `name` is a valid `<namespace>:<name>` playbook name. */
@@ -239,17 +252,17 @@ export interface PlaybookSet {
 }
 
 /**
- * Parses the `playbooks` object of settings.json, with the providers its entries may name; undefined has none. An invalid entry is left out and reported.
+ * Parses the `playbooks` object of settings.json, with the harnesses its entries may name; undefined has none. An invalid entry is left out and reported.
  * `parseSettings` rejects a `playbooks` value that is not an object.
  */
-export function parsePlaybooks(value: unknown, providers: ProviderDeclarations, defaultProvider: Provider = providers[0]?.[0] ?? ''): PlaybookSet {
+export function parsePlaybooks(value: unknown, harnesses: HarnessDeclarations, defaultHarness: Harness = harnesses[0]?.[0] ?? ''): PlaybookSet {
   const playbooks = new Map<string, Playbook>();
   const errors: PlaybookError[] = [];
   const warnings: Issue[] = [];
 
   // Sorted by name, so the classifier's list does not depend on the order of the keys in the file.
   for (const [name, entry] of Object.entries(isObject(value) ? value : {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    const result = parsePlaybook(name, entry, providers, defaultProvider);
+    const result = parsePlaybook(name, entry, harnesses, defaultHarness);
 
     if ('error' in result) {
       errors.push({ name, error: result.error });

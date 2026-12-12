@@ -1,5 +1,5 @@
-import { providerDescriptor } from '@volant/domain/providers/provider';
-import type { ProviderKind } from '@volant/domain/contract/provider';
+import { harnessDescriptor } from '@volant/domain/harnesses/harness';
+import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Registry } from '@volant/shared/registry';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { canonicalFolder } from '../new-session/folders.js';
@@ -17,7 +17,7 @@ export interface SnapshotInputsDeps {
   held: Pick<HeldSessions, 'sessions' | 'state' | 'guarded'>;
   lanes: Pick<SessionLanes, 'resumingIds'>;
   hooks: Pick<HookInstalls, 'errors'>;
-  providers: Pick<Registry<ProviderKind>, 'all'>;
+  harnesses: Pick<Registry<HarnessKind>, 'all'>;
   /** The source kind's plugin label; undefined for a kind with no plugin. */
   kindInfo(kind: string): { label: string; icon?: SourceIcon } | undefined;
   /** The registered source kinds' key labels (`keyLabelsOf`). */
@@ -62,7 +62,7 @@ export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs
       ...deps.hooks.errors(),
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, deps.kindInfo(kind) ?? { label: kind }])),
       keyLabels: deps.keyLabels(),
-      providers: deps.providers.all().map(providerDescriptor),
+      harnesses: deps.harnesses.all().map(harnessDescriptor),
       now: deps.now(),
       configDir: deps.configDir,
       repoFolders: realFolders(settings.repos),

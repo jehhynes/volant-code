@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
-import type { ProviderSessionView } from '@volant/domain/contract/provider';
+import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import { CODEX_TERMINAL, NOT_THREAD, threadRecord } from '@volant/codex';
 import { CLAUDE_TERMINAL, NOT_HELD, heldRecord } from '@volant/claude';
 import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
 import { SESSION_RELAUNCHED } from '../../sessions/heldSessions.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { checkScope, NOT_SHOWN, NOTHING_OPEN, PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { migrated } from '../../test/migrated.js';
@@ -16,11 +16,11 @@ import { NOW as VIEW_NOW, session } from '../../test/viewFixtures.js';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import { consoleInputVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
 
-const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, providerRecord: heldRecord(true), launchId: 'L1', state: 'idle', ...patch }) as unknown as Session;
-/** Why the page has no console for `session`, as its provider says. */
-const noConsole = (session: Session): string | null => sessionViewOf(BUILT_IN_PROVIDERS, session).noConsole;
+const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'claude', nativeSessionId: null, shortId: null, harnessRecord: heldRecord(true), launchId: 'L1', state: 'idle', ...patch }) as unknown as Session;
+/** Why the page has no console for `session`, as its harness says. */
+const noConsole = (session: Session): string | null => sessionViewOf(BUILT_IN_HARNESSES, session).noConsole;
 
-function setup(providerView: (session: Session) => ProviderSessionView = session => sessionViewOf(BUILT_IN_PROVIDERS, session)) {
+function setup(harnessView: (session: Session) => HarnessSessionView = session => sessionViewOf(BUILT_IN_HARNESSES, session)) {
   const scopes = new Map<string, Partial<PageScope>>([['page-1', { sessionId: 's1', scopeGen: 3 }]]);
   const sessions = new Map<string, Session>([['s1', held()]]);
   const calls: string[] = [];
@@ -39,7 +39,7 @@ function setup(providerView: (session: Session) => ProviderSessionView = session
     isPage: (key) => source.isPage(key),
     scope: (key) => source.scope(key),
     session: (id) => sessions.get(id) ?? null,
-    providerView,
+    harnessView,
     view: async (session, handlers) => {
       if (viewError !== null) {
         throw new Error(viewError);
@@ -129,10 +129,10 @@ afterEach(() => {
 });
 
 describe('the page console stream', () => {
-  it('sends the session provider’s terminal colours before its output', async () => {
+  it('sends the session harness’s terminal colours before its output', async () => {
     const descriptor = { lightColors: { text: { '#123456': '#654321' }, background: { '#112233': '#ccddee' } } };
-    const t = setup(session => ({ ...sessionViewOf(BUILT_IN_PROVIDERS, held()), displayId: session.id, console: descriptor }));
-    t.sessions.set('s1', held({ provider: 'acme' }));
+    const t = setup(session => ({ ...sessionViewOf(BUILT_IN_HARNESSES, held()), displayId: session.id, console: descriptor }));
+    t.sessions.set('s1', held({ harness: 'acme' }));
     const s = t.stream();
     current = t.pageConsole;
     t.open('s1', s.send, s.end);
@@ -213,7 +213,7 @@ describe('the page console stream', () => {
     const t = setup();
 
     current = t.pageConsole;
-    t.sessions.set('s1', held({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null }));
+    t.sessions.set('s1', held({ harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: null }));
 
     const codex = t.stream();
 
@@ -221,14 +221,14 @@ describe('the page console stream', () => {
     expect(codex.events).toEqual([['unavailable', { reason: 'This Codex session has no thread yet, so it has no console.' }]]);
     expect(codex.ended()).toBe(1);
     expect(t.views).toEqual([]);
-    expect(noConsole(held({ provider: 'codex', providerRecord: null }))).toBe(NOT_THREAD);
+    expect(noConsole(held({ harness: 'codex', harnessRecord: null }))).toBe(NOT_THREAD);
     expect(noConsole(held())).toBeNull();
     // A Claude session Volant Code did not hold, such as one an earlier server ran in the background, has none, ended or not.
-    expect(noConsole(held({ providerRecord: null, state: 'ended', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
-    expect(noConsole(held({ providerRecord: null, state: 'idle', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
+    expect(noConsole(held({ harnessRecord: null, state: 'ended', harness: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
+    expect(noConsole(held({ harnessRecord: null, state: 'idle', harness: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
 
     // A Codex app-server session with a thread has its console: the view starts its Codex terminal.
-    t.sessions.set('s1', held({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: 'thread-1' }));
+    t.sessions.set('s1', held({ harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: 'thread-1' }));
 
     const thread = t.stream();
 
@@ -375,7 +375,7 @@ describe('the page console keys', () => {
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
-    t.sessions.set('s1', held({ provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null }));
+    t.sessions.set('s1', held({ harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: null }));
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'e' })).status).toBe(409);
     t.sessions.set('s1', held());
     t.refuseReserve('The session has ended.');
@@ -407,7 +407,7 @@ describe('console keys whose page moves while they wait for the session’s lane
       isPage: (key) => scopes.isPage(key),
       scope: (key) => scopes.scope(key),
       session: (id) => store.sessions.session(id),
-      providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+      harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       view: async () => ({ close: () => undefined }),
       reserve: async (sessionId) => {
         await gate;
@@ -436,7 +436,7 @@ describe('console keys whose page moves while they wait for the session’s lane
       'the session ended and a new one is current',
       ({ store, scopes, view }) => {
         store.sessions.updateSession('s3', { state: 'ended' });
-        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: VIEW_NOW + 1 }) as Session);
+        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: VIEW_NOW + 1 }) as Session);
         scopes.update(view.view);
       },
       { error: NOT_SHOWN, code: 'out-of-scope' },

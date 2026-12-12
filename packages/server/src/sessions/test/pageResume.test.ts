@@ -50,7 +50,7 @@ describe('pageResume', () => {
     expect(changed).toBe(1);
 
     // An earlier session the page shows read-only is not resumed.
-    store.sessions.insertSession(session({ id: 's4', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
+    store.sessions.insertSession(session({ id: 's4', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
     scopes.update(view.view);
     scopes.select(page, 3, 's3');
     expect((await resume({ pageKey: page, scopeGen: scopes.scope(page)!.scopeGen, sessionId: 's3' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });

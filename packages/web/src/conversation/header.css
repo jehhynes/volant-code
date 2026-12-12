@@ -1,4 +1,4 @@
-/* The conversation's column and its header bar (header.tsx): the provider's mark, the work item's main control and Actions, Back and the
+/* The conversation's column and its header bar (header.tsx): the harness's mark, the work item's main control and Actions, Back and the
    session state icons; the session dropdown is picker.css's. */
 /* The conversation's pane is a size container (conversation), so its timeline fits its own width, whatever the page's (timeline.css). */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; container: conversation / inline-size; background: var(--vc-chat-background); }
@@ -13,8 +13,8 @@
   }
 }
 .picker-anchor { flex: 1 1 0; min-width: 6em; }
-.provider { flex: none; display: inline-flex; align-items: center; color: var(--vc-foreground); font-size: var(--vc-icon-large); }
-:is(.provider, .provider-option-mark)[style] { color: var(--provider-color); }
+.harness { flex: none; display: inline-flex; align-items: center; color: var(--vc-foreground); font-size: var(--vc-icon-large); }
+:is(.harness, .harness-option-mark)[style] { color: var(--harness-color); }
 /* On a phone the conversation's header is one row as tall as its 44 px targets, with no padding above or below them. */
 :where(html.phone) .header { padding-top: 0; padding-bottom: 0;
   /* On a phone the main control is its icon alone, its label its tooltip and accessible name, so the title keeps the rest of the header: a

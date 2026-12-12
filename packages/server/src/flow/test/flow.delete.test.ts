@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { adhocLabel } from '../../../../domain/src/list/group.js';
-import { Harness, MINUTE, issue, settings } from './flowHarness.js';
+import { Rig, MINUTE, issue, settings } from './flowRig.js';
 
 /** A started dev:question task session for ticket 1, running in its background process. */
-function running(h: Harness): string {
+function running(h: Rig): string {
   const [triage] = h.poll(issue('1'));
   h.triaged(triage, 'dev:question');
   h.now += MINUTE;
@@ -13,10 +13,10 @@ function running(h: Harness): string {
 
 describe('delete', () => {
   it('stops a held session, deletes the work item with its sessions and triages, and refuses the stopped session afterwards', () => {
-    const h = new Harness();
+    const h = new Rig();
     const session = running(h);
 
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, harness: 'claude', shortId: 'abc12345', reason: 'operator' }]);
 
     expect(h.store.work.workItem(1)).toBeNull();
     expect(h.store.sessions.session(session)).toBeNull();
@@ -27,7 +27,7 @@ describe('delete', () => {
   });
 
   it('creates no work item while the ticket stays assigned, and a new one when it is assigned again', () => {
-    const h = new Harness();
+    const h = new Rig();
     running(h);
     h.act({ type: 'delete', workItemId: 1 });
 
@@ -40,7 +40,7 @@ describe('delete', () => {
   });
 
   it('refuses while a session Volant Code does not hold starts, because it has no short ID to stop yet', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     h.legacy((h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string }).sessionId);
@@ -49,28 +49,28 @@ describe('delete', () => {
     expect(h.status(1)).toBe('running');
   });
 
-  it('stops a held session while it starts, by the stop target its provider gives, so the server ends it', () => {
-    const h = new Harness();
+  it('stops a held session while it starts, by the stop target its harness gives, so the server ends it', () => {
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const start = h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string };
 
     expect(h.store.sessions.session(start.sessionId)?.state).toBe('starting');
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator' }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, harness: 'claude', shortId: null, reason: 'operator' }]);
     expect(h.store.sessions.session(start.sessionId)).toBeNull();
   });
 
   it('stops a Codex thread while it starts, before Codex has given its thread ID, so the server ends it once the start returns', () => {
-    const h = new Harness({ settings: settings({ sessions: { provider: 'codex' } }) });
+    const h = new Rig({ settings: settings({ harness: 'codex' }) });
     const start = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as { sessionId: string };
 
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'starting', nativeSessionId: null });
-    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'codex', shortId: null, reason: 'operator' }]);
+    expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, harness: 'codex', shortId: null, reason: 'operator' }]);
     expect(h.store.work.workItem(1)).toBeNull();
   });
 
   it('keeps the ticket with its links, its worktree and the record of the delete', () => {
-    const h = new Harness();
+    const h = new Rig();
     // An ad-hoc session may send any report.
     const session = h.started(h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0]);
     expect(h.report(session, { kind: 'link', label: 'Issue', target: 'https://github.com/o/r/issues/1' }).refused).toBeNull();
@@ -85,7 +85,7 @@ describe('delete', () => {
   });
 
   it("ends the ticket's snooze when it has no other work item, and keeps it while another remains", () => {
-    const h = new Harness();
+    const h = new Rig();
     running(h);
     h.act({ type: 'snooze', ticketId: 1, until: null });
 
@@ -93,7 +93,7 @@ describe('delete', () => {
 
     expect(h.store.work.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
 
-    const g = new Harness();
+    const g = new Rig();
     running(g);
     g.act({ type: 'mark-done', workItemId: 1 });
     g.poll();
@@ -107,7 +107,7 @@ describe('delete', () => {
   });
 
   it('deletes a done work item without any action', () => {
-    const h = new Harness();
+    const h = new Rig();
     const session = running(h);
     h.act({ type: 'stop', workItemId: 1 });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
@@ -118,7 +118,7 @@ describe('delete', () => {
   });
 
   it('frees the session slot, so a queued start runs', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
     running(h);
     const [triage] = h.poll(issue('1'), issue('2'));
     h.triaged(triage, 'dev:question');
@@ -132,7 +132,7 @@ describe('delete', () => {
   });
 
   it('ignores the result of a triage that ran when its work item was deleted', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
 
     h.act({ type: 'delete', workItemId: 1 });
@@ -142,7 +142,7 @@ describe('delete', () => {
   });
 
   it("removes the work item's activity and logs the delete on the ticket", () => {
-    const h = new Harness();
+    const h = new Rig();
     running(h);
     const before = h.store.ticketHistory(1)!.revision;
 
@@ -157,7 +157,7 @@ describe('delete', () => {
   });
 
   it('logs a refused delete on the ticket with its reason', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     h.legacy((h.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string }).sessionId);

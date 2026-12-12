@@ -1,5 +1,5 @@
 /**
- * A setting a source kind, a provider or the server's own section declares: checked by its type, and drawn by Settings as a field, but for a
+ * A setting a source kind, a harness or the server's own section declares: checked by its type, and drawn by Settings as a field, but for a
  * `map` of strings by key, such as GitHub's `labels`, which only settings.json sets. Settings chooses the page and section a field goes on.
  */
 export interface Field {

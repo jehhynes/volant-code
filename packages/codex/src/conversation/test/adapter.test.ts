@@ -17,7 +17,7 @@ const approvals = JSON.parse(readFileSync(new URL('../../test/fixtures/approvals
 const START = { model: 'gpt-a', effort: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' };
 
 const thread = (patch: Partial<Session> = {}): Session =>
-  ({ id: 's1', workItemId: 1, provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: 'thread-1', launchId: 'launch-1', state: 'idle', releasing: false, released: false, cwd: 'D:/git/widgets', ...patch }) as Session;
+  ({ id: 's1', workItemId: 1, harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: 'thread-1', launchId: 'launch-1', state: 'idle', releasing: false, released: false, cwd: 'D:/git/widgets', ...patch }) as Session;
 
 /**
  * The adapter over a stub app-server whose events the test emits, a stub runner whose history the test sets, and a store of `sessions` and the
@@ -76,7 +76,7 @@ function setup(sessions: Session[] = [thread()]) {
     log: (line) => logs.push(line),
     viewChanged: () => changed++,
     permissionEnded: (sessionId, request, end) => ended.push([sessionId, request, end]),
-    providerTitle: (_workItemId, title) => titles.push(title),
+    harnessTitle: (_workItemId, title) => titles.push(title),
   });
   const message = (id: string, patch: Partial<ConversationMessage> = {}): ConversationMessage => {
     const added = { id, sessionId: 's1', delivery: 'open', pastedAt: null, provisional: true, ...patch } as ConversationMessage;
@@ -107,7 +107,7 @@ describe("Codex's conversation adapter", () => {
 
     c.appServer.request.mockImplementation(async (method) => (method === 'skills/list' ? { data: [{ skills: [{ name: 'review', description: 'Review the change', path: 'D:/skills/review', enabled: true }, { name: 'off', path: 'D:/skills/off', enabled: false }] }] } : {}));
     expect(c.adapter.supports(thread())).toBe(true);
-    expect(c.adapter.supports(thread({ providerRecord: null }))).toBe(false);
+    expect(c.adapter.supports(thread({ harnessRecord: null }))).toBe(false);
     await c.adapter.poll([thread()]);
     expect(c.adapter.commands(thread())).toEqual([{ name: 'compact', description: 'Compact the conversation' }, { name: 'review', description: 'Review the change' }]);
   });
@@ -421,7 +421,7 @@ describe("Codex's conversation adapter", () => {
     c.emit(settings('gpt-a'));
 
     expect(c.adapter.context(thread())).toEqual({ used: 62_000, window: 258_400, model: null });
-    expect(c.adapter.details(thread())).toEqual({ provider: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: expect.any(String) as string });
+    expect(c.adapter.details(thread())).toEqual({ harness: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: expect.any(String) as string });
     expect(c.written).toEqual([
       's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
       's1 note The session\'s Codex settings are back to those Volant Code started it with.',

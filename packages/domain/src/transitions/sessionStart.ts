@@ -4,13 +4,13 @@ import type { Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '../reports/reports.js';
-import type { StartAction } from '../contract/provider.js';
-import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { StartAction } from '../contract/harness.js';
+import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import { returnsToApproval } from './approval.js';
 import { restoreApproval, status } from './observation.js';
 import type { SessionStep } from './observation.js';
 
-/** A session's start as the flow issues it: what its provider runs, and what the server checks before. */
+/** A session's start as the flow issues it: what its harness runs, and what the server checks before. */
 export type StartSession = {
   type: 'start-session';
   kind: SessionKind;
@@ -18,15 +18,15 @@ export type StartSession = {
   clone?: string;
 } & StartAction;
 
-/** A session's start as its provider reported it (ProviderKind.start, reconcile). */
+/** A session's start as its harness reported it (HarnessKind.start, reconcile). */
 export type StartEvent =
-  /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its provider's words; `launchId`: its process's launch. */
+  /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its harness's words; `launchId`: its process's launch. */
   | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: string; launchId?: string }
   | { type: 'session-start-failed'; sessionId: string; message: string }
   /** A start a restarted server cannot settle yet, with why, which its work item shows until it settles. */
   | { type: 'session-start-pending'; sessionId: string; message: string }
   /**
-   * A start this server ran that it could not confirm, as one its provider answered unconfirmed or one past its deadline, with why, which its work
+   * A start this server ran that it could not confirm, as one its harness answered unconfirmed or one past its deadline, with why, which its work
    * item shows as its error until the roster reads settle it.
    */
   | { type: 'session-start-unconfirmed'; sessionId: string; message: string };
@@ -80,9 +80,9 @@ export function startUnconfirmed(session: Session, item: WorkItem | null, messag
 }
 
 /**
- * The start failed. One that failed before its provider confirmed it, under a launch its provider chose, has no session to resume, so the IDs
+ * The start failed. One that failed before its harness confirmed it, under a launch its harness chose, has no session to resume, so the IDs
  * chosen for it go; Retry starts a new session. `item` is the session's latest work item. A start that held the work item's approval, as New
- * session in this work item… and Continue on another provider… do, returns it to that approval with the cause, as a run that ends without a
+ * session in this work item… and Continue in another harness… do, returns it to that approval with the cause, as a run that ends without a
  * report does.
  */
 export function startFailed(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state'> | null, cause: string, now: number): SessionStep[] {
@@ -111,7 +111,7 @@ export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, a
     switch (offer) {
       case 'always':
         return true;
-      case 'provider':
+      case 'harness':
         return questionReport;
       case 'skill':
         return false;
@@ -128,20 +128,20 @@ export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, a
 const SETUP_REPORTS: ReadonlySet<string> = new Set(['worktree', 'done']);
 
 /**
- * The permission mode and model a session of this kind starts with: a task session's playbook's, else its provider's settings, as `provider`
- * declares their keys under `sessions`; empty for a provider that is not registered.
+ * The permission mode and model a session of this kind starts with: a task session's playbook's, else the settings of harness `id`, at the keys
+ * its declaration `harness` names; empty for a harness that is not registered.
  */
-export function launchOptions(settings: Settings, playbook: Playbook | null, kind: SessionKind, provider: ProviderSettings | undefined): { permissionMode: PermissionMode; model: string | null } {
+export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: Playbook | null, kind: SessionKind, id: string, harness: HarnessSettings | undefined): { permissionMode: PermissionMode; model: string | null } {
   const own = kind === 'task' && playbook?.kind === 'task' ? playbook : null;
   const setting = (key: string | undefined): string => {
-    const value = key?.split('.').reduce<unknown>((node, part) => (typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined), settings.sessions);
+    const value = key === undefined ? undefined : settings.harnesses[id]?.[key];
 
     return typeof value === 'string' ? value : '';
   };
 
   return {
-    permissionMode: own?.permissionMode ?? setting(provider?.launch.permissionMode),
-    model: own?.model ?? (setting(provider?.launch.model) || null),
+    permissionMode: own?.permissionMode ?? setting(harness?.launch.permissionMode),
+    model: own?.model ?? (setting(harness?.launch.model) || null),
   };
 }
 

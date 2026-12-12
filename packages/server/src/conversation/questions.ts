@@ -4,7 +4,7 @@ import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { ConversationMessage, ConversationReply, MessageAnswer } from '@volant/domain/conversation/conversation';
 import type { ConversationQueries } from '../db/conversation.js';
 import type { Store } from '../db/store.js';
-import type { ProviderSessionView } from '@volant/domain/contract/provider';
+import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Session, WorkItem } from '@volant/domain/model';
 import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@volant/shared/conversation/questions';
 import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@volant/shared/conversation/questions';
@@ -128,9 +128,9 @@ export interface QuestionsDeps {
   transaction(run: () => void): void;
   pageScopes: Pick<PageScopes, 'isPage' | 'scope' | 'showing'>;
   pageEvents: Pick<PageEvents, 'isOpen' | 'changedKeys' | 'notify' | 'remember'>;
-  /** A session as its provider shows it. */
-  providerView(session: Session): ProviderSessionView;
-  /** Whether the server follows the session's turns now (`ProviderKind.followsTurns`). */
+  /** A session as its harness shows it. */
+  harnessView(session: Session): HarnessSessionView;
+  /** Whether the server follows the session's turns now (`HarnessKind.followsTurns`). */
   tracked(session: Session): boolean;
   /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
   actor(key: string): string | null;
@@ -187,7 +187,7 @@ export class Questions implements HelloPart, ConversationQuestions {
     const answerable = (id: string): Session | null => {
       const session = this.deps.sessions.session(id);
 
-      return session !== null && sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session)).conversation === 'full' ? session : null;
+      return session !== null && sessionView(session, this.deps.harnessView(session), true, this.deps.tracked(session)).conversation === 'full' ? session : null;
     };
     const latest = item.sessions.at(-1);
     const current = latest === undefined ? null : answerable(latest.id);

@@ -1,3 +1,4 @@
+import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // A row's controls: the form of the control the operator chose, what is entered in it, and whether a control
 // runs on the server, which makes the others wait. Only this module writes the slice.
 import type { PageAction, RowControl } from '@volant/shared/routes/workItemActionRoutes';
@@ -83,7 +84,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
     entered((dialog) => (dialog.row !== asked.row || dialog.action !== asked.action || dialog.handoff !== 'loading' ? dialog : withHandoff(dialog, 'value' in answer ? answer.value : { error: String(answer.failed.body['error'] ?? `The conversation could not be read (status ${answer.failed.status}).`) })));
   };
   /**
-   * Continue on another provider…: sends the chosen target and the note to `handoff` under one operation ID, again while the server waits for the
+   * Continue in another harness…: sends the chosen target and the note to `handoff` under one operation ID, again while the server waits for the
    * session's stop, then closes the dialog, or keeps it open with why not.
    */
   const continueOn = async (dialog: FormDialog, sent: RowControl): Promise<void> => {
@@ -96,7 +97,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
 
     slice.set({ ...slice.get(), acting: true });
 
-    const answer = await ports.callRetrying(HANDOFF, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId, provider: target.provider, model: target.model, note: sent.text?.trim() || null }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
+    const answer = await ports.callRetrying(HANDOFF, () => withOlderHarness({ scopeGen: session.scope()?.scopeGen ?? -1, opId, harness: target.harness, model: target.model, note: sent.text?.trim() || null }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
 
     if ('failed' in answer) {
       slice.set({ ...slice.get(), acting: false });

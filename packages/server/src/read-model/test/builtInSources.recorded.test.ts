@@ -9,16 +9,16 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 import { handle } from '../../flow/flow.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { parseSettings } from '@volant/domain/settings/settings';
-import { providerValues } from '@volant/domain/providers/provider';
+import { harnessValues } from '@volant/domain/harnesses/harness';
 import { reportTools } from '@volant/domain/reports/reports';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_MODES, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@volant/claude';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { historyView } from '../history.js';
 import { pageList, readModel } from '../readModel.js';
 import { buildSnapshot } from '../snapshot.js';
 import { windowOf } from '../../access/workspaces.js';
 import { inputs, moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
-import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
@@ -43,7 +43,7 @@ function settingsOf(schedules: Record<string, unknown>): Settings {
     sources: { github: { pollIntervalSeconds: 300, repository: 'app', triagePlaybook: 'triage:github' } },
     schedules,
   };
-  const parsed = parseSettings(JSON.stringify(file), BUILT_IN_PROVIDERS);
+  const parsed = parseSettings(JSON.stringify(file), BUILT_IN_HARNESSES);
 
   if ('errors' in parsed) {
     throw new Error(JSON.stringify(parsed.errors));
@@ -60,7 +60,7 @@ function playbooks(): Map<string, Playbook> {
     'ops:review': { description: 'Review the week', autoStart: true, reports: ['done'], template: '/review {{ticket.source}}' },
   };
 
-  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_PROVIDERS) as { playbook: Playbook }).playbook]));
+  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { playbook: Playbook }).playbook]));
 }
 
 const ISSUE = { sourceKey: '50', ref: '#50', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/50', assigned: true, pool: false, sortAt: null, enteredAt: null };
@@ -74,7 +74,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(this.settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(this.settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }),
     );
     this.now += MINUTE;
   }
@@ -139,7 +139,7 @@ describe("built-in sources' tickets", () => {
     const snapshot = buildSnapshot(
       run.store,
       { ...inputs(), settings: run.settings, playbooks: [...playbooks()], enabled: ['github'], sources: ['github'], kinds: { github: { label: 'GitHub' } }, now: run.now },
-      BUILT_IN_PROVIDERS,
+      BUILT_IN_HARNESSES,
     );
     const list = readModel(snapshot, run.now, WINDOWS, LINK_KINDS, WORK_ACTIONS);
     const tickets: Ticket[] = [];
@@ -153,7 +153,7 @@ describe("built-in sources' tickets", () => {
     for (const ticket of tickets) {
       const history = JSON.parse(JSON.stringify(run.store.ticketHistory(ticket.id))) as TicketHistory;
 
-      histories.push(historyView(history, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS));
+      histories.push(historyView(history, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS));
     }
 
     const recorded = {

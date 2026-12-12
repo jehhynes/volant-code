@@ -7,7 +7,7 @@ import { applyReport } from '../reportsStore.js';
 import type { ReportStore } from '../reportsStore.js';
 import type { Session } from '../../../../domain/src/model.js';
 import { sessionContract } from '../../../../domain/src/settings/template.js';
-import { Harness, issue, playbooks } from '../../flow/test/flowHarness.js';
+import { Rig, issue, playbooks } from '../../flow/test/flowRig.js';
 
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')) as T;
 
@@ -30,13 +30,13 @@ const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
 describe('the report tools', () => {
   it('give every contract the server wrote before the registry, byte for byte', () => {
-    const contracts = fixture<{ provider: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
+    const contracts = fixture<{ harness: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
 
     expect(contracts.length).toBeGreaterThan(30);
-    const harness = new Harness();
+    const rig = new Rig();
 
-    for (const { provider, reports, contract } of contracts) {
-      expect(sessionContract('s-1', 'node "C:/h/server.js" report', reports, harness.instructions(provider)!.ask, tools)).toBe(contract);
+    for (const { harness, reports, contract } of contracts) {
+      expect(sessionContract('s-1', 'node "C:/h/server.js" report', reports, rig.instructions(harness)!.ask, tools)).toBe(contract);
     }
   });
 
@@ -202,7 +202,7 @@ describe('a report tool added by registration alone', () => {
   });
 
   it('parses, shows in the usage text and in the contract of a session started after it', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
 
     h.reports.add('acme', ACME);
 
@@ -219,7 +219,7 @@ describe('a report tool added by registration alone', () => {
   });
 
   it('applies its transition and records the report in History; a session that started before it was registered is refused', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
     const [first] = h.poll(issue('1'));
     h.triaged(first, 'dev:finish');
     const before = h.started(h.act({ type: 'start', workItemId: 1 })[0]);

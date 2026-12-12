@@ -1,7 +1,7 @@
 import type { ConversationMessage } from './conversation.js';
 
 /**
- * What a provider saw of a message the server sent, which the server settles the message's delivery from (`ConversationPorts.delivery`):
+ * What a harness saw of a message the server sent, which the server settles the message's delivery from (`ConversationPorts.delivery`):
  * - `accepted`: the agent took it, as a structured stream's acknowledgement shows, so no wait for its transcript line makes it `unconfirmed`;
  * - `queued`: a transcript's queue line has it, so it is sent and waits last until the agent receives it;
  * - `transcript`: the transcript line where the agent received it, at `at` under `transcriptUuid`, which confirms it and places it there;
@@ -14,7 +14,7 @@ export type DeliveryEvidence =
   | { kind: 'transcript'; at: number; transcriptUuid: string | null }
   | { kind: 'unconfirmed'; error: string; moved?: true };
 
-/** What settles a message's delivery: a provider's evidence, or the outcome of the server's send (`sent`, `uncertain`). */
+/** What settles a message's delivery: a harness's evidence, or the outcome of the server's send (`sent`, `uncertain`). */
 export type DeliveryFact = DeliveryEvidence | { kind: 'sent' } | { kind: 'uncertain'; error: string };
 
 /** The fields of a message its delivery settles. */

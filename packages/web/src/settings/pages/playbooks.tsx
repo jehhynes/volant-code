@@ -1,7 +1,7 @@
 import { playbookOptions, reportTools } from '@volant/domain/reports/reports';
 import { type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
-import { type Field, SEGMENT, type Section, type SectionView, defaultProvider, fieldView, getAt, isObject, json, providerName, withCurrent } from '../fields.js';
+import { type Field, SEGMENT, type Section, type SectionView, defaultHarness, fieldView, getAt, isObject, json, harnessName, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, group, item, named, newPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
@@ -18,7 +18,7 @@ interface TaskPlaybookFields {
   approvalSends: boolean;
   returnOf: string[];
   template: string;
-  provider: string | null;
+  harness: string | null;
   focus: string | null;
 }
 
@@ -40,7 +40,7 @@ interface UnknownKindPlaybookFields {
 
 export type PlaybookFields = TaskPlaybookFields | TriagePlaybookFields | UnknownKindPlaybookFields;
 
-export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, reports: [], approvalSends: false, returnOf: [], template: '', provider: null, focus: null };
+export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, reports: [], approvalSends: false, returnOf: [], template: '', harness: null, focus: null };
 
 /** The New playbook page's namespace, name and playbook, and whether Create was pressed. */
 export interface NewPlaybook {
@@ -88,7 +88,7 @@ function playbookJson(playbook: PlaybookFields): JsonObject {
     approvalSends: playbook.approvalSends,
     returnOf: [...playbook.returnOf],
     focus: playbook.focus,
-    provider: playbook.provider,
+    harness: playbook.harness,
     template: playbook.template,
   };
 }
@@ -114,7 +114,7 @@ function playbookEntry(playbook: PlaybookFields): JsonObject {
     ...(playbook.approvalSends ? { approvalSends: true } : {}),
     ...(playbook.returnOf.length ? { returnOf: [...playbook.returnOf] } : {}),
     ...(playbook.focus === null ? {} : { focus: playbook.focus }),
-    ...(playbook.provider === null ? {} : { provider: playbook.provider }),
+    ...(playbook.harness === null ? {} : { harness: playbook.harness }),
     ...(playbook.permissionMode === null ? {} : { permissionMode: playbook.permissionMode }),
     ...(playbook.model === null ? {} : { model: playbook.model }),
     template: playbook.template,
@@ -156,7 +156,7 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     case 'requiresWorktree':
     case 'approvalSends':
       return { ...playbook, [key]: checked };
-    case 'provider':
+    case 'harness':
     case 'focus':
     case 'permissionMode':
     case 'model':
@@ -229,7 +229,7 @@ function tableCell(playbook: PlaybookFields, path: string): TableCell | null {
 }
 
 /** The keys of a playbook entry, which the server accepts and the page has fields for, in the order it writes them. */
-const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'provider', 'permissionMode', 'model', 'template'];
+const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'template'];
 
 /**
  * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON
@@ -301,7 +301,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     approvalSends: flag('approvalSends'),
     returnOf: list('returnOf'),
     template: textOf('template') ?? '',
-    provider: textOf('provider'),
+    harness: textOf('harness'),
     focus: textOf('focus'),
   };
   const rates = flag('rates');
@@ -311,7 +311,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
   return error !== null ? { fields: null, error } : { fields: kind === 'task' ? task : kind === 'triage' ? { kind, ...base, rates } : { kind: 'unknown', written: kind, ...base }, error: null };
 }
 
-/** A playbook page's fields; what shows depends on its kind, its reports and its agent. */
+/** A playbook page's fields; what shows depends on its kind, its reports and its harness. */
 export function playbookFields(state: EditorState, playbook: PlaybookFields): Field[] {
   const fields: Field[] = [
     { path: 'description', label: 'Description', kind: 'text', help: 'Tells triage when to choose this playbook. One line.' },
@@ -349,13 +349,13 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
 
     return typeof value === 'string' && value !== '' ? value : null;
   };
-  const fallback = setting('sessions.provider') ?? defaultProvider(state) ?? '';
-  const runs = playbook.provider ?? fallback;
-  // The agent's own settings give the mode and model a playbook that sets none runs with; an agent the server does not offer has none.
-  const declared = state.config.providerSettings[runs];
+  const fallback = setting('models.default.harness') ?? defaultHarness(state) ?? '';
+  const runs = playbook.harness ?? fallback;
+  // The harness's own settings give the mode and model a playbook that sets none runs with; a harness the server does not offer has none.
+  const declared = state.config.harnessSettings[runs];
   const modeField = declared?.fields.find((entry) => entry.key === declared.launch.permissionMode);
-  const mode = (declared === undefined ? null : setting(`sessions.${declared.launch.permissionMode}`)) ?? (typeof modeField?.default === 'string' ? modeField.default : '');
-  const model = declared === undefined ? null : setting(`sessions.${declared.launch.model}`);
+  const mode = (declared === undefined ? null : setting(`harnesses.${runs}.${declared.launch.permissionMode}`)) ?? (typeof modeField?.default === 'string' ? modeField.default : '');
+  const model = declared === undefined ? null : setting(`harnesses.${runs}.${declared.launch.model}`);
   const modes = declared?.permissionModes ?? [];
 
   // Each on/off setting is a switch row with its description, as on every other page.
@@ -368,11 +368,11 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   }
 
   fields.push({
-    path: 'provider',
-    label: 'Agent',
+    path: 'harness',
+    label: 'Harness',
     kind: 'select',
-    help: 'The agent this playbook’s sessions run in.',
-    options: withCurrent([{ value: '', label: `From Sessions: ${providerName(state, fallback)}` }, ...state.config.providers.map((entry) => ({ value: entry, label: providerName(state, entry) }))], playbook.provider ?? undefined),
+    help: 'The harness this playbook’s sessions run in.',
+    options: withCurrent([{ value: '', label: `From Sessions: ${harnessName(state, fallback)}` }, ...state.config.harnesses.map((entry) => ({ value: entry, label: harnessName(state, entry) }))], playbook.harness ?? undefined),
   });
   fields.push({
     path: 'permissionMode',
@@ -381,7 +381,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     help: modeField?.help ?? '',
     options: withCurrent([{ value: '', label: `From Sessions: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
   });
-  fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? `${providerName(state, runs)}’s default`}` });
+  fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? `${harnessName(state, runs)}’s default`}` });
   fields.push({ path: 'returnOf', label: 'Rework of', kind: 'list', help: RETURN_OF_HELP });
   fields.push({
     path: 'focus',
@@ -610,7 +610,7 @@ function playbookPageSections(state: EditorState, playbook: PlaybookFields): Sec
     { heading: 'About', fields: of('description') },
     { heading: 'Start', fields: of('autoStart', 'requiresWorktree') },
     { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends') },
-    { heading: 'Run as', fields: of('provider', 'permissionMode', 'model') },
+    { heading: 'Run as', fields: of('harness', 'permissionMode', 'model') },
     { heading: 'Prompt', fields: of('template') },
     { heading: 'Advanced', advanced: true, fields: of('kind', 'returnOf', 'focus') },
   ];

@@ -1,6 +1,6 @@
 import type { ConversationAdapter, HeldInput } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
-import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { PERMISSION_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
@@ -14,7 +14,7 @@ type Reply = ReplyTo<typeof PERMISSION_ANSWER>;
 
 export interface PermissionAnswersDeps {
   session(id: string): Session | null;
-  /** The adapter of the session's provider, for one the page can answer; none otherwise. */
+  /** The adapter of the session's harness, for one the page can answer; none otherwise. */
   adapter(session: Session): ConversationAdapter | undefined;
   input: Pick<HeldInput, 'reserve'>;
   /** The device that holds a page key, by its label, for the end's note: "this computer" for one with no sign-in. */
@@ -25,7 +25,7 @@ export interface PermissionAnswersDeps {
 }
 
 /**
- * The page's answers to permission cards (design §4.3): each takes the session's lane as an answer and is given by the session's provider, which
+ * The page's answers to permission cards (design §4.3): each takes the session's lane as an answer and is given by the session's harness, which
  * checks it against the request as it has it now and writes it by its own means, each write only while the answer still holds the lane, the page
  * still shows the session and the session runs the launch the page answered.
  */
@@ -67,7 +67,7 @@ export class PermissionAnswers {
         return moved;
       }
 
-      // Checked before the provider writes and before each key: the lane is still the answer's, the page still shows the session, and it runs the
+      // Checked before the harness writes and before each key: the lane is still the answer's, the page still shows the session, and it runs the
       // launch the page answered.
       const check = (): string | null => {
         const now = this.deps.session(session.id);

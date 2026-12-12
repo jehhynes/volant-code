@@ -16,7 +16,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('claudeRouting', () => {
-  it('keeps the endpoint, credential and network variables, and no model or provider choices', () => {
+  it('keeps the endpoint, credential and network variables, and no model or harness choices', () => {
     const path = settingsWith(JSON.stringify({
       env: {
         ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_AUTH_TOKEN: 'key', HTTPS_PROXY: 'http://proxy:3128', NODE_EXTRA_CA_CERTS: 'C:/ca.pem',

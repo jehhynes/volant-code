@@ -714,7 +714,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', holdViewport(window));
   signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
-  // ---- Interactions (interactions.ts): question cards, a provider's requests and prompts in the terminal ----
+  // ---- Interactions (interactions.ts): question cards, a harness's requests and prompts in the terminal ----
   const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer, (sessionId) => shown.keyOf(sessionId));
   // The question cards' mic (cardDictation.ts), which shares the page's one recognition with the composer's.
   const cardMic = cardDictation({ store, Recognition: dictationRecognition(voice.microphone, window), signal }, { session, layout: shownLayout, selection, asked, composer });

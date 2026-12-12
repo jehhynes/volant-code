@@ -6,8 +6,8 @@ import { linkKindRegistry } from '@volant/domain/links/linkKinds';
 import { githubLinkKinds } from '@volant/github/links';
 import { BUILT_IN_ACTIONS, isSnapshotWorker, runSnapshotWorker, workActionRegistry } from '@volant/server';
 
-/** The built-in providers, link kinds and work item actions, as apps/server registers them. */
-export const CONTRIBUTIONS = { providers: [['claude', claude()], ['codex', codex()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
+/** The built-in harnesses, link kinds and work item actions, as apps/server registers them. */
+export const CONTRIBUTIONS = { harnesses: [['claude', claude()], ['codex', codex()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
 
 if (isSnapshotWorker()) {
   runSnapshotWorker(CONTRIBUTIONS);

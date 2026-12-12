@@ -1,4 +1,4 @@
-import type { LiveState } from '@volant/domain/contract/provider';
+import type { LiveState } from '@volant/domain/contract/harness';
 import type { BackgroundCounts } from '@volant/shared/routes/sessionRoutes';
 import { BACKGROUND_DETAIL, backgroundDetail } from '@volant/domain/list/group';
 import { isNodeCommand } from '@volant/domain/settings/settings';

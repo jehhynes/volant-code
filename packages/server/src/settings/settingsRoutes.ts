@@ -1,8 +1,8 @@
-import { clone, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { EnvironmentInfo, Json } from '@volant/shared/routes/settingsRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { TEMPLATE_VARIABLES } from '@volant/domain/settings/template';
-import type { ProviderDeclarations } from '@volant/domain/contract/provider';
+import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
@@ -15,7 +15,7 @@ import type { Config } from './config.js';
 export interface SettingsRoutesDeps {
   /** The folder holding settings.json. */
   configDir: string;
-  providers: ProviderDeclarations;
+  harnesses: HarnessDeclarations;
   plugins: Pick<PluginRegistry, 'current' | 'resolve'>;
   config(): Config;
   /** The sources turned on now. */
@@ -29,22 +29,29 @@ export interface SettingsRoutesDeps {
   git?: Git;
 }
 
+/** A page of an earlier build reads and writes settings.json in its earlier shape, so its Settings editor is refused until it reloads. */
+const OLDER_SHAPE_REPLY = { status: 409 as const, body: { error: OLDER_SETTINGS_SHAPE } };
+
 const LOCAL_ONLY_REPLY = {
   status: 403 as const,
   body: { error: 'Do this from the page on the computer that runs Volant Code.', code: REFUSAL.localOnly },
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, providers, plugins, config, enabled, recorded, snapshot, environment, git }: SettingsRoutesDeps): RouteHandler[] {
-  const remoteAllow = buildRemoteAllowTree(providers);
+export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, git }: SettingsRoutesDeps): RouteHandler[] {
+  const remoteAllow = buildRemoteAllowTree(harnesses);
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
     typeof read === 'string' && read !== configDir ? `The config folder is now ${configDir}, not ${read}. Settings reads it again; make your change there.` : null;
 
   return [
-    handleRoute(SETTINGS_READ, async (_input, context) => {
-      const file = readSettingsFile(configDir);
+    handleRoute(SETTINGS_READ, async ({ shape }, context) => {
+      if (shape !== SETTINGS_SHAPE) {
+        return OLDER_SHAPE_REPLY;
+      }
+
+      const file = readSettingsFile(configDir, harnesses);
       const settings = context.remote && isPlainObject(file.value) ? { ...file, value: projectRemote(file.value, remoteAllow) } : file;
 
       return {
@@ -52,9 +59,9 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
         body: {
           settings,
           configDir,
-          providers: providers.map(([id]) => id),
-          providerLabels: Object.fromEntries(providers.map(([id, { label }]) => [id, label])),
-          providerSettings: Object.fromEntries(providers.map(([id, { settings }]) => [id, settings])),
+          harnesses: harnesses.map(([id]) => id),
+          harnessLabels: Object.fromEntries(harnesses.map(([id, { label }]) => [id, label])),
+          harnessSettings: Object.fromEntries(harnesses.map(([id, { settings }]) => [id, settings])),
           templateVariables: [...TEMPLATE_VARIABLES],
           sourceKinds: plugins.current.all().map((plugin) => plugin.kind),
           sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),
@@ -68,26 +75,34 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
         },
       };
     }),
-    handleRoute(SETTINGS_CHECK, async ({ settings }, context) => {
+    handleRoute(SETTINGS_CHECK, async ({ settings, shape }, context) => {
+      if (shape !== SETTINGS_SHAPE) {
+        return OLDER_SHAPE_REPLY;
+      }
+
       if (context.remote) {
         if (hasDisallowedKeys(settings, remoteAllow)) {
           return LOCAL_ONLY_REPLY;
         }
 
-        const onDisk = readSettingsFile(configDir).value;
+        const onDisk = readSettingsFile(configDir, harnesses).value;
         const merged = isPlainObject(settings) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, settings, remoteAllow) : settings;
         // Remote checks never load plugin modules from the submitted draft; only already-stored local plugins resolve.
-        const draft = await plugins.resolve(pluginPaths(onDisk, providers) ?? []);
+        const draft = await plugins.resolve(pluginPaths(onDisk, harnesses) ?? []);
 
-        return { status: 200, body: { issues: checkIssues(merged, providers, enabled(), recorded(), draft, onDisk ?? null) } };
+        return { status: 200, body: { issues: checkIssues(merged, harnesses, enabled(), recorded(), draft, onDisk ?? null) } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
-      const bases = await repoBaseIssues(settings, providers, git);
+      const draft = await plugins.resolve(pluginPaths(settings, harnesses) ?? []);
+      const bases = await repoBaseIssues(settings, harnesses, git);
 
-      return { status: 200, body: { issues: [...checkIssues(settings, providers, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null), ...bases] } };
+      return { status: 200, body: { issues: [...checkIssues(settings, harnesses, enabled(), recorded(), draft, readSettingsFile(configDir, harnesses).value ?? null), ...bases] } };
     }),
-    handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }, context): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
+    handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read, shape }, context): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
+      if (shape !== SETTINGS_SHAPE) {
+        return { status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } };
+      }
+
       const moved = movedFrom(read);
 
       if (moved !== null) {
@@ -99,10 +114,10 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
           return LOCAL_ONLY_REPLY;
         }
 
-        const onDisk = readSettingsFile(configDir).value;
+        const onDisk = readSettingsFile(configDir, harnesses).value;
         const merged = isPlainObject(value) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, value, remoteAllow) : value;
-        const draft = await plugins.resolve(pluginPaths(onDisk, providers) ?? []);
-        const result = saveSettings(configDir, merged, version, providers, enabled(), recorded(), draft);
+        const draft = await plugins.resolve(pluginPaths(onDisk, harnesses) ?? []);
+        const result = saveSettings(configDir, merged, version, harnesses, enabled(), recorded(), draft);
 
         if (result.version === null) {
           return { status: 409, body: { errors: result.errors } };
@@ -111,8 +126,8 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
         return { status: 200, body: { saved: true, version: result.version } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(value, providers) ?? []);
-      const result = saveSettings(configDir, value, version, providers, enabled(), recorded(), draft);
+      const draft = await plugins.resolve(pluginPaths(value, harnesses) ?? []);
+      const result = saveSettings(configDir, value, version, harnesses, enabled(), recorded(), draft);
 
       if (result.version === null) {
         return { status: 409, body: { errors: result.errors } };
@@ -127,9 +142,9 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
  * Sets `sessions.autoStart` in settings.json, keeping every other key, with the checks of a save from Settings; returns why it could not, or null.
  * The reload that the write causes puts it in force and shows it in every page's list header.
  */
-export function autoStartSetter({ configDir, providers, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'providers' | 'plugins' | 'enabled' | 'recorded'>): (on: boolean) => Promise<string | null> {
+export function autoStartSetter({ configDir, harnesses, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (on: boolean) => Promise<string | null> {
   return async (on) => {
-    const file = readSettingsFile(configDir);
+    const file = readSettingsFile(configDir, harnesses);
 
     if (file.error !== null) {
       return file.error;
@@ -147,8 +162,8 @@ export function autoStartSetter({ configDir, providers, plugins, enabled, record
       return 'sessions must be an object in settings.json.';
     }
 
-    const draft = await plugins.resolve(pluginPaths(value, providers) ?? []);
-    const result = saveSettings(configDir, { ...value, sessions: { ...sessions, autoStart: on } }, file.version, providers, enabled(), recorded(), draft);
+    const draft = await plugins.resolve(pluginPaths(value, harnesses) ?? []);
+    const result = saveSettings(configDir, { ...value, sessions: { ...sessions, autoStart: on } }, file.version, harnesses, enabled(), recorded(), draft);
 
     return result.version === null ? result.errors.join(' ') : null;
   };
@@ -162,36 +177,18 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Builds the allowlist matching all Settings pages visible on linked devices (everything except Devices and Advanced). */
-function buildRemoteAllowTree(providers: ProviderDeclarations): { [key: string]: AllowTree } {
+function buildRemoteAllowTree(harnesses: HarnessDeclarations): { [key: string]: AllowTree } {
   const sessions: { [key: string]: AllowTree } = {
-    provider: true,
     concurrency: true,
     autoStart: true,
   };
-
-  for (const [, decl] of providers) {
-    for (const field of decl.settings.fields) {
-      if (field.advanced === true) {
-        continue;
-      }
-
-      const parts = field.key.split('.');
-      let node = sessions;
-
-      for (const part of parts.slice(0, -1)) {
-        if (!isPlainObject(node[part])) {
-          node[part] = {};
-        }
-
-        node = node[part] as { [key: string]: AllowTree };
-      }
-
-      node[parts[parts.length - 1]!] = true;
-    }
-  }
+  // A harness's advanced fields, such as its program's path, stay local.
+  const own = Object.fromEntries(harnesses.map(([id, decl]) => [id, Object.fromEntries(decl.settings.fields.filter((field) => field.advanced !== true).map((field): [string, AllowTree] => [field.key, true]))]));
 
   return {
     sessions,
+    models: { default: { harness: true } },
+    harnesses: own,
     triage: true,
     sources: true,
     playbooks: true,

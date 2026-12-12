@@ -1,9 +1,9 @@
-import type { ModeSupport, ProviderContribution, ProviderRuntime, ProviderSessionView, SessionModes, SwitchAction, SwitchStep } from '@volant/domain/contract/provider';
-import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { ModeSupport, HarnessContribution, HarnessRuntime, HarnessSessionView, SessionModes, SwitchAction, SwitchStep } from '@volant/domain/contract/harness';
+import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import type { ConversationAdapter, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
-import { NO_TERMINAL } from '@volant/domain/providers/provider';
+import { NO_TERMINAL } from '@volant/domain/harnesses/harness';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import { ANSWER, INTERRUPT, SWITCH_MODE } from '@volant/shared/routes/sessionInputRoutes';
@@ -23,23 +23,23 @@ import { WORK_ACTIONS } from './workActions.js';
 
 useAppHome();
 
-/** The approval every session of a made-up provider shows through its adapter's `requests`. */
+/** The approval every session of a made-up harness shows through its adapter's `requests`. */
 const REQUEST: NativeRequest = { shape: 'request', id: 'r1', title: 'Delete build/?', kind: 'permission', questions: [], decisions: [{ id: 'yes', label: 'Delete' }] };
 
-/** What a made-up provider was asked to do. */
+/** What a made-up harness was asked to do. */
 interface Calls {
   closed: string[];
   answers: string[];
-  /** The mode each start was prepared in, as `<provider> <mode>`. */
+  /** The mode each start was prepared in, as `<harness> <mode>`. */
   prepared?: string[];
-  /** Each interrupt and switch asked of the provider, as `interrupt <session>` and `switch <session> <to> <consent>`. */
+  /** Each interrupt and switch asked of the harness, as `interrupt <session>` and `switch <session> <to> <consent>`. */
   asked?: string[];
   /** What the next switch answers: a refusal, or null to switch through the three steps. */
   switchAnswer?: { error: string; background?: true } | null;
 }
 
-/** A provider's settings with no fields, or with a select of the modes that `launch.mode` names, whose default is `mode`. */
-function modeSettings(id: string, mode: SessionMode | null): ProviderSettings {
+/** A harness's settings with no fields, or with a select of the modes that `launch.mode` names, whose default is `mode`. */
+function modeSettings(id: string, mode: SessionMode | null): HarnessSettings {
   if (mode === null) {
     return { fields: [], permissionModes: [], launch: { permissionMode: '', model: '' } };
   }
@@ -48,15 +48,15 @@ function modeSettings(id: string, mode: SessionMode | null): ProviderSettings {
 }
 
 /**
- * A made-up provider declaring `modes`, whose sessions start at once, wait on `REQUEST`, and are shown in `shown`, or in the mode their start
+ * A made-up harness declaring `modes`, whose sessions start at once, wait on `REQUEST`, and are shown in `shown`, or in the mode their start
  * was prepared in for a function; its adapter has the members `adapter` gives besides the ones every adapter has. Its runtime and adapter note
  * their `close` and each start's mode in `calls`. `settings` defaults to none.
  */
-function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared: SessionMode) => SessionModes), adapter: Partial<ConversationAdapter>, calls: Calls, settings = modeSettings(id, null)): readonly [string, ProviderContribution<HolderLookup>] {
-  // The mode the provider's one session was prepared in.
+function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared: SessionMode) => SessionModes), adapter: Partial<ConversationAdapter>, calls: Calls, settings = modeSettings(id, null)): readonly [string, HarnessContribution<HolderLookup>] {
+  // The mode the harness's one session was prepared in.
   let prepared: SessionMode = 'terminal';
   const label = `${id[0]!.toUpperCase()}${id.slice(1)}`;
-  const view = (session: Session): ProviderSessionView => ({
+  const view = (session: Session): HarnessSessionView => ({
     displayId: session.shortId,
     messageResumes: false,
     waitsOn: session.state === 'waiting' ? 'permission' : null,
@@ -65,10 +65,10 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     noMessages: null,
     noConsole: null,
     // A switch stores the mode the session runs in now.
-    modes: typeof shown === 'function' ? shown(((session.providerRecord?.data as { mode?: SessionMode } | undefined)?.mode) ?? prepared) : shown,
+    modes: typeof shown === 'function' ? shown(((session.harnessRecord?.data as { mode?: SessionMode } | undefined)?.mode) ?? prepared) : shown,
     limitContinues: null,
   });
-  const runtime = (): ProviderRuntime => ({
+  const runtime = (): HarnessRuntime => ({
     session: () => ({}),
     stopTarget: () => null,
     stop: async (_action, settle) => settle(null),
@@ -104,9 +104,9 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
 
             const ending = { version: 1, data: { phase: 'ending' } };
             const starting = { version: 1, data: { phase: 'starting' } };
-            const refused = (await settle({ step: 'begun', to: action.to, expectedLaunch: action.launchId, previousRecord: null, providerRecord: ending })) ??
-              (await settle({ step: 'ended-old', to: action.to, expectedLaunch: action.launchId, previousRecord: ending, providerRecord: starting })) ??
-              (await settle({ step: 'done', to: action.to, expectedLaunch: action.launchId, previousRecord: starting, launchId: action.nextLaunchId, providerRecord: { version: 1, data: { mode: action.to } } }));
+            const refused = (await settle({ step: 'begun', to: action.to, expectedLaunch: action.launchId, previousRecord: null, harnessRecord: ending })) ??
+              (await settle({ step: 'ended-old', to: action.to, expectedLaunch: action.launchId, previousRecord: ending, harnessRecord: starting })) ??
+              (await settle({ step: 'done', to: action.to, expectedLaunch: action.launchId, previousRecord: starting, launchId: action.nextLaunchId, harnessRecord: { version: 1, data: { mode: action.to } } }));
 
             return refused === null ? null : { error: refused };
           },
@@ -127,10 +127,10 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
   return [id, { label, icon: '', program: { name: label, setting: `${id}Path` }, settings, ownsModel: () => false, view, modes, create: runtime }];
 }
 
-/** Starts a server with `providers` and no source, code host or snapshot worker; it logs to `log`. */
-async function serverWith(providers: Contributions['providers'], log: (line: string) => void = () => {}) {
+/** Starts a server with `harnesses` and no source, code host or snapshot worker; it logs to `log`. */
+async function serverWith(harnesses: Contributions['harnesses'], log: (line: string) => void = () => {}) {
   let ids = 0;
-  const app = await createServerApp({ contributions: { providers, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: [], codeHosts: () => [], home: temp.home, log, deps: { exec: noCli, osHome: temp.home, newSessionId: () => `s${++ids}` } });
+  const app = await createServerApp({ contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: [], codeHosts: () => [], home: temp.home, log, deps: { exec: noCli, osHome: temp.home, newSessionId: () => `s${++ids}` } });
 
   closers.push(() => app.close());
   return app;
@@ -147,24 +147,24 @@ function decoded(frames: readonly string[]): PageEvent[] {
   });
 }
 
-describe('a provider whose members do not match the modes it declares', () => {
-  it('stops the server from starting, naming the provider and why, and closes the providers and adapters built', async () => {
+describe('a harness whose members do not match the modes it declares', () => {
+  it('stops the server from starting, naming the harness and why, and closes the harnesses and adapters built', async () => {
     const calls: Calls = { closed: [], answers: [] };
     const answer = async () => {};
-    const providers = [
+    const harnesses = [
       madeUp('kite', { run: 'together' }, { run: 'together' }, { requests: () => [], answer, interrupt: async () => null }, calls),
       // Structured, but its adapter reads no native requests.
       madeUp('reel', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { answer, interrupt: async () => null }, calls),
     ];
 
-    await expect(serverWith(providers)).rejects.toThrow('The provider reel cannot start: Reel runs structured sessions, but its conversation adapter has no requests and answer.');
+    await expect(serverWith(harnesses)).rejects.toThrow('The harness reel cannot start: Reel runs structured sessions, but its conversation adapter has no requests and answer.');
     expect(calls.closed.sort()).toEqual(['kite adapter', 'kite runtime', 'reel adapter', 'reel runtime']);
   });
 
-  it('closes every provider and adapter, and reports the refusal, when one of them fails to close', async () => {
+  it('closes every harness and adapter, and reports the refusal, when one of them fails to close', async () => {
     const calls: Calls = { closed: [], answers: [] };
     const answer = async () => {};
-    const failing = (id: string): ProviderContribution<HolderLookup> => {
+    const failing = (id: string): HarnessContribution<HolderLookup> => {
       const [, made] = madeUp(id, { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer, interrupt: async () => null }, calls);
 
       return {
@@ -189,9 +189,9 @@ describe('a provider whose members do not match the modes it declares', () => {
         },
       };
     };
-    const providers = [['kite', failing('kite')] as const, madeUp('reel', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { answer, interrupt: async () => null }, calls)];
+    const harnesses = [['kite', failing('kite')] as const, madeUp('reel', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { answer, interrupt: async () => null }, calls)];
 
-    await expect(serverWith(providers)).rejects.toThrow('The provider reel cannot start: Reel runs structured sessions, but its conversation adapter has no requests and answer.');
+    await expect(serverWith(harnesses)).rejects.toThrow('The harness reel cannot start: Reel runs structured sessions, but its conversation adapter has no requests and answer.');
     expect(calls.closed.sort()).toEqual(['kite adapter', 'kite runtime', 'reel adapter', 'reel runtime']);
   });
 
@@ -199,7 +199,7 @@ describe('a provider whose members do not match the modes it declares', () => {
     const calls: Calls = { closed: [], answers: [] };
 
     await expect(serverWith([madeUp('kite', { run: 'switch' }, { run: 'switch', mode: 'terminal', switchRefusal: null }, { requests: () => [], answer: async () => {}, interrupt: async () => null }, calls)])).rejects.toThrow(
-      'The provider kite cannot start: Kite switches modes, but settings.launch.mode does not name a select field of terminal and structured with one of them as its default.',
+      'The harness kite cannot start: Kite switches modes, but settings.launch.mode does not name a select field of terminal and structured with one of them as its default.',
     );
     expect(calls.closed.sort()).toEqual(['kite adapter', 'kite runtime']);
   });
@@ -230,8 +230,8 @@ describe("a session's active modes", () => {
       app.windowClosed!(page);
     });
 
-    const shown = async (provider: string) => {
-      const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${provider}`, folder: temp.home, provider, prompt: 'Tidy up' });
+    const shown = async (harness: string) => {
+      const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${harness}`, folder: temp.home, harness, prompt: 'Tidy up' });
       const workItemId = (made.body as { workItemId: number }).workItemId;
       const sessionId = await vi.waitFor(() => {
         const session = app.store.sessions.sessionsFor(workItemId).find((one) => one.state === 'waiting');
@@ -239,7 +239,7 @@ describe("a session's active modes", () => {
         expect(session).toBeDefined();
         return session!.id;
       });
-      const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: `select-${provider}`, workItemId })).body as { scopeGen: number };
+      const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: `select-${harness}`, workItemId })).body as { scopeGen: number };
       const session = await vi.waitFor(() => {
         const found = decoded(frames)
           .flatMap((event) => (event.type === 'session' ? [event.session] : event.type === 'hello' ? (event.sessions ?? []) : []))
@@ -263,22 +263,22 @@ describe("a session's active modes", () => {
     expect(await shown('reel')).toEqual({ interactions: ['terminal-prompt'], console: expect.stringMatching(/^terminal /), answered: 409 });
     expect(await shown('both')).toEqual({ interactions: ['request', 'terminal-prompt'], console: expect.stringMatching(/^terminal /), answered: 200 });
     expect(await shown('swap')).toEqual({ interactions: ['request'], console: `unavailable ${JSON.stringify({ reason: NO_TERMINAL })}`, answered: 200 });
-    // A view in modes the provider does not declare takes no messages and has no console, as an unknown provider's.
+    // A view in modes the harness does not declare takes no messages and has no console, as an unknown harness's.
     expect(await shown('odd')).toEqual({ interactions: [], console: `unavailable ${JSON.stringify({ reason: 'Odd showed this session in modes it does not declare, so this session has no console here.' })}`, answered: 409 });
     expect(calls.answers).toEqual(['r1', 'r1', 'r1']);
     expect(calls.prepared).toEqual(['kite structured', 'reel terminal', 'both structured', 'swap structured', 'odd terminal']);
   });
 
-  it("warns once of a provider's view in modes it does not declare, however often the server reads it", async () => {
+  it("warns once of a harness's view in modes it does not declare, however often the server reads it", async () => {
     const calls: Calls = { closed: [], answers: [] };
     const lines: string[] = [];
     const app = await serverWith([madeUp('odd', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'structured' }, { prompts: { read: async () => null, keys: () => ({ keys: [], confirm: false }), same: () => true } }, calls)], (line) => lines.push(line));
     const page = app.page!.opened(false, false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
-    await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-odd', folder: temp.home, provider: 'odd', prompt: 'Tidy up' });
+    await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-odd', folder: temp.home, harness: 'odd', prompt: 'Tidy up' });
 
-    const warned = (line: string) => /^Provider odd showed session s1 in modes it does not declare: /.test(line);
+    const warned = (line: string) => /^Harness odd showed session s1 in modes it does not declare: /.test(line);
 
     await vi.waitFor(() => expect(lines.filter(warned)).toHaveLength(1));
     // Later lists show the session again without a second warning.
@@ -289,13 +289,13 @@ describe("a session's active modes", () => {
 });
 
 describe('switching and interrupting from the page', () => {
-  /** Starts a session of `provider` from the page and selects it: the page key, its scope generation and the session. */
-  async function opened(app: Awaited<ReturnType<typeof serverWith>>, provider: string, body: Record<string, unknown> = {}) {
+  /** Starts a session of `harness` from the page and selects it: the page key, its scope generation and the session. */
+  async function opened(app: Awaited<ReturnType<typeof serverWith>>, harness: string, body: Record<string, unknown> = {}) {
     const page = app.page!.opened(false, false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
 
-    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${provider}`, folder: temp.home, provider, prompt: 'Tidy up', ...body });
+    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${harness}`, folder: temp.home, harness, prompt: 'Tidy up', ...body });
     const workItemId = (made.body as { workItemId: number }).workItemId;
     const sessionId = await vi.waitFor(() => {
       const session = app.store.sessions.sessionsFor(workItemId).find((one) => one.state === 'waiting');
@@ -303,12 +303,12 @@ describe('switching and interrupting from the page', () => {
       expect(session).toBeDefined();
       return session!.id;
     });
-    const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: `select-${provider}`, workItemId })).body as { scopeGen: number };
+    const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: `select-${harness}`, workItemId })).body as { scopeGen: number };
 
     return { page, scopeGen, sessionId };
   }
 
-  it("switches a session of a provider that switches through its three steps, once per opId, and moves it to the new launch", async () => {
+  it("switches a session of a harness that switches through its three steps, once per opId, and moves it to the new launch", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
     const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
@@ -329,10 +329,10 @@ describe('switching and interrupting from the page', () => {
     const after = app.store.sessions.session(sessionId)!;
 
     expect(after.launchId).not.toBe(before);
-    expect(after.providerRecord).toEqual({ version: 1, data: { mode: 'terminal' } });
+    expect(after.harnessRecord).toEqual({ version: 1, data: { mode: 'terminal' } });
   });
 
-  it("refuses a switch the provider refuses, with the background code when only the operator's consent is missing, and passes the consent", async () => {
+  it("refuses a switch the harness refuses, with the background code when only the operator's consent is missing, and passes the consent", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [], switchAnswer: { error: 'One background shell runs; end it to switch.', background: true } };
     const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
     const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
@@ -345,7 +345,7 @@ describe('switching and interrupting from the page', () => {
     expect(calls.asked).toEqual([`switch ${sessionId} terminal false`, `switch ${sessionId} terminal true`]);
   });
 
-  it("refuses a switch while the session's view refuses one, and for a provider that does not switch", async () => {
+  it("refuses a switch while the session's view refuses one, and for a harness that does not switch", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
     const app = await serverWith([
@@ -397,7 +397,7 @@ describe('switching and interrupting from the page', () => {
     expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`]);
   });
 
-  it("takes a New session mode only for a provider that switches, keeping it for that session's start", async () => {
+  it("takes a New session mode only for a harness that switches, keeping it for that session's start", async () => {
     const calls: Calls = { closed: [], answers: [], prepared: [] };
     const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
     const app = await serverWith([
@@ -407,10 +407,10 @@ describe('switching and interrupting from the page', () => {
     const page = app.page!.opened(false, false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'k', folder: temp.home, provider: 'kite', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 400 });
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, provider: 'swap', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'k', folder: temp.home, harness: 'kite', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 400 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, harness: 'swap', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 200 });
     // The same opId with another mode is another request.
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, provider: 'swap', prompt: 'Tidy up', mode: 'structured' })).toMatchObject({ status: 409 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, harness: 'swap', prompt: 'Tidy up', mode: 'structured' })).toMatchObject({ status: 409 });
     await vi.waitFor(() => expect(calls.prepared).toEqual(['swap terminal']));
   });
 });

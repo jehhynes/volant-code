@@ -2,18 +2,18 @@ import type { ConversationMessage, ConversationReply, ConversationState, Transcr
 import type { DeliveryEvidence } from '../conversation/delivery.js';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { ContextView, NativeRequest, HarnessContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { LogLevel } from './log.js';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
 
 /** The lines of a reply read from one API message, which Claude Code writes one per content block. */
 export type ReplyBlock = { uuid: string | null; text: string };
 
-/** The conversation records a provider's adapter reads and writes for a session whose transcript it reads; the server passes the store's. */
+/** The conversation records a harness's adapter reads and writes for a session whose transcript it reads; the server passes the store's. */
 export interface ConversationStore {
   /** Adds a message to a session's conversation; false, storing nothing, for a session no longer stored. */
   addMessage(message: Omit<ConversationMessage, 'ord'>): boolean;
-  /** Changes a message's other fields; its delivery only the server settles, from what the provider reports (`ConversationPorts.delivery`). */
+  /** Changes a message's other fields; its delivery only the server settles, from what the harness reports (`ConversationPorts.delivery`). */
   updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'pastedAt'>>): void;
   message(id: string): ConversationMessage | null;
   /** The message a transcript line added; of messages typed as one, which share the line, the last. */
@@ -24,7 +24,7 @@ export interface ConversationStore {
   typedAwaitingTranscript(sessionId: string): ConversationMessage[];
   /** Moves a message or reply after every item before it, because its transcript line was just read. */
   placeLast(id: string): void;
-  /** The newest message of a session that its provider received, which a reply read after a restart answers. */
+  /** The newest message of a session that its harness received, which a reply read after a restart answers. */
   latestMessageId(sessionId: string): string | null;
   /** Whether a transcript entry is already in the session's conversation. */
   hasTranscriptEntry(sessionId: string, uuid: string): boolean;
@@ -64,12 +64,12 @@ export type Via = ConversationReply['source'];
 export type Reservation = { current(): boolean; release(): void } | { refused: string };
 
 /**
- * What became of a message the server handed a provider. `held`: the provider wrote nothing, because what it checked under its reservation holds
+ * What became of a message the server handed a harness. `held`: the harness wrote nothing, because what it checked under its reservation holds
  * the message back, and hands it back to the server's queue (design §7).
  */
 export type DeliveryOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string } | { delivery: 'uncertain'; error: string } | { delivery: 'held'; hold: MessageHold };
 
-/** A typed message's steps, as its provider describes them for the server log once its outcome is known. */
+/** A typed message's steps, as its harness describes them for the server log once its outcome is known. */
 export interface DeliverySteps {
   /** Each step's duration up to `now`, such as "queue 0 ms, guards 48 ms, …". */
   text(now: number): string;
@@ -82,7 +82,7 @@ export interface SendGuard {
   /** Why the message can no longer go to the session, such as that it ended; null while it can. */
   check(): string | null;
   reserve(): Promise<Reservation>;
-  /** Hears when the provider starts writing the message into the session. */
+  /** Hears when the harness starts writing the message into the session. */
   pasting?(at: number): void;
   /** The message is a slash command. */
   command?: boolean;
@@ -90,13 +90,13 @@ export interface SendGuard {
   combine?: string;
   steps?(steps: DeliverySteps): void;
   /**
-   * What holds the message back now, such as an open permission request, which the provider checks under its reservation immediately before
+   * What holds the message back now, such as an open permission request, which the harness checks under its reservation immediately before
    * writing; with one, it writes nothing and settles the message `held`.
    */
   blocked?(): MessageHold | null;
 }
 
-/** The server's checks around a message a stopped server left open, which the provider settles without sending it again. */
+/** The server's checks around a message a stopped server left open, which the harness settles without sending it again. */
 export interface ResolveGuard {
   check(): string | null;
   reserve(): Promise<Reservation>;
@@ -104,7 +104,7 @@ export interface ResolveGuard {
 
 export type ConversationChanged = (sessionId: string, change: ConversationChange) => void;
 
-/** Where a provider writes the items it read of one session's conversation; the server stores them and tells the windows. */
+/** Where a harness writes the items it read of one session's conversation; the server stores them and tells the windows. */
 export interface ConversationSink {
   /** A message in the session, matched by `nativeId`, and to a message the server sent by `clientId`. */
   message(nativeId: string, text: string, at: number, clientId: string | null): void;
@@ -113,7 +113,7 @@ export interface ConversationSink {
   note(text: string): void;
 }
 
-/** A copy of a reply a provider read, for the server's log to publish. */
+/** A copy of a reply a harness read, for the server's log to publish. */
 export interface ReplyCopy {
   text: string;
   /** When it was written, epoch milliseconds. */
@@ -140,7 +140,7 @@ export interface ReplyCopy {
 }
 
 /**
- * The server's log of one session's conversation, for a provider that reads a reply from more than one copy, such as Claude's screen and
+ * The server's log of one session's conversation, for a harness that reads a reply from more than one copy, such as Claude's screen and
  * transcript: it publishes and withdraws replies.
  */
 export interface SessionLog {
@@ -180,7 +180,7 @@ export interface PromptScreen {
   keyAt: number | null;
 }
 
-/** The provider interprets its screen and maps prompt choices to terminal keys. The server checks the page, holds the input and writes the keys. */
+/** The harness interprets its screen and maps prompt choices to terminal keys. The server checks the page, holds the input and writes the keys. */
 export interface TerminalPrompts {
   /** The session's screen as a prompt; null when the holder did not show it. */
   read(session: Session): Promise<PromptScreen | null>;
@@ -192,19 +192,19 @@ export interface TerminalPrompts {
   isPermission?(session: Session, prompt: ScreenPrompt): boolean;
 }
 
-/** Provider mechanics only. The service owns scope checks, storage delivery, streams, unread and artifacts. */
+/** Harness mechanics only. The service owns scope checks, storage delivery, streams, unread and artifacts. */
 export interface ConversationAdapter {
-  /** Reads the conversations of the given active sessions, which are all of its provider's. */
+  /** Reads the conversations of the given active sessions, which are all of its harness's. */
   poll(sessions: Session[]): Promise<void>;
   readEnded(session: Session): void;
-  /** Reads what the session has written so far at once, between polls, where the provider can read it synchronously. */
+  /** Reads what the session has written so far at once, between polls, where the harness can read it synchronously. */
   readNow?(session: Session): void;
   /** Whether a reply of the session may not be stored yet and can only be read asynchronously. */
   pending?(session: Session): boolean;
   /** Reads what `pending` says may be held back. */
   catchUp?(session: Session): Promise<void>;
   /**
-   * Sends `text`, the message's words with Volant Code's tags before them (`messageTags`), as written: a provider that types into a terminal
+   * Sends `text`, the message's words with Volant Code's tags before them (`messageTags`), as written: a harness that types into a terminal
    * escapes it there, from `message`'s origin and `guard.command`.
    */
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void;
@@ -213,16 +213,16 @@ export interface ConversationAdapter {
   cannotSend(session: Session): string | null;
   close(): void;
   requests?(session: Session): NativeRequest[];
-  /** What the session's running turn does now, such as the tool it runs, for a provider that reads it live; null when not known. Not stored. */
+  /** What the session's running turn does now, such as the tool it runs, for a harness that reads it live; null when not known. Not stored. */
   activity?(session: Session): string | null;
   /** The session's context size as last read, or null while it is not known. */
   context?(session: Session): ContextView | null;
   /** The context meter's details, read when the page asks; the server adds the session's limit. */
-  details?(session: Session): ProviderContextDetails | Promise<ProviderContextDetails>;
+  details?(session: Session): HarnessContextDetails | Promise<HarnessContextDetails>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /**
    * Structured mode: ends the running turn and keeps the session and its queued messages, holding its input like an answer (`guard.reserve`);
-   * resolves once the interrupt is settled, with why not, or null. Required of every provider that runs structured sessions (`checkModes`).
+   * resolves once the interrupt is settled, with why not, or null. Required of every harness that runs structured sessions (`checkModes`).
    */
   interrupt?(session: Session, guard: ResolveGuard): Promise<string | null>;
   /**
@@ -230,13 +230,13 @@ export interface ConversationAdapter {
    * escaping, which the server's recovery of messages a stopped server left open compares; without it each message is typed alone.
    */
   joinMessages?(messages: readonly ConversationMessage[]): string;
-  /** The prompts its sessions show in their terminal, for a provider whose sessions ask there. */
+  /** The prompts its sessions show in their terminal, for a harness whose sessions ask there. */
   prompts?: TerminalPrompts;
-  /** The tool calls its sessions' agents wait on the operator to allow, for a provider whose sessions ask for permission. */
+  /** The tool calls its sessions' agents wait on the operator to allow, for a harness whose sessions ask for permission. */
   permissions?: PermissionRequests;
 }
 
-/** A provider's permission requests and answers (design §4.2), for a provider whose sessions ask the operator to allow tool calls. */
+/** A harness's permission requests and answers (design §4.2), for a harness whose sessions ask the operator to allow tool calls. */
 export interface PermissionRequests {
   /** The session's open requests, oldest first. */
   open(session: Session): PermissionRequest[];
@@ -244,55 +244,55 @@ export interface PermissionRequests {
   blocker(session: Session): { requestId: string } | null;
   /**
    * Answers one under the server's `answer` reservation, which `guard.check` says is still held before each write: checks it is still open,
-   * answerable, not claimed by another answer, and the decision is offered; claims it, then gives the answer by the provider's own means, a
+   * answerable, not claimed by another answer, and the decision is offered; claims it, then gives the answer by the harness's own means, a
    * protocol reply or keys written to its terminal. A claimed request stays open, keeps its holds and refuses other answers; it becomes answered
    * once the answer is given, and returns to open when nothing was written. `from` names the device that answered, for the end's note; the
-   * operator's words come as typed, which the provider fits to its own field. Resolves once given; throws with why not. Never called but for the
+   * operator's words come as typed, which the harness fits to its own field. Resolves once given; throws with why not. Never called but for the
    * operator's answer.
    */
   answer(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<void>;
 }
 
-/** What the server gives a provider's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
+/** What the server gives a harness's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
 export interface ConversationPorts {
-  /** The store reads and conversation writes the providers' adapters make. */
+  /** The store reads and conversation writes the harnesses' adapters make. */
   store: {
     sessions: { session(id: string): Session | null };
     work: { workItem(id: number): WorkItem | null; ticket(id: number): Ticket | null };
     conversations: ConversationStore & {
-      /** Typed messages a stopped server left `open`, which the provider settles. */
+      /** Typed messages a stopped server left `open`, which the harness settles. */
       openMessages(): ConversationMessage[];
     };
   };
   changed: ConversationChanged;
   /** Where the session's conversation items go; asked once per session. */
   sink(session: Session): ConversationSink;
-  /** The session's conversation log, for a provider that publishes and withdraws replies itself; asked once per session it reads. */
+  /** The session's conversation log, for a harness that publishes and withdraws replies itself; asked once per session it reads. */
   sessionLog(session: Session): SessionLog;
   screen: ReadHeldScreen;
   input: HeldInput;
   now(): number;
   newId(): string;
-  /** Hears a title the provider's CLI gave the session. */
-  providerTitle(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
+  /** Hears a title the harness's CLI gave the session. */
+  harnessTitle(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void;
   /** What the page shows of a session from its adapter changed: its native requests or its activity. */
   viewChanged(): void;
   /** A permission request of the session ended (design §3.3): the server releases the messages it held and notes the end in the conversation. */
   permissionEnded(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
   /**
-   * What the provider saw of messages of the session the server sent, such as that its agent accepted one or the transcript line that confirms
+   * What the harness saw of messages of the session the server sent, such as that its agent accepted one or the transcript line that confirms
    * messages typed as one: the server settles their delivery from it (`deliveryPatch`), stores every change, then tells the windows once each.
    */
   delivery(sessionId: string, messageIds: readonly string[], evidence: DeliveryEvidence): void;
   /**
-   * A message the provider counted as sent was dropped before its agent took it, as a queued message cancelled by a Stop: it leaves the
+   * A message the harness counted as sent was dropped before its agent took it, as a queued message cancelled by a Stop: it leaves the
    * conversation, its answers reopen and its text goes back to the composers showing the session, as for a message not sent.
    */
   undelivered(messageId: string, error: string): void;
   log(line: string, level?: LogLevel): void;
 }
 
-/** A provider's conversation part: the adapter the conversation service asks for its sessions. */
-export interface ConversationProvider {
+/** A harness's conversation part: the adapter the conversation service asks for its sessions. */
+export interface ConversationHarness {
   conversation(ports: ConversationPorts): ConversationAdapter;
 }

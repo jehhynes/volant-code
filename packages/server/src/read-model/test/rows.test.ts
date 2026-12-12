@@ -117,10 +117,10 @@ describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
     expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { sessions: [session({ providerRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ harnessRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…']);
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed' }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     // A failed work item whose setup session the operator reopened resumes in that session.
@@ -128,17 +128,17 @@ describe('the built-in work item actions', () => {
     expect(offers(item(7, { status: 'failed' }))[0]).toMatchObject({ id: 'retry', icon: 'refresh' });
     expect(sends(rowOf(item(7, { status: 'failed' })), 'retry')).toEqual({ type: 'retry', workItemId: 7 });
     expect(labels(item(1, { status: 'triaging' }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue on another provider…', 'Reopen', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue in another harness…', 'Reopen', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(sends(rowOf(item(7, { status: 'done' })), 'reopen')).toEqual({ type: 'reopen', workItemId: 7 });
     expect(labels(item(1, { status: 'done', reopenable: false }))).toEqual(['Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'schedule' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    const held = item(7, { sessions: [session({ providerRecord: heldRecord(true) })] });
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    const held = item(7, { sessions: [session({ harnessRecord: heldRecord(true) })] });
 
     expect(offers(held).map((offer) => [offer.id, sends(rowOf(held), offer.id, { text: 'Note' })])).toEqual([
       ['stop', { type: 'stop', workItemId: 7 }],
-      ['continue', 'Continue on another provider… runs from its dialog.'],
+      ['continue', 'Continue in another harness… runs from its dialog.'],
       ['mark-done', { type: 'mark-done', workItemId: 7 }],
       ['snooze', { type: 'snooze', ticketId: 7, until: null }],
       ['customize', { type: 'customize', workItemId: 7, name: 'Note' }],
@@ -223,23 +223,23 @@ describe('the built-in work item actions', () => {
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'adhoc' } }))?.detail).toBe(kept);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'schedule' } }))?.detail).toBe(`${kept} Its schedule makes the next work item at its next time or Run now.`);
     expect(confirm(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).toBeNull();
-    // The latest session's provider names the files that stay; one no longer registered is named by its ID, never as Claude.
-    expect(confirm(item(7, { sessions: [session({ state: 'ended', provider: 'codex' })] }))?.detail).toContain("its worktree and Codex's session files stay.");
-    expect(confirm(item(7, { sessions: [session({ state: 'ended', provider: 'gemini' })] }))?.detail).toContain("its worktree and gemini's session files stay.");
+    // The latest session's harness names the files that stay; one no longer registered is named by its ID, never as Claude.
+    expect(confirm(item(7, { sessions: [session({ state: 'ended', harness: 'codex' })] }))?.detail).toContain("its worktree and Codex's session files stay.");
+    expect(confirm(item(7, { sessions: [session({ state: 'ended', harness: 'gemini' })] }))?.detail).toContain("its worktree and gemini's session files stay.");
   });
 
   it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a prompt before it starts', () => {
-    const waiting = item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: START_PROMPT })] });
+    const waiting = item(7, { status: 'running', sessions: [session({ harnessRecord: heldRecord(false), state: 'waiting', stateDetail: START_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Answer it on the page or in its Console tab." }]);
-    expect(startPromptText(item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toEqual([]);
-    expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
+    expect(startPromptText(item(7, { sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toEqual([]);
+    expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
   });
 
   it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a permission prompt', () => {
-    const waiting = item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })] });
+    const waiting = item(7, { status: 'running', sessions: [session({ harnessRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
     expect(mainOf(waiting)).toBeNull();
@@ -259,7 +259,7 @@ describe('the built-in work item actions', () => {
 });
 
 describe('Codex sessions', () => {
-  const codex = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', ...patch });
+  const codex = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ harness: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', ...patch });
 
   it('offers no Open in Codex for an exec run waiting on its question, and names Codex in Delete', () => {
     const waiting = item(7, { sessions: [codex({ state: 'waiting', question: { id: 'q1', text: 'Which?' } })] });
@@ -271,12 +271,12 @@ describe('Codex sessions', () => {
   });
 
   it("shows no terminal prompt, and none of Claude's words, while an app-server thread waits on an approval, which the page's card answers", () => {
-    expect(startPromptText(item(7, { status: 'running', sessions: [codex({ providerRecord: threadRecord(null), state: 'waiting', stateDetail: CODEX_APPROVAL })] }))).toEqual([]);
+    expect(startPromptText(item(7, { status: 'running', sessions: [codex({ harnessRecord: threadRecord(null), state: 'waiting', stateDetail: CODEX_APPROVAL })] }))).toEqual([]);
   });
 });
 
 describe('Code Mode sessions', () => {
-  const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ providerRecord: heldRecord(true), ...patch });
+  const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ harnessRecord: heldRecord(true), ...patch });
 
   it('offers no Open in Claude and no main control on a question, a permission prompt and a start prompt', () => {
     for (const stateDetail of [null, PERMISSION_PROMPT, START_PROMPT]) {
@@ -323,7 +323,7 @@ describe('the main action', () => {
     expect(mainOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBe('Retry');
     // A ready row keeps the control of what it waits on.
     expect(mainOf(item(1, { status: 'failed', readyAt: NOW }))).toBe('Retry');
-    expect(mainOf(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
+    expect(mainOf(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
     expect(mainOf(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toBe('Retry');
     expect(mainOf(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toBeNull();
     expect(mainOf(item(1, { status: 'unstarted' }))).toBe('Start');
@@ -551,24 +551,24 @@ describe('limitTexts', () => {
   const time = (at: number) => limitTime(at, NOW);
 
   it("shows the reset Claude Code waits for itself, with Volant Code's own attempt in the tooltip", () => {
-    const [text] = limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW);
+    const [text] = limitTexts(item(1, { status: 'running', sessions: [session({ harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW);
 
     expect(text).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset; Volant Code continues it at ${time(RESET + 180_000)} if it has not.` });
   });
 
   it("shows the server's next attempt: resumes before the first, retries after one or without a reset time", () => {
-    const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ provider: 'codex', providerRecord: threadRecord(null), state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
+    const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ harness: 'codex', harnessRecord: threadRecord(null), state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
 
     expect(held({ cli: false, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
     expect(held({ cli: false, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
     expect(held({ attempts: 2, nextAt: NOW + 600_000 })).toBe(`Usage limit · retries ${time(NOW + 600_000)}`);
   });
 
-  it('says Rate limited only for a provider throttle, and Usage limit for a quota', () => {
+  it('says Rate limited only for a harness throttle, and Usage limit for a quota', () => {
     const shown = (kind: 'usage' | 'throttle', status: 'running' | 'blocked', patch: object) => limitTexts(item(1, { status, sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, kind }, ...patch })] }), NOW)[0]!.text;
 
-    expect(shown('throttle', 'running', { providerRecord: heldRecord(true) })).toBe(`Rate limited · resumes ${time(RESET)}`);
-    expect(shown('usage', 'running', { providerRecord: heldRecord(true) })).toBe(`Usage limit · resumes ${time(RESET)}`);
+    expect(shown('throttle', 'running', { harnessRecord: heldRecord(true) })).toBe(`Rate limited · resumes ${time(RESET)}`);
+    expect(shown('usage', 'running', { harnessRecord: heldRecord(true) })).toBe(`Usage limit · resumes ${time(RESET)}`);
     expect(shown('throttle', 'blocked', { kind: 'setup', state: 'ended' })).toBe(`Rate limited · resets ${time(RESET)}`);
     expect(shown('usage', 'blocked', { kind: 'setup', state: 'ended' })).toBe(`Usage limit · resets ${time(RESET)}`);
   });
@@ -581,17 +581,17 @@ describe('limitTexts', () => {
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ kind: 'setup', state: 'failed', rateLimit: limit })] }), NOW)).toEqual([]);
     // Sessions an earlier server ran outside the holder or as codex exec cannot be resumed, so they have nothing to continue.
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ harness: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
-    expect(limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
-    expect(limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] }), NOW)).toEqual([]);
+    expect(limitTexts(item(1, { status: 'running', sessions: [session({ harnessRecord: heldRecord(true), state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
+    expect(limitTexts(item(1, { status: 'running', sessions: [session({ harnessRecord: heldRecord(true), state: 'idle' })] }), NOW)).toEqual([]);
   });
 
   it("reads whether Volant Code holds the session from its view's held fact, not from whether it takes messages", () => {
     const shown = (held: boolean, noMessages: string | null) => {
-      const stored = session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit });
+      const stored = session({ harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit });
 
-      return item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit, view: { ...stored.view, held, noMessages } })] });
+      return item(1, { status: 'running', sessions: [session({ harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit, view: { ...stored.view, held, noMessages } })] });
     };
 
     expect(limitTexts(shown(true, 'Not now.'), NOW)).toHaveLength(1);
@@ -599,7 +599,7 @@ describe('limitTexts', () => {
   });
 
   it('tells the operator to retry a setup blocked at a limit after the reset', () => {
-    const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', provider: 'codex', state: 'ended', released: true, rateLimit: limit })] });
+    const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', harness: 'codex', state: 'ended', released: true, rateLimit: limit })] });
 
     expect(limitTexts(setup, NOW)).toEqual([{ text: `Usage limit · resets ${time(RESET)}`, title: `${limit.message}\nRetry worktree setup after the reset.` }]);
   });
@@ -621,13 +621,13 @@ describe('limitTexts', () => {
     expect(limitTime(NOW, NOW)).toMatch(/^\d{1,2}:\d{2} [AP]M$/);
   });
 
-  it("explains a queued start held by its provider's usage limit", () => {
-    const [wait] = waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', provider: 'codex', until: RESET }] }));
+  it("explains a queued start held by its harness's usage limit", () => {
+    const [wait] = waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', harness: 'codex', until: RESET }] }));
 
     expect(wait!.text).toBe(`Starts when the usage limit resets, ${limitTime(RESET, null)}`);
     expect(wait!.title).toContain('A Codex session stopped at a usage limit');
-    // A provider no longer registered is named by its ID, never as Claude.
-    expect(waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', provider: 'gemini', until: RESET }] }))[0]!.title).toContain('A gemini session stopped at a usage limit, so new gemini sessions wait');
+    // A harness no longer registered is named by its ID, never as Claude.
+    expect(waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', harness: 'gemini', until: RESET }] }))[0]!.title).toContain('A gemini session stopped at a usage limit, so new gemini sessions wait');
   });
 });
 

@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
-import type { LimitReading, ProviderRecord, Session } from '@volant/domain/model';
-import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@volant/domain/contract/provider';
+import type { LimitReading, HarnessRecord, Session } from '@volant/domain/model';
+import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@volant/domain/contract/harness';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
@@ -24,7 +24,7 @@ export interface AppServerRunnerDeps {
   resumeOptions?(session: Session): { permissionMode: string };
   currentInstructions?(session: Session): string;
   /** Stores the session's record, as after the developer instructions are delivered to its thread. */
-  saveRecord?(sessionId: string, record: ProviderRecord): void;
+  saveRecord?(sessionId: string, record: HarnessRecord): void;
   log?(line: string): void;
   created(id: string, threadId: string): void;
   instructions(action: StartAction): string;

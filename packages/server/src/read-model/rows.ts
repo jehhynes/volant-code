@@ -79,7 +79,7 @@ export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKe
   const running = (stops ? 1 : 0) + background;
   const detail = [
     running === 0 ? null : running === 1 ? 'Its running session is stopped.' : `Its ${running} running sessions are stopped.`,
-    `Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and ${item.providerLabels[item.latestProvider] ?? item.latestProvider}'s session files stay.`,
+    `Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and ${item.harnessLabels[item.latestHarness] ?? item.latestHarness}'s session files stay.`,
     builtIn === null ? 'The ticket gets a new work item only when it is assigned to you again.' : builtIn.nextWorkItem,
   ];
 
@@ -398,12 +398,12 @@ export function waitTexts(item: WorkItemView): { text: string; title: string }[]
       case 'blockers':
         return { text: `Starts when ${refList(wait.blockers)} ${wait.blockers.length === 1 ? 'closes' : 'close'}`, title: blockersTitle(wait.blockers) };
       case 'limit':
-        return { text: `Starts when the usage limit resets, ${limitTime(wait.until, null)}`, title: `A ${item.providerLabels[wait.provider] ?? wait.provider} session stopped at a usage limit, so new ${item.providerLabels[wait.provider] ?? wait.provider} sessions wait until it resets at ${limitTime(wait.until, null, true)}.` };
+        return { text: `Starts when the usage limit resets, ${limitTime(wait.until, null)}`, title: `A ${item.harnessLabels[wait.harness] ?? wait.harness} session stopped at a usage limit, so new ${item.harnessLabels[wait.harness] ?? wait.harness} sessions wait until it resets at ${limitTime(wait.until, null, true)}.` };
     }
   });
 }
 
-/** A limit in words: a usage limit waits for its quota to reset, a throttle for the provider to accept requests again. */
+/** A limit in words: a usage limit waits for its quota to reset, a throttle for the harness to accept requests again. */
 function limitWord(limit: { kind?: string }): string {
   return limit.kind === 'throttle' ? 'Rate limited' : 'Usage limit';
 }
@@ -425,7 +425,7 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
     return [];
   }
 
-  const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The provider is limiting requests.' : 'The session stopped at a usage limit.')];
+  const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The harness is limiting requests.' : 'The session stopped at a usage limit.')];
 
   // A session Volant Code does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
   // reset until it passes, while Retry is offered.

@@ -27,7 +27,7 @@ const call = (ms: number): string => JSON.stringify({ type: 'assistant', timesta
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'claude-adapter-'));
   conversations = new MemoryConversations();
-  sessions = new Map([['s1', { id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: null, cwd: 'D:/acme', state: 'running', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], providerRecord: heldRecord(true) } as Session]]);
+  sessions = new Map([['s1', { id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: null, cwd: 'D:/acme', state: 'running', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], harnessRecord: heldRecord(true) } as Session]]);
   folder = join(dir, 'projects', projectSlug('D:/acme'));
   mkdirSync(folder, { recursive: true });
   titles = [];
@@ -55,7 +55,7 @@ function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = 
       input: { reserve: async () => ({ current: () => true, release: () => {} }), write: async () => ({ rev: 0 }), cannotType: () => null },
       now: () => Date.now(),
       newId: () => String(++id),
-      providerTitle: (_workItemId, title) => titles.push(title),
+      harnessTitle: (_workItemId, title) => titles.push(title),
       log: (line) => logs.push(line),
       sessionLog: (session) => sessionLogs[sessionLogs.push(new RecordingLog(conversations, session.id, session.workItemId)) - 1]!,
       delivery: settling(conversations),

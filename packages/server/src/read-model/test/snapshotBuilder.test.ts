@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readModel } from '../readModel.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { buildSnapshot } from '../snapshot.js';
 import { SnapshotBuilder } from '../snapshotBuilder.js';
 import type { Session } from '@volant/domain/model';
@@ -26,33 +26,33 @@ afterEach(() => {
 
 
 describe('buildSnapshot', () => {
-  it("reports a provider's view of a session in modes it does not declare, as the work item's sessions are shown", () => {
+  it("reports a harness's view of a session in modes it does not declare, as the work item's sessions are shown", () => {
     const store = storeWithItem();
     // Claude, declared to switch, shows its sessions as running only structured.
-    const providers = BUILT_IN_PROVIDERS.map(([id, kind]) => [id, id === 'claude' ? { ...kind, view: (session: Session) => ({ ...kind.view(session), modes: { run: 'only', mode: 'structured' } as const }) } : kind] as const);
+    const harnesses = BUILT_IN_HARNESSES.map(([id, kind]) => [id, id === 'claude' ? { ...kind, view: (session: Session) => ({ ...kind.view(session), modes: { run: 'only', mode: 'structured' } as const }) } : kind] as const);
     const defects: string[] = [];
 
     try {
-      store.sessions.insertSession({ id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
-      buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS, (reason) => defects.push(reason));
+      store.sessions.insertSession({ id: 's1', workItemId: 1, kind: 'task', harness: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
+      buildSnapshot(store, inputs(), BUILT_IN_HARNESSES, (reason) => defects.push(reason));
       expect(defects).toEqual([]);
-      buildSnapshot(store, inputs(), providers, (reason) => defects.push(reason));
-      expect(defects).toEqual(['Provider claude showed session s1 in modes it does not declare: its view runs only but the provider declares switch.']);
+      buildSnapshot(store, inputs(), harnesses, (reason) => defects.push(reason));
+      expect(defects).toEqual(['Harness claude showed session s1 in modes it does not declare: its view runs only but the harness declares switch.']);
     } finally {
       store.close();
     }
   });
 
-  it("carries the registered providers, and names each work item's provider: its latest session's, else the one it starts in", () => {
+  it("carries the registered harnesses, and names each work item's harness: its latest session's, else the one it starts in", () => {
     const store = storeWithItem();
-    const codex = { ...inputs(), settings: { ...inputs().settings, sessions: { ...inputs().settings.sessions, provider: 'codex' } } };
+    const codex = { ...inputs(), settings: { ...inputs().settings, models: { default: { harness: 'codex' } } } };
 
     try {
-      expect(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS).providers.map((one) => one.id)).toEqual(['claude', 'codex']);
-      expect(buildSnapshot(store, codex, BUILT_IN_PROVIDERS).workItems[0]).toMatchObject({ latestProvider: 'codex', providerLabels: { claude: 'Claude', codex: 'Codex' } });
+      expect(buildSnapshot(store, inputs(), BUILT_IN_HARNESSES).harnesses.map((one) => one.id)).toEqual(['claude', 'codex']);
+      expect(buildSnapshot(store, codex, BUILT_IN_HARNESSES).workItems[0]).toMatchObject({ latestHarness: 'codex', harnessLabels: { claude: 'Claude', codex: 'Codex' } });
 
-      store.sessions.insertSession({ id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
-      expect(buildSnapshot(store, codex, BUILT_IN_PROVIDERS).workItems[0]!.latestProvider).toBe('claude');
+      store.sessions.insertSession({ id: 's1', workItemId: 1, kind: 'task', harness: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
+      expect(buildSnapshot(store, codex, BUILT_IN_HARNESSES).workItems[0]!.latestHarness).toBe('claude');
     } finally {
       store.close();
     }
@@ -66,7 +66,7 @@ describe('SnapshotBuilder', () => {
     let reads = 0;
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => {
         built.push(one);
 
@@ -98,7 +98,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script: join(dir, 'missing.js'), data: { kind: 'snapshot', db: join(dir, 'missing.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -124,7 +124,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -156,7 +156,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -200,7 +200,7 @@ describe('SnapshotBuilder', () => {
     const builder = new SnapshotBuilder({
       // Each read names itself in `configDir`, so a build shows which read it used.
       inputs: () => (reads++, { ...inputs(), configDir: `read-${reads}` }),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -252,7 +252,7 @@ describe('SnapshotBuilder', () => {
           throw new Error('unreadable');
         }
 
-        return { snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) };
+        return { snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) };
       },
       onBuilt: (one) => {
         if (refuse) {
@@ -310,7 +310,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, { ...inputs(), fail } as ReturnType<typeof inputs>),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,

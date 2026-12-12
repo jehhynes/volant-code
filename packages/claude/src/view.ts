@@ -1,6 +1,6 @@
 import { CLAUDE_TERMINAL } from './sessions/terminal.js';
 import type { Session } from '@volant/domain/model';
-import type { ProviderSessionView, WaitKind } from '@volant/domain/contract/provider';
+import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
 import { heldOf } from './sessions/record.js';
 import { backgroundCounts } from '@volant/domain/list/group';
 
@@ -20,10 +20,10 @@ const CONTINUES = 'Claude Code continues on its own';
  * A Claude session as the server shows it. Every session Volant Code starts is held in the terminal holder, where the page's
  * Console shows it, and takes messages once it has ended too; one an earlier server did not hold shows in History and takes nothing here.
  */
-export function claudeView(session: Session): ProviderSessionView {
+export function claudeView(session: Session): HarnessSessionView {
   const record = heldOf(session);
   const held = record !== null;
-  // A held session runs without Code Mode when sessions.codeMode was off at its start.
+  // A held session runs without Code Mode when harnesses.claude.codeMode was off at its start.
   const mode = record?.codeMode === true ? 'Code Mode' : null;
   const waitsOn = waitOf(session);
 

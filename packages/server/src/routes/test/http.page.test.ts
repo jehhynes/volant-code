@@ -26,7 +26,7 @@ import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from
 import { dictationLogRoutes } from '../../log/dictationLogRoute.js';
 import { serverLogRoute } from '../../log/serverLogRoute.js';
 import type { LogName, LogTail } from '@volant/shared/routes/logRoutes';
-import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
@@ -244,7 +244,7 @@ describe('the web page routes', () => {
       routes: [
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
           unscoped(route, async (input, context) => {
             posted.push(input);
             contexts.push(callerOf(context));
@@ -1860,7 +1860,7 @@ describe('the web page routes', () => {
       [{ Cookie: ben }, check, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
       [{ Cookie: ada }, { ...check, pageKey: 'page-9' }, 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
       [{ Cookie: ada }, { settings: {} }, 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
-      [{ Cookie: ada }, { pageKey: 'page-1', opId: 'o1' }, 400, { error: 'Expected {settings}.', code: 'invalid-input' }],
+      [{ Cookie: ada }, { pageKey: 'page-1', opId: 'o1' }, 400, { error: 'Expected {settings, shape?}.', code: 'invalid-input' }],
       [{ Cookie: ada }, ['settings'], 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
     ];
 
@@ -1873,7 +1873,7 @@ describe('the web page routes', () => {
     for (const body of [{ pageKey: 'page-1', value: {}, version: 3 }, { pageKey: 'page-1', version: null }]) {
       const refused = await post(SETTINGS_SAVE.path, { Cookie: ada }, body);
 
-      expect([refused.status, JSON.parse(refused.body)]).toEqual([400, { error: 'Expected {value, version}.', code: 'invalid-input' }]);
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([400, { error: 'Expected {value, version, shape?}.', code: 'invalid-input' }]);
     }
 
     const notJson = await sendBytes(http.port, SETTINGS_SAVE.path, { 'Content-Type': 'application/json', Origin: here, Cookie: ada }, Buffer.from('{"pageKey":'));
@@ -2012,7 +2012,7 @@ describe('the web page routes', () => {
     await until(() => (http.clients() === 2 ? true : null));
 
     const post = (path: string, cookie: string, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, Cookie: cookie }, body);
-    const draft = { scopeGen: 3, opId: 'd1', text: 'Start over', provider: 'codex' };
+    const draft = { scopeGen: 3, opId: 'd1', text: 'Start over', harness: 'codex' };
 
     // Ada's own page starts a session and is offered its files; each handler gets its parsed input and Ada's page key.
     expect((await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft })).status).toBe(200);
@@ -2032,7 +2032,7 @@ describe('the web page routes', () => {
     // A malformed draft is refused by the declaration before the handler runs.
     const malformed = await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft, text: 7 });
 
-    expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, provider?, model?, mode?}.', code: 'invalid-input' }]);
+    expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, harness?, model?, mode?}.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
     // Ben's own page key reaches the handler, which has no folder for it.
@@ -2066,11 +2066,13 @@ describe('the web page routes', () => {
 
     const post = (path: string, headers: Record<string, string>, body: unknown) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
-      [PROVIDER_LIST.path, {}, {}],
+      [HARNESS_LIST.path, {}, {}],
       [FOLDERS.path, {}, { path: null }],
       [FOLDERS.path, { path: 'D:/git' }, { path: 'D:/git' }],
-      [NEW_SESSION.path, { opId: 'n1', folder: 'D:/git', provider: 'claude', remote: true }, { opId: 'n1', folder: 'D:/git', provider: 'claude', model: null, run: 'now' }],
-      [NEW_SESSION.path, { opId: 'n2', folder: 'D:/git', provider: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }, { opId: 'n2', folder: 'D:/git', provider: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }],
+      [NEW_SESSION.path, { opId: 'n1', folder: 'D:/git', harness: 'claude', remote: true }, { opId: 'n1', folder: 'D:/git', harness: 'claude', model: null, run: 'now' }],
+      [NEW_SESSION.path, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }],
+      // A page of an earlier build names the harness by its older name.
+      [NEW_SESSION.path, { opId: 'n3', folder: 'D:/git', provider: 'codex' }, { opId: 'n3', folder: 'D:/git', harness: 'codex', model: null, run: 'now' }],
       [SCHEDULE_RUN.path, { opId: 'a1', schedule: 'nightly' }, { opId: 'a1', schedule: 'nightly' }],
     ];
 
@@ -2084,17 +2086,17 @@ describe('the web page routes', () => {
     }
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const malformed = 'Expected {opId, folder, provider, model?, prompt?, run?, mode?}.';
+    const malformed = 'Expected {opId, folder, harness, model?, prompt?, run?, mode?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
-      [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', provider: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [PROVIDER_LIST.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', harness: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [HARNESS_LIST.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
       [FOLDERS.path, { Cookie: ada }, { pageKey: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
       [SCHEDULE_RUN.path, { Cookie: ada }, { opId: 'a2', schedule: 'nightly' }, 403, { error: gone, code: 'page-closed' }],
       [FOLDERS.path, { Cookie: ada }, { pageKey: 'page-1', path: 7 }, 400, { error: 'Expected {pageKey, path?}.', code: 'invalid-input' }],
-      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', folder: 'D:/git', provider: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
-      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n4', folder: 'D:/git', provider: 'claude', run: 'later' }, 400, { error: malformed, code: 'invalid-input' }],
-      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n5', folder: 'D:/git', provider: 'claude', model: ' ' }, 400, { error: malformed, code: 'invalid-input' }],
-      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n6', provider: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', folder: 'D:/git', harness: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n4', folder: 'D:/git', harness: 'claude', run: 'later' }, 400, { error: malformed, code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n5', folder: 'D:/git', harness: 'claude', model: ' ' }, 400, { error: malformed, code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n6', harness: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
       [SCHEDULE_RUN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'a3' }, 400, { error: 'Expected {pageKey, opId, schedule}.', code: 'invalid-input' }],
       [SCHEDULE_RUN.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', schedule: 'nightly' }, 400, { error: 'Expected {pageKey, opId, schedule}.', code: 'invalid-input' }],
     ];
@@ -2107,7 +2109,7 @@ describe('the web page routes', () => {
 
     expect(posted).toEqual([]);
     // The server token reaches none of them.
-    expect((await send(http.port, 'POST', PROVIDER_LIST.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { pageKey: 'page-1' })).status).toBe(404);
+    expect((await send(http.port, 'POST', HARNESS_LIST.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { pageKey: 'page-1' })).status).toBe(404);
 
     // A paired device's page may use them with its own page key, never with this computer's, and its handlers learn it is remote.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };

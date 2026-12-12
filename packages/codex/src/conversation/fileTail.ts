@@ -1,4 +1,4 @@
-// Reading what a CLI appended to a file it keeps, as each provider's session names are read.
+// Reading what a CLI appended to a file it keeps, as each harness's session names are read.
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 
 /** The most read from a file at once. */

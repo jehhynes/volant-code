@@ -1,10 +1,10 @@
 import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
-import { observeRunners } from '@volant/domain/providers/runner';
+import { observeRunners } from '@volant/domain/harnesses/runner';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import { waitsOnLimit } from '@volant/domain/transitions/limit';
 import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { LimitReading, Session } from '@volant/domain/model';
-import type { IdentityChange, ObservedSession, Observations, ProviderEvent, SessionRunner } from '@volant/domain/contract/provider';
+import type { IdentityChange, ObservedSession, Observations, HarnessEvent, SessionRunner } from '@volant/domain/contract/harness';
 import type { RepeatedWarnings } from '@volant/domain/contract/log';
 import { markerPass } from '../hooks/install.js';
 import { rateLimited, readTranscriptLimit } from '../usage/limit.js';
@@ -21,7 +21,7 @@ export const LIMIT_READ_MS = 120_000;
 
 /** The ports reading Claude sessions' state, hook markers, transcript limits and the holder's loss use. */
 export interface ClaudeSignalPorts {
-  /** The started sessions, and those of them still active, of every provider, and one session as stored now. */
+  /** The started sessions, and those of them still active, of every harness, and one session as stored now. */
   started(): Session[];
   active(): Session[];
   session(id: string): Session | null;
@@ -37,7 +37,7 @@ export interface ClaudeSignalPorts {
   onHolderGone(listener: () => void): void;
   /** The held session's screen, with when a terminal attached to it last typed a key, which the server's own typing never sets; null when the holder cannot tell. */
   screen(sessionId: string): Promise<{ data: string; cols: number; rows: number; keyAt: number | null } | null>;
-  send(event: Extract<ProviderEvent, { type: 'state-observed' | 'limit-found' | 'session-ended' }>): void;
+  send(event: Extract<HarnessEvent, { type: 'state-observed' | 'limit-found' | 'session-ended' }>): void;
   now(): number;
   log(line: string): void;
 }
@@ -224,5 +224,5 @@ export class ClaudeSignals {
 
 /** Whether the session is Claude's, by the ID the server registers Claude under. */
 function claude(session: Session): boolean {
-  return session.provider === 'claude';
+  return session.harness === 'claude';
 }

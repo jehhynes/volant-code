@@ -1,5 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import type { DoneCheck, ProviderRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '@volant/domain/model';
+import type { DoneCheck, HarnessRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '@volant/domain/model';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { insertRow, updateRow } from './work.js';
@@ -20,7 +20,7 @@ function isQuestion(value: unknown): value is SessionQuestionReport {
   return isRecord(value) && typeof value['id'] === 'string' && typeof value['text'] === 'string';
 }
 
-function isProviderRecord(value: unknown): value is ProviderRecord {
+function isHarnessRecord(value: unknown): value is HarnessRecord {
   return isRecord(value) && Number.isInteger(value['version']) && 'data' in value;
 }
 
@@ -41,8 +41,8 @@ const SESSION: Columns<Session> = {
   id: text,
   workItemId: number,
   kind: oneOf<SessionKind>({ setup: true, task: true }),
-  // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
-  provider: text,
+  // A harness ID, which the harness registry resolves; an unregistered one still reads, so it is not checked here.
+  harness: text,
   nativeSessionId: optionalText,
   shortId: optionalText,
   cwd: text,
@@ -59,7 +59,7 @@ const SESSION: Columns<Session> = {
   question: optional(json(isQuestion, 'a JSON question')),
   reports: commaList,
   retiredIds: commaList,
-  providerRecord: optional(json(isProviderRecord, 'a JSON provider record')),
+  harnessRecord: optional(json(isHarnessRecord, 'a JSON harness record')),
   launchId: optionalText,
   lastTree: optional(json(isTree, 'a JSON process tree')),
   promptless: flag,
@@ -81,7 +81,7 @@ export class SessionQueries {
   readonly #statements: Statements;
   readonly #session: StatementSync;
   readonly #sessionByNativeId: StatementSync;
-  readonly #providerSessionByNativeId: StatementSync;
+  readonly #harnessSessionByNativeId: StatementSync;
   readonly #sessionsFor: StatementSync;
   readonly #activeSessions: StatementSync;
   readonly #startedSessions: StatementSync;
@@ -98,7 +98,7 @@ export class SessionQueries {
     this.#ticketOf = db.prepare('SELECT ticketId FROM workItems WHERE id = ?');
     this.#session = db.prepare('SELECT * FROM sessions WHERE id = ?');
     this.#sessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
-    this.#providerSessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? AND provider = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
+    this.#harnessSessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? AND harness = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
     this.#sessionsFor = db.prepare('SELECT * FROM sessions WHERE workItemId = ? ORDER BY currentAt, rowid');
     this.#activeSessions = db.prepare("SELECT * FROM sessions WHERE state <> 'ended' ORDER BY startedAt, rowid");
     this.#startedSessions = db.prepare('SELECT * FROM sessions WHERE shortId IS NOT NULL ORDER BY startedAt, rowid');
@@ -142,9 +142,9 @@ export class SessionQueries {
     return row === undefined ? null : decodeSession(row);
   }
 
-  /** The latest session with this native session ID, of `provider` alone when given. */
-  sessionByNativeId(nativeSessionId: string, provider?: string): Session | null {
-    const row = provider === undefined ? this.#sessionByNativeId.get(nativeSessionId) : this.#providerSessionByNativeId.get(nativeSessionId, provider);
+  /** The latest session with this native session ID, of `harness` alone when given. */
+  sessionByNativeId(nativeSessionId: string, harness?: string): Session | null {
+    const row = harness === undefined ? this.#sessionByNativeId.get(nativeSessionId) : this.#harnessSessionByNativeId.get(nativeSessionId, harness);
 
     return row === undefined ? null : decodeSession(row);
   }

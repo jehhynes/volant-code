@@ -9,7 +9,7 @@ import type { Built } from '../snapshotBuilder.js';
 import { inputs, storeWithItem, T0, until } from './snapshotFixtures.js';
 import { testRoot } from '../../test/roots.js';
 
-const { script: WORKER, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS } } = await testRoot('builtInRoot.mjs');
+const { script: WORKER, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS } } = await testRoot('builtInRoot.mjs');
 
 let dir: string;
 
@@ -45,8 +45,8 @@ describe('SnapshotBuilder', () => {
     expect(builder.inThread).toBe(false);
     builder.schedule();
     await until(() => built.length === 1);
-    expect(built[0]!.snapshot).toEqual(JSON.parse(JSON.stringify(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS))));
-    expect(built[0]!.model).toEqual(JSON.parse(JSON.stringify(readModel(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), T0, 'C:/w', LINK_KINDS, WORK_ACTIONS))));
+    expect(built[0]!.snapshot).toEqual(JSON.parse(JSON.stringify(buildSnapshot(store, inputs(), BUILT_IN_HARNESSES))));
+    expect(built[0]!.model).toEqual(JSON.parse(JSON.stringify(readModel(buildSnapshot(store, inputs(), BUILT_IN_HARNESSES), T0, 'C:/w', LINK_KINDS, WORK_ACTIONS))));
     // What the worker read, as the store holds it.
     expect(built[0]!.snapshot.workItems.map((item) => [item.id, item.ticket.title, item.status])).toEqual([[1, 'Built in a worker', 'running']]);
     expect(built[0]!.model.groups.flatMap((group) => group.rows).map((row) => [row.workItemId, row.title])).toEqual([[1, 'Built in a worker']]);
@@ -62,7 +62,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_HARNESSES), model: readModel(buildSnapshot(store, given, BUILT_IN_HARNESSES), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
       onBuilt: () => undefined,
       worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w' } },
       now: Date.now,

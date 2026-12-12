@@ -4,7 +4,7 @@ import type { Session } from '@volant/domain/model';
 import { cliEnvironment, executableDirOnPath, executableFile } from '@volant/core/exec';
 import { HolderError } from '@volant/holder';
 import type { HolderLookup } from '@volant/holder';
-import type { SessionLanesPort, SessionOperation } from '@volant/domain/contract/provider';
+import type { SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import { isThread } from '../view.js';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */
@@ -21,7 +21,7 @@ export interface CodexTerminalsDeps {
   label(session: Session): string;
   /** The work item's key, `<source> <source key>`, which the holder lists with the terminal (`TerminalOwner`). */
   workItemKey(workItemId: number): string | null;
-  /** Read at each start, so a change to `sessions.codexPath` applies to the next terminal. */
+  /** Read at each start, so a change to `harnesses.codex.path` applies to the next terminal. */
   codexPath(): string;
   codexHome: string;
   /** Variables for every Codex process besides `CODEX_HOME`. */

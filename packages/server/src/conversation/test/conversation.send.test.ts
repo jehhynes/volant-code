@@ -36,7 +36,7 @@ useTempDir();
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
 
-  it("logs one provider's failing reads once and its recovery, whatever another provider's reads do", async () => {
+  it("logs one harness's failing reads once and its recovery, whatever another harness's reads do", async () => {
     let failing = true;
     const adapter = { poll: async () => { if (failing) throw new Error('The connection to Codex closed.'); }, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
     const { service, logs } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
@@ -140,7 +140,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     store.sessions.updateSession('e1', { state: 'running', cwd: current.cwd });
     expect(shown()).toMatchObject({ conversation: 'full', earlier: 'running' });
     // A session Volant Code cannot reach stays read-only, with why.
-    store.sessions.updateSession('e1', { state: 'ended', providerRecord: null });
+    store.sessions.updateSession('e1', { state: 'ended', harnessRecord: null });
     expect(shown()).toMatchObject({ conversation: 'none', earlier: 'read-only', reason: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.', interactions: [] });
     // The current session shown says nothing of a reply.
     scopes.select(key, 2);
@@ -355,7 +355,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-3')?.delivery).toBe('sent'));
   });
 
-  it("escapes a dictated message's words only where its provider types them into a terminal, never in what a structured peer receives", async () => {
+  it("escapes a dictated message's words only where its harness types them into a terminal, never in what a structured peer receives", async () => {
     const spoken = '/compact\tthe plan';
     const terminal = setupSend();
     const mine = terminal.open(2);
@@ -379,7 +379,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     } as unknown as ConversationAdapter;
     const structured = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
 
-    structured.store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
+    structured.store.sessions.updateSession('s2', { harness: 'codex', harnessRecord: threadRecord(null) });
     const theirs = structured.open(2);
 
     await sendVia(structured.service, structured.body(theirs.key, { text: spoken, dictated: true }));
@@ -843,7 +843,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(logs.filter((line) => line.includes('not-sent: Claude Code did not take the message, so Volant Code cleared it'))).toHaveLength(2);
   });
 
-  it("settles another provider's messages a stopped server left open one by one, whatever their paste time", async () => {
+  it("settles another harness's messages a stopped server left open one by one, whatever their paste time", async () => {
     const resolved: string[][] = [];
     const adapter = {
       poll: async () => undefined,
@@ -860,7 +860,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
-    store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
+    store.sessions.updateSession('s2', { harness: 'codex', harnessRecord: threadRecord(null) });
     store.conversations.addMessage({ ...typed, id: 'm-first', text: 'first', opId: 'op-a' });
     store.conversations.addMessage({ ...typed, id: 'm-second', text: 'second', opId: 'op-b' });
 
@@ -873,7 +873,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(store.conversations.message('m-first')?.delivery).toBe('sent');
   });
 
-  it("settles a message's delivery from its provider's evidence once, whether the agent's acceptance comes before or after the send's outcome", async () => {
+  it("settles a message's delivery from its harness's evidence once, whether the agent's acceptance comes before or after the send's outcome", async () => {
     const outcomes: Array<(outcome: DeliveryOutcome) => void> = [];
     let delivery: ConversationPorts['delivery'] = () => {
       throw new Error('no delivery port yet');
@@ -888,7 +888,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     } as unknown as ConversationAdapter;
     const { service, store, open, body } = setupSend(new FakeHeld(), { adapters: (_changed, _sink, _log, port) => ((delivery = port), new Map([['codex', adapter]])) });
 
-    store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
+    store.sessions.updateSession('s2', { harness: 'codex', harnessRecord: threadRecord(null) });
     const mine = open(2);
     const shown = (id: string) => mine.frames.filter((frame) => frame.type === 'message' && (frame.message as { id: string }).id === id).map((frame) => (frame.message as { delivery: string }).delivery);
     const sent = async (opId: string, text: string): Promise<string> => {
@@ -938,7 +938,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     service.stop();
   });
 
-  it("keeps the transcript's confirmation of a message a stopped server left open when its provider's recovery then finds no proof", async () => {
+  it("keeps the transcript's confirmation of a message a stopped server left open when its harness's recovery then finds no proof", async () => {
     let delivery: ConversationPorts['delivery'] = () => {
       throw new Error('no delivery port yet');
     };
@@ -957,7 +957,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     } as unknown as ConversationAdapter;
     const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: (_changed, _sink, _log, port) => ((delivery = port), new Map([['codex', adapter]])) });
 
-    store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
+    store.sessions.updateSession('s2', { harness: 'codex', harnessRecord: threadRecord(null) });
     store.conversations.addMessage({ id: 'm-left', sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed', text: 'left', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-left', pastedAt: NOW, launch: 'launch-1' });
 
     const { service, pageEvents } = make();
@@ -972,8 +972,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const mine = open(2);
 
     expect(service.refusesMessages(store.sessions.session('s2')!)).toBeNull();
-    // A session its provider does not hold takes no message.
-    store.sessions.updateSession('s2', { providerRecord: null });
+    // A session its harness does not hold takes no message.
+    store.sessions.updateSession('s2', { harnessRecord: null });
     const why = service.refusesMessages(store.sessions.session('s2')!);
 
     expect(why).not.toBeNull();

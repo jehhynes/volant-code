@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { StartAction } from '@volant/domain/contract/provider';
+import type { StartAction } from '@volant/domain/contract/harness';
 import type { HolderAccess, HolderLookup } from '@volant/holder';
 import { HolderError } from '@volant/holder';
 import { codeModeSettings } from '../../sessions/codeMode.js';
@@ -9,8 +9,8 @@ import type { StructuredRunnerPorts } from '../runner.js';
 import { session, setup, tick } from './leg.js';
 
 const ACTION: StartAction = {
-  sessionId: 's1', workItemId: 1, provider: 'claude', cwd: 'C:/work/repo', prompt: 'Say hello in exactly three words.', contract: 'Report.', name: 'Task 1',
-  permissionMode: 'auto', model: null, mode: 'structured', nativeSessionId: 'native-1', launchId: 'L1', providerRecord: heldRecord(false, 'structured'),
+  sessionId: 's1', workItemId: 1, harness: 'claude', cwd: 'C:/work/repo', prompt: 'Say hello in exactly three words.', contract: 'Report.', name: 'Task 1',
+  permissionMode: 'auto', model: null, mode: 'structured', nativeSessionId: 'native-1', launchId: 'L1', harnessRecord: heldRecord(false, 'structured'),
 };
 
 type Spawned = { holder: HolderAccess } | { error: string; mayRun?: true };
@@ -55,7 +55,7 @@ describe('a structured start (§4, §5)', () => {
   it('runs in Code Mode unless the record says otherwise, and takes a new session ID when the action has none', async () => {
     const one = runnerOf({}, { spawned: { error: 'no holder' } });
 
-    const { providerRecord: _record, ...unrecorded } = ACTION;
+    const { harnessRecord: _record, ...unrecorded } = ACTION;
 
     await one.runner.start(unrecorded);
     expect(one.args()).toContain(codeModeSettings(true));

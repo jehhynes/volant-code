@@ -3,13 +3,13 @@ import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { nothingNew } from '../../../../domain/src/transitions/triage.js';
 import { failedAtTriage } from '../../../../domain/src/list/group.js';
-import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
+import { HOUR, Rig, MINUTE, T0, issue, playbooks, settings } from './flowRig.js';
 import { CONTRACT, QUESTION_REPORTS, FINISHING_REPORTS, only } from './flowFixtures.js';
-import { heldRecord } from '../../../../domain/src/providers/test/providers.js';
+import { heldRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
 
 describe('assigned-state transitions', () => {
   it('gives every assigned ticket a work item on the first poll and triages up to the concurrency limit', () => {
-    const h = new Harness();
+    const h = new Rig();
     const actions = h.poll(issue('1'), issue('2'), issue('3'), issue('4', false));
 
     expect(actions.map((action) => action.type === 'triage' && action.workItemId)).toEqual([1, 2]);
@@ -39,7 +39,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('changes nothing on a failed poll', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'poll-failed', source: 'github', error: 'timeout' })).toEqual({ actions: [], refused: null });
@@ -48,7 +48,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('deletes a work item that never had a session, with its triage, when its ticket leaves, and creates a new one when it returns', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     expect(h.status(1)).toBe('unstarted');
@@ -68,7 +68,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('deletes a work item whose ticket left during its triage only when the triage succeeds, fails or is cancelled, so the triage keeps its slot', () => {
-    const h = new Harness({ settings: settings({ triage: { concurrency: 3 } }) });
+    const h = new Rig({ settings: settings({ triage: { concurrency: 3 } }) });
     const [a] = h.poll(issue('1'), issue('2'), issue('3'), issue('4'));
 
     expect(h.poll(issue('4'))).toEqual([]);
@@ -86,7 +86,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('keeps a work item whose ticket left during its triage and returned before the triage ended', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.poll();
     h.poll(issue('1'));
@@ -97,7 +97,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('ignores a late triage result for a deleted work item', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.act({ type: 'triage-failed', triageId: 1, error: 'first', context: null });
     expect(h.status(1)).toBe('failed');
@@ -110,7 +110,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('treats a ticket the poll reports as not assigned like one missing from the poll', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.triaged(h.poll(issue('1'))[0], 'dev:question');
     h.poll(issue('1', false));
 
@@ -118,7 +118,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('records a late triage result for a work item that is already done without changing it, and ignores a repeated result', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [first, second] = h.poll(issue('1'), issue('2'));
     h.act({ type: 'mark-done', workItemId: 1 });
     h.act({ type: 'mark-done', workItemId: 2 });
@@ -137,7 +137,7 @@ describe('assigned-state transitions', () => {
   });
 
   it('updates the title and source ID of a known ticket', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
     h.poll({ ...issue('1'), title: 'Renamed', sourceId: 'z-9' });
 
@@ -148,7 +148,7 @@ describe('assigned-state transitions', () => {
 
 describe('triage', () => {
   it('leaves the work item unstarted when the playbook does not auto-start, then Start runs the task in the repo root', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
 
     expect(h.triaged(triage, 'dev:question')).toEqual([]);
@@ -159,7 +159,7 @@ describe('triage', () => {
 
     expect(start).toEqual({
       type: 'start-session',
-      provider: 'claude',
+      harness: 'claude',
       sessionId: 's1',
       workItemId: 1,
       kind: 'task',
@@ -171,16 +171,16 @@ describe('triage', () => {
       permissionMode: 'plan',
       model: 'opus',
       mode: 'terminal',
-      providerRecord: heldRecord(false),
+      harnessRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
     });
     expect(h.item(1)).toMatchObject({ status: 'running', taskPrompt: start.prompt });
-    expect(h.store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'starting', cwd: 'D:/git/widgets', provider: 'claude' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'starting', cwd: 'D:/git/widgets', harness: 'claude' });
   });
 
   it('fails on a classifier error and triages again on Retry', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
 
     h.act({ type: 'triage-failed', triageId: (triage as Extract<FlowAction, { type: 'triage' }>).triageId, error: 'Timed out after 180 seconds.', context: 'ctx' });
@@ -194,7 +194,7 @@ describe('triage', () => {
   });
 
   it('triages a cancelled work item again', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(only(h.act({ type: 'triage-cancelled', triageId: 1 }), 'triage').triageId).toBe(2);
@@ -203,7 +203,7 @@ describe('triage', () => {
   });
 
   it('fails on a playbook outside the loaded task playbooks', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
 
     h.triaged(triage, 'triage:github');
@@ -213,32 +213,32 @@ describe('triage', () => {
   });
 
   it('renders {{playbooks}} into the classifier instructions in place of the appended list', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'triage:github': { description: 'Triage', kind: 'triage', template: 'Pick one:\n{{playbooks}}\nThen summarize.\n' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'triage:github': { description: 'Triage', kind: 'triage', template: 'Pick one:\n{{playbooks}}\nThen summarize.\n' } }) });
     const [triage] = h.poll(issue('1'));
 
     expect(triage).toMatchObject({ type: 'triage', systemPrompt: 'Pick one:\n- dev:develop: Plan and build the change\n- dev:question: Answer a question\n- support:defect: Research a defect\nThen summarize.\n' });
   });
 
   it('fails on configuration errors with a failed triage, so the work item failed at triage', () => {
-    const failedTriage = (h: Harness, error: string) => {
+    const failedTriage = (h: Rig, error: string) => {
       expect(h.item(1)).toMatchObject({ status: 'failed', error });
       expect(h.store.work.triagesFor(1)).toMatchObject([{ workItemId: 1, startedAt: T0, endedAt: T0, playbook: null, error }]);
       expect(failedAtTriage({ ...h.item(1), triage: h.store.work.triagesFor(1).at(-1)! })).toBe(true);
     };
 
-    const variable = new Harness({ playbooks: playbooks(undefined, { 'triage:github': { description: 'Triage', kind: 'triage', template: '{{ticket.title}}\n' } }) });
+    const variable = new Rig({ playbooks: playbooks(undefined, { 'triage:github': { description: 'Triage', kind: 'triage', template: '{{ticket.title}}\n' } }) });
     variable.poll(issue('1'));
     failedTriage(variable, 'Triage playbook triage:github: Unknown template variable: ticket.title.');
 
-    const missing = new Harness({ playbooks: playbooks(['dev:question']) });
+    const missing = new Rig({ playbooks: playbooks(['dev:question']) });
     missing.poll(issue('1'));
     failedTriage(missing, 'Triage playbook triage:github is not loaded.');
 
-    const none = new Harness({ playbooks: playbooks(['triage:github']) });
+    const none = new Rig({ playbooks: playbooks(['triage:github']) });
     none.poll(issue('1'));
     failedTriage(none, 'No task playbooks to choose from.');
 
-    const unset = new Harness();
+    const unset = new Rig();
     unset.settings.sources['github']!.triagePlaybook = '';
     unset.poll(issue('1'));
     failedTriage(unset, 'sources.github.triagePlaybook is not set.');
@@ -250,7 +250,7 @@ describe('triage', () => {
   });
 
   it('leaves an auto-starting playbook unstarted when the triage found nothing newer than the earlier work item, and logs why', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'), issue('2'));
     const succeeded = (triageId: number, stale?: boolean) => h.act({ type: 'triage-succeeded', triageId, context: 'c', playbook: 'support:defect', immediacy: null, severity: null, model: null, ...(stale === undefined ? {} : { stale }) });
 
@@ -272,7 +272,7 @@ describe('triage', () => {
   });
 
   it('keeps the first started task session as the cutoff after an approval starts another', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const first = h.started(only(h.act({ type: 'start', workItemId: 1 }), 'start-session'));
@@ -292,7 +292,7 @@ describe('triage', () => {
     expect(again).toMatchObject({ actedOn: { at: T0, playbook: 'dev:question' } });
   });
   it("gives triage the latest earlier work item's first task session start, or the operator's Mark done without a session, and skips a setup-only one and a task session that failed to start", () => {
-    const h = new Harness();
+    const h = new Rig();
     const triageOf = (actions: FlowAction[]) => actions.find((action): action is Extract<FlowAction, { type: 'triage' }> => action.type === 'triage');
     const returned = (at: number) => {
       h.poll();
@@ -332,12 +332,12 @@ describe('triage', () => {
 
 describe('stop', () => {
   it('blocks the work item once the stop succeeds, and keeps the session stoppable when it fails', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
 
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, harness: 'claude', shortId: 'abc12345', reason: 'operator' }]);
     expect(h.status(1)).toBe('running');
 
     h.act({ type: 'stop-failed', sessionId: session, reason: 'operator', message: 'timed out' });
@@ -352,7 +352,7 @@ describe('stop', () => {
   });
 
   it('notes a failed release on the work item', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
@@ -365,7 +365,7 @@ describe('stop', () => {
 });
 
 describe('setup', () => {
-  function toSetup(h: Harness): string {
+  function toSetup(h: Rig): string {
     const [triage] = h.poll(issue('15619'));
     const start = only(h.triaged(triage, 'dev:develop'), 'start-session');
 
@@ -377,7 +377,7 @@ describe('setup', () => {
   }
 
   it('keeps a setup session that reported done when the ticket leaves and returns before it ends', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
 
     h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
@@ -391,14 +391,14 @@ describe('setup', () => {
   });
 
   it('starts the task in the reported worktree once the setup session ends, in the same slot', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
     const setup = toSetup(h);
 
     h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
     h.report(setup, { kind: 'done' });
     expect(h.status(1)).toBe('setup');
 
-    // The held setup session's turn end starts the task and asks to release the setup session, which its provider ends once idle.
+    // The held setup session's turn end starts the task and asks to release the setup session, which its harness ends once idle.
     const [release, task] = h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }) as [FlowAction, Extract<FlowAction, { type: 'start-session' }>];
 
     expect(release).toMatchObject({ type: 'stop-session', sessionId: setup, reason: 'release' });
@@ -408,7 +408,7 @@ describe('setup', () => {
   });
 
   it('accepts a worktree found by branch convention only for a ticket with none, and a report adds one above it', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
 
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '15619', path: 'D:/wt/conv', branch: '15619-x' });
@@ -426,7 +426,7 @@ describe('setup', () => {
   });
 
   it('starts the task in the newest worktree whose folder exists, a report again moving one to the top, and runs setup again when every folder is gone', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
 
     h.report(setup, { kind: 'worktree', path: 'D:/wt/a', branch: 'a' });
@@ -449,7 +449,7 @@ describe('setup', () => {
   });
 
   it('fails when the setup session ends without a worktree, and Retry starts a new setup', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
 
     h.act({ type: 'roster', sessions: [] });
@@ -462,7 +462,7 @@ describe('setup', () => {
   });
 
   it('starts the task when a setup session the operator answers in a tab ends its turn with a worktree, though its process stays', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
     const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null }] });
 
@@ -486,7 +486,7 @@ describe('setup', () => {
   });
 
   it('retries setup when its session resumes after failing because its process was gone, and only then', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
     const tab = (state: 'running' | 'idle') => h.act({ type: 'roster', sessions: [{ sessionId: setup, state, detail: null }] });
 
@@ -507,7 +507,7 @@ describe('setup', () => {
   });
 
   it('starts the task after a refused new session when resumed setup links a worktree', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
@@ -523,7 +523,7 @@ describe('setup', () => {
   });
 
   it('leaves a work item that failed for another cause failed when its setup session resumes', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
     h.act({ type: 'roster', sessions: [] });
     h.store.work.updateWorkItem(1, { error: 'The start failed.' });
@@ -534,13 +534,13 @@ describe('setup', () => {
   });
 
   it('blocks when the operator stops setup, and starts the task when setup had already reported done', () => {
-    const h = new Harness();
+    const h = new Rig();
     const setup = toSetup(h);
     h.act({ type: 'stop', workItemId: 1 });
     h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'operator' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
 
-    const g = new Harness();
+    const g = new Rig();
     const again = toSetup(g);
     g.report(again, { kind: 'worktree', path: 'D:/wt/1', branch: null });
     g.report(again, { kind: 'done' });
@@ -550,7 +550,7 @@ describe('setup', () => {
   });
 
   it('fails when the source has no setup prompt', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.settings.sources['github']!.setupPrompt = '';
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:develop');
@@ -567,7 +567,7 @@ describe('setup', () => {
   });
 
   it('starts in a linked worktree when required and in the repo root when it is optional', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'), issue('2'));
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '1', path: 'D:/wt/1', branch: '1-x' });
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '2', path: 'D:/wt/2', branch: '2-x' });

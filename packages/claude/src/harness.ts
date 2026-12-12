@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { onPath } from '@volant/core/exec';
-import type { Exec, ModeSupport, ProviderEvent, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
+import type { Exec, ModeSupport, HarnessEvent, HarnessDeclaration, HarnessValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import type { ModelChoice } from '@volant/shared/routes/newSessionRoutes';
@@ -50,9 +50,9 @@ const ICON =
 
 /**
  * Claude's choices: its aliases, then its configured model and each other model settings.json names (`named`: the triage model and the models of
- * task playbooks run in Claude, which no other provider owns).
+ * task playbooks run in Claude, which no other harness owns).
  */
-export function claudeModelChoices(settings: ProviderValues, named: readonly string[]): ModelChoice[] {
+export function claudeModelChoices(settings: HarnessValues, named: readonly string[]): ModelChoice[] {
   const ids = [...CLAUDE_ALIASES];
 
   for (const model of [claudeSettings(settings).model, ...named].map((one) => one.trim())) {
@@ -65,11 +65,11 @@ export function claudeModelChoices(settings: ProviderValues, named: readonly str
 }
 
 /**
- * Every Claude session is held in the terminal holder, in Code Mode as `sessions.codeMode` says at its start; resumes keep the mode.
+ * Every Claude session is held in the terminal holder, in Code Mode as `harnesses.claude.codeMode` says at its start; resumes keep the mode.
  * Its Claude session ID and launch are chosen before the start, so a server restarted during it finds the process in the holder.
  */
-export function claudeLaunch(settings: ProviderValues, newUuid: () => string, mode: SessionMode = claudeMode(settings)): SessionLaunch {
-  return { nativeSessionId: newUuid(), launchId: newUuid(), providerRecord: heldRecord(claudeSettings(settings).codeMode, mode) };
+export function claudeLaunch(settings: HarnessValues, newUuid: () => string, mode: SessionMode = claudeMode(settings)): SessionLaunch {
+  return { nativeSessionId: newUuid(), launchId: newUuid(), harnessRecord: heldRecord(claudeSettings(settings).codeMode, mode) };
 }
 
 /** Why an interactive Claude session is refused while hooks are off: a held session's state comes only from its hook markers. */
@@ -96,14 +96,14 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'resume'>
 
 /** What stops a held Claude session once Delete removes it: its process in the terminal holder in any state, a starting one included. */
 export function claudeStopTarget(session: Session): StopTarget | null {
-  return session.state === 'ended' || !isHeld(session) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
+  return session.state === 'ended' || !isHeld(session) ? null : { sessionId: session.id, harness: session.harness, shortId: session.shortId };
 }
 
 /** Claude's sessions run in its terminal app or structured, one at a time; the operator switches them (§10), and `claude.mode` starts new ones. */
 export const CLAUDE_MODES = { run: 'switch' } as const satisfies ModeSupport;
 
 /** Claude Code as the server knows it before running it. */
-export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: { name: 'Claude Code', setting: 'claudePath' }, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, modes: CLAUDE_MODES, environment: [SESSION_VARIABLE] };
+export const CLAUDE: HarnessDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: { name: 'Claude Code', setting: 'path' }, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, modes: CLAUDE_MODES, environment: [SESSION_VARIABLE] };
 
 /** What Claude's Code Mode runner is built from. */
 export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'claudePath' | 'volantFolder' | 'hooks' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey'> {
@@ -129,20 +129,20 @@ export async function claudeReconcile(sessions: Session[], runner: Pick<SessionR
   return starting.length === 0 ? [] : runner.reconcile(starting);
 }
 
-/** Claude Code as a provider, which also reads its hook markers when asked, as its own timer and watch do once `open` starts them. */
-export interface ClaudeProvider extends ProviderRuntime {
+/** Claude Code as a harness, which also reads its hook markers when asked, as its own timer and watch do once `open` starts them. */
+export interface ClaudeHarness extends HarnessRuntime {
   readMarkers(): void;
   open(): void;
 }
 
 /**
- * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `held` the ports that resuming
+ * Claude Code as a harness; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `held` the ports that resuming
  * its held sessions uses, and `stops` those that stopping and releasing its sessions use, `signals` those reading its sessions,
  * markers, transcript limits and the holder's loss use, `markers` those watching and pruning its markers use, `reports` those its report
  * authorization and session-start hook use, `runners` what its Code Mode runner is built from, and `conversation` where its conversation adapter
  * finds Claude's files; each part takes the runner from here.
  */
-export function claudeProvider(deps: {
+export function claudeHarness(deps: {
   exec: Exec;
   settingsPath: string;
   held: Omit<HeldResumePorts, 'runner'>;
@@ -154,8 +154,8 @@ export function claudeProvider(deps: {
   /** Claude's projects folder, which holds the transcripts, and its global config. */
   conversation: { projectsDir: string; claudeConfig: string };
   /** Where a switch's recovery reports its steps. */
-  switches?: { send(event: Extract<ProviderEvent, { type: 'mode-switch' }>): void };
-}): ClaudeProvider {
+  switches?: { send(event: Extract<HarnessEvent, { type: 'mode-switch' }>): void };
+}): ClaudeHarness {
   const { held: heldRunner, nodePath, log: hooksLog, ...holder } = deps.runners;
   const projects = join(dirname(deps.settingsPath), 'projects');
   const transcriptExists = (cwd: string, nativeSessionId: string) => findTranscript(projects, cwd, nativeSessionId) !== null;
@@ -269,14 +269,14 @@ export interface ClaudeOptions {
  * Claude Code as the composition root registers it: its declaration, and its parts built from the server's ports, with its marker watch started.
  * Its files are in the operator's profile (`CLAUDE_CONFIG_DIR`, else `~/.claude`) even when the Volant Code folder is elsewhere.
  */
-export function claude(options: ClaudeOptions = {}): ProviderContribution<HolderLookup> {
+export function claude(options: ClaudeOptions = {}): HarnessContribution<HolderLookup> {
   return {
     ...CLAUDE,
     create: (ports) => {
-      const provider = claudeProvider(claudePorts(ports, options));
+      const harness = claudeHarness(claudePorts(ports, options));
 
-      provider.open();
-      return provider;
+      harness.open();
+      return harness;
     },
   };
 }
@@ -284,7 +284,7 @@ export function claude(options: ClaudeOptions = {}): ProviderContribution<Holder
 const RESUMING = 'a session is being resumed';
 
 /** Claude's parts' ports from the server's. */
-function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions): Parameters<typeof claudeProvider>[0] {
+function claudePorts(ports: HarnessPorts<HolderLookup>, options: ClaudeOptions): Parameters<typeof claudeHarness>[0] {
   const settingsPath = claudeSettingsPath(ports.osHome, ports.env);
   const claudeRoot = dirname(settingsPath).replaceAll('\\', '/');
   const { sessions, lanes } = ports;

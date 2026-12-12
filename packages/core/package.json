@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The Node-side helpers the server, the providers and the holder share, the icon files the page's and the extension's builds read, and the source-plugin contract's root entry.",
+  "description": "The Node-side helpers the server, the harnesses and the holder share, the icon files the page's and the extension's builds read, and the source-plugin contract's root entry.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

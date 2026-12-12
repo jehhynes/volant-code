@@ -1,9 +1,9 @@
 import type { RepeatedWarnings } from '../contract/log.js';
-import type { Observations, SessionRunner } from '../contract/provider.js';
+import type { Observations, SessionRunner } from '../contract/harness.js';
 import type { Session } from '../model.js';
 
 /**
- * A provider's observation from its runners' reads, each over its own sessions, named as the server log names them. A failed read leaves its
+ * A harness's observation from its runners' reads, each over its own sessions, named as the server log names them. A failed read leaves its
  * sessions as they are and is warned of once until it succeeds again; a read that finds the terminal holder gone ends its live sessions.
  */
 export async function observeRunners(reads: ReadonlyArray<{ name: string; runner: Pick<SessionRunner, 'observe'>; sessions: Session[] }>, repeated: RepeatedWarnings): Promise<Observations> {

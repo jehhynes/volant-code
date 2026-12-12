@@ -8,7 +8,7 @@ import { otherEnvironment } from '../../connection/environment.js';
 import { OWN, ownOnly } from '../../test/pageKeys.js';
 import { GITHUB_ICON, listGroup, listRow, scope } from '../../test/pageFixtures.js';
 
-const header = (icon = GITHUB_ICON): PageHeader => ({ notices: [], sources: [{ kind: 'github', icon, enabled: true, title: 'GitHub', sources: [] }], repos: [], schedules: [], autoStart: true, providers: [] });
+const header = (icon = GITHUB_ICON): PageHeader => ({ notices: [], sources: [{ kind: 'github', icon, enabled: true, title: 'GitHub', sources: [] }], repos: [], schedules: [], autoStart: true, harnesses: [] });
 const vsCode = { label: 'Open in VS Code', icon: 'vscode' };
 const notes = { label: 'notes.md', icon: 'file', file: 'D:/w/notes.md' };
 

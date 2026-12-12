@@ -1322,7 +1322,7 @@ describe('the page in use', () => {
     let release = () => {};
     try {
       const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
-      const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
+      const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, harness: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
       const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionSpans: [{ from: 2_000 }], sessions: earlier } };
       await hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
@@ -1360,7 +1360,7 @@ describe('the page in use', () => {
     let release = () => {};
     try {
       const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
-      const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
+      const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, harness: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
       const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionSpans: [{ from: 2_000 }], sessions: earlier } };
       await hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
@@ -1397,7 +1397,7 @@ describe('the page in use', () => {
     let release = () => {};
     try {
       const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
-      const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, provider: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
+      const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 1_000, harness: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
       const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Task session s', sessionSpans: [{ from: 2_000 }], sessions: earlier } };
       await hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);

@@ -1,9 +1,9 @@
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
-import type { ModeSupport, ProviderInstructions, SessionLaunch } from '../../../../domain/src/contract/provider.js';
-import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { ModeSupport, HarnessInstructions, SessionLaunch } from '../../../../domain/src/contract/harness.js';
+import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { SessionMode } from '../../../../domain/src/model.js';
-import { providerValues, sessionViewOf } from '../../../../domain/src/providers/provider.js';
+import { harnessValues, sessionViewOf } from '../../../../domain/src/harnesses/harness.js';
 import type { PolledTicket, SourceIdentity } from '../../../../domain/src/contract/source.js';
 import { parsePlaybook } from '../../../../domain/src/settings/playbook.js';
 import { reportTools } from '../../../../domain/src/reports/reports.js';
@@ -11,10 +11,10 @@ import type { Playbook } from '../../../../domain/src/settings/playbook.js';
 import { parseSettings } from '../../../../domain/src/settings/settings.js';
 import type { Settings } from '../../../../domain/src/settings/settings.js';
 import { Store } from '../../db/store.js';
-import { builtInSessions, PROVIDERS, providerSettings } from '../../../../domain/src/providers/test/providers.js';
+import { builtInSessions, HARNESSES, harnessSettings } from '../../../../domain/src/harnesses/test/harnesses.js';
 import { migrated } from '../../db/test/migrated.js';
 
-const defaults = parseSettings('{}', PROVIDERS);
+const defaults = parseSettings('{}', HARNESSES);
 if ('errors' in defaults) throw new Error(JSON.stringify(defaults.errors));
 const DEFAULT_SETTINGS = defaults.settings;
 
@@ -36,7 +36,7 @@ export function playbooks(names: string[] = Object.keys(PLAYBOOKS), extra: Recor
   const result = new Map<string, Playbook>();
 
   for (const name of [...names, ...Object.keys(extra)]) {
-    const parsed = parsePlaybook(name, all[name], PROVIDERS);
+    const parsed = parsePlaybook(name, all[name], HARNESSES);
 
     if ('error' in parsed) {
       throw new Error(`${name}: ${parsed.error}`);
@@ -53,10 +53,15 @@ export function defaultRepositoryIdentity(repo: string): SourceIdentity {
   return { defaultRepository: { repository: repo, setting: 'repo' }, labels: [], claims: [] };
 }
 
-export function settings(patch: { sessions?: Partial<Settings['sessions']>; triage?: Partial<Settings['triage']>; schedules?: Settings['schedules']; repos?: Settings['repos'] } = {}): Settings {
+/** The rig's settings: `harness` is the default harness, and `harnesses` patches each harness's own values. */
+export function settings(
+  patch: { sessions?: Partial<Settings['sessions']>; harness?: string; harnesses?: Readonly<Record<string, Readonly<Record<string, unknown>>>>; triage?: Partial<Settings['triage']>; schedules?: Settings['schedules']; repos?: Settings['repos'] } = {},
+): Settings {
   return {
     plugins: [],
     sessions: { ...DEFAULT_SETTINGS.sessions, ...patch.sessions },
+    models: { default: { harness: patch.harness ?? DEFAULT_SETTINGS.models.default.harness } },
+    harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, ...patch.harnesses?.[id] }])),
     triage: { ...DEFAULT_SETTINGS.triage, ...patch.triage },
     repos: patch.repos ?? [
       { name: 'widgets', folder: 'D:/git/widgets' },
@@ -79,7 +84,7 @@ export function issue(key: string, assigned = true): PolledTicket {
 }
 
 /** Drives the flow against an in-memory store with a settable clock and sequential session IDs. */
-export class Harness {
+export class Rig {
   readonly store: Store;
   now = T0;
   /** Why a session takes no message from the page, by its ID; one not here takes one. */
@@ -90,19 +95,19 @@ export class Harness {
   readonly reports = reportTools();
   #sessions = 0;
   #uuids = 0;
-  /** The built-in providers' session parts, which read Install hooks from this harness's settings. */
-  readonly #providers = builtInSessions(() => this.settings.sessions.installHooks);
+  /** The built-in harnesses' session parts, which read Install hooks from this rig's settings. */
+  readonly #harnesses = builtInSessions(() => this.settings.sessions.installHooks);
   /** Sessions whose conversation holds an unanswered question card, as the server reads it. */
   readonly questionCards = new Set<string>();
   /** The sessions the server's resume guard holds leftover pids for. */
   readonly guarded = new Set<string>();
   /** Folders a test removed: a worktree here no longer counts as linked nor takes a session; every other folder exists. */
   readonly goneFolders = new Set<string>();
-  /** Modes a test declares for a built-in provider in place of its own; one that switches keeps its mode setting in `sessions.<provider>.mode`. */
+  /** Modes a test declares for a built-in harness in place of its own; one that switches keeps its mode setting in `harnesses.<harness>.mode`. */
   readonly #modes: Readonly<Record<string, ModeSupport>>;
 
   /**
-   * `store`: one opened from a file; an in-memory one by default. `sessions`: how many sessions an earlier harness
+   * `store`: one opened from a file; an in-memory one by default. `sessions`: how many sessions an earlier rig
    * started in that store, so new session IDs follow theirs.
    */
   constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store; sessions?: number; modes?: Readonly<Record<string, ModeSupport>> } = {}) {
@@ -113,34 +118,35 @@ export class Harness {
     this.playbooks = options.playbooks ?? playbooks();
   }
 
-  /** The built-in providers' choices for a new session, with this harness's UUIDs; none for another provider. */
-  prepare(provider: string, mode: SessionMode): SessionLaunch {
-    const kind = this.#providers[provider];
+  /** The built-in harnesses' choices for a new session, with this rig's UUIDs; none for another harness. */
+  prepare(harness: string, mode: SessionMode): SessionLaunch {
+    const kind = this.#harnesses[harness];
 
-    return kind === undefined ? {} : kind.prepare(providerValues(this.settings.sessions, providerSettings(provider)!), () => `uuid-${++this.#uuids}`, mode);
+    return kind === undefined ? {} : kind.prepare(harnessValues(this.settings.harnesses, harness), () => `uuid-${++this.#uuids}`, mode);
   }
 
-  /** The settings a provider declares, with its mode setting while a test has it switch modes. */
-  providerSettings(provider: string): ProviderSettings | undefined {
-    const declared = providerSettings(provider);
+  /** The settings a harness declares, with its mode setting while a test has it switch modes. */
+  harnessSettings(harness: string): HarnessSettings | undefined {
+    const declared = harnessSettings(harness);
 
-    if (declared === undefined || this.#modes[provider]?.run !== 'switch') {
+    if (declared === undefined || this.#modes[harness]?.run !== 'switch') {
       return declared;
     }
 
-    const field = { key: `${provider}.mode`, label: 'Mode', type: 'select', default: 'terminal', options: ['terminal', 'structured'] } as const;
+    const field = { key: 'mode', label: 'Mode', type: 'select', default: 'terminal', options: ['terminal', 'structured'] } as const;
+    const fields = declared.fields.some((one) => one.key === field.key) ? declared.fields : [...declared.fields, field];
 
-    return { ...declared, fields: [...declared.fields, field], launch: { ...declared.launch, mode: field.key } };
+    return { ...declared, fields, launch: { ...declared.launch, mode: field.key } };
   }
 
-  /** What the built-in providers' sessions are told about asking. */
-  instructions(provider: string): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined {
-    return this.#providers[provider]?.instructions;
+  /** What the built-in harnesses' sessions are told about asking. */
+  instructions(harness: string): Pick<HarnessInstructions, 'questionReport' | 'ask'> | undefined {
+    return this.#harnesses[harness]?.instructions;
   }
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider, mode) => this.prepare(provider, mode), modes: (provider) => this.#modes[provider] ?? this.#providers[provider]?.modes, providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings: (provider) => this.providerSettings(provider), instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (harness) => this.#harnesses[harness]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), instructions: (harness) => this.instructions(harness), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
     );
   }
 
@@ -181,7 +187,7 @@ export class Harness {
 
   /** Makes a started Claude session one Volant Code does not hold in its terminal holder, as an earlier server ran it. */
   legacy(sessionId: string): string {
-    this.store.sessions.updateSession(sessionId, { providerRecord: null, launchId: null });
+    this.store.sessions.updateSession(sessionId, { harnessRecord: null, launchId: null });
 
     return sessionId;
   }

@@ -3,7 +3,7 @@ import type { Session, WorkItem } from '../../model.js';
 import { adoptIdentity, idleRelease, limitFound, observeState, sessionEnded } from '../observation.js';
 import type { StateRecords } from '../observation.js';
 
-// The transitions run on records built here: no store, no settings, no harness.
+// The transitions run on records built here: no store, no settings, no rig.
 
 const NOW = 1_000_000_000;
 const MINUTE = 60_000;
@@ -12,7 +12,7 @@ const USAGE = { kind: 'usage' as const, window: null, resetsAt: NOW + 60 * MINUT
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'acme', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: NOW - MINUTE, stateDetail: null,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'acme', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: NOW - MINUTE, stateDetail: null,
     outcome: null, outcomeDetail: null, startedAt: NOW - 10 * MINUTE, endedAt: null, released: false, releasing: false, question: null, reports: ['done'], retiredIds: [], ...patch,
   };
 }
@@ -49,7 +49,7 @@ describe('a held session whose process is gone', () => {
 });
 
 describe('the idle limit', () => {
-  it('releases a held session its provider reports idle past the limit', () => {
+  it('releases a held session its harness reports idle past the limit', () => {
     expect(idleRelease(session({ state: 'idle' }))).toEqual([{ type: 'release', session: session({ state: 'idle' }) }]);
     expect(idleRelease(session())).toEqual([{ type: 'release', session: session() }]);
   });
@@ -85,7 +85,7 @@ describe('identity changes', () => {
 });
 
 describe('turn ends and new turns of held sessions', () => {
-  it('leaves a pending end to its provider when a new turn starts', () => {
+  it('leaves a pending end to its harness when a new turn starts', () => {
     expect(observeState(records({ session: session({ state: 'idle', releasing: true }) }), 'running', null, null, NOW).steps).toEqual([
       { type: 'session', sessionId: 's1', patch: { state: 'running', stateAt: NOW, stateDetail: null, endedAt: null, turnAt: NOW } },
     ]);

@@ -1,14 +1,14 @@
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
-import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';
 import { isPhone } from '../shell/layout.js';
 import type { Store } from '../shell/store.js';
-import { type Field, getAt, isObject, readField, setAt } from './fields.js';
+import { type Field, getAt, isObject, readField, setAt, withoutEmptyHarnesses } from './fields.js';
 import { NO_BACKGROUND } from './pages/background.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
@@ -256,7 +256,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
-    const answer = await call(deps.post, SETTINGS_CHECK, { settings: clone(value) });
+    const answer = await call(deps.post, SETTINGS_CHECK, { settings: clone(value), shape: SETTINGS_SHAPE });
 
     if (mine !== seq || state !== current || 'failed' in answer) {
       return;
@@ -278,7 +278,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   /** Reads settings.json, as when Settings opens, Discard is pressed, or the page comes back into view. */
   const load = async (): Promise<void> => {
     const mine = ++loads;
-    const answer = await call(deps.post, SETTINGS_READ, {});
+    const answer = await call(deps.post, SETTINGS_READ, { shape: SETTINGS_SHAPE });
 
     // A later read already answered.
     if (mine !== loads) {
@@ -490,7 +490,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
-    const answer = await call(deps.post, SETTINGS_READ, {});
+    const answer = await call(deps.post, SETTINGS_READ, { shape: SETTINGS_SHAPE });
     const inUse = 'value' in answer ? answer.value.inUse : current.config.inUse;
     const count = inUse[name] ?? 0;
     const removed = 'Save removes it from settings.json.';
@@ -599,7 +599,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     try {
       // The folder the draft was read from, which the server refuses once it uses another.
-      answer = await call(deps.post, SETTINGS_SAVE, { value: sent, version: current.draftVersion, configDir: current.draftConfigDir! });
+      answer = await call(deps.post, SETTINGS_SAVE, { value: withoutEmptyHarnesses(sent), version: current.draftVersion, configDir: current.draftConfigDir!, shape: SETTINGS_SHAPE });
     } finally {
       current.saving = false;
     }

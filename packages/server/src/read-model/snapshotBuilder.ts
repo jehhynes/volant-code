@@ -22,7 +22,7 @@ export interface SnapshotBuilderOptions {
   worker: { script: string; data: SnapshotWorkerData } | null;
   now(): number;
   log(line: string, level?: LogLevel): void;
-  /** Hears each provider defect a worker build found, as `inThread` reports its own. */
+  /** Hears each harness defect a worker build found, as `inThread` reports its own. */
   defect?(reason: string): void;
 }
 

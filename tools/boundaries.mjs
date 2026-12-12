@@ -7,7 +7,7 @@
 // - Implementation names. Production code under src/ outside the modules and the composition roots does not compare with an implementation's
 //   name or flag, declare a union or list of the names, or pass a name as a literal argument. The argument check stays because an
 //   implementation's name passed as an argument is code choosing an implementation by name. The rule reads code, not operator-facing strings:
-//   a provider's name in copy or a flag's name is not caught.
+//   a harness's name in copy or a flag's name is not caught.
 //
 // The layer edges and the names rule bind production code under each workspace's src/. Tests, and a workspace's tooling outside src/ (build
 // scripts, configuration, the extension check), are held to the module edge alone: they run in Node and are in no bundle, so the other edges, which
@@ -59,7 +59,7 @@ export const ENTRY_FILES = ['packages/web/src/entry.ts', 'extensions/chrome/src/
 /** The modules that declare routes, events and their schemas, which a route or event declaration imports. */
 const DECLARATIONS = new Set(['@volant/shared/routes/route', '@volant/shared/routes/event', '@volant/shared/routes/schema']);
 
-/** The implementations' names: providers, sources and code hosts, the built-in sources, and Codex's execution. */
+/** The implementations' names: harnesses, sources and code hosts, the built-in sources, and Codex's execution. */
 const NAMES = new Set(['claude', 'codex', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
 const FLAGS = new Set(['codeMode', 'withoutCodeMode', 'execution']);
 
@@ -255,7 +255,7 @@ function refusal(from, path, specifier, typeOnlyImport, target) {
 /**
  * Whether a test in `from` may import a module, `to`: a links entry anywhere, since links entries are browser-safe declarations and recorded
  * fixtures hold real links; any of a module's code in the server's tests, which build the production root with the built-ins, and in
- * domain's, whose provider fixtures take the built-in providers' declarations from their source, as domain cannot depend on the modules
+ * domain's, whose harness fixtures take the built-in harnesses' declarations from their source, as domain cannot depend on the modules
  * that depend on it; and its own code in a module's tests.
  */
 function testMayImportModule(from, to, subpath) {

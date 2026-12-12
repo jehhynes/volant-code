@@ -1,6 +1,6 @@
 import type { DoneCheck, Session, Triage, WorkItem } from '../model.js';
 import type { DoneReason, Group, Mark, SessionIcon } from '@volant/shared/list/marks';
-import type { ProviderSessionView } from '../contract/provider.js';
+import type { HarnessSessionView } from '../contract/harness.js';
 import { waitsOnLimit } from '../transitions/limit.js';
 import type { BackgroundCounts } from '@volant/shared/routes/sessionRoutes';
 
@@ -220,8 +220,8 @@ export function sessionIcon(state: Session['state'] | null | undefined, waitingF
   }
 }
 
-/** A session with what its provider says it waits on. */
-type Viewed = Pick<Session, 'state'> & { view: Pick<ProviderSessionView, 'waitsOn'> };
+/** A session with what its harness says it waits on. */
+type Viewed = Pick<Session, 'state'> & { view: Pick<HarnessSessionView, 'waitsOn'> };
 
 /**
  * The work item's mark, or null for an Unstarted item that is not triaging, failed or queued, which shows its priority instead. A snoozed item has

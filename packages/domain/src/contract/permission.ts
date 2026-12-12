@@ -15,11 +15,11 @@ export interface PermissionAnswer {
   reason?: string;
 }
 
-/** How a request ended, from its provider's evidence (design §3.3). */
+/** How a request ended, from its harness's evidence (design §3.3). */
 export type PermissionEnd =
   /** This server's answer reached the agent, sent from the named device. */
   | { how: 'answered'; kind: DecisionKind; from: string }
-  /** Another client answered: a key typed in the Console, or another client of the provider's. */
+  /** Another client answered: a key typed in the Console, or another client of the harness's. */
   | { how: 'answered-elsewhere'; where: string }
   /** The call's result arrived without an answer this server saw. */
   | { how: 'result' }

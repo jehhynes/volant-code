@@ -19,8 +19,8 @@ export type CommandFact =
   | { type: 'item-session-asked' }
   /** New session in this work item… that stops the ticket's sessions in a turn first; the new session is worded by its start. */
   | { type: 'item-session-stopping' }
-  /** Continue on another provider…: the session it started, in `provider` (its label) with `model`, carrying `messages` of about `tokens`. */
-  | { type: 'continued'; provider: string; model: string; messages: number; tokens: number }
+  /** Continue in another harness…: the session it started, in `harness` (its label) with `model`, carrying `messages` of about `tokens`. */
+  | { type: 'continued'; harness: string; model: string; messages: number; tokens: number }
   /** A reply in an earlier session, `session` (its short ID), which made it the work item's session in place of `previous`. */
   | { type: 'session-picked'; session: string; previous: string };
 
@@ -59,6 +59,6 @@ export function commandLine(fact: CommandFact): HistoryLine {
     case 'session-picked':
       return { ...you, icon: 'history', text: `You replied in session ${fact.session}; it is now the work item's session in place of ${fact.previous}` };
     case 'continued':
-      return { ...you, icon: 'arrow-swap', text: `You continued it on ${fact.provider} (${fact.model}), carrying ${fact.messages} ${fact.messages === 1 ? 'message' : 'messages'} (about ${aboutTokens(fact.tokens)} tokens)` };
+      return { ...you, icon: 'arrow-swap', text: `You continued it on ${fact.harness} (${fact.model}), carrying ${fact.messages} ${fact.messages === 1 ? 'message' : 'messages'} (about ${aboutTokens(fact.tokens)} tokens)` };
   }
 }

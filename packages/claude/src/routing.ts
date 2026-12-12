@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 /**
  * `env` names that choose the Anthropic API endpoint, its credential and the network path to it. Model choices stay out, so triage keeps its
- * own model; Bedrock, Vertex and other providers are not carried, because they need further provider-specific variables.
+ * own model; Bedrock, Vertex and other harnesses are not carried, because they need further harness-specific variables.
  */
 const ROUTING_NAMES = new Set([
   'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_CUSTOM_HEADERS',

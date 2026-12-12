@@ -9,14 +9,14 @@ const LIMIT: SessionLimit = { kind: 'usage', window: 'five_hour', resetsAt: NOW 
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'acme', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'failed', stateAt: LIMIT.at,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'acme', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'failed', stateAt: LIMIT.at,
     stateDetail: 'rate_limit', outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
     retiredIds: [], launchId: 'launch-1', rateLimit: LIMIT, ...patch,
   };
 }
 
 /**
- * The continue over stored sessions of one running work item, with a provider whose read gives the time `typedAt` answers for its terminal, or
+ * The continue over stored sessions of one running work item, with a harness whose read gives the time `typedAt` answers for its terminal, or
  * none when it cannot tell, and the server able to type into `typable`; without `typedAt` its sessions have no terminal of their own.
  */
 function continuing(sessions: Session[], options: { typedAt?: () => Promise<number | null | undefined>; typable?: (session: Session) => boolean; refused?: string | null } = {}) {
@@ -61,7 +61,7 @@ describe('continuing after a usage limit', () => {
     expect(c.typed[0]!.guard()).toBe('The work item no longer runs that session.');
   });
 
-  it('leaves a session to the operator who typed in its own terminal since the limit, and skips one whose provider cannot tell', async () => {
+  it('leaves a session to the operator who typed in its own terminal since the limit, and skips one whose harness cannot tell', async () => {
     const typedAfter = continuing([session()], { typedAt: async () => LIMIT.at + 1 });
 
     await typedAfter.limits.run();

@@ -5,9 +5,9 @@ import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { bandOpen, rowKey, titleTooltip } from './listState.js';
 import type { ListRow } from './listState.js';
 import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
-import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { SourceLogo } from './listHeader.js';
-import { ProviderMark } from '../shell/providerIcons.js';
+import { HarnessMark } from '../shell/harnessIcons.js';
 import { WindowRows } from './windowRows.js';
 import { GroupHead } from './groupHead.js';
 import { WorkTile } from './workIcon.js';
@@ -72,10 +72,10 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * top-right corner), the title, the questions waiting and the time; line 2, left out when empty, the repository, the ticket's reference in
  * its source when item numbers are shown, and secondary links (icon-only by default, with numbers when shown), then at its end the playbook unless a stand-in (in italic,
  * without its namespace prefix, full name in tooltip), the comment icon and Returned; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
- * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
+ * harness's mark right-aligned (`harnesses`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
  * A work item's icon tile sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
  */
-function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, providers, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; providers: readonly ProviderDescriptor[]; dot?: boolean | undefined }) {
+function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, harnesses, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; harnesses: readonly HarnessDescriptor[]; dot?: boolean | undefined }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
   // Whether questions wait on the operator: a mark after the title on line 1, where only the title gives up room, so it is never cut or left out;
@@ -294,12 +294,12 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {end}
               </span>
             )}
-            {mark === null && details.length === 0 && row.provider === undefined && environment === undefined ? null : (
+            {mark === null && details.length === 0 && row.harness === undefined && environment === undefined ? null : (
               <span class="row-line row-details">
                 {mark}
                 {environment === undefined ? null : <span class="row-environment" title={`Runs in ${environment}`}>{environment}</span>}
                 {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}
-                <ProviderMark provider={row.provider?.id} mark={providers.find((one) => one.id === row.provider?.id)} class={`provider row-provider${row.provider?.live === false ? ' idle' : ''}`} />
+                <HarnessMark harness={row.harness?.id} mark={harnesses.find((one) => one.id === row.harness?.id)} class={`harness row-harness${row.harness?.live === false ? ' idle' : ''}`} />
               </span>
             )}
           </div>
@@ -405,17 +405,17 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
- * `closeOn(rowKey)` changes. `providers` are the registered providers, whose marks end the rows' line 3.
+ * `closeOn(rowKey)` changes. `harnesses` are the registered harnesses, whose marks end the rows' line 3.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, providers: readonly ProviderDescriptor[] = []): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: readonly HarnessDescriptor[] = []): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
   }
 
-  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} providers={providers} />;
+  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} harnesses={harnesses} />;
 }
 
-function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, providers }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string; showItemNumbers: boolean; providers: readonly ProviderDescriptor[] }) {
+function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, harnesses }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string; showItemNumbers: boolean; harnesses: readonly HarnessDescriptor[] }) {
   const actions = ListActionsContext.use();
   // The Pinned group's rows that need the operator, from the groups they are in, with no question mark to say so: Blocked on you's, which get the dot.
   const dots = new Set(pinnedEntries(groups.filter((group) => group.key !== 'pinned')).filter((entry) => pinnedNeedsYou(entry) && !((entry.row.questions ?? 0) > 0)).map((entry) => rowKey(entry.row)));
@@ -435,12 +435,12 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? `item:${selected}` : selected} renderRow={(row, index) => (
-              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} showItemNumbers={showItemNumbers} providers={providers} />
+              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} showItemNumbers={showItemNumbers} harnesses={harnesses} />
             )} />
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} providers={providers} dot={group.key === 'pinned' && dots.has(rowKey(row))} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} harnesses={harnesses} dot={group.key === 'pinned' && dots.has(rowKey(row))} />
               ))}
             </ul>
           );

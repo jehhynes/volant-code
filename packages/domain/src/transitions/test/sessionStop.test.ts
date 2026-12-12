@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, WorkItem } from '../../model.js';
-import type { StopTarget } from '../../contract/provider.js';
+import type { StopTarget } from '../../contract/harness.js';
 import { stop, stopFailed, stopSucceeded } from '../sessionStop.js';
 import type { StopCandidate } from '../sessionStop.js';
 
-// The transitions run on records built here: no store, no providers, no harness.
+// The transitions run on records built here: no store, no harnesses, no rig.
 
 const NOW = 5_000;
 
-function candidate(id: string, change: Partial<StopCandidate['session']> = {}, target: StopTarget | null = { sessionId: id, provider: 'acme', shortId: `short-${id}`, data: { pane: 7 } }): StopCandidate {
-  return { session: { id, workItemId: 4, state: 'running', provider: 'acme', shortId: `short-${id}`, lastTree: null, ...change }, target };
+function candidate(id: string, change: Partial<StopCandidate['session']> = {}, target: StopTarget | null = { sessionId: id, harness: 'acme', shortId: `short-${id}`, data: { pane: 7 } }): StopCandidate {
+  return { session: { id, workItemId: 4, state: 'running', harness: 'acme', shortId: `short-${id}`, lastTree: null, ...change }, target };
 }
 
 function session(change: Partial<Session> = {}): Session {
-  return { id: 's1', workItemId: 4, state: 'running', shortId: 'abc', outcome: null, provider: 'acme', ...change } as Session;
+  return { id: 's1', workItemId: 4, state: 'running', shortId: 'abc', outcome: null, harness: 'acme', ...change } as Session;
 }
 
 function item(change: Partial<WorkItem> = {}): WorkItem {
@@ -23,9 +23,9 @@ function item(change: Partial<WorkItem> = {}): WorkItem {
 describe('Stop', () => {
   const STOP = { type: 'stop', workItemId: 4 } as const;
 
-  it("asks the provider to stop the active session by its target, and by the session's IDs when it gives none", () => {
-    expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: null }, STOP)).toEqual({ changes: { stop: { type: 'stop-session', sessionId: 's2', provider: 'acme', shortId: 'short-s2', data: { pane: 7 }, reason: 'operator' } } });
-    expect(stop({ item: { id: 4 }, latest: candidate('s2', {}, null), named: null }, STOP)).toEqual({ changes: { stop: { type: 'stop-session', sessionId: 's2', provider: 'acme', shortId: 'short-s2', reason: 'operator' } } });
+  it("asks the harness to stop the active session by its target, and by the session's IDs when it gives none", () => {
+    expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: null }, STOP)).toEqual({ changes: { stop: { type: 'stop-session', sessionId: 's2', harness: 'acme', shortId: 'short-s2', data: { pane: 7 }, reason: 'operator' } } });
+    expect(stop({ item: { id: 4 }, latest: candidate('s2', {}, null), named: null }, STOP)).toEqual({ changes: { stop: { type: 'stop-session', sessionId: 's2', harness: 'acme', shortId: 'short-s2', reason: 'operator' } } });
   });
 
   it('ends an older held session of the work item, and refuses one that is ended, another work item’s, not held or unknown', () => {
@@ -42,10 +42,10 @@ describe('Stop', () => {
     expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: null }, named)).toEqual(refused);
   });
 
-  it('stops an ended session the server is resuming as an active one, by its IDs when its provider gives no target, and only while it resumes', () => {
+  it('stops an ended session the server is resuming as an active one, by its IDs when its harness gives no target, and only while it resumes', () => {
     const resuming = { ...candidate('s2', { state: 'ended' }, null), resuming: true };
 
-    expect(stop({ item: { id: 4 }, latest: resuming, named: null }, STOP)).toEqual({ changes: { stop: { type: 'stop-session', sessionId: 's2', provider: 'acme', shortId: 'short-s2', reason: 'operator', resuming: true } } });
+    expect(stop({ item: { id: 4 }, latest: resuming, named: null }, STOP)).toEqual({ changes: { stop: { type: 'stop-session', sessionId: 's2', harness: 'acme', shortId: 'short-s2', reason: 'operator', resuming: true } } });
     expect(stop({ item: { id: 4 }, latest: candidate('s3'), named: { ...candidate('s2', { state: 'ended' }, null), resuming: true } }, { ...STOP, sessionId: 's2' })).toMatchObject({ changes: { stop: { sessionId: 's2', resuming: true } } });
     // A live session's stop is a stop of a live one, whatever the server says of a resume.
     expect(stop({ item: { id: 4 }, latest: { ...candidate('s3'), resuming: true }, named: null }, STOP)).not.toHaveProperty('changes.stop.resuming');

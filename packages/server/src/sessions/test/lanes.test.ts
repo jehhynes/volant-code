@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionOperation } from '@volant/domain/contract/provider';
+import type { SessionOperation } from '@volant/domain/contract/harness';
 import { ENDS, SessionLanes } from '../lanes.js';
 import type { OperationKind } from '../lanes.js';
 
@@ -377,7 +377,7 @@ describe('SessionLanes', () => {
     expect(asked()).toBe(false);
   });
 
-  it("leaves a stop or release behind a late start to its provider once the session no longer starts, as one a roster read settled", async () => {
+  it("leaves a stop or release behind a late start to its harness once the session no longer starts, as one a roster read settled", async () => {
     const own = new SessionLanes({ deadlines: { start: 5 }, starting: () => false });
     let stopped: boolean | null = null;
     let finish: () => void = () => {};

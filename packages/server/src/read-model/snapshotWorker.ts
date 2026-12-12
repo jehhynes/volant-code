@@ -21,16 +21,16 @@ export interface SnapshotRequest {
 }
 
 /**
- * The snapshot and its read model (`readModel`) as JSON, which the main thread parses once, with each provider defect it found for the server
+ * The snapshot and its read model (`readModel`) as JSON, which the main thread parses once, with each harness defect it found for the server
  * to log; or why the build failed.
  */
 export type SnapshotReply = { id: number; snapshot: string; model: string; defects?: string[] } | { id: number; error: string };
 
 /**
- * Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `providers`,
+ * Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `harnesses`,
  * its links named by `linkKinds` and its rows offering `actions`: the contributions the composition root gives the server too.
  */
-export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, { providers, linkKinds, workActions: actions }: Contributions): void {
+export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, { harnesses, linkKinds, workActions: actions }: Contributions): void {
   let store: Store | null = null;
 
   port.on('message', (request: SnapshotRequest) => {
@@ -40,7 +40,7 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
       const reader = store;
       const defects: string[] = [];
       // One read transaction, so a commit on the main thread between two queries cannot mix two states.
-      const snapshot = reader.readTransaction(() => buildSnapshot(reader, request.inputs, providers, (reason) => defects.push(reason)));
+      const snapshot = reader.readTransaction(() => buildSnapshot(reader, request.inputs, harnesses, (reason) => defects.push(reason)));
 
       port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), model: JSON.stringify(readModel(snapshot, request.inputs.now, data.windows, linkKinds, actions)), defects } satisfies SnapshotReply);
     } catch (error) {

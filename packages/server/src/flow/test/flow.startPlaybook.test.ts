@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { playbookChoices } from '../../../../domain/src/settings/playbook.js';
-import { Harness, issue, playbooks, settings } from './flowHarness.js';
+import { Rig, issue, playbooks, settings } from './flowRig.js';
 
 const OTHER = { 'dev:other': { description: 'Work out what the ticket needs', reports: ['playbook'], template: '/route-ticket {{ticket.sourceKey}}' } };
 
@@ -15,14 +15,14 @@ function triage(action: FlowAction | undefined): Extract<FlowAction, { type: 'tr
 }
 
 /** Triages issue 1 to dev:question, which waits for Start. */
-function unstarted(h: Harness): void {
+function unstarted(h: Rig): void {
   h.triaged(h.poll(issue('1'))[0], 'dev:question');
   expect(h.status(1)).toBe('unstarted');
 }
 
 describe('Start with guidance… chooses the playbook', () => {
   it("starts with the chosen playbook in place of triage's, and logs it with the start", () => {
-    const h = new Harness();
+    const h = new Rig();
     unstarted(h);
 
     // dev:develop requires a worktree, which the ticket lacks, so the start runs setup first.
@@ -33,21 +33,21 @@ describe('Start with guidance… chooses the playbook', () => {
 
   it("keeps triage's playbook for a start without one or with the same one, and logs no playbook for the first", () => {
     for (const playbook of [undefined, null, 'dev:question']) {
-      const h = new Harness();
+      const h = new Rig();
       unstarted(h);
 
       expect(h.act({ type: 'start', workItemId: 1, ...(playbook === undefined ? {} : { playbook }) })).toMatchObject([{ type: 'start-session', kind: 'task' }]);
       expect(h.item(1).playbook).toBe('dev:question');
     }
 
-    const h = new Harness();
+    const h = new Rig();
     unstarted(h);
     h.act({ type: 'start', workItemId: 1 });
     expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')!.fact).toEqual({ type: 'started', playbook: null, guidance: null, prompt: null });
   });
 
   it('clears the Nothing is newer reason when it starts with another playbook', () => {
-    const h = new Harness();
+    const h = new Rig();
     const action = triage(h.poll(issue('1'))[0]);
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'Context 1', playbook: 'dev:question', immediacy: null, severity: null, model: null, stale: true });
     expect(h.item(1)).toMatchObject({ status: 'unstarted', error: MESSAGES.nothingNew });
@@ -58,7 +58,7 @@ describe('Start with guidance… chooses the playbook', () => {
 
   it('refuses another namespace, a triage playbook and an unknown name, and neither starts nor changes the work item', () => {
     for (const playbook of ['support:defect', 'triage:github', 'dev:missing']) {
-      const h = new Harness();
+      const h = new Rig();
       unstarted(h);
 
       expect(h.send({ type: 'start', workItemId: 1, guidance: 'Be brief.', playbook }).refused).toBe(`${playbook} is not a task playbook in the dev namespace.`);
@@ -67,7 +67,7 @@ describe('Start with guidance… chooses the playbook', () => {
   });
 
   it('starts a pool pick with the chosen playbook, and refuses one outside the namespace', () => {
-    const h = new Harness();
+    const h = new Rig();
     const action = triage(h.act({ type: 'poll', source: 'github', tickets: [{ ...issue('1', false), pool: true }] })[0]);
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'Context 1', playbook: 'dev:question', immediacy: null, severity: null, model: null });
 
@@ -88,14 +88,14 @@ describe('Start with guidance… chooses the playbook', () => {
   });
 
   it("refuses another playbook for an ad-hoc work item and a scheduled run, which keeps its schedule's", () => {
-    const adhoc = new Harness();
+    const adhoc = new Rig();
     adhoc.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' });
 
     expect(adhoc.send({ type: 'start', workItemId: 1, playbook: 'dev:question' }).refused).toBe('The playbook of this work item cannot change.');
     expect(adhoc.item(1)).toMatchObject({ status: 'unstarted', playbook: null });
 
     const ops = { 'ops:review': { description: 'Measure review outcomes', reports: ['done'], template: '/performance-self-review' }, 'ops:other': { description: 'Other', template: 'x' } };
-    const scheduled = new Harness({ settings: settings({ schedules: { review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } } }), playbooks: playbooks(undefined, ops) });
+    const scheduled = new Rig({ settings: settings({ schedules: { review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } } }), playbooks: playbooks(undefined, ops) });
     // ops:review does not start automatically, so its 09:00 run waits for Start.
     scheduled.now = new Date(2026, 9, 15, 8).getTime();
     scheduled.act({ type: 'tick' });

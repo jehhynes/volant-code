@@ -177,7 +177,7 @@ With one environment and one project, the page is as it is today: nothing below 
 | List | A notice for each environment that is unreachable, not paired or incompatible, naming the environment, saying its work items are not shown, and what fixes it, such as which machine to update. Only the page's own environment takes over the page when it cannot be reached. |
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
 | Start | Start keeps one press and uses the default environment, named in its tooltip. Start in… in the row's menu chooses another, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. |
-| New session | An environment and a project. The folders, recent folders, providers and models the form offers are those of the chosen environment. |
+| New session | An environment and a project. The folders, recent folders, harnesses and models the form offers are those of the chosen environment. |
 | Pinned group and icon strip | The open project's pinned work items from every environment. |
 | Dialogs of one environment | Open sessions, the server log, the worktree browser, the terminal host's notice and the update card each belong to one environment, and each has an environment switcher. |
 | Open in VS Code | Offered only on a page opened on the computer of the environment that holds the work item, since it opens there. |
@@ -193,7 +193,7 @@ The conversation, artifact, Changes, Files, History and Console tabs do not chan
 
 ## What stays as it is
 
-The domain's transitions, providers and their session modes, the terminal host with its pseudo-terminals and pipe programs, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Volant Code.
+The domain's transitions, harnesses and their session modes, the terminal host with its pseudo-terminals and pipe programs, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Volant Code.
 
 ## Known gaps
 

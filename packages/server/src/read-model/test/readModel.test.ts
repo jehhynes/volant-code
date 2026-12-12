@@ -155,7 +155,7 @@ describe('readModel', () => {
   });
 
   it('marks a permission prompt, says what answers it on line 3 without the state, and has no main action, since the terminal answers it', () => {
-    const permission = row(item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })], state: workState('checking refunds', NOW - 60_000) }));
+    const permission = row(item(7, { status: 'running', sessions: [session({ harnessRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })], state: workState('checking refunds', NOW - 60_000) }));
 
     expect(permission).toMatchObject({
       mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' },
@@ -166,11 +166,11 @@ describe('readModel', () => {
   });
 
   it('marks a held turn that ended on an unanswered question card Answer a question in Blocked on you, without the state or a main control', () => {
-    const card = row(item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, providerRecord: heldRecord(true) })], state: workState('checking refunds', NOW - 60_000) }));
+    const card = row(item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, harnessRecord: heldRecord(true) })], state: workState('checking refunds', NOW - 60_000) }));
 
     expect(card).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning', details: [{ text: 'Answer a question', title: null, tone: null }] });
     expect(card.main).toBeNull();
-    expect(readModel(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, providerRecord: heldRecord(true) })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
+    expect(readModel(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, harnessRecord: heldRecord(true) })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
   });
 
   it('says why an unstarted work item waits when nothing is newer than the earlier work item', () => {
@@ -333,7 +333,7 @@ describe('readModel', () => {
         form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] },
       },
     ]);
-    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
   });
 
   it("shows a snoozed row's wake time on line 3, and nothing for an indefinite snooze", () => {
@@ -374,7 +374,7 @@ describe('readModel', () => {
     const waiting = row(
       item(7, {
         worktrees: [worktree],
-        sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })],
+        sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })],
         links: [{ id: 1, ticketId: 7, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: NOW, mentioned: false }],
       }),
     );
@@ -534,7 +534,7 @@ describe('readModel', () => {
   });
 
   /**
-   * An ended session its provider reopens with its CLI's own resume, not in the terminal holder: as the fixture recorded an ended Claude session,
+   * An ended session its harness reopens with its CLI's own resume, not in the terminal holder: as the fixture recorded an ended Claude session,
    * before an ended Claude session resumed there.
    */
   const cliResumed = (patch: Partial<WorkItemView['sessions'][number]>) => {
@@ -566,9 +566,9 @@ describe('readModel', () => {
             approval: approvalOf(10, { prompt: '/release-case #4521', summary: 'post the reply', draft: 'D:/drafts/reply.md' }),
             sessions: [cliResumed({ state: 'ended', cwd: 'D:/git/support' })],
           }),
-          item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', providerRecord: heldRecord(true) })] }),
+          item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', harnessRecord: heldRecord(true) })] }),
           item(14, { status: 'failed', error: 'Setup ended without a worktree.', statusAt: NOW - 600_000 }),
-          item(15, { sessions: [session({ id: 'cm15', workItemId: 15, providerRecord: heldRecord(true), state: 'waiting', nativeSessionId: 'eeee5555-native', shortId: 'eeee5555', cwd: 'D:/git/widgets' })] }),
+          item(15, { sessions: [session({ id: 'cm15', workItemId: 15, harnessRecord: heldRecord(true), state: 'waiting', nativeSessionId: 'eeee5555-native', shortId: 'eeee5555', cwd: 'D:/git/widgets' })] }),
           // Done rows carry their date band; 12:00 UTC less a minute is the same local day in any zone within ±11 hours.
           item(11, { status: 'done', doneAt: NOW - 60_000 }),
           item(12, { status: 'done', doneAt: NOW - 30 * 86_400_000 }),
@@ -592,7 +592,7 @@ describe('readModel', () => {
 
 describe('readModel held sessions', () => {
   const entry = (patch: Partial<HeldSession> = {}): HeldSession => ({ terminal: 's1', session: 's1', role: 'agent', label: 'dev · gh 107 aaaa1111-native', workItemId: 7, key: 'gh 107', nativeSessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW - 125 * 60_000, memoryBytes: 300 * 1024 * 1024, clients: 1, exitedAt: null, exitCode: null, orphan: false, ...patch });
-  const owner = item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] });
+  const owner = item(7, { sessions: [session({ harnessRecord: heldRecord(true), state: 'idle' })] });
 
   it('lists each held session with its columns, and its work item by key and title', () => {
     expect(owner.ticket.title).not.toBe('');
@@ -642,10 +642,10 @@ describe('CONTROL_GLYPHS', () => {
 describe('a row waiting on a usage limit', () => {
   it('stays In progress on the agent\'s turn, with the Rate limited mark and when it resumes on line 3', () => {
     const resetsAt = NOW + 3_600_000;
-    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
+    const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));
 
     expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null });
     expect(limited.details[0]?.text).toMatch(/^Usage limit · resumes \d{1,2}:\d{2} [AP]M$/);
-    expect(readModel(snapshot([item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
+    expect(readModel(snapshot([item(1, { status: 'running', sessions: [session({ harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
   });
 });

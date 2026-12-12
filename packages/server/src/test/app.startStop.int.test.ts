@@ -3,7 +3,7 @@ import { claude } from '@volant/claude';
 import { AppServer, codex } from '@volant/codex';
 import type { Json } from '@volant/codex';
 import { Store } from '../db/store.js';
-import type { SessionRunner, SessionTarget, StartAction } from '@volant/domain/contract/provider';
+import type { SessionRunner, SessionTarget, StartAction } from '@volant/domain/contract/harness';
 import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
@@ -22,13 +22,13 @@ useServicesHome();
 
 /** Where a test holds a start: before its process is spawned, or once spawned, while the start checks it before answering. */
 type Phase = 'pre-spawn' | 'spawn';
-type Provider = 'claude' | 'codex';
+type Harness = 'claude' | 'codex';
 
 /**
- * The page's New session start of `provider` with its start held at `phase`, through the page routes with the worker-built view, as the live check
+ * The page's New session start of `harness` with its start held at `phase`, through the page routes with the worker-built view, as the live check
  * ran it: the start is accepted, the page selects the work item, and Stop arrives while the start has not answered.
  */
-async function heldStart(provider: Provider, phase: Phase) {
+async function heldStart(harness: Harness, phase: Phase) {
   writeSettings({ sessions: { installHooks: true }, repos: [{ name: 'home', folder: temp.home }] });
 
   const hold = deferred();
@@ -37,8 +37,8 @@ async function heldStart(provider: Provider, phase: Phase) {
   const stops: SessionTarget[] = [];
   // The processes the starts spawned that still run, by the launch a held Claude session runs under or the thread a Codex session runs as.
   const live = new Set<string>();
-  const key = (target: { launchId?: string | null; shortId: string | null }) => (provider === 'codex' ? target.shortId : target.launchId) ?? '';
-  const base = provider === 'claude' ? fakeRunner() : appServerRunner();
+  const key = (target: { launchId?: string | null; shortId: string | null }) => (harness === 'codex' ? target.shortId : target.launchId) ?? '';
+  const base = harness === 'claude' ? fakeRunner() : appServerRunner();
   const runner: SessionRunner = {
     ...base,
     start: async (action: StartAction) => {
@@ -73,9 +73,9 @@ async function heldStart(provider: Provider, phase: Phase) {
   const app = await createServerApp({
     contributions: {
       ...contributions,
-      providers: [
-        ['claude', claude(provider === 'claude' ? { runner } : {})],
-        ['codex', codex({ thread: provider === 'codex' ? runner : appServerRunner(), trust: async () => null })],
+      harnesses: [
+        ['claude', claude(harness === 'claude' ? { runner } : {})],
+        ['codex', codex({ thread: harness === 'codex' ? runner : appServerRunner(), trust: async () => null })],
       ],
     },
     sourcePlugins: BUILT_IN_PLUGINS,
@@ -97,7 +97,7 @@ async function heldStart(provider: Provider, phase: Phase) {
   // The page's sign-in, which a New session request is kept by.
   const page = app.page!.opened(false, false, 'sign-in-a');
   let ops = 0;
-  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${++ops}`, folder: temp.home, provider, model: null, prompt: 'Reply with the word OK and nothing else.', run: 'now' });
+  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${++ops}`, folder: temp.home, harness, model: null, prompt: 'Reply with the word OK and nothing else.', run: 'now' });
 
   expect(started).toMatchObject({ status: 200, body: { run: 'now' } });
 
@@ -110,9 +110,9 @@ async function heldStart(provider: Provider, phase: Phase) {
 }
 
 describe('Stop while a New session start runs, through the page with the snapshot worker', () => {
-  describe.each<Provider>(['claude', 'codex'])('%s', (provider) => {
+  describe.each<Harness>(['claude', 'codex'])('%s', (harness) => {
     it.each<Phase>(['pre-spawn', 'spawn'])('ends the session with one Stop pressed once during the start (%s), and kills the process the start spawned', async (phase) => {
-      const h = await heldStart(provider, phase);
+      const h = await heldStart(harness, phase);
 
       // The live check's Stop came 26-34 ms after the start was accepted, while the start had not answered.
       await h.reached.promise;
@@ -133,7 +133,7 @@ describe('Stop while a New session start runs, through the page with the snapsho
     });
 
     it('accepts every Stop pressed every 10 ms from the start until it answers, as the live check pressed them', async () => {
-      const h = await heldStart(provider, 'pre-spawn');
+      const h = await heldStart(harness, 'pre-spawn');
       const answers: unknown[] = [];
 
       await h.reached.promise;
@@ -219,7 +219,7 @@ async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
   const logs: string[] = [];
   const { script, contributions } = await testRoot('builtInRoot.mjs');
   const app = await createServerApp({
-    contributions: { ...contributions, providers: [['claude', claude({ runner: fakeRunner() })], ['codex', codex({ appServer: daemon.appServer, trust: async () => null })]] },
+    contributions: { ...contributions, harnesses: [['claude', claude({ runner: fakeRunner() })], ['codex', codex({ appServer: daemon.appServer, trust: async () => null })]] },
     sourcePlugins: BUILT_IN_PLUGINS,
     codeHosts: BUILT_IN_CODE_HOSTS,
     home: temp.home,
@@ -235,7 +235,7 @@ async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
   closers.push(() => store.close());
 
   const page = app.page!.opened(false, false, 'sign-in-a');
-  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-1', folder: temp.home, provider: 'codex', model: null, prompt: 'Reply with the word OK and nothing else.', run: 'now' });
+  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-1', folder: temp.home, harness: 'codex', model: null, prompt: 'Reply with the word OK and nothing else.', run: 'now' });
   const workItemId = (started.body as { workItemId: number }).workItemId;
   const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select-1', workItemId })).body as { scopeGen: number };
 

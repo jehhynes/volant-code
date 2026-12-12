@@ -38,7 +38,7 @@ export class MemoryConversations implements ConversationStore {
     return this.messages.get(id) ?? null;
   }
 
-  /** Applies a provider's evidence of messages' delivery by the server's rule (`deliveryPatch`), in order; the messages it changed, once all are. */
+  /** Applies a harness's evidence of messages' delivery by the server's rule (`deliveryPatch`), in order; the messages it changed, once all are. */
   settle(sessionId: string, ids: readonly string[], evidence: DeliveryEvidence): ConversationMessage[] {
     const changed = ids.filter((id) => {
       const message = this.message(id);

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from '../../test/providers.js';
+import { DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';

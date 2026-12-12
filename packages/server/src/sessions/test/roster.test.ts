@@ -1,30 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { registry } from '@volant/shared/registry';
 import type { FlowEvent } from '../../flow/flow.js';
-import type { Observations, ProviderKind } from '@volant/domain/contract/provider';
+import type { Observations, HarnessKind } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { Activity } from '../../activity.js';
 import { Roster } from '../roster.js';
 
 function session(id: string, patch: Partial<Session> = {}): Session {
-  return { id, workItemId: 1, kind: 'task', provider: 'acme', state: 'running', question: null, launchId: null, releasing: false, released: false, ...patch } as Session;
+  return { id, workItemId: 1, kind: 'task', harness: 'acme', state: 'running', question: null, launchId: null, releasing: false, released: false, ...patch } as Session;
 }
 
 /**
- * The roster over stored sessions of one provider, `acme`, whose read `observe` answers, built from its declared ports alone; `leftOut` says which
+ * The roster over stored sessions of one harness, `acme`, whose read `observe` answers, built from its declared ports alone; `leftOut` says which
  * sessions the lanes hold reads off, as one whose late start a Stop ran for.
  */
 function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => Promise<Observations>, leftOut: (sessionId: string) => boolean = () => false) {
-  const providers = registry<Pick<ProviderKind, 'observe' | 'stopTarget'>>();
+  const harnesses = registry<Pick<HarnessKind, 'observe' | 'stopTarget'>>();
   const sent: FlowEvent[] = [];
   let reads = 0;
 
-  providers.add('acme', { observe: (sessions) => (reads++, observe(sessions)), stopTarget: () => null });
+  harnesses.add('acme', { observe: (sessions) => (reads++, observe(sessions)), stopTarget: () => null });
 
   const read = new Roster({
     sessions: { session: (id) => stored.get(id) ?? null, startedSessions: () => [...stored.values()], activeSessions: () => [...stored.values()] },
     work: { workItem: () => null, ticket: () => null },
-    providers,
+    harnesses,
     starts: { retry: () => null, reconcile: async () => [] },
     lanes: { readCheck: (id) => () => !leftOut(id), pending: () => false },
     held: { read: async () => {}, idleRead: () => {} },
@@ -43,8 +43,8 @@ function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => 
 const observed = (sessions: Session[]): Observations => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'idle' as const, detail: null })), lost: [], idle: [], idleSince: {}, identities: [], unobserved: [] });
 
 describe('the session roster', () => {
-  it('asks no provider about a session whose late start a Stop ran for, so no read revives or ends it before that start and Stop are done', async () => {
-    // s1 ended by the Stop while its start is still awaited; the provider would find its late turn running.
+  it('asks no harness about a session whose late start a Stop ran for, so no read revives or ends it before that start and Stop are done', async () => {
+    // s1 ended by the Stop while its start is still awaited; the harness would find its late turn running.
     const stored = new Map([['s1', session('s1', { state: 'ended' })], ['s2', session('s2')]]);
     const asked: string[][] = [];
     const r = roster(stored, async (sessions) => (asked.push(sessions.map((one) => one.id)), { ...observed(sessions), sessions: sessions.map((one) => ({ sessionId: one.id, state: 'running' as const, detail: null })) }), (id) => id === 's1');
@@ -70,7 +70,7 @@ describe('the session roster', () => {
       (id) => left.has(id),
     );
 
-    // An earlier read of s1 holds the provider; the roster read of s1 and s2 waits behind it, and a Stop then runs for s1's late start.
+    // An earlier read of s1 holds the harness; the roster read of s1 and s2 waits behind it, and a Stop then runs for s1's late start.
     const first = r.read.observe('acme', [stored.get('s1')!]);
     const read = r.read.read();
 
@@ -94,7 +94,7 @@ describe('the session roster', () => {
       return observed(sessions);
     });
 
-    // An earlier read holds the provider; the roster read waits behind it while a Stop and its cleanup end s1, Delete removes s2 and s3 is
+    // An earlier read holds the harness; the roster read waits behind it while a Stop and its cleanup end s1, Delete removes s2 and s3 is
     // resumed under another launch. s5 was ended already and is still read, as one a stopped server may have resumed.
     const first = r.read.observe('acme', [stored.get('s4')!]);
     const read = r.read.read();
@@ -111,13 +111,13 @@ describe('the session roster', () => {
     expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's4', state: 'idle', detail: null }, { sessionId: 's5', state: 'idle', detail: null }], checked: ['s4', 's5'] }]);
   });
 
-  it('leaves out of its result a session a Stop ended or ran for while its provider read it', async () => {
+  it('leaves out of its result a session a Stop ended or ran for while its harness read it', async () => {
     const stored = new Map([['s1', session('s1')], ['s2', session('s2')], ['s3', session('s3', { state: 'starting' })]]);
     const left = new Set<string>();
     const r = roster(
       stored,
       async (sessions) => {
-        // While the provider reads, a Stop ends s2 and another runs for s3's late start.
+        // While the harness reads, a Stop ends s2 and another runs for s3's late start.
         stored.set('s2', session('s2', { state: 'ended' }));
         left.add('s3');
         return observed(sessions);
@@ -129,7 +129,7 @@ describe('the session roster', () => {
     expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }], checked: ['s1'] }]);
   });
 
-  it('leaves out a session a question was reported for while its provider read it, and reads again', async () => {
+  it('leaves out a session a question was reported for while its harness read it, and reads again', async () => {
     const stored = new Map([['s1', session('s1')], ['s2', session('s2')]]);
     let first = true;
     const r = roster(stored, async (sessions) => {

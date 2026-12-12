@@ -8,10 +8,10 @@ import { RepeatedLog } from '@volant/core/log';
 import { spawnExec } from '@volant/core/exec';
 import { Store } from './db/store.js';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
 import type { CodeHost } from '@volant/domain/contract/codeHost';
-import type { Exec } from '@volant/domain/contract/provider';
+import type { Exec } from '@volant/domain/contract/harness';
 import type { FlowEvent, FlowResult } from './flow/flow.js';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ReportTool } from '@volant/domain/reports/reports';
@@ -70,7 +70,7 @@ import { dictationLogRoutes } from './log/dictationLogRoute.js';
 import { labelSessions, workItemOfSession } from './log/logLabels.js';
 import { readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
-import { installedProviders, providerListRoute } from './new-session/providerList.js';
+import { installedHarnesses, harnessListRoutes } from './new-session/harnessList.js';
 import { Handoffs } from './handoff/handoff.js';
 import { handoffRoutes } from './handoff/handoffRoutes.js';
 import { folderRootsOf, sameSessionFolder } from './new-session/folders.js';
@@ -95,13 +95,13 @@ import { HookInstalls } from './sessions/hookInstalls.js';
 import { ENDS, SessionLanes } from './sessions/lanes.js';
 import type { OperationKind } from './sessions/lanes.js';
 import { LimitContinue } from './sessions/limitContinue.js';
-import { providerDefects, providerModesRefusal, providerPorts, registerProviders } from './sessions/providerPorts.js';
-import type { Providers } from './sessions/providerPorts.js';
+import { harnessDefects, harnessModesRefusal, harnessPorts, registerHarnesses } from './sessions/harnessPorts.js';
+import type { Harnesses } from './sessions/harnessPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
 import { Roster } from './sessions/roster.js';
 import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
-import { followsTurns, providerRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
+import { followsTurns, harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
 import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
 import { PluginRegistry } from './sources/plugins.js';
@@ -126,9 +126,9 @@ const IDLE_MS = 60 * 60_000;
 export interface ServiceParts {
   /** The operator's home directory; the Volant Code folder is `<home>/.volant`. */
   home: string;
-  /** The providers the composition root registers, in order, which the snapshot worker takes too. */
-  providers: Contributions['providers'];
-  /** The operator's home folder and the server's environment, where the providers' CLIs keep their own files. */
+  /** The harnesses the composition root registers, in order, which the snapshot worker takes too. */
+  harnesses: Contributions['harnesses'];
+  /** The operator's home folder and the server's environment, where the harnesses' CLIs keep their own files. */
   osHome: string;
   env: Readonly<Record<string, string | undefined>>;
   /** The folder holding settings.json. */
@@ -173,7 +173,7 @@ export interface ServiceParts {
 
 /** The session services, and the steps that start, stop and close them in turn. */
 export interface Services {
-  providers: Providers;
+  harnesses: Harnesses;
   sources: SourcesService;
   flow: FlowRunner;
   reports: ReportService;
@@ -186,7 +186,7 @@ export interface Services {
   holder: HolderLink;
   /** Each session's lane of starts, resumes, stops and releases. */
   lanes: SessionLanes;
-  /** Resumes stored sessions through their providers, for a message or the page's Resume. */
+  /** Resumes stored sessions through their harnesses, for a message or the page's Resume. */
   resumes: ReturnType<typeof sessionResumes>;
   /** Startup reconciliation. */
   startup(): Promise<void>;
@@ -194,7 +194,7 @@ export interface Services {
   start(): void;
   /** Stops the timers, and has running operations end without acting on what they read. */
   stop(): void;
-  /** Closes the providers, with their own timers and connections, and the connection to the terminal holder, once no operation uses them. */
+  /** Closes the harnesses, with their own timers and connections, and the connection to the terminal holder, once no operation uses them. */
   close(): void;
   /** Removes the hook entries this server installed, for a server that stops for good (`HookInstalls.removeForGood`). */
   removeHooks(): Promise<void>;
@@ -221,10 +221,10 @@ export function composeServices(parts: ServiceParts): Services {
   // A resume can end before a worker build lands, so the page is given its start and end at once, for Stop to be offered while it runs.
   const lanes = new SessionLanes({ deadlines: parts.deadlines, changed: parts.changedNow, starting: (sessionId) => store.sessions.session(sessionId)?.state === 'starting' });
   // The root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
-  const providers: Providers = registry();
+  const harnesses: Harnesses = registry();
 
-  registerProviders(providers, parts.providers, (id, declaration) =>
-    providerPorts(
+  registerHarnesses(harnesses, parts.harnesses, (id, declaration) =>
+    harnessPorts(
       {
         osHome: parts.osHome,
         env: parts.env,
@@ -234,7 +234,7 @@ export function composeServices(parts: ServiceParts): Services {
         run,
         idleMs: parts.idleReleaseMs ?? IDLE_MS,
         store,
-        providers,
+        harnesses,
         reports: { sessionContract: (session) => reports.sessionContract(session) },
         holder,
         held: { screen: (id, scrollback) => held.screen(id, scrollback), live: (id) => held.live(id), read: () => held.read(), guard: (id, pids) => held.guard(id, pids) },
@@ -258,9 +258,9 @@ export function composeServices(parts: ServiceParts): Services {
     nodePath,
     store,
     lanes,
-    ops: (session) => sessionOpsOf(providers, session),
+    ops: (session) => sessionOpsOf(harnesses, session),
     checkFolder,
-    holds: (session) => sessionViewOf(providers.all(), session).held,
+    holds: (session) => sessionViewOf(harnesses.all(), session).held,
     stop: (session) => flow.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
     readRoster: (): Promise<void> => roster.read(),
     kill: (terminal) => holder.kill(terminal),
@@ -269,18 +269,18 @@ export function composeServices(parts: ServiceParts): Services {
     now,
     log,
   });
-  const minute = new MinuteTimer({ send, providers, limits: { run: () => limits.run() }, track });
+  const minute = new MinuteTimer({ send, harnesses, limits: { run: () => limits.run() }, track });
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, log });
-  const starts = new SessionStarts({ providers, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
-  const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
-  const roster = new Roster({ sessions: store.sessions, work: store.work, providers, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
+  const starts = new SessionStarts({ harnesses, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
+  const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
+  const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
     config: () => config.current(),
     reports: parts.reports,
-    providers,
+    harnesses,
     reportCommand: () => reports.reportCommand(),
-    triage: new TriageRunner({ sources, providers, sessions, cwd: volantFolder, send, stopped, now, log }),
+    triage: new TriageRunner({ sources, harnesses, settings: () => config.current().settings, cwd: volantFolder, send, stopped, now, log }),
     starts,
     lanes,
     findSetupWorktrees: () => roster.findSetupWorktrees(),
@@ -298,24 +298,24 @@ export function composeServices(parts: ServiceParts): Services {
   const limits = new LimitContinue({
     sessions: store.sessions,
     work: store.work,
-    holds: (session) => sessionViewOf(providers.all(), session).held,
-    observe: (session) => roster.observe(session.provider, [session]),
+    holds: (session) => sessionViewOf(harnesses.all(), session).held,
+    observe: (session) => roster.observe(session.harness, [session]),
     type: (sessionId, text, guard) => flow.continueAfterLimit(sessionId, text, guard),
     send,
     now,
     log,
   });
-  const hooks = new HookInstalls({ providers, sessions, exec: parts.exec, track, changed, log });
-  const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, providers, kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, now });
+  const hooks = new HookInstalls({ harnesses, settings: () => config.current().settings, exec: parts.exec, track, changed, log });
+  const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, harnesses, kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, now });
 
   config.onReload((_next, before) => {
-    hooks.reload(before.settings.sessions);
+    hooks.reload(before.settings);
     sources.reload();
     minute.wake();
   });
 
   return {
-    providers,
+    harnesses,
     sources,
     flow,
     reports,
@@ -326,7 +326,7 @@ export function composeServices(parts: ServiceParts): Services {
     minute,
     holder,
     lanes,
-    resumes: sessionResumes(providers, store.sessions, checkFolder),
+    resumes: sessionResumes(harnesses, store.sessions, checkFolder),
     startup: () => recoverOnStartup({ hooks, work: store.work, starts, send, roster, reports }),
     start: () => {
       run.start();
@@ -341,11 +341,11 @@ export function composeServices(parts: ServiceParts): Services {
       roster.stop();
       minute.stop();
     },
-    /** Closes every provider and the holder, each even when one before it fails; throws the first failure after. */
+    /** Closes every harness and the holder, each even when one before it fails; throws the first failure after. */
     close: () => {
       const failures: unknown[] = [];
 
-      for (const close of [...providers.all().map(([, provider]) => () => provider.close()), () => holder.close()]) {
+      for (const close of [...harnesses.all().map(([, harness]) => () => harness.close()), () => holder.close()]) {
         try {
           close();
         } catch (error) {
@@ -358,7 +358,7 @@ export function composeServices(parts: ServiceParts): Services {
       }
     },
     removeHooks: () => hooks.removeForGood(),
-    snapshot: () => buildSnapshot(store, snapshotInputs(), providers.all()),
+    snapshot: () => buildSnapshot(store, snapshotInputs(), harnesses.all()),
     snapshotInputs,
   };
 }
@@ -367,7 +367,7 @@ export interface AppOptions {
   home: string;
   sourcePlugins: readonly SourcePlugin[];
   codeHosts(sources: () => Record<string, SourceSettings>): readonly CodeHost[];
-  /** The providers, link kinds and work item actions the composition root registers, which it gives its snapshot worker too. */
+  /** The harnesses, link kinds and work item actions the composition root registers, which it gives its snapshot worker too. */
   contributions: Contributions;
   /** The folder holding settings.json; the Volant Code folder when left out. */
   configDir?: string;
@@ -395,11 +395,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const store = Store.open(join(volantFolder, 'volant.db'));
   const activity = new Activity();
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
-  const { providers, linkKinds, workActions } = options.contributions;
+  const { harnesses, linkKinds, workActions } = options.contributions;
   const log = (line: string, level?: LogLevel) => options.log(labelSessions(line, workItemOfSession(store.sessions)), level);
   const recorded = () => store.work.defaultRepositories();
   const tools = reportTools();
-  const config = await ConfigService.open({ configDir, providers, plugins, recorded, stored: () => store.work.reposBySource(), log });
+  const config = await ConfigService.open({ configDir, harnesses, plugins, recorded, stored: () => store.work.reposBySource(), log });
   const settings = () => config.current().settings;
   const codeHosts = options.codeHosts(() => settings().sources);
   const now = options.deps?.now ?? Date.now;
@@ -415,7 +415,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   try {
     services = composeServices({
       home: options.home,
-      providers,
+      harnesses,
       osHome: homedir(),
       env: process.env,
       configDir,
@@ -440,15 +440,15 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       ...options.deps,
     });
   } catch (error) {
-    // Nothing started yet holds the store: the providers built before the failure are closed.
+    // Nothing started yet holds the store: the harnesses built before the failure are closed.
     store.close();
     throw error;
   }
 
   const { flow, held, sources } = services;
-  const registered = services.providers;
-  const defect = providerDefects(log);
-  const providerView = (session: Session) => sessionViewOf(registered.all(), session, defect);
+  const registered = services.harnesses;
+  const defect = harnessDefects(log);
+  const harnessView = (session: Session) => sessionViewOf(registered.all(), session, defect);
   const launch = options.launch ?? launcher();
   const address = new PageAddress(() => settings().web.port);
   const remote = new RemoteAccessReader({ exec, log });
@@ -544,7 +544,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     session: (id) => store.sessions.session(id),
-    providerView,
+    harnessView,
     view: (session, handlers) => held.view(session, handlers),
     reserve: (sessionId, start) => held.reserve(sessionId, start, 'send'),
     write: (session, data) => held.write(session, data, true),
@@ -564,7 +564,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     transaction: (run) => store.transaction(run),
     pageScopes: scopes,
     pageEvents,
-    providerView,
+    harnessView,
     tracked: (session) => followsTurns(registered, session),
     actor: (key) => scopes.signInOf(key),
     now,
@@ -583,7 +583,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       new Map(
         registered.all().map(([id, kind]) => [
           id,
-          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, viewChanged: () => conversation.sessionsChanged(), permissionEnded: (sessionId, request, end) => conversation.permissionEnded(sessionId, request, end), delivery, undelivered: (id, error) => conversation.undelivered(id, error), log }),
+          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, harnessTitle: titles.harnessTitle, viewChanged: () => conversation.sessionsChanged(), permissionEnded: (sessionId, request, end) => conversation.permissionEnded(sessionId, request, end), delivery, undelivered: (id, error) => conversation.undelivered(id, error), log }),
         ]),
       ),
     conversations: store.conversations,
@@ -607,14 +607,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     resume: services.resumes.message,
     pick: (workItemId, sessionId) => flow.pickSession(workItemId, sessionId),
     ending: (sessionId) => (services.lanes.pending(sessionId, ENDS) ? services.lanes.enter(sessionId, 'send').then((hold) => hold.release()) : null),
-    providerView,
+    harnessView,
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,
     log,
   });
-  // Every provider and its adapter must have the members its declared modes need before the server takes a request or starts a timer.
-  const refused = providerModesRefusal(registered.all(), (provider) => conversation.adapterOf(provider));
+  // Every harness and its adapter must have the members its declared modes need before the server takes a request or starts a timer.
+  const refused = harnessModesRefusal(registered.all(), (harness) => conversation.adapterOf(harness));
 
   if (refused !== null) {
     // The refusal stays the error the server reports.
@@ -668,7 +668,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const routes: RouteHandler[] = [
     ...settingsRoutes({
       configDir,
-      providers,
+      harnesses,
       plugins,
       config: () => config.current(),
       enabled: () => sources.enabled(),
@@ -676,10 +676,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       snapshot: () => services.snapshot(),
       environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom }),
     }),
-    ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, providers, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
-    providerListRoute(registered, () => config.current()),
+    ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
+    ...harnessListRoutes(registered, () => config.current()),
     ...newSessionRoutes({
-      providers: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
+      harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
       folderRoots: () => folderRootsOf(store.pageState.recentFolders(), views().snapshot),
       rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameSessionFolder),
       operations: store.operations,
@@ -692,9 +692,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...handoffRoutes({
       handoffs: new Handoffs({
         sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId),
-        providers: registered,
-        installed: () => installedProviders(registered, () => config.current()),
-        start: (workItemId, prompt, provider, model, made, carried) => flow.startItemSession(workItemId, prompt, provider, model, made, carried),
+        harnesses: registered,
+        installed: () => installedHarnesses(registered, () => config.current()),
+        start: (workItemId, prompt, harness, model, made, carried) => flow.startItemSession(workItemId, prompt, harness, model, made, carried),
         now,
       }),
       operations: store.operations,
@@ -712,8 +712,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     switchModeRoute(
       new ModeSwitch({
         session: (id) => store.sessions.session(id),
-        provider: (session) => registered.get(session.provider),
-        providerView,
+        harness: (session) => registered.get(session.harness),
+        harnessView,
         lanes: services.lanes,
         step: (sessionId, step) => flow.send({ type: 'mode-switch', sessionId, step }).refused,
         sessionsChanged: () => conversation.sessionsChanged(),
@@ -738,7 +738,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       { operations: store.operations, actor: (key) => scopes.signInOf(key), now },
     ),
     ...pagePromptRoutes(
-      new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => conversation.prompts(session), input, now, log }),
+      new PagePrompts({ session: (id) => store.sessions.session(id), harnessView, prompts: (session) => conversation.prompts(session), input, now, log }),
     ),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets),
@@ -747,8 +747,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ticketHistoryRoute({
       history: (ticketId) => store.ticketHistory(ticketId),
       now,
-      providerView,
-      providers: () => registered.all().map(([id, { label }]) => ({ id, label })),
+      harnessView,
+      harnesses: () => registered.all().map(([id, { label }]) => ({ id, label })),
       keyLabels: () => keyLabelsOf(plugins.current.all()),
       reports: tools,
     }),
@@ -761,10 +761,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       repository: (folder) => repositories.repoBase(folder),
     }),
     ...worktreeRoutes(pageWorktrees),
-    ...localFileRoutes(pageLocalFiles({ store, settings, providerRoots: (session) => providerRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
+    ...localFileRoutes(pageLocalFiles({ store, settings, harnessRoots: (session) => harnessRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
     ...dictationLogRoutes((line) => log(line), now),
-    ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, providers: registered }),
+    ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, harnesses: registered }),
   ];
 
   return {

@@ -7,7 +7,7 @@ import { codexHookCommand, planCodexHookRemoval, planCodexHooks } from './hooks.
 import { trustHooks } from './trust.js';
 
 export interface CodexHookDeps {
-  /** Read at each use, so a change to `sessions.codexPath` applies to the next trust call. */
+  /** Read at each use, so a change to `harnesses.codex.path` applies to the next trust call. */
   codexPath(): string;
   /** The Volant Code folder, which holds the contract hook's script. */
   volantFolder: string;
@@ -25,7 +25,7 @@ export interface CodexHookDeps {
 
 /**
  * Writes the contract hook's entry in hooks.json, removing, and logging, the entries of other Volant Code folders that no longer exist, then has
- * Codex trust it; Claude's hook install writes the script both providers run.
+ * Codex trust it; Claude's hook install writes the script both harnesses run.
  */
 export async function installCodexHooks(deps: CodexHookDeps): Promise<string | null> {
   const contractPath = join(deps.volantFolder, 'contract.mjs').replaceAll('\\', '/');

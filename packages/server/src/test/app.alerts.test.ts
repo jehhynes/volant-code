@@ -1,10 +1,10 @@
 import { PIPELESS } from './pipeless.js';
-import { BUILT_IN_PROVIDERS } from './providers.js';
+import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Store } from '../db/store.js';
-import type { SessionRunner } from '@volant/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/harness';
 import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
@@ -107,7 +107,7 @@ describe('createServerApp', () => {
   });
 
   it("passes the flow's refusal of the page's New session on", async () => {
-    writeSettings({ sessions: { installHooks: false, codeMode: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start(() => {});
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
@@ -115,7 +115,7 @@ describe('createServerApp', () => {
 
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, folder: temp.home, opId: 'd1', harness: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
     expect(app.services.snapshot().workItems).toHaveLength(1);
   });
   it('shows no mic mark or voice notice and serves no voice routes when retired voice is enabled', async () => {
@@ -188,7 +188,7 @@ describe('createServerApp', () => {
     mkdirSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc'), { recursive: true });
     writeFileSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc', 'holder.js'), '');
     writeFileSync(join(temp.home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
     const socketServer = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
@@ -243,7 +243,7 @@ describe('createServerApp', () => {
     mkdirSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc'), { recursive: true });
     writeFileSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc', 'holder.js'), '');
     writeFileSync(join(temp.home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
     const page = { pageKey: 'page-1' };
 

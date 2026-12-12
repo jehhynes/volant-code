@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../../fields.js';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
-import { providerSettings } from '../../test/providerSettings.js';
+import { harnessSettings } from '../../test/harnessSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
-  providerSettings: providerSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
-  providers: ['claude', 'codex'],
-  providerLabels: { claude: 'Claude', codex: 'Codex' },
+  harnessSettings: harnessSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
+  harnesses: ['claude', 'codex'],
+  harnessLabels: { claude: 'Claude', codex: 'Codex' },
   templateVariables: ['ticket.title'],
   sourceKinds: ['github', 'zoho', 'forum'],
   inUse: {},
@@ -23,7 +23,7 @@ describe('Settings playbooks', () => {
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
   let answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer)>;
   const file = {
-    sessions: { installHooks: false, provider: 'claude', codex: { permissionMode: 'default' } },
+    sessions: { installHooks: false }, models: { default: { harness: 'claude' } }, harnesses: { codex: { permissionMode: 'default' } },
     playbooks: {
       'dev:build': { description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done', 'approval'], approvalSends: true, template: 'Build {{ticket.title}}.' },
       'dev:triage': { description: 'Sort', kind: 'triage', rates: true, template: 'Classify.' },
@@ -124,7 +124,7 @@ describe('Settings playbooks', () => {
   });
 
   it("shows a Codex playbook's sessions setting as auto when settings.json sets no Codex mode, and keeps a playbook's own mode", async () => {
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { provider: 'codex' }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.' }, 'dev:gh': { description: 'Uses gh', permissionMode: 'bypassPermissions', template: 'Ship.' } } }, {}) };
+    answers['page-settings-read'] = { status: 200, body: config({ models: { default: { harness: 'codex' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.' }, 'dev:gh': { description: 'Uses gh', permissionMode: 'bypassPermissions', template: 'Ship.' } } }, {}) };
     await open();
 
     entry('build').click();
@@ -145,7 +145,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Agent', 'Permission mode', 'Model', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Harness', 'Permission mode', 'Model', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
@@ -154,7 +154,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
     // Codex offers its own modes and its sessions setting.
-    pick('provider', 'codex');
+    pick('harness', 'codex');
     await settle();
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Sessions: default', 'default', 'bypassPermissions']);
 
@@ -162,7 +162,7 @@ describe('Settings playbooks', () => {
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(host.querySelector('[data-path="approvalSends"]')).toBeNull();
-    expect(checked().playbooks['dev:build']).toEqual({ description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done'], provider: 'codex', template: 'Build {{ticket.title}}.' });
+    expect(checked().playbooks['dev:build']).toEqual({ description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done'], harness: 'codex', template: 'Build {{ticket.title}}.' });
     expect(entry('build').querySelector('.settings-dirty')).not.toBeNull();
     expect(entry('dev').querySelector('.settings-dirty')).not.toBeNull();
 
@@ -170,7 +170,7 @@ describe('Settings playbooks', () => {
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
     await settle();
     host.querySelector<HTMLInputElement>('#settings-field-approvalSends')!.click();
-    pick('provider', '');
+    pick('harness', '');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
     expect(entry('build').querySelector('.settings-dirty')).toBeNull();
@@ -196,7 +196,7 @@ describe('Settings playbooks', () => {
   it("drops a triage playbook's task keys when its page edits it, and changes a kind the server does not know with the Kind field", async () => {
     answers['page-settings-read'] = {
       status: 200,
-      body: config({ playbooks: { 'dev:sort': { description: 'Sort', kind: 'triage', autoStart: true, provider: 'codex', template: 'Classify.' }, 'dev:odd': { description: 'Odd', kind: 'other', template: 'Do.' } } }),
+      body: config({ playbooks: { 'dev:sort': { description: 'Sort', kind: 'triage', autoStart: true, harness: 'codex', template: 'Classify.' }, 'dev:odd': { description: 'Odd', kind: 'other', template: 'Do.' } } }),
     };
     await open();
     entry('sort').click();

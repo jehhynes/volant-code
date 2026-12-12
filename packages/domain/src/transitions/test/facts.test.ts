@@ -16,7 +16,7 @@ describe('storedFact', () => {
       { type: 'observed', from: 'marker', limit: { resetsAt: 5_000, cli: true }, sessions: [failed('rate_limit')] },
       { type: 'observed', from: 'roster', limit: null, sessions: [failed('rate_limit')] },
       { type: 'observed', from: 'marker', limit: null, sessions: [failed('API Error: 500')] },
-      // A current build's failed turn its provider read no limit for is a failure.
+      // A current build's failed turn its harness read no limit for is a failure.
       { type: 'observed', from: 'marker', limit: null, readings: true, sessions: [failed('rate_limit')] },
       { type: 'session-started' },
     ];

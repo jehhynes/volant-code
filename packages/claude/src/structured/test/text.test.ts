@@ -39,9 +39,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function session(): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(false, 'structured'), launchId: 'L1',
+    retiredIds: [], harnessRecord: heldRecord(false, 'structured'), launchId: 'L1',
   };
 }
 
@@ -332,7 +332,7 @@ describe("Claude's adapter for a structured session", () => {
     await input.send(stored, store.message(`m-${SENT[1]}`)!, 'hi', () => {}, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }), pasting: () => {} });
     expect(changed).toBeGreaterThanOrEqual(3);
     expect(adapter.activity({ ...stored, launchId: 'L2' })).toBeNull();
-    expect(adapter.activity({ ...stored, providerRecord: heldRecord(false, 'terminal') })).toBeNull();
+    expect(adapter.activity({ ...stored, harnessRecord: heldRecord(false, 'terminal') })).toBeNull();
     adapter.close();
     sessions.close();
   });

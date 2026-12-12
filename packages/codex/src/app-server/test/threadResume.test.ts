@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/providers/provider';
-import type { ProviderEvent } from '@volant/domain/contract/provider';
+import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/harnesses/harness';
+import type { HarnessEvent } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { ThreadResume } from '../threadResume.js';
 import type { ThreadResumePorts } from '../threadResume.js';
@@ -8,16 +8,16 @@ import { threadRecord } from '../../sessions/record.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/work', state: 'ended', stateAt: 0,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/work', state: 'ended', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: 5, released: true, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: threadRecord(null), launchId: 'launch-1', ...patch,
+    retiredIds: [], harnessRecord: threadRecord(null), launchId: 'launch-1', ...patch,
   };
 }
 
 /** The ports over one stored session, with a lane that runs one operation at a time, after one the test admits first, and whose `current` a test sets. */
 function ports(stored: Session | null, patch: Partial<ThreadResumePorts> = {}) {
   const sessions = new Map(stored === null ? [] : [[stored.id, stored]]);
-  const events: ProviderEvent[] = [];
+  const events: HarnessEvent[] = [];
   const logs: string[] = [];
   const resuming = new Set<string>();
   const tracked: Array<Promise<void>> = [];
@@ -183,7 +183,7 @@ describe('ThreadResume', () => {
     expect(h.events).toEqual([]);
   });
 
-  /** The harness with a lane that answers the resume as stopped once `stop()` is called, while the join runs on, in flight, until it ends. */
+  /** The rig with a lane that answers the resume as stopped once `stop()` is called, while the join runs on, in flight, until it ends. */
   function stoppable(join: (h: ReturnType<typeof ports>, threads: ThreadResume, stop: () => unknown) => Promise<void>) {
     const h = ports(session());
     const threads = new ThreadResume(h.ports);

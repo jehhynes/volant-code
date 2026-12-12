@@ -96,7 +96,7 @@ describe('TranscriptContext', () => {
 });
 
 describe('claudeModel', () => {
-  it("knows Claude Code's windows by canonical ID, through dates, provider prefixes and the [1m] suffix, and no other model", () => {
+  it("knows Claude Code's windows by canonical ID, through dates, harness prefixes and the [1m] suffix, and no other model", () => {
     expect(claudeModel('claude-opus-5-5')).toEqual({ window: 1_000_000, long: 1_000_000 });
     expect(claudeModel('claude-sonnet-4-5-20250929')?.window).toBe(200_000);
     expect(claudeModel('us.anthropic.claude-sonnet-4-5-20250929-v1:0')?.window).toBe(200_000);

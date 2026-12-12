@@ -18,7 +18,7 @@ export class RunState {
     return this.#stopped;
   }
 
-  /** Started and not stopped: the time providers' timers and watches act. */
+  /** Started and not stopped: the time harnesses' timers and watches act. */
   running(): boolean {
     return this.#started && !this.#stopped;
   }

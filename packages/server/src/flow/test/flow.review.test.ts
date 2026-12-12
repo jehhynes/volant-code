@@ -2,21 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { groupOf } from '../../../../domain/src/list/group.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../../transitions/startsStore.js';
-import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
+import { HOUR, Rig, MINUTE, T0, issue, playbooks, settings } from './flowRig.js';
 
 // dev:question offers approval and done, so a resumed run can finish either way.
 const QUESTION = { 'dev:question': { description: 'Answer a question', reports: ['approval', 'done'], template: 'Answer {{ticket.title}}.' } };
 
 /** Polls, triages and starts issue `key` as work item `id` with dev:question, returning its session. */
-function running(h: Harness, key: string, id: number): string {
+function running(h: Rig, key: string, id: number): string {
   const [triage] = h.poll(...[...h.store.work.tickets('github').filter((ticket) => ticket.assigned).map((ticket) => issue(ticket.sourceKey)), issue(key)]);
   h.triaged(triage, 'dev:question');
 
   return h.started(h.act({ type: 'start', workItemId: id })[0]);
 }
 
-/** Work item `id` reports an approval at the harness's time, and its turn ends. */
-function ready(h: Harness, key: string, id: number): string {
+/** Work item `id` reports an approval at the rig's time, and its turn ends. */
+function ready(h: Rig, key: string, id: number): string {
   const session = running(h, key, id);
 
   h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
@@ -26,13 +26,13 @@ function ready(h: Harness, key: string, id: number): string {
   return session;
 }
 
-function groupOfItem(h: Harness, id: number) {
+function groupOfItem(h: Rig, id: number) {
   return groupOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id), triage: h.store.work.triagesFor(id).at(-1) ?? null });
 }
 
 describe('readyAt', () => {
   it('is set by the first approval report and kept in Ready for review through Approve, a question, a stop and a snooze', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 2 } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 2 } }) });
     const session = running(h, '1', 1);
 
     expect(h.item(1).readyAt).toBeNull();
@@ -68,7 +68,7 @@ describe('readyAt', () => {
   });
 
   it('keeps an approved work item queued for a slot in Ready for review, holding no slot until it starts', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 1 } }) });
     const first = ready(h, '1', 1);
     const other = running(h, '2', 2);
 
@@ -86,7 +86,7 @@ describe('readyAt', () => {
   });
 
   it('starts empty on a new work item for a returned ticket', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, QUESTION) });
+    const h = new Rig({ playbooks: playbooks(undefined, QUESTION) });
     ready(h, '1', 1);
     h.act({ type: 'mark-done', workItemId: 1 });
     h.poll(issue('1', false));

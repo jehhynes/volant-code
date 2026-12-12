@@ -142,7 +142,7 @@ describe('the boundary rule', () => {
     write(
       'packages/domain/src/a.ts',
       [
-        "import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';",
+        "import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';",
         "import { type ModelChoice } from '@volant/shared/routes/newSessionRoutes';",
         "export type Counts = import('@volant/shared/routes/sessionRoutes').BackgroundCounts;",
         "import { reportRoute } from '@volant/shared/routes/controlRoutes';",
@@ -192,12 +192,12 @@ describe('the boundary rule', () => {
   });
 
   it('refuses production code importing test code, by a relative path or a package subpath', () => {
-    write('packages/domain/src/a.ts', "import { PROVIDERS } from './providers/test/providers.js';\nimport { b } from './b.js';\n");
-    write('packages/server/src/a.ts', "import { PROVIDERS } from '@volant/domain/providers/test/providers';\n");
+    write('packages/domain/src/a.ts', "import { HARNESSES } from './harnesses/test/harnesses.js';\nimport { b } from './b.js';\n");
+    write('packages/server/src/a.ts', "import { HARNESSES } from '@volant/domain/harnesses/test/harnesses';\n");
 
     expect(checkBoundaries(root)).toEqual([
-      'packages/domain/src/a.ts imports ./providers/test/providers.js: production code imports no test code',
-      'packages/server/src/a.ts imports @volant/domain/providers/test/providers: production code imports no test code',
+      'packages/domain/src/a.ts imports ./harnesses/test/harnesses.js: production code imports no test code',
+      'packages/server/src/a.ts imports @volant/domain/harnesses/test/harnesses: production code imports no test code',
     ]);
   });
 
@@ -228,7 +228,7 @@ describe('the boundary rule', () => {
     write('packages/github/src/test/a.test.ts', "import { claude } from '@volant/claude';\nimport { githubLinkKinds } from '../../links.js';\n");
     write('packages/claude/src/test/a.test.ts', "import { githubLinkKinds } from '@volant/github/links';\nimport { view } from '../view.js';\n");
     write('packages/server/src/test/a.test.ts', "import { claude } from '@volant/claude';\nimport { github } from '@volant/github';\n");
-    write('packages/domain/src/providers/test/providers.ts', "import { CLAUDE } from '../../../../claude/src/provider.js';\n");
+    write('packages/domain/src/harnesses/test/harnesses.ts', "import { CLAUDE } from '../../../../claude/src/harness.js';\n");
     write('apps/server/test/a.test.ts', "import { claude } from '@volant/claude';\n");
     write('packages/web/test/helper.cjs', "const claude = require('../../claude');\n");
 
@@ -245,7 +245,7 @@ describe('the boundary rule', () => {
       'packages/web/scripts/check.mjs',
       "import { claude } from '@volant/claude';\nimport { icons } from '@volant/core/list/icons';\nimport { t } from '../../../tools/t.mjs';\nexport const isClaude = (p) => p === 'claude';\nexport const icon = markOf('codex');\n",
     );
-    write('packages/web/vitest.config.ts', "import { source } from '../../tools/vitest-source.js';\nexport const providers = ['claude', 'codex'] as const;\n");
+    write('packages/web/vitest.config.ts', "import { source } from '../../tools/vitest-source.js';\nexport const harnesses = ['claude', 'codex'] as const;\n");
     write('packages/claude/build.mjs', "export const self = (p) => p === 'claude';\n");
     write('apps/server/build.mjs', "import { claude } from '@volant/claude';\n");
 
@@ -255,14 +255,14 @@ describe('the boundary rule', () => {
   it("refuses an implementation's name in production code outside the modules and the composition roots, with a constant from another workspace", () => {
     write('packages/domain/src/sources.ts', "export const ADHOC_SOURCE = 'adhoc';\n");
     write('packages/web/src/a.ts', "import { ADHOC_SOURCE } from '@volant/domain/sources';\nexport const adhoc = (source: string) => source !== ADHOC_SOURCE;\nexport const start = () => run('schedule');\n");
-    write('packages/server/src/a.ts', "export const isCodex = (provider: string) => provider === 'codex';\n");
+    write('packages/server/src/a.ts', "export const isCodex = (harness: string) => harness === 'codex';\n");
     write('packages/claude/src/a.ts', "export const self = (p: string) => p === 'claude' && run('codex');\n");
     write('apps/server/src/a.ts', "export const isGithub = (p: string) => p === 'github' && run('claude');\n");
     write('packages/web/src/entry.ts', "export const isGithub = (p: string) => p === 'github';\n");
     write('packages/web/src/test/a.test.ts', "export const isGithub = (p: string) => p === 'github' && run('claude');\n");
 
     expect(checkBoundaries(root)).toEqual([
-      'packages/server/src/a.ts:1: names an implementation outside the modules (comparison): provider === \'codex\'',
+      'packages/server/src/a.ts:1: names an implementation outside the modules (comparison): harness === \'codex\'',
       'packages/web/src/a.ts:2: names an implementation outside the modules (comparison): source !== ADHOC_SOURCE',
       "packages/web/src/a.ts:3: names an implementation outside the modules (argument): 'schedule'",
     ]);
@@ -277,13 +277,13 @@ describe('namePlaces', () => {
     const text = [
       "if (session.codeMode === true && session.execution !== 'app-server') run();",
       "switch (source) { case 'github': break; case 'local': break; }",
-      "type Provider = 'claude' | 'codex';",
-      "export const PROVIDERS = ['claude', 'codex'] as const;",
+      "type Harness = 'claude' | 'codex';",
+      "export const HARNESSES = ['claude', 'codex'] as const;",
       "if (['adhoc', 'schedule'].includes(source)) skip();",
       'if (!(held.withoutCodeMode)) resume();',
       'const shown = codeMode ? 1 : 2;',
       'if (source == ADHOC_SOURCE) skip();',
-      "if (provider === ('claude')) run();",
+      "if (harness === ('claude')) run();",
       "if (session['codeMode']) run();",
       'type Source = typeof ADHOC_SOURCE | typeof flow.ADHOC_SOURCE;',
       'const SOURCES = [ADHOC_SOURCE] as const;',
@@ -299,7 +299,7 @@ describe('namePlaces', () => {
       'flag test: held.withoutCodeMode',
       'flag test: codeMode',
       'comparison: source == ADHOC_SOURCE',
-      "comparison: provider === ('claude')",
+      "comparison: harness === ('claude')",
       "flag test: session['codeMode']",
       'union: typeof ADHOC_SOURCE | typeof flow.ADHOC_SOURCE',
       'union: [ADHOC_SOURCE] as const',
@@ -307,19 +307,19 @@ describe('namePlaces', () => {
   });
 
   it('finds a name passed as a literal argument to a call or a constructor, with or without a type assertion', () => {
-    const text = ["start('claude');", 'providers.get(`codex`);', "new Host('github', 1);", "send(('zoho'));", "run({ execution: 'app-server' }, 'app-server');", "open('adhoc');", "open('schedule' as const);", "open('claude' satisfies string);"].join('\n');
+    const text = ["start('claude');", 'harnesses.get(`codex`);', "new Host('github', 1);", "send(('zoho'));", "run({ execution: 'app-server' }, 'app-server');", "open('adhoc');", "open('schedule' as const);", "open('claude' satisfies string);"].join('\n');
 
     expect(places(text)).toEqual(["argument: 'claude'", 'argument: `codex`', "argument: 'github'", "argument: ('zoho')", "argument: 'app-server'", "argument: 'adhoc'", "argument: 'schedule' as const", "argument: 'claude' satisfies string"]);
   });
 
   it('finds nothing for names that are not compared or passed as a literal, or for a constant that holds one passed as an argument', () => {
     const text = [
-      "const provider = 'claude';",
-      "const sessions = { provider: 'codex', codeMode: false, execution: null };",
-      "// provider === 'claude'",
-      "const note = \"provider === 'claude'\";",
+      "const harness = 'claude';",
+      "const sessions = { harness: 'codex', codeMode: false, execution: null };",
+      "// harness === 'claude'",
+      "const note = \"harness === 'claude'\";",
       "type Kind = 'local' | 'remote';",
-      "if (provider === 'other') run();",
+      "if (harness === 'other') run();",
       'const mode = session.codeMode;',
       "send({ codeMode: session.codeMode, execution: 'app-server' });",
       "entryPages('schedules', names);",
@@ -332,6 +332,6 @@ describe('namePlaces', () => {
   });
 
   it('parses JSX in a .tsx file', () => {
-    expect(places("export const A = () => <div>{provider === 'codex' ? 'Codex' : 'Claude'}</div>;", 'a.tsx')).toEqual(["comparison: provider === 'codex'"]);
+    expect(places("export const A = () => <div>{harness === 'codex' ? 'Codex' : 'Claude'}</div>;", 'a.tsx')).toEqual(["comparison: harness === 'codex'"]);
   });
 });

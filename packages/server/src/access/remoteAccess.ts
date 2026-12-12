@@ -1,4 +1,4 @@
-import type { Exec } from '@volant/domain/contract/provider';
+import type { Exec } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { RemoteAccess } from './pageAccess.js';
 import { tailscaleCli, tailscaleIdentity } from './tailscale.js';

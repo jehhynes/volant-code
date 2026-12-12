@@ -1,14 +1,14 @@
-import type { Session, SessionKind, SessionMode, Ticket, WorkItem, Worktree, PermissionMode, Provider } from '@volant/domain/model';
+import type { Session, SessionKind, SessionMode, Ticket, WorkItem, Worktree, PermissionMode, Harness } from '@volant/domain/model';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
-import type { ModeSupport, ProviderInstructions, SessionLaunch } from '@volant/domain/contract/provider';
-import { providerValues, startMode } from '@volant/domain/providers/provider';
-import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { ModeSupport, HarnessInstructions, SessionLaunch } from '@volant/domain/contract/harness';
+import { harnessValues, startMode } from '@volant/domain/harnesses/harness';
+import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import { repoOf, ticketRoot } from '@volant/domain/git/repo';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '@volant/domain/settings/template';
-import { itemProvider, nextStart } from '@volant/domain/transitions/starts';
+import { itemHarness, nextStart } from '@volant/domain/transitions/starts';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
 import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
 import { retryOffered } from '@volant/domain/list/group';
@@ -46,17 +46,17 @@ export function queueRecords(store: QueueStore, concurrency: number): QueueRecor
   return { concurrency, live: liveSessions(store) };
 }
 
-/** A queued work item with its ticket; `provider` is the provider its next session starts in. */
-export function queuedItem(store: QueueStore, item: WorkItem, provider: Provider): QueuedItem {
-  return { ...item, ticket: store.work.ticket(item.ticketId)!, provider };
+/** A queued work item with its ticket; `harness` is the harness its next session starts in. */
+export function queuedItem(store: QueueStore, item: WorkItem, harness: Harness): QueuedItem {
+  return { ...item, ticket: store.work.ticket(item.ticketId)!, harness };
 }
 
-/** The queue's records for the scheduler; `providerOf` names the provider a work item's next session starts in. */
-export function startRecords(store: QueueStore, concurrency: number, providerOf: (item: WorkItem) => Provider): StartRecords {
-  return { ...queueRecords(store, concurrency), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, providerOf(item))) };
+/** The queue's records for the scheduler; `harnessOf` names the harness a work item's next session starts in. */
+export function startRecords(store: QueueStore, concurrency: number, harnessOf: (item: WorkItem) => Harness): StartRecords {
+  return { ...queueRecords(store, concurrency), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, harnessOf(item))) };
 }
 
-/** The settings and provider choices a session's start reads. */
+/** The settings and harness choices a session's start reads. */
 export interface StartConfig {
   settings: Settings;
   playbooks: ReadonlyMap<string, Playbook>;
@@ -65,14 +65,14 @@ export interface StartConfig {
   /** The report tools, which decide the reports a session offers and apply those with a transition. */
   reports: Registry<ReportTool>;
   newSessionId(): string;
-  /** The choices of `provider` for a new session of it in `mode`, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
-  prepare(provider: Provider, mode: SessionMode): SessionLaunch;
-  /** The modes `provider`'s sessions run in; none for an unknown one. */
-  modes(provider: Provider): ModeSupport | undefined;
-  /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
-  providerSettings(provider: Provider): ProviderSettings | undefined;
-  /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
-  instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
+  /** The choices of `harness` for a new session of it in `mode`, such as IDs a restarted server finds it by (HarnessKind.prepare); none for an unknown one. */
+  prepare(harness: Harness, mode: SessionMode): SessionLaunch;
+  /** The modes `harness`'s sessions run in; none for an unknown one. */
+  modes(harness: Harness): ModeSupport | undefined;
+  /** The settings `harness` declares, which give a new session's permission mode and model; none for an unknown one. */
+  harnessSettings(harness: Harness): HarnessSettings | undefined;
+  /** What sessions of `harness` are told about asking the operator; none for an unknown one. */
+  instructions(harness: Harness): Pick<HarnessInstructions, 'questionReport' | 'ask'> | undefined;
   /** Whether a folder exists, so a worktree whose folder is gone neither counts as linked nor takes a session. */
   isFolder(path: string): boolean;
 }
@@ -119,15 +119,15 @@ export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, conte
 
 /**
  * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot. `fresh`, from New
- * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup,
- * with its model when not null. `setupIn`, from Retry in another provider, starts setup in that provider instead, never a task. Returns the
+ * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that harness instead, never a setup,
+ * with its model when not null. `setupIn`, from Retry in another harness, starts setup in that harness instead, never a task. Returns the
  * session's ID, or null when the work item failed instead.
  */
-export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; provider: Provider; model: string | null } | null = null, setupIn: Provider | null = null): string | null {
+export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; harness: Harness; model: string | null } | null = null, setupIn: Harness | null = null): string | null {
   const { now, settings } = context;
   const ticket = store.work.ticket(item.ticketId)!;
   const source = settings.sources[ticket.source];
-  const sessions = settings.sessions;
+  const defaultHarness = settings.models.default.harness;
   const playbook = item.playbook === null ? null : (context.playbooks.get(item.playbook) ?? null);
 
   if (item.playbook !== null && playbook === null) {
@@ -204,30 +204,30 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     prompt = rendered.text;
   }
 
-  // A playbook runs its sessions in its own provider, else sessions.provider, the one its permission mode and model were checked against
+  // A playbook runs its sessions in its own harness, else the default harness, the one its permission mode and model were checked against
   // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries. A setup session takes
   // none of the playbook's launch options, so it can run in another.
-  const provider = fresh?.provider ?? setupIn ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
-  const instructions = context.instructions(provider);
-  // A playbook's permission mode and model, and the work item's model, were chosen for the work item's own provider, so a new session in
+  const harness = fresh?.harness ?? setupIn ?? (playbook === null ? (item.harness ?? defaultHarness) : (playbook.harness ?? defaultHarness));
+  const instructions = context.instructions(harness);
+  // A playbook's permission mode and model, and the work item's model, were chosen for the work item's own harness, so a new session in
   // another takes the sessions' own.
-  const native = provider === itemProvider(settings, context.playbooks, item);
+  const native = harness === itemHarness(settings, context.playbooks, item);
   const launchPlaybook = native ? playbook : null;
   const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
-  const support = context.modes(provider);
-  const declared = context.providerSettings(provider);
-  // The mode kept on the work item for its next session, which a setup session leaves for the session after it. A provider that does not
+  const support = context.modes(harness);
+  const declared = context.harnessSettings(harness);
+  // The mode kept on the work item for its next session, which a setup session leaves for the session after it. A harness that does not
   // switch modes ignores it.
   const chosen = kind === 'setup' ? null : (item.mode ?? null);
-  // An unknown provider's start fails, so its mode is never used.
-  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, providerValues(sessions, declared), declared, support.run === 'switch' ? chosen : null);
+  // An unknown harness's start fails, so its mode is never used.
+  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, harnessValues(settings.harnesses, harness), declared, support.run === 'switch' ? chosen : null);
 
   // The kept choice is used once, cleared with the session's row and record in this transaction.
   if (kind !== 'setup' && item.mode != null) {
     store.work.updateWorkItem(item.id, { mode: null });
   }
   // Stored before the start, so a server restarted during it finds the session.
-  const launch = context.prepare(provider, mode);
+  const launch = context.prepare(harness, mode);
   // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it.
   const guided = kind === 'task' && !approved && fresh === null;
   const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
@@ -240,7 +240,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     id,
     workItemId: item.id,
     kind,
-    provider,
+    harness,
     nativeSessionId: launch.nativeSessionId ?? null,
     shortId: null,
     cwd,
@@ -257,7 +257,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     question: null,
     reports,
     retiredIds: [],
-    providerRecord: launch.providerRecord ?? null,
+    harnessRecord: launch.harnessRecord ?? null,
     launchId: launch.launchId ?? null,
     promptless: interactive && prompt === '',
   });
@@ -269,13 +269,13 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     sessionId: id,
     workItemId: item.id,
     kind,
-    provider,
+    harness,
     cwd,
     ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
     contract: sessionContract(id, context.report, reports, instructions?.ask ?? null, context.reports),
     name: interactive ? '' : sessionName(kind, item, ticket),
-    ...launchOptions(settings, launchPlaybook, kind, context.providerSettings(provider)),
+    ...launchOptions(settings, launchPlaybook, kind, harness, context.harnessSettings(harness)),
     ...(fresh?.model != null ? { model: fresh.model } : native && playbook === null && item.model != null ? { model: item.model } : {}),
     mode,
     ...launch,
@@ -289,7 +289,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
  * slot only while its work item runs, so a question, an approval, a block, Done and Snoozed do not stall the queue.
  */
 export function scheduleStarts(store: StartStore & QueueStore, context: StartContext): void {
-  const records = () => startRecords(store, context.settings.sessions.concurrency, (item) => itemProvider(context.settings, context.playbooks, item));
+  const records = () => startRecords(store, context.settings.sessions.concurrency, (item) => itemHarness(context.settings, context.playbooks, item));
 
   // Each start leaves its work item running, set up or failed, so it is no longer queued.
   for (let id = nextStart(records(), context.now); id !== null; id = nextStart(records(), context.now)) {

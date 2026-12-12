@@ -176,7 +176,7 @@ describe('a server with protocol-4 holder code and a protocol-3 holder still run
 
     closers.push(() => link.close());
 
-    // What a provider's `holder(true)` port returns (providerPorts.ts): the running holder, neither replaced nor asked to exit.
+    // What a harness's `holder(true)` port returns (harnessPorts.ts): the running holder, neither replaced nor asked to exit.
     const found = await link.find(true);
 
     expect('holder' in found && found.holder.welcome).toEqual({ protocol: 3, build: 'build-3', pid: HOLDER_PID });

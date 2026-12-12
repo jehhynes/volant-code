@@ -8,8 +8,8 @@ const css = stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[\s\S]*?\*\//
 const tokens = readFileSync(join(__dirname, '../tokens.css'), 'utf8');
 /** Every rule of page.css, nested ones written flat, with its selector list (an at-rule's prelude left out) and its declarations. */
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, prelude, body]) => ({ selectors: prelude!.replace(/^[\s\S]*@[^{]*$/, '').trim().split(/,(?![^()]*\))/).map((one) => one.trim()), body: body! }));
-/** A selector whose subject is an icon: a codicon, an SVG or source logo, a file icon, a row's mark or comment, or a provider's mark. */
-const ICON = /(?:\.codicon|\bsvg|\.source-logo|\.file-icon|-icon|\.mark|\.comment|\.provider|-mark)(?:[.:[][^ >+~]*)?$/;
+/** A selector whose subject is an icon: a codicon, an SVG or source logo, a file icon, a row's mark or comment, or a harness's mark. */
+const ICON = /(?:\.codicon|\bsvg|\.source-logo|\.file-icon|-icon|\.mark|\.comment|\.harness|-mark)(?:[.:[][^ >+~]*)?$/;
 
 /*
  * Segoe UI's metrics, as Chromium 155 reads the Windows 11 font (units of 2048 to the em): ascent 2210, descent 514, cap height 1434. Its line

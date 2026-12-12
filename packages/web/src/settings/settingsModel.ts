@@ -1,5 +1,5 @@
 import { type EditorConfig, type Issue, type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
-import { isObject, SEGMENT } from './fields.js';
+import { isObject, SEGMENT, withoutEmptyHarnesses } from './fields.js';
 import { ADVANCED } from './pages/advanced.js';
 import { APPEARANCE } from './pages/appearance.js';
 import { DEVICES } from './pages/devices.js';
@@ -180,8 +180,11 @@ export class EditorState {
     this.draftConfigDir = null;
   }
 
+  /** Whether the draft differs from the file; a harness's object that a cleared field left empty is no change. */
   get dirty(): boolean {
-    return this.draft !== null && JSON.stringify(this.draft) !== (this.config.settings.value === undefined ? 'null' : JSON.stringify(this.config.settings.value));
+    const file = this.config.settings.value;
+
+    return this.draft !== null && JSON.stringify(withoutEmptyHarnesses(this.draft)) !== (file === undefined ? 'null' : JSON.stringify(isObject(file) ? withoutEmptyHarnesses(file) : file));
   }
 
   /** Whether settings.json changed on disk, or the config folder changed, after the draft started, so the server refuses to save the draft. */

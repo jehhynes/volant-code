@@ -34,7 +34,7 @@ beforeEach(() => {
   writeFileSync(join(temp, CLAUDE, 'proj', SESSION, 'scratchpad', 'out.txt'), 'mine');
   writeFileSync(join(temp, CLAUDE, 'proj', SESSION, 'other.txt'), 'not the scratchpad');
   writeFileSync(join(temp, CLAUDE, 'proj', 'another-session', 'scratchpad', 'out.txt'), 'theirs');
-  roots = { cwd: work, folders: [work], providerRoots: () => scratchpadRoots({ nativeSessionId: SESSION, retiredIds: [] }, temp) };
+  roots = { cwd: work, folders: [work], harnessRoots: () => scratchpadRoots({ nativeSessionId: SESSION, retiredIds: [] }, temp) };
 });
 
 afterEach(() => {
@@ -83,10 +83,10 @@ describe('localRoots', () => {
     expect(localRoots({ folder: 'D:/f', cwd: null }, [], null, false, ['D:/wt', null, 'D:/repo'])).toEqual({ cwd: 'D:/f', folders: ['D:/f', 'D:/wt', 'D:/repo'] });
   });
 
-  it('reads roots supplied by an unfamiliar session provider only on this computer', async () => {
-    const session = { id: 's1', cwd: work, provider: 'acme' };
-    const providers = new Map([['acme', { localRoots: async () => [join(dir, 'outside')] }]]);
-    const rootsFor = (paired: boolean) => localRoots({ folder: work, cwd: work }, [session], session.id, paired, [], one => providers.get(one.provider)!.localRoots());
+  it('reads roots supplied by an unfamiliar session harness only on this computer', async () => {
+    const session = { id: 's1', cwd: work, harness: 'acme' };
+    const harnesses = new Map([['acme', { localRoots: async () => [join(dir, 'outside')] }]]);
+    const rootsFor = (paired: boolean) => localRoots({ folder: work, cwd: work }, [session], session.id, paired, [], one => harnesses.get(one.harness)!.localRoots());
     expect((await openLocalFile(rootsFor(false), join(dir, 'outside', 'secret.txt')))?.view.contents).toBe('secret');
     expect(await openLocalFile(rootsFor(true), join(dir, 'outside', 'secret.txt'))).toBeNull();
   });
@@ -182,7 +182,7 @@ describe('allowedPath', () => {
     expect(await allowedPath(roots, join(claude, SESSION, 'other.txt'))).toBeNull();
     expect(await allowedPath(roots, join(claude, SESSION))).toBeNull();
     expect(await allowedPath(roots, join(temp, CLAUDE))).toBeNull();
-    expect(await allowedPath({ ...roots, providerRoots: async () => [] }, join(claude, SESSION, 'scratchpad', 'out.txt'))).toBeNull();
+    expect(await allowedPath({ ...roots, harnessRoots: async () => [] }, join(claude, SESSION, 'scratchpad', 'out.txt'))).toBeNull();
   });
 
   it("refuses a scratchpad under the other platform's folder name", async () => {

@@ -1,25 +1,25 @@
-import type { Immediacy, LimitReading, ProviderRecord, Session, SessionMode, SessionState, Severity, PermissionMode, Provider } from '../model.js';
+import type { Immediacy, LimitReading, HarnessRecord, Session, SessionMode, SessionState, Severity, PermissionMode, Harness } from '../model.js';
 import type { Field } from '@volant/shared/settings/field';
-import type { ConversationProvider } from './conversation.js';
+import type { ConversationHarness } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
-import type { ModelChoice, ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { ModelChoice, HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
-import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { FocusPage } from './source.js';
 import type { CarriedEntry } from '../conversation/handoff.js';
 
 /**
- * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
- * start finds it. `providerRecord` is the provider's own record of how it runs the session, which only the provider reads.
+ * What a harness chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
+ * start finds it. `harnessRecord` is the harness's own record of how it runs the session, which only the harness reads.
  */
 export interface SessionLaunch {
   nativeSessionId?: string;
   launchId?: string;
-  providerRecord?: ProviderRecord;
+  harnessRecord?: HarnessRecord;
 }
 
-/** What a provider's sessions are told about asking the operator and the conversation view. */
-export interface ProviderInstructions {
+/** What a harness's sessions are told about asking the operator and the conversation view. */
+export interface HarnessInstructions {
   /** Whether its sessions are offered the question report, which they wait on once their turn ends. */
   questionReport: boolean;
   /** The report contract's closing paragraph: how to ask the operator. */
@@ -28,10 +28,10 @@ export interface ProviderInstructions {
   rules: { view: string; ask: string };
 }
 
-/** A provider's own settings: the value of each field it declares (`ProviderSettings.fields`), by the field's key. */
-export type ProviderValues = Readonly<Record<string, unknown>>;
+/** A harness's own settings: the value of each field it declares (`HarnessSettings.fields`), by the field's key. */
+export type HarnessValues = Readonly<Record<string, unknown>>;
 
-/** How a session's terminal looks and is reached, which the page and the server use without running provider code. */
+/** How a session's terminal looks and is reached, which the page and the server use without running harness code. */
 export interface TerminalDescriptor {
   lightColors: TerminalColorMap;
   /**
@@ -57,12 +57,12 @@ export interface TerminalPrompt {
 }
 
 /**
- * What a session waits on the operator to answer, from its stored state; questions and approvals a provider asks through its own protocol come
+ * What a session waits on the operator to answer, from its stored state; questions and approvals a harness asks through its own protocol come
  * from its conversation adapter (`ConversationAdapter.requests`).
  */
 export type PendingInteraction = TerminalPrompt;
 
-/** The modes a provider's sessions run in. */
+/** The modes a harness's sessions run in. */
 export type ModeSupport =
   /** Both at once on every session: structured drives it and the terminal is a second client. */
   | { run: 'together' }
@@ -79,13 +79,13 @@ export type SessionModes =
   | { run: 'switch'; mode: SessionMode; switchRefusal: string | null };
 
 /**
- * What the server shows and offers for a session that only its provider knows, from the stored session alone: rows, the read model, the console,
- * the conversation view and History read it instead of the provider's own fields.
+ * What the server shows and offers for a session that only its harness knows, from the stored session alone: rows, the read model, the console,
+ * the conversation view and History read it instead of the harness's own fields.
  */
-export interface ProviderSessionView {
+export interface HarnessSessionView {
   /** Its short ID as the page shows it. */
   displayId: string | null;
-  /** Its console terminal, as its provider draws and reaches it; absent without one. */
+  /** Its console terminal, as its harness draws and reaches it; absent without one. */
   console?: TerminalDescriptor;
   /** A message sent to it once it has ended resumes it first. */
   messageResumes: boolean;
@@ -102,7 +102,7 @@ export interface ProviderSessionView {
   noMessages: string | null;
   /** Why the page has no console for it; null when it has one. */
   noConsole: string | null;
-  /** The modes it runs in; its `run` always equals its provider's `modes.run`, and `sessionViewOf` treats a mismatch as no provider. */
+  /** The modes it runs in; its `run` always equals its harness's `modes.run`, and `sessionViewOf` treats a mismatch as no harness. */
   modes: SessionModes;
   /**
    * Who continues it after a usage limit when its CLI waits for the reset itself (`LimitReading.cli`), as the row and History say it; null
@@ -111,13 +111,13 @@ export interface ProviderSessionView {
   limitContinues: string | null;
 }
 
-/** What the server knows of a provider without running it: enough to check settings.json and draw its settings and sessions. */
-export interface ProviderDeclaration extends Omit<ProviderDescriptor, 'id'> {
-  settings: ProviderSettings;
-  /** Whether a model name is one of its models, so triage in another provider uses that provider's default model instead. */
+/** What the server knows of a harness without running it: enough to check settings.json and draw its settings and sessions. */
+export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
+  settings: HarnessSettings;
+  /** Whether a model name is one of its models, so triage in another harness uses that harness's default model instead. */
   ownsModel(model: string): boolean;
   /** A session of it as the server shows it; it reads the stored session only. */
-  view(session: Session): ProviderSessionView;
+  view(session: Session): HarnessSessionView;
   /** The modes its sessions run in, which the server checks against its members at startup (`checkModes`). */
   modes: ModeSupport;
   /** The variables of its sessions' shells that the report command sends to the server, by which it tells the copy that ran it; none when it tells none. */
@@ -127,17 +127,17 @@ export interface ProviderDeclaration extends Omit<ProviderDescriptor, 'id'> {
 }
 
 /**
- * What a session's provider needs to stop it, which travels in the stop action because Delete removes the session's row before the stop runs.
- * Only the provider's own `stop` reads `data`.
+ * What a session's harness needs to stop it, which travels in the stop action because Delete removes the session's row before the stop runs.
+ * Only the harness's own `stop` reads `data`.
  */
 export interface StopTarget {
   sessionId: string;
-  /** The registered provider's ID. */
-  provider: string;
+  /** The registered harness's ID. */
+  harness: string;
   shortId: string | null;
   /** The launch the stop was run under, which its writes to the session check again; set by the server. */
   launchId?: string | null;
-  /** How the provider runs the session, in its own form; absent for its default. */
+  /** How the harness runs the session, in its own form; absent for its default. */
   data?: unknown;
 }
 
@@ -148,7 +148,7 @@ export interface StopTarget {
  */
 export type SessionTerminal = { kind: 'session'; id: string } | { kind: 'client'; id: string; open(): Promise<void>; close(): Promise<void> };
 
-/** What the server can do with one session through its provider; an operation the session cannot do is left out. */
+/** What the server can do with one session through its harness; an operation the session cannot do is left out. */
 export interface SessionOps {
   /** Resumes the ended session without a terminal: why not, or null. */
   resume?(): Promise<string | null>;
@@ -170,8 +170,8 @@ export interface Restored {
 }
 
 /** An agent a session can run in. The server registers each by its ID; what knows the agent's CLI stays in its package. */
-export interface ProviderKind extends ProviderDeclaration {
-  /** The operations the session's provider can run on it now, from the stored session. */
+export interface HarnessKind extends HarnessDeclaration {
+  /** The operations the session's harness can run on it now, from the stored session. */
   session(session: Session): SessionOps;
   /** Extra folders this session may read through local file links; paired devices never use them. None when absent. */
   localRoots?(session: Session): Promise<readonly string[]>;
@@ -182,7 +182,7 @@ export interface ProviderKind extends ProviderDeclaration {
   stopTarget(session: Session): StopTarget | null;
   /**
    * Stops or releases the session the action names, whose row Delete may have removed, and passes the result to
-   * `settle`, which reports it to the flow. A release the provider puts off or skips, as while a terminal is attached, settles nothing.
+   * `settle`, which reports it to the flow. A release the harness puts off or skips, as while a terminal is attached, settles nothing.
    */
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
   /**
@@ -202,16 +202,16 @@ export interface ProviderKind extends ProviderDeclaration {
   /** Stops the timers and watches it started and closes its connections, once no operation of the server uses them; never ends a session. */
   close(): void;
   /** Whether the server finds its CLI. */
-  available(settings: ProviderValues): Promise<boolean>;
+  available(settings: HarnessValues): Promise<boolean>;
   /**
    * Its configured model, '' for its CLI's default, and the New session form's choices; `named` holds the other models settings.json
-   * names that may be its own: the triage model and its task playbooks' models, without those another registered provider owns.
+   * names that may be its own: the triage model and its task playbooks' models, without those another registered harness owns.
    */
-  models(settings: ProviderValues, named: readonly string[]): Promise<{ configured: string; choices: ModelChoice[] }>;
+  models(settings: HarnessValues, named: readonly string[]): Promise<{ configured: string; choices: ModelChoice[] }>;
   /** Triage in its CLI. */
-  classify(input: ClassifyInput, settings: ProviderValues): Promise<ClassifyResult>;
+  classify(input: ClassifyInput, settings: HarnessValues): Promise<ClassifyResult>;
   /** Its choices for a new session in `mode`, with `newUuid` for the IDs it picks; no side effect. */
-  prepare(settings: ProviderValues, newUuid: () => string, mode: SessionMode): SessionLaunch;
+  prepare(settings: HarnessValues, newUuid: () => string, mode: SessionMode): SessionLaunch;
   /**
    * Starts a session with what `prepare` chose and resolves once it runs. A start that may have run without confirmation resolves `pending` and never
    * an error, so it is not retried while it may run; the server fails a start that throws.
@@ -234,7 +234,7 @@ export interface ProviderKind extends ProviderDeclaration {
   interactiveRefusal(): string | null;
   /** Whether the server follows its sessions' turns now, without which their conversation is read-only, as Claude's while Install hooks is off. */
   followsTurns(): boolean;
-  instructions: ProviderInstructions;
+  instructions: HarnessInstructions;
   /**
    * What its session-start hook gives `session`, the session of it the hook's native ID names, again after a compaction or a resume;
    * null for none.
@@ -242,7 +242,7 @@ export interface ProviderKind extends ProviderDeclaration {
   restore(session: Session, source: 'compact' | 'resume'): Restored | null;
   /**
    * The user and assistant messages and the tool calls of a session of it, oldest first, as text, read from its CLI's own transcript, for
-   * Continue on another provider…; none for a session that never started; why not when the transcript cannot be read.
+   * Continue in another harness…; none for a session that never started; why not when the transcript cannot be read.
    */
   exportConversation(session: Session): Promise<CarriedEntry[] | { error: string }>;
   /** The context window of its model `model`, in tokens, as its CLI gives it; null when it gives none. */
@@ -268,7 +268,7 @@ export type ClassifyResult = { playbook: string; immediacy: Immediacy | null; se
 
 export type LiveState = Exclude<SessionState, 'starting' | 'ended'>;
 
-/** A Volant Code session on a successful read of its provider's sessions, with the state its provider's fast signal gives, or the read's. */
+/** A Volant Code session on a successful read of its harness's sessions, with the state its harness's fast signal gives, or the read's. */
 export interface ObservedSession {
   sessionId: string;
   state: LiveState;
@@ -296,10 +296,10 @@ export interface IdentityChange {
   limit?: LimitReading;
 }
 
-/** What a provider tells the flow about its sessions (`ProviderPorts.send`). */
-export type ProviderEvent =
+/** What a harness tells the flow about its sessions (`HarnessPorts.send`). */
+export type HarnessEvent =
   /**
-   * A live session's state from its provider's fast signal; `limit`: what the provider read about the limit a turn ended at. `launchId`: the
+   * A live session's state from its harness's fast signal; `limit`: what the harness read about the limit a turn ended at. `launchId`: the
    * launch it was read from, so one from a launch the session no longer runs under changes nothing.
    */
   | { type: 'state-observed'; sessionId: string; state: LiveState; detail: string | null; limit?: LimitReading | null; launchId?: string }
@@ -307,7 +307,7 @@ export type ProviderEvent =
   | { type: 'limit-found'; sessionId: string; limit: LimitReading; launchId?: string }
   /** The process the server held for the session is gone, with why, such as its terminal holder stopping; `launchId` as for `state-observed`. */
   | { type: 'session-ended'; sessionId: string; cause: string; launchId?: string }
-  /** The held session has been idle past its provider's idle limit, so the server ends it. */
+  /** The held session has been idle past its harness's idle limit, so the server ends it. */
   | { type: 'idle-release'; sessionId: string }
   /**
    * A resume of this ended session is about to start under this launch, stored first so a server restart during the spawn can recognize it.
@@ -318,12 +318,12 @@ export type ProviderEvent =
   /** A step of a switch of the session's mode that a restarted server's recovery settles (§10.2); applied only on its expected launch and record. */
   | { type: 'mode-switch'; sessionId: string; step: SwitchStep };
 
-/** A session's start as its provider runs it, with the provider's choices for it (`prepare`). */
+/** A session's start as its harness runs it, with the harness's choices for it (`prepare`). */
 export type StartAction = {
   sessionId: string;
   workItemId: number;
-  /** The provider that starts it. */
-  provider: Provider;
+  /** The harness that starts it. */
+  harness: Harness;
   cwd: string;
   /** The first message. */
   prompt: string;
@@ -332,7 +332,7 @@ export type StartAction = {
   name: string;
   permissionMode: PermissionMode;
   model: string | null;
-  /** The mode it starts in: one of its provider's modes, and for `together`, `structured`, which drives it. */
+  /** The mode it starts in: one of its harness's modes, and for `together`, `structured`, which drives it. */
   mode: SessionMode;
 } & SessionLaunch;
 
@@ -349,16 +349,16 @@ export interface SwitchAction {
 }
 
 /**
- * A step of a switch (§10.2), with the record the provider built for it. The flow applies it in one transaction only while the session's launch
+ * A step of a switch (§10.2), with the record the harness built for it. The flow applies it in one transaction only while the session's launch
  * is `expectedLaunch` and its stored record is `previousRecord`, so a step of a switch that recovery or another operation moved on changes
  * nothing. `done` moves the session to `launchId`; `failed` with `ended` ends the session, whose old process is gone and new one never ran.
  */
 export type SwitchStep =
-  | { step: 'begun'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; providerRecord: ProviderRecord }
-  | { step: 'ended-old'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; providerRecord: ProviderRecord }
+  | { step: 'begun'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; harnessRecord: HarnessRecord }
+  | { step: 'ended-old'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; harnessRecord: HarnessRecord }
   /** `startPrompt`: the new leg waits on a prompt before it starts; the session waits with this state detail, as a start's `startPrompt`. */
-  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; launchId: string; providerRecord: ProviderRecord; startPrompt?: string }
-  | { step: 'failed'; to: SessionMode; expectedLaunch: string; previousRecord: ProviderRecord | null; error: string; ended?: true; providerRecord: ProviderRecord };
+  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; launchId: string; harnessRecord: HarnessRecord; startPrompt?: string }
+  | { step: 'failed'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; error: string; ended?: true; harnessRecord: HarnessRecord };
 
 export type StopReason = 'operator' | 'release';
 
@@ -372,12 +372,12 @@ export interface StopFailure { error: string; cancelled?: true }
 
 /**
  * `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers on the page or in its Console tab; its value
- * is the state detail the session waits with, which its provider's view reads.
+ * is the state detail the session waits with, which its harness's view reads.
  */
 /** `launchId`: the launch of a Code Mode session's process. */
 export type StartResult = { shortId: string; nativeSessionId: string; startPrompt?: string; launchId?: string; pending?: string } | { error: string };
 
-/** The session a runner's stop acts on; a deleted session's row is gone, so the provider passes what the runner needs. */
+/** The session a runner's stop acts on; a deleted session's row is gone, so the harness passes what the runner needs. */
 export interface SessionTarget {
   sessionId: string;
   shortId: string | null;
@@ -388,7 +388,7 @@ export interface SessionTarget {
 }
 
 /**
- * What a session's hook marker, or the provider's other fast signals, say without starting a process: when it was last written, and the live
+ * What a session's hook marker, or the harness's other fast signals, say without starting a process: when it was last written, and the live
  * state it gives, or null when it sets none.
  */
 export interface MarkerReading {
@@ -404,7 +404,7 @@ export type Reconciled =
   | { sessionId: string; failed: string }
   | { sessionId: string; pending: string; attention?: true; clearable?: true };
 
-/** Starts, observes and stops the sessions of one agent provider. */
+/** Starts, observes and stops the sessions of one agent harness. */
 export interface SessionRunner {
   /**
    * Starts a session and resolves once it runs. A start that may have run without confirmation, such as one whose request's answer was lost,
@@ -428,7 +428,7 @@ export interface SessionRunner {
    * confirm the spawn, which may have run.
    */
   resumeHeld?(
-    session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord'>,
     permissionMode: PermissionMode,
     label: string,
     launchId?: string,
@@ -441,11 +441,11 @@ export interface SessionRunner {
   stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null>;
   /** Settles the sessions a server that stopped left `starting`, after a restart. */
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
-  /** Installs Volant Code's hooks for the provider, and has the provider trust them when it must; returns the error to show, or null. */
+  /** Installs Volant Code's hooks for the harness, and has the harness trust them when it must; returns the error to show, or null. */
   installHooks(): Promise<string | null>;
 }
 
-/** What one read of a provider's started sessions found; a session the read looked at and lists nowhere has ended. */
+/** What one read of a harness's started sessions found; a session the read looked at and lists nowhere has ended. */
 export interface Observations {
   sessions: ObservedSession[];
   /** Held processes' new native IDs, which replace their sessions'. */
@@ -459,7 +459,7 @@ export interface Observations {
   unobserved: string[];
   /**
    * When the operator last typed in the own terminal of each listed session that waits on its usage limit, which the server's own typing never
-   * sets: null for never. Absent when the provider's sessions have no terminal of their own; a session whose terminal could not be read is left out.
+   * sets: null for never. Absent when the harness's sessions have no terminal of their own; a session whose terminal could not be read is left out.
    */
   typedAt?: Record<string, number | null>;
 }
@@ -484,7 +484,7 @@ export interface ExecOptions {
 /** Runs a CLI without a shell, so a prompt's leading slash command reaches it unchanged. */
 export type Exec = (file: string, args: string[], options: ExecOptions) => Promise<ExecResult>;
 
-/** Reads the name a provider's CLI gives its sessions, from the files the CLI keeps; null while it has named a session nothing. */
+/** Reads the name a harness's CLI gives its sessions, from the files the CLI keeps; null while it has named a session nothing. */
 export interface TitleReader {
   title(session: Pick<Session, 'nativeSessionId' | 'retiredIds' | 'cwd'>): string | null;
 }
@@ -526,33 +526,33 @@ export interface SessionLanesPort {
 }
 
 /**
- * What the server gives a provider when it registers it, the same for every provider: the settings, the store's
+ * What the server gives a harness when it registers it, the same for every harness: the settings, the store's
  * sessions, the terminal holder, the session lanes and the flow, each as the narrow call its parts use. `Holder` is what a lookup of the terminal
  * holder answers, the holder package's `HolderLookup`, a parameter so this package needs none of the holder's types.
  */
-export interface ProviderPorts<Holder> {
+export interface HarnessPorts<Holder> {
   /** The operator's home folder, where a CLI keeps its own files unless `env` moves them. */
   osHome: string;
   /** The server's environment variables, such as one that moves a CLI's own folder. */
   env: Readonly<Record<string, string | undefined>>;
   volantFolder: string;
   exec: Exec;
-  /** The provider's own settings, as settings.json holds them now. */
-  values(): ProviderValues;
+  /** The harness's own settings, as settings.json holds them now. */
+  values(): HarnessValues;
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   /** Whether Install hooks is on. */
   hooks(): boolean;
-  /** Whether the server has finished its startup and not begun to stop; a provider's timers and watches act only then. */
+  /** Whether the server has finished its startup and not begun to stop; a harness's timers and watches act only then. */
   running(): boolean;
   /** How long a session the server keeps may stay idle before it is released; a start flag can set a shorter limit for tests and live acceptance. */
   idleMs: number;
   sessions: {
     session(id: string): Session | null;
-    /** The started sessions, and those of them that have not ended, of every provider. */
+    /** The started sessions, and those of them that have not ended, of every harness. */
     started(): Session[];
     active(): Session[];
-    /** The latest session of this provider with the native ID. */
+    /** The latest session of this harness with the native ID. */
     byNativeId(nativeSessionId: string): Session | null;
     /** The native session IDs of every session the store holds, retired ones included. */
     nativeIds(): Set<string>;
@@ -560,8 +560,8 @@ export interface ProviderPorts<Holder> {
     latest(session: Session): boolean;
     /** Whether the session is its work item's latest and the work item is not done, so a client outside Volant Code may continue it. */
     revivable(session: Session): boolean;
-    /** Stores the native IDs a running session gave and the provider's own record of it; nothing for a deleted session. */
-    update(id: string, fields: Partial<Pick<Session, 'nativeSessionId' | 'shortId' | 'providerRecord'>>): void;
+    /** Stores the native IDs a running session gave and the harness's own record of it; nothing for a deleted session. */
+    update(id: string, fields: Partial<Pick<Session, 'nativeSessionId' | 'shortId' | 'harnessRecord'>>): void;
   };
   /** The work item's key, `<source> <source key>`, which the holder lists with a terminal; null for a work item that is gone. */
   workItemKey(workItemId: number): string | null;
@@ -589,7 +589,7 @@ export interface ProviderPorts<Holder> {
   /** Reads every session's state again. */
   readRoster(): Promise<void>;
   /** Applies an event to the flow. */
-  send(event: ProviderEvent): void;
+  send(event: HarnessEvent): void;
   /** Runs `work` as an operation the server's restart waits for, named by `reason`. */
   run<T>(reason: string, work: () => Promise<T>): Promise<T>;
   /** Runs `work` as such an operation that no caller waits for; its failure is logged. */
@@ -600,21 +600,21 @@ export interface ProviderPorts<Holder> {
   log(line: string, level?: LogLevel): void;
 }
 
-/** A registered provider as it runs: its operations, its conversation adapter, and the reader of the titles its CLI gives sessions. */
-export interface ProviderRuntime extends Omit<ProviderKind, keyof ProviderDeclaration>, ConversationProvider {
+/** A registered harness as it runs: its operations, its conversation adapter, and the reader of the titles its CLI gives sessions. */
+export interface HarnessRuntime extends Omit<HarnessKind, keyof HarnessDeclaration>, ConversationHarness {
   titles: TitleReader;
 }
 
-/** A provider as the composition root registers it: its declaration, and what builds it from the server's ports. */
-export interface ProviderContribution<Holder> extends ProviderDeclaration {
-  create(ports: ProviderPorts<Holder>): ProviderRuntime;
+/** A harness as the composition root registers it: its declaration, and what builds it from the server's ports. */
+export interface HarnessContribution<Holder> extends HarnessDeclaration {
+  create(ports: HarnessPorts<Holder>): HarnessRuntime;
 }
 
-/** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
-export type ProviderDeclarations = readonly (readonly [string, ProviderDeclaration])[];
+/** The registered harnesses' declarations, by ID, in registration order; the first is the default `models.default.harness`. */
+export type HarnessDeclarations = readonly (readonly [string, HarnessDeclaration])[];
 
-/** The providers the composition root registers, by ID, in registration order. */
-export type ProviderContributions<Holder> = readonly (readonly [string, ProviderContribution<Holder>])[];
+/** The harnesses the composition root registers, by ID, in registration order. */
+export type HarnessContributions<Holder> = readonly (readonly [string, HarnessContribution<Holder>])[];
 
 export interface PlaybookChoice {
   name: string;

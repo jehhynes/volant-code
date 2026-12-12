@@ -1,4 +1,4 @@
-// A tool call an agent waits on the operator to allow, as the session's view carries it to the page and the providers' contract declares it.
+// A tool call an agent waits on the operator to allow, as the session's view carries it to the page and the harnesses' contract declares it.
 import { arrayOf, booleanSchema, absentOr, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '../routes/schema.js';
 import type { Schema } from '../routes/schema.js';
 
@@ -7,10 +7,10 @@ export type DecisionKind = 'allow-once' | 'allow-always' | 'deny';
 
 /** An answer a permission request offers, as its button shows it. */
 export interface PermissionDecision {
-  /** Opaque, unique within the request; the provider keeps what it maps to. */
+  /** Opaque, unique within the request; the harness keeps what it maps to. */
   id: string;
   kind: DecisionKind;
-  /** The button, from the provider: "Allow once", "Allow `node *` in this project", "Deny", "Deny and stop". */
+  /** The button, from the harness: "Allow once", "Allow `node *` in this project", "Deny", "Deny and stop". */
   label: string;
   /** For a deny that takes the operator's words: the field's placeholder. */
   reason?: { placeholder: string };
@@ -25,10 +25,10 @@ export interface PermissionCard {
   /** The whole input, such as an edit's diff or a plan; the screen's lines for a prompt the page cannot answer; null when the summary says it all. */
   detail: string | null;
   asker: { kind: 'main' } | { kind: 'agent'; label: string };
-  /** Why the agent asked, when its provider says. */
+  /** Why the agent asked, when its harness says. */
   why: string | null;
   since: number;
-  /** When the agent blocks it itself, by the deadline its provider shows; null when it shows none. */
+  /** When the agent blocks it itself, by the deadline its harness shows; null when it shows none. */
   expires: number | null;
   decisions: PermissionDecision[];
   /** The prompt has choices the card leaves out, such as a change of permission mode, for the "More choices in the Console" note. */

@@ -2,7 +2,7 @@ import { contractLines } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
 import type { Registry } from '@volant/shared/registry';
 import type { FocusPage } from '../contract/source.js';
-import type { PlaybookChoice } from '../contract/provider.js';
+import type { PlaybookChoice } from '../contract/harness.js';
 
 export type TemplateResult = { text: string } | { error: string };
 
@@ -79,8 +79,8 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 
 /**
  * The report contract, which the session gets as appended system prompt and again after each compaction, because a skill does not
- * know its session ID or the report commands. It lists only the reports the session may send, then `ask`, the provider's paragraph
- * on how to ask the operator; null, for a provider not registered, leaves it out.
+ * know its session ID or the report commands. It lists only the reports the session may send, then `ask`, the harness's paragraph
+ * on how to ask the operator; null, for a harness not registered, leaves it out.
  */
 export function sessionContract(sessionId: string, report: string, reports: readonly string[], ask: string | null, tools: Registry<ReportTool>): string {
   const lines = contractLines(tools, reports);

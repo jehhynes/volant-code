@@ -6,23 +6,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -97,23 +103,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "codex",
           "concurrency": 10,
-          "permissionMode": "acceptEdits",
-          "model": "opus",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "/opt/claude/bin/claude",
-          "codexPath": "/opt/codex/bin/codex",
           "nodePath": "C:/nodejs/node.exe",
-          "codex": {
-            "permissionMode": "plan",
-            "model": "gpt-6"
-          },
           "installHooks": false,
-          "autoStart": true,
-          "codeMode": true
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "codex"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "opus",
+            "permissionMode": "acceptEdits",
+            "mode": "terminal",
+            "path": "/opt/claude/bin/claude",
+            "codeMode": true
+          },
+          "codex": {
+            "path": "/opt/codex/bin/codex",
+            "model": "gpt-6",
+            "permissionMode": "plan"
+          }
         },
         "triage": {
           "model": "claude-sonnet-5",
@@ -171,23 +183,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "manual",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "manual",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -248,23 +266,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "codex",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "bypassPermissions",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "codex"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "bypassPermissions"
+          }
         },
         "triage": {
           "model": "",
@@ -337,23 +361,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -426,23 +456,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -502,23 +538,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -580,23 +622,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -657,23 +705,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -734,23 +788,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -813,23 +873,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -892,23 +958,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -1024,23 +1096,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -1092,7 +1170,7 @@
           "kind": "task",
           "autoStart": false,
           "requiresWorktree": false,
-          "provider": null,
+          "harness": null,
           "permissionMode": "manual",
           "model": null,
           "reports": [],
@@ -1107,7 +1185,7 @@
           "kind": "task",
           "autoStart": false,
           "requiresWorktree": false,
-          "provider": "claude",
+          "harness": "claude",
           "permissionMode": "plan",
           "model": "opus",
           "reports": [],
@@ -1122,7 +1200,7 @@
           "kind": "task",
           "autoStart": false,
           "requiresWorktree": false,
-          "provider": "codex",
+          "harness": "codex",
           "permissionMode": "auto",
           "model": "gpt-6",
           "reports": [],
@@ -1137,7 +1215,7 @@
           "kind": "task",
           "autoStart": false,
           "requiresWorktree": false,
-          "provider": null,
+          "harness": null,
           "permissionMode": null,
           "model": null,
           "reports": [],
@@ -1220,23 +1298,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "codex",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "codex"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",
@@ -1287,7 +1371,7 @@
           "kind": "task",
           "autoStart": false,
           "requiresWorktree": false,
-          "provider": "claude",
+          "harness": "claude",
           "permissionMode": "manual",
           "model": null,
           "reports": [],
@@ -1302,7 +1386,7 @@
           "kind": "task",
           "autoStart": false,
           "requiresWorktree": false,
-          "provider": null,
+          "harness": null,
           "permissionMode": "plan",
           "model": null,
           "reports": [],
@@ -1322,12 +1406,12 @@
       "playbookErrors": [
         {
           "name": "dev:manual",
-          "error": "sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+          "error": "models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
         }
       ]
     },
     "check": [
-      "playbooks.dev:manual: sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+      "playbooks.dev:manual: models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
     ]
   },
   {
@@ -1348,23 +1432,29 @@
       "settings": {
         "plugins": [],
         "sessions": {
-          "provider": "claude",
           "concurrency": 2,
-          "permissionMode": "auto",
-          "model": "",
-          "claude": {
-            "mode": "terminal"
-          },
-          "claudePath": "claude",
-          "codexPath": "codex",
           "nodePath": "node",
-          "codex": {
-            "permissionMode": "auto",
-            "model": ""
-          },
           "installHooks": true,
-          "autoStart": true,
-          "codeMode": false
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          }
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "path": "claude",
+            "codeMode": false
+          },
+          "codex": {
+            "path": "codex",
+            "model": "",
+            "permissionMode": "auto"
+          }
         },
         "triage": {
           "model": "",

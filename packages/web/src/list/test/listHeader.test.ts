@@ -4,9 +4,10 @@ import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
 import { FOLDER_CHECK_MS, OTHER_FOLDER, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
+import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
-import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
+import { GITHUB_ICON, HARNESSES, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 
 import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -666,7 +667,7 @@ describe('the list header', () => {
     const { page, source } = start();
     const read = (version: string, concurrency: number) => ({
       status: 200,
-      body: { settings: { path: 'C:/s.json', version, value: { sessions: { concurrency } }, error: null }, providers: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' },
+      body: { settings: { path: 'C:/s.json', version, value: { sessions: { concurrency } }, error: null }, harnesses: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' },
     });
     const concurrency = () => root.querySelector<HTMLInputElement>('[data-path="sessions.concurrency"] input')!;
 
@@ -836,29 +837,29 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("offers Mode for a provider whose sessions switch, starting at its setting's mode, and sends a mode only when another is chosen", async () => {
+  it("offers Mode for a harness whose sessions switch, starting at its setting's mode, and sends a mode only when another is chosen", async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, modes: { claude: { default: 'terminal' }, codex: null } } };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: { ...HARNESSES_ANSWER, modes: { claude: { default: 'terminal' }, codex: null } } };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/gizmos', run: 'now' } };
     await openForm(source);
 
     expect(root.querySelector<HTMLSelectElement>('[data-field="mode"]')!.value).toBe('terminal');
-    await click('[data-provider="codex"]');
+    await click('[data-harness="codex"]');
     expect(root.querySelector('[data-field="mode"]')).toBeNull();
-    await click('[data-provider="claude"]');
+    await click('[data-harness="claude"]');
     await change('[data-field="mode"]', 'structured');
     await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sent('page-new-session')[0]?.body).toMatchObject({ provider: 'claude', mode: 'structured' });
+    expect(sent('page-new-session')[0]?.body).toMatchObject({ harness: 'claude', provider: 'claude', mode: 'structured' });
     page.close();
   });
   const PLACES = { recent: ['D:/git/gizmos'], repos: [{ name: 'widgets', folder: 'D:/git/widgets' }, { name: 'support', folder: 'D:/git/support' }], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
-  const PROVIDERS_ANSWER = {
-    defaultProvider: 'claude',
-    providers: PROVIDERS,
+  const HARNESSES_ANSWER = {
+    defaultHarness: 'claude',
+    harnesses: HARNESSES,
     models: { claude: 'sonnet', codex: '' },
     modelChoices: { claude: [{ id: 'opus', label: 'opus' }, { id: 'sonnet', label: 'sonnet' }], codex: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] },
     modes: { claude: null, codex: null },
@@ -880,7 +881,7 @@ describe('the list header', () => {
       await click(selector);
     };
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     await hello(source, { header: header() });
     // Not inside the list's column, whose drawer and phone views would stack or hide it.
@@ -899,19 +900,19 @@ describe('the list header', () => {
     page.close();
   });
 
-  it('opens one New session form from the + button, on the folder used last, the default provider and Default model', async () => {
+  it('opens one New session form from the + button, on the folder used last, the default harness and Default model', async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/gizmos', run: 'now' } };
     await openForm(source);
 
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/gizmos');
-    expect([...root.querySelectorAll('.provider-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
-    // Each provider's mark, as the conversation dropdown draws it.
-    expect([...root.querySelectorAll('.provider-option .provider-option-mark svg path')]).toHaveLength(2);
+    expect([...root.querySelectorAll('.harness-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
+    // Each harness's mark, as the conversation dropdown draws it.
+    expect([...root.querySelectorAll('.harness-option .harness-option-mark svg path')]).toHaveLength(2);
     expect([...root.querySelectorAll('[data-field="model"] option')].map((one) => one.textContent)).toEqual(['Default (sonnet)', 'opus', 'sonnet', 'Other…']);
     expect(root.querySelector<HTMLTextAreaElement>('[data-field="prompt"]')!.placeholder).toBe('Optional. Leave empty to start without a message.');
     // No message, no Run as; no schedules, no More options.
@@ -919,10 +920,10 @@ describe('the list header', () => {
     expect(root.querySelector('.more-options')).toBeNull();
     expect(go().textContent).toBe('Start');
 
-    // Codex has its own models, and its Default names the provider's own.
-    await click('[data-provider="codex"]');
+    // Codex has its own models, and its Default names the harness's own.
+    await click('[data-harness="codex"]');
     expect([...root.querySelectorAll('[data-field="model"] option')].map((one) => one.textContent)).toEqual(["Default (Codex's default)", 'GPT-6.2 Sol', 'Other…']);
-    await click('[data-provider="claude"]');
+    await click('[data-harness="claude"]');
     // Other… shows a box; Start waits for a name in it.
     await change('[data-field="model"]', OTHER_MODEL);
     expect(go().disabled).toBe(true);
@@ -931,7 +932,7 @@ describe('the list header', () => {
     await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/gizmos', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
+    expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/gizmos', harness: 'claude', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
     expect(sent('select').at(-1)?.body['workItemId']).toBe(11);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     // More Actions no longer makes work.
@@ -944,7 +945,7 @@ describe('the list header', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: ['d:\\git\\support'] } };
     answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/elsewhere', run: 'now' } };
     await openForm(source);
@@ -990,7 +991,7 @@ describe('the list header', () => {
   it('shows Folder alone with no repository listed, saying where to add them', async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: { ...PLACES, repos: [] } };
     await openForm(source, { repos: [] });
 
@@ -1003,13 +1004,13 @@ describe('the list header', () => {
   it('shows Run as once there is a message, sends a task for either task choice and remembers the choice on this device, keeping a refusal in the form', async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, providers: [PROVIDERS[1]], defaultProvider: 'claude' } };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: [HARNESSES[1]], defaultHarness: 'claude' } };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 409, body: { error: 'Code Mode sessions need hooks.' } };
     await openForm(source);
 
-    // One provider installed: no switch, and that provider.
-    expect(root.querySelector('.provider-switch')).toBeNull();
+    // One harness installed: no switch, and that harness.
+    expect(root.querySelector('.harness-switch')).toBeNull();
     await change('[data-field="prompt"]', '  Find why the inbox badge counts archived threads.  ');
     expect([...root.querySelectorAll('.run-as .dialog-choice')].map((one) => one.textContent)).toEqual(['Interactive, start now', 'Task, queue to start', 'Task, wait for me to start it']);
     expect(root.querySelector<HTMLInputElement>('[data-field="run"][value="now"]')!.checked).toBe(true);
@@ -1018,7 +1019,7 @@ describe('the list header', () => {
     await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sent('page-new-session')[0]?.body).toMatchObject({ provider: 'codex', model: null, prompt: 'Find why the inbox badge counts archived threads.', run: 'wait' });
+    expect(sent('page-new-session')[0]?.body).toMatchObject({ harness: 'codex', provider: 'codex', model: null, prompt: 'Find why the inbox badge counts archived threads.', run: 'wait' });
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('Code Mode sessions need hooks.');
     expect(localStorage.getItem(RUN_AS_KEY)).toBeNull();
 
@@ -1049,7 +1050,7 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("clears a start's refusal when the folder or provider changes, by typing, from the folder list or from Browse…, and keeps a failed provider lookup", async () => {
+  it("clears a start's refusal when the folder or harness changes, by typing, from the folder list or from Browse…, and keeps a failed harness lookup", async () => {
     const { page, source } = start();
     const refusal = () => root.querySelector('#list-dialog p.dialog-error')?.textContent ?? null;
     const refuse = async () => {
@@ -1059,7 +1060,7 @@ describe('the list header', () => {
       expect(refusal()).toBe('The folder D:/git/gone does not exist.');
     };
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 400, body: { error: 'The folder D:/git/gone does not exist.' } };
     await openForm(source, { schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
@@ -1088,7 +1089,7 @@ describe('the list header', () => {
     await click('[data-action="list-more-options"]');
     await click('[data-action="list-more-options"]');
     expect(refusal()).toBe('The folder D:/git/gone does not exist.');
-    await click('[data-provider="codex"]');
+    await click('[data-harness="codex"]');
     expect(refusal()).toBeNull();
 
     // A refusal that comes after the folder changed answered the folder before, so it does not show.
@@ -1103,9 +1104,9 @@ describe('the list header', () => {
     expect(refusal()).toBeNull();
     expect(go().disabled).toBe(false);
 
-    // The provider lookup's failure is no answer to a folder, so it stays.
+    // The harness lookup's failure is no answer to a folder, so it stays.
     await click('[data-action="list-dialog-cancel"]');
-    answers['/providers'] = { status: 500, body: { error: 'The server is busy.' } };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 500, body: { error: 'The server is busy.' } };
     answers['/page-folders'] = { status: 200, body: PLACES };
     await click('[data-action="list-new-session"]');
     await flush();
@@ -1120,7 +1121,7 @@ describe('the list header', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     await hello(source);
     await click('[data-action="list-new-session"]');
@@ -1156,7 +1157,7 @@ describe('the list header', () => {
     const { page, source } = start();
     let refuse: () => void = () => {};
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     await hello(source);
     await click('[data-action="list-new-session"]');
@@ -1186,7 +1187,7 @@ describe('the list header', () => {
   it('says what to do in two sentences for a folder without subfolders', async () => {
     const { page, source } = start(false);
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: { ...PLACES, computer: [] } };
     await openForm(source);
     await change('[data-field="folder"]', '');
@@ -1203,7 +1204,7 @@ describe('the list header', () => {
   it("browses the server's folders from Browse… and uses the chosen one, saying a paired device is limited", async () => {
     const { page, source } = start(false);
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: { ...PLACES, computer: [] } };
     await openForm(source);
     // Typing opens the list; with no folder, Browse… starts at the starting places.
@@ -1257,7 +1258,7 @@ describe('the list header', () => {
     const { page, source } = start();
     let answer!: () => void;
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER, wait: new Promise<void>((resolve) => (answer = resolve)) };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER, wait: new Promise<void>((resolve) => (answer = resolve)) };
     answers['/page-folders'] = { status: 200, body: { recent: [], repos: [], worktrees: [], computer: [] } };
     await hello(source, { header: header({ repos: [{ name: 'before', folder: 'D:/git/before' }] }) });
     await click('[data-action="list-new-session"]');
@@ -1273,7 +1274,7 @@ describe('the list header', () => {
   it('runs nothing when Run is pressed for a schedule the list no longer has, and says why', async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-adhoc'] = { status: 200, body: { done: true, workItemId: 21 } };
     await openForm(source, { schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
@@ -1292,10 +1293,10 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("runs a schedule now from More options, hiding the other fields, and reports a provider lookup that failed", async () => {
+  it("runs a schedule now from More options, hiding the other fields, and reports a harness lookup that failed", async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 500, body: { error: 'The server is busy.' } };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 500, body: { error: 'The server is busy.' } };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-adhoc'] = { status: 200, body: { done: true, workItemId: 21 } };
     await openForm(source, { schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
@@ -1309,7 +1310,7 @@ describe('the list header', () => {
     expect(root.querySelector('[data-field="prompt"]')).toBeNull();
     expect(go().textContent).toBe('Run');
     expect(go().disabled).toBe(false);
-    // A refused run shows its refusal; going back to a New session shows the provider lookup's failure again.
+    // A refused run shows its refusal; going back to a New session shows the harness lookup's failure again.
     answers['/page-adhoc'] = { status: 409, body: { error: 'nightly is already running.' } };
     await click('[data-action="list-dialog-go"]');
     await flush();
@@ -1337,26 +1338,26 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("shows an answer of the New session form's routes the page cannot read as a failure, never as providers, folders or a work item", async () => {
+  it("shows an answer of the New session form's routes the page cannot read as a failure, never as harnesses, folders or a work item", async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, providers: [{ id: 'claude', label: 'Claude' }] } };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: [{ id: 'claude', label: 'Claude' }] } };
     answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: 'D:/git/gizmos' } };
     await openForm(source);
 
-    expect(root.querySelector('.provider-option')).toBeNull();
+    expect(root.querySelector('.harness-option')).toBeNull();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     // With no places, the folder is the header's first repository, not the unread answer's.
     expect(root.querySelector<HTMLSelectElement>('[data-field="repo"]')!.value).toBe('w1');
     expect(root.querySelector('.repo-folder')?.textContent).toBe('D:/w1');
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/providers answered in another form: harnesses: \[0\] icon: /));
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-folders answered in another form: recent: /));
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rendered();
 
     // A made work item the page cannot read keeps the form open with the failure and opens nothing.
-    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/gizmos', run: 'now' } };
     await openForm(source);
@@ -1367,7 +1368,7 @@ describe('the list header', () => {
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     expect(sent('select')).toHaveLength(0);
     expect(warn.mock.calls.map(([line]) => line)).toEqual([
-      expect.stringMatching(/^Volant Code: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /),
+      expect.stringMatching(/^Volant Code: \/v1\/conversation\/providers answered in another form: harnesses: \[0\] icon: /),
       expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-folders answered in another form: recent: /),
       expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-new-session answered in another form: workItemId: /),
     ]);

@@ -4,12 +4,12 @@ import { MESSAGES } from '../flow.js';
 import { failedAtTriage } from '../../../../domain/src/list/group.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../../transitions/startsStore.js';
-import { Harness, T0, issue, playbooks, settings } from './flowHarness.js';
+import { Rig, T0, issue, playbooks, settings } from './flowRig.js';
 import { CONTRACT, QUESTION_REPORTS, FINISH, BOTH, only } from './flowFixtures.js';
 
 describe('sessions', () => {
   it.each([true, false])('sets a pending-start warning and clears only its own warning on failure: %s', matching => {
-    const h = new Harness();
+    const h = new Rig();
     const start = only(h.act({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true }), 'start-session');
     h.act({ type: 'session-start-pending', sessionId: start.sessionId, message: 'Unconfirmed start' });
     expect(h.store.sessions.session(start.sessionId)?.stateDetail).toBe('Unconfirmed start');
@@ -23,7 +23,7 @@ describe('sessions', () => {
     expect(h.item(start.workItemId).warning).toBe(matching ? null : 'Keep this warning');
   });
 
-  function running(h: Harness, key = '1', playbook = 'dev:question'): { item: number; session: string } {
+  function running(h: Rig, key = '1', playbook = 'dev:question'): { item: number; session: string } {
     const [triage] = h.poll(...[...h.store.work.tickets('github').filter((t) => t.assigned).map((t) => issue(t.sourceKey)), issue(key)]);
     const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
     h.triaged(triage, playbook);
@@ -33,13 +33,13 @@ describe('sessions', () => {
   }
 
   it('finishes the work item on a done report, and asks once to release its session, which a new turn leaves pending', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     expect(h.report(session, { kind: 'done' }).actions).toEqual([]);
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session', warning: null });
 
-    const release = { type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'release' };
+    const release = { type: 'stop-session', sessionId: session, harness: 'claude', shortId: 'abc12345', reason: 'release' };
 
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null })).toEqual([]);
     expect(h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null })).toEqual([release]);
@@ -53,7 +53,7 @@ describe('sessions', () => {
   });
 
   it('keeps a done report whose ticket is still assigned open until the recheck, which blocks it while the ticket stays assigned', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     expect(h.report(session, { kind: 'done', assigned: true })).toEqual({ actions: [], refused: null });
@@ -71,7 +71,7 @@ describe('sessions', () => {
   });
 
   it('finishes a done report on a recheck that lists the ticket unassigned', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
@@ -81,7 +81,7 @@ describe('sessions', () => {
   });
 
   it('finishes an unconfirmed or blocked done report when the ticket leaves while its session is still active', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const a = running(h, '1', 'dev:finish');
     h.report(a.session, { kind: 'done', assigned: true });
     h.act({ type: 'state-observed', sessionId: a.session, state: 'idle', detail: null });
@@ -102,7 +102,7 @@ describe('sessions', () => {
   });
 
   it('keeps an approval reported after an unconfirmed done report open when the ticket leaves or the recheck arrives', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, BOTH) });
+    const h = new Rig({ playbooks: playbooks(undefined, BOTH) });
     const { item, session } = running(h, '1', 'dev:both');
 
     h.report(session, { kind: 'done', assigned: true });
@@ -118,7 +118,7 @@ describe('sessions', () => {
   });
 
   it('drops an unconfirmed done report when the operator resumes its session, and settles only the later report', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
@@ -144,7 +144,7 @@ describe('sessions', () => {
   });
 
   it('drops the done check of a blocked work item whose session the operator resumes', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -160,7 +160,7 @@ describe('sessions', () => {
 
   it('ignores a recheck after the operator resumes an ended session into a question, after an approval and a done report', () => {
     const both = { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } };
-    const h = new Harness({ playbooks: playbooks(undefined, both) });
+    const h = new Rig({ playbooks: playbooks(undefined, both) });
     const { item, session } = running(h, '1', 'dev:both');
 
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
@@ -177,7 +177,7 @@ describe('sessions', () => {
   });
 
   it('ignores a recheck after Mark done', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
@@ -192,7 +192,7 @@ describe('sessions', () => {
 
   it('settles a done report that follows an approval in the same turn, keeping the approval when it blocks', () => {
     const both = { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } };
-    const h = new Harness({ playbooks: playbooks(undefined, both) });
+    const h = new Rig({ playbooks: playbooks(undefined, both) });
     const a = running(h, '1', 'dev:both');
     const b = running(h, '2', 'dev:both');
 
@@ -210,7 +210,7 @@ describe('sessions', () => {
     expect(h.approval(b.item)).toMatchObject({ prompt: '/publish' });
   });
   it('blocks on a turn that ends without a report, a failed turn, or a session that ends, but not while it waits on the operator', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const a = running(h, '1', 'dev:finish');
     h.act({ type: 'state-observed', sessionId: a.session, state: 'waiting', detail: null });
     expect(h.item(a.item)).toMatchObject({ status: 'running', error: null });
@@ -225,7 +225,7 @@ describe('sessions', () => {
     h.act({ type: 'state-observed', sessionId: b.session, state: 'failed', detail: 'server_error' });
     expect(h.item(b.item)).toMatchObject({ status: 'blocked', error: 'The turn failed: server_error.' });
 
-    const c = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const c = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const d = running(c, '3', 'dev:finish');
     c.act({ type: 'roster', sessions: [] });
     expect(c.item(d.item)).toMatchObject({ status: 'blocked', error: 'The session ended without reporting done.' });
@@ -233,7 +233,7 @@ describe('sessions', () => {
   });
 
   it('takes liveness from the roster: markers never revive an ended session, the roster does', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'waiting', detail: null }] });
@@ -251,7 +251,7 @@ describe('sessions', () => {
   });
 
   it('returns a blocked work item to running when its session is resumed after release', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
 
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -264,7 +264,7 @@ describe('sessions', () => {
   });
 
   it('never releases a session resumed after its process ended, such as in a VS Code tab', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
 
     h.act({ type: 'stop', workItemId: item });
@@ -277,7 +277,7 @@ describe('sessions', () => {
   });
 
   it('leaves a starting session alone until its start is confirmed', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
@@ -289,7 +289,7 @@ describe('sessions', () => {
   });
 
   it("fails a start with Claude's message, and Retry starts a new session with the prompt rendered for it", () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const first = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
@@ -310,7 +310,7 @@ describe('sessions', () => {
   });
 
   it('applies only reports from the latest session', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.now += 10;
@@ -340,7 +340,7 @@ describe('sessions', () => {
   });
 
   it("starts a session's turn when it runs again after a turn ended, not when it waits mid-turn", () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { session } = running(h, '1', 'dev:finish');
     const started = h.store.sessions.session(session)!.turnAt;
 
@@ -356,7 +356,7 @@ describe('sessions', () => {
   });
 
   it('hands a work item to another task playbook in its namespace, and refuses any other', () => {
-    const h = new Harness({
+    const h = new Rig({
       playbooks: playbooks(undefined, { 'dev:other': { description: 'Route it', reports: ['done', 'playbook'], template: 'Route {{ticket.sourceKey}}.' }, 'dev:triage': { description: 'Dev triage', kind: 'triage', template: 'Classify it.' } }),
     });
     const { item, session } = running(h, '1', 'dev:other');
@@ -379,7 +379,7 @@ describe('sessions', () => {
   });
 
   it('refuses a report the session was not offered, and ends a session that cannot report done or approval as finished, for review', () => {
-    const h = new Harness();
+    const h = new Rig();
     const a = running(h, '1');
 
     expect(h.store.sessions.session(a.session)?.reports).toEqual(QUESTION_REPORTS);
@@ -395,7 +395,7 @@ describe('sessions', () => {
     expect(h.item(a.item).readyAt).toBeNull();
 
     // A playbook with no reports: its turn ending is the normal finish, ready for review.
-    const read = () => new Harness({ playbooks: playbooks(undefined, { 'dev:read': { description: 'Read it', template: 'Read {{ticket.sourceKey}}.' } }) });
+    const read = () => new Rig({ playbooks: playbooks(undefined, { 'dev:read': { description: 'Read it', template: 'Read {{ticket.sourceKey}}.' } }) });
     const g = read();
     const b = running(g, '2', 'dev:read');
 
@@ -426,13 +426,13 @@ describe('sessions', () => {
   });
 
   it('refuses a report for an unknown session', () => {
-    const h = new Harness();
+    const h = new Rig();
 
     expect(h.report('s9', { kind: 'stage', stage: 'x' })).toEqual({ actions: [], refused: 'Unknown session s9.' });
   });
 
   it('keeps reports after the operator marks a work item done from reopening it', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
 
     h.act({ type: 'mark-done', workItemId: item });
@@ -441,14 +441,14 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator' });
     expect(h.send({ type: 'mark-done', workItemId: item }).refused).toBe('The work item is done.');
 
-    expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
+    expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, harness: 'claude', shortId: 'abc12345', reason: 'operator' }]);
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator', error: null });
     expect(h.store.sessions.session(session)?.state).toBe('ended');
   });
 
   it('reopens a work item whose session reported done mid-turn as running, so the turn end without a done report blocks it', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
     h.report(session, { kind: 'done' });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
@@ -466,7 +466,7 @@ describe('sessions', () => {
   });
 
   it('reopens a work item whose session turn ended as finished, and a resume runs it again', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
     h.report(session, { kind: 'done' });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -487,7 +487,7 @@ describe('sessions', () => {
   });
 
   it('reopens a work item marked done before it started as unstarted', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     h.act({ type: 'mark-done', workItemId: 1 });
@@ -497,7 +497,7 @@ describe('sessions', () => {
   });
 
   it('clears a stopped outcome on reopen, so the resumed turn settles the work item and frees its slot', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
     h.act({ type: 'stop', workItemId: item });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
@@ -514,7 +514,7 @@ describe('sessions', () => {
   });
 
   it('refuses to reopen a work item whose ticket another session handles', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.triaged(h.poll(issue('7'))[0], 'dev:question');
     h.act({ type: 'mark-done', workItemId: 1 });
     const sessionId = h.started(h.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0]);
@@ -526,7 +526,7 @@ describe('sessions', () => {
   });
 
   it('reopens a work item whose approval was never approved as awaiting it, holding it through a turn', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
     h.report(session, { kind: 'approval', prompt: '/release-case #1', summary: 'release', report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -559,7 +559,7 @@ describe('sessions', () => {
   });
 
   it('runs an ad-hoc task’s approved prompt in its chosen folder after it reports a worktree', () => {
-    const h = new Harness();
+    const h = new Rig();
     const repoRoot = 'D:/repo';
     const session = h.started(only(h.act({ type: 'adhoc', prompt: 'Prepare the change', repoRoot, start: true }), 'start-session'));
     h.report(session, { kind: 'worktree', path: 'D:/wt/change', branch: 'change' });
@@ -573,7 +573,7 @@ describe('sessions', () => {
   });
 
   it('reopens an approved run that reported done as finished, so Approve is not offered again', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
     h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -588,7 +588,7 @@ describe('sessions', () => {
   });
 
   it('keeps no approval when an approved run is marked done while it runs, so Reopen does not offer Approve again', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = running(h);
     h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -605,7 +605,7 @@ describe('sessions', () => {
   });
 
   it('reopens a session that reported approval and then done as finished, because its done report covers the publication', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } }) });
     const { item, session } = running(h, '1', 'dev:both');
     expect(h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null }).refused).toBeNull();
     expect(h.item(item).status).toBe('awaiting-approval');
@@ -619,7 +619,7 @@ describe('sessions', () => {
   });
 
   it('reopens as finished when a done report after an approval is settled by the ticket leaving', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, BOTH) });
+    const h = new Rig({ playbooks: playbooks(undefined, BOTH) });
     const { item, session } = running(h, '1', 'dev:both');
     h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -639,7 +639,7 @@ describe('sessions', () => {
   });
 
   it('reopens an approved run marked done before it started as awaiting approval', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
     const { item, session } = running(h);
     h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -658,7 +658,7 @@ describe('sessions', () => {
   });
 
   it('starts the playbook, not the approval, once an approved run marked done during its setup is reopened', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:ask': { description: 'Ask first', reports: ['approval', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:ask': { description: 'Ask first', reports: ['approval', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' } }) });
     const { item, session } = running(h, '1', 'dev:ask');
     h.report(session, { kind: 'playbook', playbook: 'dev:develop' });
     h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
@@ -685,7 +685,7 @@ describe('sessions', () => {
   });
 
   it('refuses to reopen an open work item or one its ticket has moved past', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item } = running(h);
 
     expect(h.send({ type: 'reopen', workItemId: item }).refused).toBe('The work item is not done.');

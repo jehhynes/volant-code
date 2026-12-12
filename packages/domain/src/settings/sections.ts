@@ -1,5 +1,5 @@
 // The settings.json sections the server owns: one declaration of each key, which the server's parse and the web page's Settings
-// both read. Sources' and providers' own keys come from their declarations (`SourcePlugin.settings.fields`, `ProviderSettings.fields`).
+// both read. Sources' and harnesses' own keys come from their declarations (`SourcePlugin.settings.fields`, `HarnessSettings.fields`).
 import { SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
 import { DEFAULT_HOLD_KEY } from '@volant/shared/settings/keyCombo';
@@ -21,9 +21,11 @@ export const SCHEDULE_PERIODS = ['day', 'week', 'month'] as const;
 
 export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
 
-/** The `sessions` keys every agent shares; each provider declares its own. `provider`'s choices are the registered providers. */
+/** `models.default`'s keys. `harness`'s choices are the registered harnesses. */
+export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label: 'Default harness', type: 'select', help: 'The harness playbook and ad-hoc sessions run in.' }];
+
+/** The `sessions` keys every harness shares; each harness declares its own under `harnesses.<id>`. */
 export const SESSIONS_FIELDS: readonly Field[] = [
-  { key: 'provider', label: 'Default agent', type: 'select', help: 'The agent playbook and ad-hoc sessions run in.' },
   { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
   {
     key: 'autoStart',
@@ -37,7 +39,7 @@ export const SESSIONS_FIELDS: readonly Field[] = [
 ];
 
 export const TRIAGE_FIELDS: readonly Field[] = [
-  { key: 'model', label: 'Model', type: 'text', help: 'Triage runs in the default agent, with its default model when this names another agent’s model.', default: '', hint: "Agent's default" },
+  { key: 'model', label: 'Model', type: 'text', help: 'Triage runs in the default harness, with its default model when this names another harness’s model.', default: '', hint: "The harness's default" },
   { key: 'concurrency', label: 'Triage concurrency', type: 'integer', default: 2, min: 1 },
   { key: 'timeoutSeconds', label: 'Triage timeout', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
 ];

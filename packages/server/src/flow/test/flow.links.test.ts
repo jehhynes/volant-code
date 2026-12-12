@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { importanceRank } from '../../../../domain/src/model.js';
-import { Harness, issue, playbooks } from './flowHarness.js';
+import { Rig, issue, playbooks } from './flowRig.js';
 
 describe('link reports', () => {
   it('stores links on the ticket, replaces the label of a repeated target, and keeps them for a returned ticket', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:finish');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
@@ -27,7 +27,7 @@ describe('link reports', () => {
   });
 
   it('stores the links a source found when triage succeeds, and none from a late result', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const pr = { label: 'Pull request #2', target: 'https://github.com/o/r/pull/2' };
 
@@ -44,7 +44,7 @@ describe('link reports', () => {
   });
 
   it('keeps a mentioned link mentioned until a session reports it, and a later triage does not mention it again', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
     const [triage] = h.poll(issue('1'));
     const named = { label: 'Issue #5', target: 'https://github.com/o/r/issues/5', mentioned: true };
     const other = { label: 'Issue #6', target: 'https://github.com/o/r/issues/6', mentioned: true };
@@ -74,7 +74,7 @@ describe('link reports', () => {
   });
 
   it('refuses a link from an unknown session', () => {
-    expect(new Harness().send({ type: 'report', sessionId: 'nope', report: { kind: 'link', label: 'x', target: 'https://x' } }).refused).toBe('Unknown session nope.');
+    expect(new Rig().send({ type: 'report', sessionId: 'nope', report: { kind: 'link', label: 'x', target: 'https://x' } }).refused).toBe('Unknown session nope.');
   });
 });
 

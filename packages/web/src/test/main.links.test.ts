@@ -5,9 +5,10 @@ import { loadMermaid, startPage } from '../main.js';
 import { LINK_ANSWER_MS } from '../tabs/linksFeature.js';
 import { rendered } from './rendered.js';
 import { showToast } from '../shell/toast.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, extensionHost, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, extensionHost, FakeSource, HARNESSES, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
+import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -68,7 +69,7 @@ describe('the page in use', () => {
   };
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
     {
-  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: PROVIDERS }, ...patch });
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, ...patch });
   await rendered();
 };
 
@@ -377,13 +378,13 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("shows a session's permission prompt from its screen under its provider's title while it waits, and presses the option clicked for that prompt", async () => {
+  it("shows a session's permission prompt from its screen under its harness's title while it waits, and presses the option clicked for that prompt", async () => {
     const { page, source } = start();
     const prompt = { id: 'p1', lines: [' Bash command', ' echo hi', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', ' Esc to cancel'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false };
 
     answers['/prompt-key'] = { status: 200, body: { done: true } };
     answers['/prompt'] = { status: 200, body: { prompt } };
-    await hello(source, { sessions: [session({ provider: 'claude', state: 'waiting', waitingFor: 'permission', interactions: [{ shape: 'terminal-prompt', title: 'Claude wants to run a command' }] })] });
+    await hello(source, { sessions: [session({ harness: 'claude', state: 'waiting', waitingFor: 'permission', interactions: [{ shape: 'terminal-prompt', title: 'Claude wants to run a command' }] })] });
     await flush();
     await flush();
     expect(posts.find((post) => post.url.endsWith('/prompt'))?.body).toMatchObject({ sessionId: 's', scopeGen: 3 });
@@ -411,7 +412,7 @@ describe('the page in use', () => {
 
     answers['/prompt-key'] = { status: 200, body: { done: true } };
     answers['/prompt'] = { status: 200, body: { prompt } };
-    await hello(source, { sessions: [session({ provider: 'claude', state: 'waiting', waitingFor: 'start-prompt', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks you' }] })] });
+    await hello(source, { sessions: [session({ harness: 'claude', state: 'waiting', waitingFor: 'start-prompt', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks you' }] })] });
     await flush();
     await flush();
     expect([...root.querySelectorAll('.prompt-card [data-prompt-key]')].map((button) => button.textContent)).toEqual(['1 No, exit', '2 Yes, I trust this folder', 'Cancel (Esc)']);
@@ -423,18 +424,18 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("reads no screen for a waiting session whose provider sends no terminal prompt, and names the provider that asks in its terminal", async () => {
+  it("reads no screen for a waiting session whose harness sends no terminal prompt, and names the harness that asks in its terminal", async () => {
     const { page, source } = start();
 
     answers['/prompt'] = { status: 200, body: { prompt: { id: 'p3', lines: [' Do you want to proceed?'], options: [{ key: '1', label: 'Yes', selected: true }], next: false } } };
-    await hello(source, { sessions: [session({ provider: 'claude', state: 'waiting', waitingFor: 'permission' })] });
+    await hello(source, { sessions: [session({ harness: 'claude', state: 'waiting', waitingFor: 'permission' })] });
     await flush();
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/prompt'))).toEqual([]);
     expect(root.querySelector('.prompt-card')).toBeNull();
     expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it there.');
 
-    source.emit('session', { session: session({ provider: 'codex', state: 'waiting', waitingFor: 'permission' }) });
+    source.emit('session', { session: session({ harness: 'codex', state: 'waiting', waitingFor: 'permission' }) });
     await rendered();
     await flush();
     expect(root.querySelector('.working-detail')!.textContent).toBe('Codex asks in its terminal; answer it there.');
@@ -451,9 +452,9 @@ describe('the page in use', () => {
     };
     const draftPosts = () => posts.filter((post) => post.url.endsWith('/page-session'));
 
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'codex', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } };
+    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: { defaultHarness: 'codex', harnesses: HARNESSES, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } };
     answers['/page-session'] = { status: 200, body: { workItemId: 1, sessionId: 's2' } };
-    await hello(source, { sessions: [session({ provider: 'claude' })] });
+    await hello(source, { sessions: [session({ harness: 'claude' })] });
     await typed('The work item draft');
     await click('[data-action="picker"]');
     expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'New session in this work item…']);
@@ -491,7 +492,7 @@ describe('the page in use', () => {
     await click('button.send');
     await flush();
     await flush();
-    expect(draftPosts().map((post) => post.body)).toMatchObject([{ pageKey: 'pk', scopeGen: 3, provider: 'claude', text: 'First message' }]);
+    expect(draftPosts().map((post) => post.body)).toMatchObject([{ pageKey: 'pk', scopeGen: 3, harness: 'claude', text: 'First message' }]);
     expect(root.querySelector('.draft-note')).toBeNull();
     expect(root.querySelector('#panel .new-draft')).toBeNull();
     expect(input.value).toBe('The work item draft');
@@ -770,7 +771,7 @@ describe('the page in use', () => {
       linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => {
         if (url.endsWith('/page-settings-read')) {
-          return { status: 200, ok: true, json: async () => ({ settings: { path: 'C:/s.json', version: 'v1', value: { web: { iframeBrowser: true } }, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: 'C:/c' }) };
+          return { status: 200, ok: true, json: async () => ({ settings: { path: 'C:/s.json', version: 'v1', value: { web: { iframeBrowser: true } }, error: null }, harnesses: [], harnessLabels: {}, harnessSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: 'C:/c' }) };
         }
         if (url.endsWith('/page-settings-check')) {
           return { status: 200, ok: true, json: async () => ({ issues: [] }) };

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MarkerReading, ObservedSession, ProviderEvent, SessionRunner } from '@volant/domain/contract/provider';
+import type { MarkerReading, ObservedSession, HarnessEvent, SessionRunner } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
 import { ClaudeSignals, LIMIT_READ_MS } from '../signals.js';
@@ -19,9 +19,9 @@ const usage = { type: 'assistant', message: { content: [{ type: 'text', text: "Y
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: NOW - 1_000,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: NOW - 1_000,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
+    retiredIds: [], harnessRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 
@@ -37,7 +37,7 @@ afterEach(() => {
  */
 function signals(sessions: Session[], markers: { held?: Record<string, MarkerReading> } = {}, reads: { held?: SessionRunner['observe'] } = {}) {
   const projects = mkdtempSync(join(tmpdir(), 'volant-signals-'));
-  const sent: ProviderEvent[] = [];
+  const sent: HarnessEvent[] = [];
   const logs: string[] = [];
   const gone: Array<() => void> = [];
   let now = NOW;
@@ -122,9 +122,9 @@ describe("Claude's signals", () => {
     expect((await unread.signals.observe([held])).identities).toEqual([expect.objectContaining({ nativeSessionId: 'native-3', limit: UNREAD_LIMIT })]);
   });
 
-  it("asks for no marker of a session Volant Code does not hold, nor of another provider's session", () => {
-    const unheld = session({ providerRecord: null });
-    const other = session({ id: 's2', provider: 'codex', nativeSessionId: 'thread-2', providerRecord: null });
+  it("asks for no marker of a session Volant Code does not hold, nor of another harness's session", () => {
+    const unheld = session({ harnessRecord: null });
+    const other = session({ id: 's2', harness: 'codex', nativeSessionId: 'thread-2', harnessRecord: null });
     const s = signals([unheld, other], { held: { 'native-1': marker('idle'), 'thread-2': marker('idle') } });
 
     s.signals.read();
@@ -167,7 +167,7 @@ describe("Claude's signals", () => {
       session({ id: 's2', state: 'idle' }),
       session({ id: 's3', state: 'starting' }),
       session({ id: 's4', state: 'ended' }),
-      session({ id: 's5', providerRecord: null }),
+      session({ id: 's5', harnessRecord: null }),
     ]);
 
     s.holderGone();
@@ -180,7 +180,7 @@ describe("Claude's signals", () => {
 
   it("reads held sessions from the holder's list and no other, and skips the holder read when every held session has ended", async () => {
     const held = session();
-    const unheld = session({ id: 's2', nativeSessionId: 'native-2', providerRecord: null });
+    const unheld = session({ id: 's2', nativeSessionId: 'native-2', harnessRecord: null });
     const s = signals([held, unheld]);
 
     expect(await s.signals.observe([held, unheld])).toEqual({

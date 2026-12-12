@@ -17,7 +17,7 @@ The goal is delegation that works like a native Claude subagent — start withou
 
 | Concept | Meaning | Owner |
 |---|---|---|
-| CLI | The program Volant Code runs and drives: Claude Code, Codex, opencode, Mastra Code. Today's "provider" | One module per CLI |
+| CLI | The program Volant Code runs and drives: Claude Code, Codex, opencode, Mastra Code. Today's "harness" | One module per CLI |
 | Model provider | Whose API serves the model, under which account: Anthropic, OpenAI, OpenRouter, a local proxy | Named in settings; the CLI's own configuration holds the credentials |
 | Model | A model and its options, such as reasoning effort | The CLI's catalog for each model provider |
 | Profile | A named choice of CLI, model provider, model and options | Settings |
@@ -28,7 +28,7 @@ The goal is delegation that works like a native Claude subagent — start withou
 
 ### 2.1 CLI, model provider and model
 
-Claude Code and Codex each tie one CLI to one model vendor, so Volant Code treats them as one "provider". A CLI that runs many model providers, such as opencode, breaks that: one CLI serves several vendors, and one vendor's account can sit behind several CLIs. A launch therefore names three things, and each CLI module declares which model providers it supports and lists models for each, extending today's `models()` (R122). A start with a combination the CLI does not support is refused with the reason.
+Claude Code and Codex each tie one CLI to one model vendor, so Volant Code treats them as one "harness". A CLI that runs many model providers, such as opencode, breaks that: one CLI serves several vendors, and one vendor's account can sit behind several CLIs. A launch therefore names three things, and each CLI module declares which model providers it supports and lists models for each, extending today's `models()` (R122). A start with a combination the CLI does not support is refused with the reason.
 
 The split changes three rules:
 
@@ -77,7 +77,7 @@ server.js delegate stop  <name>
 | The operator, from the page | Any session |
 | A sibling, a grandparent, another work item's session, a process outside Volant Code | Nothing |
 
-- **Identity, not discovery.** The server finds the calling session from the caller's environment through the CLI's `authorizeReport` ([architecture.md § Providers](architecture.md#providers)), and refuses unless the target is that session's child or parent. Claude Code's own boundary is discovery: on CLI 2.1.337 (2026-12-05) a background subagent that was given a sibling's ID messaged it and was answered, though a subagent cannot list agents and another session's `ListAgents` does not show them. Volant Code's IDs appear in its store, logs and page, so hiding them is no boundary.
+- **Identity, not discovery.** The server finds the calling session from the caller's environment through the CLI's `authorizeReport` ([architecture.md § Providers](architecture.md#extension-points-and-plugin-architecture)), and refuses unless the target is that session's child or parent. Claude Code's own boundary is discovery: on CLI 2.1.337 (2026-12-05) a background subagent that was given a sibling's ID messaged it and was answered, though a subagent cannot list agents and another session's `ListAgents` does not show them. Volant Code's IDs appear in its store, logs and page, so hiding them is no boundary.
 - **No reports.** A delegate's report contract is empty: it cannot report done, links or approvals for the work item (R45). Those stay with the parent.
 - **No permission laundering.** A delegate's permission level cannot exceed its parent's on the shared scale. The operator can raise it from the page.
 
@@ -168,7 +168,7 @@ A Claude subagent that runs `delegate start` inherits its session's environment,
 
 ## 10. Build order
 
-1. Rename the provider concept to CLI, split out model provider and model, and add profiles and roles, with [architecture.md § Providers](architecture.md#providers).
+1. Rename the provider concept to CLI, split out model provider and model, and add profiles and roles, with [architecture.md § Providers](architecture.md#extension-points-and-plugin-architecture).
 2. Key usage limits by model provider account.
 3. Delegate sessions: start, read, stop, the routing rule and notices.
 4. Messages: delivery while working, confirmation, *waiting on delegates*, caps.

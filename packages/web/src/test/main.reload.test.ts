@@ -8,7 +8,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { rendered } from './rendered.js';
-import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, extensionHost, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
+import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, extensionHost, resizeTo, FakeSource, HARNESSES, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** The composer's mic as drawn: its state's class, whether it is pressed and busy, and its glyph. */
@@ -80,7 +80,7 @@ describe('the page in use', () => {
   };
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
     {
-  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: PROVIDERS }, ...patch });
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, ...patch });
   await rendered();
 };
 
@@ -760,8 +760,8 @@ describe('the page in use', () => {
 
   it("lists the work item's earlier sessions newest first in the dropdown, opens one read-only and goes back to the current one", async () => {
     const earlier = [
-      { sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 10_000 - 3 * 3_600_000, provider: 'claude', spans: [{ from: 10_000 - 3 * 3_600_000, to: 1_200 }] },
-      { sessionId: 's0', title: 'Worktree setup session s0', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, provider: 'claude', spans: [{ from: 10_000 - 2 * 86_400_000, to: 10_000 - 3 * 3_600_000 }] },
+      { sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 10_000 - 3 * 3_600_000, harness: 'claude', spans: [{ from: 10_000 - 3 * 3_600_000, to: 1_200 }] },
+      { sessionId: 's0', title: 'Worktree setup session s0', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, harness: 'claude', spans: [{ from: 10_000 - 2 * 86_400_000, to: 10_000 - 3 * 3_600_000 }] },
     ];
     const listed = { ...scope, sessionId: 's2', workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionSpans: [{ from: 1_200 }], sessions: earlier } };
     const { page, source } = start();
@@ -809,10 +809,10 @@ describe('the page in use', () => {
     expect(root.querySelector('[data-action="resume"]')).toBeNull();
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.disabled).toBe(true);
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.placeholder).toBe('Switch to the current session to send a message.');
-    // The button shows the work item's title over the earlier session's name, with its provider's mark, both in its tooltip.
+    // The button shows the work item's title over the earlier session's name, with its harness's mark, both in its tooltip.
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Task session s1');
-    expect(root.querySelector('button.picker .provider')!.getAttribute('aria-label')).toBe('Claude');
+    expect(root.querySelector('button.picker .harness')!.getAttribute('aria-label')).toBe('Claude');
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Task session s1 · Fix it');
     // Its timeline ends where the current session became the work item's: an artifact written before then shows in it, one after only in the current one.
     for (const [path, updatedAt] of [['chat/early.md', 1_100], ['chat/late.md', 1_300]] as const) {
@@ -847,7 +847,7 @@ describe('the page in use', () => {
   });
 
   it('warns what a reply in an earlier session does, takes the reply in it, and stops an earlier session still running from its note', async () => {
-    const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'idle' as const, startedAt: 1_000, provider: 'claude', spans: [{ from: 1_000, to: 1_200 }] }];
+    const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'idle' as const, startedAt: 1_000, harness: 'claude', spans: [{ from: 1_000, to: 1_200 }] }];
     const shown = { ...scope, scopeGen: 4, sessionId: 's1', earlier: true, workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionSpans: [{ from: 1_200 }], sessions: earlier } };
     const { page, source } = start();
     const box = () => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;

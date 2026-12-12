@@ -8,7 +8,7 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
-import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
+import type { ContextView, HarnessContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
 import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
@@ -24,8 +24,8 @@ import { answerLine, isQuestion, lastingKey, nativeRequest, permissionLine, perm
 import type { ToolRequest } from '../structured/stream.js';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionAnswer, PermissionRequest } from '@volant/domain/contract/permission';
-import { writeSteps } from '@volant/domain/providers/sessionWrites';
-import type { StagedOutcome } from '@volant/domain/providers/sessionWrites';
+import { writeSteps } from '@volant/domain/harnesses/sessionWrites';
+import type { StagedOutcome } from '@volant/domain/harnesses/sessionWrites';
 import { answerRefusal, reasonRefusal } from '@volant/domain/conversation/permissions';
 
 const SCREEN_AFTER_MS = 5_000;
@@ -51,7 +51,7 @@ interface TitleRead {
   cursor: TranscriptCursor;
   manual: string | null;
   auto: string | null;
-  last: { title: string; origin: 'provider-manual' | 'provider-auto' } | null;
+  last: { title: string; origin: 'harness-manual' | 'harness-auto' } | null;
 }
 
 /** A session's reads: its conversation and, for its current Claude session ID, the transcript file, its titles and where its turn is. */
@@ -77,7 +77,7 @@ export interface ClaudeConversationDeps {
   store: Pick<ConversationPorts['store'], 'sessions' | 'work'> & { conversations: ConversationStore };
   /** The server's log of a session's conversation, which publishes the replies the session's reader finds. */
   sessionLog(session: Session): SessionLog;
-  /** Claude's transcripts, shared with the parts of the provider that also read them. */
+  /** Claude's transcripts, shared with the parts of the harness that also read them. */
   transcripts: Pick<ClaudeTranscripts, 'file'>;
   /** Claude's global config, whose theme says whether inline code is palette blue. */
   claudeConfig: string;
@@ -90,7 +90,7 @@ export interface ClaudeConversationDeps {
   /** Asks Claude Code once for the plan usage windows; without it no plan usage is read, as in tests. */
   claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /** Hears a title Claude Code gave the session. */
-  providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
+  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void;
   /** A message counted as sent that its structured leg dropped before Claude took it. */
   undelivered?(messageId: string, error: string): void;
   /** What a session's readers saw of a message the server sent, from which the server settles its delivery. */
@@ -358,14 +358,14 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
    * The context meter's details: the model, effort and tokens from the end of the session's
    * transcript, and the plan usage Claude Code reports when asked once; a failed usage read fails the details with its reason.
    */
-  async details(session: Session): Promise<ProviderContextDetails> {
+  async details(session: Session): Promise<HarnessContextDetails> {
     const usage = this.deps.claudeUsage === undefined ? { windows: null } : await this.deps.claudeUsage();
 
     if ('error' in usage) {
       throw new Error(usage.error);
     }
 
-    return { provider: 'claude', ...transcriptDetails(this.#transcript(session)), windows: usage.windows, usageNote: CLAUDE_USAGE_NOTE };
+    return { harness: 'claude', ...transcriptDetails(this.#transcript(session)), windows: usage.windows, usageNote: CLAUDE_USAGE_NOTE };
   }
   async poll(sessions: Session[]): Promise<void> {
     const live = sessions.filter(session => this.supports(session) && session.nativeSessionId !== null && session.state !== 'starting');
@@ -522,7 +522,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
   /** The session's work item and ticket when Claude Code's titles name its work item, else null. */
   #titled(session: Session): { item: WorkItem; ticket: Ticket } | null {
-    if (this.deps.providerTitle === undefined) return null;
+    if (this.deps.harnessTitle === undefined) return null;
     const item = this.deps.store.work.workItem(session.workItemId);
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
     return item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || !item.interactive ? null : { item, ticket };
@@ -544,13 +544,13 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   /** Hears the title the lines read since the last read ended give: the latest manual title, else the latest automatic one. */
   #heardTitle(reader: Reader, session: Session): void {
     const title = reader.title;
-    if (title === undefined || this.deps.providerTitle === undefined) return;
-    const latest = title.manual !== null ? { title: title.manual, origin: 'provider-manual' as const } : title.auto !== null ? { title: title.auto, origin: 'provider-auto' as const } : null;
+    if (title === undefined || this.deps.harnessTitle === undefined) return;
+    const latest = title.manual !== null ? { title: title.manual, origin: 'harness-manual' as const } : title.auto !== null ? { title: title.auto, origin: 'harness-auto' as const } : null;
     title.manual = null;
     title.auto = null;
     if (latest !== null && (latest.title !== title.last?.title || latest.origin !== title.last.origin)) {
       title.last = latest;
-      this.deps.providerTitle(session.workItemId, latest.title, latest.origin);
+      this.deps.harnessTitle(session.workItemId, latest.title, latest.origin);
     }
   }
 

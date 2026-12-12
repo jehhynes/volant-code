@@ -22,7 +22,7 @@ describe('the typed client', () => {
   it("posts a route's input under its command name with its deadline and answers the parsed value", async () => {
     const issues = [
       { path: 'sessions.concurrency', message: 'sessions.concurrency must be a whole number from 1 to 10.', scope: 'file' },
-      { path: 'playbooks.dev:triage.provider', message: 'playbooks.dev:triage.provider is ignored on a triage playbook.', scope: 'warning' },
+      { path: 'playbooks.dev:triage.harness', message: 'playbooks.dev:triage.harness is ignored on a triage playbook.', scope: 'warning' },
     ];
     const { post, sent } = posting({ status: 200, body: { issues } });
 
@@ -67,12 +67,12 @@ describe('the typed client', () => {
   it("reads Settings' configuration leniently, as the editor did before", async () => {
     const model = { key: 'model', label: 'Model', type: 'text', default: '' };
     const path = { key: 'acmePath', label: 'Path', type: 'path', advanced: true };
-    const providerSettings = { acme: { fields: [model, { key: 'x', label: 'X', type: 'map' }, { key: 'y', label: 'Y', type: 'date' }, { key: 7, label: 'Z', type: 'text' }, path], permissionModes: ['auto', 3], launch: { model: 'model' } }, other: 'none' };
-    const answer = await call(posting({ status: 200, body: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', 7], providerSettings, configDir: 'C:/c' } }).post, SETTINGS_READ, {});
+    const harnessSettings = { acme: { fields: [model, { key: 'x', label: 'X', type: 'map' }, { key: 'y', label: 'Y', type: 'date' }, { key: 7, label: 'Z', type: 'text' }, path], permissionModes: ['auto', 3], launch: { model: 'model' } }, other: 'none' };
+    const answer = await call(posting({ status: 200, body: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, harnesses: ['claude', 7], harnessSettings, configDir: 'C:/c' } }).post, SETTINGS_READ, {});
 
-    expect(answer).toMatchObject({ value: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', ''], inUse: {}, configDir: 'C:/c' } });
-    // A provider field the editor cannot draw, a map or one of an unknown type or without a key, is left out.
-    expect((answer as { value: { providerSettings: unknown } }).value.providerSettings).toEqual({
+    expect(answer).toMatchObject({ value: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, harnesses: ['claude', ''], inUse: {}, configDir: 'C:/c' } });
+    // A harness field the editor cannot draw, a map or one of an unknown type or without a key, is left out.
+    expect((answer as { value: { harnessSettings: unknown } }).value.harnessSettings).toEqual({
       acme: { fields: [model, path], permissionModes: ['auto', ''], launch: { permissionMode: '', model: 'model' } },
       other: { fields: [], permissionModes: [], launch: { permissionMode: '', model: '' } },
     });

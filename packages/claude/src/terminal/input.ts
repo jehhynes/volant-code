@@ -4,7 +4,7 @@ import type { Reservation } from '@volant/domain/contract/conversation';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { MessageHold } from '@volant/domain/contract/permission';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
+import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 /**
  * Typing a message into a held session: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/providers/provider';
-import type { ProviderEvent, SessionRunner, SessionLanesPort, SessionOperation } from '@volant/domain/contract/provider';
+import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/harnesses/harness';
+import type { HarnessEvent, SessionRunner, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { isThread } from '../view.js';
 
@@ -14,7 +14,7 @@ export interface ThreadResumePorts {
   /** The app-server runner, which joins the thread again, checking `check` before each write, and leaves it. */
   runner: { resumeThread(session: Session, check?: () => string | null): Promise<void> } & Pick<SessionRunner, 'stop'>;
   /** Tells the flow the session is held again under a launch. */
-  send(event: Extract<ProviderEvent, { type: 'resumed' }>): void;
+  send(event: Extract<HarnessEvent, { type: 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   /** Runs a resume no caller waits for, as such an operation; its failure is logged. */

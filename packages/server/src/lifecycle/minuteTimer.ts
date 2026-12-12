@@ -1,5 +1,5 @@
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
-import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Registry } from '@volant/shared/registry';
 import type { Track } from '../activity.js';
 import type { LimitContinue } from '../sessions/limitContinue.js';
@@ -9,13 +9,13 @@ export const WAKE_MS = 60_000;
 
 export interface MinuteTimerDeps {
   send(event: FlowEvent): FlowResult;
-  providers: Pick<Registry<Pick<ProviderKind, 'wake'>>, 'all'>;
+  harnesses: Pick<Registry<Pick<HarnessKind, 'wake'>>, 'all'>;
   limits: Pick<LimitContinue, 'run'>;
   track: Track;
 }
 
 /**
- * The minute timer: ends due snoozes and timed-out limit waits in the flow, runs the providers' own timed work, then continues sessions whose limit
+ * The minute timer: ends due snoozes and timed-out limit waits in the flow, runs the harnesses' own timed work, then continues sessions whose limit
  * has reset. A settings reload and a source turned on wake it at once.
  */
 export class MinuteTimer {
@@ -26,8 +26,8 @@ export class MinuteTimer {
   wake(): void {
     this.deps.send({ type: 'tick' });
 
-    for (const [, provider] of this.deps.providers.all()) {
-      provider.wake?.();
+    for (const [, harness] of this.deps.harnesses.all()) {
+      harness.wake?.();
     }
 
     this.deps.track('a session is being continued after its usage limit', () => this.deps.limits.run());

@@ -3,7 +3,7 @@ import type { HandoffPreview, HandoffTarget } from '@volant/shared/routes/handof
 import { snoozeChoices } from '@volant/shared/list/snooze';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
 
-/** What a Continue on another provider… form knows of its targets: asked for, the server's answer, or why it did not answer. */
+/** What a Continue in another harness… form knows of its targets: asked for, the server's answer, or why it did not answer. */
 export type HandoffState = 'loading' | HandoffPreview | { readonly error: string };
 
 /**

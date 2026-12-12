@@ -1,5 +1,5 @@
-// A composition root that registers one provider Volant Code does not ship, Acme, and no built-in provider, link kind or source, for the test that
-// drives every consumer of a provider through it. A test gives the server these contributions, its runtime built by the test, and names this file as
+// A composition root that registers one harness Volant Code does not ship, Acme, and no built-in harness, link kind or source, for the test that
+// drives every consumer of a harness through it. A test gives the server these contributions, its runtime built by the test, and names this file as
 // the snapshot worker script, which, run as the worker, gives the worker the same declaration.
 import { linkKindRegistry } from '@volant/domain/links/linkKinds';
 import { BUILT_IN_ACTIONS, isSnapshotWorker, runSnapshotWorker, workActionRegistry } from '@volant/server';
@@ -38,9 +38,9 @@ export const ACME = {
   modes: { run: 'only', mode: 'structured' },
 };
 
-/** The contributions; the test replaces the provider's `create` with a runtime of its own. */
+/** The contributions; the test replaces the harness's `create` with a runtime of its own. */
 export const CONTRIBUTIONS = {
-  providers: [['acme', { ...ACME, create: () => { throw new Error('The test builds the Acme runtime.'); } }]],
+  harnesses: [['acme', { ...ACME, create: () => { throw new Error('The test builds the Acme runtime.'); } }]],
   linkKinds: linkKindRegistry([]),
   workActions: workActionRegistry(BUILT_IN_ACTIONS),
 };

@@ -123,36 +123,36 @@ function guidance(playbook: string | null, playbooks: string[]): ActionForm {
 }
 
 /**
- * Retry in…'s form, for a setup that Retry runs again with no worktree linked while another provider is registered: the provider, by its label,
+ * Retry setup in another harness…'s form, for a setup that Retry runs again with no worktree linked while another harness is registered: the harness, by its label,
  * starting at the latest session's; null when not offered.
  */
 function retryInForm(item: WorkItemView): ActionForm | null {
-  const labels = Object.values(item.providerLabels);
+  const labels = Object.values(item.harnessLabels);
 
   if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isFolder(worktree.path)) || item.interactive === true || labels.length < 2) {
     return null;
   }
 
   return form({
-    question: 'Retry worktree setup in another provider',
-    detail: "Worktree setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
+    question: 'Retry worktree setup in another harness',
+    detail: "Worktree setup starts now in the harness you choose. The task session that follows runs in the playbook's harness.",
     action: 'Retry',
-    fields: [{ kind: 'choice', key: 'choice', sets: 'provider', label: 'Provider', value: item.providerLabels[item.latestProvider] ?? item.latestProvider, values: labels }],
+    fields: [{ kind: 'choice', key: 'choice', sets: 'harness', label: 'Harness', value: item.harnessLabels[item.latestHarness] ?? item.latestHarness, values: labels }],
   });
 }
 
 /**
- * Whether the work item offers Continue on another provider…: a session of it started, another provider is registered, and the work item is not
+ * Whether the work item offers Continue in another harness…: a session of it started, another harness is registered, and the work item is not
  * triaging, queued or setting up; a done one only when it can be reopened. A session in any state carries, stopped, ended or failed included.
  */
 function continues(item: WorkItemView): boolean {
-  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.providerLabels).length > 1 && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
+  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.harnessLabels).length > 1 && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
 }
 
-/** Continue on another provider…'s form: the provider and model, which the page fills from `handoff-preview`, and a note for the new session. */
+/** Continue in another harness…'s form: the harness and model, which the page fills from `handoff-preview`, and a note for the new session. */
 const CONTINUE_FORM: ActionForm = form({
-  question: 'Continue on another provider',
-  detail: "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the provider you choose that reads the file first. Tool calls, tool results and attached files are left out.",
+  question: 'Continue in another harness',
+  detail: "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the harness you choose that reads the file first. Tool calls, tool results and attached files are left out.",
   action: 'Continue',
   fields: [
     { kind: 'handoff', key: 'choice', sets: 'target', label: 'Continue on' },
@@ -258,32 +258,32 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     },
     onItem('retry'),
   ),
-  // Retries setup in another provider, as when its own is at a usage limit; the task session that follows runs in the playbook's.
+  // Retries setup in another harness, as when its own is at a usage limit; the task session that follows runs in the playbook's.
   workAction<Fields>('retry-in', {
     offer: (row) => {
       const item = itemOf(row);
       const form = item === null ? null : retryInForm(item);
 
-      return form === null ? null : { label: 'Retry in…', icon: 'refresh', group: 'work', main: false, form };
+      return form === null ? null : { label: 'Retry setup in another harness…', icon: 'refresh', group: 'work', main: false, form };
     },
     input: formInput,
     run: (fields, row, ports) => {
       const item = itemOf(row)!;
-      const provider = Object.entries(item.providerLabels).find(([, label]) => label === fields['provider'])?.[0];
+      const harness = Object.entries(item.harnessLabels).find(([, label]) => label === fields['harness'])?.[0];
 
-      return ports.send({ type: 'retry', workItemId: item.id, ...(provider === undefined ? {} : { provider }) });
+      return ports.send({ type: 'retry', workItemId: item.id, ...(harness === undefined ? {} : { harness }) });
     },
   }),
-  // Continues the work item's conversation in another provider, as when its own is at a usage limit: the page's dialog sizes the conversation
-  // against each provider and model (`handoff-preview`) and sends the form to `handoff`, which stops the session and starts the new one.
+  // Continues the work item's conversation in another harness, as when its own is at a usage limit: the page's dialog sizes the conversation
+  // against each harness and model (`handoff-preview`) and sends the form to `handoff`, which stops the session and starts the new one.
   workAction<null>('continue', {
     offer: (row) => {
       const item = itemOf(row);
 
-      return item === null || !continues(item) ? null : { label: 'Continue on another provider…', icon: 'arrow-swap', group: 'work', main: false, form: CONTINUE_FORM };
+      return item === null || !continues(item) ? null : { label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work', main: false, form: CONTINUE_FORM };
     },
     input: () => ({ value: null }),
-    run: () => 'Continue on another provider… runs from its dialog.',
+    run: () => 'Continue in another harness… runs from its dialog.',
   }),
   // A pool ticket's triage again, after a failed triage.
   flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),

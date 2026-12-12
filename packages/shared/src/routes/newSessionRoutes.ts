@@ -1,4 +1,5 @@
-// The New session form's routes: the providers a session can start in, the folders it can run in, a new session or task, and a
+import { acceptingOlderHarness } from './olderNames.js';
+// The New session form's routes: the harnesses a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
@@ -7,25 +8,25 @@ import { sessionModeSchema } from '../sessionMode.js';
 import type { SessionMode } from '../sessionMode.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, recordOf, stringSchema, textUpTo, trueSchema } from './schema.js';
 
-/** The providers whose CLI the server finds, in its order, with each one's configured model and the form's model choices. */
-export interface ProviderList {
-  defaultProvider: string;
-  providers: ProviderDescriptor[];
+/** The harnesses whose CLI the server finds, in its order, with each one's configured model and the form's model choices. */
+export interface HarnessList {
+  defaultHarness: string;
+  harnesses: HarnessDescriptor[];
   models: Record<string, string>;
   modelChoices: Record<string, ModelChoice[]>;
-  /** For each provider whose modes switch, the mode its setting gives new sessions, which the form's Mode select starts at; null for any other. */
+  /** For each harness whose modes switch, the mode its setting gives new sessions, which the form's Mode select starts at; null for any other. */
   modes: Record<string, { default: SessionMode } | null>;
-  /** Why no provider is offered, when none is installed. */
+  /** Why no harness is offered, when none is installed. */
   error?: string;
 }
 
-export const PROVIDER_LIST: Route<Record<string, never>, ProviderList> = {
+export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
   method: 'POST',
-  path: `${PAGE_COMMAND_PATH}providers`,
+  path: `${PAGE_COMMAND_PATH}harnesses`,
   input: { parse: () => ({ value: {} }) },
-  response: objectOf<ProviderList>({
-    defaultProvider: stringSchema,
-    providers: arrayOf(objectOf<ProviderDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })) })),
+  response: objectOf<HarnessList>({
+    defaultHarness: stringSchema,
+    harnesses: arrayOf(objectOf<HarnessDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })) })),
     models: recordOf(stringSchema),
     modelChoices: recordOf(arrayOf(objectOf<ModelChoice>({ id: stringSchema, label: stringSchema }))),
     modes: recordOf(nullOr(objectOf<{ default: SessionMode }>({ default: sessionModeSchema }))),
@@ -34,6 +35,12 @@ export const PROVIDER_LIST: Route<Record<string, never>, ProviderList> = {
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
+
+/**
+ * `HARNESS_LIST` at the path it had before harnesses were named so. The server answers both; the page asks here while the protocol window takes
+ * an environment of that earlier build, which answers only here.
+ */
+export const HARNESS_LIST_AT_OLDER_PATH: Route<Record<string, never>, HarnessList> = { ...HARNESS_LIST, path: `${PAGE_COMMAND_PATH}providers` };
 
 /** The starting places of the New session form's folder list and the page's folder browser. */
 export interface FolderPlaces {
@@ -78,20 +85,20 @@ export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListin
 /** How the New session form runs a first message: an interactive session now, a task when there is room, or a task that waits for Start. */
 export type NewSessionRun = 'now' | 'queue' | 'wait';
 
-/** A model chosen for a new session: a name of up to 200 characters, or null, also when left out, for its provider's configured one. */
+/** A model chosen for a new session: a name of up to 200 characters, or null, also when left out, for its harness's configured one. */
 const modelSchema: Schema<string | null> = { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) };
 
 export type NewSession = {
   /** The form's operation ID, the same for its retries, so the server creates once. */
   opId: string;
   folder: string;
-  provider: string;
-  /** A model of the provider's, or null for its configured one. */
+  harness: string;
+  /** A model of the harness's, or null for its configured one. */
   model: string | null;
   /** The first message; none when left out. */
   prompt?: string;
   run: NewSessionRun;
-  /** The mode of its session, for a provider whose modes switch; left out for its setting's. */
+  /** The mode of its session, for a harness whose modes switch; left out for its setting's. */
   mode?: SessionMode;
 };
 
@@ -103,24 +110,24 @@ export interface NewSessionMade {
 
 /**
  * A standalone session, or with `run` `queue` or `wait` and a first message an ad-hoc task; the work item opens on the page. 400
- * for a folder the page may not use, a provider that is not registered or a mode its provider does not switch to, 409 with the server's refusal. A repeated `opId` of the same sign-in, also
+ * for a folder the page may not use, a harness that is not registered or a mode its harness does not switch to, 409 with the server's refusal. A repeated `opId` of the same sign-in, also
  * after a reconnect or a server restart, answers the first success, and 409 with other fields.
  */
 export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
-  input: expecting(
-    'Expected {opId, folder, provider, model?, prompt?, run?, mode?}.',
+  input: acceptingOlderHarness(expecting(
+    'Expected {opId, folder, harness, model?, prompt?, run?, mode?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
       folder: stringSchema,
-      provider: stringSchema,
+      harness: stringSchema,
       model: modelSchema,
       prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : textUpTo(MAX_MESSAGE_CHARS).parse(value)) },
       run: { parse: (value) => (value === undefined || value === null ? { value: 'now' } : oneOf<NewSessionRun>('now', 'queue', 'wait').parse(value)) },
       mode: absentOr(sessionModeSchema),
     }),
-  ),
+  )),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
@@ -138,27 +145,27 @@ export type ItemSession = {
   opId: string;
   /** The first message, the new session's prompt. */
   text: string;
-  /** A registered provider; the work item's latest session's when left out. */
-  provider?: string;
-  /** A model of `provider`'s, which needs `provider`; null or left out for the model the session would start with otherwise. */
+  /** A registered harness; the work item's latest session's when left out. */
+  harness?: string;
+  /** A model of `harness`'s, which needs `harness`; null or left out for the model the session would start with otherwise. */
   model?: string | null;
-  /** The new session's mode, for a provider whose modes switch; left out for its setting's. */
+  /** The new session's mode, for a harness whose modes switch; left out for its setting's. */
   mode?: SessionMode;
 };
 
 /**
  * New session in this work item…: starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, and
- * shows it; its earlier sessions stay listed, read-only. 400 for empty text, a provider that is not registered or a model without a provider,
+ * shows it; its earlier sessions stay listed, read-only. 400 for empty text, a harness that is not registered or a model without a harness,
  * 403 with no selection, 409 for a stale `scopeGen` and with the server's refusal. A repeated `opId` of the same sign-in, also after a reconnect
- * or a server restart, answers the first session while the page shows its work item and sends the same text, provider and model; 409 when it does not.
+ * or a server restart, answers the first session while the page shows its work item and sends the same text, harness and model; 409 when it does not.
  */
 export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: string }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-session`,
-  input: expecting(
-    'Expected {pageKey, scopeGen, opId, text, provider?, model?, mode?}.',
-    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), provider: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema) }),
-  ),
+  input: acceptingOlderHarness(expecting(
+    'Expected {pageKey, scopeGen, opId, text, harness?, model?, mode?}.',
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema) }),
+  )),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: SEND_TRY_MS,
@@ -174,8 +181,8 @@ export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: tru
   timeoutMs: COMMAND_MS,
 };
 
-/** A provider's mark is SVG path data in a 24 by 24 box. Without theme colours it takes the text colour. */
-export interface ProviderDescriptor {
+/** A harness's mark is SVG path data in a 24 by 24 box. Without theme colours it takes the text colour. */
+export interface HarnessDescriptor {
   id: string;
   label: string;
   icon: string;

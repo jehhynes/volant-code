@@ -365,9 +365,9 @@ describe('which structured legs a roster read follows, and what dropping one end
     const skipped = [
       session({ id: 's2', state: 'starting' }),
       session({ id: 's3', state: 'ended' }),
-      session({ id: 's4', providerRecord: heldRecord(false, 'terminal') }),
+      session({ id: 's4', harnessRecord: heldRecord(false, 'terminal') }),
       session({ id: 's5', launchId: null }),
-      session({ id: 's6', providerRecord: switching }),
+      session({ id: 's6', harnessRecord: switching }),
     ];
 
     await sessions.reattach([session(), ...skipped]);

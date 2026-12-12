@@ -1,4 +1,4 @@
-import type { Restored } from '@volant/domain/contract/provider';
+import type { Restored } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { isHeld } from './record.js';
 

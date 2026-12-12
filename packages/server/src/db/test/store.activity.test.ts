@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recordRefusal } from '../../flow/eventLog.js';
 import type { HistoryEvent } from '../store.js';
-import { Harness, MINUTE, T0, issue, settings } from '../../flow/test/flowHarness.js';
+import { Rig, MINUTE, T0, issue, settings } from '../../flow/test/flowRig.js';
 
 /** The ticket's logged events as `type/actor`. */
 function types(events: HistoryEvent[]): string[] {
@@ -13,12 +13,12 @@ function changes(event: HistoryEvent): string[] {
   return event.changes.flat().map((change) => change.type);
 }
 
-function history(h: Harness, ticketId = 1) {
+function history(h: Rig, ticketId = 1) {
   return h.store.ticketHistory(ticketId)!;
 }
 
 /** A started dev:question task session for ticket 1, which awaits approval. */
-function running(h: Harness): string {
+function running(h: Rig): string {
   const [triage] = h.poll(issue('1'));
   h.triaged(triage, 'dev:question');
   h.now += MINUTE;
@@ -28,7 +28,7 @@ function running(h: Harness): string {
 
 describe('activity log', () => {
   it('logs each step of a run with its actor, and the rows each step changed', () => {
-    const h = new Harness();
+    const h = new Rig();
     const sessionId = running(h);
 
     h.now += MINUTE;
@@ -73,7 +73,7 @@ describe('activity log', () => {
   });
 
   it('logs nothing for a poll or roster read that changes no logged field', () => {
-    const h = new Harness();
+    const h = new Rig();
     const sessionId = running(h);
     const before = history(h).revision;
 
@@ -86,7 +86,7 @@ describe('activity log', () => {
   });
 
   it('logs a poll that changes the title, and a snooze that wakes, as their own events', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
     h.act({ type: 'snooze', ticketId: 1, until: T0 + 10 * MINUTE });
     h.now += 20 * MINUTE;
@@ -103,7 +103,7 @@ describe('activity log', () => {
   });
 
   it('logs a refused operator action with its reason, and stores no refusal that names no ticket', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'approve', workItemId: 1 }).refused).toBe('The work item is not awaiting approval.');
@@ -116,7 +116,7 @@ describe('activity log', () => {
   });
 
   it('logs a refusal the server made before the flow saw the event', () => {
-    const h = new Harness();
+    const h = new Rig();
     const sessionId = running(h);
 
     h.store.transaction(() => recordRefusal(h.store, { type: 'report', sessionId, report: { kind: 'worktree', path: 'D:/nope', branch: null } }, T0 + HOUR_LATER, 'D:/nope is not a git worktree.'));
@@ -125,7 +125,7 @@ describe('activity log', () => {
   });
 
   it('logs a link reported again as an update only when a value changed', () => {
-    const h = new Harness();
+    const h = new Rig();
     const sessionId = running(h);
 
     h.report(sessionId, { kind: 'link', label: 'PR', target: 'https://github.com/o/r/pull/2' });
@@ -143,7 +143,7 @@ describe('activity log', () => {
 
   it('removes the activity of a work item deleted when its ticket leaves, including its pool triage, and changes the revision', () => {
     // No session slot, so the picked work item stays queued without a session.
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 0 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 0 } }) });
     h.poll({ ...issue('1', false), pool: true });
     const [triage] = h.store.work.runningTriages();
     h.act({ type: 'triage-succeeded', triageId: triage!.id, context: 'c', playbook: 'dev:question', immediacy: null, severity: null, model: null });
@@ -164,7 +164,7 @@ describe('activity log', () => {
   });
 
   it('advances the revision when a work item whose ticket left during triage is deleted after it, though no event is added for the ticket', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.poll();
     const before = history(h).revision;
@@ -177,7 +177,7 @@ describe('activity log', () => {
   });
 
   it("records a dropped triage result's own fact when the queue it frees writes in the same event", () => {
-    const h = new Harness({ settings: settings({ triage: { concurrency: 1 } }) });
+    const h = new Rig({ settings: settings({ triage: { concurrency: 1 } }) });
     const [first] = h.poll(issue('1'));
 
     h.act({ type: 'triage-failed', triageId: 1, error: 'Timed out.', context: null });
@@ -202,7 +202,7 @@ describe('History facts', () => {
   const record = { at: T0, type: 'move', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, triageId: null } as const;
 
   it("stores the fact a transition returns with its event, and the request's fact with its refusal", () => {
-    const h = new Harness();
+    const h = new Rig();
 
     h.poll(issue('1'));
     h.act({ type: 'snooze', ticketId: 1, until: null });
@@ -215,7 +215,7 @@ describe('History facts', () => {
   });
 
   it("stores the fact of a command or a session's start or stop the flow handles, and adds no event for a fact whose event changed nothing", () => {
-    const h = new Harness();
+    const h = new Rig();
     const sessionId = running(h);
 
     h.act({ type: 'stop', workItemId: 1 });
@@ -234,7 +234,7 @@ describe('History facts', () => {
   });
 
   it('stores the result of a stop that ended a resume, which may change no row of a session a stop settled before', () => {
-    const h = new Harness();
+    const h = new Rig();
     const sessionId = running(h);
 
     h.act({ type: 'stop', workItemId: 1 });
@@ -251,7 +251,7 @@ describe('History facts', () => {
   });
 
   it('stores an event for its fact alone, advances the revision for a fact added later, and refuses a second fact or one outside an event', () => {
-    const h = new Harness();
+    const h = new Rig();
 
     h.poll(issue('1'));
     h.store.transaction(() => {
@@ -278,7 +278,7 @@ describe('History facts', () => {
   });
 
   it('stores an event its transition records no fact for with the fact that its changes are its record', () => {
-    const h = new Harness();
+    const h = new Rig();
 
     h.poll(issue('1'));
     h.store.transaction(() => {

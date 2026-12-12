@@ -1,19 +1,19 @@
 import type { Session } from '@volant/domain/model';
-import type { StopAction, StopFailure } from '@volant/domain/contract/provider';
+import type { StopAction, StopFailure } from '@volant/domain/contract/harness';
 import { describe, expect, it, vi } from 'vitest';
 import { useServicesHome, T0, config, setup, fakeRunner } from './servicesFixtures.js';
 
 useServicesHome();
 
-/** A held session of a provider the test registers, in a turn, whose stop answers with `stop`'s result once the test lets it. */
+/** A held session of a harness the test registers, in a turn, whose stop answers with `stop`'s result once the test lets it. */
 function inTurn(h: ReturnType<typeof setup>, stop: () => Promise<StopFailure | null>): StopAction[] {
   const stops: StopAction[] = [];
-  const session: Session = { id: 's9', workItemId: 1, kind: 'task', provider: 'acme', cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'acme-native', shortId: 'acme-7' };
+  const session: Session = { id: 's9', workItemId: 1, kind: 'task', harness: 'acme', cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'acme-native', shortId: 'acme-7' };
 
-  h.services.providers.add('acme', {
-    ...h.services.providers.get('claude')!,
+  h.services.harnesses.add('acme', {
+    ...h.services.harnesses.get('claude')!,
     label: 'Acme',
-    stopTarget: (one) => ({ sessionId: one.id, provider: 'acme', shortId: one.shortId }),
+    stopTarget: (one) => ({ sessionId: one.id, harness: 'acme', shortId: one.shortId }),
     stop: async (action, settle) => {
       stops.push(action);
       await settle(await stop());

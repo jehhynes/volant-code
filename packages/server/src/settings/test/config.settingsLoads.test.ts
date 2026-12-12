@@ -3,11 +3,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkErrors, loadConfig } from '../config.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { tempHome } from '../../test/helpers.js';
 
 /**
- * settings.json texts and what they loaded as, and the errors a check gave, recorded before the providers declared their own settings: the
+ * settings.json texts and what they loaded as, and the errors a check gave, recorded before the harnesses declared their own settings: the
  * file's values, playbooks and errors must stay the same.
  */
 const CASES = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'settings-loads.json'), 'utf8')) as Array<{
@@ -27,21 +27,21 @@ afterEach(() => {
   temp.remove();
 });
 
-describe('settings.json with the providers declaring their settings', () => {
+describe('settings.json with the harnesses declaring their settings', () => {
   it.each(CASES.map((entry) => [entry.name, entry]))('loads %s with the recorded values and errors', (_name, entry) => {
     const dir = join(temp.home, '.volant');
 
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(entry.value, null, 2));
 
-    const loaded = loadConfig(dir, BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
-    const check = checkErrors(entry.value, BUILT_IN_PROVIDERS, new Set(), undefined, TEST_PLUGINS).map((issue) => issue.message);
+    const loaded = loadConfig(dir, BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
+    const check = checkErrors(entry.value, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS).map((issue) => issue.message);
 
     expect(loaded.settings).toEqual(entry.load.settings);
     expect(loaded.settingsWarnings).toEqual(entry.load.settingsWarnings);
     expect([...loaded.playbooks.values()]).toEqual(entry.load.playbooks);
     expect(loaded.playbookErrors).toEqual(entry.load.playbookErrors);
-    // A provider's settings are now read after the shared ones, so errors of several sessions keys can come in another order.
+    // A harness's settings are now read after the shared ones, so errors of several sessions keys can come in another order.
     expect([...check].sort()).toEqual([...entry.check].sort());
     expect(loaded.settingsError).toBe(entry.load.settingsError === null ? null : check.join(' '));
   });

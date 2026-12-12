@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ProviderKind, ProviderSessionView, SwitchStep } from '@volant/domain/contract/provider';
+import type { HarnessKind, HarnessSessionView, SwitchStep } from '@volant/domain/contract/harness';
 import type { Session, SessionMode } from '@volant/domain/model';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { INTERRUPT, SWITCH_MODE } from '@volant/shared/routes/sessionInputRoutes';
@@ -12,14 +12,14 @@ import type { SessionLanes } from './lanes.js';
 import { Repeats } from '../routes/repeats.js';
 import type { RepeatPorts } from '../routes/repeats.js';
 
-/** Why a session cannot switch: its provider does not switch modes, or it already runs in the mode asked for. */
+/** Why a session cannot switch: its harness does not switch modes, or it already runs in the mode asked for. */
 export const NO_SWITCH = 'This session does not switch modes.';
 
 export interface ModeSwitchDeps {
   session(id: string): Session | null;
-  /** The session's provider, as registered; undefined for one that is not. */
-  provider(session: Session): Pick<ProviderKind, 'switchMode'> | undefined;
-  providerView(session: Session): ProviderSessionView;
+  /** The session's harness, as registered; undefined for one that is not. */
+  harness(session: Session): Pick<HarnessKind, 'switchMode'> | undefined;
+  harnessView(session: Session): HarnessSessionView;
   lanes: Pick<SessionLanes, 'run'>;
   /** Applies a switch step to the flow: why it was refused, or null. */
   step(sessionId: string, step: SwitchStep): string | null;
@@ -30,7 +30,7 @@ export interface ModeSwitchDeps {
 
 /**
  * Switches a session's mode for the page (`SWITCH_MODE`): checks the request against the session's view and state now (rule 14), then runs its
- * provider's `switchMode` in the session's lane, reporting each step to the flow. A Stop takes the lane from it, and its deadline invalidates it,
+ * harness's `switchMode` in the session's lane, reporting each step to the flow. A Stop takes the lane from it, and its deadline invalidates it,
  * as for a resume.
  */
 export class ModeSwitch {
@@ -69,7 +69,7 @@ export class ModeSwitch {
           return { error: moved ?? 'The session was relaunched meanwhile; check it and switch again.' };
         }
 
-        const kind = this.deps.provider(session)!;
+        const kind = this.deps.harness(session)!;
         const answer = await kind.switchMode!(
           { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork },
           async (step) => this.deps.step(sessionId, step),
@@ -91,7 +91,7 @@ export class ModeSwitch {
     );
   }
 
-  /** Why the session cannot switch to `to` now, from its stored state and its provider's view; null when it may try. */
+  /** Why the session cannot switch to `to` now, from its stored state and its harness's view; null when it may try. */
   #refusal(sessionId: string, to: SessionMode): string | null {
     const session = this.deps.session(sessionId);
 
@@ -99,9 +99,9 @@ export class ModeSwitch {
       return 'The session is gone.';
     }
 
-    const view = this.deps.providerView(session);
+    const view = this.deps.harnessView(session);
 
-    if (view.modes.run !== 'switch' || this.deps.provider(session)?.switchMode === undefined || view.modes.mode === to) {
+    if (view.modes.run !== 'switch' || this.deps.harness(session)?.switchMode === undefined || view.modes.mode === to) {
       return NO_SWITCH;
     }
 

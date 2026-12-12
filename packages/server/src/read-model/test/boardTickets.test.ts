@@ -4,7 +4,7 @@ import { boardTicketsOf } from '../boardTickets.js';
 import type { PoolView, Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import type { ShownSession } from '../snapshot.js';
 import { session as shown } from '../../test/viewFixtures.js';
-import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
+import { HARNESS_LABELS, HARNESSES } from '../../test/helpers.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
@@ -12,14 +12,14 @@ function ticket(id: number, source: string, url: string, snoozed = false): Ticke
 }
 
 function session(state: Session['state']): ShownSession {
-  return shown({ id: 's', workItemId: 0, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: '', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
+  return shown({ id: 's', workItemId: 0, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: '', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
 }
 
 function item(id: number, owner: Ticket, status: WorkItemView['status'], playbook: string | null, sessions: ShownSession[] = []): WorkItemView {
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
     createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, arrivedAt: null, doneAt: null, doneReason: null,
-    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktrees: [], links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], providerLabels: PROVIDER_LABELS, latestProvider: 'claude', limitContinues: null, repository: null,
+    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktrees: [], links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], harnessLabels: HARNESS_LABELS, latestHarness: 'claude', limitContinues: null, repository: null,
   };
 }
 
@@ -28,7 +28,7 @@ function triage(playbook: string | null, endedAt: number | null, error: string |
 }
 
 function snapshot(workItems: WorkItemView[], pool: PoolView[], sources: string[]): Snapshot {
-  return { workItems, pool, playbooks: [], repos: [], schedules: [], autoStart: true, sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS, repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} }, repoNames: {} };
+  return { workItems, pool, playbooks: [], repos: [], schedules: [], autoStart: true, sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, harnesses: HARNESSES, repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} }, repoNames: {} };
 }
 
 const issue = (n: number) => `https://github.com/o/r/issues/${n}`;

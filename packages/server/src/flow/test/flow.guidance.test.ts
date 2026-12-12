@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import type { PolledTicket } from '../../../../domain/src/contract/source.js';
-import { Harness, issue, playbooks, settings } from './flowHarness.js';
+import { Rig, issue, playbooks, settings } from './flowRig.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions).toHaveLength(1);
@@ -10,7 +10,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
 }
 
 /** Triages issue 1 to dev:question, which waits for Start. */
-function unstarted(h: Harness): void {
+function unstarted(h: Rig): void {
   h.triaged(h.poll(issue('1'))[0], 'dev:question');
   expect(h.status(1)).toBe('unstarted');
 }
@@ -19,7 +19,7 @@ const GUIDED = 'Answer Issue 1.\nContext 1\n\nCheck the 2024 thread first.\nKeep
 
 describe('Start with guidance', () => {
   it('ends the task prompt with the trimmed guidance, keeps it in taskPrompt and clears it once the session starts', () => {
-    const h = new Harness();
+    const h = new Rig();
     unstarted(h);
 
     const start = only(h.act({ type: 'start', workItemId: 1, guidance: '  Check the 2024 thread first.\nKeep it short.\n' }), 'start-session');
@@ -31,7 +31,7 @@ describe('Start with guidance', () => {
   });
 
   it('keeps the guidance through a failed task start, so Retry starts with it', () => {
-    const h = new Harness();
+    const h = new Rig();
     unstarted(h);
     const first = only(h.act({ type: 'start', workItemId: 1, guidance: 'Check the 2024 thread first.\nKeep it short.' }), 'start-session');
 
@@ -45,7 +45,7 @@ describe('Start with guidance', () => {
 
   it('starts with the playbook prompt alone for blank or missing guidance', () => {
     for (const guidance of [undefined, null, '', ' \n\t']) {
-      const h = new Harness();
+      const h = new Rig();
       unstarted(h);
 
       expect(only(h.act({ type: 'start', workItemId: 1, ...(guidance === undefined ? {} : { guidance }) }), 'start-session').prompt).toBe('Answer Issue 1.\nContext 1');
@@ -53,7 +53,7 @@ describe('Start with guidance', () => {
   });
 
   it('keeps the guidance while the start waits for a slot', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 0 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 0 } }) });
     unstarted(h);
 
     expect(h.act({ type: 'start', workItemId: 1, guidance: 'Be brief.' })).toEqual([]);
@@ -67,14 +67,14 @@ describe('Start with guidance', () => {
   });
 
   it('does not fill a {{session.id}} the guidance contains', () => {
-    const h = new Harness();
+    const h = new Rig();
     unstarted(h);
 
     expect(only(h.act({ type: 'start', workItemId: 1, guidance: 'Quote {{session.id}} as typed.' }), 'start-session').prompt).toMatch(/Quote \{\{session\.id\}\} as typed\.$/);
   });
 
   it('holds the guidance through a setup session and gives it to the task session only', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
     h.triaged(h.poll(issue('1'))[0], 'dev:build');
 
     const setup = only(h.act({ type: 'start', workItemId: 1, guidance: 'Skip the UI.' }), 'start-session');
@@ -92,7 +92,7 @@ describe('Start with guidance', () => {
   });
 
   it('keeps guidance a failed setup never used for the task session that Retry starts', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
     h.triaged(h.poll(issue('1'))[0], 'dev:build');
     h.started(only(h.act({ type: 'start', workItemId: 1, guidance: 'Skip the UI.' }), 'start-session'));
     h.act({ type: 'roster', sessions: [] });
@@ -106,7 +106,7 @@ describe('Start with guidance', () => {
   });
 
   it('runs an approved prompt without the guidance', () => {
-    const h = new Harness();
+    const h = new Rig();
     unstarted(h);
     const session = h.started(only(h.act({ type: 'start', workItemId: 1, guidance: 'Be brief.' }), 'start-session'));
 
@@ -117,7 +117,7 @@ describe('Start with guidance', () => {
   });
 
   it("records the guidance in the start event's fact, and none for a plain Start", () => {
-    const h = new Harness();
+    const h = new Rig();
     const [first, second] = h.poll(issue('1'), issue('2'));
     h.triaged(first, 'dev:question');
     h.triaged(second, 'dev:question');
@@ -134,7 +134,7 @@ describe('pick with guidance', () => {
   const zoho = (key: string): PolledTicket => ({ sourceKey: key, ref: `R${key}`, repo: '', sourceId: null, title: `Case ${key}`, url: `https://desk.example.test/${key}`, assigned: false, pool: true, sortAt: null, enteredAt: null });
 
   it("ends the picked work item's task prompt with the guidance", () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
     const triage = only(h.act({ type: 'poll', source: 'zoho', tickets: [zoho('500')] }), 'triage');
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null });
 
@@ -147,7 +147,7 @@ describe('pick with guidance', () => {
   });
 
   it('holds a pick of a pool ticket with an open blocker until a poll sees none', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
     const blockers = [{ url: 'https://github.com/acme/widgets/issues/12', ref: 'acme/widgets#12', title: 'Issue 12' }];
     const triage = only(h.act({ type: 'poll', source: 'zoho', tickets: [{ ...zoho('500'), blockers }] }), 'triage');
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null });

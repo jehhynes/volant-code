@@ -1,4 +1,4 @@
-import type { ProviderRecord, Session, SessionMode } from '@volant/domain/model';
+import type { HarnessRecord, Session, SessionMode } from '@volant/domain/model';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
 
 /**
@@ -14,7 +14,7 @@ export interface Switching {
 }
 
 /**
- * Claude's record of a session it holds in the terminal holder: whether it runs in Code Mode, as `sessions.codeMode` said at its start (its
+ * Claude's record of a session it holds in the terminal holder: whether it runs in Code Mode, as `harnesses.claude.codeMode` said at its start (its
  * resumes keep it, unless Claude reported that it left Code Mode), the mode it runs in, and a switch in progress.
  */
 export interface HeldRecord {
@@ -26,12 +26,12 @@ export interface HeldRecord {
 const VERSION = 2;
 
 /** The record a held session is stored with. */
-export function heldRecord(codeMode: boolean, mode: SessionMode = 'terminal', switching?: Switching): ProviderRecord {
+export function heldRecord(codeMode: boolean, mode: SessionMode = 'terminal', switching?: Switching): HarnessRecord {
   return { version: VERSION, data: { codeMode, mode, ...(switching === undefined ? {} : { switching }) } satisfies HeldRecord };
 }
 
 /** The record with `patch` applied. */
-export function withRecord(record: HeldRecord, patch: Partial<Omit<HeldRecord, 'switching'>> & { switching?: Switching | undefined }): ProviderRecord {
+export function withRecord(record: HeldRecord, patch: Partial<Omit<HeldRecord, 'switching'>> & { switching?: Switching | undefined }): HarnessRecord {
   const next = { ...record, ...patch };
 
   return heldRecord(next.codeMode, next.mode, 'switching' in patch && patch.switching === undefined ? undefined : next.switching);
@@ -46,11 +46,11 @@ function switchingOf(value: unknown): Switching | undefined {
 }
 
 /**
- * The session's held record; null for another provider's session, one Volant Code did not hold, as an earlier server's, or a record of another
+ * The session's held record; null for another harness's session, one Volant Code did not hold, as an earlier server's, or a record of another
  * version. A version 1 record, from before structured mode, runs in the terminal.
  */
-export function heldOf(session: Pick<Session, 'provider' | 'providerRecord'>): HeldRecord | null {
-  const record = session.provider === 'claude' ? session.providerRecord : null;
+export function heldOf(session: Pick<Session, 'harness' | 'harnessRecord'>): HeldRecord | null {
+  const record = session.harness === 'claude' ? session.harnessRecord : null;
   const data = (record?.version === VERSION || record?.version === 1 ? record.data : null) as Partial<HeldRecord> | null;
 
   if (typeof data !== 'object' || data === null || typeof data.codeMode !== 'boolean') {
@@ -69,11 +69,11 @@ export function heldOf(session: Pick<Session, 'provider' | 'providerRecord'>): H
 }
 
 /** Whether the session runs structured: held, and its record's mode is `structured`. */
-export function isStructured(session: Pick<Session, 'provider' | 'providerRecord'>): boolean {
+export function isStructured(session: Pick<Session, 'harness' | 'harnessRecord'>): boolean {
   return heldOf(session)?.mode === 'structured';
 }
 
 /** Whether Volant Code holds the session in the terminal holder. */
-export function isHeld(session: Pick<Session, 'provider' | 'providerRecord'>): boolean {
+export function isHeld(session: Pick<Session, 'harness' | 'harnessRecord'>): boolean {
   return heldOf(session) !== null;
 }

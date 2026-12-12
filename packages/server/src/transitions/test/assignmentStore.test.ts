@@ -52,12 +52,12 @@ function itemsOf(store: Store, key: string): WorkItem[] {
 }
 
 function session(id: string, workItemId: number, state: 'running' | 'idle' | 'ended'): Session {
-  return { id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: state === 'ended' ? 0 : null, released: false, releasing: false, question: null, reports: [], retiredIds: [] };
+  return { id, workItemId, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: state === 'ended' ? 0 : null, released: false, releasing: false, question: null, reports: [], retiredIds: [] };
 }
 
-/** A poll's context at `now`, whose provider stops every session by its IDs, and the stops the poll asks for. */
+/** A poll's context at `now`, whose harness stops every session by its IDs, and the stops the poll asks for. */
 function at(now: number): StatusContext & { actions: StopSession[] } {
-  return { now, stopTarget: (one) => ({ sessionId: one.id, provider: one.provider, shortId: one.shortId }), actions: [] };
+  return { now, stopTarget: (one) => ({ sessionId: one.id, harness: one.harness, shortId: one.shortId }), actions: [] };
 }
 
 describe('applyPoll', () => {
@@ -110,7 +110,7 @@ describe('applyPoll', () => {
 
     expect(store.work.workItem(item.id)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
     expect(store.sessions.session('s1')).toMatchObject({ releasing: true, released: false });
-    expect(context.actions).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'claude', shortId: null, reason: 'release' }]);
+    expect(context.actions).toEqual([{ type: 'stop-session', sessionId: 's1', harness: 'claude', shortId: null, reason: 'release' }]);
   });
 
   it('clears a released claim before the ticket is written, so the returned ticket arrives with a work item', () => {

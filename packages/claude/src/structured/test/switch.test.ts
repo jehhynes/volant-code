@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MarkerReading, ProviderEvent, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/provider';
+import type { MarkerReading, HarnessEvent, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { HolderAccess, SessionEntry, TailOptions } from '@volant/holder';
 import { HolderError } from '@volant/holder';
@@ -14,9 +14,9 @@ import { NOT_HELD, START_PROMPT } from '../../view.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(false, 'structured'), launchId: 'L1', ...patch,
+    retiredIds: [], harnessRecord: heldRecord(false, 'structured'), launchId: 'L1', ...patch,
   };
 }
 
@@ -92,7 +92,7 @@ async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ s
   const host = new Host();
   let stored: Session | null = session(patch);
   const steps: SwitchStep[] = [];
-  const sent: ProviderEvent[] = [];
+  const sent: HarnessEvent[] = [];
   const resumes: Array<{ mode: string | undefined; launch: string | undefined }> = [];
   let clock = 100_000;
   const sessions = new StructuredSessions({ holder: async () => ({ holder: host.access() }), session: () => stored, send: () => {}, ending: () => false, transcriptLimit: () => null, now: () => 0, log: () => {} });
@@ -111,7 +111,7 @@ async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ s
     return null;
   };
   const runner = {
-    resumeHeld: vi.fn(async (target: Pick<Session, 'providerRecord'>, _mode: string, _label: string, launch?: string) => {
+    resumeHeld: vi.fn(async (target: Pick<Session, 'harnessRecord'>, _mode: string, _label: string, launch?: string) => {
       resumes.push({ mode: heldOf(target as Session)?.mode, launch });
       host.launch = launch ?? null;
       return { launchId: launch! };
@@ -161,10 +161,10 @@ describe("a switch of a Claude session's mode (§10)", () => {
 
     expect(await run()).toBeNull();
     expect(steps.map((one) => one.step)).toEqual(['begun', 'ended-old', 'done']);
-    expect(heldOf({ provider: 'claude', providerRecord: steps[0]!.providerRecord })?.switching).toEqual({ to: 'terminal', from: 'L1', next: 'L2', phase: 'ending', tree: [{ pid: 900, created: '7' }] });
+    expect(heldOf({ harness: 'claude', harnessRecord: steps[0]!.harnessRecord })?.switching).toEqual({ to: 'terminal', from: 'L1', next: 'L2', phase: 'ending', tree: [{ pid: 900, created: '7' }] });
     expect(host.killed).toEqual(['L1']);
     expect(resumes).toEqual([{ mode: 'terminal', launch: 'L2' }]);
-    expect(stored()).toMatchObject({ launchId: 'L2', providerRecord: heldRecord(false, 'terminal') });
+    expect(stored()).toMatchObject({ launchId: 'L2', harnessRecord: heldRecord(false, 'terminal') });
   });
 
   it('shows the terminal leg waiting on its start prompt until it starts, as a start does', async () => {
@@ -256,7 +256,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
   });
 
   it('refuses a session that is not live, or already runs in the asked mode', async () => {
-    const ended = await setup({ providerRecord: heldRecord(false, 'terminal') });
+    const ended = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     ended.host.launch = null;
     expect(await ended.run({ to: 'structured' })).toEqual({ error: 'The session has ended; send a message or Resume to start it first.' });
@@ -270,7 +270,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     expect(steps.map((one) => one.step)).toEqual(['begun', 'ended-old', 'failed']);
     expect(resumes).toEqual([]);
     expect(steps.at(-1)).toMatchObject({ step: 'failed', ended: true });
-    expect(stored()).toMatchObject({ providerRecord: heldRecord(false, 'terminal') });
+    expect(stored()).toMatchObject({ harnessRecord: heldRecord(false, 'terminal') });
   });
 
   it('ends a new leg that started after a Stop took the switch, under its own launch (G-S)', async () => {
@@ -287,19 +287,19 @@ describe("a switch of a Claude session's mode (§10)", () => {
   });
 
   it('asks for consent, rather than refusing, for a terminal session whose turn ended with background work still running (D4)', async () => {
-    const one = await setup({ providerRecord: heldRecord(false, 'terminal'), state: 'running', stateDetail: `${BACKGROUND_DETAIL}: 1 shell` });
+    const one = await setup({ harnessRecord: heldRecord(false, 'terminal'), state: 'running', stateDetail: `${BACKGROUND_DETAIL}: 1 shell` });
 
     one.runner.markers = () => new Map([['native-1', { at: 1, observed: { state: 'running', detail: `${BACKGROUND_DETAIL}: 1 shell` } }]]);
     expect(await one.run({ to: 'structured' })).toEqual({ error: '1 background task runs; switching ends it.', background: true });
     expect(await one.run({ to: 'structured', endsBackgroundWork: true })).toBeNull();
   });
   it('switches a terminal session to structured, refusing while someone typed in its console within the last minute', async () => {
-    const typed = await setup({ providerRecord: heldRecord(false, 'terminal') });
+    const typed = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     typed.runner.heldActivity = async () => ({ clients: 1, lastInputAt: 90_000 });
     expect(await typed.run({ to: 'structured' })).toEqual({ error: 'Someone typed in its console within the last minute.' });
 
-    const quiet = await setup({ providerRecord: heldRecord(false, 'terminal') });
+    const quiet = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     expect(await quiet.run({ to: 'structured' })).toBeNull();
     expect(quiet.resumes).toEqual([{ mode: 'structured', launch: 'L2' }]);
@@ -350,7 +350,7 @@ describe('a switch whose outcome or quiet point moves while it runs (G-S)', () =
   });
 
   it('leaves a session in a switch unobserved by a roster read, also while neither leg runs or when the switch began during the read', async () => {
-    const between = session({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) });
+    const between = session({ harnessRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) });
     const terminal = new CodeModeRunner({ claudePath: () => 'claude', volantFolder: 'C:/v', hooks: () => true, holder: async () => ({ holder: { list: async () => [] } as never }), now: () => 0, sleep: async () => {} });
 
     expect(await terminal.observe([between])).toMatchObject({ sessions: [], unobserved: ['s1'] });
@@ -365,7 +365,7 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
   /** Session s1 stored mid-switch from L1 to L2, in `phase`, with the holder running `launch` (null for none). */
   async function leftAt(phase: 'ending' | 'starting', launch: string | null, options: { starting?: boolean; leftovers?: Array<{ pid: number; created: string }>; screen?: string; unmarked?: boolean } = {}) {
     const record = heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase, tree: [{ pid: 900, created: '7' }] });
-    const one = await setup({ providerRecord: record }, { ...(options.leftovers === undefined ? {} : { leftovers: options.leftovers }), unmarked: options.unmarked === true });
+    const one = await setup({ harnessRecord: record }, { ...(options.leftovers === undefined ? {} : { leftovers: options.leftovers }), unmarked: options.unmarked === true });
 
     one.host.launch = launch;
     one.host.screen = options.screen ?? '';
@@ -391,7 +391,7 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
     expect((await leftAt('starting', 'L2', { unmarked: true })).steps[0]).not.toHaveProperty('startPrompt');
 
     // A screen the holder does not serve waits for the next read; a leg that exits during the look is settled as none running.
-    const unserved = await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) }, { unmarked: true });
+    const unserved = await setup({ harnessRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) }, { unmarked: true });
     const unservedAccess = unserved.host.access();
 
     unserved.host.launch = 'L2';
@@ -401,7 +401,7 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
     await unserved.switches.recover([unserved.stored()!]);
     expect(unserved.steps).toEqual([]);
 
-    const exited = await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) }, { unmarked: true });
+    const exited = await setup({ harnessRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) }, { unmarked: true });
     const exitedAccess = exited.host.access();
 
     exited.host.launch = 'L2';
@@ -416,7 +416,7 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
     expect(exited.steps).toMatchObject([{ step: 'failed', ended: true }]);
     expect((await leftAt('starting', 'L2', { starting: true })).steps).toEqual([]);
 
-    const unread = await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) });
+    const unread = await setup({ harnessRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) });
 
     unread.host.listError = new Error('The terminal host did not answer.');
     await unread.switches.recover([unread.stored()!]);
@@ -463,9 +463,9 @@ describe('a switch refused before it ends anything (§10.1)', () => {
 
     portsOf(unknown).session = () => null;
     expect(await unknown.run({ sessionId: 's9' })).toEqual({ error: 'No session s9.' });
-    expect(await (await setup({ providerRecord: null })).run()).toEqual({ error: NOT_HELD });
+    expect(await (await setup({ harnessRecord: null })).run()).toEqual({ error: NOT_HELD });
     expect(await one.run({ launchId: 'L0' })).toEqual({ error: 'The session changed; try again.' });
-    expect(await (await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'ending', tree: [] }) })).run()).toEqual({ error: 'The session changed; try again.' });
+    expect(await (await setup({ harnessRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'ending', tree: [] }) })).run()).toEqual({ error: 'The session changed; try again.' });
     expect(one.steps).toEqual([]);
   });
 
@@ -477,7 +477,7 @@ describe('a switch refused before it ends anything (§10.1)', () => {
     portsOf(gone).holder = async () => ({ error: 'The terminal host did not answer.' });
     expect(await gone.run()).toEqual({ error: 'The terminal host did not answer.' });
 
-    const old = await setup({ providerRecord: heldRecord(false, 'terminal') });
+    const old = await setup({ harnessRecord: heldRecord(false, 'terminal') });
     const access = old.host.access();
 
     portsOf(old).holder = async () => ({ holder: { ...access, pipes: () => false } });
@@ -532,12 +532,12 @@ describe('a switch refused before it ends anything (§10.1)', () => {
   });
 
   it("refuses a terminal leg whose marker shows a turn, or whose console activity cannot be read", async () => {
-    const busy = await setup({ providerRecord: heldRecord(false, 'terminal') });
+    const busy = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     busy.runner.markers = () => new Map([['native-1', { at: 1, observed: { state: 'running', detail: null } }]]);
     expect(await busy.run({ to: 'structured' })).toEqual({ error: 'A turn runs.' });
 
-    const unread = await setup({ providerRecord: heldRecord(false, 'terminal') });
+    const unread = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     (unread.runner as { heldActivity: unknown }).heldActivity = async () => ({ error: 'The terminal host did not answer.' });
     expect(await unread.run({ to: 'structured' })).toEqual({ error: 'The terminal host did not answer.' });
@@ -596,7 +596,7 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
     unread.runner.leftovers.mockResolvedValueOnce({ error: 'Listing processes failed.' } as never);
     expect(await unread.run()).toEqual({ error: 'Listing processes failed.' });
     expect(unread.steps.at(-1)).toMatchObject({ step: 'failed', ended: true });
-    expect(unread.stored()).toMatchObject({ providerRecord: heldRecord(false, 'terminal') });
+    expect(unread.stored()).toMatchObject({ harnessRecord: heldRecord(false, 'terminal') });
 
     const orphan = await setup();
 
@@ -651,21 +651,21 @@ describe('recovery of a switch it cannot settle yet (§10.2)', () => {
   const switching = heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [{ pid: 900, created: '7' }] });
 
   it('settles nothing while the holder is not running, its leftovers cannot be read, or a leg of another launch runs', async () => {
-    const gone = await setup({ providerRecord: switching });
+    const gone = await setup({ harnessRecord: switching });
 
     (gone.switches as unknown as { ports: { holder: unknown } }).ports.holder = async () => ({ gone: true });
     gone.host.launch = null;
     await gone.switches.recover([gone.stored()!]);
     expect(gone.steps).toEqual([]);
 
-    const unread = await setup({ providerRecord: switching });
+    const unread = await setup({ harnessRecord: switching });
 
     unread.host.launch = null;
     unread.runner.leftovers.mockResolvedValueOnce({ error: 'Listing processes failed.' } as never);
     await unread.switches.recover([unread.stored()!]);
     expect(unread.steps).toEqual([]);
 
-    const other = await setup({ providerRecord: switching });
+    const other = await setup({ harnessRecord: switching });
 
     other.host.launch = 'L9';
     await other.switches.recover([other.stored()!]);

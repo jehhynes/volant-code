@@ -5,7 +5,7 @@ import { connectionScreen } from '../connectionScreen.js';
 import type { ConnectionView } from '../connectionView.js';
 
 /** The connection screen over a view and a clock the test sets, its hosts in the document. */
-const harness = (view: ConnectionView) => {
+const rig = (view: ConnectionView) => {
   const root = document.body.appendChild(document.createElement('div'));
   const host = (): HTMLElement => root.appendChild(document.createElement('div'));
   const hosts = { banners: [host(), host()], connection: host(), panel: host(), composer: host() };
@@ -26,7 +26,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
 
   it('counts down to the next attempt each second while offline, in its banners on a page that was live and its screen on one that never was', async () => {
     vi.useFakeTimers();
-    const never = harness({ state: 'offline', since: 0, lastLiveAt: null, nextAt: 5_000, update: false, outdated: null, local: null });
+    const never = rig({ state: 'offline', since: 0, lastLiveAt: null, nextAt: 5_000, update: false, outdated: null, local: null });
     const status = () => never.hosts.connection.querySelector('.conn-screen-status')?.textContent;
 
     expect(status()).toBe('Trying again in 5 s.');
@@ -36,7 +36,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
     expect(status()).toBe('Trying again in 4 s.');
     never.end();
 
-    const was = harness({ state: 'offline', since: 0, lastLiveAt: 0, nextAt: 3_000, update: false, outdated: null, local: null });
+    const was = rig({ state: 'offline', since: 0, lastLiveAt: 0, nextAt: 3_000, update: false, outdated: null, local: null });
     const retry = () => was.hosts.banners.map((one) => one.querySelector('.conn-retry')?.getAttribute('title'));
 
     expect(retry()).toEqual(['Trying again in 3 s.', 'Trying again in 3 s.']);
@@ -55,7 +55,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
   });
 
   it("gives the panes room for Update ready and the toast its top, again as what is at the screen's bottom moves it, and none once it goes", async () => {
-    const page = harness({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: true, outdated: null, local: null });
+    const page = rig({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: true, outdated: null, local: null });
     const card = page.hosts.connection.querySelector<HTMLElement>('.conn-update')!;
     let cardTop = 700;
 

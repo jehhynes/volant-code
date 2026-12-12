@@ -1,10 +1,10 @@
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import type { SessionOps, SessionTerminal } from '@volant/domain/contract/provider';
+import type { SessionOps, SessionTerminal } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
 import type { Reservation } from '@volant/domain/contract/conversation';
-import { SESSION_ENDED } from '@volant/domain/providers/provider';
-import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import { SESSION_ENDED } from '@volant/domain/harnesses/harness';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
@@ -27,7 +27,7 @@ export function holderCannotView(stopAll: string): string {
   return `The terminal host is from an older build and cannot show the session's console here. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 
-/** How long a refused write waits for the roster read it starts, which a slow provider's read could otherwise hold for its own deadline. */
+/** How long a refused write waits for the roster read it starts, which a slow harness's read could otherwise hold for its own deadline. */
 export const ROSTER_WAIT_MS = 5_000;
 
 /** Why a message cannot be typed into a session. */
@@ -51,11 +51,11 @@ export interface HeldSessionsDeps {
   nodePath(): string;
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
   lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'enter'>;
-  /** The operations the session's provider can run on it now. */
+  /** The operations the session's harness can run on it now. */
   ops(session: Session): SessionOps;
   /** Why a session cannot resume in its folder (`folderRefusal`); null when it can. */
   checkFolder(path: string): string | null;
-  /** Whether Volant Code holds the session, so it types into it (`ProviderSessionView.held`). */
+  /** Whether Volant Code holds the session, so it types into it (`HarnessSessionView.held`). */
   holds(session: Session): boolean;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
   stop(session: Session): string | null;
@@ -237,7 +237,7 @@ export class HeldSessions {
     return holder === null || !holder.compatible || terminal === null ? null : holder.snapshot(terminal.id, scrollback);
   }
 
-  /** The terminal the session's provider says the Console shows for it; null for a session that is gone or that the holder never holds. */
+  /** The terminal the session's harness says the Console shows for it; null for a session that is gone or that the holder never holds. */
   private terminalOf(sessionId: string): SessionTerminal | null {
     const session = this.deps.store.sessions.session(sessionId);
 
@@ -254,7 +254,7 @@ export class HeldSessions {
   /**
    * Watches a session's terminal for the web page's console on a connection of its own, which never resizes it;
    * rejects with why when the session has none, no holder runs, it is from an older build or it does not hold the terminal. It starts a holder only
-   * for a session whose provider starts a Console terminal.
+   * for a session whose harness starts a Console terminal.
    */
   async view(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }> {
     const terminal = this.terminalOf(session);
@@ -512,7 +512,7 @@ export class HeldSessions {
   /**
    * `POST /holder/stop`: stops the held terminal `id` names, a terminal ID, a Volant Code session ID, an agent session ID, current or
    * retired, or its first 8 characters. An active session's own process stops through the flow, as Stop does, so its result reaches the flow
-   * before a resume decides; a client terminal, such as a Console terminal, ends without its session, through its provider; an orphan ends in
+   * before a resume decides; a client terminal, such as a Console terminal, ends without its session, through its harness; an orphan ends in
    * the holder directly.
    */
   async stop(id: string): Promise<{ stopped: string } | { refused: string; status: 404 | 409 }> {
@@ -540,12 +540,12 @@ export class HeldSessions {
     const client = isClientTerminal(found);
     const terminal = session === null || !client ? undefined : this.deps.ops(session).terminal?.();
 
-    // A client terminal is only a view of its session, which ends without stopping the session's turn; its provider ends the one it started.
+    // A client terminal is only a view of its session, which ends without stopping the session's turn; its harness ends the one it started.
     if (terminal?.kind === 'client' && terminal.id === found.terminal) {
       await terminal.close();
       await this.read();
 
-      // Its provider logs an end that failed and ends it again later; this Stop reports it.
+      // Its harness logs an end that failed and ends it again later; this Stop reports it.
       return this.entries.some((entry) => entry.session === found.terminal && entry.exitedAt === null) ? { refused: `Stop of open terminal ${found.terminal} failed; it is still open.`, status: 409 } : { stopped: found.session };
     }
 

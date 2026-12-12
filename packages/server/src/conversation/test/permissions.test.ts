@@ -17,7 +17,7 @@ const session = { id: 's1', workItemId: 1, launchId: 'L', state: 'waiting' } as 
 const scope = { key: 'page-1', sessionId: 's1', workItemId: 1, recheck: () => null, follow: () => scope } as unknown as SessionScope;
 const input = (patch: Partial<PermissionAnswer> = {}): PermissionAnswer => ({ scopeGen: 1, opId: 'op-1', sessionId: 's1', launch: 'L', requestId: 'r1', decision: 'd', ...patch });
 
-/** The answers over a synthetic provider that gives its answers by protocol; the test can make the page move away. */
+/** The answers over a synthetic harness that gives its answers by protocol; the test can make the page move away. */
 function setup() {
   let moved = false;
   const answer = vi.fn<PermissionRequests['answer']>(async () => {});
@@ -42,7 +42,7 @@ const pageScopes = { isPage: (key: string) => key.startsWith('page-'), scope: (k
 const stalled = { status: 409, body: { error: "Volant Code's answer stopped partway; finish it in the Console." } };
 
 describe('PermissionAnswers', () => {
-  it("hands the provider the answer with the device that sent it and the words as typed, under the session's lane", async () => {
+  it("hands the harness the answer with the device that sent it and the words as typed, under the session's lane", async () => {
     const t = setup();
 
     expect(await t.answers.answer(t.scope, input({ reason: 'Use pnpm.\nIt is faster.' }))).toEqual(ok);
@@ -51,7 +51,7 @@ describe('PermissionAnswers', () => {
     expect(PERMISSION_ANSWER.response.parse(ok.body)).toEqual({ value: ok.body });
   });
 
-  it('answers a repeated opId with the first answer, also after a reconnect or a restart, and never asks the provider twice', async () => {
+  it('answers a repeated opId with the first answer, also after a reconnect or a restart, and never asks the harness twice', async () => {
     const store = migrated.open();
     const ports = { operations: store.operations, actor: (key: string) => (key.startsWith('page-') ? 'phone' : null), now: () => 1 };
     const t = setup();
@@ -85,7 +85,7 @@ describe('PermissionAnswers', () => {
     store.close();
   });
 
-  it("refuses an answer for another launch or an ended session, and passes on the provider's refusal", async () => {
+  it("refuses an answer for another launch or an ended session, and passes on the harness's refusal", async () => {
     const t = setup();
 
     expect(await t.answers.answer(t.scope, input({ opId: 'op-2', launch: 'old' }))).toMatchObject({ status: 409 });
@@ -93,7 +93,7 @@ describe('PermissionAnswers', () => {
     expect(await t.answers.answer(t.scope, input({ opId: 'op-3' }))).toEqual({ status: 409, body: { error: 'Already answered' } });
   });
 
-  it("gives the provider a check that refuses once the page shows another conversation", async () => {
+  it("gives the harness a check that refuses once the page shows another conversation", async () => {
     const t = setup();
 
     t.answer.mockImplementationOnce(async (_session, _id, _answer, _from, guard) => {

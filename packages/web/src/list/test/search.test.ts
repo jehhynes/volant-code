@@ -51,7 +51,7 @@ describe("the list's search", () => {
   });
 
   it('asks again for the rows found further back once the repositories change, dropping an answer asked before', async () => {
-    const header = (folder: string) => ({ notices: [], sources: [], repos: [{ name: 'acme/app', folder }], schedules: [], autoStart: true, providers: [] }) as PageHeader;
+    const header = (folder: string) => ({ notices: [], sources: [], repos: [{ name: 'acme/app', folder }], schedules: [], autoStart: true, harnesses: [] }) as PageHeader;
     let listed = { groups, header: header('D:/git/app') };
     const listeners: Array<() => void> = [];
     const answers: Array<(rows: number) => void> = [];

@@ -21,7 +21,7 @@ import type { ComponentChild } from 'preact';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { TimelineActions } from '../conversation/timeline.js';
 import type { CardActions } from '../conversation/questionCard.js';
-import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
+import { HARNESS_SETTINGS } from '../settings/test/harnessSettings.js';
 import { questionLedger, questionsProjection } from '@volant/shared/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@volant/shared/conversation/questions';
 import type { ItemView, MessageView, ReplyView, StateView } from '@volant/shared/routes/conversationRoutes';
@@ -56,12 +56,12 @@ export interface Shown {
 /** Nothing shown: no page key, no list, no work item. */
 export const NOTHING: Shown = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, foldReplyDetails: false, messageTimes: false };
 
-/** The server's provider descriptors, with stub marks. */
+/** The server's harness descriptors, with stub marks. */
 /** Source kinds' logos as the server sends them in the header: a filled one with a key colour for each theme, and an outline in one colour. */
 export const GITHUB_ICON: SourceIcon = { viewBox: '0 0 24 24', path: 'M12 0a12 12 0 1 0 0 24Z', color: { dark: '#f0f6fc', light: '#1f2328' }, keyColor: { dark: '#f0f6fc', light: '#1f2328' } };
 export const ZOHO_ICON: SourceIcon = { viewBox: '11 2 28 35', path: 'M12 36 L15 18 L29.5 16Z', color: { dark: '#089949', light: '#07803c' }, outline: true, keyColor: { dark: '#089949', light: '#07803c' } };
 
-export const PROVIDERS = [
+export const HARNESSES = [
   { id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' },
   { id: 'codex', label: 'Codex', icon: 'M2 2h20v20H2z' },
 ];
@@ -178,7 +178,7 @@ export function noteScope(data: unknown): void {
  * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts) and the work item's one worktree (worktreeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
- * and restart (heldRoutes.ts), no repositories for the worktree browser (worktreeRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one provider and empty
+ * and restart (heldRoutes.ts), no repositories for the worktree browser (worktreeRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one harness and empty
  * folders (newSessionRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
  */
@@ -241,7 +241,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'page-history':
       return { view: { key: `gh ${String(sent['ticketId'])}`, title: 'Fix it', url: '', repo: null, status: '', tone: null, playbook: null, facts: [], links: [], sections: [EMPTY_TICKET_SECTION] }, categories: HISTORY_CATEGORIES };
     case 'page-settings-read':
-      return { settings: { path: 'C:/cfg/settings.json', version: 'v1', value: {}, error: null }, providers: ['claude', 'codex'], providerLabels: { claude: 'Claude', codex: 'Codex' }, providerSettings: PROVIDER_SETTINGS, templateVariables: [], sourceKinds: ['github', 'zoho'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk' }, sourceFields: SOURCE_FIELDS, inUse: {}, enabled: {}, configDir: 'C:/cfg' };
+      return { settings: { path: 'C:/cfg/settings.json', version: 'v1', value: {}, error: null }, harnesses: ['claude', 'codex'], harnessLabels: { claude: 'Claude', codex: 'Codex' }, harnessSettings: HARNESS_SETTINGS, templateVariables: [], sourceKinds: ['github', 'zoho'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk' }, sourceFields: SOURCE_FIELDS, inUse: {}, enabled: {}, configDir: 'C:/cfg' };
     case 'page-settings-check':
       return { issues: [] };
     case 'held-list':
@@ -256,8 +256,9 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { url: `https://pc.tail.ts.net/page?t=${'a'.repeat(64)}`, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: 5 * 60_000 };
     case 'page-devices':
       return { devices: [] };
+    // The page asks for New session's harnesses at HARNESS_LIST_AT_OLDER_PATH.
     case 'providers':
-      return { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {} };
+      return { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {} };
     case 'page-folders':
       return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repos: [], worktrees: [], computer: [] };
     case 'page-device-revoke':

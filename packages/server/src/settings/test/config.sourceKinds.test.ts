@@ -6,7 +6,7 @@ import type { Issue } from '@volant/shared/settings/issue';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import { checkErrors, loadConfig } from '../config.js';
 import { PluginRegistry } from '../../sources/plugins.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { tempHome } from '../../test/helpers.js';
 
@@ -88,12 +88,12 @@ describe('source kinds’ own keys', () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(value));
 
-    const config = loadConfig(dir, BUILT_IN_PROVIDERS, undefined, {}, plugins);
+    const config = loadConfig(dir, BUILT_IN_HARNESSES, undefined, {}, plugins);
     const sources = Object.fromEntries(Object.entries(config.settings.sources).map(([source, settings]) => [source, loaded(registry.makeSource(source, settings, LINK_KINDS))]));
     const load = { settingsError: config.settingsError, sources, repos: config.settings.repos, schedules: config.settings.schedules };
     const enabled = new Set(Object.keys((value['sources'] as object | undefined) ?? {}));
 
-    expect({ load, check: checkErrors(value, BUILT_IN_PROVIDERS, enabled, {}, plugins) }).toEqual(RECORDED[name]);
+    expect({ load, check: checkErrors(value, BUILT_IN_HARNESSES, enabled, {}, plugins) }).toEqual(RECORDED[name]);
   });
 
   it('records every case', () => {

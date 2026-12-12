@@ -5,7 +5,7 @@ import type { Claim, Immediacy, Link, Severity, Ticket, Triage, WorkItem } from 
 import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import type { Anchor, SourceLink } from '../contract/source.js';
 import { triagePrompt } from '../settings/template.js';
-import type { PlaybookChoice } from '../contract/provider.js';
+import type { PlaybookChoice } from '../contract/harness.js';
 
 /**
  * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted. Each transition takes the records it declares and the event, and returns the changes the caller writes in the event's transaction.

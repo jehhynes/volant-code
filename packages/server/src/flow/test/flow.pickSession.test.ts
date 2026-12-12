@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { Harness, issue } from './flowHarness.js';
+import { Rig, issue } from './flowRig.js';
 import { PICK_SESSION_STATUS, SETUP_READ_ONLY } from '../../../../domain/src/transitions/workItemCommands.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { SESSION_ENDED_MESSAGE } from '../../transitions/statusStore.js';
@@ -20,7 +20,7 @@ const stops = (actions: FlowAction[]) => actions.flatMap((action) => (action.typ
  * A dev:develop work item whose setup made its worktree, whose first task session ran a turn and ended, and whose second task session, from New
  * session in this work item…, started and runs its first turn.
  */
-function replaced(h: Harness): { setup: string; first: string; second: string } {
+function replaced(h: Rig): { setup: string; first: string; second: string } {
   const [triage] = h.poll(issue('15619'));
   const setup = h.started(only(h.triaged(triage, 'dev:develop'), 'start-session'));
 
@@ -42,7 +42,7 @@ function replaced(h: Harness): { setup: string; first: string; second: string } 
 
 describe('a reply in an earlier session (pick-session)', () => {
   it("makes the earlier session the work item's session, records both in History, and stops nothing while the one it replaced runs", () => {
-    const h = new Harness();
+    const h = new Rig();
     const { setup, first, second } = replaced(h);
 
     h.now += 1_000;
@@ -71,7 +71,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it("blocks the work item with the picked session's failure while the replaced session still runs", () => {
-    const h = new Harness();
+    const h = new Rig();
     const { first, second } = replaced(h);
 
     h.store.sessions.updateSession(first, { state: 'failed', stateDetail: 'overloaded', released: false });
@@ -84,14 +84,14 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it("settles on the picked session as its turn's end would: a question card's wait or a standalone session's turn end keeps it running, a failure blocks it", () => {
-    const card = new Harness();
+    const card = new Rig();
     const one = replaced(card);
 
     card.store.sessions.updateSession(one.first, { state: 'idle', stateDetail: QUESTION_CARD, released: false });
     card.act({ type: 'pick-session', workItemId: 1, sessionId: one.first });
     expect(card.item(1)).toMatchObject({ status: 'running', error: null });
 
-    const standalone = new Harness();
+    const standalone = new Rig();
     const two = replaced(standalone);
 
     standalone.store.work.updateWorkItem(1, { interactive: true });
@@ -101,7 +101,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it('returns a work item that awaits approval to its approval with the picked session\'s failure', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { first } = replaced(h);
 
     h.store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: null, state: 'pending', approved: false });
@@ -111,7 +111,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it('cancels a release the picked session still waits on, as a held session waits until it idles past the limit', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { first, second } = replaced(h);
 
     h.store.sessions.updateSession(first, { state: 'idle', released: false, releasing: true });
@@ -121,7 +121,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it('releases the replaced session at once when its turn has ended', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { first, second } = replaced(h);
 
     h.act({ type: 'state-observed', sessionId: second, state: 'idle', detail: null });
@@ -132,7 +132,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it('runs the work item again when the picked session is still in its turn, and its turn end then settles it', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { first, second } = replaced(h);
 
     // The first session, replaced in its turn, still runs; the second finished.
@@ -148,7 +148,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it('refuses a setup session, a session that takes no message, and while the work item is queued, and changes nothing for the current session', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { setup, first, second } = replaced(h);
 
     expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: setup }).refused).toBe(SETUP_READ_ONLY);
@@ -163,7 +163,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   });
 
   it("stops only the current session with the row's Stop, and a background session by its ID", () => {
-    const h = new Harness();
+    const h = new Rig();
     const { first, second } = replaced(h);
 
     h.store.sessions.updateSession(first, { state: 'running', released: false });

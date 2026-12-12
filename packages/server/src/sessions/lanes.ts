@@ -1,4 +1,4 @@
-import type { SessionOperation } from '@volant/domain/contract/provider';
+import type { SessionOperation } from '@volant/domain/contract/harness';
 
 /** What a session's end or stop is doing, as a restart onto a new build names it while it waits. */
 export const ENDING = 'a session is being ended';
@@ -27,7 +27,7 @@ export interface LaneHold {
 export const ENDS: readonly OperationKind[] = ['stop', 'release'];
 
 /**
- * How long each operation holds its session's lane before the next one goes ahead. Longer than the provider's own
+ * How long each operation holds its session's lane before the next one goes ahead. Longer than the harness's own
  * limits, such as Claude's 60-second start check, so only a write that hangs reaches it.
  */
 export const DEADLINES: Readonly<Record<OperationKind, number>> = { start: 120_000, resume: 60_000, send: 60_000, answer: 60_000, terminal: 60_000, stop: 60_000, release: 60_000, switch: 120_000 };
@@ -112,7 +112,7 @@ export class SessionLanes {
           let done = false;
           let lateStart: LateStart | null = null;
           // A stop or release that begins behind a late start of a session that still starts holds reads off the session until both have ended. One
-          // of a session a roster read settled meanwhile is the provider's own to decide, as a release it defers.
+          // of a session a roster read settled meanwhile is the harness's own to decide, as a release it defers.
           const holds = ENDS.includes(kind) && lane.lateStarts.size > 0 && (this.deps.starting?.(sessionId) ?? true);
 
           if (holds) {

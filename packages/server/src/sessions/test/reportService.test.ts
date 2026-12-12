@@ -3,7 +3,7 @@ import { registry } from '@volant/shared/registry';
 import { reportTools } from '@volant/domain/reports/reports';
 import type { FlowEvent } from '../../flow/flow.js';
 import type { PolledTicket } from '@volant/domain/contract/source';
-import type { ProviderKind, SessionOps } from '@volant/domain/contract/provider';
+import type { HarnessKind, SessionOps } from '@volant/domain/contract/harness';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
 import { REPORT_CHECK_MS } from '../../sources/service.js';
 import { RECHECK_MS, ReportService } from '../reportService.js';
@@ -18,11 +18,11 @@ function deferred<T>() {
 
 /**
  * The report service over one task session s1 of work item 1 on GitHub ticket #5, built from its declared ports alone: `ops` is what the
- * session's provider authorizes, `reads` answers each read of the ticket's source in turn, and `sleep` resolves a wait of REPORT_CHECK_MS or
+ * session's harness authorizes, `reads` answers each read of the ticket's source in turn, and `sleep` resolves a wait of REPORT_CHECK_MS or
  * RECHECK_MS only when the test releases it.
  */
 function reporting(ops: SessionOps = {}) {
-  const session = { id: 's1', workItemId: 1, kind: 'task', provider: 'acme', outcome: null, state: 'running', reports: ['done'], cwd: 'D:/git/widgets-5' } as unknown as Session;
+  const session = { id: 's1', workItemId: 1, kind: 'task', harness: 'acme', outcome: null, state: 'running', reports: ['done'], cwd: 'D:/git/widgets-5' } as unknown as Session;
   const item = { id: 1, ticketId: 1, status: 'running' } as WorkItem;
   const ticket = { id: 1, source: 'github', sourceKey: '5', ref: '#5' } as Ticket;
   const sent: FlowEvent[] = [];
@@ -32,14 +32,14 @@ function reporting(ops: SessionOps = {}) {
   const waits = { [REPORT_CHECK_MS]: deferred<void>(), [RECHECK_MS]: deferred<void>() };
   const checks: Array<{ sessionId: string; attempt: number }> = [];
   const gitCalls: string[][] = [];
-  const providers = registry<ProviderKind>();
+  const harnesses = registry<HarnessKind>();
 
-  providers.add('acme', { session: () => ops, instructions: {} } as unknown as ProviderKind);
+  harnesses.add('acme', { session: () => ops, instructions: {} } as unknown as HarnessKind);
   const deps: ReportServiceDeps = {
     sessions: { session: (id) => (id === session.id ? session : null), sessionByNativeId: () => null, sessionsFor: () => [session], doneChecks: () => checks },
     work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null), worktreesFor: () => [] },
     reports: reportTools(),
-    providers,
+    harnesses,
     sources: {
       source: (name) => (name === 'github' ? ({} as never) : undefined),
       read: () => reads.shift() ?? Promise.resolve(null),
@@ -79,7 +79,7 @@ function reporting(ops: SessionOps = {}) {
 const assigned = (yes: boolean): PolledTicket[] => [{ sourceKey: '5', assigned: yes } as PolledTicket];
 
 describe('session reports', () => {
-  it('refuses a report its provider does not authorize for the caller before its check reads git, recording only the fields History keeps', async () => {
+  it('refuses a report its harness does not authorize for the caller before its check reads git, recording only the fields History keeps', async () => {
     const r = reporting({ authorizeReport: (environment) => (environment['AGENT'] === 'other' ? 'This copy of the session may not report.' : null) });
 
     expect(await r.service.report({ sessionId: 's1', kind: 'worktree', path: 'D:/git/widgets-5' }, { AGENT: 'other' })).toEqual({ refused: 'This copy of the session may not report.' });

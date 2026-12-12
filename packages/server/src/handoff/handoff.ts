@@ -1,28 +1,28 @@
-// Continue on another provider…: reads the work item's sessions through their providers' exporters, sizes the conversation against each
-// provider and model it may continue on, and continues it: writes the file, then stops the session and starts the new one through the flow.
+// Continue in another harness…: reads the work item's sessions through their harnesses' exporters, sizes the conversation against each
+// harness and model it may continue on, and continues it: writes the file, then stops the session and starts the new one through the flow.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
 import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
-import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
 import type { HandoffPreview, HandoffTarget } from '@volant/shared/routes/handoffRoutes';
-import type { InstalledProvider } from '../new-session/providerList.js';
+import type { InstalledHarness } from '../new-session/harnessList.js';
 
 export interface HandoffDeps {
   /** The work item's sessions, oldest first. */
   sessionsFor(workItemId: number): Session[];
-  providers: Pick<Registry<ProviderKind>, 'get'>;
-  /** The providers a new session can start in, with their models. */
-  installed(): Promise<InstalledProvider[]>;
+  harnesses: Pick<Registry<HarnessKind>, 'get'>;
+  /** The harnesses a new session can start in, with their models. */
+  installed(): Promise<InstalledHarness[]>;
   /**
    * Stops the work item's session and starts the new one with `prompt`, as the flow's New session in this work item… does with `carried`: the
    * session, or why not. `made` runs with the session in the transaction that makes it.
    */
-  start(workItemId: number, prompt: string, provider: string, model: string, made: (sessionId: string) => void, carried: Carried): Promise<{ sessionId: string } | { refused: string }>;
+  start(workItemId: number, prompt: string, harness: string, model: string, made: (sessionId: string) => void, carried: Carried): Promise<{ sessionId: string } | { refused: string }>;
   now(): number;
 }
 
@@ -40,7 +40,7 @@ interface Conversation {
 type Sized = Omit<HandoffTarget, 'fits' | 'text'> & { window: number | null };
 
 const NOTHING = 'The work item has no session to continue from.';
-const CHANGED = "The work item's sessions changed while Volant Code read them. Open Continue on another provider… again.";
+const CHANGED = "The work item's sessions changed while Volant Code read them. Open Continue in another harness… again.";
 
 /** The sessions and the copies of each, as a key that changes when a session starts or a `/clear` or `/resume` makes a new copy. */
 function readKey(sessions: readonly Session[]): string {
@@ -70,7 +70,7 @@ export class Handoffs {
   constructor(private readonly deps: HandoffDeps) {}
 
   /**
-   * The work item's sessions as the file carries them, each read by its own provider. Why not when it has none, or when the latest session that
+   * The work item's sessions as the file carries them, each read by its own harness. Why not when it has none, or when the latest session that
    * started cannot be read; an earlier one that cannot be read is carried with why.
    */
   async #conversation(workItemId: number): Promise<Conversation | { refused: string }> {
@@ -86,33 +86,33 @@ export class Handoffs {
 
     // Oldest first by start, as the file reads, whichever session is current.
     for (const session of [...sessions].sort((a, b) => a.startedAt - b.startedAt)) {
-      const kind = this.deps.providers.get(session.provider);
-      const read = kind === undefined ? { error: `${session.provider} is not a registered provider.` } : await kind.exportConversation(session);
+      const kind = this.deps.harnesses.get(session.harness);
+      const read = kind === undefined ? { error: `${session.harness} is not a registered harness.` } : await kind.exportConversation(session);
 
       if (session === current && !Array.isArray(read)) {
-        return { refused: `The messages of the ${kind?.label ?? session.provider} session could not be read: ${read.error}` };
+        return { refused: `The messages of the ${kind?.label ?? session.harness} session could not be read: ${read.error}` };
       }
 
-      carried.push({ provider: kind?.label ?? session.provider, startedAt: session.startedAt, carried: read });
+      carried.push({ harness: kind?.label ?? session.harness, startedAt: session.startedAt, carried: read });
     }
 
     return { carried, tokens: tokensOf(handoffFile(carried, Infinity).markdown), messages: carriedCount(carried), latest, read: readKey(sessions) };
   }
 
-  /** Each installed provider but the latest session's, with each of its models, the configured one first, and the window each model takes. */
+  /** Each installed harness but the latest session's, with each of its models, the configured one first, and the window each model takes. */
   async #targets(latest: Session): Promise<Sized[]> {
-    const installed = (await this.deps.installed()).filter((one) => one.id !== latest.provider);
+    const installed = (await this.deps.installed()).filter((one) => one.id !== latest.harness);
     const targets = installed.flatMap(({ id, kind, configured, choices }) => {
       const ordered = [...choices.filter((one) => one.id === configured), ...choices.filter((one) => one.id !== configured)];
 
-      return ordered.map((choice) => ({ id: `${id} ${choice.id}`, provider: id, providerLabel: kind.label, model: choice.id, modelLabel: choice.label, kind }));
+      return ordered.map((choice) => ({ id: `${id} ${choice.id}`, harness: id, harnessLabel: kind.label, model: choice.id, modelLabel: choice.label, kind }));
     });
     const windows = await Promise.all(targets.map((one) => one.kind.contextWindow(one.model)));
 
     return targets.map(({ kind: _kind, ...one }, index) => ({ ...one, window: windows[index]! }));
   }
 
-  /** What Continue on another provider… would carry from the work item and where it fits; the first target that fits is chosen. */
+  /** What Continue in another harness… would carry from the work item and where it fits; the first target that fits is chosen. */
   async preview(workItemId: number): Promise<HandoffPreview | { refused: string }> {
     const conversation = await this.#conversation(workItemId);
 
@@ -130,34 +130,34 @@ export class Handoffs {
     const targets = (await this.#targets(conversation.latest)).map(({ window, ...one }): HandoffTarget => {
       const readTokens = fileFor(window)?.readTokens ?? conversation.tokens;
 
-      return { ...one, fits: fits(readTokens, window), text: fitText(conversation.tokens, readTokens, one.providerLabel, one.modelLabel, window) };
+      return { ...one, fits: fits(readTokens, window), text: fitText(conversation.tokens, readTokens, one.harnessLabel, one.modelLabel, window) };
     });
 
     return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null };
   }
 
   /**
-   * Continues the work item on `provider` with `model`: reads its sessions again, refuses a target not offered or one the part read first
+   * Continues the work item on `harness` with `model`: reads its sessions again, refuses a target not offered or one the part read first
    * does not fit, writes the file, its part read first sized for the target's window, to its artifact folder, then stops its session and starts the new one, whose first message reads the file and adds
    * `note`. The session, or why not.
    */
-  async continue(workItemId: number, provider: string, model: string, note: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }> {
+  async continue(workItemId: number, harness: string, model: string, note: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }> {
     const conversation = await this.#conversation(workItemId);
 
     if ('refused' in conversation) {
       return conversation;
     }
 
-    const target = (await this.#targets(conversation.latest)).find((one) => one.provider === provider && one.model === model);
+    const target = (await this.#targets(conversation.latest)).find((one) => one.harness === harness && one.model === model);
 
     if (target === undefined) {
-      return { refused: 'Choose a provider and model the dialog offers.' };
+      return { refused: 'Choose a harness and model the dialog offers.' };
     }
 
     const file = target.window === null ? null : handoffFile(conversation.carried, readBudget(target.window));
 
     if (file === null || !fits(file.readTokens, target.window)) {
-      return { refused: fitText(conversation.tokens, file?.readTokens ?? conversation.tokens, target.providerLabel, target.modelLabel, target.window) };
+      return { refused: fitText(conversation.tokens, file?.readTokens ?? conversation.tokens, target.harnessLabel, target.modelLabel, target.window) };
     }
 
     const folder = artifactsDir(conversation.latest.cwd, workItemId);
@@ -180,6 +180,6 @@ export class Handoffs {
       return { refused: CHANGED };
     }
 
-    return this.deps.start(workItemId, handoffPrompt(path, file.readThrough, note), provider, model, made, { label: target.providerLabel, messages: conversation.messages, tokens: conversation.tokens });
+    return this.deps.start(workItemId, handoffPrompt(path, file.readThrough, note), harness, model, made, { label: target.harnessLabel, messages: conversation.messages, tokens: conversation.tokens });
   }
 }

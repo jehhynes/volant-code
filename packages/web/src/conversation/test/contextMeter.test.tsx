@@ -93,7 +93,7 @@ describe('ContextMeter', () => {
     const now = new Date(2026, 10, 26, 18, 0).getTime();
     const text = (html: string): string[] => [...html.matchAll(/<div class="context-(?:row(?: sub)?|line|heading|error)"[^>]*>(.*?)<\/div>/g)].map((match) => match[1]!.replace(/<\/span><span>/g, ': ').replace(/<[^>]+>/g, ''));
     const claude: ContextDetails = {
-      provider: 'claude',
+      harness: 'claude',
       model: 'claude-opus-5-5',
       effort: 'medium',
       parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
@@ -138,8 +138,8 @@ describe('ContextMeter', () => {
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...claude, windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: null }] } }, now)).slice(-2)).toEqual(['Usage limit', '5-hour: 79%']);
     });
 
-    it("leaves out each row without data, says the provider's note while no usage shows, and shows the limit the session is stopped at", () => {
-      const codex: ContextDetails = { provider: 'codex', model: null, effort: null, parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, windows: [], usageNote: 'Codex: none yet.', limit: null };
+    it("leaves out each row without data, says the harness's note while no usage shows, and shows the limit the session is stopped at", () => {
+      const codex: ContextDetails = { harness: 'codex', model: null, effort: null, parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, windows: [], usageNote: 'Codex: none yet.', limit: null };
 
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: codex }, now)).slice(1)).toEqual([
         'Last request',
@@ -154,7 +154,7 @@ describe('ContextMeter', () => {
 
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: stopped }, now)).slice(1)).toEqual(['Usage limit', 'Usage limit reached · resets 4:20 PM']);
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...stopped, limit: { kind: 'throttle', resetsAt: null } } }, now)).at(-1)).toBe('Rate limited · reset time unknown');
-      // The note is the provider's, whether it reads no usage (null) or has none to report (empty).
+      // The note is the harness's, whether it reads no usage (null) or has none to report (empty).
       for (const windows of [null, []]) {
         expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...claude, windows } }, now)).slice(-2)).toEqual(['Usage limit', 'Claude: none until a limit.']);
       }

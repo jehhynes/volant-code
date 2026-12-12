@@ -110,7 +110,7 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
   });
 }
 
-/** The holder calls a provider makes; `HolderClient` provides them, each failing at its request deadline, so an unanswered call is a failed read, never a hang. */
+/** The holder calls a harness makes; `HolderClient` provides them, each failing at its request deadline, so an unanswered call is a failed read, never a hang. */
 export interface HolderAccess {
   spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
   list(): Promise<SessionEntry[]>;

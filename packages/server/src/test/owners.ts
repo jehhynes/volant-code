@@ -10,6 +10,6 @@ export function storeOwners(store: Store, workItems: readonly number[], sessions
   }
 
   for (const [id, workItemId] of Object.entries(sessions)) {
-    store.sessions.insertSession({ id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme', state: 'running', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
+    store.sessions.insertSession({ id, workItemId, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme', state: 'running', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
   }
 }

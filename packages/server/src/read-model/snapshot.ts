@@ -1,10 +1,10 @@
-import type { ProviderDeclarations, ProviderSessionView } from '@volant/domain/contract/provider';
-import type { Approval, Comment, Link, Provider, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
+import type { HarnessDeclarations, HarnessSessionView } from '@volant/domain/contract/harness';
+import type { Approval, Comment, Link, Harness, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { RepoEntry, Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
-import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 /**
  * The snapshot every window and the read model are built from: a pure projection of the store and the runtime's
@@ -14,12 +14,12 @@ import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { effectiveFocus } from '@volant/domain/transitions/focus';
 import { defaultRepository, ticketRepository } from '@volant/domain/git/repo';
 import type { TicketRepository } from '@volant/domain/git/repo';
-import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
+import { itemHarness, queueWaits } from '@volant/domain/transitions/starts';
 import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
 import { queueRecords } from '../transitions/startsStore.js';
 import { draftFile } from '../work-item-actions/pageOpens.js';
 import { reopenRefusal } from '@volant/domain/transitions/workItemCommands';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
@@ -53,16 +53,16 @@ export interface SnapshotInputs {
   kinds: Record<string, { label: string; icon?: SourceIcon }>;
   /** The registered source kinds' key labels (`keyLabelsOf`). */
   keyLabels: KeyLabels;
-  /** The registered providers, in display order. */
-  providers: ProviderDescriptor[];
+  /** The registered harnesses, in display order. */
+  harnesses: HarnessDescriptor[];
   now: number;
   configDir: string;
   /** Each shown pull request's and issue's state on its host, by its link's canonical key, as last read; absent where none is read. */
   linkStates?: Array<[string, LinkState]>;
 }
 
-/** A session as rows and the read model show it, with its provider's view of it. */
-export type ShownSession = Session & { view: ProviderSessionView };
+/** A session as rows and the read model show it, with its harness's view of it. */
+export type ShownSession = Session & { view: HarnessSessionView };
 
 export interface WorkItemView extends WorkItem {
   ticket: Ticket;
@@ -94,11 +94,11 @@ export interface WorkItemView extends WorkItem {
   reopenable: boolean;
   /** The playbooks Start with guidance… offers an `unstarted` work item, its own among them; empty otherwise. */
   playbookChoices: string[];
-  /** Each registered provider's label by ID, for the texts that name a provider. */
-  providerLabels: Readonly<Record<string, string>>;
-  /** The latest session's provider, else the one its next session starts in. */
-  latestProvider: Provider;
-  /** Who continues its latest session after a usage limit that session's CLI waits for itself (`ProviderSessionView.limitContinues`). */
+  /** Each registered harness's label by ID, for the texts that name a harness. */
+  harnessLabels: Readonly<Record<string, string>>;
+  /** The latest session's harness, else the one its next session starts in. */
+  latestHarness: Harness;
+  /** Who continues its latest session after a usage limit that session's CLI waits for itself (`HarnessSessionView.limitContinues`). */
   limitContinues: string | null;
   /** The pids that last kept the latest session, an ended Code Mode session, from resuming, which Stop ends; absent otherwise. */
   leftovers?: number[];
@@ -138,8 +138,8 @@ export interface Snapshot {
   autoStart: boolean;
   /** Sources being polled. */
   sources: string[];
-  /** The registered providers, in display order. */
-  providers: ProviderDescriptor[];
+  /** The registered harnesses, in display order. */
+  harnesses: HarnessDescriptor[];
   /** Every configured source but ad-hoc with its plugin, for the operator's source filter. */
   sourceStates: { name: string; kind: string; label: string; icon?: SourceIcon; enabled: boolean }[];
   /** Each configured source's playbook namespace, which names a triage in progress, such as `dev:triage`. */
@@ -201,8 +201,8 @@ export function repoNamesOf(settings: Pick<Settings, 'repos' | 'sources'>, store
   return Object.fromEntries(repos.map((repo) => [repo, count.get(nameOf(repo))! > 1 ? repo : nameOf(repo)]));
 }
 
-/** A session as the page gets it: without its last process tree or its provider's record, which only the server and its provider read. */
-function shown({ lastTree: _lastTree, providerRecord: _record, ...session }: Session): Omit<Session, 'lastTree' | 'providerRecord'> {
+/** A session as the page gets it: without its last process tree or its harness's record, which only the server and its harness read. */
+function shown({ lastTree: _lastTree, harnessRecord: _record, ...session }: Session): Omit<Session, 'lastTree' | 'harnessRecord'> {
   return session;
 }
 
@@ -210,12 +210,12 @@ function shown({ lastTree: _lastTree, providerRecord: _record, ...session }: Ses
  * The views of `items` and the pool entries of `pool` as the snapshot shows them, each record they read loaded once for all of them;
  * the list's search further back builds older Done rows with it too.
  */
-export function workItemViews(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = [], defect?: (reason: string) => void): { views: WorkItemView[]; pool: PoolView[] } {
+export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: HarnessDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = [], defect?: (reason: string) => void): { views: WorkItemView[]; pool: PoolView[] } {
   const { settings } = inputs;
   const playbooks = new Map(inputs.playbooks);
   const guarded = new Map(inputs.guarded);
   const resuming = new Set(inputs.resuming);
-  const providerLabels = Object.fromEntries(inputs.providers.map(({ id, label }) => [id, label]));
+  const harnessLabels = Object.fromEntries(inputs.harnesses.map(({ id, label }) => [id, label]));
   const ids = items.map((item) => item.id);
   const records = store.work.listRecords(ids, [...new Set([...items.map((item) => item.ticketId), ...pool.map((ticket) => ticket.id)])]);
   const tickets = new Map(records.tickets.map((ticket) => [ticket.id, ticket]));
@@ -252,8 +252,8 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
     const own = triages.get(item.id) ?? [];
     const stored = sessions.get(item.id) ?? [];
     const siblings = ticketItems.get(item.ticketId) ?? [];
-    const provider = stored.at(-1)?.provider ?? itemProvider(settings, playbooks, item);
-    const sessionViews = stored.map((session) => ({ ...shown(session), view: sessionViewOf(providers, session, defect) }));
+    const harness = stored.at(-1)?.harness ?? itemHarness(settings, playbooks, item);
+    const sessionViews = stored.map((session) => ({ ...shown(session), view: sessionViewOf(harnesses, session, defect) }));
     const approval = approvals.get(item.id) ?? null;
     const draft = item.status === 'awaiting-approval' ? (approval?.draft ?? null) : null;
     const file = draft === null ? null : draftFile(draft, item.id, stored.at(-1)?.cwd || null, draft.startsWith('@') ? store.conversations.externalArtifacts(item.id) : []);
@@ -275,11 +275,11 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
       moved: ticket.adhocKey !== null && siblings[0]?.id === item.id,
       approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
-      waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, provider: itemProvider(settings, playbooks, item) }, inputs.now) : [],
+      waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, harness: itemHarness(settings, playbooks, item) }, inputs.now) : [],
       reopenable: reopenRefusal(item, siblings, ticket) === null,
       playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
-      providerLabels,
-      latestProvider: provider,
+      harnessLabels,
+      latestHarness: harness,
       limitContinues: sessionViews.at(-1)?.view.limitContinues ?? null,
       repository: ticketRepository(settings, ticket, inputs.repoFolders),
     };
@@ -307,10 +307,10 @@ function groupBy<T, K>(values: readonly T[], key: (value: T) => K): Map<K, T[]> 
 }
 
 /**
- * The snapshot of `store` and `inputs`, with each session as its provider among `providers` shows it; `defect` hears why a provider's view of
+ * The snapshot of `store` and `inputs`, with each session as its harness among `harnesses` shows it; `defect` hears why a harness's view of
  * a session does not match its declared modes.
  */
-export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations, defect?: (reason: string) => void): Snapshot {
+export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: HarnessDeclarations, defect?: (reason: string) => void): Snapshot {
   const { settings, settingsError, playbookErrors } = inputs;
   const playbooks = new Map(inputs.playbooks);
   const enabled = new Set(inputs.enabled);
@@ -319,7 +319,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
   // Every work item not done is read, so a pool ticket with one shows as that work item instead.
   const open = new Set(items.filter((item) => item.status !== 'done').map((item) => item.ticketId));
   // A disabled source's pool is not read, so its tickets are not shown.
-  const views = workItemViews(store, inputs, providers, items, store.work.poolTickets().filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)), defect);
+  const views = workItemViews(store, inputs, harnesses, items, store.work.poolTickets().filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)), defect);
   const held = inputs.held;
   const stored = store.work.reposBySource();
 
@@ -331,14 +331,14 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
     schedules: Object.entries(settings.schedules).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
     autoStart: settings.sessions.autoStart,
     sources: [...sources],
-    providers: inputs.providers,
+    harnesses: inputs.harnesses,
     sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name) })),
     namespaces: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, source.namespace])),
     configDir: inputs.configDir,
     errors: {
       settings: settingsError,
       playbooks: playbookErrors.map((entry) => `${entry.name}: ${entry.error}`),
-      hooks: [inputs.nodeError, ...inputs.providers.map(({ id }) => inputs.hookErrors[id] ?? null)].filter((error) => error !== null).join(' ') || null,
+      hooks: [inputs.nodeError, ...inputs.harnesses.map(({ id }) => inputs.hookErrors[id] ?? null)].filter((error) => error !== null).join(' ') || null,
       sources: { ...inputs.sourceErrors },
     },
     repoKeys: repoKeysOf(settings, stored, inputs.keyLabels),

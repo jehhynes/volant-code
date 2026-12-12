@@ -23,7 +23,7 @@
         ]
       },
       {
-        "key": "claude.mode",
+        "key": "mode",
         "label": "Mode",
         "type": "select",
         "default": "terminal",
@@ -34,7 +34,7 @@
         "help": "New Claude sessions run in this mode. A session keeps its mode until you switch it on its Console tab."
       },
       {
-        "key": "claudePath",
+        "key": "path",
         "label": "Claude Code path",
         "type": "path",
         "help": "Its full path, when Volant Code’s PATH does not include it.",
@@ -58,16 +58,23 @@
       "dontAsk",
       "plan"
     ],
+    "older": {
+      "model": "model",
+      "permissionMode": "permissionMode",
+      "mode": "claude.mode",
+      "path": "claudePath",
+      "codeMode": "codeMode"
+    },
     "launch": {
       "permissionMode": "permissionMode",
       "model": "model",
-      "mode": "claude.mode"
+      "mode": "mode"
     }
   },
   "codex": {
     "fields": [
       {
-        "key": "codexPath",
+        "key": "path",
         "label": "Codex path",
         "type": "path",
         "help": "Its full path, when Volant Code’s PATH does not include it, as for a Codex installed through nvm.",
@@ -75,14 +82,14 @@
         "advanced": true
       },
       {
-        "key": "codex.model",
+        "key": "model",
         "label": "Model",
         "type": "text",
         "default": "",
         "hint": "Codex's default"
       },
       {
-        "key": "codex.permissionMode",
+        "key": "permissionMode",
         "label": "Permission mode",
         "type": "select",
         "help": "On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.",
@@ -101,9 +108,14 @@
       "dontAsk",
       "bypassPermissions"
     ],
+    "older": {
+      "path": "codexPath",
+      "model": "codex.model",
+      "permissionMode": "codex.permissionMode"
+    },
     "launch": {
-      "permissionMode": "codex.permissionMode",
-      "model": "codex.model"
+      "permissionMode": "permissionMode",
+      "model": "model"
     }
   }
 }

@@ -44,7 +44,7 @@ export function claudeModelIds(): string[] {
 }
 
 /**
- * A Claude model's entry: its ID without a provider prefix (`anthropic.`, `us.anthropic.`), a date suffix or a `[1m]` suffix; with the suffix,
+ * A Claude model's entry: its ID without a harness prefix (`anthropic.`, `us.anthropic.`), a date suffix or a `[1m]` suffix; with the suffix,
  * its long window. Null for a model Volant Code does not know.
  */
 export function claudeModel(model: string | null | undefined): ClaudeModel | null {

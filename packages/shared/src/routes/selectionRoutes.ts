@@ -100,7 +100,7 @@ export interface SessionEntry {
   title: string;
   state: SessionState;
   startedAt: number;
-  provider?: string;
+  harness?: string;
   /** When it was the work item's session, oldest first, which bounds the artifacts its timeline shows; left out from an older server. */
   spans?: readonly CurrentSpan[];
 }
@@ -113,7 +113,7 @@ export interface WorkItemEntry {
   readonly state: SessionState | null;
   readonly conversation: SessionView['conversation'] | null;
   readonly unread: number;
-  readonly provider?: string;
+  readonly harness?: string;
   /** On the web page, the current session's name as its CLI gives it, else its first message, else Setup or Task session; left out with no session. */
   readonly sessionTitle?: string;
   /** On the web page, when the current session was the work item's session, oldest first, which bounds its artifacts; left out with no session. */

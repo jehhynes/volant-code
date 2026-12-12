@@ -20,7 +20,7 @@ describe('testTemp', () => {
   beforeEach(() => { vi.stubEnv('CI', undefined); });
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  it('gives a test run its own folder and shares the provider configuration folders', () => {
+  it('gives a test run its own folder and shares the harness configuration folders', () => {
     const base = mkdtempSync(join(tmpdir(), 'temp-base-'));
     const env = testTemp(base);
     const root = join(base, 'volant-tests');
@@ -58,7 +58,7 @@ describe('testTemp', () => {
 });
 
 describe('removeStale', () => {
-  it('removes old folders and keeps the provider configuration folders, live runs and recent folders', () => {
+  it('removes old folders and keeps the harness configuration folders, live runs and recent folders', () => {
     const root = mkdtempSync(join(tmpdir(), 'stale-'));
     const now = Date.now();
 

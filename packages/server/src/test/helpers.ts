@@ -2,22 +2,22 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SessionRunner } from '@volant/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/harness';
 import type { Activity } from '../activity.js';
 
-/** The built-in providers as the server registers them, with a stub mark. */
-export const PROVIDERS = [
+/** The built-in harnesses as the server registers them, with a stub mark. */
+export const HARNESSES = [
   { id: 'claude', label: 'Claude', icon: 'M0 0h24v24H0z' },
   { id: 'codex', label: 'Codex', icon: 'M0 0h24v24H0z' },
 ];
 
-/** The built-in providers as the conversation service lists them. */
-export const SERVICE_PROVIDERS = [
+/** The built-in harnesses as the conversation service lists them. */
+export const SERVICE_HARNESSES = [
   { id: 'claude', label: 'Claude' },
   { id: 'codex', label: 'Codex' },
 ];
 
-export const PROVIDER_LABELS: Record<string, string> = { claude: 'Claude', codex: 'Codex' };
+export const HARNESS_LABELS: Record<string, string> = { claude: 'Claude', codex: 'Codex' };
 
 export function tempHome(): { home: string; remove(): void } {
   const home = mkdtempSync(join(tmpdir(), 'volant-home-'));

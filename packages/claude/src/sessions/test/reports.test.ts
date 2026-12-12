@@ -5,9 +5,9 @@ import { heldRecord } from '../record.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: 0,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'running', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
+    retiredIds: [], harnessRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 
@@ -56,7 +56,7 @@ describe("a Claude session's session-start hook", () => {
   it('gives nothing to a session Volant Code did not hold', () => {
     const { claude } = reports();
 
-    expect(claude.restore(session({ providerRecord: null }), 'compact')).toBeNull();
-    expect(claude.restore(session({ providerRecord: null }), 'resume')).toBeNull();
+    expect(claude.restore(session({ harnessRecord: null }), 'compact')).toBeNull();
+    expect(claude.restore(session({ harnessRecord: null }), 'resume')).toBeNull();
   });
 });

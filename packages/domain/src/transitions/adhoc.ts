@@ -1,6 +1,6 @@
 import type { CommandFact } from './commandHistory.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
-import type { Ticket, WorkItem, Provider, SessionMode } from '../model.js';
+import type { Ticket, WorkItem, Harness, SessionMode } from '../model.js';
 import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**
@@ -12,12 +12,12 @@ import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 export const NEW_SESSION_TITLE = 'New session';
 
 /** `start` queues the work item to run now; otherwise it waits `unstarted` for Start. */
-/** `mode`: the mode of the work item's next work session, for a provider whose modes switch (`workItems.mode`). */
-export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null; mode?: SessionMode };
+/** `mode`: the mode of the work item's next work session, for a harness whose modes switch (`workItems.mode`). */
+export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: string | null; mode?: SessionMode };
 /** A standalone session, empty or with `prompt` as its first message. */
-export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string; mode?: SessionMode };
-/** A title for a standalone session's conversation: its provider's, as `origin` says, or its first message's when absent. */
-export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' };
+export type NewSessionEvent = { type: 'new-session'; repoRoot: string; harness?: Harness; model?: string | null; prompt?: string; mode?: SessionMode };
+/** A title for a standalone session's conversation: its harness's, as `origin` says, or its first message's when absent. */
+export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent;
 
 /** The prompt's first non-empty line, which titles an ad-hoc ticket. */
@@ -25,7 +25,7 @@ function firstLine(prompt: string): string {
   return prompt.trim().split(/\r?\n/, 1)[0]?.trim() ?? '';
 }
 
-/** A short label while the provider has not named the conversation, or for a session that has no title of its own. */
+/** A short label while the harness has not named the conversation, or for a session that has no title of its own. */
 export function summarizeMessage(message: string): string {
   const plain = message.replace(/^(?:\[voice\]\s*)+/i, '').replace(/\s+/g, ' ').trim();
   const sentence = plain.split(/(?<=[.!?])\s/, 1)[0] ?? '';
@@ -46,7 +46,7 @@ export interface NewAdhoc {
   title: string;
   repoRoot: string;
   status: 'queued' | 'unstarted' | 'running';
-  provider?: Provider | undefined;
+  harness?: Harness | undefined;
   interactive?: boolean;
 }
 
@@ -61,7 +61,7 @@ export interface AdhocInsert {
  * session that starts or runs now.
  */
 export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocInsert {
-  const { prompt, title, repoRoot, status, provider, interactive = false } = adhoc;
+  const { prompt, title, repoRoot, status, harness, interactive = false } = adhoc;
   const queued = status === 'queued';
 
   return {
@@ -70,7 +70,7 @@ export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocIns
       interactive,
       model: null,
       playbook: null,
-      ...(provider === undefined ? {} : { provider }),
+      ...(harness === undefined ? {} : { harness }),
       status,
       taskPrompt: prompt,
       guidance: null,
@@ -89,10 +89,10 @@ export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocIns
   };
 }
 
-/** What a prompt or New session reads: the next ad-hoc key, and why the chosen provider cannot take it, or null. */
+/** What a prompt or New session reads: the next ad-hoc key, and why the chosen harness cannot take it, or null. */
 export interface AdhocRecords {
   key: string;
-  providerRefusal: string | null;
+  harnessRefusal: string | null;
 }
 
 export interface AdhocChanges {
@@ -111,26 +111,26 @@ function modelSet(model: string | null | undefined, mode?: SessionMode): Partial
 }
 
 /** a typed prompt becomes an ad-hoc ticket in the chosen repository, titled by its first line. */
-export function prompt({ key, providerRefusal }: AdhocRecords, event: PromptEvent, now: number): Outcome<AdhocChanges, CommandFact> {
+export function prompt({ key, harnessRefusal }: AdhocRecords, event: PromptEvent, now: number): Outcome<AdhocChanges, CommandFact> {
   const title = firstLine(event.prompt);
   const refused =
-    providerRefusal ?? modelRefusal(event.model) ?? (title === '' ? 'The prompt is empty.' : null) ?? (event.repoRoot === '' ? 'Choose a repo for the prompt.' : null);
+    harnessRefusal ?? modelRefusal(event.model) ?? (title === '' ? 'The prompt is empty.' : null) ?? (event.repoRoot === '' ? 'Choose a repo for the prompt.' : null);
 
   if (refused !== null) {
     return { refused };
   }
 
-  const insert = adhocInsert(key, { prompt: event.prompt, title, repoRoot: event.repoRoot, status: event.start === true ? 'queued' : 'unstarted', provider: event.provider }, now);
+  const insert = adhocInsert(key, { prompt: event.prompt, title, repoRoot: event.repoRoot, status: event.start === true ? 'queued' : 'unstarted', harness: event.harness }, now);
 
   return { changes: { insert, set: event.model != null || event.mode !== undefined ? modelSet(event.model, event.mode) : null }, fact: { type: 'adhoc-created' } };
 }
 
 /**
- * a standalone session in its own running work item, empty or with its first message, which titles it until the provider names it.
+ * a standalone session in its own running work item, empty or with its first message, which titles it until the harness names it.
  * The caller starts its session.
  */
-export function newSession({ key, providerRefusal }: AdhocRecords, event: NewSessionEvent, now: number): Outcome<AdhocChanges> {
-  const refused = providerRefusal ?? (event.repoRoot === '' ? 'Choose a folder for the session.' : null) ?? modelRefusal(event.model);
+export function newSession({ key, harnessRefusal }: AdhocRecords, event: NewSessionEvent, now: number): Outcome<AdhocChanges> {
+  const refused = harnessRefusal ?? (event.repoRoot === '' ? 'Choose a folder for the session.' : null) ?? modelRefusal(event.model);
 
   if (refused !== null) {
     return { refused };
@@ -138,33 +138,33 @@ export function newSession({ key, providerRefusal }: AdhocRecords, event: NewSes
 
   const message = event.prompt?.trim() ?? '';
   const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
-  const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', provider: event.provider, interactive: true }, now);
+  const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', harness: event.harness, interactive: true }, now);
 
   return { changes: { insert, set: { ...modelSet(event.model, event.mode), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }
 
 export interface TitleRecords {
-  item: Pick<WorkItem, 'id' | 'interactive' | 'lastProviderName' | 'titleOrigin'> | null;
+  item: Pick<WorkItem, 'id' | 'interactive' | 'lastHarnessName' | 'titleOrigin'> | null;
   ticket: Pick<Ticket, 'id' | 'source' | 'title'> | null;
-  /** The name a task session of the work item starts with, which a provider's own title of it repeats. */
+  /** The name a task session of the work item starts with, which a harness's own title of it repeats. */
   sessionName: string;
 }
 
 export interface TitleChanges {
   ticket: { id: number; title: string };
-  workItem: { id: number; patch: Pick<NewWorkItem, 'titleOrigin'> & Partial<Pick<NewWorkItem, 'lastProviderName'>> };
+  workItem: { id: number; patch: Pick<NewWorkItem, 'titleOrigin'> & Partial<Pick<NewWorkItem, 'lastHarnessName'>> };
 }
 
 /**
- * Keeps a standalone session's label current with its provider, preferring a manually chosen provider name; its first message titles it only
+ * Keeps a standalone session's label current with its harness, preferring a manually chosen harness name; its first message titles it only
  * while it has the new session's title. Null when the title stays.
  */
 export function conversationTitle({ item, ticket, sessionName }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
   if (item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || item.interactive !== true) return null;
   const { origin } = event;
   const title = origin === undefined ? summarizeMessage(event.text) : event.text.trim();
-  if (title === '' || (title === item.lastProviderName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return null;
-  if (origin === 'provider-auto' && item.titleOrigin === 'provider-manual') return null;
-  if (origin === undefined && item.titleOrigin?.startsWith('provider')) return null;
-  return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === undefined ? {} : { lastProviderName: title }) } } };
+  if (title === '' || (title === item.lastHarnessName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return null;
+  if (origin === 'harness-auto' && item.titleOrigin === 'harness-manual') return null;
+  if (origin === undefined && item.titleOrigin?.startsWith('harness')) return null;
+  return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === undefined ? {} : { lastHarnessName: title }) } } };
 }

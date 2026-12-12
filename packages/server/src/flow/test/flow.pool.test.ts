@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import type { PolledTicket } from '../../../../domain/src/contract/source.js';
-import { Harness, T0, playbooks, settings } from './flowHarness.js';
+import { Rig, T0, playbooks, settings } from './flowRig.js';
 
 /** A Zoho ticket: in the pool, assigned to the operator, or neither. Its R ref shows that the source, not core, chooses the reference. */
 function zoho(key: string, state: 'pool' | 'assigned' | 'neither', sortAt = Number(key)): PolledTicket {
@@ -14,13 +14,13 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
-const pollZoho = (h: Harness, ...tickets: PolledTicket[]) => h.act({ type: 'poll', source: 'zoho', tickets });
+const pollZoho = (h: Rig, ...tickets: PolledTicket[]) => h.act({ type: 'poll', source: 'zoho', tickets });
 
 const ZOHO_PLAYBOOKS = playbooks(undefined, { 'support:case': { description: 'A support case', autoStart: true, template: '/process-case {{ticket.ref}}' } });
 
 describe('pool triage', () => {
   it('triages a ticket entering the pool, offering only its namespace, stores its rating, and creates no work item', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     const triage = only(pollZoho(h, zoho('500', 'pool'), zoho('501', 'neither')), 'triage');
 
     expect(triage).toMatchObject({ workItemId: null, systemPrompt: 'Triage the support case.\n\nChoose one playbook:\n- support:defect: Research a defect\n- support:case: A support case', choices: [{ name: 'support:defect', description: 'Research a defect' }, { name: 'support:case', description: 'A support case' }], rates: true });
@@ -35,7 +35,7 @@ describe('pool triage', () => {
   });
 
   it('keeps a failed pool triage until Triage again, and runs a cancelled one again', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     const first = only(pollZoho(h, zoho('500', 'pool')), 'triage');
 
     h.act({ type: 'triage-failed', triageId: first.triageId, error: 'Timed out.', context: null });
@@ -50,21 +50,21 @@ describe('pool triage', () => {
   });
 
   it('fails a pool triage at once when the namespace has no task playbooks', () => {
-    const h = new Harness({ playbooks: playbooks(['triage:zoho', 'dev:question']) });
+    const h = new Rig({ playbooks: playbooks(['triage:zoho', 'dev:question']) });
 
     expect(pollZoho(h, zoho('500', 'pool'))).toEqual([]);
     expect(h.store.work.poolTriages(1)).toMatchObject([{ error: 'No task playbooks in the support namespace.', endedAt: T0 }]);
   });
 
   it('fails a pool triage at once when the triage playbook uses a variable other than {{playbooks}}', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'triage:zoho': { description: 'Zoho triage', kind: 'triage', template: '{{ticket.title}}\n{{playbooks}}' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'triage:zoho': { description: 'Zoho triage', kind: 'triage', template: '{{ticket.title}}\n{{playbooks}}' } }) });
 
     expect(pollZoho(h, zoho('500', 'pool'))).toEqual([]);
     expect(h.store.work.poolTriages(1)).toMatchObject([{ error: 'Triage playbook triage:zoho: Unknown template variable: ticket.title.', endedAt: T0 }]);
   });
 
   it('drops the pool triage of a ticket that leaves the pool, and triages it again if it returns', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     const triage = only(pollZoho(h, zoho('500', 'pool')), 'triage');
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null });
 
@@ -76,7 +76,7 @@ describe('pool triage', () => {
   });
 
   it('lets a pool ticket assigned while its triage runs wait for that triage, then drops it and triages the work item', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     const pool = only(pollZoho(h, zoho('500', 'pool')), 'triage');
 
     expect(pollZoho(h, zoho('500', 'assigned'))).toEqual([]);
@@ -89,7 +89,7 @@ describe('pool triage', () => {
   });
 
   it('ignores a pool triage that ends after another engineer claimed the ticket, adding none of its links', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     const pool = only(pollZoho(h, zoho('500', 'pool')), 'triage');
 
     pollZoho(h);
@@ -98,7 +98,7 @@ describe('pool triage', () => {
   });
 
   it('triages a ticket afresh when it returns to the pool while a triage from before it left still runs', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     const old = only(pollZoho(h, zoho('500', 'pool')), 'triage');
 
     pollZoho(h);
@@ -110,7 +110,7 @@ describe('pool triage', () => {
   });
 
   it('triages work items before pool tickets within the shared concurrency limit, and never a ticket neither assigned nor in the pool', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS, settings: settings({ triage: { concurrency: 1 } }) });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS, settings: settings({ triage: { concurrency: 1 } }) });
     const first = only(pollZoho(h, zoho('501', 'neither'), zoho('502', 'pool'), zoho('503', 'assigned')), 'triage');
     expect(first).toMatchObject({ ticket: { sourceKey: '503' }, workItemId: 1 });
 
@@ -123,7 +123,7 @@ describe('pool triage', () => {
   });
 
   it('lists pool tickets oldest first', () => {
-    const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
+    const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     pollZoho(h, zoho('502', 'pool', 3), zoho('500', 'pool', 1), zoho('501', 'pool', 2), zoho('503', 'neither'));
 
     expect(h.store.work.poolTickets().map((ticket) => ticket.sourceKey)).toEqual(['500', '501', '502']);
@@ -133,7 +133,7 @@ describe('pool triage', () => {
 describe('pick', () => {
   const MANUAL = playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } });
 
-  function pooled(h: Harness, key = '500', playbook: string | null = 'support:case'): number {
+  function pooled(h: Rig, key = '500', playbook: string | null = 'support:case'): number {
     const triage = only(pollZoho(h, zoho(key, 'pool')), 'triage');
 
     if (playbook !== null) {
@@ -146,7 +146,7 @@ describe('pick', () => {
   }
 
   it('starts the pool triage playbook in the repo root without Approve, even when the playbook does not auto-start', () => {
-    const h = new Harness({ playbooks: MANUAL });
+    const h = new Rig({ playbooks: MANUAL });
     const ticketId = pooled(h);
     const start = only(h.act({ type: 'pick', ticketId }), 'start-session');
 
@@ -158,7 +158,7 @@ describe('pick', () => {
   });
 
   it('makes no second work item when the claim shows on the next poll, and a reopened assigned ticket waits for Start', () => {
-    const h = new Harness({ playbooks: MANUAL });
+    const h = new Rig({ playbooks: MANUAL });
     h.started(only(h.act({ type: 'pick', ticketId: pooled(h) }), 'start-session'));
 
     expect(pollZoho(h, zoho('500', 'assigned'))).toEqual([]);
@@ -171,7 +171,7 @@ describe('pick', () => {
   });
 
   it('finishes a picked work item whose session ends without a report', () => {
-    const h = new Harness({ playbooks: MANUAL });
+    const h = new Rig({ playbooks: MANUAL });
     h.started(only(h.act({ type: 'pick', ticketId: pooled(h) }), 'start-session'));
 
     h.act({ type: 'roster', sessions: [] });
@@ -179,7 +179,7 @@ describe('pick', () => {
   });
 
   it('refuses a pick of a ticket not in the pool or without a triage result', () => {
-    const h = new Harness({ playbooks: MANUAL });
+    const h = new Rig({ playbooks: MANUAL });
     pollZoho(h, zoho('501', 'neither'));
 
     expect(h.send({ type: 'pick', ticketId: 1 }).refused).toBe('The ticket is not in the pool.');

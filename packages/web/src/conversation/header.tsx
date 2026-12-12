@@ -2,7 +2,7 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, placeInView } from '../shell/menu.js';
-import { ProviderMark } from '../shell/providerIcons.js';
+import { HarnessMark } from '../shell/harnessIcons.js';
 import { sessionIcon } from '@volant/domain/list/group';
 import { SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { IconTone, SessionIcon } from '@volant/shared/list/marks';
@@ -285,7 +285,7 @@ export function ApprovalNote({ row, dot }: { row: PageRow; dot: DotView | null }
 }
 
 /**
- * What the header draws: the selected work item's scope and the session shown, the server's provider descriptors (the list header's) for the
+ * What the header draws: the selected work item's scope and the session shown, the server's harness descriptors (the list header's) for the
  * sessions' marks, the selected work item's row in the list, which carries its actions, null while the list lacks it, and the connection's dot,
  * none before the page first connected.
  */
@@ -301,15 +301,15 @@ type Entry = NonNullable<ScopeView['workItem']>;
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
 /**
- * A session's provider as its mark from the server's provider descriptors, the one the New session form shows, in the column after the state
- * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no provider.
+ * A session's harness as its mark from the server's harness descriptors, the one the New session form shows, in the column after the state
+ * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no harness.
  */
-function SessionMark({ provider, state }: { provider: string | undefined; state: HeaderShown }) {
-  return provider === undefined || provider === '' ? <span class="provider" aria-hidden="true"></span> : <ProviderMark provider={provider} mark={state.header?.providers.find((one) => one.id === provider)} />;
+function SessionMark({ harness, state }: { harness: string | undefined; state: HeaderShown }) {
+  return harness === undefined || harness === '' ? <span class="harness" aria-hidden="true"></span> : <HarnessMark harness={harness} mark={state.header?.harnesses.find((one) => one.id === harness)} />;
 }
 
 /**
- * An earlier session's row under its conversation's in the dropdown: its state codicon, provider's mark, CLI name and age, checked while the page
+ * An earlier session's row under its conversation's in the dropdown: its state codicon, harness's mark, CLI name and age, checked while the page
  * shows it; choosing it opens it, which changes nothing until a reply in it. `SessionLabel` draws it, as it draws the dropdown's button while the page shows it.
  */
 function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void }) {
@@ -323,14 +323,14 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
           close();
           actions.openSession(entry.workItemId, one.sessionId);
         }} title={`${one.title}, started ${ago(one.startedAt, now)}`}>
-        <SessionLabel icon={icon} mark={<SessionMark provider={one.provider} state={state} />} title={one.title} />
+        <SessionLabel icon={icon} mark={<SessionMark harness={one.harness} state={state} />} title={one.title} />
         <span class="menu-note">{ago(one.startedAt, now)}</span>
       </button>
     </li>
   );
 }
 
-/** A session's state codicon, provider's mark and name, alike on every row of the dropdown and on its button. */
+/** A session's state codicon, harness's mark and name, alike on every row of the dropdown and on its button. */
 function SessionLabel({ icon, mark, title }: { icon: { icon: string; text: string; tone?: string }; mark: VNode; title: string }) {
   return (
     <>
@@ -347,14 +347,14 @@ const showsCurrent = (entry: Entry, state: HeaderShown): boolean => entry.workIt
 /** A conversation's state codicon: the page's session's while it shows it, else the entry's. */
 const conversationIcon = (entry: Entry, state: HeaderShown) => (showsCurrent(entry, state) ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(entry.state));
 
-/** A conversation's provider: the page's session's while it shows it, else the entry's. */
-const conversationProvider = (entry: Entry, state: HeaderShown): string | undefined => (showsCurrent(entry, state) ? (state.session?.provider ?? entry.provider) : entry.provider);
+/** A conversation's harness: the page's session's while it shows it, else the entry's. */
+const conversationHarness = (entry: Entry, state: HeaderShown): string | undefined => (showsCurrent(entry, state) ? (state.session?.harness ?? entry.harness) : entry.harness);
 
 /**
- * The dropdown's button: the state codicon, the provider's mark, the work item's icon tile where it has an icon, and the work item's title over
+ * The dropdown's button: the state codicon, the harness's mark, the work item's icon tile where it has an icon, and the work item's title over
  * the session's name, muted and left out when it is the title.
  */
-function PickerLabel({ icon, mark = <span class="provider" aria-hidden="true"></span>, tile = null, title, session }: { icon: VNode; mark?: VNode; tile?: VNode | null; title: string; session?: string | undefined }) {
+function PickerLabel({ icon, mark = <span class="harness" aria-hidden="true"></span>, tile = null, title, session }: { icon: VNode; mark?: VNode; tile?: VNode | null; title: string; session?: string | undefined }) {
   return (
     <>
       {icon}
@@ -370,12 +370,12 @@ function PickerLabel({ icon, mark = <span class="provider" aria-hidden="true"></
 
 /**
  * A conversation as each of the dropdown's rows draws it: its current session's state
- * codicon, provider's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none), for the selected work item.
+ * codicon, harness's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none), for the selected work item.
  */
 function ConversationLabel({ entry, state }: { entry: Entry; state: HeaderShown }) {
   return (
     <>
-      <SessionLabel icon={conversationIcon(entry, state)} mark={<SessionMark provider={conversationProvider(entry, state)} state={state} />} title={entry.sessionTitle ?? entry.title} />
+      <SessionLabel icon={conversationIcon(entry, state)} mark={<SessionMark harness={conversationHarness(entry, state)} state={state} />} title={entry.sessionTitle ?? entry.title} />
     </>
   );
 }
@@ -455,11 +455,11 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
             {drafting ? (
               <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} tile={tile} title={title} session="New session" />
             ) : earlier !== null ? (
-              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark provider={state.session?.provider ?? earlier.provider} state={state} />} tile={tile} title={title} session={earlier.title} />
+              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark harness={state.session?.harness ?? earlier.harness} state={state} />} tile={tile} title={title} session={earlier.title} />
             ) : selected === null ? (
               <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} tile={tile} title={title} />
             ) : (
-              <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={<SessionMark provider={conversationProvider(selected, state)} state={state} />} tile={tile} title={title} session={selected.sessionTitle} />
+              <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={<SessionMark harness={conversationHarness(selected, state)} state={state} />} tile={tile} title={title} session={selected.sessionTitle} />
             )}
             <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
           </button>

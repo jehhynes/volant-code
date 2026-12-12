@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { Harness, issue, settings } from './flowHarness.js';
+import { Rig, issue, settings } from './flowRig.js';
 
 type Start = Extract<FlowAction, { type: 'start-session' }>;
 
@@ -12,32 +12,30 @@ function startOf(actions: FlowAction[]): Start {
   return starts[0]!;
 }
 
-/** A harness whose Claude switches modes, with `mode` as its setting for new sessions. */
-function switching(mode: 'terminal' | 'structured'): Harness {
-  const base = settings();
-
-  return new Harness({ modes: { claude: { run: 'switch' } }, settings: settings({ sessions: { claude: { ...(base.sessions['claude'] as object), mode } } }) });
+/** A rig whose Claude switches modes, with `mode` as its setting for new sessions. */
+function switching(mode: 'terminal' | 'structured'): Rig {
+  return new Rig({ modes: { claude: { run: 'switch' } }, settings: settings({ harnesses: { claude: { mode } } }) });
 }
 
-/** An ad-hoc task in `provider` waiting for Start, with `mode` kept for its next session; returns its work item. */
-function waiting(h: Harness, provider: string, mode: 'terminal' | 'structured' | null): number {
-  h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', start: false, provider });
+/** An ad-hoc task in `harness` waiting for Start, with `mode` kept for its next session; returns its work item. */
+function waiting(h: Rig, harness: string, mode: 'terminal' | 'structured' | null): number {
+  h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', start: false, harness });
   h.store.work.updateWorkItem(1, { mode });
   return 1;
 }
 
 describe("a new session's mode", () => {
-  it("is the provider's one mode, and structured for a provider that runs both together", () => {
-    const h = new Harness();
+  it("is the harness's one mode, and structured for a harness that runs both together", () => {
+    const h = new Rig();
 
     expect(startOf(h.act({ type: 'start', workItemId: waiting(h, 'claude', null) })).mode).toBe('terminal');
 
-    const codex = new Harness();
+    const codex = new Rig();
 
     expect(startOf(codex.act({ type: 'start', workItemId: waiting(codex, 'codex', null) })).mode).toBe('structured');
   });
 
-  it("is the setting's for a provider that switches modes, unless a mode was kept for the session, which its start clears", () => {
+  it("is the setting's for a harness that switches modes, unless a mode was kept for the session, which its start clears", () => {
     const h = switching('structured');
 
     expect(startOf(h.act({ type: 'start', workItemId: waiting(h, 'claude', null) })).mode).toBe('structured');
@@ -49,8 +47,8 @@ describe("a new session's mode", () => {
     expect(kept.item(item).mode).toBeNull();
   });
 
-  it('is cleared and ignored for a provider that does not switch modes', () => {
-    const h = new Harness({ modes: { claude: { run: 'only', mode: 'terminal' } } });
+  it('is cleared and ignored for a harness that does not switch modes', () => {
+    const h = new Rig({ modes: { claude: { run: 'only', mode: 'terminal' } } });
     const item = waiting(h, 'claude', 'structured');
 
     expect(startOf(h.act({ type: 'start', workItemId: item })).mode).toBe('terminal');

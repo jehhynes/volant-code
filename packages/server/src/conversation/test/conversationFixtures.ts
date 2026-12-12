@@ -4,7 +4,7 @@ import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail } from '@volant/domain/list/group';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { Store } from '../../db/store.js';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session as StoredSession } from '@volant/domain/model';
@@ -28,7 +28,7 @@ import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { questionIndex } from '../questions.js';
 import type { QuestionsDeps } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import type { PageHeader, PageListGroup } from '../../read-model/readModel.js';
 import { PageListStream } from '../../read-model/pageListStream.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
@@ -58,8 +58,8 @@ export const worktree = (path: string) => ({ id: 1, ticketId: 1, path, branch: n
 /** Work items 1 (done) and 2 share a worktree, so one item window; 3 has its own. */
 export function world() {
   const done = item(1, { status: 'done', worktrees: [worktree('D:/w12')], sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w12', state: 'ended' })] });
-  const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktrees: [worktree('D:/w12')], status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
-  const other = item(3, { worktrees: [worktree('D:/w3')], sessions: [session({ id: 's3', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
+  const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktrees: [worktree('D:/w12')], status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: 'D:/w12', harnessRecord: heldRecord(true), nativeSessionId: 'n2' })] });
+  const other = item(3, { worktrees: [worktree('D:/w3')], sessions: [session({ id: 's3', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), nativeSessionId: 'n3' })] });
   const file = windowOf(current, WINDOWS, BUILT_IN_KEY_LABELS)!.file!;
   const otherFile = windowOf(other, WINDOWS, BUILT_IN_KEY_LABELS)!.file!;
 
@@ -186,9 +186,9 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   const activity = new Activity();
   /** A service with its own `PageEvents`, as a new server makes them. */
   const make = (pageEvents = pageEventsOf(scopes, () => held.clock)) => {
-    const stream = list === undefined ? null : new PageListStream(pageEvents, { list, header: () => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: [], project: null }), isPage: (key) => scopes.isPage(key) });
+    const stream = list === undefined ? null : new PageListStream(pageEvents, { list, header: () => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: null }), isPage: (key) => scopes.isPage(key) });
 
-    const deps: ClaudeServiceDeps = { providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const deps: ClaudeServiceDeps = { harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity,
       store,
       pageScopes: scopes,
@@ -197,7 +197,7 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
       input: held,
-      tracked: (session) => hooks || session.provider !== 'claude',
+      tracked: (session) => hooks || session.harness !== 'claude',
       now: () => held.clock,
       sleep: async (ms) => {
         held.clock += ms;

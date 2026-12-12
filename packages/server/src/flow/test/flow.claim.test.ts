@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Harness, issue, MINUTE } from './flowHarness.js';
+import { Rig, issue, MINUTE } from './flowRig.js';
 
 function setup() {
-  const h = new Harness();
+  const h = new Rig();
   const action = h.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0];
   const sessionId = h.started(action);
   h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'support:defect' });

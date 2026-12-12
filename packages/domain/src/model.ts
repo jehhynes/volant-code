@@ -78,10 +78,10 @@ export interface TicketBlocker {
 export interface WorkItem {
   /** An empty, interactive session that stays open between turns. */
   interactive?: boolean;
-  /** Model chosen when this interactive work item was created; null uses the provider default. */
+  /** Model chosen when this interactive work item was created; null uses the harness default. */
   model?: string | null;
-  titleOrigin?: 'provider-manual' | 'provider-auto' | 'generated' | null;
-  lastProviderName?: string | null;
+  titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | null;
+  lastHarnessName?: string | null;
   /** The operator's name for the work item, shown in place of its ticket's title (`shownTitle`); null or absent shows the ticket's title. */
   name?: string | null;
   /** The work item's icon, by its name in the page's icon set (Lucide's); null or absent for none. */
@@ -90,11 +90,11 @@ export interface WorkItem {
   color?: TileColor | null;
   /** When the operator pinned the work item to the side bar, which orders the pinned ones; null or absent while not pinned. */
   pinnedAt?: number | null;
-  /** Provider chosen when this ad-hoc work item was created, used while it has no playbook; absent keeps the configured default. */
-  provider?: Provider | null;
+  /** Harness chosen when this ad-hoc work item was created, used while it has no playbook; absent keeps the configured default. */
+  harness?: Harness | null;
   /**
    * The mode chosen for the work item's next session, which that session's start clears, a setup session's excepted; null or absent for its
-   * provider's setting, as always for a provider that does not switch modes.
+   * harness's setting, as always for a harness that does not switch modes.
    */
   mode?: SessionMode | null;
   id: number;
@@ -218,7 +218,7 @@ export interface Session {
   workItemId: number;
   kind: SessionKind;
   /** The agent the session runs in. */
-  provider: Provider;
+  harness: Harness;
   nativeSessionId: string | null;
   shortId: string | null;
   cwd: string;
@@ -226,7 +226,7 @@ export interface Session {
   stateAt: number;
   /** When the current or last turn began: set when the session is inserted, resumed or starts a turn after one ended; null before this was kept. */
   turnAt?: number | null;
-  /** Error kind of a `failed` turn, or what a `waiting` one waits on, in its provider's words, which its provider's view reads. */
+  /** Error kind of a `failed` turn, or what a `waiting` one waits on, in its harness's words, which its harness's view reads. */
   stateDetail: string | null;
   outcome: SessionOutcome | null;
   outcomeDetail: string | null;
@@ -242,8 +242,8 @@ export interface Session {
   reports: string[];
   /** Native IDs a held process left, as after `/clear` in its terminal; they no longer change the session. */
   retiredIds: string[];
-  /** How its provider runs it, in the provider's own versioned form, which only that provider reads. Absent reads as none. */
-  providerRecord?: ProviderRecord | null;
+  /** How its harness runs it, in the harness's own versioned form, which only that harness reads. Absent reads as none. */
+  harnessRecord?: HarnessRecord | null;
   /** Names the session's current launch, so only what that launch reports counts. */
   launchId?: string | null;
   /** The process tree the terminal holder last listed for the session, pids with creation times; the resume guard checks it. */
@@ -264,8 +264,8 @@ export interface Session {
   currents?: readonly number[];
 }
 
-/** A session's record that only its provider writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */
-export interface ProviderRecord {
+/** A session's record that only its harness writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */
+export interface HarnessRecord {
   version: number;
   data: unknown;
 }
@@ -273,8 +273,8 @@ export interface ProviderRecord {
 /**
  * What a runner read about a limit a turn stopped at: `usage` is a usage limit with a reset time, `throttle` a temporary refusal.
  * `resetsAt` is epoch milliseconds, or null when nothing gave it; `exact` says it came from a field, not from text cut to the minute. `cli`:
- * the session's CLI waits for the reset in the session's own process and continues by itself, which its provider words
- * (`ProviderSessionView.limitContinues`).
+ * the session's CLI waits for the reset in the session's own process and continues by itself, which its harness words
+ * (`HarnessSessionView.limitContinues`).
  */
 export interface LimitReading {
   kind: 'usage' | 'throttle';
@@ -285,7 +285,7 @@ export interface LimitReading {
   message: string | null;
 }
 
-/** A limit a turn stopped at that its provider read nothing more about: no window and no reset time. */
+/** A limit a turn stopped at that its harness read nothing more about: no window and no reset time. */
 export const UNREAD_LIMIT: LimitReading = { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null };
 
 /** A session's limit as the flow keeps it: the reading, when it was found, the launch it was found in, and the resumes tried. */
@@ -314,8 +314,8 @@ export type QueueWait =
   | { kind: 'session'; sessionId: string; shortId: string | null; ownItem: boolean; playbook: string | null }
   | { kind: 'snoozed' }
   | { kind: 'blockers'; blockers: TicketBlocker[] }
-  /** A session of the provider the work item starts in stopped at a usage limit, until `until`. */
-  | { kind: 'limit'; provider: Provider; until: number };
+  /** A session of the harness the work item starts in stopped at a usage limit, until `until`. */
+  | { kind: 'limit'; harness: Harness; until: number };
 
 /** A claim keeps its reporting work item and playbook after that work item is deleted. */
 export interface Claim {
@@ -327,8 +327,8 @@ export interface Claim {
   playbook: string;
 }
 
-/** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
+/** A permission mode a harness declares (`HarnessSettings.permissionModes`). */
 export type PermissionMode = string;
 
-/** A provider's ID, which the server's provider registry resolves. */
-export type Provider = string;
+/** A harness's ID, which the server's harness registry resolves. */
+export type Harness = string;

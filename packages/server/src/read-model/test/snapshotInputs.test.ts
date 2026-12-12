@@ -24,7 +24,7 @@ describe('snapshotInputsOf', () => {
       held: { sessions: () => [], state: () => null, guarded: () => [] },
       lanes: { resumingIds: () => [] },
       hooks: { errors: () => ({ nodeError: null, hookErrors: {} }) },
-      providers: { all: () => [] },
+      harnesses: { all: () => [] },
       kindInfo: () => undefined,
       keyLabels: () => ({}),
       configDir: dir,

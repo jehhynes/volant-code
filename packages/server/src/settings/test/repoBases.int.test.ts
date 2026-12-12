@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { nodeGit } from '../../git/command.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { repoBaseIssues, repoBranches } from '../repoBases.js';
 import { addOrigin, isolateGit, makeRepo, removeRepos } from '../../changes/test/gitFixture.js';
 
@@ -20,12 +20,12 @@ describe("Settings › Repositories' Base", gitTimeout, () => {
     const value = (bases: Array<string | undefined>) => ({ repos: bases.map((base, index) => ({ name: `r${index}`, folder: repo.root, ...(base === undefined ? {} : { base }) })) });
 
     // One folder listed thrice would be refused as a repeat, so each check names one entry.
-    expect(await repoBaseIssues(value(['origin/develop']), BUILT_IN_PROVIDERS, nodeGit)).toEqual([]);
-    expect(await repoBaseIssues(value([undefined]), BUILT_IN_PROVIDERS, nodeGit)).toEqual([]);
-    expect(await repoBaseIssues(value(['upstream/release']), BUILT_IN_PROVIDERS, nodeGit)).toEqual([
+    expect(await repoBaseIssues(value(['origin/develop']), BUILT_IN_HARNESSES, nodeGit)).toEqual([]);
+    expect(await repoBaseIssues(value([undefined]), BUILT_IN_HARNESSES, nodeGit)).toEqual([]);
+    expect(await repoBaseIssues(value(['upstream/release']), BUILT_IN_HARNESSES, nodeGit)).toEqual([
       { path: 'repos[0].base', message: 'upstream/release is not in this clone yet; changes are compared against origin/main until a fetch brings it.', scope: 'warning' },
     ]);
-    expect(await repoBaseIssues(value(['upstream/orphan']), BUILT_IN_PROVIDERS, nodeGit)).toEqual([
+    expect(await repoBaseIssues(value(['upstream/orphan']), BUILT_IN_HARNESSES, nodeGit)).toEqual([
       { path: 'repos[0].base', message: `upstream/orphan shares no history with ${repo.root}; changes are compared against origin/main.`, scope: 'warning' },
     ]);
   });

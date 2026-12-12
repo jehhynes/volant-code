@@ -11,13 +11,13 @@ import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
-import { SESSION_ENDED } from '@volant/domain/providers/provider';
+import { SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Session, Ticket } from '@volant/domain/model';
-import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
@@ -79,7 +79,7 @@ describe('Code Mode sessions', () => {
 
       context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
+      context.store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1' });
 
       return { ...context, clock, entries, kills };
     }
@@ -122,7 +122,7 @@ describe('Code Mode sessions', () => {
     it('offers no resume of a session Volant Code does not hold', async () => {
       const { services, store } = await holding(resumer());
 
-      store.sessions.updateSession('s1', { providerRecord: null });
+      store.sessions.updateSession('s1', { harnessRecord: null });
       expect(resumeOf({ services, store }, 's1')).toBeNull();
       services.stop();
     });
@@ -132,7 +132,7 @@ describe('Code Mode sessions', () => {
 
       services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await activity.settled();
-      store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
+      store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1' });
       mkdirSync(join(home, '.volant'), { recursive: true });
       writeFileSync(recordPath(join(home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
@@ -142,7 +142,7 @@ describe('Code Mode sessions', () => {
 
     it("resumes an ended session with its work item's mode and a label as its start had, and no model, so the CLI keeps the session's", async () => {
       const codeMode = resumer();
-      const context = await holding(codeMode, config({ installHooks: true, permissionMode: 'auto', model: 'haiku' }));
+      const context = await holding(codeMode, config({ installHooks: true, harnesses: { claude: { permissionMode: 'auto', model: 'haiku' } } }));
 
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
@@ -260,7 +260,7 @@ describe('Code Mode sessions', () => {
       endIt(context);
       context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
       codeMode.observe = async (sessions) => {
         const live = sessions.filter((session) => context.entries.some((entry) => entry.session === session.id && entry.exitedAt === null));
@@ -372,7 +372,7 @@ describe('Code Mode sessions', () => {
       endIt(context);
       context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
       codeMode.observe = async (sessions) => ({
         sessions: sessions.filter((session) => context.entries.some((entry) => entry.session === session.id && entry.exitedAt === null)).map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })),
@@ -432,7 +432,7 @@ describe('Code Mode sessions', () => {
       context.store.sessions.updateSession('s1', { launchId: 'launch-stored' });
       context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.splice(0, 1, held('s1'), held('s2'));
       await context.services.roster.read();
 
@@ -666,7 +666,7 @@ describe('Code Mode sessions', () => {
       // A roster read before the spawn answers, which reads the holder for another live session, leaves the resumed process to the resume.
       context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
       await context.services.roster.read();
       await context.activity.settled();
@@ -896,7 +896,7 @@ describe('Code Mode sessions', () => {
 
           context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
           await context.activity.settled();
-          context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-2' });
+          context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-2' });
           context.entries.splice(0, 1, held('s1'), held('s2'), held('o1'));
           codeMode.stop = async (target) => {
             order.push(`stop ${target.sessionId}`);

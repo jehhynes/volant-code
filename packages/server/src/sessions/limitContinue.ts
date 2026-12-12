@@ -1,7 +1,7 @@
 import { timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
-import type { Observations } from '@volant/domain/contract/provider';
+import type { Observations } from '@volant/domain/contract/harness';
 import type { Session, SessionLimit } from '@volant/domain/model';
 
 const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.';
@@ -10,9 +10,9 @@ const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were wo
 export interface LimitContinuePorts {
   sessions: Pick<Store['sessions'], 'activeSessions' | 'session' | 'sessionsFor'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
-  /** Whether Volant Code holds the session, so it types into it (`ProviderSessionView.held`); never into one in the operator's own window. */
+  /** Whether Volant Code holds the session, so it types into it (`HarnessSessionView.held`); never into one in the operator's own window. */
   holds(session: Session): boolean;
-  /** Its provider's read of the session, which says when the operator last typed in its own terminal (`Observations.typedAt`); null when it cannot read it. */
+  /** Its harness's read of the session, which says when the operator last typed in its own terminal (`Observations.typedAt`); null when it cannot read it. */
   observe(session: Session): Promise<Pick<Observations, 'typedAt'> | null>;
   /** Types the text into the session as the server's own message; why not when it cannot. */
   type(sessionId: string, text: string, guard: () => string | null): string | null;
@@ -54,7 +54,7 @@ export class LimitContinue {
         if (typed !== undefined) {
           const typedAt = typed[session.id];
 
-          // The provider could not read the session's terminal; the next tick asks again.
+          // The harness could not read the session's terminal; the next tick asks again.
           if (typedAt === undefined) {
             continue;
           }

@@ -17,7 +17,7 @@ describe('source fields', () => {
     expect(sections.map(section => section.heading)).toEqual(['Connection', 'Work', 'Advanced']);
     expect(sections[0]!.fields.map(field => [field.path, field.kind])).toEqual([['sources.helpdesk.userId', 'text'], ['sources.helpdesk.enabled', 'boolean'], ['sources.helpdesk.names', 'list'], ['sources.helpdesk.bin', 'text'], ['sources.helpdesk.mode', 'select']]);
     expect(sections[0]!.fields[1]!.fallback).toBe(true);
-    // A plugin's path and select draw as a provider's do.
+    // A plugin's path and select draw as a harness's do.
     expect(sections[0]!.fields[3]).toMatchObject({ placeholder: 'forum' });
     expect(sections[0]!.fields[4]).toMatchObject({ placeholder: 'quiet', options: [{ value: 'quiet', label: 'quiet' }, { value: 'loud', label: 'loud' }] });
     // Advanced holds the rarely changed kind, then the plugin's advanced fields.

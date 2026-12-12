@@ -3,8 +3,8 @@ import { DEFAULT_TILE_COLOR } from '@volant/shared/list/workLook';
 import type { IconShapes, TileColor } from '@volant/shared/list/workLook';
 import { workIconShapes } from './workIcons.js';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
-import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
-import type { Provider } from '@volant/domain/model';
+import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { Harness } from '@volant/domain/model';
 import type { LinkState, LinkView } from '@volant/domain/contract/linkKind';
 import type { PageProject, PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { ProjectSettings } from '@volant/domain/settings/settings';
@@ -138,8 +138,8 @@ export interface PageRow {
   questionSession?: string;
   /** The ticket whose History the row's menu opens: its ID and key. */
   history: { ticketId: number; key: string } | null;
-  /** The provider of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent on a row with no session. */
-  provider?: { id: string; live: boolean };
+  /** The harness of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent on a row with no session. */
+  harness?: { id: string; live: boolean };
   /** The numbers its group orders it by, lowest first, so a page merges a group across environments (`rowOrder`). */
   order: number[];
 }
@@ -181,8 +181,8 @@ export interface PageHeader {
   schedules: { name: string; playbook: string }[];
   /** `sessions.autoStart`, which the header's switch shows and sets. */
   autoStart: boolean;
-  /** The registered providers, in display order, whose marks the conversation picker draws. */
-  providers: ProviderDescriptor[];
+  /** The registered harnesses, in display order, whose marks the conversation picker draws. */
+  harnesses: HarnessDescriptor[];
   /** The environment's project, null when its settings name none. */
   project: PageProject | null;
 }
@@ -225,7 +225,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     repos: snapshot.repos,
     schedules: snapshot.schedules,
     autoStart: snapshot.autoStart,
-    providers: snapshot.providers,
+    harnesses: snapshot.harnesses,
     ...(snapshot.held === undefined ? {} : { held: snapshot.held.map((one) => heldRow(snapshot, one, now)) }),
     cards: boardTicketsOf(snapshot),
   };
@@ -254,7 +254,7 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
 /** The page's list header, from the read model, so the header and the list agree; the New session form asks `page-folders` for its folders. */
 export function pageHeader(model: Omit<PageHeader, 'notices' | 'project'>, notices: PageNotice[], project: PageProject | null): PageHeader {
-  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers, project };
+  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, harnesses: model.harnesses, project };
 }
 
 /** The environment's project as the page names it: the first the settings name (Settings › Projects creates one), null with none. */
@@ -340,7 +340,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     band,
     questions: 0,
     history: { ticketId: entry.ticket.id, key: ticketKey(entry.ticket, snapshot.repoKeys.labels) },
-    ...(latest === undefined ? {} : { provider: { id: latest.provider, live: latest.state !== 'ended' && latest.state !== 'failed' } }),
+    ...(latest === undefined ? {} : { harness: { id: latest.harness, live: latest.state !== 'ended' && latest.state !== 'failed' } }),
     order: rowOrder(entry, group),
   };
 }

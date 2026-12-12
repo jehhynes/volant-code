@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import { checkErrors, loadConfig, sourceIssues } from '../config.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { tempHome } from '../../test/helpers.js';
 
@@ -70,7 +70,7 @@ describe('settings.json issues with their paths and scopes', () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'settings.json'), entry.text ?? JSON.stringify(entry.value, null, 2));
 
-    const loaded = loadConfig(dir, BUILT_IN_PROVIDERS, undefined, recorded, plugins);
+    const loaded = loadConfig(dir, BUILT_IN_HARNESSES, undefined, recorded, plugins);
     const disabled = Object.entries(loaded.settings.sources).flatMap(([name, source]) => sourceIssues(name, source.kind, source.options, plugins).map((issue) => ({ name, ...issue })));
 
     expect({ settings: loaded.settings, settingsError: loaded.settingsError, settingsWarnings: loaded.settingsWarnings, playbooks: [...loaded.playbooks.values()], playbookErrors: loaded.playbookErrors }).toEqual(entry.load);
@@ -80,7 +80,7 @@ describe('settings.json issues with their paths and scopes', () => {
       const sources = (entry.value as { sources?: unknown }).sources;
       const enabled = new Set(typeof sources === 'object' && sources !== null && !Array.isArray(sources) ? Object.keys(sources) : []);
 
-      expect(checkErrors(entry.value, BUILT_IN_PROVIDERS, enabled, recorded, plugins)).toEqual(entry.check);
+      expect(checkErrors(entry.value, BUILT_IN_HARNESSES, enabled, recorded, plugins)).toEqual(entry.check);
     }
   });
 

@@ -68,7 +68,7 @@ export interface Handlers {
   removeBackground(scheme: BackgroundScheme): void;
 }
 
-const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
+const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, harnesses: [], harnessLabels: {}, harnessSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
 
 /** The bar's height on its page, for its scroll padding, and on the document, for Update ready, which keeps above it (connection.css). */
 function syncSettingsBarHeight(barElement: HTMLElement | null): void {

@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { pageRoute } from '../../test/appFixtures.js';
 import { pluginSet } from '../../sources/plugins.js';
-import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { settingsRoutes } from '../settingsRoutes.js';
 
 const ENVIRONMENT = { id: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://pc.tail.ts.net', copiedFrom: null };
@@ -28,7 +29,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     const resolve = vi.fn(async (_paths: readonly string[]) => resolved);
     const routes = settingsRoutes({
       configDir,
-      providers: BUILT_IN_PROVIDERS,
+      harnesses: BUILT_IN_HARNESSES,
       plugins: { current: resolved, resolve },
       config: () => ({ settings: DEFAULT_SETTINGS, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
       enabled: () => new Set(),
@@ -37,7 +38,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       environment: () => ENVIRONMENT,
     });
 
-    const route = (path: string) => routes.find((one) => one.route.path === path)!;
+    const route = (path: string) => pageRoute(routes, path);
 
     return {
       configDir,
@@ -103,6 +104,35 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(await save.answer({ value: { projects: renamed }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
     expect(await save.answer({ value: { projects: renamed }, version }, { key: 'p1', remote: false })).toMatchObject({ status: 200, body: { saved: true } });
     expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({ projects: renamed });
+  });
+
+  it("refuses a page of an earlier build, which reads and writes settings.json's earlier shape, until it reloads, and writes nothing", async () => {
+    const { configDir, read, check, save } = setup({ sessions: { provider: 'codex', concurrency: 2 } });
+    const before = readFileSync(join(configDir, 'settings.json'), 'utf8');
+    const refused = { status: 409, body: { error: OLDER_SETTINGS_SHAPE } };
+
+    expect(await read.answer({ shape: undefined }, { key: 'p1', remote: false })).toEqual(refused);
+    expect(await check.answer({ settings: {}, shape: 1 }, { key: 'p1', remote: false })).toEqual(refused);
+    expect(await save.answer({ value: { sessions: { provider: 'claude' } }, version: null, shape: undefined }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } });
+    expect(readFileSync(join(configDir, 'settings.json'), 'utf8')).toBe(before);
+  });
+
+  it("reads older harness keys in their current place, and keeps a harness's local-only path and Code Mode through a paired device's model edit", async () => {
+    const { configDir, read, save } = setup({ sessions: { provider: 'codex', claudePath: '/opt/claude', codeMode: true, model: 'opus', codex: { model: 'gpt-6' } } });
+    const local = (await read.answer({}, { key: 'p1', remote: false })).body as { settings: { value: unknown } };
+
+    expect(local.settings.value).toEqual({ sessions: {}, models: { default: { harness: 'codex' } }, harnesses: { claude: { path: '/opt/claude', codeMode: true, model: 'opus' }, codex: { model: 'gpt-6' } } });
+
+    const remote = (await read.answer({}, { key: 'p2', remote: true })).body as { settings: { value: unknown; version: string } };
+
+    expect(remote.settings.value).toEqual({ models: { default: { harness: 'codex' } }, harnesses: { claude: { model: 'opus' }, codex: { model: 'gpt-6' } } });
+
+    const saved = await save.answer({ value: { models: { default: { harness: 'claude' } }, harnesses: { claude: { model: 'sonnet' }, codex: { model: 'gpt-6' } } }, version: remote.settings.version }, { key: 'p2', remote: true });
+
+    expect(saved).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({ models: { default: { harness: 'claude' } }, harnesses: { claude: { path: '/opt/claude', codeMode: true, model: 'sonnet' }, codex: { model: 'gpt-6' } } });
+    // A paired device may not set a local-only key.
+    expect(await save.answer({ value: { harnesses: { claude: { path: '/tmp/x' } } }, version: null }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
   });
 
   it('preserves local-only keys on remote save while filtering them from remote read', async () => {

@@ -13,7 +13,7 @@ import type { MessageView, ReplyView, StateView } from '@volant/shared/routes/co
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { inertControls } from '../../test/html.js';
 
-// The shared parts (messageMeta, replyBody, voiceControls, providerIcons) draw components, and the page's Markdown is drawn through `trusted`;
+// The shared parts (messageMeta, replyBody, voiceControls, harnessIcons) draw components, and the page's Markdown is drawn through `trusted`;
 // HTML given to JSX as a child would show as text such as "<time class=…".
 const MARKUP = /<\/?[a-z][\w-]*[\s/>]/i;
 
@@ -38,9 +38,9 @@ const AT = Date.UTC(2026, 10, 20, 19, 3, 41);
 const message = (id: string, patch: Partial<MessageView> = {}): MessageView => ({ type: 'message', id, sessionId: 's', workItemId: 1, at: AT, ord: 1, provisional: false, withdrawn: false, origin: 'typed', text: `text ${id}`, delivery: 'sent', error: null, ...patch });
 const reply = (id: string, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: AT, ord: 2, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null, ...patch });
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'], switchTo: null, switchRefusal: null }, background: null, context: null, limit: null, ...patch });
-const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0, provider: 'codex' }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
+const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0, harness: 'codex' }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 const workState = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's', at: AT, headline: 'Done', body: '\`\`\`\ncode\n\`\`\`\n\nPick:\n- A) x\n- B) y', stale: null, unread: true, ...patch });
-const state = (patch: Partial<Shown> = {}): Shown => ({ ...NOTHING, connected: true, scope, session: session({ provider: 'codex' } as Partial<SessionView>), ...patch });
+const state = (patch: Partial<Shown> = {}): Shown => ({ ...NOTHING, connected: true, scope, session: session({ harness: 'codex' } as Partial<SessionView>), ...patch });
 
 const HISTORY_HEAD: HistoryHead = { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' };
 

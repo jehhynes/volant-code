@@ -390,7 +390,7 @@
                     "type": "open",
                     "sessionId": "s2",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s2",
                     "workItemId": 3
                   }
@@ -572,7 +572,7 @@
                     "type": "open",
                     "sessionId": "s3",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s3",
                     "workItemId": 4
                   }

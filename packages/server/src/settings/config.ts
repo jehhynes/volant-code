@@ -10,8 +10,8 @@ import { TEMPLATE_VARIABLES, templateError, TRIAGE_VARIABLES } from '@volant/dom
 import type { Issue } from '@volant/shared/settings/issue';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import type { Playbook, PlaybookError } from '@volant/domain/settings/playbook';
-import type { Provider } from '@volant/domain/model';
-import type { ProviderDeclarations } from '@volant/domain/contract/provider';
+import type { Harness } from '@volant/domain/model';
+import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { RepoEntry, Settings, SourceSettings } from '@volant/domain/settings/settings';
 import type { SourceIdentity } from '@volant/domain/contract/source';
 import type { Result } from '@volant/shared/routes/schema';
@@ -203,13 +203,13 @@ export function writeAtomic(path: string, text: string): void {
 const changed = (file: string) => `${file} changed on disk after the editor read it. Discard your changes and open Settings again to load it.`;
 
 /** The messages of {@link checkErrors}. */
-export function checkSettings(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): string[] {
-  return checkErrors(value, providers, enabled, recorded, plugins, saved).map((issue) => issue.message);
+export function checkSettings(value: unknown, harnesses: HarnessDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): string[] {
+  return checkErrors(value, harnesses, enabled, recorded, plugins, saved).map((issue) => issue.message);
 }
 
 /** The issues that refuse a save. */
-export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): Issue[] {
-  return checkIssues(value, providers, enabled, recorded, plugins, saved).filter((issue) => issue.scope !== 'warning');
+export function checkErrors(value: unknown, harnesses: HarnessDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): Issue[] {
+  return checkIssues(value, harnesses, enabled, recorded, plugins, saved).filter((issue) => issue.scope !== 'warning');
 }
 
 /**
@@ -225,8 +225,8 @@ export function repoFolderIssues(repos: readonly RepoEntry[], saved: readonly Re
 }
 
 /** The `repos` entries a settings value lists, none when it is not valid. */
-function listedRepos(value: unknown, providers: ProviderDeclarations): RepoEntry[] {
-  const parsed = parseSettings(JSON.stringify(value ?? null), providers);
+function listedRepos(value: unknown, harnesses: HarnessDeclarations): RepoEntry[] {
+  const parsed = parseSettings(JSON.stringify(value ?? null), harnesses);
 
   return 'errors' in parsed ? [] : parsed.settings.repos;
 }
@@ -235,19 +235,19 @@ function listedRepos(value: unknown, providers: ProviderDeclarations): RepoEntry
 const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'file' }));
 
 /**
- * Every error the server would report for these settings, with the settings `providers` declare: the file's own, which reject it whole, then the keys of each source
+ * Every error the server would report for these settings, with the settings `harnesses` declare: the file's own, which reject it whole, then the keys of each source
  * in `enabled`, which disable that source, unknown variables in `setupPrompt`, and each playbook's, which leave that playbook out.
  * Unknown template variables are included because the server finds them only when rendering fails, and a schedule's playbook because only a run
  * fails on it. With `saved`, the file's value now (null for none), each `repos` folder is checked for a checkout ({@link repoFolderIssues}).
  */
-export function checkIssues(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): Issue[] {
-  const parsed = parseSettings(JSON.stringify(value), providers);
+export function checkIssues(value: unknown, harnesses: HarnessDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): Issue[] {
+  const parsed = parseSettings(JSON.stringify(value), harnesses);
 
   if ('errors' in parsed) {
     return parsed.errors;
   }
 
-  const folders = saved === undefined ? [] : repoFolderIssues(parsed.settings.repos, listedRepos(saved, providers));
+  const folders = saved === undefined ? [] : repoFolderIssues(parsed.settings.repos, listedRepos(saved, harnesses));
   const errors = [...pluginIssues(plugins), ...checkSources(parsed.settings, recorded, plugins).errors, ...folders];
 
   const sourcesIn = (value as { sources?: Record<string, { setupPrompt?: string }> }).sources ?? {};
@@ -269,10 +269,10 @@ export function checkIssues(value: unknown, providers: ProviderDeclarations, ena
   const playbooks = (value as { playbooks?: Record<string, unknown> }).playbooks ?? {};
 
   for (const [name, entry] of Object.entries(playbooks)) {
-    errors.push(...playbookIssues(name, entry, providers, parsed.settings.sessions.provider));
+    errors.push(...playbookIssues(name, entry, harnesses, parsed.settings.models.default.harness));
   }
 
-  const { playbooks: loaded, warnings } = parsePlaybooks(playbooks, providers, parsed.settings.sessions.provider);
+  const { playbooks: loaded, warnings } = parsePlaybooks(playbooks, harnesses, parsed.settings.models.default.harness);
 
   // A run of a playbook that is missing or needs a worktree would fail, because a schedule has no source to set one up.
   for (const [name, schedule] of Object.entries(parsed.settings.schedules)) {
@@ -290,8 +290,8 @@ export function checkIssues(value: unknown, providers: ProviderDeclarations, ena
 }
 
 /** A playbook entry's parse error and its unknown template variable, so the operator sees both at once, each at the key it names where it names one. */
-function playbookIssues(name: string, entry: unknown, providers: ProviderDeclarations, defaultProvider: Provider): Issue[] {
-  const parsed = parsePlaybook(name, entry, providers, defaultProvider);
+function playbookIssues(name: string, entry: unknown, harnesses: HarnessDeclarations, defaultHarness: Harness): Issue[] {
+  const parsed = parsePlaybook(name, entry, harnesses, defaultHarness);
   const issue = (message: string, key?: string): Issue => ({ path: key === undefined ? `playbooks.${name}` : `playbooks.${name}.${key}`, message: `playbooks.${name}: ${message}`, scope: 'playbook' });
   const errors = 'error' in parsed ? [issue(parsed.error, parsed.key)] : [];
   const fields = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {};
@@ -318,7 +318,7 @@ export interface SettingsFile {
 }
 
 /** Reads settings.json for the settings editor, valid or not, with older keys under their current names and removed ones left out, so a save writes those. */
-export function readSettingsFile(configDir: string): SettingsFile {
+export function readSettingsFile(configDir: string, harnesses: HarnessDeclarations): SettingsFile {
   const path = settingsPath(configDir);
   const text = readText(path);
   const file: SettingsFile = { path, version: fileVersion(text), value: {}, error: null };
@@ -331,15 +331,15 @@ export function readSettingsFile(configDir: string): SettingsFile {
     // A removed setting's key is left out, so a save, which a file that does not load needs, drops it.
     const parsed: unknown = JSON.parse(text);
 
-    return { ...file, value: withCurrentKeys(dropRemovedSettings(parsed)?.value ?? parsed) as Json };
+    return { ...file, value: withCurrentKeys(dropRemovedSettings(parsed)?.value ?? parsed, harnesses) as Json };
   } catch (error) {
     return { ...file, value: null, error: `settings.json is not valid JSON: ${(error as Error).message}` };
   }
 }
 
 /** The plugin paths a settings value names, or null when it is not valid settings. */
-export function pluginPaths(value: unknown, providers: ProviderDeclarations): string[] | null {
-  const parsed = parseSettings(JSON.stringify(value), providers);
+export function pluginPaths(value: unknown, harnesses: HarnessDeclarations): string[] | null {
+  const parsed = parseSettings(JSON.stringify(value), harnesses);
 
   return 'errors' in parsed ? null : parsed.settings.plugins;
 }
@@ -359,7 +359,7 @@ export function readSettingsText(configDir: string): SettingsText {
  * The plugin paths settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. Old repo roots are ignored here:
  * the plugins' repositories are needed to move them.
  */
-export function filePluginPaths(read: SettingsText, providers: ProviderDeclarations): string[] | null {
+export function filePluginPaths(read: SettingsText, harnesses: HarnessDeclarations): string[] | null {
   if ('error' in read) {
     return null;
   }
@@ -374,7 +374,7 @@ export function filePluginPaths(read: SettingsText, providers: ProviderDeclarati
 
     const looked = moveBackgroundLook(file)?.value ?? file;
 
-    return pluginPaths(withoutRepoRoots(dropRemovedSettings(looked)?.value ?? looked), providers);
+    return pluginPaths(withoutRepoRoots(dropRemovedSettings(looked)?.value ?? looked), harnesses);
   } catch {
     return null;
   }
@@ -397,7 +397,7 @@ export function saveSettings(
   configDir: string,
   value: unknown,
   version: string | null,
-  providers: ProviderDeclarations,
+  harnesses: HarnessDeclarations,
   enabled: ReadonlySet<string>,
   recorded: Readonly<Record<string, string>> = {},
   plugins: PluginSet = pluginSet(),
@@ -409,7 +409,7 @@ export function saveSettings(
     return { errors: [changed('settings.json')], version: null };
   }
 
-  const errors = checkSettings(value, providers, enabled, recorded, plugins, savedValue(before) ?? null);
+  const errors = checkSettings(value, harnesses, enabled, recorded, plugins, savedValue(before) ?? null);
 
   if (errors.length > 0) {
     return { errors, version: null };
@@ -424,27 +424,27 @@ export function saveSettings(
 /** Reads settings.json and loads it with {@link configOf}. */
 export function loadConfig(
   configDir: string,
-  providers: ProviderDeclarations,
+  harnesses: HarnessDeclarations,
   previous: Config | undefined = undefined,
   recorded: Readonly<Record<string, string>> = {},
   plugins: PluginSet = pluginSet(),
 ): Config {
-  return configOf(readSettingsText(configDir), providers, previous, recorded, plugins);
+  return configOf(readSettingsText(configDir), harnesses, previous, recorded, plugins);
 }
 
 /**
- * settings.json's settings and playbooks, with the settings `providers` declare and the source kinds of `plugins`, which were resolved for
+ * settings.json's settings and playbooks, with the settings `harnesses` declare and the source kinds of `plugins`, which were resolved for
  * this same text. A missing file means the defaults and no playbooks; an invalid one keeps `previous`, by default the defaults.
  * `recorded` holds the default repository each source's tickets record, which the file may not change.
  */
 export function configOf(
   read: SettingsText,
-  providers: ProviderDeclarations,
+  harnesses: HarnessDeclarations,
   previous: Config | undefined = undefined,
   recorded: Readonly<Record<string, string>> = {},
   plugins: PluginSet = pluginSet(),
 ): Config {
-  const defaults = (): Config => ({ settings: (parseSettings('{}', providers) as { settings: Settings }).settings, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] });
+  const defaults = (): Config => ({ settings: (parseSettings('{}', harnesses) as { settings: Settings }).settings, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] });
   const rejected = (errors: readonly Issue[]): Config => ({ ...(previous ?? defaults()), settingsError: errors.map((issue) => issue.message).join(' '), settingsWarnings: [] });
 
   if ('error' in read) {
@@ -455,7 +455,7 @@ export function configOf(
     return defaults();
   }
 
-  const parsed = parseSettings(read.text, providers);
+  const parsed = parseSettings(read.text, harnesses);
 
   if ('errors' in parsed) {
     return rejected(parsed.errors);
@@ -468,7 +468,7 @@ export function configOf(
     return rejected(errors);
   }
 
-  const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
+  const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, harnesses, parsed.settings.models.default.harness);
 
   return { settings: sources.settings, settingsError: null, settingsWarnings: [...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
 }
@@ -507,7 +507,7 @@ function fileIdentities(file: unknown, plugins: PluginSet): Record<string, strin
  */
 export function movedSettings(
   read: SettingsText,
-  providers: ProviderDeclarations,
+  harnesses: HarnessDeclarations,
   recorded: Readonly<Record<string, string>>,
   plugins: PluginSet,
   stored: Readonly<Record<string, readonly string[]>>,
@@ -539,7 +539,7 @@ export function movedSettings(
   }
 
   const text = `${JSON.stringify(moved?.value ?? kept, null, 2)}\n`;
-  const loaded = configOf({ text }, providers, undefined, recorded, plugins);
+  const loaded = configOf({ text }, harnesses, undefined, recorded, plugins);
 
   if (loaded.settingsError === null) {
     return { text, lines: [...(look?.lines ?? []), ...(dropped?.lines ?? []), ...(moved?.lines ?? [])], repos: moved !== null };

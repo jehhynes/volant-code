@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
-import { SERVICE_PROVIDERS } from '../../test/helpers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
+import { SERVICE_HARNESSES } from '../../test/helpers.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 import { NOW, item } from '../../test/viewFixtures.js';
 import { ticketHistoryRoute } from '../ticketHistory.js';
@@ -15,8 +15,8 @@ function setup() {
   const route = ticketHistoryRoute({
     history: (ticketId) => store.ticketHistory(ticketId),
     now: () => NOW,
-    providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
-    providers: () => SERVICE_PROVIDERS,
+    harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
+    harnesses: () => SERVICE_HARNESSES,
     keyLabels: () => BUILT_IN_KEY_LABELS,
   });
   const ask = async (key: string, ticketId: number) => declared(TICKET_HISTORY, await route.answer({ pageKey: key, ticketId }, { key, remote: false }));

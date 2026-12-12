@@ -48,7 +48,7 @@ const token = { localOnly: true, control: 'token', scope: 'none' } as const;
 /** A body the route does not read: any JSON, an empty body included. */
 const anything: Schema<Record<string, never>> = { parse: () => ({ value: {} }) };
 const nonEmpty: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected text.' }) };
-/** The caller's variables a report command sends, by which the session's provider tells whether the caller is the session it started. */
+/** The caller's variables a report command sends, by which the session's harness tells whether the caller is the session it started. */
 export type CallerEnvironment = Readonly<Record<string, string>>;
 const environmentSchema: Schema<CallerEnvironment> = {
   parse: (value) => (value === undefined ? { value: {} } : isObject(value) && Object.values(value).every((one) => typeof one === 'string') ? { value: value as CallerEnvironment } : { error: 'Expected the variables as text.' }),

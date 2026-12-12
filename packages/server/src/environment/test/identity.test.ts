@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { ExecResult } from '@volant/domain/contract/provider';
+import type { ExecResult } from '@volant/domain/contract/harness';
 import { Store } from '../../db/store.js';
 import { migrated } from '../../db/test/migrated.js';
 import { environmentIdentity, machineGuid, machineHash, platformUuid, readMachineId } from '../identity.js';

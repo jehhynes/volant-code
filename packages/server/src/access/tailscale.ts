@@ -1,5 +1,5 @@
 import { REMOTE_HOST } from '@volant/domain/settings/settings';
-import type { Exec } from '@volant/domain/contract/provider';
+import type { Exec } from '@volant/domain/contract/harness';
 import type { TailscaleCli } from './tailscale/cli.js';
 import { linuxTailscale } from './tailscale/linux.js';
 import { macTailscale } from './tailscale/macos.js';

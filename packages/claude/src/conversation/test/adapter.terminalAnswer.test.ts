@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResolveGuard } from '@volant/domain/contract/conversation';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
-import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import { ClaudeConversationAdapter } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
 import { heldRecord } from '../../sessions/record.js';
@@ -19,7 +19,7 @@ beforeEach(() => {
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const session = { id: 's1', workItemId: 1, provider: 'claude', launchId: 'L', state: 'waiting', providerRecord: heldRecord(true) } as Session;
+const session = { id: 's1', workItemId: 1, harness: 'claude', launchId: 'L', state: 'waiting', harnessRecord: heldRecord(true) } as Session;
 
 /**
  * Claude's adapter over a tracker whose claimed answer is two steps on the prompt P, and a screen that shows each step's letter once the holder

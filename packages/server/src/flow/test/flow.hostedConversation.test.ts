@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../../transitions/startsStore.js';
-import { Harness, settings } from './flowHarness.js';
+import { Rig, settings } from './flowRig.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);
@@ -11,7 +11,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
 }
 
 /** An empty standalone session started and its start confirmed, as the server does for the page's New session. */
-function conversation(h: Harness): string {
+function conversation(h: Rig): string {
   const start = only(h.act({ type: 'new-session', repoRoot: 'D:/git/support' }), 'start-session');
 
   h.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: start.nativeSessionId!, shortId: 'abcd1234', launchId: start.launchId! });
@@ -21,7 +21,7 @@ function conversation(h: Harness): string {
 
 describe('empty standalone sessions', () => {
   it('comes up idle, holds a slot only during a turn, and stays open when a turn or its session ends', () => {
-    const h = new Harness({ settings: settings({ sessions: { codeMode: true } }) });
+    const h = new Rig({ settings: settings({ harnesses: { claude: { codeMode: true } } }) });
     const sessionId = conversation(h);
 
     expect(h.store.sessions.session(sessionId)).toMatchObject({ state: 'idle' });
@@ -39,25 +39,25 @@ describe('empty standalone sessions', () => {
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
   });
 
-  it('summarizes the first message and follows provider titles', () => {
-    const h = new Harness({ settings: settings({ sessions: { codeMode: true } }) });
+  it('summarizes the first message and follows harness titles', () => {
+    const h = new Rig({ settings: settings({ harnesses: { claude: { codeMode: true } } }) });
 
     conversation(h);
     h.act({ type: 'conversation-title', workItemId: 1, text: '\n  Why does the build fail?\nIt says…' });
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Second message' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'volant · ad-hoc · adhoc 1', origin: 'provider-manual' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'volant · ad-hoc · adhoc 1', origin: 'harness-manual' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'provider-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'harness-auto' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'provider-manual' });
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Unwanted later title', origin: 'provider-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'harness-manual' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Unwanted later title', origin: 'harness-auto' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Test setup fails', origin: 'provider-manual' });
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Later automatic title', origin: 'provider-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Test setup fails', origin: 'harness-manual' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Later automatic title', origin: 'harness-auto' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Test setup fails');
 
-    const other = new Harness();
+    const other = new Rig();
 
     other.act({ type: 'adhoc', prompt: 'New session', repoRoot: 'D:/scratch' });
     other.act({ type: 'conversation-title', workItemId: 1, text: 'Renamed' });

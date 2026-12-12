@@ -1,5 +1,5 @@
 import { parseSettings } from '@volant/domain/settings/settings';
-import type { ProviderDeclarations } from '@volant/domain/contract/provider';
+import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Issue } from '@volant/shared/settings/issue';
 import { readRefs, resolveBase, resolveName } from '../changes/baseRef.js';
 import { nodeGit } from '../git/command.js';
@@ -29,8 +29,8 @@ export async function repoBranches(repos: ReadonlyArray<{ folder: string }>, git
  * A warning for each listed repository whose `base` its main checkout cannot use, resolved as the Changes tab resolves it: not in this clone
  * yet, or sharing no history with its HEAD, saying which base is used meanwhile. A warning never refuses a save, since a fetch may bring it.
  */
-export async function repoBaseIssues(value: unknown, providers: ProviderDeclarations, git: Git = nodeGit): Promise<Issue[]> {
-  const parsed = parseSettings(JSON.stringify(value), providers);
+export async function repoBaseIssues(value: unknown, harnesses: HarnessDeclarations, git: Git = nodeGit): Promise<Issue[]> {
+  const parsed = parseSettings(JSON.stringify(value), harnesses);
 
   if ('errors' in parsed) {
     return [];

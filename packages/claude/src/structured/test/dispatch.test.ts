@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { heldRecord } from '../../sessions/record.js';
 import { ClaudeRunner } from '../dispatch.js';
 import { StructuredSessions } from '../live.js';
 import { session } from './leg.js';
 
-const terminalSession = session({ id: 's2', nativeSessionId: 'native-2', providerRecord: heldRecord(true, 'terminal') });
+const terminalSession = session({ id: 's2', nativeSessionId: 'native-2', harnessRecord: heldRecord(true, 'terminal') });
 const structuredSession = session();
-const ACTION = { sessionId: 's1', workItemId: 1, provider: 'claude', cwd: 'C:/work/repo', prompt: 'hi', contract: 'Report.', name: 'Task 1', permissionMode: 'auto', model: null, mode: 'structured' } satisfies StartAction;
+const ACTION = { sessionId: 's1', workItemId: 1, harness: 'claude', cwd: 'C:/work/repo', prompt: 'hi', contract: 'Report.', name: 'Task 1', permissionMode: 'auto', model: null, mode: 'structured' } satisfies StartAction;
 
 /** A dispatcher over a terminal runner and a structured one that each answer with their own name, and the sessions `stored` holds. */
 function dispatcher(terminal: Partial<SessionRunner> = {}, stored: Session[] = [structuredSession, terminalSession]) {
@@ -37,8 +37,8 @@ describe("Claude's runner for both modes", () => {
   it("starts, resumes and reconciles each session with the runner of its record's mode", async () => {
     const { claude } = dispatcher();
 
-    expect(await claude.start({ ...ACTION, providerRecord: heldRecord(true, 'structured') })).toMatchObject({ shortId: 'structured' });
-    expect(await claude.start({ ...ACTION, providerRecord: heldRecord(true, 'terminal') })).toMatchObject({ shortId: 'terminal' });
+    expect(await claude.start({ ...ACTION, harnessRecord: heldRecord(true, 'structured') })).toMatchObject({ shortId: 'structured' });
+    expect(await claude.start({ ...ACTION, harnessRecord: heldRecord(true, 'terminal') })).toMatchObject({ shortId: 'terminal' });
     expect(await claude.start(ACTION)).toMatchObject({ shortId: 'terminal' });
     expect(await claude.resumeHeld(structuredSession, 'auto', 'Task 1', 'L2')).toEqual({ launchId: 'structured' });
     expect(await claude.reconcile([structuredSession, terminalSession])).toEqual([

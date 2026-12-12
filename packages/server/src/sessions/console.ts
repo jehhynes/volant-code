@@ -1,9 +1,9 @@
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
-import type { ProviderSessionView } from '@volant/domain/contract/provider';
-import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
-import { noConsoleOf } from '@volant/domain/providers/provider';
+import type { HarnessSessionView } from '@volant/domain/contract/harness';
+import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
+import { noConsoleOf } from '@volant/domain/harnesses/harness';
 import { CONSOLE_INPUT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConsoleInput } from '@volant/shared/routes/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
@@ -21,8 +21,8 @@ export interface PageConsoleDeps {
   isPage(key: string): boolean;
   scope(key: string): PageScope | null;
   session(id: string): Session | null;
-  /** The session as its provider shows it, which says why it has no console. */
-  providerView(session: Session): ProviderSessionView;
+  /** The session as its harness shows it, which says why it has no console. */
+  harnessView(session: Session): HarnessSessionView;
   view(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }>;
   /** The session's input reservation, which holds its lane in the order asked. */
   reserve(sessionId: string, launch: string | null): Promise<Reservation>;
@@ -57,7 +57,7 @@ export class PageConsole {
   open(scope: WorkItemScope & { sessionId: string }, send: ConsoleSend, end: () => void): { close(): void } {
     const { key, sessionId } = scope;
     const session = this.deps.session(sessionId);
-    const view = session === null ? null : this.deps.providerView(session);
+    const view = session === null ? null : this.deps.harnessView(session);
     const why = view === null ? 'The session is gone.' : noConsoleOf(view);
     let viewer: { close(): void } | null = null;
     let closed = false;
@@ -195,7 +195,7 @@ export class PageConsole {
    */
   #refused(sessionId: string, launch: string | null): Refusal | null {
     const session = this.deps.session(sessionId);
-    const why = session === null ? 'The session is gone.' : noConsoleOf(this.deps.providerView(session));
+    const why = session === null ? 'The session is gone.' : noConsoleOf(this.deps.harnessView(session));
 
     if (why !== null) {
       return { status: 409, body: { error: why } };

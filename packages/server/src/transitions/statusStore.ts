@@ -1,6 +1,6 @@
 import { awaitsRecheck } from '@volant/domain/list/group';
 import type { ApprovalState, Session, WorkItem } from '@volant/domain/model';
-import type { StopReason, StopTarget } from '@volant/domain/contract/provider';
+import type { StopReason, StopTarget } from '@volant/domain/contract/harness';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import { keptWhenDone, returnsToApproval } from '@volant/domain/transitions/approval';
@@ -25,7 +25,7 @@ type StatusWork = { work: Pick<WorkQueries, 'workItem' | 'updateWorkItem' | 'set
 /** What a write that can end a held session reads besides the store, and where it adds the stops it asks the server to run, in order. */
 export interface StatusContext {
   now: number;
-  /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
+  /** What stops `session`, from its harness (HarnessKind.stopTarget); null for none or an unknown harness. */
   stopTarget(session: Session): StopTarget | null;
   actions: { push(action: StopSession): void };
 }
@@ -112,7 +112,7 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
   endHeldSessions(store, context, id);
 }
 
-/** Stops or releases the session by what its provider stops it with; one its provider gives nothing, as an ended one, by its IDs alone. */
+/** Stops or releases the session by what its harness stops it with; one its harness gives nothing, as an ended one, by its IDs alone. */
 export function stopOf(context: Pick<StatusContext, 'stopTarget'>, session: Session, reason: StopReason): StopSession {
   return stopSession({ session, target: context.stopTarget(session) }, reason);
 }
@@ -120,7 +120,7 @@ export function stopOf(context: Pick<StatusContext, 'stopTarget'>, session: Sess
 /**
  * Ends a held session, or releases an app-server thread's subscription, once. The session is `released` only once its runner
  * confirms the end, so no observation takes a pending end for an ended session. `now`: a held session's end does not wait for the idle limit, also
- * for a session whose earlier release its provider deferred.
+ * for a session whose earlier release its harness deferred.
  */
 export function release(store: Pick<StatusStore, 'sessions'>, context: StatusContext, session: Session, now?: true): void {
   if (session.released || (session.releasing && now !== true)) {
@@ -133,7 +133,7 @@ export function release(store: Pick<StatusStore, 'sessions'>, context: StatusCon
 
 /**
  * A session whose turn has ended is released when it is a setup session, its work item is done, or a newer session of its work item has started.
- * Its provider decides when the release ends it: a Codex thread at once, a held Claude session once it is idle past the limit.
+ * Its harness decides when the release ends it: a Codex thread at once, a held Claude session once it is idle past the limit.
  */
 export function endHeld(store: StatusStore, context: StatusContext, session: Session): void {
   const item = store.work.workItem(session.workItemId);

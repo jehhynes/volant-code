@@ -11,12 +11,12 @@ import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
-import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
-import type { MarkerReading, SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { MarkerReading, SessionRunner, StartAction } from '@volant/domain/contract/harness';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Session, Ticket } from '@volant/domain/model';
 import type { Settings } from '@volant/domain/settings/settings';
@@ -32,7 +32,7 @@ import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import { triageText } from '../triage/triageRunner.js';
-import { BUILT_IN_PROVIDERS } from './providers.js';
+import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
@@ -50,7 +50,7 @@ describe('Code Mode sessions', () => {
   const idleUnread: SessionRunner['observe'] = async () => ({ sessions: [], idle: ['s1'], unobserved: ['s1'] });
 
   it('finishes the start check when the launch marker never arrives', async () => {
-    const { services, activity, store, holder } = setup(config({ codeMode: true }));
+    const { services, activity, store, holder } = setup(config({ harnesses: { claude: { codeMode: true } } }));
     const spawn = holder.spawn.bind(holder);
 
     vi.spyOn(holder, 'spawn').mockImplementation(async (request) => {
@@ -68,16 +68,16 @@ describe('Code Mode sessions', () => {
     }
   });
 
-  it('fails the start of a session stored with a provider that is not registered, by name, without running another provider', async () => {
+  it('fails the start of a session stored with a harness that is not registered, by name, without running another harness', async () => {
     const codeMode = fakeRunner();
     const { services, store } = setup(config(), () => T0, { codeMode });
 
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
-    store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', provider: 'gemini', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
-    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'gemini', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal' });
+    store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', harness: 'gemini', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
+    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'gemini', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal' });
 
     expect(codeMode.starts).toEqual([]);
-    expect(JSON.stringify(store.sessions.session('s9'))).toContain('The session could not start: gemini is not a provider.');
+    expect(JSON.stringify(store.sessions.session('s9'))).toContain('The session could not start: gemini is not a harness.');
     services.stop();
   });
 
@@ -86,10 +86,10 @@ describe('Code Mode sessions', () => {
     const { services, store } = setup(config(), () => T0, { codeMode });
 
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
-    const session = { id: 's9', workItemId: 1, kind: 'task' as const, provider: 'claude' as const, cwd: 'D:/git/widgets', state: 'starting' as const, stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, providerRecord: heldRecord(true), launchId: null };
+    const session = { id: 's9', workItemId: 1, kind: 'task' as const, harness: 'claude' as const, cwd: 'D:/git/widgets', state: 'starting' as const, stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, harnessRecord: heldRecord(true), launchId: null };
 
     store.sessions.insertSession(session);
-    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal', providerRecord: heldRecord(true) });
+    await services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal', harnessRecord: heldRecord(true) });
 
     expect(codeMode.starts).toEqual(['s9']);
     expect(store.sessions.session('s9')).toMatchObject({ state: 'running', nativeSessionId: 's9-native', launchId: 's9-launch' });
@@ -100,7 +100,7 @@ describe('Code Mode sessions', () => {
     const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     const seen: { action: StartAction; stored: Session | null }[] = [];
     const codeMode = fakeRunner();
-    const context = setup(config({ codeMode: true }), () => T0, { codeMode });
+    const context = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode });
 
     codeMode.start = async (action) => {
       seen.push({ action, stored: context.store.sessions.session(action.sessionId) });
@@ -111,16 +111,16 @@ describe('Code Mode sessions', () => {
 
     expect(seen).toHaveLength(1);
     const [{ action, stored }] = seen as [(typeof seen)[number]];
-    expect(action).toMatchObject({ provider: 'claude', providerRecord: heldRecord(true), nativeSessionId: expect.stringMatching(UUID), launchId: expect.stringMatching(UUID) });
+    expect(action).toMatchObject({ harness: 'claude', harnessRecord: heldRecord(true), nativeSessionId: expect.stringMatching(UUID), launchId: expect.stringMatching(UUID) });
     expect(action.nativeSessionId).not.toBe(action.launchId);
-    expect(stored).toMatchObject({ state: 'starting', providerRecord: heldRecord(true), nativeSessionId: action.nativeSessionId, launchId: action.launchId });
+    expect(stored).toMatchObject({ state: 'starting', harnessRecord: heldRecord(true), nativeSessionId: action.nativeSessionId, launchId: action.launchId });
     expect(context.store.sessions.session(action.sessionId)).toMatchObject({ state: 'running', shortId: action.nativeSessionId!.slice(0, 8) });
     context.services.stop();
   });
 
   it('defers a held turn end until a conversation read only asynchronously is in, and drops it for a newer state', async () => {
     const codeMode = fakeRunner();
-    const { services, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
+    const { services, activity, store } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode });
 
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
@@ -154,7 +154,7 @@ describe('Code Mode sessions', () => {
   });
 
   it("settles each held session of a roster read once its own read is in, and drops one whose next turn started meanwhile", async () => {
-    const { services, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
+    const { services, activity, store } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode: fakeRunner() });
 
     services.flow.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
     services.flow.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
@@ -182,7 +182,7 @@ describe('Code Mode sessions', () => {
   });
 
   it('forgets the state a marker or roster entry showed for a session once it ends, keeping a live one', async () => {
-    const { services, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
+    const { services, activity, store } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode: fakeRunner() });
 
     services.flow.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
     services.flow.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
@@ -208,7 +208,7 @@ describe('Code Mode sessions', () => {
   });
 
   it.each([false, true])('drops a deferred turn end after shutdown, including a rejected read (%s)', async (reject) => {
-    const { services, activity, store, logs } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
+    const { services, activity, store, logs } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode: fakeRunner() });
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
     const id = store.sessions.activeSessions()[0]!.id;
@@ -310,7 +310,7 @@ describe('Code Mode sessions', () => {
 
   it('ends a wait on questions when the operator dismisses the last one outside a turn', async () => {
     const codeMode = fakeRunner();
-    const { services, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
+    const { services, activity, store } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode });
 
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
@@ -334,7 +334,7 @@ describe('Code Mode sessions', () => {
 
   it('reads the conversation before a held turn ends, so a question card written last keeps its work item waiting on the answer', async () => {
     const codeMode = fakeRunner();
-    const context = setup(config({ codeMode: true }), () => T0, { codeMode });
+    const context = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode });
     const { services, activity, store } = context;
     const reads: string[][] = [];
 
@@ -357,7 +357,7 @@ describe('Code Mode sessions', () => {
     expect(reads).toEqual([[session.id]]);
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(store.work.workItem(1)?.status).toBe('running');
-    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_PROVIDERS, one) })), triage: null, approvalSends: false })).toBe('question');
+    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_HARNESSES, one) })), triage: null, approvalSends: false })).toBe('question');
 
     // The marker keeps reading idle while the card waits; that is no change to send again.
     codeMode.markers = () => new Map([[session.nativeSessionId!, { at: 1, observed: { state: 'idle' as const, detail: null } }]]);
@@ -388,7 +388,7 @@ describe('Code Mode sessions', () => {
     expect(sleeps.length).toBeGreaterThan(0);
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(store.work.workItem(1)?.status).toBe('running');
-    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_PROVIDERS, one) })), triage: null, approvalSends: false })).toBe('question');
+    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_HARNESSES, one) })), triage: null, approvalSends: false })).toBe('question');
 
     // The next turn end, its lines already written, is decided at once.
     append(lines.prompt.replace('u1', 'u2'), lines.question.replace('a1', 'a2'), lines.hooks.replace('s1', 's3'));
@@ -493,7 +493,7 @@ describe('Code Mode sessions', () => {
 
   it('gives a Code Mode session the conversation rules after a resume and with its contract after a compaction', async () => {
     const codeMode = fakeRunner();
-    const context = setup(config({ codeMode: true }), () => T0, { codeMode });
+    const context = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode });
 
     codeMode.start = async (action) => ({ shortId: action.nativeSessionId!.slice(0, 8), nativeSessionId: action.nativeSessionId!, launchId: action.launchId! });
     context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
@@ -516,7 +516,7 @@ describe('Code Mode sessions', () => {
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
-    store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
+    store.sessions.updateSession('s1', { harnessRecord: null, launchId: null });
 
     const native = store.sessions.session('s1')!.nativeSessionId!;
 
@@ -596,7 +596,7 @@ describe('Code Mode sessions', () => {
   it('ends the held sessions when a holder lookup finds none, as before a start replaces it, but not a starting one', async () => {
     const { services, store, logs } = await twoSessions(fakeRunner());
 
-    store.sessions.updateSession('s1', { providerRecord: heldRecord(true), state: 'starting' });
+    store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), state: 'starting' });
     // The holder exits: its record goes and its lock is free.
     rmSync(recordPath(join(home, '.volant')));
     services.holder['deps'].lockHeld = async () => false;
@@ -615,7 +615,7 @@ describe('Code Mode sessions', () => {
 
     context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: sessions.map((session) => session.id) });
     now = T0 + 2_000;
     await context.services.roster.read();
@@ -653,7 +653,7 @@ describe('Code Mode sessions', () => {
 
     context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0 + 2_000, releasing: true });
+    context.store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0 + 2_000, releasing: true });
     codeMode.observe = idleUnread;
     await context.services.roster.read();
     await context.activity.settled();
@@ -679,7 +679,7 @@ describe('Code Mode sessions', () => {
 
     context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = idleUnread;
     await context.services.roster.read();
     await context.activity.settled();
@@ -708,7 +708,7 @@ describe('Code Mode sessions', () => {
 
     context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = idleUnread;
     // A wakeup ran a whole turn between the idle read and the end.
     marker = { at: now - 1_000, observed: { state: 'idle', detail: null } };
@@ -735,7 +735,7 @@ describe('Code Mode sessions', () => {
     context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
     context.store.sessions.updateSession('s1', {
-      providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true,
+      harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true,
       rateLimit: { kind: 'usage', window: null, message: null, resetsAt: now + 60_000, exact: true, cli: false, since: now, at: now, launchId: 'launch-1', attempts: 0, nextAt: now + 60_000 },
     });
     codeMode.observe = idleUnread;
@@ -755,7 +755,7 @@ describe('Code Mode sessions', () => {
 
     context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
+    context.store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = idleUnread;
     await context.services.roster.read();
     await context.activity.settled();
@@ -834,9 +834,9 @@ describe('Code Mode sessions', () => {
 
     codeMode.start = (action) => new Promise((done) => (started = () => done({ shortId: 'short', nativeSessionId: 'native', launchId: 'launch' })));
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
-    store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, providerRecord: heldRecord(true), launchId: null });
+    store.sessions.insertSession({ id: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null, harnessRecord: heldRecord(true), launchId: null });
 
-    const start = services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal', providerRecord: heldRecord(true) });
+    const start = services.flow.run({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, mode: 'terminal', harnessRecord: heldRecord(true) });
 
     expect(services.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     await new Promise((resolve) => setImmediate(resolve));
@@ -1035,11 +1035,11 @@ describe('Code Mode sessions', () => {
         return { shortId: 'thread-1', nativeSessionId: 'thread-1', launchId: 'launch' };
       },
     });
-    const { services, store, logs } = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    const { services, store, logs } = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
 
     services.flow.send({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/git/widgets', start: true });
     await begun.promise;
-    expect(store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), state: 'starting', nativeSessionId: null });
+    expect(store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), state: 'starting', nativeSessionId: null });
 
     expect(services.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     expect(store.sessions.session('s1')).toBeNull();

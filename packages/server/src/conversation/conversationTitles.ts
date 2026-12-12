@@ -4,12 +4,12 @@ import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { WorkQueries } from '../db/work.js';
 
 /**
- * Titles a standalone conversation: with the name its provider gives it, and until then with a short label from its first message, sent
+ * Titles a standalone conversation: with the name its harness gives it, and until then with a short label from its first message, sent
  * to the flow only while the conversation still has the new session's title.
  */
 export function conversationTitles(work: Pick<WorkQueries, 'workItem' | 'ticket'>, send: (event: FlowEvent) => FlowResult) {
   return {
-    providerTitle(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void {
+    harnessTitle(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void {
       send({ type: 'conversation-title', workItemId, text: title, origin });
     },
     messageAdded(workItemId: number, text: string): void {

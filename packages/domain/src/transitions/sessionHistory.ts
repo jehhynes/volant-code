@@ -1,6 +1,6 @@
 import type { HistoryLine } from './historyLine.js';
 import { MARK_ICONS } from '@volant/shared/list/marks';
-import type { WaitKind } from '../contract/provider.js';
+import type { WaitKind } from '../contract/harness.js';
 import type { LimitReading, SessionMode, SessionState } from '../model.js';
 import { timeAt } from '@volant/shared/time';
 
@@ -51,20 +51,20 @@ export type SessionObservation =
 
 /**
  * The sessions a hook marker or a roster read changed, in the order it changed them. `limit`: the usage limit a marker's turn ended at, from its
- * provider's limit reading (`storedObserved` reads one that an older build recorded only as a failed `rate_limit` turn).
+ * harness's limit reading (`storedObserved` reads one that an older build recorded only as a failed `rate_limit` turn).
  */
 export interface ObservedFact {
   type: 'observed';
   from: 'marker' | 'roster';
   limit: LimitFact | null;
-  /** Recorded by a build whose providers report every limit as a reading, so a `null` limit is none; absent on an older build's fact. */
+  /** Recorded by a build whose harnesses report every limit as a reading, so a `null` limit is none; absent on an older build's fact. */
   readings?: true;
   sessions: SessionObservation[];
 }
 
 /**
  * How the entry names the event's session: `session abc12345`, or `the session` before it has a short ID, and its mode, such as ` in Code Mode`;
- * and who continues it after a usage limit its CLI waits for, in its provider's words (`ProviderSessionView.limitContinues`).
+ * and who continues it after a usage limit its CLI waits for, in its harness's words (`HarnessSessionView.limitContinues`).
  */
 export interface SessionNames {
   name: string;
@@ -72,12 +72,12 @@ export interface SessionNames {
   continues: string | null;
 }
 
-/** How an observed fact's entry reads a session: its name as it was at the event, and its provider's view with a state detail it gave. */
+/** How an observed fact's entry reads a session: its name as it was at the event, and its harness's view with a state detail it gave. */
 export interface ObservedSessions {
   name(sessionId: string): string;
-  /** What the session waited on with `detail`; null when its provider is not known. */
+  /** What the session waited on with `detail`; null when its harness is not known. */
   waitsOn(sessionId: string, detail: string | null): WaitKind | null;
-  /** `ProviderSessionView.limitContinues`; null when its provider is not known. */
+  /** `HarnessSessionView.limitContinues`; null when its harness is not known. */
   continues(sessionId: string): string | null;
 }
 
@@ -118,7 +118,7 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
     case 'limit-skipped':
       return { category: 'session', icon: 'circle-slash', text: `Volant Code left ${name} to you after its usage limit, because you typed in it`, says: ['status', 'error'] };
     case 'mode-switched':
-      return { category: 'session', icon: 'arrow-swap', text: `${capital(name)} now runs ${MODE_WORDS[fact.to]}`, says: ['launchId', 'providerRecord'] };
+      return { category: 'session', icon: 'arrow-swap', text: `${capital(name)} now runs ${MODE_WORDS[fact.to]}`, says: ['launchId', 'harnessRecord'] };
     case 'mode-switch-failed':
       return { category: 'session', icon: 'error', text: `Switching ${name} to run ${MODE_WORDS[fact.to]} failed`, detail: fact.message, tone: 'error' };
   }
@@ -178,7 +178,7 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
 
 /**
  * A History fact as stored: a marker's observed fact an older build recorded with no limit for a turn that failed with Claude's `rate_limit`, as
- * its builds then read a limit from that text, reads as a limit with no reset time, as the provider now reports one.
+ * its builds then read a limit from that text, reads as a limit with no reset time, as the harness now reports one.
  */
 export function storedObserved(fact: ObservedFact): ObservedFact {
   const limited = fact.readings !== true && fact.from === 'marker' && fact.limit === null && fact.sessions.some((one) => 'state' in one && one.state[1] === 'failed' && one.detail?.[1] === 'rate_limit');

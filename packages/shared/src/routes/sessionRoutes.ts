@@ -11,10 +11,10 @@ import { permissionCardSchema } from '../conversation/permission.js';
 import type { PermissionCard } from '../conversation/permission.js';
 
 /**
- * The context meter's details, which the page asks for on demand (`context-details`): the provider's, and the
+ * The context meter's details, which the page asks for on demand (`context-details`): the harness's, and the
  * limit the session is stopped at.
  */
-export interface ContextDetails extends ProviderContextDetails {
+export interface ContextDetails extends HarnessContextDetails {
   readonly limit: { readonly kind: 'usage' | 'throttle'; readonly resetsAt: number | null } | null;
 }
 
@@ -36,8 +36,8 @@ export interface SessionView {
   readonly current: boolean;
   readonly conversation: 'full' | 'read-only' | 'none';
   readonly reason: string | null;
-  readonly provider?: string;
-  /** What the session waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal. */
+  readonly harness?: string;
+  /** What the session waits on the operator to answer: its harness's questions and approvals, or a prompt in its terminal. */
   readonly interactions: readonly Interaction[];
   /**
    * The tool calls the session's agents wait on the operator to allow, oldest first, answered with `permission-answer`; absent for none. A field
@@ -45,7 +45,7 @@ export interface SessionView {
    */
   readonly permissions?: readonly PermissionCard[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
-  /** `throttle` for a provider's rate limit rather than a usage limit. */
+  /** `throttle` for a harness's rate limit rather than a usage limit. */
   readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
   /** The session's context size, null while the server cannot read it. */
   readonly context: ContextView | null;
@@ -54,17 +54,17 @@ export interface SessionView {
    * null otherwise.
    */
   readonly background: Readonly<BackgroundCounts> | null;
-  /** While a turn runs: what it does now, such as `Bash: npm test`, as its provider reads it live; absent when not known. */
+  /** While a turn runs: what it does now, such as `Bash: npm test`, as its harness reads it live; absent when not known. */
   readonly activity?: string;
   /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
   readonly earlier?: EarlierReply;
-  /** The modes the session runs in, from its provider's view. */
+  /** The modes the session runs in, from its harness's view. */
   readonly modes: SessionModesView;
 }
 
 /**
  * A session's modes as the page uses them: the modes active now, which decide its Console tab, Interrupt and cards; the mode it can switch to,
- * for a provider whose modes switch, else null; and why it cannot switch now, or null.
+ * for a harness whose modes switch, else null; and why it cannot switch now, or null.
  */
 export interface SessionModesView {
   readonly active: readonly SessionMode[];
@@ -72,7 +72,7 @@ export interface SessionModesView {
   readonly switchRefusal: string | null;
 }
 
-/** A question or approval a session asks through its provider's own protocol, answered with the `answer` command. */
+/** A question or approval a session asks through its harness's own protocol, answered with the `answer` command. */
 export interface NativeRequest {
   shape: 'request';
   id: string;
@@ -128,7 +128,7 @@ const NO_MODES: SessionModesView = { active: [], switchTo: null, switchRefusal: 
 
 const sessionView = viewOf<SessionView>({
   id: stringSchema,
-  provider: absentOr(stringSchema),
+  harness: absentOr(stringSchema),
   title: stringSchema,
   state: oneOf(...SESSION_STATES),
   waitingFor: nullOr(oneOf('question', 'permission', 'start-prompt')),
@@ -215,7 +215,7 @@ export interface SlashCommand {
 }
 
 /**
- * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display.
+ * A terminal prompt the harness's `TerminalPrompts` reads from its own screen for the page to display.
  */
 export interface ScreenPrompt {
   /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
@@ -223,11 +223,11 @@ export interface ScreenPrompt {
   /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
   lines: string[];
   /**
-   * Options and digit keys the provider reads from its screen. It can supply positional keys for unnumbered choices
+   * Options and digit keys the harness reads from its screen. It can supply positional keys for unnumbered choices
    * and omits options that require text entry.
    */
   options: Array<{ key: string; label: string; selected: boolean }>;
-  /** The provider read a tab strip on its screen where → moves to the next question or to Submit. */
+  /** The harness read a tab strip on its screen where → moves to the next question or to Submit. */
   next: boolean;
 }
 
@@ -267,13 +267,13 @@ export interface UsageWindow {
 }
 
 /**
- * The context meter's details as a provider reads them: the model and effort, the latest request's tokens by
+ * The context meter's details as a harness reads them: the model and effort, the latest request's tokens by
  * kind and the plan usage windows. `windows` is null when Volant Code does not read plan usage and empty
  * when no usage windows have been reported; `usageNote` is what the details say under Usage limit while neither a window nor the limit shows, in
- * the provider's terms.
+ * the harness's terms.
  */
-export interface ProviderContextDetails {
-  readonly provider: string;
+export interface HarnessContextDetails {
+  readonly harness: string;
   readonly model: string | null;
   readonly effort: string | null;
   readonly parts: ContextParts | null;

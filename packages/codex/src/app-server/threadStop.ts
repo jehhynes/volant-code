@@ -1,4 +1,4 @@
-import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/provider';
+import type { HarnessEvent, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { isThread } from '../view.js';
 
@@ -24,7 +24,7 @@ export interface CodexStopPorts {
   typedAt(sessionId: string): number | null | undefined;
   /** Reads the holder's list again. */
   readHolder(): Promise<void>;
-  send(event: Extract<ProviderEvent, { type: 'idle-release' }>): void;
+  send(event: Extract<HarnessEvent, { type: 'idle-release' }>): void;
   /** Runs `work` as an operation the server's restart waits for, as a session's end or a holder read; its failure is logged. */
   track(reason: 'end' | 'read', work: () => Promise<void>): void;
   /** The idle limit after which a thread whose turn ended is released. */

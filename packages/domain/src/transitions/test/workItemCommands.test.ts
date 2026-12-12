@@ -5,7 +5,7 @@ import type { PickSessionRecords } from '../workItemCommands.js';
 import { commandLine } from '../commandHistory.js';
 import type { ReopenRecords } from '../workItemCommands.js';
 
-// The transitions run on records built here: no store, no providers, no harness.
+// The transitions run on records built here: no store, no harnesses, no rig.
 
 const PLAYBOOKS = new Map<string, Pick<Playbook, 'kind' | 'name'>>([
   ['dev:develop', { kind: 'task', name: 'dev:develop' }],
@@ -65,14 +65,14 @@ describe('Retry and Mark done', () => {
     expect(retry({ item: blocked, ...none }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
   });
 
-  it('starts setup in the chosen provider only for a setup with no worktree linked', () => {
+  it('starts setup in the chosen harness only for a setup with no worktree linked', () => {
     const blocked = { ...failed, status: 'blocked' as const };
 
-    expect(retry({ item: blocked, ...none, latest: ended }, { ...RETRY, provider: 'codex' })).toEqual({ changes: { next: 'setup', provider: 'codex' } });
-    expect(retry({ item: failed, ...none, latest: ended }, { ...RETRY, provider: 'codex' })).toEqual({ changes: { next: 'setup', provider: 'codex' } });
-    expect(retry({ item: blocked, ...none, latest: ended, worktree: true }, { ...RETRY, provider: 'codex' })).toEqual({ refused: SETUP_ONLY });
-    expect(retry({ item: failed, ...none, latest: { ...ended, kind: 'task' } }, { ...RETRY, provider: 'codex' })).toEqual({ refused: SETUP_ONLY });
-    expect(retry({ item: failed, ...none, latest: ended, triage: { error: 'x' } }, { ...RETRY, provider: 'codex' })).toEqual({ refused: SETUP_ONLY });
+    expect(retry({ item: blocked, ...none, latest: ended }, { ...RETRY, harness: 'codex' })).toEqual({ changes: { next: 'setup', harness: 'codex' } });
+    expect(retry({ item: failed, ...none, latest: ended }, { ...RETRY, harness: 'codex' })).toEqual({ changes: { next: 'setup', harness: 'codex' } });
+    expect(retry({ item: blocked, ...none, latest: ended, worktree: true }, { ...RETRY, harness: 'codex' })).toEqual({ refused: SETUP_ONLY });
+    expect(retry({ item: failed, ...none, latest: { ...ended, kind: 'task' } }, { ...RETRY, harness: 'codex' })).toEqual({ refused: SETUP_ONLY });
+    expect(retry({ item: failed, ...none, latest: ended, triage: { error: 'x' } }, { ...RETRY, harness: 'codex' })).toEqual({ refused: SETUP_ONLY });
   });
 
   it('refuses a work item that has not failed, has an active session, is done or is unknown', () => {
@@ -133,13 +133,13 @@ describe('Reopen', () => {
 describe('New session in this work item…', () => {
   const ASK = { type: 'item-session', workItemId: 4, prompt: '  Look at the logs. ' } as const;
   const item = { id: 4, status: 'finished' as const };
-  const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, provider: 'claude', ticketSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
+  const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, harness: 'claude', ticketSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
 
-  it('starts with the trimmed message in the chosen provider, else the work item’s, and the trimmed model and the mode chosen, else none', () => {
-    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null, mode: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null, mode: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5', mode: null, reopened: null, approval: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, provider: 'kite', mode: 'structured' })).toMatchObject({ changes: { provider: 'kite', mode: 'structured' } });
+  it('starts with the trimmed message in the chosen harness, else the work item’s, and the trimmed model and the mode chosen, else none', () => {
+    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'claude', model: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, harness: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: null, mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, harness: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', harness: 'codex', model: 'gpt-5.5', mode: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, harness: 'kite', mode: 'structured' })).toMatchObject({ changes: { harness: 'kite', mode: 'structured' } });
   });
 
   it('starts in a work item not started, in progress, blocked, ready for review or failed, as it is', () => {
@@ -162,7 +162,7 @@ describe('New session in this work item…', () => {
     expect(itemSession(records(), { ...ASK, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
-  it("Continue on another provider… also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {
+  it("Continue in another harness… also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {
     const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
     const ticketSessions = [
       { id: 'other', workItemId: 2, state: 'idle' as const },
@@ -177,7 +177,7 @@ describe('New session in this work item…', () => {
     expect(itemSession(records({ ticketSessions: [ticketSessions[3]!] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
-  it('Continue on another provider… starts while the work item awaits approval, and its session holds the approval, but not during triage, the queue or setup', () => {
+  it('Continue in another harness… starts while the work item awaits approval, and its session holds the approval, but not during triage, the queue or setup', () => {
     const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
     const awaiting = { id: 4, status: 'awaiting-approval' as const };
     const idle = [{ id: 'idle', workItemId: 4, state: 'idle' as const }];
@@ -193,7 +193,7 @@ describe('New session in this work item…', () => {
     }
   });
 
-  it('starts while the work item awaits approval, and its session holds the approval, as Continue on another provider… does', () => {
+  it('starts while the work item awaits approval, and its session holds the approval, as Continue in another harness… does', () => {
     const awaiting = { id: 4, status: 'awaiting-approval' as const };
 
     expect(itemSession(records({ item: awaiting, approval: { state: 'none' } }), ASK)).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { newSession, nextAdhocKey, prompt } from '../adhoc.js';
 
-// The transitions run on records built here: no store, no settings, no harness.
+// The transitions run on records built here: no store, no settings, no rig.
 
 const NOW = 1_000_000_000;
-const OPEN = { key: '4', providerRefusal: null };
+const OPEN = { key: '4', harnessRefusal: null };
 
 describe('the next ad-hoc key', () => {
   it('follows the highest key in use, a moved ticket\'s included, and starts at 1', () => {
@@ -29,16 +29,16 @@ describe('a typed prompt', () => {
     });
   });
 
-  it('queues the work item to start now, in the chosen provider, and sets its trimmed model after the insert', () => {
-    const outcome = prompt(OPEN, { type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/app', start: true, provider: 'codex', model: ' gpt-5 ' }, NOW);
+  it('queues the work item to start now, in the chosen harness, and sets its trimmed model after the insert', () => {
+    const outcome = prompt(OPEN, { type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/app', start: true, harness: 'codex', model: ' gpt-5 ' }, NOW);
 
-    expect(outcome).toMatchObject({ changes: { insert: { item: { status: 'queued', provider: 'codex', queuedAt: NOW, runStartedAt: NOW } }, set: { model: 'gpt-5' } } });
+    expect(outcome).toMatchObject({ changes: { insert: { item: { status: 'queued', harness: 'codex', queuedAt: NOW, runStartedAt: NOW } }, set: { model: 'gpt-5' } } });
   });
 
-  it("refuses the provider first, then the model, an empty prompt and a missing repo", () => {
+  it("refuses the harness first, then the model, an empty prompt and a missing repo", () => {
     const event = { type: 'adhoc', prompt: ' ', repoRoot: '', model: ' ' } as const;
 
-    expect(prompt({ key: '4', providerRefusal: 'Choose Claude or Codex.' }, event, NOW)).toEqual({ refused: 'Choose Claude or Codex.' });
+    expect(prompt({ key: '4', harnessRefusal: 'Choose Claude or Codex.' }, event, NOW)).toEqual({ refused: 'Choose Claude or Codex.' });
     expect(prompt(OPEN, event, NOW)).toEqual({ refused: 'Choose a model name under 200 characters.' });
     expect(prompt(OPEN, { ...event, model: 'x'.repeat(201) }, NOW)).toEqual({ refused: 'Choose a model name under 200 characters.' });
     expect(prompt(OPEN, { ...event, model: null }, NOW)).toEqual({ refused: 'The prompt is empty.' });
@@ -56,14 +56,14 @@ describe('a standalone session', () => {
     expect(outcome).not.toHaveProperty('fact');
   });
 
-  it('titles an empty session New session until the provider names it, with no prompt', () => {
+  it('titles an empty session New session until the harness names it, with no prompt', () => {
     expect(newSession(OPEN, { type: 'new-session', repoRoot: 'D:/scratch', prompt: ' ' }, NOW)).toMatchObject({ changes: { insert: { ticket: { title: 'New session' }, item: { taskPrompt: null } }, set: {} } });
   });
 
-  it('refuses the provider first, then a missing folder, then the model', () => {
+  it('refuses the harness first, then a missing folder, then the model', () => {
     const event = { type: 'new-session', repoRoot: '', model: '' } as const;
 
-    expect(newSession({ key: '4', providerRefusal: 'Hooks are off.' }, event, NOW)).toEqual({ refused: 'Hooks are off.' });
+    expect(newSession({ key: '4', harnessRefusal: 'Hooks are off.' }, event, NOW)).toEqual({ refused: 'Hooks are off.' });
     expect(newSession(OPEN, event, NOW)).toEqual({ refused: 'Choose a folder for the session.' });
     expect(newSession(OPEN, { ...event, repoRoot: 'D:/scratch' }, NOW)).toEqual({ refused: 'Choose a model name under 200 characters.' });
   });

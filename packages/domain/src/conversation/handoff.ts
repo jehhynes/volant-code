@@ -1,7 +1,7 @@
-// Continue on another provider…: the conversation a new session in another provider reads first, its size against the target's context
-// window, and the new session's first message. Pure: providers export the entries, the server writes the file and starts the session.
+// Continue in another harness…: the conversation a new session in another harness reads first, its size against the target's context
+// window, and the new session's first message. Pure: harnesses export the entries, the server writes the file and starts the session.
 
-/** A user or assistant message of a session's conversation, as text, read from its provider's own transcript. */
+/** A user or assistant message of a session's conversation, as text, read from its harness's own transcript. */
 export interface CarriedMessage {
   role: 'user' | 'assistant';
   text: string;
@@ -17,9 +17,9 @@ export interface CarriedTool {
 /** What a session's transcript carries, in order: its messages and its tool calls. */
 export type CarriedEntry = CarriedMessage | CarriedTool;
 
-/** A session of the work item as the handoff file carries it: its provider's label, its start, and its entries or why they could not be read. */
+/** A session of the work item as the handoff file carries it: its harness's label, its start, and its entries or why they could not be read. */
 export interface CarriedSession {
-  provider: string;
+  harness: string;
   startedAt: number;
   carried: CarriedEntry[] | { error: string };
 }
@@ -131,7 +131,7 @@ function itemLines(parts: readonly (Item | Gap)[], sessions: readonly CarriedSes
     if (part.session !== session) {
       session = part.session;
       inTools = false;
-      lines.push('', `${heading} ${sessions[session]!.provider} session, started ${utcMinute(sessions[session]!.startedAt)}`);
+      lines.push('', `${heading} ${sessions[session]!.harness} session, started ${utcMinute(sessions[session]!.startedAt)}`);
     }
 
     if ('error' in part) {
@@ -265,10 +265,10 @@ export function fits(tokens: number, window: number | null): boolean {
 }
 
 /**
- * What the dialog says of the file's size against a target, `provider` its label and `model` the model's, `readTokens` the part the new
+ * What the dialog says of the file's size against a target, `harness` its label and `model` the model's, `readTokens` the part the new
  * session reads first: whether that fits and, when not, how much does; and, for a long conversation, what it reads first.
  */
-export function fitText(tokens: number, readTokens: number, provider: string, model: string, window: number | null): string {
+export function fitText(tokens: number, readTokens: number, harness: string, model: string, window: number | null): string {
   const size = `About ${aboutTokens(tokens)} tokens of messages`;
 
   if (window === null) {
@@ -276,10 +276,10 @@ export function fitText(tokens: number, readTokens: number, provider: string, mo
   }
 
   if (!fits(readTokens, window)) {
-    return `${size}; ${provider}'s ${count(window)} takes at most ${count(roomIn(window))}, keeping ${HANDOFF_MARGIN * 100}% for the new session's work.`;
+    return `${size}; ${harness}'s ${count(window)} takes at most ${count(roomIn(window))}, keeping ${HANDOFF_MARGIN * 100}% for the new session's work.`;
   }
 
-  return readTokens >= tokens ? `${size}; fits ${provider}'s ${count(window)}.` : `${size}; the new session reads about ${aboutTokens(readTokens)} first, the user's messages ahead of the assistant's and the tool calls, and the rest when it needs them.`;
+  return readTokens >= tokens ? `${size}; fits ${harness}'s ${count(window)}.` : `${size}; the new session reads about ${aboutTokens(readTokens)} first, the user's messages ahead of the assistant's and the tool calls, and the rest when it needs them.`;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { StartAction } from '@volant/domain/contract/provider';
+import type { StartAction } from '@volant/domain/contract/harness';
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
 import { describe, expect, it } from 'vitest';
@@ -49,17 +49,17 @@ async function handoffWorld() {
   mkdirSync(join(home, '.codex'), { recursive: true });
   copyFileSync(join(CODEX_FIXTURES, 'models-cache.json'), join(home, '.codex', 'models_cache.json'));
 
-  const providers = h.services.providers;
+  const harnesses = h.services.harnesses;
   const routes = handoffRoutes({
     handoffs: new Handoffs({
       sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId),
-      providers,
-      // Both CLIs as installed, as the provider list finds them on the operator's computer.
+      harnesses,
+      // Both CLIs as installed, as the harness list finds them on the operator's computer.
       installed: async () => [
-        { id: 'claude', kind: providers.get('claude')!, configured: '', choices: [{ id: 'opus', label: 'opus' }] },
-        { id: 'codex', kind: providers.get('codex')!, configured: 'gpt-6-luna', choices: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-unknown', label: 'Unknown' }] },
+        { id: 'claude', kind: harnesses.get('claude')!, configured: '', choices: [{ id: 'opus', label: 'opus' }] },
+        { id: 'codex', kind: harnesses.get('codex')!, configured: 'gpt-6-luna', choices: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-unknown', label: 'Unknown' }] },
       ],
-      start: (workItemId, prompt, provider, model, made, carried) => h.services.flow.startItemSession(workItemId, prompt, provider, model, made, carried),
+      start: (workItemId, prompt, harness, model, made, carried) => h.services.flow.startItemSession(workItemId, prompt, harness, model, made, carried),
       now: () => T0,
     }),
     operations: h.store.operations,
@@ -86,8 +86,8 @@ async function handoffWorld() {
   return { h, first, folder, starts, claudeRunner, answer };
 }
 
-describe('Continue on another provider…', () => {
-  it("sizes the conversation against each model of the other installed provider, the configured one first, and chooses the first that fits", async () => {
+describe('Continue in another harness…', () => {
+  it("sizes the conversation against each model of the other installed harness, the configured one first, and chooses the first that fits", async () => {
     const { h, answer } = await handoffWorld();
     const preview = await answer(HANDOFF_PREVIEW, {});
 
@@ -102,7 +102,7 @@ describe('Continue on another provider…', () => {
 
   it('writes the conversation to the artifact folder, ends the idle session as Stop does, then starts Codex with a first message that reads the file, and records it', async () => {
     const { h, first, folder, starts, claudeRunner, answer } = await handoffWorld();
-    const reply = await answer(HANDOFF, { opId: 'c1', provider: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.' });
+    const reply = await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.' });
 
     expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
 
@@ -110,7 +110,7 @@ describe('Continue on another provider…', () => {
 
     expect(claudeRunner.stops).toEqual([first.id]);
     expect(old).toMatchObject({ id: first.id, state: 'ended', outcome: 'stopped' });
-    expect(started).toMatchObject({ provider: 'codex', kind: 'task' });
+    expect(started).toMatchObject({ harness: 'codex', kind: 'task' });
     expect((reply.body as { sessionId: string }).sessionId).toBe(started!.id);
 
     // The file is in the work item's artifact folder, and the new session's first message names it.
@@ -129,10 +129,10 @@ describe('Continue on another provider…', () => {
     const events = h.store.ticketHistory(1)!.events.filter((event) => event.type !== 'wake').map((event) => `${event.type}: ${event.fact?.type ?? '-'}`);
 
     expect(events.slice(-4)).toEqual(['item-session: item-session-stopping', 'stop-succeeded: stopped', 'item-session: continued', 'session-started: session-started']);
-    expect(h.store.ticketHistory(1)!.events.find((event) => event.fact?.type === 'continued')?.fact).toEqual({ type: 'continued', provider: 'Codex', model: 'gpt-6-luna', messages: 5, tokens: Math.ceil(text.length / 4) });
+    expect(h.store.ticketHistory(1)!.events.find((event) => event.fact?.type === 'continued')?.fact).toEqual({ type: 'continued', harness: 'Codex', model: 'gpt-6-luna', messages: 5, tokens: Math.ceil(text.length / 4) });
 
     // A repeat of the same continue answers the first session and starts none.
-    expect(await answer(HANDOFF, { opId: 'c1', provider: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.' })).toEqual(reply);
+    expect(await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.' })).toEqual(reply);
     expect(starts).toHaveLength(1);
     await h.activity.settled();
   });
@@ -145,7 +145,7 @@ describe('Continue on another provider…', () => {
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'idle', detail: null });
     expect(h.store.work.workItem(1)!.status).toBe('awaiting-approval');
 
-    const reply = await answer(HANDOFF, { opId: 'a1', provider: 'codex', model: 'gpt-6-luna', note: null });
+    const reply = await answer(HANDOFF, { opId: 'a1', harness: 'codex', model: 'gpt-6-luna', note: null });
 
     expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(claudeRunner.stops).toEqual([first.id]);
@@ -173,7 +173,7 @@ describe('Continue on another provider…', () => {
     expect(h.store.sessions.sessionsFor(1)[0]).toMatchObject({ state: 'ended', outcome: 'stopped' });
     expect(claudeRunner.stops).toEqual([first.id]);
 
-    const reply = await answer(HANDOFF, { opId: 's1', provider: 'codex', model: 'gpt-6-luna', note: null });
+    const reply = await answer(HANDOFF, { opId: 's1', harness: 'codex', model: 'gpt-6-luna', note: null });
 
     expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(claudeRunner.stops).toEqual([first.id]);
@@ -188,7 +188,7 @@ describe('Continue on another provider…', () => {
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'running', detail: null });
     h.services.flow.send({ type: 'report', sessionId: first.id, report: { kind: 'approval', prompt: '/publish', summary: 'Post the fix', report: null } });
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'idle', detail: null });
-    expect(await answer(HANDOFF, { opId: 'a2', provider: 'codex', model: 'gpt-6-luna', note: null })).toMatchObject({ status: 200 });
+    expect(await answer(HANDOFF, { opId: 'a2', harness: 'codex', model: 'gpt-6-luna', note: null })).toMatchObject({ status: 200 });
 
     const started = h.store.sessions.sessionsFor(1).at(-1)!;
 
@@ -203,7 +203,7 @@ describe('Continue on another provider…', () => {
 
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'failed', detail: 'API Error: 500' });
 
-    const reply = await answer(HANDOFF, { opId: 'f1', provider: 'codex', model: 'gpt-6-luna', note: null });
+    const reply = await answer(HANDOFF, { opId: 'f1', harness: 'codex', model: 'gpt-6-luna', note: null });
 
     expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(claudeRunner.stops).toEqual([first.id]);
@@ -212,12 +212,12 @@ describe('Continue on another provider…', () => {
     await h.activity.settled();
   });
 
-  it("refuses a model whose size it does not know, one not offered and the session's own provider, stopping and writing nothing", async () => {
+  it("refuses a model whose size it does not know, one not offered and the session's own harness, stopping and writing nothing", async () => {
     const { h, first, folder, claudeRunner, answer } = await handoffWorld();
 
-    expect(await answer(HANDOFF, { opId: 'u', provider: 'codex', model: 'gpt-unknown' })).toEqual({ status: 409, body: { error: expect.stringContaining('Volant Code does not know how much Unknown takes.') } });
-    expect(await answer(HANDOFF, { opId: 'o', provider: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a provider and model the dialog offers.' } });
-    expect(await answer(HANDOFF, { opId: 'c', provider: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a provider and model the dialog offers.' } });
+    expect(await answer(HANDOFF, { opId: 'u', harness: 'codex', model: 'gpt-unknown' })).toEqual({ status: 409, body: { error: expect.stringContaining('Volant Code does not know how much Unknown takes.') } });
+    expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a harness and model the dialog offers.' } });
+    expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a harness and model the dialog offers.' } });
     expect(claudeRunner.stops).toEqual([]);
     expect(h.store.sessions.sessionsFor(1).map((one) => [one.id, one.state])).toEqual([[first.id, 'idle']]);
     expect(existsSync(join(folder, '.wip'))).toBe(false);

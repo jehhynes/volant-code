@@ -3,7 +3,7 @@
  * the searched range past them.
  */
 import type { Link, Ticket } from '@volant/domain/model';
-import type { ProviderDeclarations } from '@volant/domain/contract/provider';
+import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import type { WorkActions } from '../work-item-actions/workActions.js';
@@ -40,9 +40,9 @@ export function monthBand(doneAt: number): string {
 export class DoneSearch {
   #texts: { snapshot: Snapshot; since: number; until: number; entries: Array<{ id: number; text: string }> } | null = null;
 
-  /** `providers` show each found work item's sessions, `linkKinds` name its links, and its rows offer those of `actions` that apply. */
+  /** `harnesses` show each found work item's sessions, `linkKinds` name its links, and its rows offer those of `actions` that apply. */
   constructor(
-    private readonly providers: ProviderDeclarations,
+    private readonly harnesses: HarnessDeclarations,
     private readonly linkKinds: LinkKinds,
     private readonly actions: WorkActions,
   ) {}
@@ -67,7 +67,7 @@ export class DoneSearch {
       }
     }
 
-    const { views } = workItemViews(store, inputs, this.providers, store.work.workItemsAmong(matched.slice(0, SEARCH_LIMIT)));
+    const { views } = workItemViews(store, inputs, this.harnesses, store.work.workItemsAmong(matched.slice(0, SEARCH_LIMIT)));
     const order = new Map(matched.map((id, index) => [id, index]));
 
     return {

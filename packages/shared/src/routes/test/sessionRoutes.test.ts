@@ -13,7 +13,7 @@ const older = {
   current: true,
   conversation: 'full',
   reason: null,
-  provider: 'claude',
+  harness: 'claude',
   interactions: [{ shape: 'terminal-prompt', title: 'Claude asks for permission' }],
   limit: null,
   context: null,
@@ -68,7 +68,7 @@ describe('the session event', () => {
       ['limit: until', { ...older, limit: { retry: false } }],
       ['conversation', { ...older, conversation: 'partial' }],
       ['context: window', { ...older, context: { used: 1_000, model: null } }],
-      ['provider', { ...older, provider: 7 }],
+      ['harness', { ...older, harness: 7 }],
       ['interactions: [0] questions: [0] secret', { ...older, interactions: [{ shape: 'request', id: 'q', title: 'Asks', kind: 'question', questions: [{ id: 'a', question: 'Token?', options: [], secret: 'true' }], decisions: [] }] }],
       ['interactions: [0] uncertain', { ...older, interactions: [{ shape: 'request', id: 'q', title: 'Asks', kind: 'permission', questions: [], decisions: [], uncertain: true }] }],
     ];

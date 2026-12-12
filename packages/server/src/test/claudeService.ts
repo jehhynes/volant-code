@@ -17,10 +17,10 @@ import type { PageEvents } from '../page/pageEvents.js';
  */
 export type ClaudeServiceDeps = Omit<ConversationServiceDeps, 'titles' | 'questions' | 'conversations' | 'sessions' | 'work' | 'pageEvents' | 'pageScopes'> & { store: Store; pageEvents: PageEvents; pageScopes: PageScopes } &
   Partial<Pick<ConversationServiceDeps, 'titles'>> &
-  Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'providerTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions } & Partial<Pick<QuestionsDeps, 'actor'>>;
+  Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'harnessTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions } & Partial<Pick<QuestionsDeps, 'actor'>>;
 
 /** The sessions' questions over a conversation service's deps, as the server makes them; without `actor`, no page has a sign-in. */
-export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes' | 'pageEvents' | 'providerView' | 'tracked' | 'now' | 'listChanged'> & Partial<Pick<QuestionsDeps, 'actor' | 'questionsSettled'>>): Questions {
+export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes' | 'pageEvents' | 'harnessView' | 'tracked' | 'now' | 'listChanged'> & Partial<Pick<QuestionsDeps, 'actor' | 'questionsSettled'>>): Questions {
   const { store, pageScopes, listChanged, questionsSettled } = deps;
 
   return new Questions({
@@ -31,7 +31,7 @@ export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes'
     transaction: (run) => store.transaction(run),
     pageScopes,
     pageEvents: deps.pageEvents,
-    providerView: deps.providerView,
+    harnessView: deps.harnessView,
     tracked: deps.tracked,
     actor: deps.actor ?? (() => null),
     now: deps.now,
@@ -41,12 +41,12 @@ export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes'
 }
 
 /**
- * A conversation service with Claude's adapter for Claude's sessions, built from the same deps, then the adapters `deps` gives by provider ID, and
+ * A conversation service with Claude's adapter for Claude's sessions, built from the same deps, then the adapters `deps` gives by harness ID, and
  * its questions' `hello` part.
  */
 export function claudeService(deps: ClaudeServiceDeps): ConversationService {
-  const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, claudeUsage: _usage, providerTitle: _title, sleep: _sleep, questions: given, actor: _actor, store, ...service } = deps;
-  // One reader per transcript file for the titles and the conversation, as Claude's provider builds them.
+  const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, claudeUsage: _usage, harnessTitle: _title, sleep: _sleep, questions: given, actor: _actor, store, ...service } = deps;
+  // One reader per transcript file for the titles and the conversation, as Claude's harness builds them.
   const transcripts = new ClaudeTranscripts(projectsDir, transcriptReadBytes);
   const questions = given ?? questionsOf(deps);
   const made = new ConversationService({

@@ -1,5 +1,5 @@
 import type { PermissionMode } from '@volant/domain/model';
-import type { StartAction } from '@volant/domain/contract/provider';
+import type { StartAction } from '@volant/domain/contract/harness';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { codeModeSettings } from '../sessions/codeMode.js';
 import { conversationRules } from '../sessions/conversationRules.js';

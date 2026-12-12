@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaybookName, parsePlaybook, parsePlaybooks } from '../playbook.js';
 import type { Playbook, TaskPlaybook, TriagePlaybook } from '../playbook.js';
-import { PROVIDERS, STUB_PROVIDERS } from '../../providers/test/providers.js';
+import { HARNESSES, STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 
 describe('parsePlaybook', () => {
   it('reads every key', () => {
@@ -9,7 +9,7 @@ describe('parsePlaybook', () => {
       description: 'Defect: research it',
       autoStart: true,
       requiresWorktree: true,
-      provider: 'codex',
+      harness: 'codex',
       permissionMode: 'plan',
       model: 'opus',
       reports: ['worktree', 'done'],
@@ -18,14 +18,14 @@ describe('parsePlaybook', () => {
       template: 'Research {{ticket.sourceKey}}.\n',
     };
 
-    expect(parsePlaybook('support:defect', entry, PROVIDERS)).toEqual({
+    expect(parsePlaybook('support:defect', entry, HARNESSES)).toEqual({
       playbook: {
         name: 'support:defect',
         description: 'Defect: research it',
         kind: 'task',
         autoStart: true,
         requiresWorktree: true,
-        provider: 'codex',
+        harness: 'codex',
         permissionMode: 'plan',
         model: 'opus',
         reports: ['done', 'worktree'],
@@ -38,14 +38,14 @@ describe('parsePlaybook', () => {
   });
 
   it('applies defaults, and reads null as unset', () => {
-    expect(parsePlaybook('support:defect', { description: 'Defect', model: null, permissionMode: null, template: 'Research.' }, PROVIDERS)).toEqual({
+    expect(parsePlaybook('support:defect', { description: 'Defect', model: null, permissionMode: null, template: 'Research.' }, HARNESSES)).toEqual({
       playbook: {
         name: 'support:defect',
         description: 'Defect',
         kind: 'task',
         autoStart: false,
         requiresWorktree: false,
-        provider: null,
+        harness: null,
         permissionMode: null,
         model: null,
         reports: [],
@@ -55,15 +55,15 @@ describe('parsePlaybook', () => {
         template: 'Research.',
       },
     });
-    expect(parsePlaybook('triage:github', { description: 'Triage', kind: 'triage', template: 'Classify.' }, PROVIDERS)).toEqual({
+    expect(parsePlaybook('triage:github', { description: 'Triage', kind: 'triage', template: 'Classify.' }, HARNESSES)).toEqual({
       playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' },
     });
   });
 
   it('loads a triage playbook that sets keys only a task playbook uses, without them', () => {
-    const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, provider: 'codex', permissionMode: 'plan', model: 'opus', template: 'Classify.' };
+    const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, harness: 'codex', permissionMode: 'plan', model: 'opus', template: 'Classify.' };
 
-    expect(parsePlaybook('triage:github', entry, PROVIDERS)).toEqual({ playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' }, warnings: expect.any(Array) });
+    expect(parsePlaybook('triage:github', entry, HARNESSES)).toEqual({ playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' }, warnings: expect.any(Array) });
   });
 
   it('lets no field of one kind be set or read on the other', () => {
@@ -73,7 +73,7 @@ describe('parsePlaybook', () => {
       kind: 'task',
       autoStart: false,
       requiresWorktree: false,
-      provider: null,
+      harness: null,
       permissionMode: null,
       model: null,
       reports: [],
@@ -83,7 +83,7 @@ describe('parsePlaybook', () => {
       template: 'Develop.',
     };
     // @ts-expect-error rates is a triage playbook's field.
-    const rated: Playbook = { name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, provider: null, permissionMode: null, model: null, reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.', rates: true };
+    const rated: Playbook = { name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, harness: null, permissionMode: null, model: null, reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.', rates: true };
     // @ts-expect-error reports is a task playbook's field.
     const reporting: TriagePlaybook = { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.', reports: [] };
     const focusOf = (playbook: Playbook) =>
@@ -94,21 +94,21 @@ describe('parsePlaybook', () => {
   });
 
   it('reads an empty model as unset', () => {
-    const result = parsePlaybook('dev:x', { description: 'x', model: '', template: 'body' }, PROVIDERS);
+    const result = parsePlaybook('dev:x', { description: 'x', model: '', template: 'body' }, HARNESSES);
 
     expect(result).toMatchObject({ playbook: { model: null } });
   });
 
   it('reads approvalSends beside the approval report, and rates on a triage playbook', () => {
-    const sends = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval'], approvalSends: true, template: 'body' }, PROVIDERS);
-    const rates = parsePlaybook('triage:zoho', { description: 'x', kind: 'triage', rates: true, template: 'body' }, PROVIDERS);
+    const sends = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval'], approvalSends: true, template: 'body' }, HARNESSES);
+    const rates = parsePlaybook('triage:zoho', { description: 'x', kind: 'triage', rates: true, template: 'body' }, HARNESSES);
 
     expect(sends).toMatchObject({ playbook: { reports: ['approval'], approvalSends: true } });
     expect(rates).toMatchObject({ playbook: { rates: true } });
   });
 
   it('reads returnOf as distinct playbook names', () => {
-    const result = parsePlaybook('dev:qa-failure', { description: 'x', returnOf: ['dev:qa-question', 'dev:develop', 'dev:qa-question'], template: 'body' }, PROVIDERS);
+    const result = parsePlaybook('dev:qa-failure', { description: 'x', returnOf: ['dev:qa-question', 'dev:develop', 'dev:qa-question'], template: 'body' }, HARNESSES);
 
     expect(result).toMatchObject({ playbook: { returnOf: ['dev:qa-question', 'dev:develop'] } });
   });
@@ -129,8 +129,8 @@ describe('parsePlaybook', () => {
     ['a bad approvalSends', 'dev:x', { description: 'x', reports: ['approval'], approvalSends: 'yes', template: 'body' }, 'approvalSends must be true or false.', 'approvalSends'],
     ['approvalSends without the approval report', 'dev:x', { description: 'x', reports: ['done'], approvalSends: true, template: 'body' }, 'approvalSends applies only to a playbook whose reports include approval.', 'approvalSends'],
     ['a bad permissionMode', 'dev:x', { description: 'x', permissionMode: 'yolo', template: 'body' }, 'permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.', 'permissionMode'],
-    ['a bad provider', 'dev:x', { description: 'x', provider: 'gemini', template: 'body' }, 'provider must be one of claude, codex.', 'provider'],
-    ['a Codex playbook in a mode that needs a person', 'dev:x', { description: 'x', provider: 'codex', permissionMode: 'acceptEdits', template: 'body' }, "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.", null],
+    ['a bad harness', 'dev:x', { description: 'x', harness: 'gemini', template: 'body' }, 'harness must be one of claude, codex.', 'harness'],
+    ['a Codex playbook in a mode that needs a person', 'dev:x', { description: 'x', harness: 'codex', permissionMode: 'acceptEdits', template: 'body' }, "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.", null],
     ['reports as a comma-separated string', 'dev:x', { description: 'x', reports: 'done, approval', template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['a report that is not a string', 'dev:x', { description: 'x', reports: ['done', 1], template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['an unknown report', 'dev:x', { description: 'x', reports: ['done', 'stage', 'blocked'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not stage, blocked.', 'reports'],
@@ -149,32 +149,48 @@ describe('parsePlaybook', () => {
     ['a blank template', 'dev:x', { description: 'x', template: '  \n' }, 'The prompt template is empty.', 'template'],
     ['a template that is not a string', 'dev:x', { description: 'x', template: ['a'] }, 'template must be a string.', 'template'],
   ])('refuses %s, naming the key at fault where there is one', (_case, name, entry, error, key) => {
-    expect(parsePlaybook(name, entry, PROVIDERS)).toEqual(key === null ? { error } : { error, key });
+    expect(parsePlaybook(name, entry, HARNESSES)).toEqual(key === null ? { error } : { error, key });
   });
 });
 
-describe('parsePlaybook with sessions.provider', () => {
-  it("checks the mode of a playbook that names no agent against sessions.provider's agent, and leaves a triage playbook alone", () => {
-    expect(parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, PROVIDERS, 'codex')).toEqual({
-      error: 'sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
+describe('parsePlaybook with models.default.harness', () => {
+  it("checks the mode of a playbook that names no harness against the default harness, and leaves a triage playbook alone", () => {
+    expect(parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, HARNESSES, 'codex')).toEqual({
+      error: 'models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
     });
-    expect('playbook' in parsePlaybook('dev:x', { description: 'x', provider: 'claude', permissionMode: 'acceptEdits', template: 'body' }, PROVIDERS, 'codex')).toBe(true);
-    expect('playbook' in parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, PROVIDERS, 'claude')).toBe(true);
-    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'manual', template: 'body' } }, PROVIDERS, 'codex').errors).toHaveLength(1);
+    expect('playbook' in parsePlaybook('dev:x', { description: 'x', harness: 'claude', permissionMode: 'acceptEdits', template: 'body' }, HARNESSES, 'codex')).toBe(true);
+    expect('playbook' in parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, HARNESSES, 'claude')).toBe(true);
+    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'manual', template: 'body' } }, HARNESSES, 'codex').errors).toHaveLength(1);
   });
 });
 
-describe('parsePlaybook with registered providers', () => {
-  it('takes the providers and modes they declare, and checks a task playbook’s mode against the provider it runs in', () => {
-    const parse = (entry: Record<string, unknown>, defaultProvider?: string) => parsePlaybook('dev:x', { description: 'x', template: 'body', ...entry }, STUB_PROVIDERS, defaultProvider);
+describe('parsePlaybook with registered harnesses', () => {
+  it('takes the harnesses and modes they declare, and checks a task playbook’s mode against the harness it runs in', () => {
+    const parse = (entry: Record<string, unknown>, defaultHarness?: string) => parsePlaybook('dev:x', { description: 'x', template: 'body', ...entry }, STUB_HARNESSES, defaultHarness);
 
-    expect(parse({ provider: 'claude' })).toEqual({ error: 'provider must be one of acme, beta.', key: 'provider' });
+    expect(parse({ harness: 'claude' })).toEqual({ error: 'harness must be one of acme, beta.', key: 'harness' });
     expect(parse({ permissionMode: 'plan' })).toEqual({ error: 'permissionMode must be one of careful, bold.', key: 'permissionMode' });
-    expect(parse({ provider: 'beta', permissionMode: 'bold' })).toEqual({ error: "A Beta playbook's permissionMode must be one of careful." });
-    expect(parse({ permissionMode: 'bold' }, 'beta')).toEqual({ error: 'sessions.provider runs this playbook in Beta, whose permissionMode must be one of careful.' });
-    expect(parse({ permissionMode: 'bold' })).toMatchObject({ playbook: { provider: null, permissionMode: 'bold' } });
-    expect(parse({ kind: 'triage', provider: 'beta', permissionMode: 'bold' })).toEqual({ playbook: { name: 'dev:x', description: 'x', kind: 'triage', rates: false, template: 'body' }, warnings: expect.any(Array) });
-    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'bold', template: 'body' } }, STUB_PROVIDERS, 'beta').errors).toHaveLength(1);
+    expect(parse({ harness: 'beta', permissionMode: 'bold' })).toEqual({ error: "A Beta playbook's permissionMode must be one of careful." });
+    expect(parse({ permissionMode: 'bold' }, 'beta')).toEqual({ error: 'models.default.harness runs this playbook in Beta, whose permissionMode must be one of careful.' });
+    expect(parse({ permissionMode: 'bold' })).toMatchObject({ playbook: { harness: null, permissionMode: 'bold' } });
+    expect(parse({ kind: 'triage', harness: 'beta', permissionMode: 'bold' })).toEqual({ playbook: { name: 'dev:x', description: 'x', kind: 'triage', rates: false, template: 'body' }, warnings: expect.any(Array) });
+    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'bold', template: 'body' } }, STUB_HARNESSES, 'beta').errors).toHaveLength(1);
+  });
+});
+
+describe("a playbook's older provider key", () => {
+  it('is read as its harness where harness is not set, named in its errors, and ignored with a warning where it is', () => {
+    const parse = (entry: Record<string, unknown>) => parsePlaybook('dev:x', { description: 'x', template: 'body', ...entry }, STUB_HARNESSES);
+
+    expect(parse({ provider: 'beta' })).toMatchObject({ playbook: { harness: 'beta' } });
+    expect(parse({ provider: 'beta' })).not.toHaveProperty('warnings');
+    expect(parse({ provider: 'gemini' })).toEqual({ error: 'provider must be one of acme, beta.', key: 'provider' });
+    expect(parse({ provider: 3 })).toEqual({ error: 'provider must be a string.', key: 'provider' });
+    expect(parse({ harness: 'acme', provider: 'beta' })).toEqual({
+      playbook: expect.objectContaining({ harness: 'acme' }),
+      warnings: [{ path: 'playbooks.dev:x.provider', message: 'playbooks.dev:x.provider is ignored because playbooks.dev:x.harness is set; remove it.', scope: 'warning' }],
+    });
+    expect(parse({ kind: 'triage', provider: 'beta' })).toMatchObject({ warnings: [{ path: 'playbooks.dev:x.provider', message: 'playbooks.dev:x.provider is ignored on a triage playbook and can be removed.' }] });
   });
 });
 
@@ -185,7 +201,7 @@ describe('parsePlaybooks', () => {
       'dev:qa-failure': { description: 'QA failed', autoStart: true, template: '/address-feedback' },
       'dev:broken': { description: 'x' },
       'dev:Upper': { description: 'x', template: 'body' },
-    }, PROVIDERS);
+    }, HARNESSES);
 
     expect([...playbooks.keys()]).toEqual(['dev:qa-failure', 'support:defect']);
     expect(playbooks.get('dev:qa-failure')).toMatchObject({ autoStart: true });
@@ -196,7 +212,7 @@ describe('parsePlaybooks', () => {
   });
 
   it('treats a missing playbooks key as none', () => {
-    expect(parsePlaybooks(undefined, PROVIDERS)).toEqual({ playbooks: new Map(), errors: [], warnings: [] });
+    expect(parsePlaybooks(undefined, HARNESSES)).toEqual({ playbooks: new Map(), errors: [], warnings: [] });
   });
 });
 

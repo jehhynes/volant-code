@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { LimitReading, Session } from '@volant/domain/model';
 import { rateLimited } from '../usage/limit.js';
-import type { LiveState, ProviderEvent } from '@volant/domain/contract/provider';
+import type { LiveState, HarnessEvent } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
 import type { HolderAccess, HolderLookup, PipeTail } from '@volant/holder';
@@ -52,7 +52,7 @@ export interface StructuredPorts {
   holder(start: boolean): Promise<HolderLookup>;
   session(id: string): Session | null;
   /** Tells the flow a state, a limit or an end. */
-  send(event: Extract<ProviderEvent, { type: 'state-observed' | 'session-ended' }>): void;
+  send(event: Extract<HarnessEvent, { type: 'state-observed' | 'session-ended' }>): void;
   /** Whether a stop, release or switch of the session runs, which expects its process to exit. */
   ending(sessionId: string): boolean;
   /** The limit the session's transcript shows its turn ended at (D2: the transcript owns it). */

@@ -263,7 +263,7 @@ describe("the console's colours", () => {
     expect(css).toContain(`.console .xterm .xterm-scrollable-element > .scrollbar.vertical { width: ${XTERM_SCROLLBAR_PX}px !important;`);
   });
 
-  it("writes the program's colours as drawn in the dark scheme, and the provider's light theme colours in the light one", async () => {
+  it("writes the program's colours as drawn in the dark scheme, and the harness's light theme colours in the light one", async () => {
     systemScheme(true).set(true);
 
     const { term, source } = mounted();
@@ -1681,7 +1681,7 @@ describe('the Console tab', () => {
 
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: vi.fn() as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadConsole });
 
-    FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session({ provider: 'codex' })], items: [], more: false, status: null, artifacts: [] });
+    FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session({ harness: 'codex' })], items: [], more: false, status: null, artifacts: [] });
     await rendered();
     root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
     await rendered();

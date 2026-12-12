@@ -273,10 +273,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-details .row-detail-separator { flex: none; color: var(--vc-row-muted); }
 /* The environment that runs the row, while the list holds more than one environment's rows. */
 .row-details .row-environment { flex: none; color: var(--vc-row-muted); }
-/* The details in a box of their own, cut at its end, so the provider's mark after them stays in view. */
+/* The details in a box of their own, cut at its end, so the harness's mark after them stays in view. */
 .row-details .row-detail-list { flex: 0 1 auto; align-self: stretch; display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0; overflow: hidden; }
-/* The latest session's provider's mark, at the line's end, faded in its own colour once that session has ended or failed. */
-.row-details .row-provider { margin-left: auto; font-size: calc(var(--vc-font-size) * 14 / 13);
+/* The latest session's harness's mark, at the line's end, faded in its own colour once that session has ended or failed. */
+.row-details .row-harness { margin-left: auto; font-size: calc(var(--vc-font-size) * 14 / 13);
   &.idle { opacity: 0.5; }
 }
 /* At most half the page, and what leaves the icon strip (STRIP_WIDTH) and conversation (CHAT_MIN) their least widths; `sideWidth` in layout.ts mirrors this. */

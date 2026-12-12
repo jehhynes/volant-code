@@ -8,14 +8,14 @@ macOS support is tested only on GitHub's `macos-latest` runner ([tests.yml](../.
 
 - **Autostart:** the login agent starting the server at login, the supervisor agent starting it again after a crash, and the Background Items notice.
 - **Tailscale:** the app's CLI at `/Applications/Tailscale.app/Contents/MacOS/Tailscale` answering `status --json`.
-- **Terminal:** node-pty sessions in the terminal host with real provider CLIs, and Open in VS Code.
+- **Terminal:** node-pty sessions in the terminal host with real harness CLIs, and Open in VS Code.
 - **Notifications:** that they show, with their sound, and what selecting one opens.
 
 Report what you find in an issue.
 
 ## System dependencies
 
-Use Node.js 26 or newer, npm, Git and the CLI of each provider you use (`claude` or `codex`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
+Use Node.js 26 or newer, npm, Git and the CLI of each harness you use (`claude` or `codex`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
 
 With [Homebrew](https://brew.sh/):
 
@@ -23,7 +23,7 @@ With [Homebrew](https://brew.sh/):
 brew install node git gh
 ```
 
-For other Node.js sources, see [Node.js downloads](https://nodejs.org/en/download). Install and sign in to the CLI of each provider you use, such as [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or the [Codex CLI](https://developers.openai.com/codex/cli/); `npm ci` installs no provider CLI. For Open in VS Code, install [VS Code](https://code.visualstudio.com/) in Applications; Volant Code finds its `code` command there when `code` is not on PATH.
+For other Node.js sources, see [Node.js downloads](https://nodejs.org/en/download). Install and sign in to the CLI of each harness you use, such as [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or the [Codex CLI](https://developers.openai.com/codex/cli/); `npm ci` installs no harness CLI. For Open in VS Code, install [VS Code](https://code.visualstudio.com/) in Applications; Volant Code finds its `code` command there when `code` is not on PATH.
 
 Source commands run with `bash`. macOS ships bash 3.2; if a source's commands need a newer bash, `brew install bash` and keep Homebrew's folder first on PATH.
 
@@ -50,13 +50,13 @@ npm run install-local
 
 `npm run install-local` builds Volant Code and installs the server, the terminal host, the web UI's assets and the browser extension into `~/.volant`; a running server restarts onto the new build once it is quiet, and the command waits for that. `node ~/.volant/server.js start` then starts the server.
 
-To start the server at login and from `volant:` links, and have it started again if it crashes, run `node ~/.volant/server.js autostart on` with the Node.js the server should use, from a shell whose PATH finds your provider CLIs, Git and `gh`. It writes:
+To start the server at login and from `volant:` links, and have it started again if it crashes, run `node ~/.volant/server.js autostart on` with the Node.js the server should use, from a shell whose PATH finds your harness CLIs, Git and `gh`. It writes:
 
 - the launchd agent `~/Library/LaunchAgents/com.volantcode.start.plist`, which runs `server.js start` at login;
 - the app `~/Applications/Volant Code Link.app`, which handles `volant:` links, registered with Launch Services;
 - the launchd agent `~/Library/LaunchAgents/com.volantcode.supervisor.plist`, which runs the supervisor, and loads it with `launchctl bootstrap gui/<uid>`.
 
-Both agents run with the PATH of the shell that ran `autostart on`, since launchd's own PATH (`/usr/bin:/bin:/usr/sbin:/sbin`) lacks Homebrew's folders and the provider CLIs; run `autostart on` again after PATH changes. macOS shows a Background Items Added notice for the agents; keep them allowed in System Settings › General › Login Items & Extensions. `node ~/.volant/server.js autostart status` shows each entry and whether the supervisor runs; `launchctl print gui/$(id -u)/com.volantcode.supervisor`, `~/.volant/launchd.log` and `~/.volant/server.log` show what they did. `node ~/.volant/server.js autostart off` removes them, leaving the server running.
+Both agents run with the PATH of the shell that ran `autostart on`, since launchd's own PATH (`/usr/bin:/bin:/usr/sbin:/sbin`) lacks Homebrew's folders and the harness CLIs; run `autostart on` again after PATH changes. macOS shows a Background Items Added notice for the agents; keep them allowed in System Settings › General › Login Items & Extensions. `node ~/.volant/server.js autostart status` shows each entry and whether the supervisor runs; `launchctl print gui/$(id -u)/com.volantcode.supervisor`, `~/.volant/launchd.log` and `~/.volant/server.log` show what they did. `node ~/.volant/server.js autostart off` removes them, leaving the server running.
 
 Run `node ~/.volant/server.js web` for a sign-in link to the web UI, and open it in your browser. Reinstall after a change with `npm run install-local`; for checks, see [testing.md](testing.md).
 

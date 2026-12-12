@@ -19,7 +19,7 @@ export function conversationRoutes(conversation: ConversationService): RouteHand
     handleSessionRoute(SEND, async (input, scope) => conversation.send(scope, input), { earlier: true }),
     // A background session's request is answered in it, which does not make it the work item's session.
     handleSessionRoute(ANSWER, async (input, scope) => conversation.answer(scope, input), { earlier: true }),
-    // Each reads from its provider, so the page may have moved by the answer.
+    // Each reads from its harness, so the page may have moved by the answer.
     handleWorkItemRoute(CONTEXT_DETAILS, async (input, scope) => {
       const reply = await conversation.contextDetails(input);
 

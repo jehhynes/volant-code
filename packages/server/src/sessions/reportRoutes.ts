@@ -1,4 +1,4 @@
-import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import type { SessionQueries } from '../db/sessions.js';
 import type { Registry } from '@volant/shared/registry';
@@ -17,14 +17,14 @@ export interface ReportRoutesDeps {
   tools: Registry<ReportTool>;
   activity: Pick<Activity, 'run'>;
   sessions: Pick<SessionQueries, 'sessionByNativeId'>;
-  providers: Pick<Registry<Pick<ProviderKind, 'session'>>, 'get'>;
+  harnesses: Pick<Registry<Pick<HarnessKind, 'session'>>, 'get'>;
 }
 
 /**
  * Sessions' reports, the contract hook and the claim command on the control port, each refused while the server pauses for a
  * restart; a report the server cannot read is recorded refused for the session it names.
  */
-export function reportRoutes({ reports, tools, activity, sessions, providers }: ReportRoutesDeps): RouteHandler[] {
+export function reportRoutes({ reports, tools, activity, sessions, harnesses }: ReportRoutesDeps): RouteHandler[] {
   return [
     handleRoute(
       reportRoute(tools),
@@ -47,7 +47,7 @@ export function reportRoutes({ reports, tools, activity, sessions, providers }: 
         const session = sessions.sessionByNativeId(nativeSessionId);
 
         if (session !== null) {
-          sessionOpsOf(providers, session).resumedElsewhere?.();
+          sessionOpsOf(harnesses, session).resumedElsewhere?.();
         }
       }
 

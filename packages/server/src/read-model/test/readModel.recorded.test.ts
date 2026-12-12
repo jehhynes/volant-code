@@ -7,7 +7,7 @@ import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { parsePlaybooks } from '@volant/domain/settings/playbook';
 import { parseSettings } from '@volant/domain/settings/settings';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { pageHeader, pageList, readModel } from '../readModel.js';
 import { DoneSearch } from '../doneSearch.js';
 import { buildSnapshot } from '../snapshot.js';
@@ -32,7 +32,7 @@ function settings(): Settings {
     ],
     sources: { github: { pollIntervalSeconds: 300, repository: 'app', namespace: 'dev', triagePlaybook: 'triage:github' } },
   };
-  const parsed = parseSettings(JSON.stringify(file), BUILT_IN_PROVIDERS);
+  const parsed = parseSettings(JSON.stringify(file), BUILT_IN_HARNESSES);
 
   if ('errors' in parsed) {
     throw new Error(JSON.stringify(parsed.errors));
@@ -48,7 +48,7 @@ function playbooks(): Array<[string, Playbook]> {
     'dev:old': { description: 'An older fix', template: 'Fix {{ticket.title}}.' },
     'dev:release': { description: 'Release a case', reports: ['approval'], approvalSends: true, template: 'Release {{ticket.title}}.' },
   };
-  const { playbooks: parsed, errors } = parsePlaybooks(entries, BUILT_IN_PROVIDERS);
+  const { playbooks: parsed, errors } = parsePlaybooks(entries, BUILT_IN_HARNESSES);
 
   if (errors.length > 0) {
     throw new Error(JSON.stringify(errors));
@@ -73,7 +73,7 @@ function seed(): Seed {
         id,
         workItemId: item.id,
         kind: 'task',
-        provider: 'claude',
+        harness: 'claude',
         nativeSessionId: `${id}-native`,
         shortId: `${id}`.padEnd(8, '0'),
         cwd: 'D:/git/app',
@@ -194,9 +194,9 @@ describe('the read model of a stored list', () => {
       ],
       now: T0,
     };
-    const snapshot = store.readTransaction(() => buildSnapshot(store, read, BUILT_IN_PROVIDERS));
+    const snapshot = store.readTransaction(() => buildSnapshot(store, read, BUILT_IN_HARNESSES));
     const model = readModel(snapshot, T0, WINDOWS, LINK_KINDS, WORK_ACTIONS);
-    const found = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, read, 'badge', T0 - 60 * DAY, WINDOWS);
+    const found = new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, read, 'badge', T0 - 60 * DAY, WINDOWS);
     const recorded = {
       groups: pageList(model, snapshot, (one) => ({ count: one.id === 1 ? 2 : 0, session: null })),
       header: pageHeader(model, [], null),

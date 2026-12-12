@@ -9,13 +9,13 @@ import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 import { MESSAGES, handle } from '../../flow/flow.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
-import { providerValues } from '@volant/domain/providers/provider';
+import { harnessValues } from '@volant/domain/harnesses/harness';
 import { reportTools } from '@volant/domain/reports/reports';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_MODES, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@volant/claude';
-import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
-import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
 
@@ -39,7 +39,7 @@ function playbooks(): Map<string, Playbook> {
     'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees' },
   };
 
-  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_PROVIDERS) as { playbook: Playbook }).playbook]));
+  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { playbook: Playbook }).playbook]));
 }
 
 const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/77', assigned: true, pool: false, sortAt: null, enteredAt: null as number | null };
@@ -51,7 +51,7 @@ class Run {
   now = T0;
   #sessions = 0;
 
-  /** `questionReport`: the provider asks with the question report. */
+  /** `questionReport`: the harness asks with the question report. */
   constructor(
     private readonly questionReport = false,
     public settings: Settings = SETTINGS,
@@ -59,7 +59,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(SETTINGS.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
   }
@@ -85,7 +85,7 @@ class Run {
     for (let id = 1; this.store.ticketHistory(id) !== null; id++) {
       const history = JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory;
 
-      views.push(historyView(history, this.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS));
+      views.push(historyView(history, this.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS));
     }
 
     return views;
@@ -271,7 +271,7 @@ function claimRun(): Run {
   return run;
 }
 
-/** Starts a session its provider holds in the terminal holder, as its launch chose. */
+/** Starts a session its harness holds in the terminal holder, as its launch chose. */
 function startHeld(run: Run, sessionId: string, shortId: string): void {
   run.send({ type: 'session-started', sessionId, nativeSessionId: `${sessionId}-native`, shortId, launchId: 'launch-1' });
 }
@@ -441,7 +441,7 @@ function claimReleaseRun(): Run {
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/other', branch: 'other' });
   run.send({ type: 'mark-done', workItemId: 1 });
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
-  run.send({ type: 'conversation-title', workItemId: 3, text: 'Badge counts', origin: 'provider-auto' });
+  run.send({ type: 'conversation-title', workItemId: 3, text: 'Badge counts', origin: 'harness-auto' });
   run.send({ type: 'item-session', workItemId: 3, prompt: 'And the inbox?' });
 
   return run;
@@ -489,13 +489,13 @@ describe('History of recorded runs', () => {
 
     expect(runs.flatMap(facts).filter((fact) => fact.includes(': -'))).toEqual([]);
 
-    // The events whose changes are their whole record: New session, a provider's title, and New session in this work item… and its refusal.
+    // The events whose changes are their whole record: New session, a harness's title, and New session in this work item… and its refusal.
     const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
     run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    run.send({ type: 'conversation-title', workItemId: 1, text: 'Badge counts', origin: 'provider-auto' });
+    run.send({ type: 'conversation-title', workItemId: 1, text: 'Badge counts', origin: 'harness-auto' });
     run.send({ type: 'item-session', workItemId: 1, prompt: 'And the inbox?' });
     run.send({ type: 'item-session', workItemId: 1, prompt: ' ' });
     // A resume's launch, and a release asked or cancelled, change nothing History shows, so they store no event.

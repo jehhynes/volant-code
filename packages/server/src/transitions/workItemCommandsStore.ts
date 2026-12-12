@@ -1,7 +1,7 @@
 import type { WorkQueries } from '../db/work.js';
-import type { QueueWait, Ticket, WorkItem, Provider } from '@volant/domain/model';
+import type { QueueWait, Ticket, WorkItem, Harness } from '@volant/domain/model';
 import type { Applied } from '@volant/domain/transitions/domain';
-import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
+import { itemHarness, queueWaits } from '@volant/domain/transitions/starts';
 import { freshRefusal, liveWorktree, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
 import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, returnsToItsApproval, setStatus } from './statusStore.js';
@@ -45,11 +45,11 @@ export function applyStart(store: CommandStore, context: Pick<StartContext, 'now
 }
 
 /**
- * Why setup cannot start now in `provider`, by what the queue would wait for, or null: Retry in another provider starts at once, so it is
+ * Why setup cannot start now in `harness`, by what the queue would wait for, or null: Retry in another harness starts at once, so it is
  * refused where the queue would hold the start; Retry queues it instead.
  */
-function setupWait(store: CommandStore, context: StartContext, item: WorkItem, provider: Provider): string | null {
-  const queued = queuedItem(store, item, provider);
+function setupWait(store: CommandStore, context: StartContext, item: WorkItem, harness: Harness): string | null {
+  const queued = queuedItem(store, item, harness);
 
   if (queued.ticket.claimKey != null) {
     return "Another session claims the ticket's assignment. Retry to queue setup.";
@@ -61,14 +61,14 @@ function setupWait(store: CommandStore, context: StartContext, item: WorkItem, p
     session: 'A session of the ticket is in a turn.',
     snoozed: 'The ticket is snoozed.',
     blockers: 'The ticket has open blockers.',
-    limit: 'That provider is at a usage limit.',
+    limit: 'That harness is at a usage limit.',
   };
 
   return wait === undefined ? null : `${why[wait.kind]} Retry to queue setup.`;
 }
 
-/** Retry: starts a standalone session again, triages again, queues, or starts setup in the chosen provider unless it refuses; returns the refusal, or null. */
-export function applyRetry(store: CommandStore, context: StartContext & Pick<ProviderRefusals, 'providerRefusal'>, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): string | null {
+/** Retry: starts a standalone session again, triages again, queues, or starts setup in the chosen harness unless it refuses; returns the refusal, or null. */
+export function applyRetry(store: CommandStore, context: StartContext & Pick<HarnessRefusals, 'harnessRefusal'>, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): string | null {
   const item = store.work.workItem(event.workItemId);
   const outcome = retry(
     {
@@ -89,13 +89,13 @@ export function applyRetry(store: CommandStore, context: StartContext & Pick<Pro
       startSession(store, context, item!);
       break;
     case 'setup': {
-      const refused = context.providerRefusal(outcome.changes.provider) ?? setupWait(store, context, item!, outcome.changes.provider);
+      const refused = context.harnessRefusal(outcome.changes.harness) ?? setupWait(store, context, item!, outcome.changes.harness);
 
       if (refused !== null) {
         return refused;
       }
 
-      startSession(store, context, item!, null, outcome.changes.provider);
+      startSession(store, context, item!, null, outcome.changes.harness);
       break;
     }
     case 'triage':
@@ -149,24 +149,24 @@ export function applyMarkDone(store: StatusStore, context: StatusContext, event:
   return null;
 }
 
-/** What New session in this work item… asks of the providers: why the chosen provider cannot take an interactive session now, or null. */
-export interface ProviderRefusals {
-  providerRefusal(provider: Provider): string | null;
-  interactiveRefusal(provider: Provider): string | null;
+/** What New session in this work item… asks of the harnesses: why the chosen harness cannot take an interactive session now, or null. */
+export interface HarnessRefusals {
+  harnessRefusal(harness: Harness): string | null;
+  interactiveRefusal(harness: Harness): string | null;
 }
 
-/** Stop as the page sends it, for a session in a turn New session in this work item… ends first: asks its provider to stop it, or why not. */
+/** Stop as the page sends it, for a session in a turn New session in this work item… ends first: asks its harness to stop it, or why not. */
 export interface ItemSessionStops {
   stop(event: StopEvent): string | null;
 }
 
 /**
- * New session in this work item…: starts the session the transition asks for in the chosen provider, unless that provider refuses, at once
+ * New session in this work item…: starts the session the transition asks for in the chosen harness, unless that harness refuses, at once
  * whatever the queue would wait for, since the operator asked for it. While a session of the ticket is in a turn it stops each with Stop
  * instead, once every refusal has been checked, and starts nothing: the caller sends the event again, with `afterStop`, once they ended. A
  * done work item's return to In progress is written after the start, which refuses before it writes anything.
  */
-export function applyItemSession(store: CommandStore, context: StartContext & ProviderRefusals & ItemSessionStops, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Applied<CommandFact> {
+export function applyItemSession(store: CommandStore, context: StartContext & HarnessRefusals & ItemSessionStops, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Applied<CommandFact> {
   const item = store.work.workItem(event.workItemId);
   const outcome = itemSession(
     {
@@ -174,7 +174,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
       ticketItems: item === null ? [] : store.work.workItemsForTicket(item.ticketId),
       ticket: item === null ? null : ticketOf(store, item),
       approval: item === null ? null : store.work.approval(item.id),
-      provider: item === null ? context.settings.sessions.provider : (store.sessions.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(context.settings, context.playbooks, item)),
+      harness: item === null ? context.settings.models.default.harness : (store.sessions.sessionsFor(item.id).at(-1)?.harness ?? itemHarness(context.settings, context.playbooks, item)),
       ticketSessions: item === null ? [] : store.work.workItemsForTicket(item.ticketId).flatMap((one) => store.sessions.sessionsFor(one.id)),
     },
     event,
@@ -184,8 +184,8 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     return outcome;
   }
 
-  const { prompt, provider, model, mode, reopened, approval, stop } = outcome.changes;
-  const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider) ?? freshRefusal(store, context, item!);
+  const { prompt, harness, model, mode, reopened, approval, stop } = outcome.changes;
+  const refused = context.harnessRefusal(harness) ?? context.interactiveRefusal(harness) ?? freshRefusal(store, context, item!);
 
   if (refused !== null) {
     return { refused };
@@ -208,7 +208,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     store.work.updateWorkItem(item!.id, { mode });
   }
 
-  const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, provider, model });
+  const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, harness, model });
 
   if (reopened !== null) {
     store.work.updateWorkItem(event.workItemId, reopened.patch);
@@ -222,7 +222,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     restoreApproval(store, context.now, event.workItemId, store.work.workItem(event.workItemId)!.error);
   }
 
-  const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', provider: event.carried.label, model: model ?? '', messages: event.carried.messages, tokens: event.carried.tokens } as const);
+  const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', harness: event.carried.label, model: model ?? '', messages: event.carried.messages, tokens: event.carried.tokens } as const);
 
   return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: carried };
 }
@@ -230,7 +230,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
 /**
  * A reply in an earlier session: makes it the work item's session, then applies the end rule to the work item's sessions, which releases the
  * session it replaced once that one's turn has ended; one in a turn runs on, and its turn's end releases it. `refusesMessages` is why the session
- * takes no message, from its provider's view.
+ * takes no message, from its harness's view.
  */
 export function applyPickSession(store: StatusStore, context: StatusContext & { refusesMessages(session: Session): string | null }, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>): Applied<CommandFact> {
   const item = store.work.workItem(event.workItemId);

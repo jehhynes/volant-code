@@ -25,8 +25,8 @@ export interface LocalRoots {
   /** Relative links resolve against this folder: the current session's working folder. */
   cwd: string | null;
   folders: string[];
-  /** Extra roots supplied by the sessions’ providers, checked again before opening a file. */
-  providerRoots?: () => Promise<readonly string[]>;
+  /** Extra roots supplied by the sessions’ harnesses, checked again before opening a file. */
+  harnessRoots?: () => Promise<readonly string[]>;
   /** Single files that may be read wherever they are, such as the selected work item's external artifacts, except inside `never`. */
   files?: string[];
   /** Folders nothing is read from, through `files` or any root, such as the Volant Code folder, which holds the server's keys and sign-ins. */
@@ -38,7 +38,7 @@ export interface LocalRoots {
 /**
  * The roots of a page's selected conversation: relative links against its current session's working folder; its own folders, each of its
  * work item's sessions' working folders and its work item's checkouts (`checkouts`: its ticket's worktree and the repository root it belongs
- * to); and extra roots supplied by their providers. For a paired device (`paired`), only the
+ * to); and extra roots supplied by their harnesses. For a paired device (`paired`), only the
  * working folder the current session runs in, or the checkout before its first session, and the work item's checkouts, with no scratchpad and
  * no folder listing.
  */
@@ -48,7 +48,7 @@ export function localRoots<T extends { id: string; cwd: string }>(
   currentId: string | null,
   paired = false,
   checkouts: ReadonlyArray<string | null> = [],
-  providerRoots?: (session: T) => Promise<readonly string[]>,
+  harnessRoots?: (session: T) => Promise<readonly string[]>,
 ): LocalRoots {
   const current = sessions.find((one) => one.id === currentId);
   const named = (one: string | null | undefined): one is string => typeof one === 'string' && one !== '';
@@ -62,7 +62,7 @@ export function localRoots<T extends { id: string; cwd: string }>(
   return {
     cwd,
     folders: [scope.folder, scope.cwd, ...sessions.map((one) => one.cwd), ...checkouts].filter(named),
-    ...(providerRoots === undefined ? {} : { providerRoots: async () => (await Promise.all(sessions.map(providerRoots))).flat() }),
+    ...(harnessRoots === undefined ? {} : { harnessRoots: async () => (await Promise.all(sessions.map(harnessRoots))).flat() }),
   };
 }
 
@@ -190,7 +190,7 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
     return real;
   }
 
-  for (const folder of new Set([...roots.folders, ...await roots.providerRoots?.() ?? []])) {
+  for (const folder of new Set([...roots.folders, ...await roots.harnessRoots?.() ?? []])) {
     const top = await realPath(folder);
 
     if (top !== null && parse(top).root !== top && under(top, real)) {

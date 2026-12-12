@@ -3,24 +3,28 @@ import type { BackgroundScheme, SchemeChoice } from '@volant/shared/settings/bac
 import type { Field } from '@volant/shared/settings/field';
 import type { Issue } from '@volant/shared/settings/issue';
 import { formatKeyCombo, keyComboRefusal, parseKeyCombo } from '@volant/shared/settings/keyCombo';
-import type { ProviderDeclarations } from '../contract/provider.js';
+import type { HarnessDeclarations, HarnessValues } from '../contract/harness.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
+import { OLDER_HARNESS_KEY } from './playbook.js';
 import { validBaseName } from '../git/baseName.js';
 import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
-import type { Provider } from '../model.js';
+import type { Harness } from '../model.js';
 import type { SourceIdentity } from '../contract/source.js';
 
-export interface SessionSettings extends Readonly<Record<string, unknown>> {
-  /** The agent playbook sessions run in unless the playbook names its own. */
-  provider: Provider;
+export interface SessionSettings {
   concurrency: number;
   /** The Node.js that Volant Code's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
   installHooks: boolean;
   /** Work that would queue without the operator's action, from triage or a schedule, queues; off, it waits in Not started. */
   autoStart: boolean;
+}
+
+/** `models`: the default harness, which playbook and ad-hoc sessions run in unless a playbook names its own. */
+export interface ModelSettings {
+  default: { harness: Harness };
 }
 
 export interface TriageSettings {
@@ -169,6 +173,9 @@ export interface Settings {
   /** Source plugin modules the server loads, each an absolute path or one starting with `~`. */
   plugins: string[];
   sessions: SessionSettings;
+  models: ModelSettings;
+  /** Each registered harness's settings, by its ID, as its declaration's fields read them. */
+  harnesses: Readonly<Record<string, HarnessValues>>;
   triage: TriageSettings;
   /** The repositories work runs in, in the order New session offers them. */
   repos: RepoEntry[];
@@ -204,9 +211,103 @@ function currentWebKeys(web: Readonly<Record<string, unknown>>): Record<string, 
   }));
 }
 
+/** The default harness's key in `sessions` before `models.default.harness`. */
+const OLDER_DEFAULT_HARNESS = 'provider';
+
+/** The value at `key` of `section`, where a key with a dot names a nested object's key. */
+function olderValue(section: Json, key: string): unknown {
+  const dot = key.indexOf('.');
+  const parent = dot === -1 ? undefined : section[key.slice(0, dot)];
+
+  return dot === -1 ? section[key] : isObject(parent) ? parent[key.slice(dot + 1)] : undefined;
+}
+
+/** `sessions` without the older key `key`, and without its nested object once that is empty. */
+function withoutOlder(section: Json, key: string): Json {
+  const dot = key.indexOf('.');
+
+  if (dot === -1) {
+    const { [key]: _gone, ...rest } = section;
+    return rest;
+  }
+
+  const parentKey = key.slice(0, dot);
+  const { [key.slice(dot + 1)]: _gone, ...parent } = section[parentKey] as Json;
+  const { [parentKey]: _old, ...rest } = section;
+
+  return Object.keys(parent).length === 0 ? rest : { ...rest, [parentKey]: parent };
+}
+
+/**
+ * `sessions.provider` and each harness's older keys in `sessions` moved to `models.default.harness` and `harnesses.<id>`, where a current key
+ * that is set wins; a value of the wrong shape is left for the parser to report.
+ */
+function currentHarnessKeys(value: Json, harnesses: HarnessDeclarations): Json {
+  if (!isObject(value['sessions'])) {
+    return value;
+  }
+
+  let sessions = value['sessions'];
+  let next: Json = value;
+
+  if (Object.hasOwn(sessions, OLDER_DEFAULT_HARNESS) && (next['models'] === undefined || isObject(next['models']))) {
+    const models = (next['models'] ?? {}) as Json;
+    const own = models['default'];
+
+    if (own === undefined || isObject(own)) {
+      const defaults = (own ?? {}) as Json;
+
+      next = { ...next, models: { ...models, default: Object.hasOwn(defaults, 'harness') ? defaults : { ...defaults, harness: sessions[OLDER_DEFAULT_HARNESS] } } };
+      sessions = withoutOlder(sessions, OLDER_DEFAULT_HARNESS);
+    }
+  }
+
+  for (const [id, { settings }] of harnesses) {
+    const all = next['harnesses'];
+    const own = isObject(all) ? all[id] : undefined;
+
+    if ((all !== undefined && !isObject(all)) || (own !== undefined && !isObject(own))) {
+      continue;
+    }
+
+    for (const [key, older] of Object.entries(settings.older ?? {})) {
+      const found = olderValue(sessions, older);
+
+      if (found === undefined || (older.includes('.') && !isObject(sessions[older.slice(0, older.indexOf('.'))]))) {
+        continue;
+      }
+
+      const current = (isObject(next['harnesses']) ? (next['harnesses'][id] ?? {}) : {}) as Json;
+
+      next = { ...next, harnesses: { ...(next['harnesses'] as Json | undefined), [id]: Object.hasOwn(current, key) ? current : { ...current, [key]: found } } };
+      sessions = withoutOlder(sessions, older);
+    }
+  }
+
+  return { ...next, sessions };
+}
+
+/** A playbook entry with its older `provider` key under `harness`, unless `harness` is set. */
+function currentPlaybookKeys(entry: unknown): unknown {
+  if (!isObject(entry) || !Object.hasOwn(entry, OLDER_HARNESS_KEY)) {
+    return entry;
+  }
+
+  const { [OLDER_HARNESS_KEY]: older, ...rest } = entry;
+
+  return Object.hasOwn(rest, 'harness') ? rest : { ...rest, harness: older };
+}
+
 /** A settings.json value with each older key under its current name, so a save from Settings writes the current names. */
-export function withCurrentKeys(value: unknown): unknown {
-  return isObject(value) && isObject(value['web']) ? { ...value, web: currentWebKeys(value['web']) } : value;
+export function withCurrentKeys(value: unknown, harnesses: HarnessDeclarations): unknown {
+  if (!isObject(value)) {
+    return value;
+  }
+
+  const web = isObject(value['web']) ? { ...value, web: currentWebKeys(value['web']) } : value;
+  const moved = currentHarnessKeys(web, harnesses);
+
+  return isObject(moved['playbooks']) ? { ...moved, playbooks: Object.fromEntries(Object.entries(moved['playbooks']).map(([name, entry]) => [name, currentPlaybookKeys(entry)])) } : moved;
 }
 
 type Json = Record<string, unknown>;
@@ -447,10 +548,10 @@ class Reader {
 }
 
 /**
- * Parses `settings.json`, with the settings each of `providers` declares under `sessions`. Any error outside `playbooks` rejects the whole
+ * Parses `settings.json`, with the settings each of `harnesses` declares under `sessions`. Any error outside `playbooks` rejects the whole
  * file, so the server keeps the last valid settings.
  */
-export function parseSettings(text: string, providers: ProviderDeclarations): SettingsResult {
+export function parseSettings(text: string, harnesses: HarnessDeclarations): SettingsResult {
   let root: unknown;
 
   try {
@@ -464,12 +565,15 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'triage', 'repos', 'sources', 'schedules', 'projects', 'alerts', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'sessions', 'models', 'harnesses', 'triage', 'repos', 'sources', 'schedules', 'projects', 'alerts', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
 
-  const sessions = parseSessions(read, read.section(root, 'sessions', 'sessions'), providers);
+  const sessionsIn = read.section(root, 'sessions', 'sessions');
+  const sessions = parseSessions(read, sessionsIn, harnesses);
+  const models = parseModels(read, read.section(root, 'models', 'models'), sessionsIn, harnesses);
+  const harnessSettings = parseHarnesses(read, read.section(root, 'harnesses', 'harnesses'), sessionsIn, harnesses);
   const triage = readFields(read, read.section(root, 'triage', 'triage'), 'triage', TRIAGE_FIELDS) as unknown as TriageSettings;
   const repos = parseRepos(read, root['repos']);
   const names = new Set(repos.map((entry) => entry.name));
@@ -479,7 +583,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, sources, schedules, projects, alerts, web }, warnings: read.warnings };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, alerts, web }, warnings: read.warnings };
 }
 
 /** `repos`: entries with a valid, distinct name and a distinct absolute folder. */
@@ -608,53 +712,92 @@ function readFields(read: Reader, section: Json, path: string, fields: readonly 
 
 const declared = (fields: readonly Field[], key: string): Field => fields.find((field) => field.key === key)!;
 
-/**
- * The `sessions` object: the provider, the shared settings, and each key a provider declares, read by its type and set at its key. A key holds
- * at most one nested object.
- */
-function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclarations): SessionSettings {
-  const ids = providers.map(([id]) => id);
-  const fields = providers.flatMap(([, provider]) => provider.settings.fields);
-  const parents = [...new Set(fields.flatMap((field) => (field.key.includes('.') ? [field.key.slice(0, field.key.indexOf('.'))] : [])))];
+/** The older keys in `sessions` that harnesses' fields were read from, as `[parent, key]` with an empty parent for a top-level key. */
+function olderKeys(harnesses: HarnessDeclarations): [string, string][] {
+  return harnesses.flatMap(([, { settings }]) =>
+    Object.values(settings.older ?? {}).map((older): [string, string] => (older.includes('.') ? [older.slice(0, older.indexOf('.')), older.slice(older.indexOf('.') + 1)] : ['', older])),
+  );
+}
 
-  read.unknown(sessionsIn, [...SESSIONS_FIELDS.map((field) => field.key), ...new Set(fields.map((field) => field.key.split('.')[0]!))], 'sessions');
+/** The `sessions` object: the settings every harness shares, besides the older keys that `models` and `harnesses` read. */
+function parseSessions(read: Reader, sessionsIn: Json, harnesses: HarnessDeclarations): SessionSettings {
+  const older = olderKeys(harnesses);
+  const parents = [...new Set(older.flatMap(([parent]) => (parent === '' ? [] : [parent])))];
 
-  const sections = new Map<string, Json>([['', sessionsIn]]);
+  read.unknown(sessionsIn, [...SESSIONS_FIELDS.map((field) => field.key), OLDER_DEFAULT_HARNESS, ...older.map(([parent, key]) => (parent === '' ? key : parent))], 'sessions');
 
   for (const parent of parents) {
-    const section = read.section(sessionsIn, parent, `sessions.${parent}`);
-
-    read.unknown(section, fields.filter((field) => field.key.startsWith(`${parent}.`)).map((field) => field.key.slice(parent.length + 1)), `sessions.${parent}`);
-    sections.set(parent, section);
-  }
-
-  // No registered provider leaves the provider empty, unless the file names one.
-  const provider = ids.length === 0 && sessionsIn['provider'] === undefined ? '' : read.choice(sessionsIn, 'provider', 'sessions', ids, ids[0] ?? '');
-  const concurrency = fieldValue(read, sessionsIn, 'concurrency', 'sessions', declared(SESSIONS_FIELDS, 'concurrency'));
-  const byProviders: Record<string, unknown> = {};
-
-  // Each provider's keys are read through its own declaration.
-  for (const field of fields) {
-    const dot = field.key.indexOf('.');
-    const parent = dot === -1 ? '' : field.key.slice(0, dot);
-    const key = field.key.slice(dot + 1);
-    const value = fieldValue(read, sections.get(parent)!, key, parent === '' ? 'sessions' : `sessions.${parent}`, field);
-
-    if (parent === '') {
-      byProviders[key] = value;
-    } else {
-      byProviders[parent] = { ...(byProviders[parent] as Record<string, unknown> | undefined), [key]: value };
-    }
+    read.unknown(read.section(sessionsIn, parent, `sessions.${parent}`), older.filter(([one]) => one === parent).map(([, key]) => key), `sessions.${parent}`);
   }
 
   return {
-    provider,
-    concurrency,
-    ...byProviders,
+    concurrency: fieldValue(read, sessionsIn, 'concurrency', 'sessions', declared(SESSIONS_FIELDS, 'concurrency')),
     nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', fieldDefault(declared(SESSIONS_FIELDS, 'nodePath')) as string),
     installHooks: fieldValue(read, sessionsIn, 'installHooks', 'sessions', declared(SESSIONS_FIELDS, 'installHooks')),
     autoStart: fieldValue(read, sessionsIn, 'autoStart', 'sessions', declared(SESSIONS_FIELDS, 'autoStart')),
   } as SessionSettings;
+}
+
+/** `models`: the default harness, else the older `sessions.provider`, else the first registered. */
+function parseModels(read: Reader, modelsIn: Json, sessionsIn: Json, harnesses: HarnessDeclarations): ModelSettings {
+  const ids = harnesses.map(([id]) => id);
+
+  read.unknown(modelsIn, ['default'], 'models');
+
+  const defaults = read.section(modelsIn, 'default', 'models.default');
+
+  read.unknown(defaults, ['harness'], 'models.default');
+
+  if (Object.hasOwn(defaults, 'harness') && Object.hasOwn(sessionsIn, OLDER_DEFAULT_HARNESS)) {
+    read.warn(`sessions.${OLDER_DEFAULT_HARNESS}`, `sessions.${OLDER_DEFAULT_HARNESS} is ignored because models.default.harness is set; remove it.`);
+  }
+
+  const [section, path] = Object.hasOwn(defaults, 'harness') || !Object.hasOwn(sessionsIn, OLDER_DEFAULT_HARNESS) ? [defaults, 'models.default'] : [sessionsIn, 'sessions'];
+  const key = section === defaults ? 'harness' : OLDER_DEFAULT_HARNESS;
+  // No registered harness leaves the harness empty, unless the file names one.
+  const harness = ids.length === 0 && section[key] === undefined ? '' : read.choice(section, key, path, ids, ids[0] ?? '');
+
+  return { default: { harness } };
+}
+
+/**
+ * `harnesses`: each registered harness's object, read through its own declaration. A field that is not set there is read from its older key in
+ * `sessions`, and one set in both places takes the current key, with a warning.
+ */
+function parseHarnesses(read: Reader, harnessesIn: Json, sessionsIn: Json, harnesses: HarnessDeclarations): Record<string, HarnessValues> {
+  read.unknown(harnessesIn, harnesses.map(([id]) => id), 'harnesses');
+
+  return Object.fromEntries(
+    harnesses.map(([id, { settings }]) => {
+      const path = `harnesses.${id}`;
+      const own = read.section(harnessesIn, id, path);
+
+      read.unknown(own, settings.fields.map((field) => field.key), path);
+
+      return [
+        id,
+        Object.fromEntries(
+          settings.fields.map((field) => {
+            const older = settings.older?.[field.key];
+            const dot = older?.indexOf('.') ?? -1;
+            const olderSection = older === undefined ? undefined : dot === -1 ? sessionsIn : sessionsIn[older.slice(0, dot)];
+            const olderKey = older === undefined ? '' : older.slice(dot + 1);
+            const hasOlder = isObject(olderSection) && Object.hasOwn(olderSection, olderKey);
+
+            if (Object.hasOwn(own, field.key) || !hasOlder) {
+              if (hasOlder) {
+                read.warn(`sessions.${older!}`, `sessions.${older!} is ignored because ${path}.${field.key} is set; remove it.`);
+              }
+
+              return [field.key, fieldValue(read, own, field.key, path, field)];
+            }
+
+            return [field.key, fieldValue(read, olderSection, olderKey, dot === -1 ? 'sessions' : `sessions.${older!.slice(0, dot)}`, field)];
+          }),
+        ),
+      ];
+    }),
+  );
 }
 
 /** `sources`: each configured source's common keys, its own keys left in `options` for its kind to check; `names` are the `repos` entries' names. */

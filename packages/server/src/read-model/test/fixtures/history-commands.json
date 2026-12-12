@@ -117,7 +117,7 @@
                     "type": "open",
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -148,7 +148,7 @@
                     "type": "open",
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -617,7 +617,7 @@
                     "type": "open",
                     "sessionId": "s3",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s3",
                     "workItemId": 2
                   }
@@ -648,7 +648,7 @@
                     "type": "open",
                     "sessionId": "s3",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s3",
                     "workItemId": 2
                   }
@@ -1089,7 +1089,7 @@
                     "type": "open",
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s1",
                     "workItemId": 1
                   }
@@ -1334,7 +1334,7 @@
                     "type": "open",
                     "sessionId": "s2",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s2",
                     "workItemId": 2
                   }
@@ -1678,7 +1678,7 @@
                     "type": "open",
                     "sessionId": "s1",
                     "cwd": "D:/git/app",
-                    "provider": "claude",
+                    "harness": "claude",
                     "session": "s1",
                     "workItemId": 1
                   }

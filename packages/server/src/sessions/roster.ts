@@ -1,7 +1,7 @@
 import type { FlowEvent } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import type { IdentityChange, ObservedSession, Observations, ProviderKind } from '@volant/domain/contract/provider';
+import type { IdentityChange, ObservedSession, Observations, HarnessKind } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
@@ -22,7 +22,7 @@ export const ROSTER_MS = 30_000;
 export interface RosterDeps {
   sessions: Pick<SessionQueries, 'session' | 'startedSessions' | 'activeSessions'>;
   work: Pick<WorkQueries, 'workItem' | 'ticket'>;
-  providers: Pick<Registry<Pick<ProviderKind, 'observe' | 'stopTarget'>>, 'get' | 'all'>;
+  harnesses: Pick<Registry<Pick<HarnessKind, 'observe' | 'stopTarget'>>, 'get' | 'all'>;
   starts: Pick<SessionStarts, 'retry' | 'reconcile'>;
   lanes: Pick<SessionLanes, 'readCheck' | 'pending'>;
   held: Pick<HeldSessions, 'read' | 'idleRead'>;
@@ -45,7 +45,7 @@ function stillAsked(check: () => boolean, now: Session | null, asked: Session): 
   return check() && now !== null && (now.launchId ?? null) === (asked.launchId ?? null) && !(now.state === 'ended' && asked.state !== 'ended');
 }
 
-/** Reads the providers' rosters and hook markers into the flow, one read at a time. */
+/** Reads the harnesses' rosters and hook markers into the flow, one read at a time. */
 export class Roster {
   /** The read in flight; reads run one at a time, so an older result never overwrites a newer one. */
   private reading: Promise<void> | null = null;
@@ -53,7 +53,7 @@ export class Roster {
   private again = false;
   /** A read has retried the releases a stopped server left. */
   private releasesRead = false;
-  /** Each provider's read in progress, which its next read waits for. */
+  /** Each harness's read in progress, which its next read waits for. */
   private readonly observing = new Map<string, Promise<void>>();
 
   /** The timer that reads the roster every `ROSTER_MS`. */
@@ -95,18 +95,18 @@ export class Roster {
   }
 
   /**
-   * The provider's read of the given sessions, after its reads already asked, so two never overlap and an older answer never overwrites a newer
-   * one's state, such as Codex's cached turn state; null for a provider not registered.
+   * The harness's read of the given sessions, after its reads already asked, so two never overlap and an older answer never overwrites a newer
+   * one's state, such as Codex's cached turn state; null for a harness not registered.
    */
-  observe(provider: string, sessions: Session[]): Promise<Observations | null> {
-    const kind = this.deps.providers.get(provider);
+  observe(harness: string, sessions: Session[]): Promise<Observations | null> {
+    const kind = this.deps.harnesses.get(harness);
 
     if (kind === undefined) {
       return Promise.resolve(null);
     }
 
     const checks = new Map(sessions.map((session) => [session.id, this.deps.lanes.readCheck(session.id)]));
-    // Decided when the provider is asked, since a stop can run while the read waits, as behind an earlier read or worktree discovery: a
+    // Decided when the harness is asked, since a stop can run while the read waits, as behind an earlier read or worktree discovery: a
     // session whose late start a stop ran for, or that ended, went or took another launch since it was read from the store, stays as it is, so
     // the read never holds what the stop ended.
     const ask = async (): Promise<Observations> => {
@@ -116,15 +116,15 @@ export class Roster {
 
       return left.length === 0 ? read : { ...read, unobserved: [...read.unobserved, ...left] };
     };
-    const before = this.observing.get(provider);
+    const before = this.observing.get(harness);
     const read = before === undefined ? ask() : before.then(ask);
     const done = read.then(
       () => {},
       () => {},
     );
 
-    this.observing.set(provider, done);
-    void done.then(() => this.observing.get(provider) === done && this.observing.delete(provider));
+    this.observing.set(harness, done);
+    void done.then(() => this.observing.get(harness) === done && this.observing.delete(harness));
     return read;
   }
 
@@ -172,19 +172,19 @@ export class Roster {
     const idle: string[] = [];
     const idleSince: Record<string, number> = {};
     // A question reported while the reads ran makes their result stale for that session, which the next read decides. A held session
-    // resumed, or being resumed, meanwhile is left to the next timed read and its markers. Checked once all providers' reads are done,
+    // resumed, or being resumed, meanwhile is left to the next timed read and its markers. Checked once all harnesses' reads are done,
     // since the event applies them together.
     const marks = (session: Session | null) => session?.question?.id ?? '';
     const asked = new Map(sessions.map((session) => [session.id, marks(session)]));
     const endedBefore = new Set(sessions.filter((session) => session.state === 'ended').map((session) => session.id));
 
-    // Read together, so no provider's read, such as Claude's with the limit it attaches to a turn end, waits for another's to start.
+    // Read together, so no harness's read, such as Claude's with the limit it attaches to a turn end, waits for another's to start.
     const reads = await Promise.all(
-      this.deps.providers
+      this.deps.harnesses
         .all()
-        .map(([id]) => sessions.filter((session) => session.provider === id))
+        .map(([id]) => sessions.filter((session) => session.harness === id))
         .filter((own) => own.length > 0)
-        .map(async (own) => ({ own, read: await this.observe(own[0]!.provider, own) })),
+        .map(async (own) => ({ own, read: await this.observe(own[0]!.harness, own) })),
     );
 
     for (const { own, read } of reads) {
@@ -215,10 +215,10 @@ export class Roster {
 
     const fresh = checked.filter((id) => !stale.has(id));
 
-    // Only a session already ended when the read began can be one a stopped server resumed; its provider holds it again.
+    // Only a session already ended when the read began can be one a stopped server resumed; its harness holds it again.
     const revived = observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId)).flatMap((entry) => store.session(entry.sessionId) ?? []);
 
-    // Not awaited, so no report, Stop or resume lands between the checks above and the sends below; a provider holds such a session again as asked.
+    // Not awaited, so no report, Stop or resume lands between the checks above and the sends below; a harness holds such a session again as asked.
     if (revived.length > 0) void this.deps.starts.reconcile(revived).catch((error: unknown) => this.deps.log(`holding sessions found running again failed: ${String(error)}`, 'warn'));
 
     if (fresh.length > 0) {
@@ -242,7 +242,7 @@ export class Roster {
     const due = this.releasesRead ? new Set(idle.filter((id) => !stale.has(id))) : null;
     this.releasesRead = true;
     for (const session of store.activeSessions()) {
-      const target = session.releasing && !session.released && (due?.has(session.id) ?? true) && !lanes.pending(session.id, ENDS) ? this.deps.providers.get(session.provider)?.stopTarget(session) : null;
+      const target = session.releasing && !session.released && (due?.has(session.id) ?? true) && !lanes.pending(session.id, ENDS) ? this.deps.harnesses.get(session.harness)?.stopTarget(session) : null;
       if (target != null) this.deps.track(ENDING, () => this.deps.stop({ type: 'stop-session', ...target, reason: 'release' }));
     }
   }

@@ -16,7 +16,7 @@ describe('New session in this work item…', () => {
     const drafts = newSessionDraft(
       new Store(),
       {
-        callRoute: async () => ({ value: { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: { claude: '' }, modelChoices: { claude: [] }, modes: { claude: null } } }) as never,
+        callRoute: async () => ({ value: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: { claude: '' }, modelChoices: { claude: [] }, modes: { claude: null } } }) as never,
         callRetrying: () => new Promise((resolve) => (answer = resolve as typeof answer)) as never,
         newOp: () => `op${++opIds}`,
       },
@@ -32,12 +32,12 @@ describe('New session in this work item…', () => {
     drafts.start('1', () => text);
     text = 'Second message';
     drafts.keep(text);
-    // The providers' answer, which presets the newer draft's provider, arrives before the send's.
-    await vi.waitFor(() => expect(newDraftOf('1')).toEqual({ provider: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' }));
+    // The harnesses' answer, which presets the newer draft's harness, arrives before the send's.
+    await vi.waitFor(() => expect(newDraftOf('1')).toEqual({ harness: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' }));
     answer({ value: { workItemId: 1, sessionId: 's2' } });
     await sent;
 
-    expect(newDraftOf('1')).toEqual({ provider: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' });
+    expect(newDraftOf('1')).toEqual({ harness: 'claude', model: '', otherModel: '', mode: '', text: 'Second message', opId: 'op2' });
 
     // The newer draft's own send drops it.
     const second = drafts.send(text);
@@ -47,12 +47,12 @@ describe('New session in this work item…', () => {
     expect(newDraftOf('1')).toBeUndefined();
     expect(drafts.get()).toBeNull();
   });
-  it("sends the Mode chosen with the first message, and none while the provider's setting stands", async () => {
+  it("sends the Mode chosen with the first message, and none while the harness's setting stands", async () => {
     const bodies: Array<Record<string, unknown>> = [];
     const drafts = newSessionDraft(
       new Store(),
       {
-        callRoute: async () => ({ value: { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: { claude: '' }, modelChoices: { claude: [] }, modes: { claude: { default: 'terminal' } } } }) as never,
+        callRoute: async () => ({ value: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: { claude: '' }, modelChoices: { claude: [] }, modes: { claude: { default: 'terminal' } } } }) as never,
         callRetrying: (async (_route: unknown, body: () => Record<string, unknown>) => (bodies.push(body()), { value: { workItemId: 1, sessionId: 's2' } })) as never,
         newOp: () => 'op1',
       },
@@ -72,6 +72,6 @@ describe('New session in this work item…', () => {
     // Kept over a reload with the draft.
     expect(newDraftOf('1')).toMatchObject({ mode: 'structured', text: 'Hello' });
     await drafts.send('Hello');
-    expect(bodies[1]).toMatchObject({ provider: 'claude', mode: 'structured' });
+    expect(bodies[1]).toMatchObject({ harness: 'claude', mode: 'structured' });
   });
 });

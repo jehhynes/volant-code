@@ -214,15 +214,15 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
 }
 
 /**
- * Continue on another provider…'s target: each model under its provider, and under them the conversation's size against the chosen model's
+ * Continue in another harness…'s target: each model under its harness, and under them the conversation's size against the chosen model's
  * context window, in the error colour when it does not fit; while the server reads the conversation, or when it could not, what happened.
  */
 function handoffField(dialog: FormDialog, field: Extract<PageForm['fields'][number], { kind: 'handoff' }>, index: number, actions: DialogActions): VNode {
   const state = dialog.handoff ?? 'loading';
   const targets = state !== 'loading' && 'targets' in state ? state.targets : [];
   const chosen = chosenTarget(dialog);
-  const providers = [...new Map(targets.map((one) => [one.provider, one.providerLabel])).entries()];
-  const size = state === 'loading' ? 'Reading the conversation…' : 'error' in state ? state.error : chosen === null ? 'No other provider is installed.' : chosen.text;
+  const harnesses = [...new Map(targets.map((one) => [one.harness, one.harnessLabel])).entries()];
+  const size = state === 'loading' ? 'Reading the conversation…' : 'error' in state ? state.error : chosen === null ? 'No other harness is installed.' : chosen.text;
   const fails = state !== 'loading' && ('error' in state || chosen?.fits !== true);
 
   return (
@@ -230,10 +230,10 @@ function handoffField(dialog: FormDialog, field: Extract<PageForm['fields'][numb
       <label class="dialog-field handoff-target">
         <span class="dialog-label">{field.label}</span>
         <select class="dialog-select" data-field={String(index)} disabled={targets.length === 0} onInput={(event) => actions.enter(index, event.currentTarget.value)}>
-          {providers.map(([provider, label]) => (
+          {harnesses.map(([harness, label]) => (
             <optgroup label={label}>
               {targets
-                .filter((one) => one.provider === provider)
+                .filter((one) => one.harness === harness)
                 .map((one) => (
                   <option value={one.id} selected={one.id === dialog.values[index]}>
                     {one.modelLabel}

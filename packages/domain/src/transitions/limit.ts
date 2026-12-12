@@ -1,4 +1,4 @@
-import type { LimitReading, Session, SessionLimit, Provider } from '../model.js';
+import type { LimitReading, Session, SessionLimit, Harness } from '../model.js';
 
 // Imports only types, so the read model and the browser can bundle it.
 
@@ -60,14 +60,14 @@ export function timedOut(limit: SessionLimit, now: number): boolean {
   return (limit.attempts >= MAX_ATTEMPTS && now >= limit.nextAt) || now - firstAttemptAt(limit, limit.since) > LIMIT_TIMEOUT_MS;
 }
 
-/** The latest time a live session of the provider stopped at a usage limit holds new starts until, or null when none does. */
-export function providerLimitUntil(sessions: readonly Pick<Session, 'provider' | 'state' | 'rateLimit'>[], provider: Provider, now: number): number | null {
+/** The latest time a live session of the harness stopped at a usage limit holds new starts until, or null when none does. */
+export function harnessLimitUntil(sessions: readonly Pick<Session, 'harness' | 'state' | 'rateLimit'>[], harness: Harness, now: number): number | null {
   let until: number | null = null;
 
   for (const session of sessions) {
     const limit = session.rateLimit;
 
-    if (session.provider === provider && waitsOnLimit(session) && limit != null && limit.kind === 'usage' && limit.resetsAt !== null && limit.resetsAt > now) {
+    if (session.harness === harness && waitsOnLimit(session) && limit != null && limit.kind === 'usage' && limit.resetsAt !== null && limit.resetsAt > now) {
       until = Math.max(until ?? 0, limit.resetsAt);
     }
   }

@@ -1,0 +1,134 @@
+import type { ModeSupport, HarnessDeclaration, HarnessSessionView, HarnessValues, HarnessDeclarations, SessionModes } from '../contract/harness.js';
+import type { ConversationAdapter } from '../contract/conversation.js';
+import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
+import { SESSION_MODES } from '@volant/shared/sessionMode';
+import type { Session, SessionMode } from '../model.js';
+import type { Settings } from '../settings/settings.js';
+
+export function harnessDescriptor([id, { label, icon, color }]: readonly [string, HarnessDeclaration]): HarnessDescriptor {
+  return { id, label, icon, ...(color && { color }) };
+}
+
+/** The values of the fields harness `id` declares, from its settings.json object (`harnesses.<id>`); none for a harness settings did not read. */
+export function harnessValues(harnesses: Settings['harnesses'], id: string): HarnessValues {
+  return harnesses[id] ?? {};
+}
+
+/** The modes a session runs in now: both for `together`, else its one mode. */
+export function activeModes(modes: SessionModes): readonly SessionMode[] {
+  return modes.run === 'together' ? SESSION_MODES : [modes.mode];
+}
+
+/** Why a session whose terminal mode is not active has no console. */
+export const NO_TERMINAL = 'This session runs structured, so it has no console.';
+
+/** Why the page has no console for a session as its harness shows it: its view's reason, or that its terminal mode is not active; null when it has one. */
+export function noConsoleOf(view: Pick<HarnessSessionView, 'noConsole' | 'modes'>): string | null {
+  return view.noConsole ?? (activeModes(view.modes).includes('terminal') ? null : NO_TERMINAL);
+}
+
+/** Whether a session as its harness shows it runs in `mode` now. */
+export function runsIn(view: Pick<HarnessSessionView, 'modes'>, mode: SessionMode): boolean {
+  return activeModes(view.modes).includes(mode);
+}
+
+/** A session's modes as its harness declares them, for a session whose own view cannot say; a `switch` session is taken as terminal and refuses to switch. */
+function declaredModes(support: ModeSupport, refusal: string): SessionModes {
+  return support.run === 'switch' ? { run: 'switch', mode: 'terminal', switchRefusal: refusal } : support;
+}
+
+/** Why a view's modes do not match its harness's declaration, or null. */
+function modesMismatch(support: ModeSupport, modes: SessionModes): string | null {
+  if (modes.run !== support.run) {
+    return `its view runs ${modes.run} but the harness declares ${support.run}`;
+  }
+
+  return support.run === 'only' && modes.run === 'only' && modes.mode !== support.mode ? `its view runs only ${modes.mode} but the harness declares only ${support.mode}` : null;
+}
+
+/**
+ * `session` as its harness shows it; a session of a harness that is not registered, or whose view does not match the modes its harness
+ * declares, is shown with nothing the server can do with it. `defect` hears such a mismatch, a defect of the harness.
+ */
+export function sessionViewOf(harnesses: HarnessDeclarations, session: Session, defect?: (reason: string) => void): HarnessSessionView {
+  const harness = harnesses.find(([id]) => id === session.harness)?.[1];
+
+  if (harness !== undefined) {
+    const view = harness.view(session);
+    const mismatch = modesMismatch(harness.modes, view.modes);
+
+    if (mismatch === null) {
+      return view;
+    }
+
+    defect?.(`Harness ${session.harness} showed session ${session.id} in modes it does not declare: ${mismatch}.`);
+    const why = `${harness.label} showed this session in modes it does not declare`;
+
+    return { ...nothing(session, `${why}, so this session takes no messages here.`, `${why}, so this session has no console here.`), modes: declaredModes(harness.modes, `${why}.`), limitContinues: null };
+  }
+
+  // No harness declares the session's modes; a session with no console and no messages runs in none the page uses.
+  return { ...nothing(session, `Volant Code has no harness ${session.harness}, so this session takes no messages here.`, `Volant Code has no harness ${session.harness}, so this session has no console here.`), modes: { run: 'only', mode: 'terminal' }, limitContinues: null };
+}
+
+/** A session the server can do nothing with, for why not. */
+function nothing(session: Session, noMessages: string, noConsole: string): Omit<HarnessSessionView, 'modes' | 'limitContinues'> {
+  return { displayId: session.shortId, messageResumes: false, waitsOn: session.state === 'waiting' ? 'question' : null, pending: [], held: false, noMessages, noConsole };
+}
+
+/**
+ * Why a registered harness does not have the members its declared modes need, or null; the server refuses to start on one. Structured mode
+ * needs native requests, their answers and interrupt; switching needs `switchMode`; switching needs `settings.launch.mode` to name a
+ * select field of the `SessionMode` values whose default is one of them.
+ */
+export function checkModes(kind: Pick<HarnessDeclaration, 'label' | 'modes' | 'settings'> & { switchMode?: unknown }, adapter: Pick<ConversationAdapter, 'requests' | 'answer' | 'interrupt'>): string | null {
+  const { modes, label } = kind;
+  const structured = modes.run !== 'only' || modes.mode === 'structured';
+
+  if (structured && (typeof adapter.requests !== 'function' || typeof adapter.answer !== 'function')) {
+    return `${label} runs structured sessions, but its conversation adapter has no requests and answer.`;
+  }
+
+  if (structured && typeof adapter.interrupt !== 'function') {
+    return `${label} runs structured sessions, but its conversation adapter has no interrupt.`;
+  }
+
+  if (modes.run !== 'switch') {
+    return null;
+  }
+
+  if (typeof kind.switchMode !== 'function') {
+    return `${label} switches modes, but it has no switchMode.`;
+  }
+
+  const key = kind.settings.launch.mode;
+  const field = key === undefined ? undefined : kind.settings.fields.find((one) => one.key === key);
+  const options = field?.options ?? [];
+
+  if (field?.type !== 'select' || options.length !== SESSION_MODES.length || !SESSION_MODES.every((mode) => options.includes(mode)) || !SESSION_MODES.some((mode) => mode === field.default)) {
+    return `${label} switches modes, but settings.launch.mode does not name a select field of ${SESSION_MODES.join(' and ')} with one of them as its default.`;
+  }
+
+  return null;
+}
+
+/**
+ * The mode a new session of a harness starts in: its one mode, `structured` for `together`, which drives it, and for `switch` the operator's
+ * choice, else its `launch.mode` setting.
+ */
+export function startMode(support: ModeSupport, values: HarnessValues, settings: HarnessSettings, chosen: SessionMode | null): SessionMode {
+  if (support.run !== 'switch') {
+    return support.run === 'only' ? support.mode : 'structured';
+  }
+
+  const setting = settings.launch.mode === undefined ? undefined : values[settings.launch.mode];
+
+  return chosen ?? SESSION_MODES.find((mode) => mode === setting) ?? 'terminal';
+}
+
+/** Why a message or resume cannot reach a session. */
+export const SESSION_ENDED = 'The session has ended.';
+/** Why an ended session cannot resume: only its work item's latest session continues the work. */
+export const NOT_LATEST = 'A newer session of this work item started; this one cannot resume.';
+

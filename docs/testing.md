@@ -69,7 +69,7 @@ Run live acceptance on demand after changing a runner, source fetch, or report p
 
 ### Permission prompts
 
-Run after changing permission cards, held messages, the permission log or a provider's permission requests, on the isolated server above, with Claude's permission mode `manual` (or `default`) so tools ask, a scratch repository under `.wip/`, and the page at desktop and phone width. Record each item as pass, fail or not run, with the date and the Claude Code and Codex versions, in [acceptance-runs.md](research/acceptance-runs.md), and anything newly measured in [claude-code.md](research/claude-code.md) M188 or [codex.md](research/codex.md) M189.
+Run after changing permission cards, held messages, the permission log or a harness's permission requests, on the isolated server above, with Claude's permission mode `manual` (or `default`) so tools ask, a scratch repository under `.wip/`, and the page at desktop and phone width. Record each item as pass, fail or not run, with the date and the Claude Code and Codex versions, in [acceptance-runs.md](research/acceptance-runs.md), and anything newly measured in [claude-code.md](research/claude-code.md) M188 or [codex.md](research/codex.md) M189.
 
 1. **Terminal, a background subagent's Bash prompt:** the card names the subagent and the command; the row shows the permission mark in Blocked on you and the needs-you alert sounds. A message sent meanwhile shows "Waits for your answer to Claude's permission prompt". Allow once from the page runs the command, the message goes after it, and one note says "You allowed Bash: … (from <device>)".
 2. **Terminal, answered in the Console:** the same prompt answered with a key in the Console ends the card with "Answered in the Console", and a held message goes.

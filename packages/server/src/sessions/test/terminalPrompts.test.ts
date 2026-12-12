@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@volant/claude';
 import { HolderClient } from '@volant/holder';
 import { Host } from '@volant/holder/host';
@@ -11,7 +11,7 @@ import { FakeHeld, pageEventsOf, select as selectOn, stored, useTempDir, dir, wo
 import { promptKeyVia, promptVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
 import { claudeService } from '../../test/claudeService.js';
 import { migrated } from '../../test/migrated.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { NOW, session } from '../../test/viewFixtures.js';
 import type { Session as StoredSession } from '@volant/domain/model';
 import { PagePrompts } from '../terminalPrompts.js';
@@ -26,9 +26,9 @@ function setup({ permissionCards = false } = {}) {
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => `k${++keys}` });
   const held = new FakeHeld();
   const pageEvents = pageEventsOf(scopes);
-  const providerView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_PROVIDERS, session);
-  const service = claudeService({ providerView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
-  const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => {
+  const harnessView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_HARNESSES, session);
+  const service = claudeService({ harnessView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
+  const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), harnessView, prompts: (session) => {
     const read = service.prompts(session);
 
     // As for a launch whose permission prompts show as cards.
@@ -78,7 +78,7 @@ describe('PagePrompts', () => {
     expect((await ask()).body).toEqual({ error: 'The session is not waiting on a prompt.' });
     expect(interactions()).toEqual([]);
     store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
-    // The page reads the screen because its session says it waits on a prompt there, under the title its provider gives.
+    // The page reads the screen because its session says it waits on a prompt there, under the title its harness gives.
     expect(interactions()).toEqual([expect.objectContaining({ shape: 'terminal-prompt', title: 'Claude asks for permission' })]);
 
     const shown = ((await ask()).body as { prompt: { id: string; options: Array<{ key: string }> } }).prompt;
@@ -273,7 +273,7 @@ describe('a prompt key whose page moves while it waits for the session’s lane'
       'the session ended and a new one is current',
       ({ store, scopes, view }) => {
         store.sessions.updateSession('s3', { state: 'ended' });
-        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
+        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
         scopes.update(view.view);
       },
       { error: NOT_SHOWN, code: 'out-of-scope' },

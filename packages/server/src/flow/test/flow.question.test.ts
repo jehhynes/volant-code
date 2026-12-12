@@ -3,12 +3,12 @@ import type { FlowAction } from '../flow.js';
 import { groupOf, holdsSlot, markOf } from '../../../../domain/src/list/group.js';
 import { MARK_TITLES } from '@volant/shared/list/marks';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../../../claude/src/view.js';
-import { Harness, issue, settings } from './flowHarness.js';
-import { sessionViewOf } from '../../../../domain/src/providers/provider.js';
-import { PROVIDERS } from '../../../../domain/src/providers/test/providers.js';
+import { Rig, issue, settings } from './flowRig.js';
+import { sessionViewOf } from '../../../../domain/src/harnesses/harness.js';
+import { HARNESSES } from '../../../../domain/src/harnesses/test/harnesses.js';
 
 /** A dev:question task session for ticket `key`, started and waiting on a question in the terminal holder. */
-function waiting(h: Harness, key = '1'): { item: number; session: string } {
+function waiting(h: Rig, key = '1'): { item: number; session: string } {
   const [triage] = h.poll(...[...h.store.work.tickets('github').filter((t) => t.assigned).map((t) => issue(t.sourceKey)), issue(key)]);
   const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
   h.triaged(triage, 'dev:question');
@@ -22,32 +22,32 @@ function waiting(h: Harness, key = '1'): { item: number; session: string } {
   return { item, session };
 }
 
-/** The work item's group and mark, as the list shows them, with each session as its provider shows it. */
-function shown(h: Harness, item: number): { group: string; mark: string | null; holdsSlot: boolean } {
-  const view = { ...h.item(item), sessions: h.store.sessions.sessionsFor(item).map((session) => ({ ...session, view: sessionViewOf(PROVIDERS, session) })), triage: h.store.work.triagesFor(item).at(-1) ?? null, approvalSends: false };
+/** The work item's group and mark, as the list shows them, with each session as its harness shows it. */
+function shown(h: Rig, item: number): { group: string; mark: string | null; holdsSlot: boolean } {
+  const view = { ...h.item(item), sessions: h.store.sessions.sessionsFor(item).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: h.store.work.triagesFor(item).at(-1) ?? null, approvalSends: false };
 
   return { group: groupOf(view), mark: markOf(view), holdsSlot: holdsSlot(view) };
 }
 
 describe('Codex questions', () => {
   /** A Codex dev:question task session for ticket 1, started and running. */
-  function codexRunning(h: Harness): { item: number; session: string } {
+  function codexRunning(h: Rig): { item: number; session: string } {
     const [triage] = h.poll(issue('1'));
     const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
 
     h.triaged(triage, 'dev:question');
     const start = h.act({ type: 'start', workItemId: item })[0] as Extract<FlowAction, { type: 'start-session' }>;
 
-    expect(start.provider).toBe('codex');
+    expect(start.harness).toBe('codex');
     h.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
 
     return { item, session: start.sessionId };
   }
 
-  const codexHarness = () => new Harness({ settings: settings({ sessions: { provider: 'codex', codex: { permissionMode: 'plan', model: '' } } }) });
+  const codexRig = () => new Rig({ settings: settings({ harness: 'codex', harnesses: { codex: { permissionMode: 'plan', model: '' } } }) });
 
   it('keeps the reported question with a new ID for each report, so a report of the same text is told apart', () => {
-    const h = codexHarness();
+    const h = codexRig();
     const { session } = codexRunning(h);
 
     h.act({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which tree?' } });
@@ -59,7 +59,7 @@ describe('Codex questions', () => {
   });
 
   it("refuses a question report from a Claude session, whose contract offers AskUserQuestion instead", () => {
-    const h = new Harness();
+    const h = new Rig();
     const { session } = waiting(h);
 
     expect(h.send({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which?' } }).refused).toBe("This session's report contract does not offer the question report.");
@@ -68,7 +68,7 @@ describe('Codex questions', () => {
 
 describe('a session waiting on a prompt before it starts', () => {
   it('starts waiting, blocks on the operator, and runs once answered', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
     h.triaged(triage, 'dev:question');
@@ -88,14 +88,14 @@ describe('a session waiting on a prompt before it starts', () => {
   });
 
   it('ends when the operator stops it, as for a process that died at the prompt', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
     h.triaged(triage, 'dev:question');
     const session = (h.act({ type: 'start', workItemId: item })[0] as Extract<FlowAction, { type: 'start-session' }>).sessionId;
     h.act({ type: 'session-started', sessionId: session, nativeSessionId: 'native-1', shortId: 'abc12341', startPrompt: START_PROMPT });
 
-    expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12341', reason: 'operator' }]);
+    expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, harness: 'claude', shortId: 'abc12341', reason: 'operator' }]);
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
     expect(h.store.sessions.session(session)?.state).toBe('ended');
   });
@@ -103,7 +103,7 @@ describe('a session waiting on a prompt before it starts', () => {
 
 describe('a session waiting on a permission prompt', () => {
   it('marks Approve a permission, blocks on the operator, and runs once answered', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = waiting(h);
 
     h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: PERMISSION_PROMPT });
@@ -116,7 +116,7 @@ describe('a session waiting on a permission prompt', () => {
   });
 
   it('is a question again when the roster lists the wait as input needed', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session } = waiting(h);
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'waiting', detail: PERMISSION_PROMPT }] });

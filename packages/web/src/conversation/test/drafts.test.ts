@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LedgerCard } from '@volant/shared/routes/questionRoutes';
 import { questionsOf, reply } from '../../test/pageFixtures.js';
-import { keepCardDraft, keepOpenCardDrafts, keptCardDraft } from '../drafts.js';
+import { keepCardDraft, keepNewDraft, keepOpenCardDrafts, keptCardDraft, newDraftOf } from '../drafts.js';
 
 /** The card of a reply asking `opening`, as the server's questions give it. */
 const cardOf = (id: string, opening: string): LedgerCard => questionsOf([reply(id, 2, { opening })]).cards[0]!;
@@ -62,5 +62,22 @@ describe('card drafts kept on the device', () => {
     expect(() => keepCardDraft('s', card, { step: null, picks: { 'port-choice': { letters: ['A'], other: null } } })).not.toThrow();
     expect(() => keepOpenCardDrafts('s', new Set())).not.toThrow();
     expect(keptCardDraft('s', card)).toBeUndefined();
+  });
+});
+
+describe('New session in this work item… drafts kept on the device', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('restores one kept before harnesses were named so, with its text, model, mode and operation ID, and writes it back under harness', () => {
+    localStorage.setItem('volant.newDrafts', JSON.stringify({ 7: { provider: 'codex', model: 'gpt-6', otherModel: '', mode: '', text: 'Fix it', opId: 'op-1' } }));
+
+    expect(newDraftOf('7')).toEqual({ harness: 'codex', model: 'gpt-6', otherModel: '', mode: '', text: 'Fix it', opId: 'op-1' });
+
+    keepNewDraft('8', { harness: 'claude', model: '', otherModel: '', mode: 'terminal', text: 'Other', opId: 'op-2' });
+
+    expect(JSON.parse(localStorage.getItem('volant.newDrafts')!)).toEqual({
+      7: { harness: 'codex', model: 'gpt-6', otherModel: '', mode: '', text: 'Fix it', opId: 'op-1' },
+      8: { harness: 'claude', model: '', otherModel: '', mode: 'terminal', text: 'Other', opId: 'op-2' },
+    });
   });
 });

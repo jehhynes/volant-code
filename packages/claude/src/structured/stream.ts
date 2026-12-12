@@ -1,4 +1,4 @@
-import type { LiveState } from '@volant/domain/contract/provider';
+import type { LiveState } from '@volant/domain/contract/harness';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
 import { RATE_LIMITED } from '../usage/limit.js';
 import { PERMISSION_PROMPT } from '../view.js';

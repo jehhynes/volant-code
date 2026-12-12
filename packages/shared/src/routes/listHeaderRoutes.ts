@@ -2,7 +2,7 @@
 // and the header's routes: the source toggles, the auto-start switch, Check sources now, the bell's dismissals, the search further back and the list read whole.
 import type { IconTone, Mark } from '../list/marks.js';
 import type { IconShapes, TileColor } from '../list/workLook.js';
-import type { ProviderDescriptor } from './newSessionRoutes.js';
+import type { HarnessDescriptor } from './newSessionRoutes.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { actionIdSchema } from './workItemActionRoutes.js';
@@ -78,8 +78,8 @@ export interface PageRow {
   questionSession?: string;
   /** The ticket whose History the row's menu opens: its ID and key; null when the row offers none. */
   history: { ticketId: number; key: string } | null;
-  /** The provider of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent with no session. */
-  provider?: { id: string; live: boolean };
+  /** The harness of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent with no session. */
+  harness?: { id: string; live: boolean };
   /**
    * The numbers its group orders it by, compared in turn, lowest first, so a page merges one group's rows from several environments in the
    * server's order (docs/multi-environment.md § The page and its environments); absent from an older server.
@@ -152,8 +152,8 @@ export interface PageHeader {
   readonly schedules: Array<{ name: string; playbook: string }>;
   /** `sessions.autoStart`: whether work from triage or a schedule starts by itself, which the header's switch shows and sets. */
   readonly autoStart: boolean;
-  /** The registered providers in display order. */
-  readonly providers: readonly ProviderDescriptor[];
+  /** The registered harnesses in display order. */
+  readonly harnesses: readonly HarnessDescriptor[];
   /** The environment's project (docs/multi-environment.md § Projects): null when its settings name none; absent from an older server. */
   readonly project?: PageProject | null;
 }

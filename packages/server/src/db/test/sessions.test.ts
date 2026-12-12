@@ -13,7 +13,7 @@ const SESSION_ROW = {
   id: 's1',
   workItemId: 3,
   kind: 'task',
-  provider: 'claude',
+  harness: 'claude',
   nativeSessionId: 'n2',
   shortId: 'n2',
   cwd: 'D:/acme/app',
@@ -34,7 +34,7 @@ const SESSION_ROW = {
   promptless: 0,
   rateLimit: JSON.stringify(LIMIT),
   turnAt: 11,
-  providerRecord: '{"version":1,"data":{"codeMode":true}}',
+  harnessRecord: '{"version":1,"data":{"codeMode":true}}',
   currentAt: 10,
   currents: '[10, 300]',
 };
@@ -43,7 +43,7 @@ const NEW_SESSION: Session = {
   id: 's1',
   workItemId: 1,
   kind: 'task',
-  provider: 'claude',
+  harness: 'claude',
   nativeSessionId: null,
   shortId: null,
   cwd: 'D:/acme/app',
@@ -69,7 +69,7 @@ describe('decodeSession', () => {
       released: false,
       releasing: false,
       promptless: false,
-      providerRecord: { version: 1, data: { codeMode: true } },
+      harnessRecord: { version: 1, data: { codeMode: true } },
       reports: ['done', 'link'],
       retiredIds: ['n1'],
       question: { id: 'q1', text: 'Which branch?' },
@@ -78,7 +78,7 @@ describe('decodeSession', () => {
       currents: [10, 300],
     });
     expect(() => decodeSession({ ...SESSION_ROW, currents: '["300"]' })).toThrow("A sessions row's currents");
-    expect(decodeSession({ ...SESSION_ROW, reports: '', retiredIds: '', question: null, lastTree: null, rateLimit: null, providerRecord: null })).toMatchObject({ reports: [], retiredIds: [], question: null, lastTree: null, rateLimit: null, providerRecord: null });
+    expect(decodeSession({ ...SESSION_ROW, reports: '', retiredIds: '', question: null, lastTree: null, rateLimit: null, harnessRecord: null })).toMatchObject({ reports: [], retiredIds: [], question: null, lastTree: null, rateLimit: null, harnessRecord: null });
   });
 
   it('refuses a session row whose column has the wrong type, naming the column', () => {
@@ -92,8 +92,8 @@ describe('decodeSession', () => {
     expect(() => decodeSession({ ...SESSION_ROW, lastTree: '[{"pid":"40"}]' })).toThrow("A sessions row's lastTree is not a JSON process tree.");
     expect(() => decodeSession({ ...SESSION_ROW, rateLimit: '{"kind":"usage"}' })).toThrow("A sessions row's rateLimit is not a JSON limit.");
     expect(() => decodeSession({ ...SESSION_ROW, rateLimit: '{' })).toThrow("A sessions row's rateLimit is not a JSON limit.");
-    expect(() => decodeSession({ ...SESSION_ROW, providerRecord: '{"data":{}}' })).toThrow("A sessions row's providerRecord is not a JSON provider record.");
-    expect(() => decodeSession({ ...SESSION_ROW, providerRecord: '{"version":1}' })).toThrow("A sessions row's providerRecord is not a JSON provider record.");
+    expect(() => decodeSession({ ...SESSION_ROW, harnessRecord: '{"data":{}}' })).toThrow("A sessions row's harnessRecord is not a JSON harness record.");
+    expect(() => decodeSession({ ...SESSION_ROW, harnessRecord: '{"version":1}' })).toThrow("A sessions row's harnessRecord is not a JSON harness record.");
   });
 });
 
@@ -130,14 +130,14 @@ describe('SessionQueries', () => {
     sessions.insertSession(NEW_SESSION);
     sessions.insertSession({ ...NEW_SESSION, id: 's2', workItemId: 2, startedAt: 5 });
     sessions.insertSession({ ...NEW_SESSION, id: 's3', startedAt: 20, state: 'ended', nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'] });
-    sessions.updateSession('s1', { state: 'idle', nativeSessionId: 'n0', shortId: 'n0', providerRecord: { version: 2, data: ['opaque'] }, lastTree: [{ pid: 40, created: 'then' }], rateLimit: LIMIT });
+    sessions.updateSession('s1', { state: 'idle', nativeSessionId: 'n0', shortId: 'n0', harnessRecord: { version: 2, data: ['opaque'] }, lastTree: [{ pid: 40, created: 'then' }], rateLimit: LIMIT });
 
     expect(sessions.session('s1')).toEqual({
       ...NEW_SESSION,
       state: 'idle',
       nativeSessionId: 'n0',
       shortId: 'n0',
-      providerRecord: { version: 2, data: ['opaque'] },
+      harnessRecord: { version: 2, data: ['opaque'] },
       lastTree: [{ pid: 40, created: 'then' }],
       rateLimit: LIMIT,
       launchId: null,

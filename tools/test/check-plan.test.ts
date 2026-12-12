@@ -82,9 +82,9 @@ describe('workspaceGraph', () => {
 });
 
 describe('checkPlan in this repository', () => {
-  it.each(['claude', 'codex'])('runs domain tests, which declare %s as a test dependency, when its settings change', (provider) => {
+  it.each(['claude', 'codex'])('runs domain tests, which declare %s as a test dependency, when its settings change', (harness) => {
     const workspaces = loadWorkspaces(REPO);
-    const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, [`packages/${provider}/src/settings.ts`]).touched);
+    const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, [`packages/${harness}/src/settings.ts`]).touched);
 
     expect(plan.affected.has('@volant/domain')).toBe(true);
   });
@@ -112,15 +112,15 @@ describe('checkPlan in this repository', () => {
 
   it('checks test-only consumers without adding build cycles or checking their dependents', () => {
     const graph = workspaceGraph([
-      { name: 'core', deps: [], testDeps: ['provider'] },
-      { name: 'provider', deps: ['core'] },
+      { name: 'core', deps: [], testDeps: ['harness'] },
+      { name: 'harness', deps: ['core'] },
       { name: 'other', deps: ['core'] },
     ]);
-    const plan = checkPlan(graph, ['provider']);
+    const plan = checkPlan(graph, ['harness']);
 
-    expect([...plan.affected].sort()).toEqual(['core', 'provider']);
-    expect([...plan.checked].sort()).toEqual(['core', 'provider']);
-    expect([...plan.toBuild].sort()).toEqual(['core', 'provider']);
+    expect([...plan.affected].sort()).toEqual(['core', 'harness']);
+    expect([...plan.checked].sort()).toEqual(['core', 'harness']);
+    expect([...plan.toBuild].sort()).toEqual(['core', 'harness']);
   });
 });
 

@@ -7,7 +7,7 @@ import type { Playbook } from '../../settings/playbook.js';
 import type { PolledTicket, PollResult } from '../../contract/source.js';
 import { UNSNOOZED } from '../domain.js';
 
-// The transitions run on records built here: no store, no settings, no harness.
+// The transitions run on records built here: no store, no settings, no rig.
 
 const NOW = 1_000_000_000;
 

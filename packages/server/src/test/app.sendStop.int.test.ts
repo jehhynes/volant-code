@@ -2,8 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@volant/claude';
 import { Store } from '../db/store.js';
-import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
-import type { SessionRunner } from '@volant/domain/contract/provider';
+import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
+import type { SessionRunner } from '@volant/domain/contract/harness';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { useTempDir, RULE } from '../conversation/test/conversationFixtures.js';
-import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -63,7 +63,7 @@ describe('Stop while a message is being sent, through the page with the snapshot
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
-      contributions: { ...contributions, providers: fakeProviders(runner) },
+      contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
       home: temp.home,
@@ -81,7 +81,7 @@ describe('Stop while a message is being sent, through the page with the snapshot
     closers.push(() => store.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
     await app.activity.settled();
-    store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', nativeSessionId: 's1-native' });
+    store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', nativeSessionId: 's1-native' });
 
     const page = app.page!.opened();
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select', workItemId: 1 })).body as { scopeGen: number };

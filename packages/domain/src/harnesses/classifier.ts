@@ -1,11 +1,11 @@
 import { IMMEDIACIES, SEVERITIES } from '../model.js';
-import type { Immediacy, Severity, Provider } from '../model.js';
-import type { ClassifyInput, ClassifyResult, ProviderDeclarations } from '../contract/provider.js';
+import type { Immediacy, Severity, Harness } from '../model.js';
+import type { ClassifyInput, ClassifyResult, HarnessDeclarations } from '../contract/harness.js';
 import type { TriageChoice } from '../transitions/triage.js';
 
-/** The model triage in `provider` runs with: none when another registered provider owns it, so `provider` takes its own default. */
-export function triageModel(provider: Provider, model: string | null, providers: ProviderDeclarations): string | null {
-  return model === null || providers.some(([id, declared]) => id !== provider && declared.ownsModel(model)) ? null : model;
+/** The model triage in `harness` runs with: none when another registered harness owns it, so `harness` takes its own default. */
+export function triageModel(harness: Harness, model: string | null, harnesses: HarnessDeclarations): string | null {
+  return model === null || harnesses.some(([id, declared]) => id !== harness && declared.ownsModel(model)) ? null : model;
 }
 
 /** The classifier's system prompt: the rendered triage playbook, how to choose the focus when the context tags anchors, then where the ticket is. */
@@ -36,11 +36,11 @@ export function classifierSchema(input: Pick<ClassifyInput, 'choices' | 'focusId
   };
 }
 
-export function validateClassification(value: unknown, choices: TriageChoice[], rates: boolean, focusIds: string[], provider: string): ClassifyResult {
+export function validateClassification(value: unknown, choices: TriageChoice[], rates: boolean, focusIds: string[], harness: string): ClassifyResult {
   const { playbook, immediacy, severity, focus } = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
 
   if (typeof playbook !== 'string') {
-    return { error: `${provider} returned no playbook.` };
+    return { error: `${harness} returned no playbook.` };
   }
 
   if (!choices.some((choice) => choice.name === playbook)) {

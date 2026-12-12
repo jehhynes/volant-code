@@ -1,5 +1,5 @@
 import type { Session, WorkItem } from '../model.js';
-import type { StopAction, StopReason, StopTarget } from '../contract/provider.js';
+import type { StopAction, StopReason, StopTarget } from '../contract/harness.js';
 import { returnsToApproval } from './approval.js';
 import type { Outcome } from './domain.js';
 import { block, restoreApproval } from './observation.js';
@@ -30,20 +30,20 @@ export type StopResultEvent =
 export const STOPPED = 'Stopped by you.';
 
 /**
- * A session that Stop can end, with what its provider stops it with, null for none or an unknown provider, and whether the server is resuming it
+ * A session that Stop can end, with what its harness stops it with, null for none or an unknown harness, and whether the server is resuming it
  * now: an ended session being resumed is stopped as an active one, so the resume's process is ended.
  */
 export interface StopCandidate {
-  session: Pick<Session, 'id' | 'workItemId' | 'state' | 'provider' | 'shortId' | 'lastTree'>;
+  session: Pick<Session, 'id' | 'workItemId' | 'state' | 'harness' | 'shortId' | 'lastTree'>;
   target: StopTarget | null;
   resuming?: boolean;
   /** The resume guard last found processes its last run left, which the work item offers to stop. */
   guarded?: boolean;
 }
 
-/** Stops or releases the session by what its provider stops it with; one its provider gives nothing, as an ended one, by its IDs alone. */
+/** Stops or releases the session by what its harness stops it with; one its harness gives nothing, as an ended one, by its IDs alone. */
 export function stopSession({ session, target, resuming }: StopCandidate, reason: StopReason): StopSession {
-  return { type: 'stop-session', ...(target ?? { sessionId: session.id, provider: session.provider, shortId: session.shortId }), reason, ...(session.state === 'ended' && resuming === true ? { resuming: true as const } : {}) };
+  return { type: 'stop-session', ...(target ?? { sessionId: session.id, harness: session.harness, shortId: session.shortId }), reason, ...(session.state === 'ended' && resuming === true ? { resuming: true as const } : {}) };
 }
 
 export interface StopRecords {
@@ -56,7 +56,7 @@ export interface StopRecords {
 }
 
 /**
- * Stop asks the provider to end the work item's active session; the work item settles on the stop's result. An older held session of the work
+ * Stop asks the harness to end the work item's active session; the work item settles on the stop's result. An older held session of the work
  * item ends the same way. With no active session, the processes an ended held session's last run left are ended, since they can block its resume.
  */
 export function stop({ item, latest, named }: StopRecords, event: StopEvent): Outcome<{ stop: StopSession }> {

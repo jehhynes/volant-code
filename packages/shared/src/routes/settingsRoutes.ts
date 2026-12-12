@@ -30,11 +30,11 @@ export interface EnvironmentInfo {
 /** What `page-settings-read` answers. */
 export interface EditorConfig {
   settings: SettingsFile;
-  providers: readonly string[];
-  /** Each provider's name, by ID. */
-  providerLabels: Readonly<Record<string, string>>;
-  /** Each provider's settings, by ID. */
-  providerSettings: Readonly<Record<string, ProviderSettings>>;
+  harnesses: readonly string[];
+  /** Each harness's name, by ID. */
+  harnessLabels: Readonly<Record<string, string>>;
+  /** Each harness's settings, by ID. */
+  harnessSettings: Readonly<Record<string, HarnessSettings>>;
   templateVariables: readonly string[];
   sourceKinds: readonly string[];
   sourceLabels?: Readonly<Record<string, string>>;
@@ -68,11 +68,24 @@ export interface SettingsSaved {
 }
 
 /** A draft the server saves: the whole file's value, the version the editor read, and the config folder it read it from. */
+/**
+ * The settings.json shape a Settings editor reads and writes, which it sends with each read, check and save: 2 keeps each harness's settings
+ * under `harnesses.<id>` and the default harness under `models.default`. A page of an earlier build sends none, and the server refuses it rather
+ * than write its edits in the earlier shape.
+ */
+export const SETTINGS_SHAPE = 2;
+
+/** Why the server refuses a Settings editor of an earlier shape. */
+export const OLDER_SETTINGS_SHAPE = 'Settings changed format. Reload the page, then re-enter your unsaved changes.';
+
 export type SettingsSave = {
   value: unknown;
   version: string | null;
   configDir?: string;
+  shape?: number;
 };
+
+const shapeOf = (body: Record<string, unknown>): { shape?: number } => (typeof body['shape'] === 'number' ? { shape: body['shape'] } : {});
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map((entry) => (typeof entry === 'string' ? entry : '')) : []);
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -89,8 +102,8 @@ function drawnFields(value: unknown): Field[] {
   return Array.isArray(value) ? value.filter((field): field is Field => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && DRAWN_TYPES.includes(String(field['type']))) : [];
 }
 
-/** A provider's settings as the server sent them. */
-function providerSettings(value: unknown): ProviderSettings {
+/** A harness's settings as the server sent them. */
+function harnessSettings(value: unknown): HarnessSettings {
   const entry = isObject(value) ? value : {};
   const launch = isObject(entry['launch']) ? entry['launch'] : {};
 
@@ -115,9 +128,9 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
 
   return {
     settings: { path: text(settings['path']) ?? '', version: text(settings['version']), value: settings['value'] === undefined ? undefined : clone(settings['value'] as Json), error: text(settings['error']) },
-    providers: strings(body['providers']),
-    providerLabels: record(body['providerLabels'], (entry) => (typeof entry === 'string' ? entry : '')),
-    providerSettings: record(body['providerSettings'], providerSettings),
+    harnesses: strings(body['harnesses']),
+    harnessLabels: record(body['harnessLabels'], (entry) => (typeof entry === 'string' ? entry : '')),
+    harnessSettings: record(body['harnessSettings'], harnessSettings),
     templateVariables: strings(body['templateVariables']),
     sourceKinds: strings(body['sourceKinds']),
     sourceLabels: record(body['sourceLabels'], (entry) => typeof entry === 'string' ? entry : ''),
@@ -146,10 +159,10 @@ const object = <T>(expected: string, read: (body: Record<string, unknown>) => T 
 });
 
 /** settings.json with its version, and what the editor offers. */
-export const SETTINGS_READ: Route<Record<string, never>, EditorConfig> = {
+export const SETTINGS_READ: Route<{ shape?: number }, EditorConfig> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-settings-read`,
-  input: object('Expected {}.', () => ({})),
+  input: object('Expected {shape?}.', shapeOf),
   // The file and its folder must be named; the editor's offers default to none.
   response: object('Expected {settings, configDir}.', (body) => (isObject(body['settings']) && typeof body['settings']['path'] === 'string' && typeof body['configDir'] === 'string' ? parseConfig(body) : null)),
   access: { localOnly: false, scope: 'page' },
@@ -157,10 +170,10 @@ export const SETTINGS_READ: Route<Record<string, never>, EditorConfig> = {
 };
 
 /** The errors and warnings of a draft of settings.json. */
-export const SETTINGS_CHECK: Route<{ settings: unknown }, SettingsCheck> = {
+export const SETTINGS_CHECK: Route<{ settings: unknown; shape?: number }, SettingsCheck> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-settings-check`,
-  input: object('Expected {settings}.', (body) => ('settings' in body ? { settings: body['settings'] } : null)),
+  input: object('Expected {settings, shape?}.', (body) => ('settings' in body ? { settings: body['settings'], ...shapeOf(body) } : null)),
   response: object('Expected {issues}, each with path, message and scope.', (body) => (Array.isArray(body['issues']) && body['issues'].every(isIssue) ? { issues: body['issues'] } : null)),
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
@@ -170,12 +183,12 @@ export const SETTINGS_CHECK: Route<{ settings: unknown }, SettingsCheck> = {
 export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-settings-save`,
-  input: object('Expected {value, version}.', (body) => {
+  input: object('Expected {value, version, shape?}.', (body) => {
     const version = body['version'];
 
     // A config folder that is not text names none, so the save is not refused as moved.
     return 'value' in body && (version === null || typeof version === 'string')
-      ? { value: body['value'], version, ...(typeof body['configDir'] === 'string' ? { configDir: body['configDir'] } : {}) }
+      ? { value: body['value'], version, ...(typeof body['configDir'] === 'string' ? { configDir: body['configDir'] } : {}), ...shapeOf(body) }
       : null;
   }),
   response: object('Expected {saved, version}.', (body) => (body['saved'] === true && typeof body['version'] === 'string' ? { saved: true, version: body['version'] } : null)),
@@ -183,14 +196,19 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
   timeoutMs: COMMAND_MS,
 };
 
-/** What a provider adds to settings.json: its settings, and those of them a session of it starts with. */
-export interface ProviderSettings {
-  /** Its settings in settings.json's `sessions` object, keyed from there, checked by their type when the file loads. */
+/** What a harness adds to settings.json: its settings, and those of them a session of it starts with. */
+export interface HarnessSettings {
+  /** Its settings in its own object of settings.json, `harnesses.<id>`, keyed from there, checked by their type when the file loads. */
   fields: readonly Field[];
+  /**
+   * Each field's key in settings.json's `sessions` object before harnesses had their own objects, by its current key, with a dot for a key of
+   * a nested object (`claude.mode`). Such a key is read where the current one is not set, and moved to it when Settings edits the file.
+   */
+  older?: Readonly<Record<string, string>>;
   /** The permission modes its sessions can run in, which a playbook run in it may name. */
   permissionModes: readonly string[];
   /**
-   * The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override, and, for a provider whose
+   * The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override, and, for a harness whose
    * modes switch, `mode`: a select field of `SessionMode` values holding new sessions' mode.
    */
   launch: { permissionMode: string; model: string; mode?: string };

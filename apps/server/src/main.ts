@@ -34,11 +34,11 @@ const STOP_TIMEOUT_MS = 30_000;
 const REPORT_TOOLS = reportTools();
 
 /**
- * The variables the providers name that this command's environment sets, which the server passes to the reporting session's provider, so it tells
+ * The variables the harnesses name that this command's environment sets, which the server passes to the reporting session's harness, so it tells
  * the copy that runs the command.
  */
 function callerEnvironment(): Record<string, string> {
-  const names = CONTRIBUTIONS.providers.flatMap(([, provider]) => provider.environment ?? []);
+  const names = CONTRIBUTIONS.harnesses.flatMap(([, harness]) => harness.environment ?? []);
 
   return Object.fromEntries(names.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])));
 }
@@ -116,7 +116,7 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // The session's provider tells the reporting copy by its variables, so the server can refuse a copy that is not the session's.
+  // The session's harness tells the reporting copy by its variables, so the server can refuse a copy that is not the session's.
   const reply = await postCommand(home, '/report', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
@@ -740,8 +740,8 @@ process.on('unhandledRejection', (error) => {
 // Every server.js command, the supervisor and `start` included, so nothing it starts inherits them.
 dropColourOverrides(process.env);
 
-// The providers, link kinds and work item actions, for the server and its snapshot worker.
-const CONTRIBUTIONS: Contributions = { providers: [['claude', claude()], ['codex', codex()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
+// The harnesses, link kinds and work item actions, for the server and its snapshot worker.
+const CONTRIBUTIONS: Contributions = { harnesses: [['claude', claude()], ['codex', codex()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
 
 // The server runs its own bundle again as its snapshot worker.
 if (isSnapshotWorker()) {

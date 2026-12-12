@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultRepository, listedName, repoOf, ticketRepository, ticketRoot } from '../../../../domain/src/git/repo.js';
-import { defaultRepositoryIdentity, settings } from '../../flow/test/flowHarness.js';
+import { defaultRepositoryIdentity, settings } from '../../flow/test/flowRig.js';
 
-/** The harness settings with GitHub describing acme/widgets as its default repository, and `repos` as given. */
+/** The rig settings with GitHub describing acme/widgets as its default repository, and `repos` as given. */
 function withGithub(repos: Array<{ name: string; folder: string }>) {
   const value = settings();
   value.repos = repos;

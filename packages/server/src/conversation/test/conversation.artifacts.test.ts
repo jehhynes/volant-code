@@ -4,7 +4,7 @@ import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail } from '@volant/domain/list/group';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session as StoredSession } from '@volant/domain/model';
 import { BACKGROUND_DETAIL, ClaudeTitles, ClaudeTranscripts, PERMISSION_PROMPT, projectSlug, START_PROMPT, heldRecord } from '@volant/claude';
@@ -14,7 +14,7 @@ import { Host } from '@volant/holder/host';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
-import type { TitleReader } from '@volant/domain/contract/provider';
+import type { TitleReader } from '@volant/domain/contract/harness';
 import type { InputOutcome } from '@volant/claude';
 import { readModel, pageList } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
@@ -25,7 +25,7 @@ import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { PageListStream } from '../../read-model/pageListStream.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
@@ -48,8 +48,8 @@ describe('ConversationService artifacts', () => {
     const w12 = join(dir, 'w12');
     const w3 = join(dir, 'w3');
     const done = item(1, { status: 'done', worktrees: [worktree(w12)], sessions: [session({ id: 's1', workItemId: 1, cwd: w12, state: 'ended' })] });
-    const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktrees: [worktree(w12)], status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, providerRecord: heldRecord(true), nativeSessionId: 'n2' })] });
-    const other = item(3, { worktrees: [worktree(w3)], sessions: [session({ id: 's3', workItemId: 3, cwd: w3, providerRecord: heldRecord(true), nativeSessionId: 'n3' })] });
+    const current = item(2, { ticketId: 1, ticket: { ...done.ticket }, worktrees: [worktree(w12)], status: 'blocked', sessions: [session({ id: 's2', workItemId: 2, cwd: w12, harnessRecord: heldRecord(true), nativeSessionId: 'n2' })] });
+    const other = item(3, { worktrees: [worktree(w3)], sessions: [session({ id: 's3', workItemId: 3, cwd: w3, harnessRecord: heldRecord(true), nativeSessionId: 'n3' })] });
     const view = { done, current, other, file: windowOf(current, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, otherFile: windowOf(other, WINDOWS, BUILT_IN_KEY_LABELS)!.file!, view: snapshot([done, current, other]) };
     const store = migrated.open();
     let keys = 0;
@@ -59,7 +59,7 @@ describe('ConversationService artifacts', () => {
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
     const pageEvents = pageEventsOf(scopes);
-    const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
@@ -388,10 +388,10 @@ describe('the web page in the window scope rule', () => {
     const held = new FakeHeld();
     let id = 0;
     const pageEvents = pageEventsOf(scopes);
-    const header: PageHeader = { notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: [], project: null };
+    const header: PageHeader = { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: null };
     // The page's list, wired to the service as the server wires it.
     const list = new PageListStream(pageEvents, { list: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view), header: () => header, isPage: (key) => scopes.isPage(key) });
-    const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -468,7 +468,7 @@ describe('the web page in the window scope rule', () => {
     const { pageEvents, store, scopes, service, openPage, view } = setup();
     const page = openPage();
     const window = 'forged';
-    const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
+    const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', harnessRecord: heldRecord(true), nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
     const entry = () => service.scopeView(scopes.scope(page.key))!.workItem!;
 
     // s3 was the setup run, in the repository's root; Approve, a retry or a reopen starts another session of the same work item.
@@ -490,8 +490,8 @@ describe('the web page in the window scope rule', () => {
     expect(scopes.scope(page.key)!.earlier).toBeUndefined();
     expect(entry()).toMatchObject({ workItemId: 3, sessionId: 's5' });
     expect(entry().sessions).toEqual([
-      { sessionId: 's4', title: 'fix the badge count', state: 'idle', startedAt: NOW - 2_000, provider: 'claude', spans: [{ from: NOW - 2_000, to: NOW - 1_000 }] },
-      { sessionId: 's3', title: 'Worktree setup session', state: 'ended', startedAt: NOW - 3_000, provider: 'claude', spans: [{ from: NOW - 3_000, to: NOW - 2_000 }] },
+      { sessionId: 's4', title: 'fix the badge count', state: 'idle', startedAt: NOW - 2_000, harness: 'claude', spans: [{ from: NOW - 2_000, to: NOW - 1_000 }] },
+      { sessionId: 's3', title: 'Worktree setup session', state: 'ended', startedAt: NOW - 3_000, harness: 'claude', spans: [{ from: NOW - 3_000, to: NOW - 2_000 }] },
     ]);
     // The current session is named as the earlier ones are, by its CLI's name for it.
     expect(entry().sessionTitle).toBe('Badge fix');
@@ -503,13 +503,13 @@ describe('the web page in the window scope rule', () => {
     const named = () => page.frames.filter((frame) => frame.type === 'work-item').length;
 
     mkdirSync(join(dir, 'codex'), { recursive: true });
-    store.sessions.updateSession('s4', { provider: 'codex', providerRecord: threadRecord(null) });
+    store.sessions.updateSession('s4', { harness: 'codex', harnessRecord: threadRecord(null) });
     writeFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Fix the badge', updated_at: '' }) + '\n');
     const before = named();
 
     await service.poll();
     expect(named()).toBe(before + 1);
-    expect(entry()).toMatchObject({ sessionTitle: 'Badge fix', sessions: [{ sessionId: 's4', title: 'Fix the badge', provider: 'codex' }, { sessionId: 's3', title: 'Worktree setup session' }] });
+    expect(entry()).toMatchObject({ sessionTitle: 'Badge fix', sessions: [{ sessionId: 's4', title: 'Fix the badge', harness: 'codex' }, { sessionId: 's3', title: 'Worktree setup session' }] });
     appendFileSync(transcript, JSON.stringify({ type: 'custom-title', customTitle: 'Badge count, renamed' }) + '\n');
     appendFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Badge, take two', updated_at: '' }) + '\n');
     await service.poll();
@@ -573,7 +573,7 @@ describe('the web page in the window scope rule', () => {
     mkdirSync(join(folder, '.wip', 'artifacts', 'w2', 'chat'), { recursive: true });
     writeFileSync(join(folder, '.wip', 'artifacts', 'w3', 'chat', 'plan.md'), '# Plan');
     writeFileSync(join(folder, '.wip', 'artifacts', 'w2', 'chat', 'other.md'), '# Other');
-    store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, providerRecord: heldRecord(true) }) as StoredSession);
+    store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, harnessRecord: heldRecord(true) }) as StoredSession);
 
     expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, 'chat/plan.md'))).toBeNull();
     select(scopes, service, page.key, { workItemId: 3 });

@@ -84,7 +84,7 @@ export function paletteRgb(index: number): [number, number, number] {
 }
 
 /**
- * The colour a console drawn in light colours shows for `rgb`, which the program drew for a dark terminal: the provider's light theme colour for a
+ * The colour a console drawn in light colours shows for `rgb`, which the program drew for a dark terminal: the harness's light theme colour for a
  * dark theme one, else white for black text and a dark background with its lightness inverted. Other text colours stay; the minimum contrast
  * makes them readable.
  */

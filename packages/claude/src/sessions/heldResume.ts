@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ProviderEvent, SessionRunner, ResumeLaunch, SessionLanesPort, SessionOperation } from '@volant/domain/contract/provider';
+import type { HarnessEvent, SessionRunner, ResumeLaunch, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
@@ -23,7 +23,7 @@ export interface HeldResumePorts {
   /** Reads every session's state again, which ends a session the holder no longer runs. */
   readRoster(): Promise<void>;
   /** Tells the flow the session's resume starts, or that it is held again under a launch. */
-  send(event: Extract<ProviderEvent, { type: 'resuming' | 'resumed' }>): void;
+  send(event: Extract<HarnessEvent, { type: 'resuming' | 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   log(line: string, level?: 'warn'): void;

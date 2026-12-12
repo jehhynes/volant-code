@@ -1,7 +1,7 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { adoptIdentity, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
-import type { ObservedSession } from '@volant/domain/contract/provider';
+import type { ObservedSession } from '@volant/domain/contract/harness';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from '@volant/domain/transitions/observation';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
 import type { StartEvent } from '@volant/domain/transitions/sessionStart';
@@ -23,7 +23,7 @@ export interface ObservationStore extends StartStore {
 
 /** What the loads read besides the store, and what the writes that settle a work item or start its task read. */
 export interface ObservationContext extends StartContext {
-  /** What the session waits on (ProviderSessionView). */
+  /** What the session waits on (HarnessSessionView). */
   view(session: Session): FlowView;
   /** Whether the session's conversation holds a question card no message has answered yet. */
   questionCard(sessionId: string): boolean;
@@ -161,7 +161,7 @@ function observedFact(from: ObservedFact['from'], limit: LimitReading | null, ob
 }
 
 /**
- * A read of a provider's sessions, written entry by entry so each loads what the one before wrote: process trees, then the copies that replace a
+ * A read of a harness's sessions, written entry by entry so each loads what the one before wrote: process trees, then the copies that replace a
  * session, then each listed session's state, then the end of each checked session it no longer lists.
  */
 function applyRoster(store: ObservationStore, context: ObservationContext, event: Extract<ObservationEvent, { type: 'roster' }>, now: number): SessionObservation[] {
@@ -299,7 +299,7 @@ export function applyModeSwitch(store: ObservationStore, context: ObservationCon
   return { fact: step.step === 'done' ? { type: 'mode-switched', to: step.to } : step.step === 'failed' ? { type: 'mode-switch-failed', to: step.to, message: step.error } : null };
 }
 
-/** Applies a session's start as its provider reported it; refuses one for a session the store does not hold. */
+/** Applies a session's start as its harness reported it; refuses one for a session the store does not hold. */
 export function applyStart(store: ObservationStore, context: ObservationContext, event: StartEvent, now: number): { refused: string } | { fact: null } {
   const session = store.sessions.session(event.sessionId);
 
@@ -340,7 +340,7 @@ export function applyLimitsDue(store: ObservationStore, context: ObservationCont
 }
 
 /**
- * Loads Stop's records, asking each session's provider what stops it and the server whether it resumes it now and whether its resume guard found
+ * Loads Stop's records, asking each session's harness what stops it and the server whether it resumes it now and whether its resume guard found
  * leftovers, and adds the stop it asks for to the event's actions; returns the refusal, or null.
  */
 export function applyStop(store: ObservationStore, context: ObservationContext, event: StopEvent, server: { resuming(sessionId: string): boolean; guarded(sessionId: string): boolean }): string | null {

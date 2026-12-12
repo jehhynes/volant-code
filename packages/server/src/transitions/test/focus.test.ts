@@ -3,7 +3,7 @@ import type { FlowAction } from '../../flow/flow.js';
 import { effectiveFocus, focusUrl } from '../../../../domain/src/transitions/focus.js';
 import type { Triage } from '../../../../domain/src/model.js';
 import type { Anchor } from '../../../../domain/src/contract/source.js';
-import { Harness, issue, playbooks } from '../../flow/test/flowHarness.js';
+import { Rig, issue, playbooks } from '../../flow/test/flowRig.js';
 
 const ISSUE = 'https://github.com/o/r/issues/7';
 const PR = 'https://github.com/o/r/pull/9';
@@ -82,7 +82,7 @@ describe('triage focus in the flow', () => {
   }
 
   it("names a playbook's page in the triage prompt the classifier receives", () => {
-    const h = new Harness({ playbooks: PAGED });
+    const h = new Rig({ playbooks: PAGED });
     const action = triageOf(h.poll(issue('7')));
 
     expect(action.systemPrompt).toContain('- dev:review-pr: Review a pull request (page: pull request)');
@@ -90,7 +90,7 @@ describe('triage focus in the flow', () => {
   });
 
   it("stores the chosen comment's URL, enforcing the playbook's page", () => {
-    const h = new Harness({ playbooks: PAGED });
+    const h = new Rig({ playbooks: PAGED });
     const action = triageOf(h.poll(issue('7')));
 
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'ctx', playbook: 'dev:review-pr', immediacy: null, severity: null, model: null, focus: 'c1', anchors: ANCHORS });
@@ -99,7 +99,7 @@ describe('triage focus in the flow', () => {
   });
 
   it('stores no focus when the source gave no anchors or triage failed', () => {
-    const h = new Harness({ playbooks: PAGED });
+    const h = new Rig({ playbooks: PAGED });
     const [a, b] = h.poll(issue('7'), issue('8')).filter((entry) => entry.type === 'triage') as Extract<FlowAction, { type: 'triage' }>[];
 
     h.act({ type: 'triage-succeeded', triageId: a!.triageId, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: null, focus: 'c1' });
@@ -109,7 +109,7 @@ describe('triage focus in the flow', () => {
   });
 
   it('keeps a pool triage focus, which the pick carries to the new work item', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
     const url = 'https://desk.example.test/500';
     const action = triageOf(h.act({ type: 'poll', source: 'zoho', tickets: [{ sourceKey: '500', ref: 'R500', repo: '', sourceId: 'id-500', title: 'Case', url, assigned: false, pool: true, sortAt: 1, enteredAt: null }] }));
 

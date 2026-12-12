@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
-  "description": "Control plane for coding agents: runs on your machine, accessible locally or remotely, triaging tickets into playbooks and launching sessions in provider CLIs.",
+  "description": "Control plane for coding agents: runs on your machine, accessible locally or remotely, triaging tickets into playbooks and launching sessions in harness CLIs.",
   "engines": {
     "node": ">=26"
   },

@@ -2,12 +2,12 @@ import { parseConfig, type Issue } from '@volant/shared/routes/settingsRoutes';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { getAt, readField, setAt, withCurrent } from '../fields.js';
+import { getAt, readField, setAt, withCurrent, withoutEmptyHarnesses } from '../fields.js';
 import { EMPTY_PLAYBOOK, playbookFields, playbookIssues } from '../pages/playbooks.js';
 import { sourceFields } from '../pages/sources.js';
 import { EditorState, bar, nav, pageView } from '../settingsModel.js';
 import { errorField, errorPages, pageSections, settingsPage, settingsPaths } from '../settingsPage.js';
-import { PROVIDER_SETTINGS } from './providerSettings.js';
+import { HARNESS_SETTINGS } from './harnessSettings.js';
 import { SOURCE_FIELDS, config, issue } from './settingsConfig.js';
 
 /**
@@ -25,45 +25,45 @@ const PLACEMENT = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/se
 }>;
 
 describe('the Settings model (settingsModel.ts)', () => {
-  it('draws each provider the server offers from its declared settings: its Sessions card, its Advanced fields, and a playbook’s mode and model', () => {
-    // Settings places the fields: an advanced path under Programs, another advanced field under Experiments, the rest on the provider's card.
+  it('draws each harness the server offers from its declared settings: its Sessions card, its Advanced fields, and a playbook’s mode and model', () => {
+    // Settings places the fields: an advanced path under Programs, another advanced field under Experiments, the rest on the harness's card.
     const acme = {
       fields: [
-        { key: 'acme.model', label: 'Model', type: 'text', default: '', hint: 'Acme’s default' },
-        { key: 'acme.mode', label: 'Permission mode', type: 'select', help: 'How Acme acts.', default: 'careful', options: ['careful', 'bold'] },
-        { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
-        { key: 'acme.fast', label: 'Fast Acme', type: 'boolean', default: true, advanced: true },
-        { key: 'acme.retries', label: 'Retries', type: 'integer', default: 3 },
+        { key: 'model', label: 'Model', type: 'text', default: '', hint: 'Acme’s default' },
+        { key: 'mode', label: 'Permission mode', type: 'select', help: 'How Acme acts.', default: 'careful', options: ['careful', 'bold'] },
+        { key: 'path', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
+        { key: 'fast', label: 'Fast Acme', type: 'boolean', default: true, advanced: true },
+        { key: 'retries', label: 'Retries', type: 'integer', default: 3 },
       ],
       permissionModes: ['careful', 'bold'],
-      launch: { permissionMode: 'acme.mode', model: 'acme.model' },
+      launch: { permissionMode: 'mode', model: 'model' },
     };
-    const state = new EditorState(parseConfig(config({ sessions: { acme: { mode: 'bold' } } }, { providers: ['acme'], providerLabels: { acme: 'Acme' }, providerSettings: { acme } })));
+    const state = new EditorState(parseConfig(config({ harnesses: { acme: { mode: 'bold' } } }, { harnesses: ['acme'], harnessLabels: { acme: 'Acme' }, harnessSettings: { acme } })));
     const modes = [{ value: 'careful', label: 'careful' }, { value: 'bold', label: 'bold' }];
     const [shared, card, ...rest] = pageSections(state, 'sessions');
 
     expect(rest).toEqual([]);
-    expect(shared!.fields[0]).toMatchObject({ path: 'sessions.provider', placeholder: 'acme', options: [{ value: 'acme', label: 'Acme' }] });
+    expect(shared!.fields[0]).toMatchObject({ path: 'models.default.harness', placeholder: 'acme', options: [{ value: 'acme', label: 'Acme' }] });
     expect(card).toEqual({
       heading: 'Acme',
       fields: [
-        { path: 'sessions.acme.model', label: 'Model', kind: 'text', help: '', hint: 'Acme’s default' },
-        { path: 'sessions.acme.mode', label: 'Permission mode', kind: 'select', help: 'How Acme acts.', placeholder: 'careful', options: modes },
-        { path: 'sessions.acme.retries', label: 'Retries', kind: 'integer', help: '', placeholder: '3' },
+        { path: 'harnesses.acme.model', label: 'Model', kind: 'text', help: '', hint: 'Acme’s default' },
+        { path: 'harnesses.acme.mode', label: 'Permission mode', kind: 'select', help: 'How Acme acts.', placeholder: 'careful', options: modes },
+        { path: 'harnesses.acme.retries', label: 'Retries', kind: 'integer', help: '', placeholder: '3' },
       ],
     });
     const [experiments, programs] = pageSections(state, 'advanced');
-    expect(experiments!.fields.map((field) => field.path)).toEqual(['sessions.acme.fast']);
-    expect(experiments!.fields[0]).toEqual({ path: 'sessions.acme.fast', label: 'Fast Acme', kind: 'boolean', help: '', fallback: true });
-    expect(programs!.fields.map((field) => field.path)).toEqual(['sessions.acmePath', 'sessions.nodePath', 'sessions.installHooks']);
-    expect(programs!.fields[0]).toEqual({ path: 'sessions.acmePath', label: 'Acme path', kind: 'text', help: '', placeholder: 'acme' });
+    expect(experiments!.fields.map((field) => field.path)).toEqual(['harnesses.acme.fast']);
+    expect(experiments!.fields[0]).toEqual({ path: 'harnesses.acme.fast', label: 'Fast Acme', kind: 'boolean', help: '', fallback: true });
+    expect(programs!.fields.map((field) => field.path)).toEqual(['harnesses.acme.path', 'sessions.nodePath', 'sessions.installHooks']);
+    expect(programs!.fields[0]).toEqual({ path: 'harnesses.acme.path', label: 'Acme path', kind: 'text', help: '', placeholder: 'acme' });
 
     const fields = playbookFields(state, EMPTY_PLAYBOOK);
-    expect(fields.find((field) => field.path === 'provider')?.options).toEqual([{ value: '', label: 'From Sessions: Acme' }, { value: 'acme', label: 'Acme' }]);
+    expect(fields.find((field) => field.path === 'harness')?.options).toEqual([{ value: '', label: 'From Sessions: Acme' }, { value: 'acme', label: 'Acme' }]);
     expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From Sessions: bold' }, ...modes] });
     expect(fields.find((field) => field.path === 'model')?.hint).toBe('From Sessions: Acme’s default');
     // A playbook of an agent the server does not offer has no modes to choose, and no default of another agent's.
-    const other = playbookFields(state, { ...EMPTY_PLAYBOOK, provider: 'gone' });
+    const other = playbookFields(state, { ...EMPTY_PLAYBOOK, harness: 'gone' });
     expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From Sessions: ' }]);
     expect(other.find((field) => field.path === 'model')?.hint).toBe('From Sessions: gone’s default');
   });
@@ -89,7 +89,7 @@ describe('the Settings model (settingsModel.ts)', () => {
   it.each(PLACEMENT.map((entry) => [entry.name, entry]))('places the issues of %s on the fields, pages and playbook fields it placed their messages on by their text', (_name, entry) => {
     const forum = [{ key: 'board', label: 'Board', type: 'text' }, { key: 'limit', label: 'Limit', type: 'integer' }];
     const state = new EditorState(parseConfig(config(entry.value, {
-      providerSettings: PROVIDER_SETTINGS,
+      harnessSettings: HARNESS_SETTINGS,
       sourceKinds: entry.plugins === 'forum' ? ['github', 'zoho', 'forum'] : ['github', 'zoho'],
       sourceFields: entry.plugins === 'forum' ? { ...SOURCE_FIELDS, forum } : SOURCE_FIELDS,
     })));
@@ -158,8 +158,8 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(bar(state)).toMatchObject({ status: '', shown: false, buttons: false });
     state.issues = [issue('sessions', 'x')];
     expect(bar(state)).toMatchObject({ status: '1 error', shown: true, buttons: false });
-    state.issues = [{ path: 'playbooks.dev:triage.provider', message: 'The provider is ignored on a triage playbook.', scope: 'warning' }];
-    expect(bar(state)).toMatchObject({ status: '', shown: true, buttons: false, warnings: ['The provider is ignored on a triage playbook.'] });
+    state.issues = [{ path: 'playbooks.dev:triage.harness', message: 'The harness is ignored on a triage playbook.', scope: 'warning' }];
+    expect(bar(state)).toMatchObject({ status: '', shown: true, buttons: false, warnings: ['The harness is ignored on a triage playbook.'] });
     state.issues = [];
     state.setDraft({ sessions: { concurrency: 3 } });
     expect(bar(state)).toMatchObject({ status: 'Unsaved changes', shown: true, buttons: true, canSave: true });
@@ -217,5 +217,18 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(state.changedOnDisk).toBe(true);
     state.refresh(parseConfig(config({ sessions: { concurrency: 3 } }, { settings: { path: 'p', version: 'v3', value: { sessions: { concurrency: 3 } }, error: null } })));
     expect(state.draft).toBeNull();
+  });
+});
+
+describe("a draft's empty harness objects", () => {
+  it('read as no change and are not saved, while an empty source keeps its defaults', () => {
+    const file = { sources: { board: {} }, sessions: { installHooks: false } };
+    const state = new EditorState(parseConfig({ settings: { path: 'settings.json', version: 'v1', value: file }, configDir: 'C:/config' }));
+
+    state.setDraft(setAt(setAt(file, 'harnesses.claude.model', 'opus'), 'harnesses.claude.model', undefined));
+
+    expect(state.dirty).toBe(false);
+    expect(withoutEmptyHarnesses({ ...file, harnesses: { claude: {}, codex: { model: 'gpt-6' } }, models: { default: {} } })).toEqual({ ...file, harnesses: { codex: { model: 'gpt-6' } } });
+    expect(withoutEmptyHarnesses({ ...file, harnesses: { claude: {} } })).toEqual(file);
   });
 });

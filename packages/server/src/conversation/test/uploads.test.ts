@@ -160,7 +160,7 @@ describe('the upload command', () => {
 
     // An earlier session the page shows read-only takes none.
     refuses = null;
-    store.sessions.insertSession(session({ id: 's4', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: VIEW_NOW + 1 }) as StoredSession);
+    store.sessions.insertSession(session({ id: 's4', workItemId: 3, cwd: 'D:/w3', harnessRecord: heldRecord(true), startedAt: VIEW_NOW + 1 }) as StoredSession);
     scopes.update(view.view);
     scopes.select(page, 3, 's3');
     expect(await upload(page, scopes.scope(page)!.scopeGen, 'c.txt', Buffer.from('c'))).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });

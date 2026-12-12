@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
-import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/provider';
-import { codexProvider, codexStopTarget } from '../../provider.js';
-import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../../provider.js';
+import type { HarnessEvent, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/harness';
+import { codexHarness, codexStopTarget } from '../../harness.js';
+import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../../harness.js';
 import type { ThreadResumePorts } from '../threadResume.js';
 import type { CodexStopPorts } from '../threadStop.js';
 import { threadRecord } from '../../sessions/record.js';
@@ -12,18 +12,18 @@ const T0 = 10 * IDLE_MS;
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: T0,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: T0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: threadRecord(null), launchId: 'launch-1', ...patch,
+    retiredIds: [], harnessRecord: threadRecord(null), launchId: 'launch-1', ...patch,
   };
 }
 
-/** Codex as a provider over stored sessions, with the ends a test marks running, and a holder list of typed-in terminals. */
+/** Codex as a harness over stored sessions, with the ends a test marks running, and a holder list of typed-in terminals. */
 function codex(...stored: Session[]) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
   const ends = new Set<string>();
   const settled: Array<StopFailure | null> = [];
-  const events: ProviderEvent[] = [];
+  const events: HarnessEvent[] = [];
   const tracked: Array<Promise<void>> = [];
   const order: string[] = [];
   /** The holder's last list: when each live terminal was last typed in. */
@@ -56,10 +56,10 @@ function codex(...stored: Session[]) {
     idleMs: IDLE_MS,
     now: () => clock.now,
   };
-  const provider = codexProvider({ conversation: {} as never, exec: vi.fn(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts, runners: { thread } as unknown as CodexRunnerPorts, titles: { title: () => null } });
-  const stop = (action: StopAction) => provider.stop(action, async (failure) => void (order.push('settled'), settled.push(failure)));
+  const harness = codexHarness({ conversation: {} as never, exec: vi.fn(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts, runners: { thread } as unknown as CodexRunnerPorts, titles: { title: () => null } });
+  const stop = (action: StopAction) => harness.stop(action, async (failure) => void (order.push('settled'), settled.push(failure)));
 
-  return { provider, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread };
+  return { harness, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread };
 }
 
 const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ ...codexStopTarget(stored)!, reason });
@@ -77,11 +77,11 @@ describe("Codex's stop", () => {
   });
 
   it('settles the stop of a session an earlier server ran with codex exec at once, sending its ID to no thread', async () => {
-    const old = session({ providerRecord: null, nativeSessionId: 'exec-1', shortId: 'exec-1', state: 'running' });
+    const old = session({ harnessRecord: null, nativeSessionId: 'exec-1', shortId: 'exec-1', state: 'running' });
     const c = codex(old);
 
-    // The flow stops a session its provider gives no target by its IDs alone.
-    await c.stop({ sessionId: 's1', provider: 'codex', shortId: 'exec-1', reason: 'operator' });
+    // The flow stops a session its harness gives no target by its IDs alone.
+    await c.stop({ sessionId: 's1', harness: 'codex', shortId: 'exec-1', reason: 'operator' });
     expect(c.thread.stop).not.toHaveBeenCalled();
     expect(c.consoles.end).not.toHaveBeenCalled();
     expect(c.settled).toEqual([null]);
@@ -111,10 +111,10 @@ describe("Codex's stop", () => {
 
 describe("Codex's release on the minute timer", () => {
   it('releases a thread idle past the limit, and not one idle for less, releasing or not a thread', () => {
-    const c = codex(session({ id: 'due' }), session({ id: 'recent', stateAt: T0 + 1 }), session({ id: 'releasing', releasing: true }), session({ id: 'running', state: 'running' }), session({ id: 'old', providerRecord: null }));
+    const c = codex(session({ id: 'due' }), session({ id: 'recent', stateAt: T0 + 1 }), session({ id: 'releasing', releasing: true }), session({ id: 'running', state: 'running' }), session({ id: 'old', harnessRecord: null }));
 
     c.clock.now = T0 + IDLE_MS;
-    c.provider.wake?.();
+    c.harness.wake?.();
     expect(c.events).toEqual([{ type: 'idle-release', sessionId: 'due' }]);
     expect(c.tracked).toEqual([]);
   });
@@ -126,7 +126,7 @@ describe("Codex's release on the minute timer", () => {
     c.listed.set('typed', T0 - 1).set('quiet', null);
     // The fresh list shows a key typed since the last one.
     c.fresh.set('typed', T0 + 10).set('quiet', null);
-    c.provider.wake?.();
+    c.harness.wake?.();
     expect(c.events).toEqual([]);
     await Promise.all(c.tracked);
     expect(c.events).toEqual([{ type: 'idle-release', sessionId: 'quiet' }]);
@@ -137,7 +137,7 @@ describe("Codex's release on the minute timer", () => {
 
     c.unended.push('s1', 'gone', 'ending');
     c.ends.add('ending');
-    c.provider.wake?.();
+    c.harness.wake?.();
     await Promise.all(c.tracked);
     expect(c.consoles.end.mock.calls).toEqual([['gone']]);
   });

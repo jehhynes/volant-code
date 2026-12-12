@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Ticket } from '../../model.js';
 import { parsePlaybooks } from '../../settings/playbook.js';
 import type { TaskPlaybook, TriagePlaybook } from '../../settings/playbook.js';
-import { STUB_PROVIDERS } from '../../providers/test/providers.js';
+import { STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 import { AUTO_START_OFF, lastActedOn, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
 import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../triage.js';
 
@@ -83,13 +83,13 @@ const FAILED_FACT: TriageFact = { type: 'triage-failed', error: 'The classifier 
 describe('start', () => {
   it('runs a triage playbook and warns at the path of each ignored task key', () => {
     const taskKeys = {
-      autoStart: true, requiresWorktree: false, provider: 'beta', permissionMode: 'bold', model: 'example',
+      autoStart: true, requiresWorktree: false, harness: 'beta', permissionMode: 'bold', model: 'example',
       reports: [], approvalSends: false, returnOf: [], focus: null,
     };
     const { playbooks, errors, warnings } = parsePlaybooks({
       'support:triage': { description: 'Classify', kind: 'triage', template: 'Choose one of {{playbooks}}.', rates: true, ...taskKeys },
       'support:case': { description: 'Handle a case', template: 'Investigate.' },
-    }, STUB_PROVIDERS);
+    }, STUB_HARNESSES);
 
     const expected = Object.keys(taskKeys).map((key) => {
       const path = `playbooks.support:triage.${key}`;

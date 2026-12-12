@@ -1,17 +1,17 @@
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Approval, Session as StoredSession } from '@volant/domain/model';
-import { BUILT_IN_PROVIDERS } from './providers.js';
+import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { PoolView, Snapshot, WorkItemView } from '../read-model/snapshot.js';
-import type { HistoryProviders } from '../read-model/history.js';
-import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
+import type { HistoryHarnesses } from '../read-model/history.js';
+import { HARNESS_LABELS, HARNESSES } from './helpers.js';
 import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 
 // Fixtures for the rows and the read model, which build from a snapshot.
 
-/** History's providers: the built-in ones' views and labels. */
-export const HISTORY_PROVIDERS: HistoryProviders = {
-  view: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
-  label: (id) => BUILT_IN_PROVIDERS.find(([one]) => one === id)?.[1].label ?? id,
+/** History's harnesses: the built-in ones' views and labels. */
+export const HISTORY_HARNESSES: HistoryHarnesses = {
+  view: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
+  label: (id) => BUILT_IN_HARNESSES.find(([one]) => one === id)?.[1].label ?? id,
 };
 
 export const NOW = Date.UTC(2026, 9, 3, 12);
@@ -21,7 +21,7 @@ export type Triage = NonNullable<WorkItemView['triage']>;
 type ConversationState = NonNullable<WorkItemView['state']>;
 
 /**
- * A session as rows show it, with its provider's view of it from `patch` too. The view is not enumerable, so a test can store the session as it is
+ * A session as rows show it, with its harness's view of it from `patch` too. The view is not enumerable, so a test can store the session as it is
  * and compare it with a stored one.
  */
 export function session(patch: Partial<Session> = {}): Session {
@@ -29,7 +29,7 @@ export function session(patch: Partial<Session> = {}): Session {
     id: 's1',
     workItemId: 1,
     kind: 'task',
-    provider: 'claude',
+    harness: 'claude',
     nativeSessionId: 'aaaa1111-native',
     shortId: 'aaaa1111',
     cwd: 'D:/git/widgets',
@@ -45,7 +45,7 @@ export function session(patch: Partial<Session> = {}): Session {
     ...patch,
   };
 
-  return Object.defineProperty(stored, 'view', { value: patch.view ?? sessionViewOf(BUILT_IN_PROVIDERS, stored), enumerable: false }) as Session;
+  return Object.defineProperty(stored, 'view', { value: patch.view ?? sessionViewOf(BUILT_IN_HARNESSES, stored), enumerable: false }) as Session;
 }
 
 /** A work item's approval of `/publish`, with no summary or draft unless the patch gives them. */
@@ -87,8 +87,8 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     reopenable: true,
     playbookChoices: [],
     waits: [],
-    providerLabels: PROVIDER_LABELS,
-    latestProvider: patch.sessions?.at(-1)?.provider ?? 'claude',
+    harnessLabels: HARNESS_LABELS,
+    latestHarness: patch.sessions?.at(-1)?.harness ?? 'claude',
     limitContinues: patch.sessions?.at(-1)?.view.limitContinues ?? null,
     repository: null,
     ...patch,
@@ -115,7 +115,7 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
     configDir: 'C:\\Users\\me\\.claude\\volant',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
     repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: {} },
-    providers: PROVIDERS,
+    harnesses: HARNESSES,
     repoNames: {},
     ...patch,
   };

@@ -1,6 +1,6 @@
 import type { PermissionAnswer, PermissionEnd, PermissionRequest } from '../contract/permission.js';
 
-/** Control characters other than tabs and line breaks, which a provider whose field takes one line turns into spaces before it checks. */
+/** Control characters other than tabs and line breaks, which a harness whose field takes one line turns into spaces before it checks. */
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
 
 /** Why the operator's answer cannot go to the request as it stands, or null when it can (design §8.2). */

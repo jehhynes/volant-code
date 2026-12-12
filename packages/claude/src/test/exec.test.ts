@@ -34,6 +34,6 @@ describe('failureOf', () => {
     const missing = { code: null, stdout: '', stderr: '', missing: true, timedOut: false };
 
     expect(failureOf('/usr/bin/node', missing, 1000, { notFound: '/usr/bin/node was not found.' })).toBe('/usr/bin/node was not found.');
-    expect(failureOf('claude', missing, 1000)).toBe('Claude Code was not found at claude. Install it or set sessions.claudePath.');
+    expect(failureOf('claude', missing, 1000)).toBe('Claude Code was not found at claude. Install it or set harnesses.claude.path.');
   });
 });

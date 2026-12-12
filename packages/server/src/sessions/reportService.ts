@@ -3,7 +3,7 @@ import type { SessionQueries } from '../db/sessions.js';
 import { pathKeyOn } from '../db/work.js';
 import type { WorkQueries } from '../db/work.js';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { ReportReaders, ReportTool } from '@volant/domain/reports/reports';
 import type { Session, Ticket } from '@volant/domain/model';
 import type { Registry } from '@volant/shared/registry';
@@ -27,7 +27,7 @@ export interface ReportServiceDeps {
   work: Pick<WorkQueries, 'workItem' | 'ticket' | 'worktreesFor'>;
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
-  providers: Pick<Registry<Pick<ProviderKind, 'instructions' | 'restore' | 'session'>>, 'get'>;
+  harnesses: Pick<Registry<Pick<HarnessKind, 'instructions' | 'restore' | 'session'>>, 'get'>;
   sources: Pick<SourcesService, 'source' | 'read' | 'withAssignment'>;
   starts: Pick<SessionStarts, 'unsettled' | 'reconcile'>;
   git: Git;
@@ -67,18 +67,18 @@ export class ReportService {
     return `${this.deps.nodePath()} "${this.deps.volantFolder.replaceAll('\\', '/')}/server.js" report`;
   }
 
-  /** The session's report contract, closed by its provider's paragraph on how to ask the operator. */
+  /** The session's report contract, closed by its harness's paragraph on how to ask the operator. */
   sessionContract(session: Session): string {
-    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.providers.get(session.provider)?.instructions.ask ?? null, this.deps.reports);
+    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.harnesses.get(session.harness)?.instructions.ask ?? null, this.deps.reports);
   }
 
   /**
-   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its provider says.
+   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its harness says.
    * Null for none, and for an ID no session has.
    */
   contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
     const session = this.deps.sessions.sessionByNativeId(nativeSessionId);
-    const restored = session === null ? null : (this.deps.providers.get(session.provider)?.restore(session, source) ?? null);
+    const restored = session === null ? null : (this.deps.harnesses.get(session.harness)?.restore(session, source) ?? null);
 
     if (restored !== null) {
       this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Volant Code's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
@@ -104,7 +104,7 @@ export class ReportService {
   }
 
   /**
-   * A report from the `report` command, with the caller's variables its session's provider tells the reporting copy by. A worktree must be one
+   * A report from the `report` command, with the caller's variables its session's harness tells the reporting copy by. A worktree must be one
    * `git worktree list` shows in that path.
    */
   async report(body: ReportBody, environment: Readonly<Record<string, string>> = {}): Promise<{ refused: string | null }> {
@@ -165,11 +165,11 @@ export class ReportService {
     }
   }
 
-  /** Why the caller whose variables `environment` holds may not report for the session: its provider alone judges. */
+  /** Why the caller whose variables `environment` holds may not report for the session: its harness alone judges. */
   private callerRefused(sessionId: string, environment: Readonly<Record<string, string>>): string | null {
     const session = this.deps.sessions.session(sessionId);
 
-    return session === null ? null : (sessionOpsOf(this.deps.providers, session).authorizeReport?.(environment) ?? null);
+    return session === null ? null : (sessionOpsOf(this.deps.harnesses, session).authorizeReport?.(environment) ?? null);
   }
 
   /** The reads the report tools' checks use. */

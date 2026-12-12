@@ -7,7 +7,7 @@ import { SETUP_AT_LIMIT } from '@volant/domain/transitions/limit';
 import { applySchedules } from '../transitions/scheduleStore.js';
 import { sourceCommand } from './sourceCommands.js';
 import type { RunScheduleEvent } from '@volant/domain/transitions/schedule';
-import type { Provider, Session } from '@volant/domain/model';
+import type { Harness, Session } from '@volant/domain/model';
 import { Refusal } from '@volant/domain/transitions/domain';
 import type { Applied, Made } from '@volant/domain/transitions/domain';
 import type { ApproveEvent } from '@volant/domain/transitions/approval';
@@ -27,7 +27,7 @@ import type { OperatorActionEvent } from '@volant/domain/transitions/operatorAct
 import { applyOperatorAction, wakeSnoozes } from '../transitions/operatorActionsStore.js';
 import { applyDelete } from '../transitions/deletionStore.js';
 import type { DeleteEvent } from '@volant/domain/transitions/deletion';
-import type { StopTarget } from '@volant/domain/contract/provider';
+import type { StopTarget } from '@volant/domain/contract/harness';
 import { applySessionReport } from '../reports/reportsStore.js';
 import { applyClaim, releaseUnownedClaims } from '../transitions/claimStore.js';
 import type { ClaimEvent } from '../transitions/claimStore.js';
@@ -86,15 +86,15 @@ export type FlowAction = TriageAction | StartSession | StopSession;
 
 export interface FlowContext extends StartConfig {
   now: number;
-  /** Why the operator's choice of `provider` is refused, such as one that is not registered; null when it is not. */
-  providerRefusal(provider: Provider): string | null;
-  /** Why an interactive session cannot start in `provider` now (ProviderKind.interactiveRefusal); null when it can. */
-  interactiveRefusal(provider: Provider): string | null;
-  /** How the session's provider holds it and what the session waits on (ProviderKind.view). */
+  /** Why the operator's choice of `harness` is refused, such as one that is not registered; null when it is not. */
+  harnessRefusal(harness: Harness): string | null;
+  /** Why an interactive session cannot start in `harness` now (HarnessKind.interactiveRefusal); null when it can. */
+  interactiveRefusal(harness: Harness): string | null;
+  /** How the session's harness holds it and what the session waits on (HarnessKind.view). */
   view(session: Session): FlowView;
-  /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
+  /** What stops `session`, from its harness (HarnessKind.stopTarget); null for none or an unknown harness. */
   stopTarget(session: Session): StopTarget | null;
-  /** Why the session takes no message from the page, from its provider's view; null when it takes one. */
+  /** Why the session takes no message from the page, from its harness's view; null when it takes one. */
   refusesMessages?(session: Session): string | null;
   /** Whether the session's conversation holds a question card no message has answered yet; none without it. */
   questionCard?(sessionId: string): boolean;
@@ -186,10 +186,10 @@ class Flow {
       report: context.report,
       reports: context.reports,
       newSessionId: () => context.newSessionId(),
-      prepare: (provider, mode) => context.prepare(provider, mode),
-      modes: (provider) => context.modes(provider),
-      providerSettings: (provider) => context.providerSettings(provider),
-      instructions: (provider) => context.instructions(provider),
+      prepare: (harness, mode) => context.prepare(harness, mode),
+      modes: (harness) => context.modes(harness),
+      harnessSettings: (harness) => context.harnessSettings(harness),
+      instructions: (harness) => context.instructions(harness),
       isFolder: (path) => context.isFolder(path),
       stopTarget: (session) => context.stopTarget(session),
       view: (session) => context.view(session),
@@ -202,7 +202,7 @@ class Flow {
     const { store, context, writes } = this;
     const now = context.now;
     const command = sourceCommand(event);
-    if (command !== null) return this.applied(command.apply(store, event, { now, schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, providerRefusal: (provider) => (provider === undefined ? null : context.providerRefusal(provider)) }));
+    if (command !== null) return this.applied(command.apply(store, event, { now, schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, harnessRefusal: (harness) => (harness === undefined ? null : context.harnessRefusal(harness)) }));
     switch (event.type) {
       case 'poll':
         return applyPoll(store, event, writes);
@@ -253,8 +253,8 @@ class Flow {
       case 'worktree-found':
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
-        const provider = event.provider ?? context.settings.sessions.provider;
-        this.applied(applyNewSession(store, event, (event.provider === undefined ? null : context.providerRefusal(provider)) ?? context.interactiveRefusal(provider), now));
+        const harness = event.harness ?? context.settings.models.default.harness;
+        this.applied(applyNewSession(store, event, (event.harness === undefined ? null : context.harnessRefusal(harness)) ?? context.interactiveRefusal(harness), now));
         startSession(store, writes, store.work.workItem(this.made!.workItemId)!);
         return;
       }
@@ -264,8 +264,8 @@ class Flow {
             store,
             {
               ...writes,
-              providerRefusal: (provider) => context.providerRefusal(provider),
-              interactiveRefusal: (provider) => context.interactiveRefusal(provider),
+              harnessRefusal: (harness) => context.harnessRefusal(harness),
+              interactiveRefusal: (harness) => context.interactiveRefusal(harness),
               stop: (stop) => applyStop(store, writes, stop, { resuming: (sessionId) => context.resuming?.(sessionId) === true, guarded: (sessionId) => context.guarded?.(sessionId) === true }),
             },
             event,
@@ -284,7 +284,7 @@ class Flow {
       case 'reopen':
         return refuseWith(applyReopen(store, now, event));
       case 'retry':
-        return refuseWith(applyRetry(store, { ...writes, providerRefusal: (provider) => context.providerRefusal(provider) }, event));
+        return refuseWith(applyRetry(store, { ...writes, harnessRefusal: (harness) => context.harnessRefusal(harness) }, event));
       case 'stop':
         return refuseWith(applyStop(store, writes, event, { resuming: (sessionId) => context.resuming?.(sessionId) === true, guarded: (sessionId) => context.guarded?.(sessionId) === true }));
       case 'delete': {

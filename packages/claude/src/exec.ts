@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
-import type { ExecResult } from '@volant/domain/contract/provider';
+import type { ExecResult } from '@volant/domain/contract/harness';
 import { executableDirOnPath } from '@volant/core/exec';
 
 export { cliEnvironment, spawnExec } from '@volant/core/exec';
-export type { Exec, ExecOptions, ExecResult } from '@volant/domain/contract/provider';
+export type { Exec, ExecOptions, ExecResult } from '@volant/domain/contract/harness';
 
 /** The message for a Claude Code CLI the server could not find. */
 export function claudeNotFound(claudePath: string): string {
-  return `Claude Code was not found at ${claudePath}. Install it or set sessions.claudePath.`;
+  return `Claude Code was not found at ${claudePath}. Install it or set harnesses.claude.path.`;
 }
 
 /**
@@ -46,7 +46,7 @@ function resultText(stdout: string): string | null {
   return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
 }
 
-/** The variables every Claude Code run gets: an absolute `sessions.claudePath`'s directory first on PATH. */
+/** The variables every Claude Code run gets: an absolute `harnesses.claude.path`'s directory first on PATH. */
 export function claudeEnvironment(claudePath: string): Record<string, string> {
   return executableDirOnPath(claudePath);
 }

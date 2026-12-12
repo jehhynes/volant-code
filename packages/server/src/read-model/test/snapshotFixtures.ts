@@ -1,8 +1,8 @@
-import { DEFAULT_SETTINGS } from '../../test/providers.js';
+import { DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { adhocIdentity } from '@volant/domain/sources/builtInSources';
 import { Store } from '../../db/store.js';
 import type { SnapshotInputs } from '../snapshot.js';
-import { PROVIDERS } from '../../test/helpers.js';
+import { HARNESSES } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
@@ -24,7 +24,7 @@ export const inputs = (): SnapshotInputs => ({
   hookErrors: { claude: null, codex: null },
   sourceErrors: {},
   kinds: {},
-  providers: PROVIDERS,
+  harnesses: HARNESSES,
   now: T0,
   configDir: 'C:/cfg',
 });

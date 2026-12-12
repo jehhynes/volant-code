@@ -1,47 +1,101 @@
 import { describe, expect, it } from 'vitest';
-import { parseSettings as parseIssues } from '../settings.js';
-import type { ProviderDeclarations } from '../../contract/provider.js';
-import { PROVIDERS, STUB_PROVIDERS } from '../../providers/test/providers.js';
+import { parseSettings as parseIssues, withCurrentKeys } from '../settings.js';
+import type { HarnessDeclarations } from '../../contract/harness.js';
+import { HARNESSES, STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 
 /** The parse with each issue as its message, as most of these tests read it; the paths and scopes have tests of their own. */
-function parseSettings(text: string, providers: ProviderDeclarations) {
-  const result = parseIssues(text, providers);
+function parseSettings(text: string, harnesses: HarnessDeclarations) {
+  const result = parseIssues(text, harnesses);
 
   return 'errors' in result ? { errors: result.errors.map((issue) => issue.message) } : result;
 }
 
 describe('parseSettings', () => {
-  it('reads the settings each registered provider declares by their type, and takes the first provider as the default agent', () => {
-    const sessions = (value: unknown) => {
-      const result = parseSettings(JSON.stringify({ sessions: value }), STUB_PROVIDERS);
+  it('reads the settings each registered harness declares under its own ID, and takes the first harness as the default', () => {
+    const read = (value: unknown) => {
+      const result = parseSettings(JSON.stringify(value), STUB_HARNESSES);
 
-      return 'settings' in result ? result.settings.sessions : result;
+      return 'settings' in result ? { harness: result.settings.models.default.harness, harnesses: result.settings.harnesses, sessions: result.settings.sessions } : result;
     };
 
-    expect(sessions({})).toEqual({ provider: 'acme', concurrency: 2, acmePath: 'acme', acme: { mode: 'careful', fast: false, model: '' }, betaMode: 'careful', nodePath: 'node', installHooks: true, autoStart: true });
-    expect(sessions({ provider: 'beta', acmePath: '/opt/acme', acme: { mode: 'bold', fast: true, model: 'acme-2' } })).toMatchObject({ provider: 'beta', acmePath: '/opt/acme', acme: { mode: 'bold', fast: true, model: 'acme-2' } });
-    // The built-in providers' keys are not settings without them.
-    expect(sessions({ provider: 'claude', model: 'opus', codex: {}, acme: { mode: 'wild', speed: 1, fast: 'yes' }, acmePath: '' })).toEqual({
+    expect(read({})).toEqual({
+      harness: 'acme',
+      harnesses: { acme: { path: 'acme', mode: 'careful', fast: false, model: '' }, beta: { mode: 'careful' } },
+      sessions: { concurrency: 2, nodePath: 'node', installHooks: true, autoStart: true },
+    });
+    // Two harnesses declare `mode`; each keeps its own.
+    expect(read({ models: { default: { harness: 'beta' } }, harnesses: { acme: { path: '/opt/acme', mode: 'bold', fast: true, model: 'acme-2' }, beta: { mode: 'careful' } } })).toMatchObject({
+      harness: 'beta',
+      harnesses: { acme: { path: '/opt/acme', mode: 'bold', fast: true, model: 'acme-2' }, beta: { mode: 'careful' } },
+    });
+    // The built-in harnesses' keys are not settings without them.
+    expect(read({ models: { default: { harness: 'claude', model: 'x' } }, harnesses: { codex: {}, acme: { mode: 'wild', speed: 1, fast: 'yes', path: '' } }, sessions: { model: 'opus' } })).toEqual({
       errors: [
         'sessions.model is not a setting.',
-        'sessions.codex is not a setting.',
-        'sessions.acme.speed is not a setting.',
-        'sessions.provider must be one of acme, beta.',
-        'sessions.acmePath must be a path.',
-        'sessions.acme.mode must be one of careful, bold.',
-        'sessions.acme.fast must be true or false.',
+        'models.default.model is not a setting.',
+        'models.default.harness must be one of acme, beta.',
+        'harnesses.codex is not a setting.',
+        'harnesses.acme.speed is not a setting.',
+        'harnesses.acme.path must be a path.',
+        'harnesses.acme.mode must be one of careful, bold.',
+        'harnesses.acme.fast must be true or false.',
       ],
     });
-    expect(sessions({ acme: 'on' })).toEqual({ errors: ['sessions.acme must be an object.'] });
-    expect(parseSettings('{}', [])).toMatchObject({ settings: { sessions: { provider: '', concurrency: 2 } } });
-    expect(parseSettings('{"sessions":{"provider":"acme"}}', [])).toEqual({ errors: ['sessions.provider must be one of .'] });
+    expect(read({ harnesses: { acme: 'on' } })).toEqual({ errors: ['harnesses.acme must be an object.'] });
+    expect(parseSettings('{}', [])).toMatchObject({ settings: { models: { default: { harness: '' } }, harnesses: {}, sessions: { concurrency: 2 } } });
+    expect(parseSettings('{"models":{"default":{"harness":"acme"}}}', [])).toEqual({ errors: ['models.default.harness must be one of .'] });
+  });
+
+  it("reads a harness's older keys in sessions where its own are not set, and warns when both are", () => {
+    const older = { sessions: { provider: 'beta', acmePath: '/opt/acme', acme: { mode: 'bold', model: 'acme-1' }, betaMode: 'careful' } };
+    const result = parseIssues(JSON.stringify(older), STUB_HARNESSES);
+
+    expect(result).toMatchObject({ settings: { models: { default: { harness: 'beta' } }, harnesses: { acme: { path: '/opt/acme', mode: 'bold', fast: false, model: 'acme-1' }, beta: { mode: 'careful' } } }, warnings: [] });
+
+    const both = parseIssues(JSON.stringify({ ...older, models: { default: { harness: 'acme' } }, harnesses: { acme: { mode: 'careful' } } }), STUB_HARNESSES);
+
+    expect(both).toMatchObject({ settings: { models: { default: { harness: 'acme' } }, harnesses: { acme: { path: '/opt/acme', mode: 'careful', model: 'acme-1' } } } });
+    expect('warnings' in both ? both.warnings : []).toEqual([
+      { path: 'sessions.provider', message: 'sessions.provider is ignored because models.default.harness is set; remove it.', scope: 'warning' },
+      { path: 'sessions.acme.mode', message: 'sessions.acme.mode is ignored because harnesses.acme.mode is set; remove it.', scope: 'warning' },
+    ]);
+    // An older key is checked where it is, and an older nested section's unknown key is still refused.
+    expect(parseSettings(JSON.stringify({ sessions: { acmePath: '', acme: { speed: 1 } } }), STUB_HARNESSES)).toEqual({ errors: ['sessions.acme.speed is not a setting.', 'sessions.acmePath must be a path.'] });
+  });
+
+  it('moves the older keys to the current ones for Settings, keeping a current key that is set, and the result reads the same', () => {
+    const older = {
+      sessions: { provider: 'beta', concurrency: 3, acmePath: '/opt/acme', acme: { mode: 'bold', model: 'acme-1' }, betaMode: 'careful' },
+      harnesses: { acme: { model: 'acme-2' } },
+      playbooks: { 'dev:a': { description: 'A', provider: 'acme', template: 'x' }, 'dev:b': { description: 'B', provider: 'acme', harness: 'beta', template: 'x' } },
+      web: { remoteHosts: ['pc.tailnet.ts.net'] },
+    };
+    const current = withCurrentKeys(older, STUB_HARNESSES);
+
+    expect(current).toEqual({
+      sessions: { concurrency: 3 },
+      models: { default: { harness: 'beta' } },
+      harnesses: { acme: { model: 'acme-2', path: '/opt/acme', mode: 'bold' }, beta: { mode: 'careful' } },
+      playbooks: { 'dev:a': { description: 'A', harness: 'acme', template: 'x' }, 'dev:b': { description: 'B', harness: 'beta', template: 'x' } },
+      web: { allowedHosts: ['pc.tailnet.ts.net'] },
+    });
+
+    const before = parseIssues(JSON.stringify(older), STUB_HARNESSES);
+    const after = parseIssues(JSON.stringify(current), STUB_HARNESSES);
+
+    expect('settings' in after && after.settings).toEqual('settings' in before && before.settings);
+    expect('warnings' in after && after.warnings).toEqual([]);
+    // A value of the wrong shape is left for the parse to report.
+    expect(withCurrentKeys({ sessions: { acmePath: 'x' }, harnesses: 'none' }, STUB_HARNESSES)).toEqual({ sessions: { acmePath: 'x' }, harnesses: 'none' });
   });
 
   it('fills defaults for an empty object', () => {
-    expect(parseSettings('{}', PROVIDERS)).toEqual({
+    expect(parseSettings('{}', HARNESSES)).toEqual({
       settings: {
         plugins: [],
-        sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claude: { mode: 'terminal' }, claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, autoStart: true, codeMode: false },
+        sessions: { concurrency: 2, nodePath: 'node', installHooks: true, autoStart: true },
+        models: { default: { harness: 'claude' } },
+        harnesses: { claude: { model: '', permissionMode: 'auto', mode: 'terminal', path: 'claude', codeMode: false }, codex: { path: 'codex', model: '', permissionMode: 'auto' } },
         triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
         repos: [],
         sources: {},
@@ -55,12 +109,12 @@ describe('parseSettings', () => {
   });
 
   it('allows all as a source name after volume reporting was removed', () => {
-    expect(parseSettings(JSON.stringify({ sources: { all: { kind: 'zoho' } } }), PROVIDERS)).toMatchObject({ settings: { sources: { all: { kind: 'zoho' } } } });
+    expect(parseSettings(JSON.stringify({ sources: { all: { kind: 'zoho' } } }), HARNESSES)).toMatchObject({ settings: { sources: { all: { kind: 'zoho' } } } });
   });
 
   it('refuses plugins that are not a list of absolute or ~ paths', () => {
     for (const plugins of ['D:/plugins/forum.js', [1], ['plugins/forum.js'], ['']]) {
-      expect(parseSettings(JSON.stringify({ plugins }), PROVIDERS)).toEqual({ errors: ['plugins must list module paths, each absolute or starting with ~.'] });
+      expect(parseSettings(JSON.stringify({ plugins }), HARNESSES)).toEqual({ errors: ['plugins must list module paths, each absolute or starting with ~.'] });
     }
   });
 
@@ -68,7 +122,9 @@ describe('parseSettings', () => {
     const result = parseSettings(
       JSON.stringify({
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js', 'D:/plugins/desk.js'],
-        sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claude: { mode: 'terminal' }, claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
+        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, autoStart: false },
+        models: { default: { harness: 'codex' } },
+        harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6' } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
@@ -76,13 +132,15 @@ describe('parseSettings', () => {
         },
         alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
-      }), PROVIDERS
+      }), HARNESSES
     );
 
     expect(result).toEqual({
       settings: {
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js'],
-        sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claude: { mode: 'terminal' }, claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, autoStart: false, codeMode: true },
+        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, autoStart: false },
+        models: { default: { harness: 'codex' } },
+        harnesses: { claude: { model: 'opus', permissionMode: 'acceptEdits', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true }, codex: { path: '/opt/codex/bin/codex', model: 'gpt-6', permissionMode: 'plan' } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
@@ -107,7 +165,7 @@ describe('parseSettings', () => {
 
   it('reads the fold reply details setting and defaults it to off', () => {
     const fold = (web: Record<string, unknown>) => {
-      const result = parseSettings(JSON.stringify({ web }), PROVIDERS);
+      const result = parseSettings(JSON.stringify({ web }), HARNESSES);
 
       return 'settings' in result ? result.settings.web.foldReplyDetails : result.errors;
     };
@@ -118,7 +176,7 @@ describe('parseSettings', () => {
   });
 
   it('reads the hold-to-talk key in its usual form, and refuses one that types, that the page keeps for itself, or that names no key', () => {
-    const read = (holdToTalkKey: unknown) => parseSettings(JSON.stringify({ web: { holdToTalkKey } }), PROVIDERS);
+    const read = (holdToTalkKey: unknown) => parseSettings(JSON.stringify({ web: { holdToTalkKey } }), HARNESSES);
     const refused = 'web.holdToTalkKey must be a key with Ctrl, Alt or Meta, such as Ctrl+Space, or an F-key; not Enter, Esc, Tab, Backspace or Alt+Space.';
 
     for (const [given, taken] of [['F8', 'F8'], ['cmd+space', 'Meta+Space'], ['Alt+Shift+1', 'Alt+Shift+1'], ['Control+Option+Backquote', 'Ctrl+Alt+Backquote']]) {
@@ -133,15 +191,15 @@ describe('parseSettings', () => {
   });
 
   it('refuses a web port outside 0 to 65535 and other web keys', () => {
-    expect(parseSettings('{"web":{"port":65536,"host":"0.0.0.0"}}', PROVIDERS)).toEqual({ errors: ['web.host is not a setting.', 'web.port must be a whole number from 0 to 65535.'] });
-    expect(parseSettings('{"web":{"port":1.5}}', PROVIDERS)).toEqual({ errors: ['web.port must be a whole number from 0 to 65535.'] });
-    expect(parseSettings('{"web":{"iframeBrowser":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.iframeBrowser must be true or false.'] });
-    expect(parseSettings('{"web":{"messageTimes":1}}', PROVIDERS)).toEqual({ errors: ['web.messageTimes must be true or false.'] });
+    expect(parseSettings('{"web":{"port":65536,"host":"0.0.0.0"}}', HARNESSES)).toEqual({ errors: ['web.host is not a setting.', 'web.port must be a whole number from 0 to 65535.'] });
+    expect(parseSettings('{"web":{"port":1.5}}', HARNESSES)).toEqual({ errors: ['web.port must be a whole number from 0 to 65535.'] });
+    expect(parseSettings('{"web":{"iframeBrowser":"yes"}}', HARNESSES)).toEqual({ errors: ['web.iframeBrowser must be true or false.'] });
+    expect(parseSettings('{"web":{"messageTimes":1}}', HARNESSES)).toEqual({ errors: ['web.messageTimes must be true or false.'] });
   });
 
   it("refuses a background or a scheme's that is not an object, Dim or Blur outside their ranges, and other background keys", () => {
     const errors = (web: unknown) => {
-      const result = parseSettings(JSON.stringify({ web }), PROVIDERS);
+      const result = parseSettings(JSON.stringify({ web }), HARNESSES);
 
       return 'errors' in result ? result.errors : [];
     };
@@ -156,7 +214,7 @@ describe('parseSettings', () => {
 
   it('reads the colour scheme as system, light or dark, system when unset, and refuses any other value or appearance key', () => {
     const read = (web: unknown) => {
-      const result = parseSettings(JSON.stringify({ web }), PROVIDERS);
+      const result = parseSettings(JSON.stringify({ web }), HARNESSES);
 
       return 'settings' in result ? result.settings.web.appearance : result.errors;
     };
@@ -174,7 +232,7 @@ describe('parseSettings', () => {
   });
 
   it("reads each scheme's Dim and Blur on its own, an unset scheme at the defaults", () => {
-    const result = parseSettings(JSON.stringify({ web: { background: { dark: { dim: 40 } } } }), PROVIDERS);
+    const result = parseSettings(JSON.stringify({ web: { background: { dark: { dim: 40 } } } }), HARNESSES);
 
     expect('settings' in result ? result.settings.web.background : result).toEqual({ light: { dim: 60, blur: 24 }, dark: { dim: 40, blur: 24 } });
   });
@@ -183,35 +241,35 @@ describe('parseSettings', () => {
     const hosts = 'web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.';
 
     for (const host of ['pc.tailnet.ts.net:443', 'https://pc.tailnet.ts.net', '100.64.0.1', 'localhost', '', '*.ts.net', 'pc..ts.net']) {
-      expect(parseSettings(JSON.stringify({ web: { allowedHosts: [host] } }), PROVIDERS)).toEqual({ errors: [hosts] });
+      expect(parseSettings(JSON.stringify({ web: { allowedHosts: [host] } }), HARNESSES)).toEqual({ errors: [hosts] });
     }
 
-    expect(parseSettings('{"web":{"allowedHosts":"pc.tailnet.ts.net"}}', PROVIDERS)).toEqual({ errors: [hosts] });
-    expect(parseSettings('{"web":{"allowedLogins":["alex example"]}}', PROVIDERS)).toEqual({ errors: ['web.allowedLogins must be a list of logins without spaces.'] });
-    expect(parseSettings('{"web":{"tailscale":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.tailscale must be true or false.'] });
+    expect(parseSettings('{"web":{"allowedHosts":"pc.tailnet.ts.net"}}', HARNESSES)).toEqual({ errors: [hosts] });
+    expect(parseSettings('{"web":{"allowedLogins":["alex example"]}}', HARNESSES)).toEqual({ errors: ['web.allowedLogins must be a list of logins without spaces.'] });
+    expect(parseSettings('{"web":{"tailscale":"yes"}}', HARNESSES)).toEqual({ errors: ['web.tailscale must be true or false.'] });
   });
 
   it('reads web.remoteHosts and web.remoteLogins as their current names, and gives a warning at the older key when both names are set', () => {
-    expect(parseIssues('{"web":{"remoteHosts":["PC.tail.ts.net"],"remoteLogins":["A@example.com"]}}', PROVIDERS)).toMatchObject({ settings: { web: { allowedHosts: ['pc.tail.ts.net'], allowedLogins: ['a@example.com'] } }, warnings: [] });
-    expect(parseIssues('{"web":{"allowedLogins":["b@example.com"],"remoteLogins":["a@example.com"]}}', PROVIDERS)).toMatchObject({
+    expect(parseIssues('{"web":{"remoteHosts":["PC.tail.ts.net"],"remoteLogins":["A@example.com"]}}', HARNESSES)).toMatchObject({ settings: { web: { allowedHosts: ['pc.tail.ts.net'], allowedLogins: ['a@example.com'] } }, warnings: [] });
+    expect(parseIssues('{"web":{"allowedLogins":["b@example.com"],"remoteLogins":["a@example.com"]}}', HARNESSES)).toMatchObject({
       settings: { web: { allowedLogins: ['b@example.com'] } },
       warnings: [{ path: 'web.remoteLogins', message: 'web.remoteLogins is ignored because web.allowedLogins is set; remove it.', scope: 'warning' }],
     });
-    expect(parseSettings('{"web":{"remoteLogins":["a b"]}}', PROVIDERS)).toEqual({ errors: ['web.allowedLogins must be a list of logins without spaces.'] });
+    expect(parseSettings('{"web":{"remoteLogins":["a b"]}}', HARNESSES)).toEqual({ errors: ['web.allowedLogins must be a list of logins without spaces.'] });
   });
 
   it('refuses a needs-you sound that is not true or false, and the voice section, whose settings moved to alerts and web', () => {
-    expect(parseSettings('{"alerts":{"needsYouSound":"yes"}}', PROVIDERS)).toEqual({ errors: ['alerts.needsYouSound must be true or false.'] });
-    expect(parseSettings('{"voice":{"briefReplies":true,"needsYouSound":false}}', PROVIDERS)).toEqual({ errors: ['settings.voice is not a setting.'] });
+    expect(parseSettings('{"alerts":{"needsYouSound":"yes"}}', HARNESSES)).toEqual({ errors: ['alerts.needsYouSound must be true or false.'] });
+    expect(parseSettings('{"voice":{"briefReplies":true,"needsYouSound":false}}', HARNESSES)).toEqual({ errors: ['settings.voice is not a setting.'] });
   });
 
   it('refuses an alerts.surface outside its choices, and other alerts keys', () => {
-    expect(parseSettings('{"alerts":{"surface":"both","sound":true}}', PROVIDERS)).toEqual({ errors: ['alerts.sound is not a setting.', 'alerts.surface must be one of auto, web, system.'] });
-    expect(parseSettings('{"alerts":"web"}', PROVIDERS)).toMatchObject({ errors: [expect.stringContaining('alerts')] });
+    expect(parseSettings('{"alerts":{"surface":"both","sound":true}}', HARNESSES)).toEqual({ errors: ['alerts.sound is not a setting.', 'alerts.surface must be one of auto, web, system.'] });
+    expect(parseSettings('{"alerts":"web"}', HARNESSES)).toMatchObject({ errors: [expect.stringContaining('alerts')] });
   });
 
   it('fills defaults for a source that sets nothing', () => {
-    expect(parseSettings('{"sources":{"forum":{}}}', PROVIDERS)).toEqual({
+    expect(parseSettings('{"sources":{"forum":{}}}', HARNESSES)).toEqual({
       settings: expect.objectContaining({
         sources: { forum: { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
       }),
@@ -220,8 +278,8 @@ describe('parseSettings', () => {
   });
 
   it('refuses sources.adhoc, whose folder moved to repos, and the old repoRoot keys', () => {
-    expect(parseSettings(JSON.stringify({ sources: { adhoc: {} } }), PROVIDERS)).toEqual({ errors: ['sources.adhoc: list its folder in Settings › Repositories.'] });
-    expect(parseSettings(JSON.stringify({ sources: { github: { repoRoot: 'D:/git/widgets' } }, schedules: { nightly: { playbook: 'ops:x', repoRoot: 'D:/git/widgets' } } }), PROVIDERS)).toEqual({
+    expect(parseSettings(JSON.stringify({ sources: { adhoc: {} } }), HARNESSES)).toEqual({ errors: ['sources.adhoc: list its folder in Settings › Repositories.'] });
+    expect(parseSettings(JSON.stringify({ sources: { github: { repoRoot: 'D:/git/widgets' } }, schedules: { nightly: { playbook: 'ops:x', repoRoot: 'D:/git/widgets' } } }), HARNESSES)).toEqual({
       errors: [
         'sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
         'schedules.nightly.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
@@ -231,7 +289,7 @@ describe('parseSettings', () => {
   });
 
   describe('repos', () => {
-    const repos = (entries: unknown, rest: Record<string, unknown> = {}) => parseIssues(JSON.stringify({ repos: entries, ...rest }), PROVIDERS);
+    const repos = (entries: unknown, rest: Record<string, unknown> = {}) => parseIssues(JSON.stringify({ repos: entries, ...rest }), HARNESSES);
 
     it('reads each entry in order, and lets sources and schedules name one', () => {
       const listed = [
@@ -295,20 +353,20 @@ describe('parseSettings', () => {
   });
 
   it('keeps plain relative folders without trailing slashes or repeats', () => {
-    const parsed = parseSettings('{"sources":{"github":{"explorerFolders":["out/reports/", "tmp", "tmp"]}}}', PROVIDERS);
+    const parsed = parseSettings('{"sources":{"github":{"explorerFolders":["out/reports/", "tmp", "tmp"]}}}', HARNESSES);
 
     expect('settings' in parsed && parsed.settings.sources['github']).toMatchObject({ explorerFolders: ['out/reports', 'tmp'], options: {} });
   });
 
   it('refuses folders that are not plain or are hidden', () => {
     for (const folders of ['"out"', '["../x"]', '["/abs"]', '["C:/x"]', '["a\\\\b"]', '["a//b"]', '[".git"]', '["pkg/node_modules"]', '[""]', '[1]']) {
-      expect(parseSettings(`{"sources":{"github":{"explorerFolders":${folders}}}}`, PROVIDERS)).toEqual({ errors: [expect.stringMatching(/^sources\.github\.explorerFolders must be a list of folders relative to the worktree/)] });
+      expect(parseSettings(`{"sources":{"github":{"explorerFolders":${folders}}}}`, HARNESSES)).toEqual({ errors: [expect.stringMatching(/^sources\.github\.explorerFolders must be a list of folders relative to the worktree/)] });
     }
   });
 
   it('rejects invalid JSON and a non-object', () => {
-    expect(parseSettings('{', PROVIDERS)).toEqual({ errors: [expect.stringMatching(/^settings\.json is not valid JSON: /)] });
-    expect(parseSettings('[]', PROVIDERS)).toEqual({ errors: ['settings.json must contain an object.'] });
+    expect(parseSettings('{', HARNESSES)).toEqual({ errors: [expect.stringMatching(/^settings\.json is not valid JSON: /)] });
+    expect(parseSettings('[]', HARNESSES)).toEqual({ errors: ['settings.json must contain an object.'] });
   });
 
   it('lists every invalid value', () => {
@@ -318,7 +376,7 @@ describe('parseSettings', () => {
         sessions: { provider: 'gemini', concurrency: 11, dailyLimit: 20, permissionMode: 'yolo', model: 3, claudePath: 7, codexPath: '', nodePath: '', codex: { permissionMode: 'manual', model: 1, sandbox: 'x' }, installHooks: 'yes', autoStart: 'off', codeMode: 'on', other: true },
         triage: { concurrency: 0, timeoutSeconds: 1.5 },
         sources: { github: { enabled: 'true', pollIntervalSeconds: 5 }, zoho: 'on' },
-      }), PROVIDERS
+      }), HARNESSES
     );
 
     expect(result).toEqual({
@@ -327,9 +385,12 @@ describe('parseSettings', () => {
         'sessions.dailyLimit is not a setting.',
         'sessions.other is not a setting.',
         'sessions.codex.sandbox is not a setting.',
-        'sessions.provider must be one of claude, codex.',
         'sessions.concurrency must be a whole number from 1 to 10.',
-        // Each provider's settings, in the order it declares them, follow the provider and concurrency.
+        'sessions.nodePath must be a path.',
+        'sessions.installHooks must be true or false.',
+        'sessions.autoStart must be true or false.',
+        // The default harness, then each harness's settings in the order it declares them, follow the shared ones.
+        'sessions.provider must be one of claude, codex.',
         'sessions.model must be a string.',
         'sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
         'sessions.claudePath must be a path.',
@@ -337,9 +398,6 @@ describe('parseSettings', () => {
         'sessions.codexPath must be a path.',
         'sessions.codex.model must be a string.',
         'sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
-        'sessions.nodePath must be a path.',
-        'sessions.installHooks must be true or false.',
-        'sessions.autoStart must be true or false.',
         'triage.concurrency must be a whole number of at least 1.',
         'triage.timeoutSeconds must be a whole number of at least 1.',
         "sources.github.enabled is not a setting; turn a source on and off in the list's header.",
@@ -350,7 +408,7 @@ describe('parseSettings', () => {
   });
 
   it('takes a sessions.nodePath with forward slashes, and refuses one a shell would split or that is not node', () => {
-    const nodePath = (value: string) => parseSettings(JSON.stringify({ sessions: { nodePath: value } }), PROVIDERS);
+    const nodePath = (value: string) => parseSettings(JSON.stringify({ sessions: { nodePath: value } }), HARNESSES);
     const refused = { errors: ['sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.'] };
 
     expect(nodePath('C:\\nodejs\\node.exe')).toMatchObject({ settings: { sessions: { nodePath: 'C:/nodejs/node.exe' } } });
@@ -363,7 +421,7 @@ describe('parseSettings', () => {
   });
 
   it('takes a source\'s kind from its name unless it sets one, so one plugin can read several sources', () => {
-    const result = parseSettings(JSON.stringify({ sources: { github: {}, 'widgets-dashboard': { kind: 'github' } } }), PROVIDERS);
+    const result = parseSettings(JSON.stringify({ sources: { github: {}, 'widgets-dashboard': { kind: 'github' } } }), HARNESSES);
     const sources = 'settings' in result ? result.settings.sources : {};
 
     expect(sources['github']?.kind).toBe('github');
@@ -371,7 +429,7 @@ describe('parseSettings', () => {
   });
 
   it('rejects a source name that is not lowercase letters, digits and hyphens, or is a built-in source', () => {
-    expect(parseSettings(JSON.stringify({ sources: { 'Widgets Dashboard': {}, schedule: {}, adhoc: { kind: 'github' }, kindless: { kind: 3 } } }), PROVIDERS)).toEqual({
+    expect(parseSettings(JSON.stringify({ sources: { 'Widgets Dashboard': {}, schedule: {}, adhoc: { kind: 'github' }, kindless: { kind: 3 } } }), HARNESSES)).toEqual({
       errors: [
         "sources.Widgets Dashboard: a source's name must be lowercase letters, digits and hyphens.",
         'sources.schedule: schedules are set under schedules.',
@@ -382,18 +440,18 @@ describe('parseSettings', () => {
   });
 
   it('rejects a section that is not an object', () => {
-    expect(parseSettings('{"sessions":[]}', PROVIDERS)).toEqual({ errors: ['sessions must be an object.'] });
-    expect(parseSettings('{"sessions":{"codex":"on"}}', PROVIDERS)).toEqual({ errors: ['sessions.codex must be an object.'] });
-    expect(parseSettings('{"playbooks":[]}', PROVIDERS)).toEqual({ errors: ['playbooks must be an object.'] });
+    expect(parseSettings('{"sessions":[]}', HARNESSES)).toEqual({ errors: ['sessions must be an object.'] });
+    expect(parseSettings('{"sessions":{"codex":"on"}}', HARNESSES)).toEqual({ errors: ['sessions.codex must be an object.'] });
+    expect(parseSettings('{"playbooks":[]}', HARNESSES)).toEqual({ errors: ['playbooks must be an object.'] });
   });
 
   it('accepts playbooks without reading them, so an invalid playbook does not reject the file', () => {
-    expect(parseSettings('{"playbooks":{"dev:x":{"reports":"done"}}}', PROVIDERS)).toEqual(parseSettings('{}', PROVIDERS));
+    expect(parseSettings('{"playbooks":{"dev:x":{"reports":"done"}}}', HARNESSES)).toEqual(parseSettings('{}', HARNESSES));
   });
 
   describe('projects', () => {
     const ID = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
-    const projects = (entries: unknown) => parseSettings(JSON.stringify({ projects: entries }), PROVIDERS);
+    const projects = (entries: unknown) => parseSettings(JSON.stringify({ projects: entries }), HARNESSES);
 
     it("reads a project's name, trimmed, and the environment that manages it, its address in the form compared", () => {
       expect(projects({ 'acme-storefront': { name: ' ACME Storefront ', managedBy: { id: ID, address: 'HTTPS://Desktop.Example.ts.net/' } }, 'home-lab': { name: 'Home lab', managedBy: { id: ID } } })).toEqual({
@@ -435,7 +493,7 @@ describe('parseSettings', () => {
       { name: 'research', folder: 'D:/git/research' },
       { name: 'r', folder: 'D:/r' },
     ];
-    const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ repos: listed, schedules: entries }), PROVIDERS);
+    const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ repos: listed, schedules: entries }), HARNESSES);
 
     it('reads daily, weekly, monthly and by-hand schedules, with the time in minutes after midnight', () => {
       expect(
@@ -486,7 +544,7 @@ describe('parseSettings', () => {
 
 describe('parseSettings issues', () => {
   it('gives each error the settings path it concerns, with the file as its scope', () => {
-    const result = parseIssues(JSON.stringify({ extra: 1, web: [], triage: { concurrency: 0 }, sessions: { codex: { sandbox: 'x' } }, sources: { Bad: {}, gh: { repoRoot: 'D:/{owner}', enabled: true } }, schedules: { s: { every: 'week' } } }), PROVIDERS);
+    const result = parseIssues(JSON.stringify({ extra: 1, web: [], triage: { concurrency: 0 }, sessions: { codex: { sandbox: 'x' } }, sources: { Bad: {}, gh: { repoRoot: 'D:/{owner}', enabled: true } }, schedules: { s: { every: 'week' } } }), HARNESSES);
 
     expect(result).toEqual({
       errors: [
@@ -503,22 +561,22 @@ describe('parseSettings issues', () => {
         { path: 'web', message: 'web must be an object.', scope: 'file' },
       ],
     });
-    expect(parseIssues('[]', PROVIDERS)).toEqual({ errors: [{ path: '', message: 'settings.json must contain an object.', scope: 'file' }] });
-    expect(parseIssues('{', PROVIDERS)).toEqual({ errors: [{ path: '', message: expect.stringMatching(/^settings\.json is not valid JSON: /), scope: 'file' }] });
+    expect(parseIssues('[]', HARNESSES)).toEqual({ errors: [{ path: '', message: 'settings.json must contain an object.', scope: 'file' }] });
+    expect(parseIssues('{', HARNESSES)).toEqual({ errors: [{ path: '', message: expect.stringMatching(/^settings\.json is not valid JSON: /), scope: 'file' }] });
   });
 
-  it("reads a provider's whole number, list and map fields by their type", () => {
-    const typed: ProviderDeclarations = [
+  it("reads a harness's whole number, list and map fields by their type", () => {
+    const typed: HarnessDeclarations = [
       [
         'acme',
         {
-          ...STUB_PROVIDERS[0]![1],
+          ...STUB_HARNESSES[0]![1],
           settings: {
             fields: [
-              { key: 'acme.retries', label: 'Retries', type: 'integer', default: 3 },
-              { key: 'acme.limit', label: 'Limit', type: 'integer' },
-              { key: 'acme.hosts', label: 'Hosts', type: 'list', default: ['a.example'] },
-              { key: 'acme.aliases', label: 'Aliases', type: 'map' },
+              { key: 'retries', label: 'Retries', type: 'integer', default: 3 },
+              { key: 'limit', label: 'Limit', type: 'integer' },
+              { key: 'hosts', label: 'Hosts', type: 'list', default: ['a.example'] },
+              { key: 'aliases', label: 'Aliases', type: 'map' },
             ],
             permissionModes: [],
             launch: { permissionMode: '', model: '' },
@@ -527,33 +585,33 @@ describe('parseSettings issues', () => {
       ],
     ];
     const acme = (value: unknown) => {
-      const result = parseIssues(JSON.stringify({ sessions: { acme: value } }), typed);
+      const result = parseIssues(JSON.stringify({ harnesses: { acme: value } }), typed);
 
-      return 'settings' in result ? (result.settings.sessions as unknown as { acme: unknown }).acme : result;
+      return 'settings' in result ? result.settings.harnesses['acme'] : result;
     };
 
     expect(acme({})).toEqual({ retries: 3, limit: 0, hosts: ['a.example'], aliases: {} });
     expect(acme({ retries: 5, limit: -2, hosts: ['b.example', 'c.example'], aliases: { o: 'opus' } })).toEqual({ retries: 5, limit: -2, hosts: ['b.example', 'c.example'], aliases: { o: 'opus' } });
     expect(acme({ retries: '5', limit: 1.5, hosts: 'b.example', aliases: { o: 1 } })).toEqual({
       errors: [
-        { path: 'sessions.acme.retries', message: 'sessions.acme.retries must be a whole number.', scope: 'file' },
-        { path: 'sessions.acme.limit', message: 'sessions.acme.limit must be a whole number.', scope: 'file' },
-        { path: 'sessions.acme.hosts', message: 'sessions.acme.hosts must be a list of strings.', scope: 'file' },
-        { path: 'sessions.acme.aliases', message: 'sessions.acme.aliases must be an object of strings.', scope: 'file' },
+        { path: 'harnesses.acme.retries', message: 'harnesses.acme.retries must be a whole number.', scope: 'file' },
+        { path: 'harnesses.acme.limit', message: 'harnesses.acme.limit must be a whole number.', scope: 'file' },
+        { path: 'harnesses.acme.hosts', message: 'harnesses.acme.hosts must be a list of strings.', scope: 'file' },
+        { path: 'harnesses.acme.aliases', message: 'harnesses.acme.aliases must be an object of strings.', scope: 'file' },
       ],
     });
   });
 
-  it("refuses a provider's whole number outside the range it declares, and takes one inside it", () => {
-    const ranged: ProviderDeclarations = [
+  it("refuses a harness's whole number outside the range it declares, and takes one inside it", () => {
+    const ranged: HarnessDeclarations = [
       [
         'acme',
         {
-          ...STUB_PROVIDERS[0]![1],
+          ...STUB_HARNESSES[0]![1],
           settings: {
             fields: [
-              { key: 'acme.retries', label: 'Retries', type: 'integer', default: 3, min: 1, max: 5 },
-              { key: 'acme.wait', label: 'Wait', type: 'integer', default: 30, min: 10, unit: 's' },
+              { key: 'retries', label: 'Retries', type: 'integer', default: 3, min: 1, max: 5 },
+              { key: 'wait', label: 'Wait', type: 'integer', default: 30, min: 10, unit: 's' },
             ],
             permissionModes: [],
             launch: { permissionMode: '', model: '' },
@@ -561,10 +619,10 @@ describe('parseSettings issues', () => {
         },
       ],
     ];
-    const acme = (value: unknown) => parseSettings(JSON.stringify({ sessions: { acme: value } }), ranged);
+    const acme = (value: unknown) => parseSettings(JSON.stringify({ harnesses: { acme: value } }), ranged);
 
-    expect(acme({ retries: 5, wait: 10 })).toMatchObject({ settings: { sessions: { acme: { retries: 5, wait: 10 } } } });
-    expect(acme({ retries: 6, wait: 9 })).toEqual({ errors: ['sessions.acme.retries must be a whole number from 1 to 5.', 'sessions.acme.wait must be a whole number of at least 10.'] });
-    expect(acme({ retries: 0 })).toEqual({ errors: ['sessions.acme.retries must be a whole number from 1 to 5.'] });
+    expect(acme({ retries: 5, wait: 10 })).toMatchObject({ settings: { harnesses: { acme: { retries: 5, wait: 10 } } } });
+    expect(acme({ retries: 6, wait: 9 })).toEqual({ errors: ['harnesses.acme.retries must be a whole number from 1 to 5.', 'harnesses.acme.wait must be a whole number of at least 10.'] });
+    expect(acme({ retries: 0 })).toEqual({ errors: ['harnesses.acme.retries must be a whole number from 1 to 5.'] });
   });
 });

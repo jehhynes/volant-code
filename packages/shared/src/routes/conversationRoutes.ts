@@ -30,7 +30,7 @@ export type MessageHold =
   | { on: 'permission'; requestId: string }
   /** An earlier message of the session waits, and this one goes after it. */
   | { on: 'queue' }
-  /** The provider's own guard holds it, with its words, such as "a menu is open in the terminal". */
+  /** The harness's own guard holds it, with its words, such as "a menu is open in the terminal". */
   | { on: 'session'; reason: string };
 
 export interface ReplyView {

@@ -4,7 +4,7 @@
 import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
-import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { doneBand } from '@volant/shared/list/doneBands';
 import { environmentName } from '../connection/environment.js';
 import type { Environment } from '../connection/environment.js';
@@ -13,7 +13,7 @@ import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
 import type { ListRow } from './listState.js';
 
-const NO_PROVIDERS: readonly ProviderDescriptor[] = [];
+const NO_HARNESSES: readonly HarnessDescriptor[] = [];
 
 /** Where this device keeps the project it shows. */
 export const PROJECT_KEY = 'volant.project';
@@ -221,8 +221,8 @@ export function listSlice(
     rowByKey: (key: string): ListRow | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
-    /** The registered providers, whose marks the rows draw, from the list's header. */
-    providers: (): readonly ProviderDescriptor[] => slice.get().header?.providers ?? NO_PROVIDERS,
+    /** The registered harnesses, whose marks the rows draw, from the list's header. */
+    harnesses: (): readonly HarnessDescriptor[] => slice.get().header?.harnesses ?? NO_HARNESSES,
     /** The page's title. */
     title: (): string => 'Volant Code',
     /** The first row waiting on you in Blocked on you, which the empty conversation pane offers, with its environment (null for the page's own). */

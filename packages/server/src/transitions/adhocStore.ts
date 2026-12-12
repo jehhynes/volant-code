@@ -4,7 +4,7 @@ import { sessionName } from '@volant/domain/transitions/sessionStart';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
 import type { Applied, SourceCommands } from '@volant/domain/transitions/domain';
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket, WorkItem, Provider } from '@volant/domain/model';
+import type { Ticket, WorkItem, Harness } from '@volant/domain/model';
 
 /** What the ad-hoc source's transitions read and write. */
 export interface AdhocStore {
@@ -31,29 +31,29 @@ function writeAdhoc(store: AdhocStore, changes: AdhocChanges): number {
   return item.id;
 }
 
-/** A typed prompt; `providerRefusal` says why the chosen provider cannot take it, or is null. */
-export function applyPrompt(store: AdhocStore, event: PromptEvent, providerRefusal: string | null, now: number): Applied<CommandFact> {
-  const outcome = prompt({ key: nextKey(store.work), providerRefusal }, event, now);
+/** A typed prompt; `harnessRefusal` says why the chosen harness cannot take it, or is null. */
+export function applyPrompt(store: AdhocStore, event: PromptEvent, harnessRefusal: string | null, now: number): Applied<CommandFact> {
+  const outcome = prompt({ key: nextKey(store.work), harnessRefusal }, event, now);
 
   return 'refused' in outcome ? outcome : { made: { workItemId: writeAdhoc(store, outcome.changes) }, fact: outcome.fact };
 }
 
-/** What a prompt reads besides the store: the time, and why the chosen provider cannot take it, or null. */
+/** What a prompt reads besides the store: the time, and why the chosen harness cannot take it, or null. */
 export interface PromptContext {
   now: number;
-  providerRefusal(provider: Provider | undefined): string | null;
+  harnessRefusal(harness: Harness | undefined): string | null;
 }
 
 /** The ad-hoc source's operator commands the flow applies by their event's type: a typed prompt. The log keeps no prompt. */
 export const ADHOC_COMMANDS: SourceCommands<PromptEvent, AdhocStore, PromptContext, CommandFact> = {
   adhoc: {
-    apply: (store, event, { now, providerRefusal }) => applyPrompt(store, event, providerRefusal(event.provider), now),
+    apply: (store, event, { now, harnessRefusal }) => applyPrompt(store, event, harnessRefusal(event.harness), now),
   },
 };
 
 /** A standalone session's work item, which the caller starts its session in. */
-export function applyNewSession(store: AdhocStore, event: NewSessionEvent, providerRefusal: string | null, now: number): Applied<never> {
-  const outcome = newSession({ key: nextKey(store.work), providerRefusal }, event, now);
+export function applyNewSession(store: AdhocStore, event: NewSessionEvent, harnessRefusal: string | null, now: number): Applied<never> {
+  const outcome = newSession({ key: nextKey(store.work), harnessRefusal }, event, now);
 
   return 'refused' in outcome ? outcome : { made: { workItemId: writeAdhoc(store, outcome.changes) }, fact: null };
 }

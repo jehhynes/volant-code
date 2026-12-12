@@ -51,7 +51,7 @@ const xmlText = (text: string): string => text.replace(/&/g, '&amp;').replace(/<
 const xmlValue = (text: string): string => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
 /**
- * A launchd agent. `PATH` is the PATH of the shell that ran `autostart on`, since launchd's own lacks Homebrew's folders and the provider CLIs.
+ * A launchd agent. `PATH` is the PATH of the shell that ran `autostart on`, since launchd's own lacks Homebrew's folders and the harness CLIs.
  * `ProcessType` Interactive keeps launchd from the CPU and I/O limits it applies by default, which the server and its sessions would inherit;
  * `AbandonProcessGroup` leaves what the job started running when the job ends, as systemd's `KillMode=process` does. The supervisor's agent
  * runs again whenever it exits, at most every 10 seconds, so one that lost the lock to another supervisor tries again.

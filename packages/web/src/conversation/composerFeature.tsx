@@ -973,7 +973,7 @@ export function composerFeature(
     hidden,
     Shows,
     /**
-     * The note above the composer while New session in this work item…'s draft shows, with its provider switch, Model list and Cancel; null without one. The
+     * The note above the composer while New session in this work item…'s draft shows, with its harness switch, Model list and Cancel; null without one. The
      * page draws it, since the ended or earlier session's note shares its place.
      */
     draftNote(): VNode | null {
@@ -982,8 +982,8 @@ export function composerFeature(
       return draft === null || !newSession.shown() ? null : (
         <DraftNote
           draft={draft}
-          provider={(id) => {
-            newSession.provider(id, text());
+          harness={(id) => {
+            newSession.harness(id, text());
             box.current?.focus();
           }}
           model={(model) => newSession.model(model, text())}

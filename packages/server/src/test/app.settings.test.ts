@@ -1,14 +1,14 @@
 import { zohoPlugin } from '@volant/zoho';
-import { BUILT_IN_PROVIDERS } from './providers.js';
+import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@volant/claude';
 import { IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../db/store.js';
 import type { ExtensionRoute } from '@volant/shared/routes/extensionRoutes';
-import type { SessionRunner } from '@volant/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/harness';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -23,7 +23,7 @@ import { openStream, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/routeHandler.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, notifier, routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
+import { useAppHome, notifier, routeOf, pageRoute, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -101,7 +101,7 @@ describe('createServerApp', () => {
     it('keeps the plugins in force when the reloaded file is rejected', async () => {
       const forum = writePlugin('forum', 'forum');
       writeSettings({ plugins: [forum], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
-      const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
       writeSettings({ plugins: [], sessions: { installHooks: false }, sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
@@ -116,7 +116,7 @@ describe('createServerApp', () => {
       const fast = writePlugin('fast', 'fast');
       const release = gate('slow');
       writeSettings({ sessions: { installHooks: false } });
-      const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
       writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } } });
@@ -138,7 +138,7 @@ describe('createServerApp', () => {
       const logs: string[] = [];
       const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
       writeSettings({ sessions: { installHooks: false } });
-      const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: noCli } });
+      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: noCli } });
       closers.push(() => app.close());
       const frames: string[] = [];
       const sources = () => (app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
@@ -164,7 +164,7 @@ describe('createServerApp', () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
       writeSettings({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } });
-      const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
       const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
 
@@ -182,7 +182,7 @@ describe('createServerApp', () => {
     mkdirSync(configDir, { recursive: true });
     writeFileSync(join(configDir, 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } } }));
     writeSettings({ sessions: { installHooks: false } });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
     expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
@@ -244,7 +244,7 @@ describe('createServerApp', () => {
     ticket('5', '', true, null);
     store.close();
 
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
     closers.push(() => app.close());
 
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2'] } });
@@ -313,7 +313,7 @@ describe('createServerApp', () => {
       status: 200,
       body: { issues: [{ path: 'playbooks.dev:develop.returnOf', message: 'playbooks.dev:develop: returnOf must list other playbook names, not dev:develop.', scope: 'playbook' }] },
     });
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({})).toEqual({ status: 400, body: { error: 'Expected {settings}.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({})).toEqual({ status: 400, body: { error: 'Expected {settings, shape?}.', code: 'invalid-input' } });
 
     const value = { sessions: { installHooks: false, concurrency: 3 }, playbooks: { 'dev:develop': playbook } };
 
@@ -324,7 +324,7 @@ describe('createServerApp', () => {
     expect(file()).toEqual(value);
     await until(() => ((app.services.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
 
-    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version}.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version, shape?}.', code: 'invalid-input' } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: {}, version: null, configDir: 'D:/old' })).toEqual({
       status: 409,
       body: { errors: [`The config folder is now ${join(temp.home, '.volant')}, not D:/old. Settings reads it again; make your change there.`] },
@@ -390,7 +390,7 @@ describe('createServerApp', () => {
     await until(() => (key !== '' ? true : null));
 
     const post = async (path: string, body: Record<string, unknown>) => {
-      const answer = await fetch(`http://127.0.0.1:${http.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${http.port}`, Cookie: cookie }, body: JSON.stringify({ pageKey: key, opId: 'o1', ...body }) });
+      const answer = await fetch(`http://127.0.0.1:${http.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${http.port}`, Cookie: cookie }, body: JSON.stringify({ pageKey: key, opId: 'o1', shape: SETTINGS_SHAPE, ...body }) });
 
       return declared(app.routes!.find((one) => one.route.path === path)!.route, { status: answer.status, body: (await answer.json()) as Record<string, unknown> });
     };
@@ -430,9 +430,9 @@ describe('createServerApp', () => {
       extra: 'keep-local',
     });
     const app = await start();
-    const readRoute = app.routes.find((one) => one.route.path === SETTINGS_READ.path)!;
-    const checkRoute = app.routes.find((one) => one.route.path === SETTINGS_CHECK.path)!;
-    const saveRoute = app.routes.find((one) => one.route.path === SETTINGS_SAVE.path)!;
+    const readRoute = pageRoute(app.routes, SETTINGS_READ.path);
+    const checkRoute = pageRoute(app.routes, SETTINGS_CHECK.path);
+    const saveRoute = pageRoute(app.routes, SETTINGS_SAVE.path);
 
     // 1. Remote SETTINGS_READ omits hooks, remote, plugins, web.bind, web.port, web.tailscale, sessions.nodePath, sessions.installHooks, and unknown keys.
     const remoteRead = await readRoute.answer({}, { key: 'page-2', remote: true });

@@ -1,5 +1,5 @@
 import { artifactsDir } from '@volant/core/folders/paths';
-import type { Reconciled, StartAction, StartResult } from '@volant/domain/contract/provider';
+import type { Reconciled, StartAction, StartResult } from '@volant/domain/contract/harness';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import type { HolderAccess, HolderLookup } from '@volant/holder';
 import type { CodeModeRunner } from '../sessions/codeMode.js';
@@ -80,7 +80,7 @@ export class StructuredRunner {
    * under its session ID with `fresh`'s contract (§10.2, revision 12). Refused while another Claude process runs the session (§10.3).
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord'>,
     permissionMode: PermissionMode,
     label: string,
     launch: string,

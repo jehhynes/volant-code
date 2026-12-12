@@ -11,7 +11,7 @@ export function hasConsole(session: SessionView | null): boolean {
 }
 
 /**
- * Whether the Console tab offers Open in terminal instead of a console: the session runs structured, of a provider whose modes switch, so its
+ * Whether the Console tab offers Open in terminal instead of a console: the session runs structured, of a harness whose modes switch, so its
  * console is seen by switching it to the terminal.
  */
 export function offersTerminal(session: SessionView | null): boolean {

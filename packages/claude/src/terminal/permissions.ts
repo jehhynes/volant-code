@@ -1,11 +1,11 @@
 import { closeSync, constants, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
-import type { LiveState } from '@volant/domain/contract/provider';
+import type { LiveState } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { Marker } from '../hooks/hooks.js';
 import { PERMISSION_PROMPT } from '../view.js';
 import type { DecisionKind, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
-import type { StagedOutcome, StagedScreen, StagedStep } from '@volant/domain/providers/sessionWrites';
+import type { StagedOutcome, StagedScreen, StagedStep } from '@volant/domain/harnesses/sessionWrites';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
 import { decisionIdOf, dialogSteps, readDialog, readPermissionDialog, readPrompt, screenRows } from './prompt.js';

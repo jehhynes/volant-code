@@ -101,10 +101,10 @@ describe('the dialogs over the page', () => {
     }
   });
 
-  it("Continue on another provider… lists each model under its provider and the chosen one's size, and continues only when it fits", () => {
-    const form = pageForm('Continue on another provider', 'Continue', { fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note (optional)' }] });
-    const asked = formDialog('item:1', { id: 'continue', label: 'Continue on another provider…', icon: 'arrow-swap', group: 'work', form }, form, 0);
-    const target = (model: string, fits: boolean) => ({ id: `beta ${model}`, provider: 'beta', providerLabel: 'Beta', model, modelLabel: `Beta ${model}`, fits, text: `${model} ${fits ? 'fits' : 'does not fit'}` });
+  it("Continue in another harness… lists each model under its harness and the chosen one's size, and continues only when it fits", () => {
+    const form = pageForm('Continue in another harness', 'Continue', { fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note (optional)' }] });
+    const asked = formDialog('item:1', { id: 'continue', label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work', form }, form, 0);
+    const target = (model: string, fits: boolean) => ({ id: `beta ${model}`, harness: 'beta', harnessLabel: 'Beta', model, modelLabel: `Beta ${model}`, fits, text: `${model} ${fits ? 'fits' : 'does not fit'}` });
     const drawn = (dialog: typeof asked) => {
       draw(renderDialog(dialog, false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
       return { size: host.querySelector('.handoff-size')!, go: host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!, select: host.querySelector<HTMLSelectElement>('select.dialog-select')! };

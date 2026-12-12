@@ -10,7 +10,7 @@ export const TEST_TIME_ZONE = 'America/New_York';
 
 const ROOT_NAME = 'volant-tests';
 /** Claude's and Codex's test configuration folders, which every run shares. */
-const PROVIDER_FOLDERS = ['claude-config', 'codex-config'];
+const HARNESS_FOLDERS = ['claude-config', 'codex-config'];
 /** A folder no run owns, or one a crashed run left, is removed this long after it last changed. */
 const STALE_MS = 24 * 60 * 60 * 1000;
 
@@ -37,11 +37,11 @@ export function testTemp(given = process.platform === 'darwin' ? shortTemp() : t
     if (name.toUpperCase().startsWith('GIT_')) delete process.env[name];
   }
 
-  const providerEnvironment = (root: string) => ({ CLAUDE_CONFIG_DIR: join(root, PROVIDER_FOLDERS[0]!), CODEX_HOME: join(root, PROVIDER_FOLDERS[1]!), GIT_CEILING_DIRECTORIES: root });
+  const harnessEnvironment = (root: string) => ({ CLAUDE_CONFIG_DIR: join(root, HARNESS_FOLDERS[0]!), CODEX_HOME: join(root, HARNESS_FOLDERS[1]!), GIT_CEILING_DIRECTORIES: root });
 
   // A run started by a test, such as a spawned build that runs vitest, inherits the starting run's folder as its temp folder and keeps it.
-  if (basename(base) === ROOT_NAME) return { TEMP: base, TMP: base, TMPDIR: base, ...providerEnvironment(base) };
-  if (basename(dirname(base)) === ROOT_NAME && basename(base).startsWith('run-')) return { TEMP: base, TMP: base, TMPDIR: base, ...providerEnvironment(dirname(base)) };
+  if (basename(base) === ROOT_NAME) return { TEMP: base, TMP: base, TMPDIR: base, ...harnessEnvironment(base) };
+  if (basename(dirname(base)) === ROOT_NAME && basename(base).startsWith('run-')) return { TEMP: base, TMP: base, TMPDIR: base, ...harnessEnvironment(dirname(base)) };
 
   const root = join(base, ROOT_NAME);
 
@@ -52,7 +52,7 @@ export function testTemp(given = process.platform === 'darwin' ? shortTemp() : t
   const run = mkdtempSync(join(root, `run-${process.pid}-`));
 
   endAfterRun(root);
-  return { TEMP: run, TMP: run, TMPDIR: run, ...providerEnvironment(root) };
+  return { TEMP: run, TMP: run, TMPDIR: run, ...harnessEnvironment(root) };
 }
 
 /**
@@ -122,10 +122,10 @@ export function reportLeftRunning(root: string, print: (text: string) => void = 
   }
 }
 
-/** Removes each folder in `root` that is not a shared provider configuration folder and not a live run's, once it is older than STALE_MS. */
+/** Removes each folder in `root` that is not a shared harness configuration folder and not a live run's, once it is older than STALE_MS. */
 export function removeStale(root: string, now = Date.now(), alive = processAlive): void {
   for (const name of readdirSync(root)) {
-    if (PROVIDER_FOLDERS.includes(name)) continue;
+    if (HARNESS_FOLDERS.includes(name)) continue;
 
     const pid = /^run-(\d+)-/.exec(name)?.[1];
 

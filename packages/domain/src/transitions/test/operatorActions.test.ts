@@ -4,7 +4,7 @@ import { comment, customize, operatorActionLine, restore, snooze } from '../oper
 import type { CustomizeRecords } from '../operatorActions.js';
 import { timeAt } from '@volant/shared/time';
 
-// The transitions run on records built here: no store, no settings, no harness.
+// The transitions run on records built here: no store, no settings, no rig.
 
 const NOW = 1_000_000_000;
 const HOUR = 3_600_000;

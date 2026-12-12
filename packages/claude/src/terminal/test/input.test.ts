@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
-import { NotWritten, SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { NotWritten, SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { CLEAR_LINE, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptLine } from '../../transcript/file.js';
 import type { CursorStart, TranscriptConsumer, TranscriptCursor, TranscriptFile } from '../../transcript/file.js';

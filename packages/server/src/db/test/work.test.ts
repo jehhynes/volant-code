@@ -32,7 +32,7 @@ const TICKET_ROW = {
 };
 
 /** A session of work item 1, which each test gives its own ID, work item, folder and start. */
-const NEW_SESSION: Session = { id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme/app', state: 'running', stateAt: 10, turnAt: 10, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 10, endedAt: null, released: false, releasing: false, question: null, reports: ['done'], retiredIds: [] };
+const NEW_SESSION: Session = { id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme/app', state: 'running', stateAt: 10, turnAt: 10, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 10, endedAt: null, released: false, releasing: false, question: null, reports: ['done'], retiredIds: [] };
 
 const NEW_TICKET: NewTicket = {
   source: 'acme',
@@ -70,10 +70,10 @@ const WORK_ITEM_ROW = {
   arrivedAt: 4,
   readyAt: 15,
   guidance: null,
-  provider: null,
+  harness: null,
   interactive: 0,
   titleOrigin: null,
-  lastProviderName: null,
+  lastHarnessName: null,
   model: null,
   name: null,
   icon: null,
@@ -321,7 +321,7 @@ describe('WorkQueries', () => {
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7b', 'fix-7b', 'report', 3);
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7c', null, 'report', 4);
 
-    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null, name: null, icon: null, color: null, pinnedAt: null, mode: null });
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', harness: null, interactive: false, titleOrigin: null, lastHarnessName: null, model: null, name: null, icon: null, color: null, pinnedAt: null, mode: null });
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { PolledTicket } from '../../../../domain/src/contract/source.js';
 import { MESSAGES } from '../flow.js';
-import { Harness, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
+import { Rig, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowRig.js';
 import { CONTRACT, only } from './flowFixtures.js';
-import { heldRecord } from '../../../../domain/src/providers/test/providers.js';
+import { heldRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
 
 describe('limits and the one-session-in-a-turn rule', () => {
   it('ends only the sessions a roster read looked for, so a start confirmed during the read survives it', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
 
@@ -19,7 +19,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('queues starts beyond the concurrency limit and starts them in order as slots free', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'), issue('3'));
 
     const first = only(h.triaged(triages[0], 'support:defect'), 'start-session');
@@ -35,7 +35,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('frees the slot of a session waiting on the operator, and takes it back only for new starts once it runs again', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'), issue('3'));
     const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
@@ -56,7 +56,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('frees the slot of a task session whose turn ended while the operator keeps it open, and takes it back when it runs again', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'), issue('3'));
     const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
@@ -77,7 +77,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('frees the slot of a live session whose work item is done or whose ticket is snoozed', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'), issue('3'));
     const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
@@ -92,7 +92,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('frees the slot when an approval report moves the work item to Ready for review while its session stays live', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'));
     h.triaged(triages[0], 'dev:question');
     const first = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
@@ -105,7 +105,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('keeps the slot of a setup session whose turn ended until its task starts', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'));
     const setup = h.started(only(h.triaged(triages[0], 'dev:develop'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
@@ -118,7 +118,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('keeps one work item when its ticket is assigned again while the work item is open', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
 
@@ -134,7 +134,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('holds a reassigned ticket’s new work item while the done work item’s session is still in its turn', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
 
@@ -150,7 +150,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('finishes a deferred unassignment without a warning when the session ends its turn, fails to start, or is stopped', () => {
-    const cases: [string, (h: Harness, session: string) => void][] = [
+    const cases: [string, (h: Rig, session: string) => void][] = [
       ['idle', (h, s) => h.act({ type: 'state-observed', sessionId: s, state: 'idle', detail: null })],
       ['ended', (h) => h.act({ type: 'roster', sessions: [] })],
       ['start failed', (h, s) => h.act({ type: 'session-start-failed', sessionId: s, message: 'x' })],
@@ -158,7 +158,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
     ];
 
     for (const [name, end] of cases) {
-      const h = new Harness();
+      const h = new Rig();
       const [triage] = h.poll(issue('1'));
       const start = only(h.triaged(triage, 'support:defect'), 'start-session');
 
@@ -174,7 +174,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
   });
 
   it('finishes a deferred unassignment without a warning when a setup session ends', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const setup = h.started(only(h.triaged(triage, 'dev:develop'), 'start-session'));
 
@@ -187,7 +187,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
 
 describe('operator actions', () => {
   it('refuses Retry on a work item that has not failed', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
 
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
@@ -200,7 +200,7 @@ describe('operator actions', () => {
   });
 
   it('refuses Retry while a failed work item has an active session', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('15619'));
     const setup = h.started(only(h.triaged(triage, 'dev:develop'), 'start-session'));
 
@@ -213,7 +213,7 @@ describe('operator actions', () => {
   });
 
   it('keeps the playbook, guidance and readiness when Retry queues a failed start', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
     const [first, second] = h.poll(issue('1'), issue('2'));
     h.triaged(first, 'dev:question');
     h.triaged(second, 'dev:question');
@@ -228,7 +228,7 @@ describe('operator actions', () => {
   });
 
   it('refuses actions that do not apply', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'approve', workItemId: 1 }).refused).toBe('The work item is not awaiting approval.');
@@ -237,7 +237,7 @@ describe('operator actions', () => {
   });
 
   it('fails a start whose playbook is no longer loaded or does not render', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:bad': { description: 'Bad', template: 'Use {{nope}}.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:bad': { description: 'Bad', template: 'Use {{nope}}.' } }) });
     const triages = h.poll(issue('1'), issue('2'));
     h.triaged(triages[0], 'dev:question');
     h.triaged(triages[1], 'dev:bad');
@@ -253,12 +253,12 @@ describe('operator actions', () => {
 
 describe('ad-hoc', () => {
   it('starts the typed prompt in the chosen repo as the operator when asked to, numbering tickets locally', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
     const start = only(h.act({ type: 'adhoc', prompt: '  Write hello.txt\nthen report done', repoRoot: 'D:/scratch', start: true }), 'start-session');
 
     expect(start).toEqual({
       type: 'start-session',
-      provider: 'claude',
+      harness: 'claude',
       sessionId: 's1',
       workItemId: 1,
       kind: 'task',
@@ -269,7 +269,7 @@ describe('ad-hoc', () => {
       permissionMode: 'auto',
       model: null,
       mode: 'terminal',
-      providerRecord: heldRecord(false),
+      harnessRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
     });
@@ -285,7 +285,7 @@ describe('ad-hoc', () => {
   });
 
   it('leaves the work item unstarted until Start when not asked to start', () => {
-    const h = new Harness();
+    const h = new Rig();
 
     expect(h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' })).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'unstarted', queuedAt: null, runStartedAt: null, taskPrompt: 'Write hello.txt' });
@@ -297,7 +297,7 @@ describe('ad-hoc', () => {
   });
 
   it('refuses an empty prompt or no repo', () => {
-    const h = new Harness();
+    const h = new Rig();
 
     expect(h.send({ type: 'adhoc', prompt: ' \n', repoRoot: 'D:/x' }).refused).toBe('The prompt is empty.');
     expect(h.send({ type: 'adhoc', prompt: 'Hi', repoRoot: '' }).refused).toBe('Choose a repo for the prompt.');
@@ -305,7 +305,7 @@ describe('ad-hoc', () => {
   });
 
   it('fails a start from a source whose tickets name no repository and that sets none', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.settings.sources['github']!.repository = '';
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'support:defect');
@@ -314,7 +314,7 @@ describe('ad-hoc', () => {
   });
 
   it("starts a ticket from a source whose tickets name no repository in its repository's folder, as a checkout the start checks", () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
 
     expect(h.triaged(triage, 'support:defect')).toEqual([expect.objectContaining({ type: 'start-session', cwd: 'D:/git/widgets', clone: 'widgets' })]);
@@ -322,8 +322,8 @@ describe('ad-hoc', () => {
 });
 
 describe("a ticket's repository and folder", () => {
-  function patterned(): Harness {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
+  function patterned(): Rig {
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
     h.settings.repos = [
       { name: 'acme/widgets', folder: 'D:/git/widgets' },
       { name: 'acme/widgets-dashboard', folder: 'D:/git/widgets-dashboard' },
@@ -402,7 +402,7 @@ describe("a ticket's repository and folder", () => {
   });
 
   it('leaves {{ticket.repo}} and {{ticket.number}} empty for a ticket without a repository', () => {
-    const h = new Harness({ playbooks: playbooks(['triage:zoho'], { 'support:repo': { description: 'Name the repository', autoStart: true, template: '[{{ticket.repo}}][{{ticket.number}}]' } }) });
+    const h = new Rig({ playbooks: playbooks(['triage:zoho'], { 'support:repo': { description: 'Name the repository', autoStart: true, template: '[{{ticket.repo}}][{{ticket.number}}]' } }) });
     const [triage] = h.act({ type: 'poll', source: 'zoho', tickets: [{ ...issue('5'), ref: 'T5' }] });
     const [start] = h.triaged(triage, 'support:repo');
 
@@ -413,7 +413,7 @@ describe("a ticket's repository and folder", () => {
 
 describe('task reports', () => {
   it('refuses a task report and queues no follow-up', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('18941'));
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
@@ -423,7 +423,7 @@ describe('task reports', () => {
   });
 
   it('refuses a task report from a session started when its contract offered one', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('18941'));
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
@@ -438,7 +438,7 @@ describe('in-queue times', () => {
   const entered = (key: string, enteredAt: number | null, assigned = true): PolledTicket => ({ ...issue(key, assigned), enteredAt });
 
   it("takes the source's scope entry whenever it has one, even across a status outside the assigned ones", () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(entered('1', T0 - 5_000), entered('2', T0 - 1_000, false));
     expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0 - 5_000, T0 - 1_000]);
 
@@ -456,7 +456,7 @@ describe('in-queue times', () => {
   });
 
   it("without a source time, takes the poll's time once and keeps it, also across a status outside the assigned ones", () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(entered('1', null), entered('2', null, false));
     expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0, null]);
 
@@ -468,7 +468,7 @@ describe('in-queue times', () => {
   });
 
   it('keeps the scope entry on a work item when it is done, so a later return does not move it', () => {
-    const h = new Harness();
+    const h = new Rig();
     h.poll(entered('1', T0 - 5_000));
     h.now = T0 + 1_000;
     h.act({ type: 'mark-done', workItemId: 1 });
@@ -481,7 +481,7 @@ describe('in-queue times', () => {
     expect(h.item(1).arrivedAt).toBe(T0 - 5_000);
 
     // A ticket with no scope entry, such as one done before migration 6 polled it, keeps the work item's creation.
-    const g = new Harness();
+    const g = new Rig();
     g.store.work.insertTicket({ source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     g.store.work.insertWorkItem({ ...h.item(1), ticketId: 1, status: 'unstarted', createdAt: T0 - 7_000, arrivedAt: null, doneAt: null, doneReason: null });
     g.now = T0 + 9_000;
@@ -490,7 +490,7 @@ describe('in-queue times', () => {
   });
 
   it('moves statusAt on each status change, and runStartedAt only when a run starts from another status', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     expect(h.item(1)).toMatchObject({ status: 'triaging', statusAt: T0, runStartedAt: T0 });
 
@@ -519,7 +519,7 @@ describe('in-queue times', () => {
   });
 
   it('starts the run clock when a queued work item starts, not when it was queued', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'));
     h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
@@ -533,52 +533,52 @@ describe('in-queue times', () => {
 
 describe('agents', () => {
   it("runs a Codex playbook's sessions in Codex, with Codex's defaults and contract, and its stops name Codex", () => {
-    const h = new Harness({ settings: settings({ sessions: { codex: { permissionMode: 'dontAsk', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', provider: 'codex', template: '/plan-feature {{ticket.sourceKey}}' } }) });
+    const h = new Rig({ settings: settings({ harnesses: { codex: { permissionMode: 'dontAsk', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', harness: 'codex', template: '/plan-feature {{ticket.sourceKey}}' } }) });
     const [triage] = h.poll(issue('1'));
 
     h.triaged(triage, 'dev:codex');
     const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
-    expect(start).toMatchObject({ provider: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/plan-feature 1' });
+    expect(start).toMatchObject({ harness: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/plan-feature 1' });
     expect(start.contract).toContain('report question s1 --text <question>');
     expect(start.contract).not.toContain('AskUserQuestion');
-    expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'codex' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ harness: 'codex' });
 
     h.started(start);
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'abc12345', reason: 'operator' }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', harness: 'codex', shortId: 'abc12345', reason: 'operator' }]);
   });
 
-  it("takes sessions.provider for a playbook that names none and for an ad-hoc prompt, and a playbook's own mode and model over the provider's", () => {
-    const h = new Harness({ settings: settings({ sessions: { provider: 'codex' } }), playbooks: playbooks(['triage:github', 'dev:question']) });
+  it("takes sessions.harness for a playbook that names none and for an ad-hoc prompt, and a playbook's own mode and model over the harness's", () => {
+    const h = new Rig({ settings: settings({ harness: 'codex' }), playbooks: playbooks(['triage:github', 'dev:question']) });
 
     const adhoc = only(h.act({ type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/widgets', start: true }), 'start-session');
 
-    expect(adhoc).toMatchObject({ provider: 'codex', permissionMode: 'auto', model: null });
+    expect(adhoc).toMatchObject({ harness: 'codex', permissionMode: 'auto', model: null });
 
     const [triage] = h.poll(issue('2'));
 
     h.triaged(triage, 'dev:question');
-    expect(only(h.act({ type: 'start', workItemId: 2 }), 'start-session')).toMatchObject({ provider: 'codex', permissionMode: 'plan', model: 'opus' });
+    expect(only(h.act({ type: 'start', workItemId: 2 }), 'start-session')).toMatchObject({ harness: 'codex', permissionMode: 'plan', model: 'opus' });
   });
 
   it("runs a Codex playbook's setup session in Codex too, and a Claude playbook stays in Claude when the default is Codex", () => {
-    const h = new Harness({
-      settings: settings({ sessions: { provider: 'codex' } }),
+    const h = new Rig({
+      settings: settings({ harness: 'codex' }),
       playbooks: playbooks(['triage:github'], {
-        'dev:build': { description: 'Build', provider: 'codex', autoStart: true, requiresWorktree: true, template: 'Build.' },
-        'dev:claude': { description: 'Claude work', provider: 'claude', autoStart: true, template: 'Work.' },
+        'dev:build': { description: 'Build', harness: 'codex', autoStart: true, requiresWorktree: true, template: 'Build.' },
+        'dev:claude': { description: 'Claude work', harness: 'claude', autoStart: true, template: 'Work.' },
       }),
     });
     const [first, second] = h.poll(issue('1'), issue('2'));
 
-    expect(only(h.triaged(first, 'dev:build'), 'start-session')).toMatchObject({ kind: 'setup', provider: 'codex', prompt: '/init-worktree 1' });
-    expect(only(h.triaged(second, 'dev:claude'), 'start-session')).toMatchObject({ kind: 'task', provider: 'claude', permissionMode: 'auto' });
+    expect(only(h.triaged(first, 'dev:build'), 'start-session')).toMatchObject({ kind: 'setup', harness: 'codex', prompt: '/init-worktree 1' });
+    expect(only(h.triaged(second, 'dev:claude'), 'start-session')).toMatchObject({ kind: 'task', harness: 'claude', permissionMode: 'auto' });
   });
 });
 
 describe('release in progress', () => {
   it('lets the operator stop or delete a held session whose idle end failed', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [first, second] = h.poll(issue('1'), issue('2'));
     const one = h.started(only(h.triaged(first, 'support:defect'), 'start-session'), 'abc00001');
     const two = h.started(only(h.triaged(second, 'support:defect'), 'start-session'), 'abc00002');
@@ -590,14 +590,14 @@ describe('release in progress', () => {
       expect(h.store.sessions.session(session)).toMatchObject({ state: 'idle', released: false, releasing: false });
     }
 
-    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, provider: 'claude', shortId: 'abc00001', reason: 'operator' }]);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, harness: 'claude', shortId: 'abc00001', reason: 'operator' }]);
     h.act({ type: 'stop-succeeded', sessionId: one, reason: 'operator' });
     expect(h.store.sessions.session(one)).toMatchObject({ state: 'ended', releasing: false });
-    expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, provider: 'claude', shortId: 'abc00002', reason: 'operator' }]);
+    expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, harness: 'claude', shortId: 'abc00002', reason: 'operator' }]);
   });
 
   it('clears releasing when the release stop succeeds', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
 

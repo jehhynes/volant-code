@@ -6,12 +6,12 @@ import type { Exec } from '@volant/claude';
 import { reportTools } from '@volant/domain/reports/reports';
 import { Store } from '../db/store.js';
 import type { Issue } from '@volant/shared/settings/issue';
-import type { SessionRunner } from '@volant/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/harness';
 import { GithubCodeHost } from '@volant/github';
 import { describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
 import { createServerApp } from '../root.js';
-import { noneInstalled } from '../new-session/providerList.js';
+import { noneInstalled } from '../new-session/harnessList.js';
 import { parseAction as parseOperatorAction } from '../work-item-actions/operatorEvents.js';
 import { parseReport } from '@volant/shared/routes/controlRoutes';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -22,10 +22,10 @@ import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
-import { BUILT_IN_PROVIDERS } from './providers.js';
+import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
-import { PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
+import { HARNESS_LIST, HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 import { SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -170,53 +170,55 @@ describe('parseReport and reportBody', () => {
   });
 });
 
-describe('session provider metadata', () => {
-  it('returns the configured provider without starting a session or changing settings', async () => {
+describe('session harness metadata', () => {
+  it('returns the configured harness without starting a session or changing settings', async () => {
     const claude = join(temp.home, 'claude.exe');
     // Executable, as Linux requires of a CLI.
     writeFileSync(claude, '', { mode: 0o755 });
-    writeSettings({ sessions: { provider: 'codex', installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') } });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    writeSettings({ sessions: { installHooks: false }, models: { default: { harness: 'codex' } }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
-    expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ status: 200, body: { defaultProvider: 'codex', providers: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
+    expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ status: 200, body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
     const before = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
-    expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ body: { defaultProvider: 'codex' } });
+    expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ body: { defaultHarness: 'codex' } });
+    // A page of an earlier build asks at the list's earlier path, which answers the same.
+    expect(await routeOf(app, HARNESS_LIST_AT_OLDER_PATH.path)({})).toEqual(await routeOf(app, HARNESS_LIST.path)({}));
     expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe(before);
   });
 
-  it('registers the providers the composition root gives, in its order', async () => {
+  it('registers the harnesses the composition root gives, in its order', async () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
-    writeSettings({ sessions: { installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') } });
-    const [claudeDeclaration, codexDeclaration] = BUILT_IN_PROVIDERS.map(([, declaration]) => declaration);
-    const providers = [['codex', { ...codexDeclaration!, label: 'Codex here' }], ['claude', { ...claudeDeclaration!, label: 'Claude here' }]] as const;
-    const app = await createServerApp({ notifier, contributions: { providers, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    writeSettings({ sessions: { installHooks: false }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
+    const [claudeDeclaration, codexDeclaration] = BUILT_IN_HARNESSES.map(([, declaration]) => declaration);
+    const harnesses = [['codex', { ...codexDeclaration!, label: 'Codex here' }], ['claude', { ...claudeDeclaration!, label: 'Claude here' }]] as const;
+    const app = await createServerApp({ notifier, contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    expect(app.services.providers.all().map(([id, { label }]) => [id, label])).toEqual([['codex', 'Codex here'], ['claude', 'Claude here']]);
-    expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ body: { defaultProvider: 'codex', providers: [{ id: 'claude', label: 'Claude here' }] } });
-    // A root may register one provider, which leaves the other's settings out.
-    const alone = await createServerApp({ notifier, contributions: { providers: [['claude', claudeDeclaration!]], linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: join(temp.home, 'alone'), log: () => {}, deps: { exec: noCli } });
+    expect(app.services.harnesses.all().map(([id, { label }]) => [id, label])).toEqual([['codex', 'Codex here'], ['claude', 'Claude here']]);
+    expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude here' }] } });
+    // A root may register one harness, which leaves the other's settings out.
+    const alone = await createServerApp({ notifier, contributions: { harnesses: [['claude', claudeDeclaration!]], linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: join(temp.home, 'alone'), log: () => {}, deps: { exec: noCli } });
     closers.push(() => alone.close());
-    expect(alone.services.providers.all().map(([id]) => id)).toEqual(['claude']);
+    expect(alone.services.harnesses.all().map(([id]) => id)).toEqual(['claude']);
   });
 
-  it("offers Claude the triage model and its task playbooks' models, but not a triage playbook's or another provider's playbook's", async () => {
+  it("offers Claude the triage model and its task playbooks' models, but not a triage playbook's or another harness's playbook's", async () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
     writeSettings({
-      sessions: { installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') },
+      sessions: { installHooks: false }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } },
       triage: { model: 'claude-triage' },
       playbooks: {
         'triage:github': { description: 'Triage', kind: 'triage', model: 'claude-triage-only', template: 'Classify.' },
         'dev:develop': { description: 'Develop', model: 'claude-task', template: 'Develop.' },
-        'dev:build': { description: 'Build', provider: 'codex', model: 'claude-in-codex', template: 'Build.' },
+        'dev:build': { description: 'Build', harness: 'codex', model: 'claude-in-codex', template: 'Build.' },
       },
     });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    const reply = (await routeOf(app, PROVIDER_LIST.path)({})) as { body: { modelChoices: Record<string, { id: string }[]> } };
+    const reply = (await routeOf(app, HARNESS_LIST.path)({})) as { body: { modelChoices: Record<string, { id: string }[]> } };
     const ids = reply.body.modelChoices['claude']!.map((one) => one.id);
 
     expect(ids).toContain('claude-triage');
@@ -229,47 +231,47 @@ describe('session provider metadata', () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
     writeSettings({
-      sessions: { installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') },
+      sessions: { installHooks: false }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } },
       triage: { model: ' gpt-5 ' },
       playbooks: { 'dev:develop': { description: 'Develop', model: 'gpt-5.1-codex', template: 'Develop.' }, 'dev:review': { description: 'Review', model: 'claude-review', template: 'Review.' } },
     });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    const reply = (await routeOf(app, PROVIDER_LIST.path)({})) as { body: { modelChoices: Record<string, { id: string }[]> } };
+    const reply = (await routeOf(app, HARNESS_LIST.path)({})) as { body: { modelChoices: Record<string, { id: string }[]> } };
     const ids = reply.body.modelChoices['claude']!.map((one) => one.id);
 
     expect(ids).toContain('claude-review');
     expect(ids.filter((id) => id.startsWith('gpt-'))).toEqual([]);
   });
 
-  it('says which providers it looked for when it finds none', async () => {
-    writeSettings({ sessions: { installHooks: false, claudePath: join(temp.home, 'missing', 'claude.exe'), codexPath: join(temp.home, 'missing', 'codex.exe') } });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+  it('says which harnesses it looked for when it finds none', async () => {
+    writeSettings({ sessions: { installHooks: false }, harnesses: { claude: { path: join(temp.home, 'missing', 'claude.exe') }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    expect(await routeOf(app, PROVIDER_LIST.path)({})).toEqual({ status: 200, body: { defaultProvider: 'claude', providers: [], models: {}, modelChoices: {}, modes: {}, error: 'Neither Claude nor Codex is installed.' } });
-    expect([noneInstalled([]), noneInstalled(['Claude']), noneInstalled(['Ada', 'Ben', 'Claude'])]).toEqual(['No provider is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);
+    expect(await routeOf(app, HARNESS_LIST.path)({})).toEqual({ status: 200, body: { defaultHarness: 'claude', harnesses: [], models: {}, modelChoices: {}, modes: {}, error: 'Neither Claude nor Codex is installed.' } });
+    expect([noneInstalled([]), noneInstalled(['Claude']), noneInstalled(['Ada', 'Ben', 'Claude'])]).toEqual(['No harness is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);
   });
 });
 
 describe('loadConfig', () => {
   it('uses defaults without a settings file, keeps the previous settings on an invalid file, and lists playbook errors', () => {
-    const fresh = loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
+    const fresh = loadConfig(join(temp.home, '.volant'), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
     expect(fresh.settingsError).toBeNull();
     expect(fresh.settings.sessions.concurrency).toBe(2);
 
     writeSettings({ sessions: { concurrency: 3 } });
-    const valid = loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
+    const valid = loadConfig(join(temp.home, '.volant'), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
     expect(valid.settings.sessions.concurrency).toBe(3);
 
     writeSettings({ sessions: { concurrency: 11 } });
-    const invalid = loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, valid, undefined, TEST_PLUGINS);
+    const invalid = loadConfig(join(temp.home, '.volant'), BUILT_IN_HARNESSES, valid, undefined, TEST_PLUGINS);
     expect(invalid.settings.sessions.concurrency).toBe(3);
     expect(invalid.settingsError).toBe('sessions.concurrency must be a whole number from 1 to 10.');
 
     writeSettings({ playbooks: { 'dev:bad': { description: 'Bad' } } });
-    expect(loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS).playbookErrors).toEqual([{ name: 'dev:bad', error: 'The prompt template is empty.' }]);
+    expect(loadConfig(join(temp.home, '.volant'), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS).playbookErrors).toEqual([{ name: 'dev:bad', error: 'The prompt template is empty.' }]);
   });
 });
 
@@ -329,8 +331,8 @@ describe('createServerApp', () => {
 
     app.services.flow.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
     store.sessions.insertSession({
-      id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
-      question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', providerRecord: heldRecord(true), launchId: 'l',
+      id: 's1', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
+      question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', harnessRecord: heldRecord(true), launchId: 'l',
     });
     expect(await routeOf(app, '/report')({ sessionId: 's1', kind: 'stage', stage: '' })).toMatchObject({ status: 400 });
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'stage', stage: '' } }, refused: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' });
@@ -362,7 +364,7 @@ describe('createServerApp', () => {
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
     const lines: string[] = [];
     const exec = async (file: string, args: string[]) => (file === 'tailscale' ? { code: 0, stdout: status, stderr: '', missing: false, timedOut: false } : noCli(file, args, { timeoutMs: 0 }));
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec } });
 
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
@@ -374,7 +376,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'] } });
 
     const unset: string[] = [];
-    const plain = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
+    const plain = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
 
     closers.push(() => plain.close());
     expect(plain.page!.remote!()).toEqual({ hosts: ['extra.example.net'], logins: [] });
@@ -388,7 +390,7 @@ describe('createServerApp', () => {
     const lines: string[] = [];
     let asked = 0;
     const exec = async (file: string, args: string[]) => (file === 'tailscale' ? (asked++, { code: 0, stdout: status, stderr: '', missing: false, timedOut: false }) : noCli(file, args, { timeoutMs: 0 }));
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec } });
     let changed = 0;
 
     closers.push(() => app.close());
@@ -432,7 +434,7 @@ describe('createServerApp', () => {
 
   it('retires native pane commands even with an old setting', async () => {
     writeSettings({ sessions: { installHooks: false }, web: { chromePane: true } });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     for (const command of ['pane-pair', 'pane-open', 'pane-rect']) expect(app.routes.find((one) => one.route.path === `/v1/conversation/${command}`)).toBeUndefined();
   });
@@ -500,7 +502,7 @@ describe('createServerApp', () => {
   });
   it("answers a held session's contract after a compaction, and serves no ticket route", async () => {
     writeSettings({ sessions: { installHooks: false } });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
     const native = `${runningSession(app, 'D:/git/widgets')}-native`;
@@ -515,7 +517,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     const url = 'https://github.com/o/r/issues/7';
     const source = { name: 'github', poll: async () => ({ tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: 'I:A', assigned: false }) };
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
     closers.push(() => app.close());
     await toggleSource(app, { name: 'github', enabled: true });
     runningSession(app, 'D:/repo');
@@ -545,7 +547,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
     let polls = 0;
     const makeSource = () => ({ source: { name: 'github', poll: async () => (polls++, { tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }) } });
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
     closers.push(() => app.close());
 
     const page = app.page!.opened(false);
@@ -566,7 +568,7 @@ describe('createServerApp', () => {
     const makeSource = () => ({ source: { name: 'github', poll, keyOfBranch: () => null, context: async () => ({ context: '' }) } });
     const gh = vi.fn(async () => ({ error: 'Unexpected code host request' }));
     const codeHosts = () => [new GithubCodeHost(() => 'gh', () => gh)];
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
     closers.push(() => app.close());
 
     runningSession(app, 'D:/repo');
@@ -583,7 +585,7 @@ describe('createServerApp', () => {
   it('turns a source on and off in the store, leaving settings.json alone, and refuses an unknown source', async () => {
     writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'support', folder: 'D:/support' }], sources: { zoho: { repository: 'support', orgId: '1' } } });
     const text = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
-    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const states = () => (app.services.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
@@ -663,7 +665,7 @@ describe('createServerApp', () => {
     writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
     const app = await start();
-    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown>; providerSettings: unknown };
+    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown>; harnessSettings: unknown };
 
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
@@ -672,8 +674,8 @@ describe('createServerApp', () => {
     expect(read.sourceFields).toEqual({ ...declared, forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
     expect(Object.keys(declared)).toEqual(['github', 'zoho']);
     // So are Claude's and Codex's settings.
-    const providers = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/src/settings/test/fixtures/providerSettings.json'), 'utf8')) as Record<string, { fields: Array<Record<string, unknown>> }>;
-    expect(read.providerSettings).toEqual(providers);
+    const harnesses = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/src/settings/test/fixtures/harnessSettings.json'), 'utf8')) as Record<string, { fields: Array<Record<string, unknown>> }>;
+    expect(read.harnessSettings).toEqual(harnesses);
     expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
     const frames: string[] = [];
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));

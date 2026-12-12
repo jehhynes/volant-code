@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { IdentityChange } from '../../../../domain/src/contract/provider.js';
+import type { IdentityChange } from '../../../../domain/src/contract/harness.js';
 import { MESSAGES } from '../flow.js';
-import { Harness, issue } from './flowHarness.js';
-import { heldRecord } from '../../../../domain/src/providers/test/providers.js';
+import { Rig, issue } from './flowRig.js';
+import { heldRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
 
 const NEXT = { nativeSessionId: '9e8d7c6b-0000-4000-8000-000000000002', shortId: '9e8d7c6b' };
 
 /** A held task session, started under its first ID. */
-function held(h: Harness): { item: number; session: string; native: string; short: string } {
+function held(h: Rig): { item: number; session: string; native: string; short: string } {
   const [triage] = h.poll(issue('7'));
   h.triaged(triage, 'dev:question');
   const start = h.act({ type: 'start', workItemId: 1 })[0];
@@ -16,7 +16,7 @@ function held(h: Harness): { item: number; session: string; native: string; shor
     throw new Error(`Expected a start-session action, got ${JSON.stringify(start)}`);
   }
 
-  h.store.sessions.updateSession(start.sessionId, { providerRecord: heldRecord(true) });
+  h.store.sessions.updateSession(start.sessionId, { harnessRecord: heldRecord(true) });
   h.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: '0f1e2d3c-0000-4000-8000-000000000001', shortId: '0f1e2d3c', launchId: 'launch-1' });
 
   return { item: 1, session: start.sessionId, native: '0f1e2d3c-0000-4000-8000-000000000001', short: '0f1e2d3c' };
@@ -26,7 +26,7 @@ const change = (session: string, patch: Partial<IdentityChange> = {}): IdentityC
 
 describe("a held session's ID change", () => {
   it('continues the session under its new ID, retiring the one it replaced', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session, native } = held(h);
 
     expect(h.act({ type: 'roster', sessions: [], identities: [change(session)] })).toEqual([]);
@@ -40,13 +40,13 @@ describe("a held session's ID change", () => {
   });
 
   it('ignores a change to the ID the session has, and a change for a session that is still starting', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { session, native } = held(h);
 
     h.act({ type: 'roster', sessions: [], identities: [change(session, { nativeSessionId: native, shortId: '0f1e2d3c' })] });
     expect(h.store.sessions.session(session)).toMatchObject({ nativeSessionId: native, retiredIds: [] });
 
-    const starting = new Harness();
+    const starting = new Rig();
     const [triage] = starting.poll(issue('7'));
     starting.triaged(triage, 'dev:question');
     const start = starting.act({ type: 'start', workItemId: 1 })[0] as { sessionId: string };
@@ -56,7 +56,7 @@ describe("a held session's ID change", () => {
   });
 
   it('ignores a stop result for the ID the change retired', () => {
-    const h = new Harness();
+    const h = new Rig();
     const { item, session, short } = held(h);
 
     h.act({ type: 'roster', sessions: [], identities: [change(session)] });

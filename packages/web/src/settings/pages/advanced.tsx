@@ -1,13 +1,13 @@
 import { SESSIONS_FIELDS } from '@volant/domain/settings/sections';
-import { type Section, declaredAt, providerFields } from '../fields.js';
+import { type Section, declaredAt, harnessFields } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';
 
 /** The Advanced page: experiments, the programs Volant Code runs, a developer's setting, and where settings.json is. */
 function advancedFields(state: EditorState): Section[] {
   return [
-    { heading: 'Experiments', fields: [...providerFields(state, 'experiments')] },
-    { heading: 'Programs', fields: [...providerFields(state, 'programs'), declaredAt(SESSIONS_FIELDS, 'sessions', 'nodePath'), declaredAt(SESSIONS_FIELDS, 'sessions', 'installHooks')] },
+    { heading: 'Experiments', fields: [...harnessFields(state, 'experiments')] },
+    { heading: 'Programs', fields: [...harnessFields(state, 'programs'), declaredAt(SESSIONS_FIELDS, 'sessions', 'nodePath'), declaredAt(SESSIONS_FIELDS, 'sessions', 'installHooks')] },
     { heading: 'Settings file', block: 'file', fields: [] },
   ];
 }

@@ -1,7 +1,7 @@
-import type { ProviderSessionView } from '@volant/domain/contract/provider';
+import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { HeldInput, PromptKey, PromptScreen, TerminalPrompts } from '@volant/domain/contract/conversation';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
+import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 import type { ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
 import { PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import type { PromptKeyPress } from '@volant/shared/routes/sessionInputRoutes';
@@ -14,8 +14,8 @@ import { RELOAD_TO_ANSWER } from '../conversation/conversation.js';
 
 export interface PagePromptsDeps {
   session(id: string): Session | null;
-  /** A session as its provider shows it, with what it waits on. */
-  providerView(session: Session): ProviderSessionView;
+  /** A session as its harness shows it, with what it waits on. */
+  harnessView(session: Session): HarnessSessionView;
   /** The session's terminal prompts (`ConversationService.prompts`); none for a session whose prompts the page does not show. */
   prompts(session: Session): TerminalPrompts | undefined;
   input: Pick<HeldInput, 'reserve' | 'write'>;
@@ -52,7 +52,7 @@ export class PagePrompts {
       return { refused: { status: 409, body: { error: "This session's prompts are not shown on the page." } } };
     }
 
-    if (!this.deps.providerView(session).pending.some((one) => one.shape === 'terminal-prompt')) {
+    if (!this.deps.harnessView(session).pending.some((one) => one.shape === 'terminal-prompt')) {
       return { refused: { status: 409, body: { error: 'The session is not waiting on a prompt.' } } };
     }
 

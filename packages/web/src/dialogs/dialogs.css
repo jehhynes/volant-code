@@ -3,7 +3,7 @@
 .dialog-error { margin: 0 0 var(--vc-gap-section); color: var(--vc-error); }
 .dialog-field .dialog-error { margin: 0; }
 .dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }
-/* Continue on another provider…'s size under its target: in the error colour when it does not fit. */
+/* Continue in another harness…'s size under its target: in the error colour when it does not fit. */
 .dialog-field > .handoff-target { margin: 0; }
 .dialog-note.handoff-size { margin: 0;
   &.fails { color: var(--vc-error); }

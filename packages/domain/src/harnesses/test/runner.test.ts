@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '../../model.js';
 import { observeRunners } from '../runner.js';
-import type { SessionRunner } from '../../contract/provider.js';
+import type { SessionRunner } from '../../contract/harness.js';
 
 function session(id: string, state: Session['state'] = 'running'): Session {
   return {
-    id, workItemId: 1, kind: 'task', provider: 'acme', nativeSessionId: `native-${id}`, shortId: id, cwd: 'D:/git/widgets', state, stateAt: 0, stateDetail: null,
+    id, workItemId: 1, kind: 'task', harness: 'acme', nativeSessionId: `native-${id}`, shortId: id, cwd: 'D:/git/widgets', state, stateAt: 0, stateDetail: null,
     outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [],
   };
 }

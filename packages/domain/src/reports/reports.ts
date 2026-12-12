@@ -339,7 +339,7 @@ const playbook = reportTool({
 /** A session's question, which it waits on once its turn ends. */
 const question = reportTool({
   args: [{ key: 'text', flag: 'text', meta: 'question', type: 'trimmed' }],
-  offer: 'provider',
+  offer: 'harness',
   contract: `- {{report}} question {{session.id}} --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.`,
   reads: ['freshId'],
   // Only a session the server still runs waits on a reported question.

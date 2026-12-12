@@ -51,7 +51,7 @@ const ROWS = `
   INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1), (2, 2, 'running', 1), (3, 3, 'unstarted', 2);
   INSERT INTO triages (id, ticketId, workItemId, startedAt) VALUES (1, 1, 1, 1), (2, 1, NULL, 1), (3, 2, 2, 1);
   UPDATE sqlite_sequence SET seq = 50 WHERE name = 'triages';
-  INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES
+  INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES
     ('z1', 1, 'task', 'claude', 'D:/acme', 'ended', 1, 5, 1), ('a1', 1, 'task', 'claude', 'D:/acme', 'idle', 1, 5, 0), ('s2', 2, 'task', 'codex', 'D:/acme', 'running', 1, 5, 0);
   INSERT INTO comments (id, workItemId, at, text) VALUES (1, 1, 1, 'Waits on design'), (2, 2, 1, 'Second');
   INSERT INTO approvals (workItemId, prompt) VALUES (1, 'Ship it'), (2, 'Ship two');

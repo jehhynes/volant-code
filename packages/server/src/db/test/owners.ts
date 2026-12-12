@@ -12,7 +12,7 @@ export function ownersSql(workItems: readonly number[], sessions: Readonly<Recor
   return [
     `INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES ${tickets};`,
     `INSERT INTO workItems (id, ticketId, status, createdAt) VALUES ${items};`,
-    ...(rows.length === 0 ? [] : [`INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ${rows.join(', ')};`]),
+    ...(rows.length === 0 ? [] : [`INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ${rows.join(', ')};`]),
   ].join('\n');
 }
 
@@ -26,6 +26,6 @@ export function storeOwners(store: Store, workItems: readonly number[], sessions
   }
 
   for (const [id, workItemId] of Object.entries(sessions)) {
-    store.sessions.insertSession({ id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme', state: 'ended', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: 1, released: true, releasing: false, question: null, reports: [], retiredIds: [] } as never);
+    store.sessions.insertSession({ id, workItemId, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme', state: 'ended', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: 1, released: true, releasing: false, question: null, reports: [], retiredIds: [] } as never);
   }
 }

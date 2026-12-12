@@ -141,11 +141,11 @@ const WORK_ITEM: Columns<WorkItem> = {
   arrivedAt: optionalNumber,
   readyAt: optionalNumber,
   guidance: optionalText,
-  // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
-  provider: optionalText,
+  // A harness ID, which the harness registry resolves; an unregistered one still reads, so it is not checked here.
+  harness: optionalText,
   interactive: flag,
-  titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'provider-manual': true, 'provider-auto': true, generated: true })),
-  lastProviderName: optionalText,
+  titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true })),
+  lastHarnessName: optionalText,
   model: optionalText,
   name: optionalText,
   icon: optionalText,

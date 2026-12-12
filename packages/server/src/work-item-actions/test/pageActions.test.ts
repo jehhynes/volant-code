@@ -40,7 +40,7 @@ describe('pageActions', () => {
     expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
     expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.id)).toContain('retry');
 
-    const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, providerRecord: heldRecord(true), state: 'running' })] }));
+    const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, harnessRecord: heldRecord(true), state: 'running' })] }));
     const stop = running.actions.find((one) => one.id === 'stop');
 
     expect(stop?.form).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?`, danger: true, clear: null, fields: [] });
@@ -188,23 +188,23 @@ describe('pageActions', () => {
     expect(sendsOn(pinned, 'pin', {})).toEqual({ refused: 'This work item can no longer do that.', code: 'not-offered' });
   });
 
-  it('offers Retry, and Retry in… by provider label, for a blocked setup whose session ended with no worktree linked', () => {
+  it('offers Retry, and Retry setup in another harness… by harness label, for a blocked setup whose session ended with no worktree linked', () => {
     const setup = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'setup', state: 'ended', ...patch });
     const blocked = item(1, { status: 'blocked', error: 'Stopped by you.', sessions: [setup()] });
     const row = rowOf(blocked);
 
-    expect(row.actions.slice(0, 2).map((one) => [one.id, one.label, one.group])).toEqual([['retry', 'Retry', 'main'], ['retry-in', 'Retry in…', 'work']]);
+    expect(row.actions.slice(0, 2).map((one) => [one.id, one.label, one.group])).toEqual([['retry', 'Retry', 'main'], ['retry-in', 'Retry setup in another harness…', 'work']]);
     expect(row.actions.find((one) => one.id === 'retry-in')!.form).toEqual({
-      question: 'Retry worktree setup in another provider',
+      question: 'Retry worktree setup in another harness',
       subtitle: null,
-      detail: "Worktree setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
+      detail: "Worktree setup starts now in the harness you choose. The task session that follows runs in the playbook's harness.",
       action: 'Retry',
       danger: false,
       clear: null,
-      fields: [{ kind: 'choice', key: 'choice', label: 'Provider', value: 'Claude', values: ['Claude', 'Codex'] }],
+      fields: [{ kind: 'choice', key: 'choice', label: 'Harness', value: 'Claude', values: ['Claude', 'Codex'] }],
     });
-    expect(sendsOn(blocked, 'retry-in', { until: null, choice: 'Codex' })).toEqual({ event: { type: 'retry', workItemId: 1, provider: 'codex' } });
-    expect(sendsOn(blocked, 'retry-in', { until: null, choice: 'Claude' })).toEqual({ refused: 'Choose another provider.' });
+    expect(sendsOn(blocked, 'retry-in', { until: null, choice: 'Codex' })).toEqual({ event: { type: 'retry', workItemId: 1, harness: 'codex' } });
+    expect(sendsOn(blocked, 'retry-in', { until: null, choice: 'Claude' })).toEqual({ refused: 'Choose another harness.' });
     expect(sendsOn(blocked, 'retry', { until: null })).toEqual({ event: { type: 'retry', workItemId: 1 } });
 
     // Not while the session runs, after a worktree is linked, or for a task.
@@ -225,15 +225,15 @@ describe('pageActions', () => {
     expect(ids(item(1, { status: 'failed', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry-in');
     expect(ids(item(1, { status: 'blocked', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry');
   });
-  it('offers Continue on another provider… once a session of the work item has started, with the dialog that sizes it, and runs it only from that dialog', () => {
+  it('offers Continue in another harness… once a session of the work item has started, with the dialog that sizes it, and runs it only from that dialog', () => {
     const started = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'task', state: 'idle', nativeSessionId: 'n1', ...patch });
     const ids = (one: ReturnType<typeof item>) => rowOf(one).actions.map((action) => action.id);
     const finished = item(1, { status: 'finished', sessions: [started()] });
     const offer = rowOf(finished).actions.find((one) => one.id === 'continue');
 
-    expect(offer).toMatchObject({ label: 'Continue on another provider…', icon: 'arrow-swap', group: 'work' });
-    expect(offer!.form).toMatchObject({ question: 'Continue on another provider', action: 'Continue', danger: false, fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note for the new session (optional)' }] });
-    expect(sendsOn(finished, 'continue', { until: null })).toEqual({ refused: 'Continue on another provider… runs from its dialog.' });
+    expect(offer).toMatchObject({ label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' });
+    expect(offer!.form).toMatchObject({ question: 'Continue in another harness', action: 'Continue', danger: false, fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note for the new session (optional)' }] });
+    expect(sendsOn(finished, 'continue', { until: null })).toEqual({ refused: 'Continue in another harness… runs from its dialog.' });
 
     for (const status of ['running', 'awaiting-approval', 'blocked', 'failed', 'done'] as const) {
       expect(ids(item(1, { status, sessions: [started()] }))).toContain('continue');

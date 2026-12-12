@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { classifierPrompt, classifierSchema, validateClassification } from '@volant/domain/providers/classifier';
-import type { ClassifyInput, ClassifyResult, Exec } from '@volant/domain/contract/provider';
+import { classifierPrompt, classifierSchema, validateClassification } from '@volant/domain/harnesses/classifier';
+import type { ClassifyInput, ClassifyResult, Exec } from '@volant/domain/contract/harness';
 import { modeArgs } from '../args.js';
 import { lastErrorLine, parseRunLog } from './log.js';
 import { codexRouting } from './routing.js';

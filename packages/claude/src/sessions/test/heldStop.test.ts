@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ClaudeReportPorts } from '../reports.js';
-import type { MarkerReading, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/provider';
+import type { MarkerReading, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
-import { claudeProvider, claudeStopTarget } from '../../provider.js';
-import type { ClaudeRunnerPorts } from '../../provider.js';
+import { claudeHarness, claudeStopTarget } from '../../harness.js';
+import type { ClaudeRunnerPorts } from '../../harness.js';
 import type { HeldResumePorts } from '../heldResume.js';
 import { INPUT_SETTLE_MS } from '../heldStop.js';
 import type { ClaudeStopPorts } from '../heldStop.js';
@@ -16,15 +16,15 @@ const NOW = 10 * IDLE_MS;
 
 function session(patch: Partial<Session> = {}): Session {
   return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: NOW - 2 * IDLE_MS,
+    id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', state: 'idle', stateAt: NOW - 2 * IDLE_MS,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(true), launchId: 'launch-1', ...patch,
+    retiredIds: [], harnessRecord: heldRecord(true), launchId: 'launch-1', ...patch,
   };
 }
 
 type Activity = Awaited<ReturnType<NonNullable<SessionRunner['heldActivity']>>>;
 
-/** Claude as a provider over one stored session, with the input reservations a test sets. */
+/** Claude as a harness over one stored session, with the input reservations a test sets. */
 function claude(stored: Session | null, activity: Activity = { clients: 0, lastInputAt: null, lastOutputAt: null }) {
   const sessions = new Map(stored === null ? [] : [[stored.id, stored]]);
   const settled: Array<StopFailure | null> = [];
@@ -42,10 +42,10 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
     now: () => NOW,
     log: (line) => logs.push(line),
   };
-  const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn(), settingsPath: '', held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held } as unknown as ClaudeRunnerPorts });
-  const stop = (action: StopAction) => provider.stop(action, async (failure) => void settled.push(failure));
+  const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn(), settingsPath: '', held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held } as unknown as ClaudeRunnerPorts });
+  const stop = (action: StopAction) => harness.stop(action, async (failure) => void settled.push(failure));
 
-  return { provider, stop, sessions, settled, logs, markers, held };
+  return { harness, stop, sessions, settled, logs, markers, held };
 }
 
 /** The stop action the flow sends for the stored session, with what Claude's stop target gives. */
@@ -85,7 +85,7 @@ describe("Claude's stop", () => {
     const ended = session({ state: 'ended', released: true, lastTree: tree });
     const c = claude(ended);
 
-    await c.stop({ sessionId: 's1', provider: 'claude', shortId: 'native-1', reason: 'operator', leftovers: true });
+    await c.stop({ sessionId: 's1', harness: 'claude', shortId: 'native-1', reason: 'operator', leftovers: true });
     expect(c.held.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1', lastTree: tree }, 'operator');
     expect(c.settled).toEqual([null]);
   });

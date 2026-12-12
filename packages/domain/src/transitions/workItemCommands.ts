@@ -1,5 +1,5 @@
 import { failedAtTriage, ownPrompt, retries } from '../list/group.js';
-import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Provider } from '../model.js';
+import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Harness } from '../model.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
@@ -16,22 +16,22 @@ import { TURN_IN_PROGRESS } from './starts.js';
 export type WorkItemCommandEvent =
   | { type: 'mark-done'; workItemId: number }
   | { type: 'reopen'; workItemId: number }
-  /** Retries a failed work item from the step that failed; `provider` runs a setup it retries in that provider instead of its playbook's. */
-  | { type: 'retry'; workItemId: number; provider?: Provider }
+  /** Retries a failed work item from the step that failed; `harness` runs a setup it retries in that harness instead of its playbook's. */
+  | { type: 'retry'; workItemId: number; harness?: Harness }
   /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice; `prompt` replaces an ad-hoc one. */
   | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null }
   /**
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
-   * operator's first message, as its prompt; in `provider`, else its latest session's; with `model`, a model of `provider`'s, else the model it
+   * operator's first message, as its prompt; in `harness`, else its latest session's; with `model`, a model of `harness`'s, else the model it
    * would start with otherwise. `afterStop`: sent again once the sessions in a turn it stopped ended, so a session in a turn again refuses it.
-   * `carried`: Continue on another provider…, which also stops the work item's own sessions that have not ended, in any state, and records what
-   * it carried to `label`, the provider's label.
+   * `carried`: Continue in another harness…, which also stops the work item's own sessions that have not ended, in any state, and records what
+   * it carried to `label`, the harness's label.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
+  | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
   /** The operator's reply in an earlier session of the work item: it becomes the work item's session before the reply is sent to it. */
   | { type: 'pick-session'; workItemId: number; sessionId: string };
 
-/** What Continue on another provider… carried: the target provider's label, and how many messages of about how many tokens. */
+/** What Continue in another harness… carried: the target harness's label, and how many messages of about how many tokens. */
 export interface Carried {
   label: string;
   messages: number;
@@ -132,15 +132,15 @@ export interface RetryRecords {
   triage: Pick<Triage, 'error'> | null;
 }
 
-/** What Retry does next: start a standalone session, triage again, queue, or start setup in the provider the operator chose. */
-export type RetryNext = { next: 'start' | 'triage' | 'queue' } | { next: 'setup'; provider: Provider };
+/** What Retry does next: start a standalone session, triage again, queue, or start setup in the harness the operator chose. */
+export type RetryNext = { next: 'start' | 'triage' | 'queue' } | { next: 'setup'; harness: Harness };
 
-/** Why Retry in another provider is refused: only setup, whose session takes none of its playbook's launch options, runs in another provider. */
-export const SETUP_ONLY = 'Only worktree setup retries in another provider.';
+/** Why Retry in another harness is refused: only setup, whose session takes none of its playbook's launch options, runs in another harness. */
+export const SETUP_ONLY = 'Only worktree setup retries in another harness.';
 
 /**
  * a work item that failed at triage triages again; any other failure, or a blocked setup, queues it, so its next start runs setup, the
- * approved prompt or the task session, as before it failed; a standalone session starts again at once. A setup retried in another provider
+ * approved prompt or the task session, as before it failed; a standalone session starts again at once. A setup retried in another harness
  * starts at once, as New session in this work item… does. Its playbook, approval, guidance and readiness stay.
  */
 export function retry({ item, latest, worktree, triage }: RetryRecords, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): Outcome<RetryNext> {
@@ -158,8 +158,8 @@ export function retry({ item, latest, worktree, triage }: RetryRecords, event: E
     return { refused: 'The work item has an active session.' };
   }
 
-  if (event.provider !== undefined) {
-    return latest?.kind !== 'setup' || worktree || item.interactive === true || failedAtTriage({ ...item, triage }) ? { refused: SETUP_ONLY } : { changes: { next: 'setup', provider: event.provider } };
+  if (event.harness !== undefined) {
+    return latest?.kind !== 'setup' || worktree || item.interactive === true || failedAtTriage({ ...item, triage }) ? { refused: SETUP_ONLY } : { changes: { next: 'setup', harness: event.harness } };
   }
 
   if (item.interactive === true) {
@@ -228,8 +228,8 @@ export interface ItemSessionRecords {
   ticket: Pick<Ticket, 'claimKey'> | null;
   /** The work item's approval, which a done work item kept for Reopen; null for none. */
   approval: Pick<Approval, 'state'> | null;
-  /** The provider of the work item's latest session, else the one its next session starts in. */
-  provider: Provider;
+  /** The harness of the work item's latest session, else the one its next session starts in. */
+  harness: Harness;
   /** The sessions of the work item's ticket, of any of its work items. */
   ticketSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state'>[];
 }
@@ -237,9 +237,9 @@ export interface ItemSessionRecords {
 /** What New session in this work item… starts; for a done work item, what its return to In progress clears. */
 export interface ItemSessionChanges {
   prompt: string;
-  provider: Provider;
+  harness: Harness;
   model: string | null;
-  /** The new session's mode, kept on the work item for it (`workItems.mode`); null for its provider's setting. */
+  /** The new session's mode, kept on the work item for it (`workItems.mode`); null for its harness's setting. */
   mode: SessionMode | null;
   reopened: { patch: Partial<NewWorkItem> } | null;
   /** `pending` when the new session's run holds the work item's approval, so a run that ends without a report returns to it; else null. */
@@ -249,14 +249,14 @@ export interface ItemSessionChanges {
 }
 
 /**
- * The statuses in which New session in this work item… and Continue on another provider… would cut across work the server runs: triage, the
+ * The statuses in which New session in this work item… and Continue in another harness… would cut across work the server runs: triage, the
  * queue and setup. An approval does not refuse them: the new session holds the approval while it runs, as a session the operator resumes does.
  */
 export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup']);
 
 export const ITEM_SESSION_STATUS = 'A new session cannot start while the work item is triaging, queued or setting up a worktree.';
 
-export const CARRIED_SESSION_STATUS = 'The work item cannot continue on another provider while it is triaging, queued or setting up a worktree.';
+export const CARRIED_SESSION_STATUS = 'The work item cannot continue on another harness while it is triaging, queued or setting up a worktree.';
 
 export const IN_TURN_AGAIN = 'A session of this ticket is in a turn again since it was stopped, so no new session started.';
 
@@ -269,9 +269,9 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
  * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
  * The new session holds the approval the work item awaits, or the one the stopped run held: the approval stays pending, and a run that ends
  * without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
- * Continue on another provider… (`carried`) is the same, but also stops the work item's own sessions that have not ended.
+ * Continue in another harness… (`carried`) is the same, but also stops the work item's own sessions that have not ended.
  */
-export function itemSession({ item, ticketItems, ticket, approval, provider, ticketSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
+export function itemSession({ item, ticketItems, ticket, approval, harness, ticketSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
   }
@@ -296,7 +296,7 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
     return { refused: "Another session claims the ticket's assignment." };
   }
 
-  // Continue on another provider… ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
+  // Continue in another harness… ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
   const own = (one: Pick<Session, 'workItemId' | 'state'>): boolean => event.carried !== undefined && one.workItemId === item.id && one.state !== 'ended';
   const stop = ticketSessions.filter((one) => TURN_IN_PROGRESS.includes(one.state) || own(one)).map(({ id, workItemId }) => ({ id, workItemId }));
 
@@ -308,7 +308,7 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
   const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED } } : null;
   const held = item.status === 'done' ? approval?.state === 'kept' : returnsToApproval(item, approval);
 
-  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
+  return { changes: { prompt, harness: event.harness ?? harness, model: textOf(event.model), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
 }
 
 export interface PickSessionRecords {

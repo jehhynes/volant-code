@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { REPORT } from './flowHarness.js';
+import { REPORT } from './flowRig.js';
 
 
 /** The report contract offering `reports`, written out so a change to the contract shows here. */

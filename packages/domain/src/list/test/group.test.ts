@@ -4,7 +4,7 @@ import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '@volant/sh
 import type { SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 import type { DoneReason } from '@volant/shared/list/marks';
 
-/** What a provider's view says a session in `state` waits on, with no permission or start prompt. */
+/** What a harness's view says a session in `state` waits on, with no permission or start prompt. */
 const view = (state: SessionState) => ({ waitsOn: state === 'waiting' ? ('question' as const) : null });
 const item = (status: WorkItemStatus, ...states: SessionState[]) => ({
   status,
@@ -205,7 +205,7 @@ describe('markOf', () => {
   it('gives what the operator must do in Blocked on you, a question first', () => {
     expect(marked('awaiting-approval', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
     expect(marked('running', ['ended', 'waiting'])).toBe('question');
-    // The provider's view says a waiting session waits on a permission prompt.
+    // The harness's view says a waiting session waits on a permission prompt.
     expect(markOf({ ...item('running'), sessions: [{ state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, doneReason: null })).toBe('permission');
     expect(markOf({ ...opened('running'), approvalSends: false, doneReason: null })).toBe('question');
     expect(markOf({ ...opened('failed'), approvalSends: false, doneReason: null })).toBe('failed');

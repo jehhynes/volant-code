@@ -1,3 +1,4 @@
+import { withCurrentNames } from './olderNames.js';
 // An event of the page's stream declared once, which the server emits and the web page decodes.
 import type { Result, Schema } from './schema.js';
 
@@ -29,7 +30,7 @@ export function decodeEvent<E extends StreamEvent<string, unknown>>(events: read
     return { error: `${name}: Expected JSON.` };
   }
 
-  const parsed = event.payload.parse(json);
+  const parsed = event.payload.parse(withCurrentNames(json));
 
   return 'error' in parsed ? { error: `${name}: ${parsed.error}` } : { value: { ...(parsed.value as object), type: name } as Decoded<E> };
 }

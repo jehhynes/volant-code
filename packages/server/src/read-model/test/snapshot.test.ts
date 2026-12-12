@@ -3,50 +3,50 @@ import type { Session, WorkItemStatus } from '@volant/domain/model';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@volant/claude';
 import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@volant/codex';
 import { sessionView, stateView } from '../../conversation/conversation.js';
 import { pageList, readModel } from '../readModel.js';
 import { historyView, sessionOpen } from '../history.js';
 import { limitTexts, startPromptText } from '../rows.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { buildSnapshot, repoNamesOf } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
-import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
+import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
-// Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.
-// Recorded before those consumers asked the provider, so each reads the same after.
+// Every kind of session each consumer of a session's harness facts draws: rows, the read model, the console, the conversation view and History.
+// Recorded before those consumers asked the harness, so each reads the same after.
 
 const LIMIT = { kind: 'usage' as const, window: '5h', resetsAt: T0 + 3_600_000, exact: true, cli: true, message: null, since: T0, at: T0, launchId: null, attempts: 0, nextAt: T0 + 3_600_000 };
 const THREAD = '019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8';
 
 const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Session> }> = {
-  'claude held running': { status: 'running', session: { providerRecord: heldRecord(true) } },
-  'claude held starting': { status: 'running', session: { providerRecord: heldRecord(true), state: 'starting', shortId: null } },
-  'claude held start prompt': { status: 'running', session: { providerRecord: heldRecord(true), state: 'waiting', stateDetail: START_PROMPT } },
-  'claude held without Code Mode permission': { status: 'running', session: { providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT } },
-  'claude held permission': { status: 'running', session: { providerRecord: heldRecord(true), state: 'waiting', stateDetail: PERMISSION_PROMPT } },
-  'claude held question': { status: 'running', session: { providerRecord: heldRecord(true), state: 'waiting' } },
-  'claude held released': { status: 'running', session: { providerRecord: heldRecord(true), state: 'idle', released: true } },
-  'claude held limit': { status: 'running', session: { providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: LIMIT } },
-  'claude held ended': { status: 'blocked', session: { providerRecord: heldRecord(true), state: 'ended', endedAt: T0 } },
+  'claude held running': { status: 'running', session: { harnessRecord: heldRecord(true) } },
+  'claude held starting': { status: 'running', session: { harnessRecord: heldRecord(true), state: 'starting', shortId: null } },
+  'claude held start prompt': { status: 'running', session: { harnessRecord: heldRecord(true), state: 'waiting', stateDetail: START_PROMPT } },
+  'claude held without Code Mode permission': { status: 'running', session: { harnessRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT } },
+  'claude held permission': { status: 'running', session: { harnessRecord: heldRecord(true), state: 'waiting', stateDetail: PERMISSION_PROMPT } },
+  'claude held question': { status: 'running', session: { harnessRecord: heldRecord(true), state: 'waiting' } },
+  'claude held released': { status: 'running', session: { harnessRecord: heldRecord(true), state: 'idle', released: true } },
+  'claude held limit': { status: 'running', session: { harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: LIMIT } },
+  'claude held ended': { status: 'blocked', session: { harnessRecord: heldRecord(true), state: 'ended', endedAt: T0 } },
   'claude background running': { status: 'running', session: {} },
   'claude background ended': { status: 'blocked', session: { released: true, state: 'ended', endedAt: T0 } },
   'claude background ended at a limit': { status: 'blocked', session: { released: true, state: 'ended', endedAt: T0, rateLimit: LIMIT } },
-  'codex thread running': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD } },
-  'codex thread starting': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: null, state: 'starting' } },
-  'codex no thread starting': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null, shortId: null, state: 'starting' } },
-  'codex thread permission': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'waiting', stateDetail: CODEX_APPROVAL } },
-  'codex thread question': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'waiting' } },
-  'codex thread released': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'idle', released: true } },
-  'codex thread limit': { status: 'running', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...LIMIT, cli: false } } },
-  'codex thread ended': { status: 'blocked', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'ended', endedAt: T0 } },
-  'codex no thread ended': { status: 'blocked', session: { provider: 'codex', providerRecord: threadRecord(null), nativeSessionId: null, shortId: null, state: 'ended', endedAt: T0 } },
-  'codex exec running': { status: 'running', session: { provider: 'codex', nativeSessionId: THREAD, shortId: THREAD } },
-  'codex exec ended': { status: 'blocked', session: { provider: 'codex', nativeSessionId: THREAD, shortId: THREAD, released: true, state: 'ended', endedAt: T0 } },
+  'codex thread running': { status: 'running', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD } },
+  'codex thread starting': { status: 'running', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: THREAD, shortId: null, state: 'starting' } },
+  'codex no thread starting': { status: 'running', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: null, shortId: null, state: 'starting' } },
+  'codex thread permission': { status: 'running', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'waiting', stateDetail: CODEX_APPROVAL } },
+  'codex thread question': { status: 'running', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'waiting' } },
+  'codex thread released': { status: 'running', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'idle', released: true } },
+  'codex thread limit': { status: 'running', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...LIMIT, cli: false } } },
+  'codex thread ended': { status: 'blocked', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: THREAD, shortId: THREAD, state: 'ended', endedAt: T0 } },
+  'codex no thread ended': { status: 'blocked', session: { harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: null, shortId: null, state: 'ended', endedAt: T0 } },
+  'codex exec running': { status: 'running', session: { harness: 'codex', nativeSessionId: THREAD, shortId: THREAD } },
+  'codex exec ended': { status: 'blocked', session: { harness: 'codex', nativeSessionId: THREAD, shortId: THREAD, released: true, state: 'ended', endedAt: T0 } },
 };
 
 function stored(patch: Partial<Session>, status: WorkItemStatus): { store: StoreType; session: Session } {
@@ -58,7 +58,7 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
     id: 's1',
     workItemId: item.id,
     kind: 'task',
-    provider: 'claude',
+    harness: 'claude',
     nativeSessionId: 'aaaa1111-native',
     shortId: 'aaaa1111',
     cwd: 'D:/git/app',
@@ -82,9 +82,9 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
 
 function views(patch: Partial<Session>, status: WorkItemStatus) {
   const { store, session } = stored(patch, status);
-  const shown = sessionViewOf(BUILT_IN_PROVIDERS, session);
+  const shown = sessionViewOf(BUILT_IN_HARNESSES, session);
   const held = [{ terminal: 's1', session: 's1', role: 'agent', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
-  const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
+  const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_HARNESSES);
   const item = snapshot.workItems[0]!;
   const list = readModel(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS);
   const history = store.ticketHistory(1)!;
@@ -102,10 +102,10 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
     // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
     page: forwardSlashes({ rows: pageList(list, snapshot).flatMap((group) => group.rows), held: list.held ?? null }),
     // With Install hooks off, Claude cannot track a session; Codex needs no hooks.
-    conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, session.provider !== 'claude'), state: stateView(state, session, session.id, shown) },
+    conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, session.harness !== 'claude'), state: stateView(state, session, session.id, shown) },
     history: {
-      open: sessionOpen(session, HISTORY_PROVIDERS.view(session)),
-      entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),
+      open: sessionOpen(session, HISTORY_HARNESSES.view(session)),
+      entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),
     },
   };
 }
@@ -125,14 +125,14 @@ describe('session views', () => {
     await expect(`${JSON.stringify(Object.fromEntries(shown.map(([name, { page }]) => [name, page])), null, 2)}\n`).toMatchFileSnapshot('./fixtures/session-views-page.json');
   });
 
-  it("offer nothing the server cannot do for a session of a provider that is not registered, and never a built-in provider's", () => {
-    for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', providerRecord: heldRecord(true) }, { providerRecord: threadRecord(null), state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
-      const shown = views({ provider: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
+  it("offer nothing the server cannot do for a session of a harness that is not registered, and never a built-in harness's", () => {
+    for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', harnessRecord: heldRecord(true) }, { harnessRecord: threadRecord(null), state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
+      const shown = views({ harness: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
 
       expect(shown.history.open).toBeNull();
       expect(shown.history.entries.flatMap((entry) => entry.links)).toEqual([]);
-      expect(shown.console).toBe('Volant Code has no provider acme, so this session has no console here.');
-      expect(shown.conversation.hooks).toMatchObject({ provider: 'acme', conversation: 'none', reason: 'Volant Code has no provider acme, so this session takes no messages here.' });
+      expect(shown.console).toBe('Volant Code has no harness acme, so this session has no console here.');
+      expect(shown.conversation.hooks).toMatchObject({ harness: 'acme', conversation: 'none', reason: 'Volant Code has no harness acme, so this session takes no messages here.' });
       expect(JSON.stringify(shown)).not.toMatch(/claude|codex|Code Mode/i);
     }
   });
@@ -163,7 +163,7 @@ describe("rows' line 2", () => {
       store.work.insertWorkItem({ ticketId: ticket.id, playbook: one.playbook, status: one.status ?? 'unstarted', taskPrompt: one.prompt ?? null, interactive: one.interactive ?? false, createdAt: T0 } as never);
     }
 
-    const snapshot = buildSnapshot(store, { ...base, settings }, BUILT_IN_PROVIDERS);
+    const snapshot = buildSnapshot(store, { ...base, settings }, BUILT_IN_HARNESSES);
 
     return new Map(readModel(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).map((row) => [row.title, row]));
   }

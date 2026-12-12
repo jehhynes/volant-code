@@ -34,7 +34,7 @@ describe('answerRefusal', () => {
     expect(answerRefusal(request, { decision: '3' })).toBe('Choose one of the offered answers.');
     expect(answerRefusal(request, { decision: '1', reason: 'because' })).toBe('Allow once takes no reason.');
     expect(answerRefusal(request, { decision: '4', reason: 'stop\u001b[2J' })).toBe('The reason holds a control character.');
-    // Line breaks and tabs reach a protocol provider as typed; a terminal turns them into spaces first.
+    // Line breaks and tabs reach a protocol harness as typed; a terminal turns them into spaces first.
     expect(answerRefusal(request, { decision: '4', reason: 'one\ntwo\tthree' })).toBeNull();
   });
 });

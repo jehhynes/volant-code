@@ -10,7 +10,7 @@ import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PAGE_FOCUS } from '@volant/shared/routes/selectionRoutes';
-import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { testRoot } from './roots.js';
@@ -38,7 +38,7 @@ describe('Restart and resume, through the page with the snapshot worker', () => 
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
-      contributions: { ...contributions, providers: fakeProviders(runner) },
+      contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
       home: temp.home,
@@ -56,7 +56,7 @@ describe('Restart and resume, through the page with the snapshot worker', () => 
     closers.push(() => store.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: temp.home, start: true });
     await app.activity.settled();
-    store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
+    store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1' });
     app.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     await app.services.roster.read();
 
@@ -101,7 +101,7 @@ describe('Restart and resume, through the page', () => {
     writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const app = await createServerApp({
-      contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
+      contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
       home: temp.home,

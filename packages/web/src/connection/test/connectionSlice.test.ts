@@ -25,7 +25,7 @@ class FakeStream implements Stream {
 }
 
 /** A connection slice over fake streams, a clock and timers run by hand; the page's `hello` handler takes each hello's key, as the page does. */
-function harness(local = true, environments: (own: Environment) => Environment[] = (own) => [own], ping: ((url: string) => unknown) | null = null) {
+function rig(local = true, environments: (own: Environment) => Environment[] = (own) => [own], ping: ((url: string) => unknown) | null = null) {
   let now = 0;
   const timers: Array<{ at: number; run: () => void; id: number }> = [];
   let ids = 0;
@@ -98,7 +98,7 @@ function harness(local = true, environments: (own: Environment) => Environment[]
 
 describe('the connection slice', () => {
   it("holds the page key each hello names, keeps it through a hello that names none, and lets commands go from a hello until the grace period after the stream's loss ends", () => {
-    const { link, streams, advance, atHello, changes } = harness();
+    const { link, streams, advance, atHello, changes } = rig();
 
     expect([link.state(), link.connected(), link.key()]).toEqual(['connecting', false, null]);
     link.start();
@@ -125,7 +125,7 @@ describe('the connection slice', () => {
   });
 
   it("asks the server whether the page is still signed in on a command's 401, and says whether the page is this computer's", async () => {
-    const { link, streams, asked } = harness(false);
+    const { link, streams, asked } = rig(false);
 
     link.start();
     streams[0]!.emit('hello', { key: 'k1' });
@@ -135,12 +135,12 @@ describe('the connection slice', () => {
     link.check();
     expect(asked).toHaveLength(2);
     expect(link.local()).toBe(false);
-    expect(harness(true).link.local()).toBe(true);
+    expect(rig(true).link.local()).toBe(true);
     link.close();
   });
 
   it("tries a lost stream when the window comes back online, gets the focus, shows again or leaves the back-forward cache, after the event's other listeners, and not once the page is gone", async () => {
-    const { link, streams, asked, advance, end } = harness();
+    const { link, streams, asked, advance, end } = rig();
     let duringEvent = 0;
     const tries = async (send: () => void): Promise<number> => {
       const before = asked.length;
@@ -175,7 +175,7 @@ describe('the connection slice', () => {
   });
 
   it("keeps each environment's connection apart: its own stream, state, page key and listeners, and its sign-in check at its own address", async () => {
-    const { links, opened, asked, credentials } = harness(true, (own) => [own, OTHER], () => ({ build: 'b1', signedIn: true, protocol: PROTOCOL }));
+    const { links, opened, asked, credentials } = rig(true, (own) => [own, OTHER], () => ({ build: 'b1', signedIn: true, protocol: PROTOCOL }));
     const [own, other] = links as [ConnectionSlice, ConnectionSlice];
     let otherChanges = 0;
 

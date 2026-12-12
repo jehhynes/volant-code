@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { AppServerError, CodexConversationAdapter, threadRecord } from '@volant/codex';
 import type { AppServer, AppServerRunner, Json } from '@volant/codex';
-import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import { Activity } from '../../activity.js';
 import { sessionView } from '../conversation.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import { item, session, snapshot } from '../../test/viewFixtures.js';
 import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
@@ -22,8 +22,8 @@ afterEach(() => closes.splice(0).forEach(close => close()));
 
 function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: () => Promise<Reservation> = async () => ({ current: () => true, release: () => {} })) {
   const store = migrated.open(); let id=0; let keys=0; let now=1_000;
-  const first = item(1,{sessions:[session({provider:'codex',providerRecord:threadRecord(null),nativeSessionId:'thread-1',shortId:'thread-1',launchId:'launch-1'})]});
-  const second = item(2,{sessions:[session({id:'s2',workItemId:2,provider:'codex',providerRecord:threadRecord(null),nativeSessionId:'thread-2',shortId:'thread-2',launchId:'launch-2',cwd:'D:/other'})]});
+  const first = item(1,{sessions:[session({harness:'codex',harnessRecord:threadRecord(null),nativeSessionId:'thread-1',shortId:'thread-1',launchId:'launch-1'})]});
+  const second = item(2,{sessions:[session({id:'s2',workItemId:2,harness:'codex',harnessRecord:threadRecord(null),nativeSessionId:'thread-2',shortId:'thread-2',launchId:'launch-2',cwd:'D:/other'})]});
   for (const one of [first,second]) {
     store.work.insertTicket(one.ticket as never); store.work.insertWorkItem({ticketId:one.ticketId,playbook:null,status:'running',createdAt:1_000} as never); store.sessions.insertSession(one.sessions[0]!);
   }
@@ -41,8 +41,8 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
   const pageEvents=pageEventsOf(scopes,()=>now);
-  const questions=questionsOf({store,pageScopes:scopes,pageEvents,providerView:(session)=>sessionViewOf(BUILT_IN_PROVIDERS,session),tracked:()=>true,now:()=>now});
-  const service=declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),permissionEnded:(sessionId,request,end)=>service.permissionEnded(sessionId,request,end),providerTitle:(_id,title)=>titles.push(title)})]])}));
+  const questions=questionsOf({store,pageScopes:scopes,pageEvents,harnessView:(session)=>sessionViewOf(BUILT_IN_HARNESSES,session),tracked:()=>true,now:()=>now});
+  const service=declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),permissionEnded:(sessionId,request,end)=>service.permissionEnded(sessionId,request,end),harnessTitle:(_id,title)=>titles.push(title)})]])}));
   pageEvents.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   pageEvents.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{questions.stop();service.stop();store.close();});
@@ -53,7 +53,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
 describe('Codex conversation adapter and shared service',()=>{
   it('reads no history of an ended Codex session that was not an app-server thread when a page opens it',()=>{
     const p=setup();
-    p.store.sessions.updateSession('s2',{providerRecord:null,state:'ended',endedAt:1_000});
+    p.store.sessions.updateSession('s2',{harnessRecord:null,state:'ended',endedAt:1_000});
     const hello:Json[]=[];
     p.pageEvents.open(p.other,frame=>hello.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
     expect(hello[0]).toMatchObject({type:'hello',sessions:[{id:'s2',conversation:'none'}],items:[]});
@@ -70,7 +70,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const resume=vi.fn(async(sessionId:string)=>{if(refuse===null)p.store.sessions.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return refuse;});
     const p=setup(resume);await p.service.poll();
     p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
-    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,true)).toMatchObject({conversation:'full',reason:null,state:'ended'});
+    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_HARNESSES, p.store.sessions.session('s1')!),true,true)).toMatchObject({conversation:'full',reason:null,state:'ended'});
     const result=await sendVia(p.service, p.body);expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function)));
@@ -84,7 +84,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.frames.some(f=>f['type']==='message'&&(f['message'] as Json)['id']===gone&&(f['message'] as Json)['delivery']==='not-sent'&&(f['message'] as Json)['error']===refuse)).toBe(true);
     expect(p.runner.send).toHaveBeenCalledTimes(1);
     // A session that never got a thread ID has nothing to resume.
-    expect(sessionView({...p.store.sessions.session('s1')!,nativeSessionId:null}, sessionViewOf(BUILT_IN_PROVIDERS, {...p.store.sessions.session('s1')!,nativeSessionId:null}),true,true)).toMatchObject({conversation:'none',reason:'The session never started.'});
+    expect(sessionView({...p.store.sessions.session('s1')!,nativeSessionId:null}, sessionViewOf(BUILT_IN_HARNESSES, {...p.store.sessions.session('s1')!,nativeSessionId:null}),true,true)).toMatchObject({conversation:'none',reason:'The session never started.'});
   });
   it('resumes an ended thread whose last follow failed, rather than refusing with that failure',async()=>{
     const resume=vi.fn(async(sessionId:string)=>{p.store.sessions.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return null;});
@@ -174,7 +174,7 @@ describe('Codex conversation adapter and shared service',()=>{
   });
   it('reads recorded native entries once, filters tool output, and scopes every event without Claude hooks or screens',async()=>{
     const p=setup();
-    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,true).conversation).toBe('full');
+    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_HARNESSES, p.store.sessions.session('s1')!),true,true).conversation).toBe('full');
     p.turns([{items:[(recorded.user['params'] as Json)['item'],(recorded.reply['params'] as Json)['item'],{type:'commandExecution',id:'tool-1',aggregatedOutput:'secret tool output'}]}]);
     await p.service.poll(); await p.service.poll();
     p.emit(recorded.reply);p.emit(recorded.reply);
@@ -371,14 +371,14 @@ describe('Codex context details',()=>{
     const body={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
     // Nothing read yet: the start's model, no tokens and no windows.
     p.start({model:'gpt-a',effort:'medium',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
-    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{provider:'codex',model:'gpt-a',effort:'medium',parts:null,windows:[],usageNote:expect.any(String) as string,limit:null}}});
+    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{harness:'codex',model:'gpt-a',effort:'medium',parts:null,windows:[],usageNote:expect.any(String) as string,limit:null}}});
 
     p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-1',threadSettings:{model:'gpt-b',effort:'high',approvalPolicy:'never',approvalsReviewer:'user',sandboxPolicy:{type:'dangerFullAccess'},collaborationMode:{mode:'default'}}}});
     p.windows([{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}]);
     p.store.sessions.updateSession('s1',{rateLimit:{kind:'throttle',window:null,resetsAt:null,exact:false,cli:false,message:null,since:1_000,at:1_000,launchId:null,attempts:0,nextAt:2_000}});
     expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{
-      provider:'codex',model:'gpt-b',effort:'high',
+      harness:'codex',model:'gpt-b',effort:'high',
       // The cached input is part of Codex's input, and the reasoning part of its output.
       parts:{cacheRead:50_000,cacheWrite:null,input:10_000,output:2_000,reasoning:500},
       windows:[{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}],

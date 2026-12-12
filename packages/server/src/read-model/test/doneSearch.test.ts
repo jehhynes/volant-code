@@ -2,10 +2,10 @@ import { Store } from '../../db/store.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DoneSearch, monthBand, SEARCH_LIMIT, searchWords } from '../doneSearch.js';
 import { doneSince } from '../rows.js';
-import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { buildSnapshot } from '../snapshot.js';
 import type { SnapshotInputs } from '../snapshot.js';
-import { PROVIDERS } from '../../test/helpers.js';
+import { HARNESSES } from '../../test/helpers.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { migrated } from '../../test/migrated.js';
@@ -39,7 +39,7 @@ const inputs = (now = T0): SnapshotInputs => ({
   hookErrors: { claude: null, codex: null },
   sourceErrors: {},
   kinds: {},
-  providers: PROVIDERS,
+  harnesses: HARNESSES,
   now,
   configDir: 'C:/cfg',
 });
@@ -73,8 +73,8 @@ describe('DoneSearch', () => {
     ticket('103', 'Quote expiry rounding', start - 60 * DAY);
     ticket('104', 'Quote expiry open', null);
     ticket('105', 'Quote expiry snoozed', start - 2 * DAY, { snoozed: true });
-    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
-    const search = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS);
+    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_HARNESSES);
+    const search = new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS);
 
     const all = search.search(store, snapshot, inputs(), 'quote EXPIRY', 0, 'C:/w');
 
@@ -94,8 +94,8 @@ describe('DoneSearch', () => {
     store.work.addLink({ ticketId: id, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: old, mentioned: false });
     store.work.linkWorktree({ ticketId: id, path: 'D:/wt/18941', branch: '18941-inbox-badge', linkedBy: 'report', linkedAt: 0 });
     ticket('200', 'Other work', old);
-    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
-    const titles = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);
+    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_HARNESSES);
+    const titles = (text: string) => new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);
 
     expect(titles('gh 18941')).toEqual(['Inbox badge']);
     expect(titles('pr #19002')).toEqual(['Inbox badge']);
@@ -108,8 +108,8 @@ describe('DoneSearch', () => {
     const id = ticket('300', 'Badge counts archived threads', old);
 
     store.work.updateWorkItem(store.work.workItemsForTicket(id)[0]!.id, { name: 'Inbox badge' });
-    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
-    const found = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => [row.title, row.sourceTitle]);
+    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_HARNESSES);
+    const found = (text: string) => new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => [row.title, row.sourceTitle]);
 
     expect(found('inbox badge')).toEqual([['Inbox badge', 'Badge counts archived threads']]);
     expect(found('archived threads')).toEqual([['Inbox badge', 'Badge counts archived threads']]);
@@ -120,7 +120,7 @@ describe('DoneSearch', () => {
       ticket(String(1000 + index), `Bulk ${index}`, doneSince(T0) - DAY - index);
     }
 
-    const found = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), inputs(), 'bulk', 0, 'C:/w');
+    const found = new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS).search(store, buildSnapshot(store, inputs(), BUILT_IN_HARNESSES), inputs(), 'bulk', 0, 'C:/w');
 
     expect(found.rows).toHaveLength(SEARCH_LIMIT);
     expect(found.rows[0]!.title).toBe('Bulk 0');
@@ -131,13 +131,13 @@ describe('DoneSearch', () => {
     const old = doneSince(T0) - DAY;
 
     ticket('1', 'Alpha work', old);
-    const search = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS);
-    const first = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
+    const search = new DoneSearch(BUILT_IN_HARNESSES, LINK_KINDS, WORK_ACTIONS);
+    const first = buildSnapshot(store, inputs(), BUILT_IN_HARNESSES);
 
     expect(search.search(store, first, inputs(), 'work', 0, 'C:/w').rows).toHaveLength(1);
     ticket('2', 'Beta work', old - 1);
     // The same snapshot keeps the texts it read; the store's change builds a new snapshot, which reads them again.
     expect(search.search(store, first, inputs(), 'work', 0, 'C:/w').rows.map((row) => row.title)).toEqual(['Alpha work']);
-    expect(search.search(store, buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), inputs(), 'work', 0, 'C:/w').rows.map((row) => row.title)).toEqual(['Alpha work', 'Beta work']);
+    expect(search.search(store, buildSnapshot(store, inputs(), BUILT_IN_HARNESSES), inputs(), 'work', 0, 'C:/w').rows.map((row) => row.title)).toEqual(['Alpha work', 'Beta work']);
   });
 });

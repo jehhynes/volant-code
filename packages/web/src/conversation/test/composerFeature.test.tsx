@@ -9,12 +9,13 @@ import { pageLayout } from '../../shell/pageLayout.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
-import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageFixtures.js';
+import { message, HARNESSES, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
 import { HIDDEN_STOP, NO_RESULT, NO_RESULT_MS, SESSION_STOP } from '../dictation.js';
 import { keepNewDraft } from '../drafts.js';
 import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
 import { keyOf } from '../../test/pageKeys.js';
+import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
@@ -1037,10 +1038,12 @@ describe('the composer list', () => {
 });
 
 describe('New session in this work item…', () => {
-  const providers = (defaultProvider: string) => ({ value: { defaultProvider, providers: PROVIDERS, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } });
+  // The route the page asks for the harnesses, by the name the fake server answers it under.
+  const LIST = HARNESS_LIST_AT_OLDER_PATH.path.slice(HARNESS_LIST_AT_OLDER_PATH.path.lastIndexOf('/') + 1);
+  const harnesses = (defaultHarness: string) => ({ value: { defaultHarness, harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } });
 
   it('opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent', async () => {
-    const { box: input, type: typed, note, composer, calls, pending, error, send, close } = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: providers('codex') } });
+    const { box: input, type: typed, note, composer, calls, pending, error, send, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('codex') } });
     const draftPosts = () => calls.filter((one) => one.route === 'page-session');
     const click = (selector: string) => note.querySelector<HTMLElement>(selector)!.click();
 
@@ -1048,11 +1051,11 @@ describe('New session in this work item…', () => {
     composer.newSession();
     await flush();
 
-    // An empty draft in the same work item, its composer focused, its provider the shown conversation's; nothing is made.
+    // An empty draft in the same work item, its composer focused, its harness the shown conversation's; nothing is made.
     expect(note.querySelector('.draft-note')!.textContent).toContain('It starts when you send the first message.');
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
-    expect([...note.querySelectorAll('.draft-note .provider-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
+    expect([...note.querySelectorAll('.draft-note .harness-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
     expect(draftPosts()).toEqual([]);
 
     // Cancel leaves it, starting nothing, with the work item's own draft back.
@@ -1072,11 +1075,11 @@ describe('New session in this work item…', () => {
     // A refused send keeps the draft and its text, with why.
     composer.newSession();
     await flush();
-    click('.draft-note .provider-option[data-provider="codex"]');
+    click('.draft-note .harness-option[data-harness="codex"]');
     typed('Why did it fail?');
     send().click();
     await flush();
-    expect(draftPosts().at(-1)?.body).toMatchObject({ scopeGen: 3, provider: 'codex', text: 'Why did it fail?' });
+    expect(draftPosts().at(-1)?.body).toMatchObject({ scopeGen: 3, harness: 'codex', text: 'Why did it fail?' });
     expect(draftPosts().at(-1)?.body).not.toHaveProperty('workItemId');
     pending.shift()!.fail(409, 'A session of this work item is in a turn.');
     await flush();
@@ -1098,9 +1101,9 @@ describe('New session in this work item…', () => {
     close();
   });
 
-  it("offers the New session form's Model list in the draft, kept over a reload, back to Default on a provider switch, and sends the model chosen", async () => {
-    const listed = { value: { defaultProvider: 'claude', providers: PROVIDERS, models: { claude: 'opus', codex: '' }, modelChoices: { claude: [{ id: 'sonnet', label: 'Sonnet' }], codex: [{ id: 'gpt-5.5', label: 'GPT-5.5' }] }, modes: { claude: null, codex: null } } };
-    const first = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: listed } });
+  it("offers the New session form's Model list in the draft, kept over a reload, back to Default on a harness switch, and sends the model chosen", async () => {
+    const listed = { value: { defaultHarness: 'claude', harnesses: HARNESSES, models: { claude: 'opus', codex: '' }, modelChoices: { claude: [{ id: 'sonnet', label: 'Sonnet' }], codex: [{ id: 'gpt-5.5', label: 'GPT-5.5' }] }, modes: { claude: null, codex: null } } };
+    const first = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: listed } });
     const select = () => first.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
     const options = () => [...select().options].map((one) => one.textContent);
     const choose = (value: string) => {
@@ -1126,7 +1129,7 @@ describe('New session in this work item…', () => {
     first.close();
 
     // A reload brings the draft back with its model.
-    const again = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: listed } });
+    const again = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: listed } });
     const reselect = () => again.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
 
     await flush();
@@ -1134,8 +1137,8 @@ describe('New session in this work item…', () => {
     expect(reselect().value).toBe(':other');
     expect(again.note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!.value).toBe('claude-next');
 
-    // Another provider's models differ, so the model goes back to Default.
-    again.note.querySelector<HTMLElement>('.draft-note .provider-option[data-provider="codex"]')!.click();
+    // Another harness's models differ, so the model goes back to Default.
+    again.note.querySelector<HTMLElement>('.draft-note .harness-option[data-harness="codex"]')!.click();
     await flush();
     expect(reselect().value).toBe('');
     expect([...reselect().options].map((one) => one.textContent)).toEqual(["Default (Codex's default)", 'GPT-5.5', 'Other…']);
@@ -1145,14 +1148,14 @@ describe('New session in this work item…', () => {
     reselect().dispatchEvent(new Event('change'));
     again.send().click();
     await flush();
-    expect(again.calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ provider: 'codex', model: 'gpt-5.5', text: 'Why did it fail?' });
+    expect(again.calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ harness: 'codex', model: 'gpt-5.5', text: 'Why did it fail?' });
     again.close();
   });
 
-  it("shows a kept model its provider no longer lists under Other…, so the list shows what is sent", async () => {
-    keepNewDraft(String(scope.workItemId), { provider: 'claude', model: 'retired-model', otherModel: '', mode: '', text: 'Hello', opId: 'kept' });
+  it("shows a kept model its harness no longer lists under Other…, so the list shows what is sent", async () => {
+    keepNewDraft(String(scope.workItemId), { harness: 'claude', model: 'retired-model', otherModel: '', mode: '', text: 'Hello', opId: 'kept' });
 
-    const { note, close } = start({ session: session({ provider: 'claude' }) }, { answers: { providers: providers('claude') } });
+    const { note, close } = start({ session: session({ harness: 'claude' }) }, { answers: { [LIST]: harnesses('claude') } });
 
     await flush();
     expect(note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!.value).toBe(':other');
@@ -1161,19 +1164,19 @@ describe('New session in this work item…', () => {
   });
 
   it("sends Default as no model", async () => {
-    const { composer, type, send, calls, close } = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: providers('claude') } });
+    const { composer, type, send, calls, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('claude') } });
 
     composer.newSession();
     await flush();
     type('Hello');
     send().click();
     await flush();
-    expect(calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ provider: 'claude', model: null });
+    expect(calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ harness: 'claude', model: null });
     close();
   });
 
-  it("presets New session in this work item…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
-    const { note, composer, close } = start({ session: session({ provider: 'codex' }) }, { answers: { providers: providers('claude') } });
+  it("presets New session in this work item…'s harness to the session shown, an earlier one included, not to the work item's current one", async () => {
+    const { note, composer, close } = start({ session: session({ harness: 'codex' }) }, { answers: { [LIST]: harnesses('claude') } });
 
     composer.newSession();
     await flush();
@@ -1182,9 +1185,9 @@ describe('New session in this work item…', () => {
   });
 
   it("keeps another work item's draft shown when a draft's first message is taken after the page moved to that work item", async () => {
-    keepNewDraft('2', { provider: 'codex', model: '', otherModel: '', mode: '', text: 'The other first message', opId: 'kept' });
+    keepNewDraft('2', { harness: 'codex', model: '', otherModel: '', mode: '', text: 'The other first message', opId: 'kept' });
 
-    const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { providers: providers('codex') } });
+    const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { [LIST]: harnesses('codex') } });
 
     composer.newSession();
     await flush();
@@ -1199,13 +1202,13 @@ describe('New session in this work item…', () => {
     close();
   });
 
-  it("keeps New session in this work item…'s draft over a reload, with its provider and text, until it is cancelled", async () => {
-    const answers = { providers: providers('claude') };
+  it("keeps New session in this work item…'s draft over a reload, with its harness and text, until it is cancelled", async () => {
+    const answers = { [LIST]: harnesses('claude') };
     const first = start({}, { answers });
 
     first.composer.newSession();
     await flush();
-    first.note.querySelector<HTMLElement>('.draft-note .provider-option[data-provider="codex"]')!.click();
+    first.note.querySelector<HTMLElement>('.draft-note .harness-option[data-harness="codex"]')!.click();
     first.type('Start over');
     first.close();
 
@@ -1436,7 +1439,7 @@ describe("the context meter's menu", () => {
     const { host, calls, pending, page, composer, close } = start({ session: session({ context }) }, { hold: /context-details/ });
     const slot = host.querySelector<HTMLElement>('.context-meter')!;
     const menu = () => slot.querySelector<HTMLElement>('.context-menu');
-    const details = { details: { provider: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: 'none', limit: null } };
+    const details = { details: { harness: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: 'none', limit: null } };
 
     slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
     // Opening the menu reads nothing.

@@ -177,7 +177,7 @@ describe('the page against late answers', () => {
     page.close();
   });
 
-  it("answers a session's permission under its provider's labels and its questions with the answer command", async () => {
+  it("answers a session's permission under its harness's labels and its questions with the answer command", async () => {
     const { page, source } = start(/never/);
     const interactions: NativeRequest[] = [
       { shape: 'request', id: 'q1', title: 'Codex asks', kind: 'question', questions: [{ id: 'port', question: 'Port?', options: ['8765', '8799'] }, { id: 'key', question: 'Key?', options: [], secret: true }], decisions: [] },
@@ -185,7 +185,7 @@ describe('the page against late answers', () => {
       { shape: 'request', id: 'u1', title: 'Something else', kind: 'unsupported', questions: [], decisions: [] },
     ];
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', provider: 'codex', state: 'waiting', waitingFor: 'question', interactions })], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', harness: 'codex', state: 'waiting', waitingFor: 'question', interactions })], items: [], more: false, state: null, artifacts: [] });
     await rendered();
     expect(root.querySelector('#panel')!.textContent).toContain('Answer it in the terminal.');
     expect([...root.querySelectorAll('.request-button')].map((button) => button.textContent)).toEqual(['Run it this once', 'Refuse']);

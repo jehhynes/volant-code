@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HolderClient, HolderError, parseClientMessage, recordPath } from '@volant/holder';
 import type { SessionEntry, TerminalOwner } from '@volant/holder';
-import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import { NotWritten } from '@volant/domain/harnesses/sessionWrites';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
-import type { SessionOps, SessionTerminal } from '@volant/domain/contract/provider';
+import type { SessionOps, SessionTerminal } from '@volant/domain/contract/harness';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeldSessions, ROSTER_WAIT_MS } from '../heldSessions.js';
 import type { HeldSessionsDeps } from '../heldSessions.js';
@@ -59,14 +59,14 @@ function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
 }
 
 /**
- * A provider's session operations written as a class, as a provider registered at run time may write them, whose session's Console terminal is a
+ * A harness's session operations written as a class, as a harness registered at run time may write them, whose session's Console terminal is a
  * client of the session: `terminal` reads `this`.
  */
 class ConsoleOps implements SessionOps {
   readonly opened: string[] = [];
   readonly closed: string[] = [];
 
-  /** `ended` is what the holder does when the provider ends the terminal. */
+  /** `ended` is what the holder does when the harness ends the terminal. */
   constructor(private readonly sessionId: string, private readonly ended: () => void = () => {}) {}
 
   terminal(): SessionTerminal {
@@ -92,7 +92,7 @@ const session = (patch: Partial<Session>): Session => ({ id: 's1', workItemId: 1
  * `HeldSessions` over a store of `sessions`, each of the ad-hoc work item its `workItemId` names, and a holder whose list the test sets. The flow's
  * stop ends an active session under its lane, as the flow's stop does, and the orphan stop ends the process in the holder.
  */
-function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
+function rig(sessions: Session[] = [], options: { record?: boolean } = {}) {
   const folder = join(mkdtempSync(join(tmpdir(), 'volant-held-')), '.volant');
   const entries: SessionEntry[] = [];
   const stored = new Map(sessions.map((one) => [one.id, one]));
@@ -117,7 +117,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
     nodePath: () => 'node',
     store: { sessions: { session: (id) => stored.get(id) ?? null }, work: { workItem: (id) => items.get(id) ?? null, ticket: (id) => (items.has(id) ? ({ source: 'adhoc', sourceKey: String(id) } as Ticket) : null) } },
     lanes,
-    // A session's Console shows its own process unless the test gives its provider's operations.
+    // A session's Console shows its own process unless the test gives its harness's operations.
     ops: (one) => ops.get(one.id) ?? { terminal: () => ({ kind: 'session', id: one.id }) },
     checkFolder: () => null,
     holds: () => true,
@@ -154,12 +154,12 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
 
 describe('held sessions', () => {
   it("gives the session's lane back when reading the session for an input reservation fails, so the next operation runs", async () => {
-    const h = harness([session({ launchId: 'launch-1' })]);
+    const h = rig([session({ launchId: 'launch-1' })]);
 
     h.deps.holds = () => {
-      throw new Error('The provider failed.');
+      throw new Error('The harness failed.');
     };
-    await expect(h.held.reserve('s1', 'launch-1', 'send')).rejects.toThrow('The provider failed.');
+    await expect(h.held.reserve('s1', 'launch-1', 'send')).rejects.toThrow('The harness failed.');
 
     let ran = false;
 
@@ -167,8 +167,8 @@ describe('held sessions', () => {
     expect(ran).toBe(true);
   });
 
-  it('reserves input for a session its provider holds, whether or not it resumes, and refuses one it does not hold', async () => {
-    const h = harness([session({ launchId: 'launch-1' })]);
+  it('reserves input for a session its harness holds, whether or not it resumes, and refuses one it does not hold', async () => {
+    const h = rig([session({ launchId: 'launch-1' })]);
 
     h.ops.set('s1', {});
     const reservation = await h.held.reserve('s1', 'launch-1', 'send');
@@ -181,7 +181,7 @@ describe('held sessions', () => {
   });
 
   it("lists the holder's sessions joined with the store, orphans first, and logs each orphan once", async () => {
-    const h = harness([session({ nativeSessionId: CLAUDE })]);
+    const h = rig([session({ nativeSessionId: CLAUDE })]);
 
     h.entries.push({ ...entry('s1'), label: label('adhoc 1', 'old-native'), lastInputAt: T0 + 5, lastOutputAt: T0 + 9, clients: 2, memoryBytes: 300 * 1024 * 1024 }, { ...entry('gone-1'), label: 'Display text', owner: { session: 'gone-1', workItemId: 7, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', role: 'agent' } });
     await h.held.read();
@@ -195,7 +195,7 @@ describe('held sessions', () => {
   });
 
   it("shows the idle time the roster read measured for a known session, and the holder's own activity for an orphan", async () => {
-    const h = harness([session({})]);
+    const h = rig([session({})]);
 
     h.entries.push({ ...entry('s1'), lastOutputAt: T0 + 9 }, { ...entry('gone-1'), lastOutputAt: T0 + 7 });
     h.held.idleRead({ s1: T0 + 3 }, new Set());
@@ -205,7 +205,7 @@ describe('held sessions', () => {
   });
 
   it('counts an ended session still live as an orphan, but not an older session whose end waits, nor an exited one', async () => {
-    const h = harness([session({ state: 'idle', releasing: true }), session({ id: 's2', workItemId: 2, state: 'ended', released: true })]);
+    const h = rig([session({ state: 'idle', releasing: true }), session({ id: 's2', workItemId: 2, state: 'ended', released: true })]);
 
     h.entries.push(entry('s1'), entry('s2'), entry('s3', true));
 
@@ -217,7 +217,7 @@ describe('held sessions', () => {
   });
 
   it('reads the list with no active session, keeps it when a read fails, and empties it once the holder is gone', async () => {
-    const h = harness();
+    const h = rig();
     let fail: string | null = null;
     const holder = connection(h.entries);
 
@@ -240,7 +240,7 @@ describe('held sessions', () => {
   });
 
   it('never connects without a holder record', async () => {
-    const h = harness([], { record: false });
+    const h = rig([], { record: false });
     let finds = 0;
 
     h.deps.holder.find = async () => {
@@ -257,7 +257,7 @@ describe('held sessions', () => {
 
     /** A holder of build `b`, older than the installed `INSTALLED`, holding active sessions s1 and s2. */
     function older() {
-      const h = harness([session({}), session({ id: 's2', workItemId: 2 })]);
+      const h = rig([session({}), session({ id: 's2', workItemId: 2 })]);
       const resumed: string[] = [];
 
       h.link.connected = connection(h.entries);
@@ -308,7 +308,7 @@ describe('held sessions', () => {
       expect(h.logs).toContain('terminal host restart: session s2 did not resume: Claude Code did not start.');
     });
 
-    it('reports a session whose folder is gone as not resumed, without asking its provider to resume it', async () => {
+    it('reports a session whose folder is gone as not resumed, without asking its harness to resume it', async () => {
       const h = older();
 
       h.entries.push(entry('s1'), entry('s2'));
@@ -388,7 +388,7 @@ describe('held sessions', () => {
 
   it('stops an active held session through the flow by its Volant Code ID, agent session ID, a retired ID or 8 characters of one', async () => {
     for (const id of ['s1', CLAUDE, 'retired-claude-id', CLAUDE.slice(0, 8)]) {
-      const h = harness([session({ nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] })]);
+      const h = rig([session({ nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] })]);
 
       h.entries.push(entry('s1'));
 
@@ -399,7 +399,7 @@ describe('held sessions', () => {
   });
 
   it('refuses an unknown ID, a prefix of several sessions, an exited session and a failed stop', async () => {
-    const h = harness([session({ nativeSessionId: CLAUDE })]);
+    const h = rig([session({ nativeSessionId: CLAUDE })]);
 
     // The flow's stop fails: the session stays running and its work item names why.
     h.deps.stop = (one) => {
@@ -420,7 +420,7 @@ describe('held sessions', () => {
   });
 
   it('ends an orphan in the holder directly and logs it', async () => {
-    const h = harness([session({})]);
+    const h = rig([session({})]);
 
     h.entries.push(entry('s1'), { ...entry('o1'), label: label('gh 7', 'n') });
 
@@ -434,7 +434,7 @@ describe('held sessions', () => {
   it.each([
     ['a new holder', { label: 'display text', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', role: 'agent' } as TerminalOwner }],
   ])('lists and stops an orphan from %s by its key and agent session ID', async (_name, fields) => {
-    const h = harness([session({ nativeSessionId: CLAUDE })]);
+    const h = rig([session({ nativeSessionId: CLAUDE })]);
 
     h.entries.push(entry('s1'), { ...entry('o1'), ...fields });
 
@@ -445,7 +445,7 @@ describe('held sessions', () => {
   });
 
   it('takes the key and agent session ID from owner data over the label', async () => {
-    const h = harness([session({ nativeSessionId: CLAUDE })]);
+    const h = rig([session({ nativeSessionId: CLAUDE })]);
 
     h.entries.push(entry('s1'), { ...entry('o1'), label: ' aaaabbbb-0000', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'ccccdddd-0000', role: 'agent' } });
 
@@ -454,7 +454,7 @@ describe('held sessions', () => {
   });
 
   it('stops a session whose resume runs through the flow at once, and reports the stop by whether its terminal still runs', async () => {
-    const h = harness([session({ state: 'ended', released: true })]);
+    const h = rig([session({ state: 'ended', released: true })]);
     let spawned = (): void => {};
 
     // The resume spawned the session's process and is still running, so the store still has the session ended.
@@ -477,11 +477,11 @@ describe('held sessions', () => {
   });
 
   it('refuses a stop of a resuming session whose terminal still runs after the flow stopped it', async () => {
-    const h = harness([session({ state: 'ended', released: true })]);
+    const h = rig([session({ state: 'ended', released: true })]);
 
     h.entries.push(entry('s1'));
     void h.lanes.run('s1', 'resume', () => new Promise<string>(() => {}), () => 'late', () => 'stopped');
-    // The provider's stop failed, so the flow put why on the work item and the terminal runs on.
+    // The harness's stop failed, so the flow put why on the work item and the terminal runs on.
     h.deps.stop = (one) => {
       h.flowStops.push(one.id);
       void h.lanes.run(one.id, 'stop', async () => {
@@ -494,7 +494,7 @@ describe('held sessions', () => {
   });
 
   it("judges a resuming session's stop by the holder's list, not by a Delete that removed it, and says so when the list cannot be read", async () => {
-    const h = harness([session({ state: 'ended', released: true })]);
+    const h = rig([session({ state: 'ended', released: true })]);
     const holder = h.link.found as { holder: HolderConnection };
 
     h.entries.push(entry('s1'));
@@ -525,7 +525,7 @@ describe("a held session in the page's console", () => {
   const handlers = { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined };
 
   it('refuses to type through a holder of another protocol', async () => {
-    const h = harness([session({})]);
+    const h = rig([session({})]);
 
     expect(h.held.cannotType()).toBeNull();
     const holder = connection(h.entries);
@@ -539,7 +539,7 @@ describe("a held session in the page's console", () => {
   });
 
   it('refuses to view or resize a session on a holder of another protocol', async () => {
-    const h = harness([session({})]);
+    const h = rig([session({})]);
 
     const holder = connection(h.entries);
     h.link.connected = { ...holder, compatible: false, welcome: { ...holder.welcome, protocol: 1 } };
@@ -551,7 +551,7 @@ describe("a held session in the page's console", () => {
   });
 
   it('streams a held session over its own view connection, and resizes and types with a key through the holder', async () => {
-    const h = harness([session({})]);
+    const h = rig([session({})]);
     const calls: string[] = [];
     const fake = createServer((socket) => {
       let buffer = '';
@@ -651,7 +651,7 @@ describe("a held session in the page's console", () => {
     await expect(h.held.write('s1', 'k', false, 3)).rejects.toBeInstanceOf(NotWritten);
     expect(screenReads).not.toHaveBeenCalled();
 
-    // A roster read that hangs, as behind a slow provider, holds the refusal for at most ROSTER_WAIT_MS.
+    // A roster read that hangs, as behind a slow harness, holds the refusal for at most ROSTER_WAIT_MS.
     vi.useFakeTimers();
 
     try {
@@ -672,9 +672,9 @@ describe("a held session in the page's console", () => {
   });
 });
 
-describe('a Console terminal through its provider', () => {
-  it("ends a session's Console terminal on a holder Stop through the provider's own operations, which may read their object", async () => {
-    const h = harness([session({ state: 'idle' })]);
+describe('a Console terminal through its harness', () => {
+  it("ends a session's Console terminal on a holder Stop through the harness's own operations, which may read their object", async () => {
+    const h = rig([session({ state: 'idle' })]);
     const ops = new ConsoleOps('s1', () => h.entries.splice(0));
 
     h.ops.set('s1', ops);
@@ -685,8 +685,8 @@ describe('a Console terminal through its provider', () => {
     expect(h.flowStops).toEqual([]);
   });
 
-  it("ends again the Console terminal of an ended or released session that the holder still lists, through the provider's own operations", async () => {
-    const h = harness([session({ state: 'ended' }), session({ id: 's2', workItemId: 2, state: 'idle', released: true }), session({ id: 's3', workItemId: 3, state: 'idle', releasing: true }), session({ id: 's4', workItemId: 4, state: 'idle' })]);
+  it("ends again the Console terminal of an ended or released session that the holder still lists, through the harness's own operations", async () => {
+    const h = rig([session({ state: 'ended' }), session({ id: 's2', workItemId: 2, state: 'idle', released: true }), session({ id: 's3', workItemId: 3, state: 'idle', releasing: true }), session({ id: 's4', workItemId: 4, state: 'idle' })]);
     const ops = ['s1', 's2', 's3', 's4'].map((id) => new ConsoleOps(id));
 
     ops.forEach((one, index) => h.ops.set(`s${index + 1}`, one));
@@ -699,7 +699,7 @@ describe('a Console terminal through its provider', () => {
   });
 
   it("ends no terminal of an ended session whose Console shows the session's own process, which the holder lists as an orphan", async () => {
-    const h = harness([session({ state: 'ended' })]);
+    const h = rig([session({ state: 'ended' })]);
 
     h.ops.set('s1', { terminal: () => ({ kind: 'session', id: 's1' }) });
     h.entries.push(entry('s1'));
@@ -711,7 +711,7 @@ describe('a Console terminal through its provider', () => {
   it("starts a session's Console terminal before the console views it, and starts none for a terminal that is the session's own process", async () => {
     const handlers = { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined };
     const ops = new ConsoleOps('s1');
-    const h = harness([session({ state: 'idle' }), session({ id: 's2', workItemId: 2 })]);
+    const h = rig([session({ state: 'idle' }), session({ id: 's2', workItemId: 2 })]);
     let found = 0;
 
     h.ops.set('s1', ops);
@@ -730,14 +730,14 @@ describe('a Console terminal through its provider', () => {
   });
 
   it('refuses the view with why when the Console terminal does not start', async () => {
-    const h = harness([session({ state: 'idle' })]);
+    const h = rig([session({ state: 'idle' })]);
 
     h.ops.set('s1', { terminal: () => ({ kind: 'client', id: consoleOf('s1'), open: () => Promise.reject(new Error('The session has ended. Resume it to send a message.')), close: async () => {} }) });
     await expect(h.held.view('s1', { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined })).rejects.toThrow('The session has ended. Resume it to send a message.');
   });
 
   it('stops a Console terminal in a holder restart without resuming it, and resumes the sessions whose own process the holder held', async () => {
-    const h = harness([session({}), session({ id: 's2', workItemId: 2 })]);
+    const h = rig([session({}), session({ id: 's2', workItemId: 2 })]);
     const ops = new ConsoleOps('s1');
     const resumed: string[] = [];
 
@@ -759,7 +759,7 @@ describe('a Console terminal through its provider', () => {
 
 describe('terminals of their own', () => {
   it("joins a terminal to the session its owner data names, not to its own ID, and joins none without owner data", async () => {
-    const h = harness([session({ state: 'idle', nativeSessionId: 'thread-1' }), session({ id: 's2', workItemId: 2 })]);
+    const h = rig([session({ state: 'idle', nativeSessionId: 'thread-1' }), session({ id: 's2', workItemId: 2 })]);
 
     h.ops.set('s1', new ConsoleOps('s1'));
     // The deleted session's terminal names work item 1, which the store still holds.
@@ -775,7 +775,7 @@ describe('terminals of their own', () => {
   });
 
   it("types into and resizes the session's Console terminal, not a terminal under the session's ID", async () => {
-    const h = harness([session({ state: 'idle' })]);
+    const h = rig([session({ state: 'idle' })]);
     const calls: string[] = [];
 
     h.ops.set('s1', new ConsoleOps('s1'));
@@ -791,8 +791,8 @@ describe('terminals of their own', () => {
     await expect(h.held.write('gone', 'k')).rejects.toThrow(new NotWritten('The session is gone.'));
   });
 
-  it("ends a client terminal in the holder without stopping its active session through the flow when its provider names no such terminal", async () => {
-    const h = harness([session({ state: 'running' })]);
+  it("ends a client terminal in the holder without stopping its active session through the flow when its harness names no such terminal", async () => {
+    const h = rig([session({ state: 'running' })]);
 
     h.ops.set('s1', {});
     h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'));
@@ -803,7 +803,7 @@ describe('terminals of their own', () => {
   });
 
   it("never stops a session for a terminal without owner data that has the session's ID, in a Stop or a holder restart", async () => {
-    const h = harness([session({ state: 'running' })]);
+    const h = rig([session({ state: 'running' })]);
 
     h.link.connected = connection(h.entries);
     h.link.installed = 'cccccccccccccccc';
@@ -822,10 +822,10 @@ describe('terminals of their own', () => {
     expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 0, failed: [], error: null });
   });
 
-  it("refuses a Stop of a Console terminal its provider could not end, which the holder still lists", async () => {
-    const h = harness([session({ state: 'running' })]);
+  it("refuses a Stop of a Console terminal its harness could not end, which the holder still lists", async () => {
+    const h = rig([session({ state: 'running' })]);
 
-    // The provider's end logs the failure and leaves the terminal running.
+    // The harness's end logs the failure and leaves the terminal running.
     h.ops.set('s1', { terminal: () => ({ kind: 'client', id: consoleOf('s1'), open: async () => {}, close: async () => {} }) });
     h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'));
 
@@ -835,12 +835,12 @@ describe('terminals of their own', () => {
   });
 
   it('stops no session and resumes nothing for the client terminals a holder restart ends', async () => {
-    const h = harness([session({ state: 'running' })]);
+    const h = rig([session({ state: 'running' })]);
 
     h.link.connected = connection(h.entries);
     h.link.installed = 'cccccccccccccccc';
     h.link.restart = async () => ({ holder: h.link.connected! });
-    // The provider of s1 names no terminal, and the session of the other is gone, so only the terminals' owner data tells what they are.
+    // The harness of s1 names no terminal, and the session of the other is gone, so only the terminals' owner data tells what they are.
     h.ops.set('s1', {});
     h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'), entry(consoleOf('gone'), false, 'console', 'gone'));
 
@@ -905,7 +905,7 @@ describe('orphans across holder and server versions', () => {
     const loopback = await loopbackHolder();
     const spawner = await HolderClient.connect({ port: loopback.port, token: TOKEN });
     const client = await HolderClient.connect({ port: loopback.port, token: TOKEN });
-    const h = harness();
+    const h = rig();
 
     await spawner.spawn({ session: 'o1', label: 'display text', owner: OWNER, file: 'claude', args: [], cwd: 'D:/acme', env: {}, cols: 80, rows: 24 });
     spawner.close();

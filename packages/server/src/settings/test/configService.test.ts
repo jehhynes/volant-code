@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../configService.js';
 import type { ConfigServiceDeps } from '../configService.js';
 import { PluginRegistry } from '../../sources/plugins.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
 import { tempHome } from '../../test/helpers.js';
 
@@ -40,7 +40,7 @@ const file = () => readFileSync(join(dir, 'settings.json'), 'utf8');
 async function open(deps: Partial<Omit<ConfigServiceDeps, 'plugins'>> = {}): Promise<ConfigService> {
   const service = await ConfigService.open({
     configDir: dir,
-    providers: BUILT_IN_PROVIDERS,
+    harnesses: BUILT_IN_HARNESSES,
     plugins: new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS),
     recorded: () => ({}),
     stored: () => ({ github: ['acme/web'] }),
@@ -128,7 +128,7 @@ describe('ConfigService moving repo roots', () => {
       return use(paths);
     };
 
-    const service = await ConfigService.open({ configDir: dir, providers: BUILT_IN_PROVIDERS, plugins, recorded: () => ({}), stored: () => ({}), log: (line) => logs.push(line), home: 'D:/home' });
+    const service = await ConfigService.open({ configDir: dir, harnesses: BUILT_IN_HARNESSES, plugins, recorded: () => ({}), stored: () => ({}), log: (line) => logs.push(line), home: 'D:/home' });
 
     services.push(service);
     expect(edits).toBe(2);

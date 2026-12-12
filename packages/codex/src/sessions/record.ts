@@ -1,4 +1,4 @@
-import type { ProviderRecord, Session } from '@volant/domain/model';
+import type { HarnessRecord, Session } from '@volant/domain/model';
 
 /** The developer instructions delivered to a thread: their hash, and the native compaction they were delivered after, if any. */
 export interface DeliveredInstructions {
@@ -14,13 +14,13 @@ export interface ThreadRecord {
 const VERSION = 1;
 
 /** The record a thread is stored with. */
-export function threadRecord(instructions: DeliveredInstructions | null): ProviderRecord {
+export function threadRecord(instructions: DeliveredInstructions | null): HarnessRecord {
   return { version: VERSION, data: { instructions } satisfies ThreadRecord };
 }
 
-/** The session's thread record; null for another provider's session, one not run as a thread, as an earlier server's `codex exec` one, or a record of another version. */
-export function threadOf(session: Pick<Session, 'provider' | 'providerRecord'>): ThreadRecord | null {
-  const record = session.provider === 'codex' ? session.providerRecord : null;
+/** The session's thread record; null for another harness's session, one not run as a thread, as an earlier server's `codex exec` one, or a record of another version. */
+export function threadOf(session: Pick<Session, 'harness' | 'harnessRecord'>): ThreadRecord | null {
+  const record = session.harness === 'codex' ? session.harnessRecord : null;
   const data = (record?.version === VERSION ? record.data : null) as Partial<ThreadRecord> | null;
 
   if (typeof data !== 'object' || data === null) {

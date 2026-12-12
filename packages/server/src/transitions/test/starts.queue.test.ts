@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../../flow/flow.js';
-import { usedSlots, queueWaits, itemProvider } from '../../../../domain/src/transitions/starts.js';
+import { usedSlots, queueWaits, itemHarness } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions, queueRecords, queuedItem } from '../startsStore.js';
-import { Harness, issue, playbooks, settings } from '../../flow/test/flowHarness.js';
+import { Rig, issue, playbooks, settings } from '../../flow/test/flowRig.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);
@@ -10,11 +10,11 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
-const waitsOf = (h: Harness, id: number) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency), queuedItem(h.store, h.item(id), itemProvider(h.settings, h.playbooks, h.item(id))), h.now);
+const waitsOf = (h: Rig, id: number) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency), queuedItem(h.store, h.item(id), itemHarness(h.settings, h.playbooks, h.item(id))), h.now);
 
 describe('queueWaits', () => {
   it('names the full slots of a queued work item, and starts it when a slot frees', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'));
     const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
@@ -28,8 +28,8 @@ describe('queueWaits', () => {
   });
 
   /** Reports approval from a started dev:question session that the operator then keeps open in a VS Code tab in `state`. */
-  function approvalKeptOpen(state: 'idle' | 'waiting'): { h: Harness; first: string } {
-    const h = new Harness();
+  function approvalKeptOpen(state: 'idle' | 'waiting'): { h: Rig; first: string } {
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const first = h.started(h.act({ type: 'start', workItemId: 1 })[0], 'a9d3f95b');
@@ -107,7 +107,7 @@ describe('queueWaits', () => {
   });
 
   it('names the playbook of another work item whose session on the same ticket is open', () => {
-    const h = new Harness();
+    const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const first = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
     h.report(first, { kind: 'done' });
@@ -122,7 +122,7 @@ describe('queueWaits', () => {
   });
 
   it('names a snooze, together with full slots', () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'));
     h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
@@ -132,7 +132,7 @@ describe('queueWaits', () => {
   });
 
   it('holds an automatic start while the ticket has open blockers, and starts it on the poll that sees none', () => {
-    const h = new Harness();
+    const h = new Rig();
     const blocker = { url: 'https://github.com/acme/widgets/issues/12', ref: '#12', title: 'Issue 12' };
     const [triage] = h.poll({ ...issue('1'), blockers: [blocker] });
 
@@ -154,14 +154,14 @@ describe('queueWaits', () => {
     const blocked = { ...issue('1'), blockers: [blocker] };
 
     // Start with guidance: the task session gets the guidance once the blocker closes.
-    const guided = new Harness();
+    const guided = new Rig();
     guided.triaged(guided.poll(blocked)[0], 'dev:question');
     expect(guided.act({ type: 'start', workItemId: 1, guidance: 'Read c2 first.' })).toEqual([]);
     expect(waitsOf(guided, 1)).toEqual([{ kind: 'blockers', blockers: [blocker] }]);
     expect(only(guided.poll({ ...issue('1'), blockers: [] }), 'start-session').prompt).toMatch(/Read c2 first\.$/);
 
     // Approve: the approved prompt runs once the blocker closes.
-    const approved = new Harness();
+    const approved = new Rig();
     approved.triaged(approved.poll(issue('1'))[0], 'dev:question');
     const first = approved.started(approved.act({ type: 'start', workItemId: 1 })[0]);
     approved.report(first, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
@@ -172,7 +172,7 @@ describe('queueWaits', () => {
     expect(only(approved.poll({ ...issue('1'), blockers: [] }), 'start-session').prompt).toContain('/publish');
 
     // Retry of a failed start.
-    const retried = new Harness();
+    const retried = new Rig();
     retried.triaged(retried.poll(issue('1'))[0], 'dev:question');
     const start = only(retried.act({ type: 'start', workItemId: 1 }), 'start-session');
     retried.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'spawn failed' });
@@ -184,7 +184,7 @@ describe('queueWaits', () => {
   });
 
   it("queues the operator's Start of a ticket with an open blocker, beside full slots", () => {
-    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const blocker = { url: 'https://github.com/acme/docs/issues/7', ref: 'acme/docs#7', title: 'Docs 7' };
     const triages = h.poll(issue('1'), { ...issue('2'), blockers: [blocker] });
     h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));

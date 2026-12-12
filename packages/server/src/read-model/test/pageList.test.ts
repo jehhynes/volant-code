@@ -16,7 +16,7 @@ describe('pageList', () => {
     ['ended', 'idle', 'Idle'],
     ['running', 'running', 'Working'],
   ] as const)('shows the phase of a prompted interactive conversation whose session is %s', (state, kind, title) => {
-    const held = session({ providerRecord: heldRecord(true), state, promptless: false, released: state === 'ended', endedAt: state === 'ended' ? NOW : null });
+    const held = session({ harnessRecord: heldRecord(true), state, promptless: false, released: state === 'ended', endedAt: state === 'ended' ? NOW : null });
     const view = snapshot([item(1, { interactive: true, taskPrompt: 'Reply with OK', playbook: null, sessions: [held] })]);
     const groups = pageList(readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view);
 
@@ -36,7 +36,7 @@ describe('pageList', () => {
     const shown = list.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
     expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ref: '#101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
-    expect(shown.actions.map((one) => one.label)).toEqual(['Stop session', 'Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(shown.actions.map((one) => one.label)).toEqual(['Stop session', 'Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     // Each work item's row carries its waiting questions as counted.
     const counted = pageList(projection, view, (one) => (one.id === 4 ? { count: 3, session: 'background' } : { count: 0, session: null })).flatMap((group) => group.rows);
 
@@ -122,7 +122,7 @@ describe('pageProject', () => {
 });
 
 describe('pageHeader', () => {
-  it("carries the notices it is given and the read model's sources, repo roots, schedules, auto-start and providers", () => {
+  it("carries the notices it is given and the read model's sources, repo roots, schedules, auto-start and harnesses", () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
     const view = snapshot([], { autoStart: false });
     const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
@@ -130,7 +130,7 @@ describe('pageHeader', () => {
 
     const project = { key: 'acme-storefront', name: 'ACME Storefront', managedBy: null };
 
-    expect(pageHeader(projection, notices, project)).toEqual({ notices, sources: projection.sources, repos: projection.repos, schedules: projection.schedules, autoStart: false, providers: projection.providers, project });
+    expect(pageHeader(projection, notices, project)).toEqual({ notices, sources: projection.sources, repos: projection.repos, schedules: projection.schedules, autoStart: false, harnesses: projection.harnesses, project });
     // The read model's own notices reach the page only through `Notices`, which stamps and filters them.
     expect(projection.notices.map((one) => one.id)).toContain('settings');
     expect(pageHeader(projection, [], null)).toMatchObject({ notices: [], project: null });
@@ -183,7 +183,7 @@ describe('pageList recorded rows', () => {
         item(21, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'], worktrees: [worktree] }),
         item(22, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt', ticket: adhoc, focus: null }),
         item(23, { status: 'awaiting-approval', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }) }),
-        item(24, { sessions: [session({ id: 's24', workItemId: 24, providerRecord: heldRecord(true) })] }),
+        item(24, { sessions: [session({ id: 's24', workItemId: 24, harnessRecord: heldRecord(true) })] }),
         item(25, { status: 'failed', error: 'Setup ended without a worktree.' }),
         item(26, { status: 'done', doneAt: NOW - 60_000, sessions: [session({ id: 's26', workItemId: 26, state: 'ended' })] }),
         item(27, { status: 'done', doneAt: NOW - 120_000, reopenable: false }),
@@ -191,9 +191,9 @@ describe('pageList recorded rows', () => {
         item(29, { status: 'finished', readyAt: NOW - 3 * 3_600_000 }),
         item(30, { status: 'finished', readyAt: NOW - 2 * 3_600_000 }),
         item(31, { status: 'finished', readyAt: NOW - 3_600_000 }),
-        item(32, { sessions: [session({ id: 's32', workItemId: 32, providerRecord: heldRecord(true), state: 'waiting' })] }),
-        item(33, { sessions: [session({ id: 's33', workItemId: 33, providerRecord: heldRecord(true), state: 'starting', shortId: null })] }),
-        item(34, { status: 'blocked', leftovers: [4242], sessions: [session({ id: 's34', workItemId: 34, providerRecord: heldRecord(true), state: 'ended' })] }),
+        item(32, { sessions: [session({ id: 's32', workItemId: 32, harnessRecord: heldRecord(true), state: 'waiting' })] }),
+        item(33, { sessions: [session({ id: 's33', workItemId: 33, harnessRecord: heldRecord(true), state: 'starting', shortId: null })] }),
+        item(34, { status: 'blocked', leftovers: [4242], sessions: [session({ id: 's34', workItemId: 34, harnessRecord: heldRecord(true), state: 'ended' })] }),
         item(35, { status: 'failed', ticket: { ...item(35).ticket, source: 'schedule', sourceKey: 'cleanup' }, focus: null }),
         item(36, { sessions: [session({ id: 's36', workItemId: 36, state: 'starting', shortId: null })] }),
       ],

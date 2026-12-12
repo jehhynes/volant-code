@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { FlowEvent } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ProviderKind, Reconciled, StartResult, StopFailure, StopTarget } from '@volant/domain/contract/provider';
+import type { HarnessKind, Reconciled, StartResult, StopFailure, StopTarget } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { StartSession } from '@volant/domain/transitions/sessionStart';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
@@ -13,7 +13,7 @@ import type { LaneOperation, SessionLanes } from './lanes.js';
 
 /** What starting sessions and settling the starts a stopped server left reach. */
 export interface SessionStartsDeps {
-  providers: Pick<Registry<ProviderKind>, 'get' | 'all'>;
+  harnesses: Pick<Registry<HarnessKind>, 'get' | 'all'>;
   sessions: Pick<SessionQueries, 'session' | 'activeSessions'>;
   /** Each session's lane, which a start runs in and which says whether a read of a session still applies. */
   lanes: Pick<SessionLanes, 'run' | 'readCheck'>;
@@ -42,11 +42,11 @@ export function folderRefusal(path: string, stat: (path: string) => Stats | unde
 }
 
 /**
- * Starts sessions through their providers, and settles the starts a stopped server left, asking again at each roster read until
+ * Starts sessions through their harnesses, and settles the starts a stopped server left, asking again at each roster read until
  * each settles.
  */
 export class SessionStarts {
-  /** Sessions whose start no provider has settled yet, with the reason last logged for each. */
+  /** Sessions whose start no harness has settled yet, with the reason last logged for each. */
   readonly #unsettled = new Map<string, string | null>();
 
   constructor(private readonly deps: SessionStartsDeps) {}
@@ -56,12 +56,12 @@ export class SessionStarts {
     await this.reconcile(this.deps.sessions.activeSessions().filter((session) => session.state === 'starting'));
   }
 
-  /** Whether the session's start is one a provider has not settled yet. */
+  /** Whether the session's start is one a harness has not settled yet. */
   unsettled(sessionId: string): boolean {
     return this.#unsettled.has(sessionId);
   }
 
-  /** Asks the providers again about the starts not settled yet; null when none is. */
+  /** Asks the harnesses again about the starts not settled yet; null when none is. */
   retry(): Promise<Reconciled[]> | null {
     for (const id of this.#unsettled.keys()) {
       if (this.deps.sessions.session(id)?.state !== 'starting') {
@@ -73,18 +73,18 @@ export class SessionStarts {
   }
 
   /**
-   * Settles sessions a stopped server left in flight through their providers: starting ones, and ended ones a read found running again. A starting one
-   * its provider cannot tell about yet is asked about again by `retry`.
+   * Settles sessions a stopped server left in flight through their harnesses: starting ones, and ended ones a read found running again. A starting one
+   * its harness cannot tell about yet is asked about again by `retry`.
    */
   async reconcile(sessions: Session[]): Promise<Reconciled[]> {
     const results: Reconciled[] = [];
-    // A session whose late start a stop ran for is not asked about, since a provider may hold it again as it answers (SessionLanes.readCheck).
+    // A session whose late start a stop ran for is not asked about, since a harness may hold it again as it answers (SessionLanes.readCheck).
     const checks = new Map(sessions.map((session) => [session.id, this.deps.lanes.readCheck(session.id)]));
     const askable = sessions.filter((session) => checks.get(session.id)!());
-    // Every provider is asked before any answer is awaited, so each holds its ended sessions again within this call (ProviderKind.reconcile), and
-    // each provider's answers apply as they come, not held back by a slower provider's.
-    const asked = this.deps.providers.all().flatMap(([provider, kind]) => {
-      const own = askable.filter((session) => session.provider === provider);
+    // Every harness is asked before any answer is awaited, so each holds its ended sessions again within this call (HarnessKind.reconcile), and
+    // each harness's answers apply as they come, not held back by a slower harness's.
+    const asked = this.deps.harnesses.all().flatMap(([harness, kind]) => {
+      const own = askable.filter((session) => session.harness === harness);
 
       return own.length === 0 ? [] : [kind.reconcile(own).then((answer) => this.#settle(answer, results, checks))];
     });
@@ -93,7 +93,7 @@ export class SessionStarts {
     return results;
   }
 
-  /** Applies a provider's answers, leaving out a session whose read no longer applies (`checks`), as one a stop ran for since it was asked about. */
+  /** Applies a harness's answers, leaving out a session whose read no longer applies (`checks`), as one a stop ran for since it was asked about. */
   #settle(answer: Reconciled[], results: Reconciled[], checks: ReadonlyMap<string, () => boolean>): void {
     for (const result of answer) {
       if (this.deps.stopped()) return;
@@ -132,7 +132,7 @@ export class SessionStarts {
   }
 
   /**
-   * Runs a start the flow decided in the session's lane, and sends what came of it. A start past its deadline is left unsettled, as one its provider
+   * Runs a start the flow decided in the session's lane, and sends what came of it. A start past its deadline is left unsettled, as one its harness
    * could not confirm, for the roster reads to settle.
    */
   async start(action: StartSession): Promise<void> {
@@ -143,17 +143,17 @@ export class SessionStarts {
       return failed(`No clone of ${action.clone} at ${action.cwd}.`);
     }
 
-    const provider = this.deps.providers.get(action.provider);
+    const harness = this.deps.harnesses.get(action.harness);
 
-    // A work item stored with a provider no longer registered, as by another build, fails its start by name rather than in another provider.
-    if (provider === undefined) {
-      return failed(`The session could not start: ${action.provider} is not a provider.`);
+    // A work item stored with a harness no longer registered, as by another build, fails its start by name rather than in another harness.
+    if (harness === undefined) {
+      return failed(`The session could not start: ${action.harness} is not a harness.`);
     }
 
-    return this.deps.lanes.run(action.sessionId, 'start', (operation) => this.#start(action, provider, operation), (deadlineMs) => this.#late(action, deadlineMs));
+    return this.deps.lanes.run(action.sessionId, 'start', (operation) => this.#start(action, harness, operation), (deadlineMs) => this.#late(action, deadlineMs));
   }
 
-  async #start(action: StartSession, provider: ProviderKind, operation: LaneOperation): Promise<void> {
+  async #start(action: StartSession, harness: HarnessKind, operation: LaneOperation): Promise<void> {
     const session = this.deps.sessions.session(action.sessionId);
 
     if (session === null) {
@@ -169,18 +169,18 @@ export class SessionStarts {
 
     const missing = this.deps.checkFolder(action.cwd);
 
-    // Checked before any provider makes a folder under it, such as the work item's artifacts folder, which would make the session's folder again.
+    // Checked before any harness makes a folder under it, such as the work item's artifacts folder, which would make the session's folder again.
     if (missing !== null) {
       return this.#failed(action.sessionId, missing);
     }
 
     // Read while the row exists, since Delete during the start removes it.
-    const target = provider.stopTarget(session);
-    // A start that may have run resolves `pending` (ProviderKind.start), so a throw fails the start.
+    const target = harness.stopTarget(session);
+    // A start that may have run resolves `pending` (HarnessKind.start), so a throw fails the start.
     let result: StartResult;
 
     try {
-      result = await provider.start(action);
+      result = await harness.start(action);
     } catch (error) {
       result = { error: `The session could not start: ${error instanceof Error ? error.message : String(error)}` };
     }
@@ -198,7 +198,7 @@ export class SessionStarts {
         return;
       }
 
-      return await this.#end(provider, target, action, result, now?.state === 'ended' || now === null ? 'finished starting after it ended' : 'finished starting after a stop reached it');
+      return await this.#end(harness, target, action, result, now?.state === 'ended' || now === null ? 'finished starting after it ended' : 'finished starting after a stop reached it');
     }
 
     if ('error' in result) {
@@ -213,7 +213,7 @@ export class SessionStarts {
 
     // Delete during a start removes the row while the session starts, so it is ended here.
     if (now === null) {
-      return await this.#end(provider, target, action, result, 'started after its work item was deleted');
+      return await this.#end(harness, target, action, result, 'started after its work item was deleted');
     }
 
     this.deps.send({
@@ -236,20 +236,20 @@ export class SessionStarts {
    * Ends what a start started for a session that no longer wants it, by the stop target read before the start, under the launch the start ran
    * under, so it never ends a later launch.
    */
-  #end(provider: ProviderKind, target: StopTarget | null, action: StartSession, started: { shortId: string; launchId?: string }, why: string): Promise<void> {
+  #end(harness: HarnessKind, target: StopTarget | null, action: StartSession, started: { shortId: string; launchId?: string }, why: string): Promise<void> {
     const ended = async (failure: StopFailure | null) => this.deps.log(`session ${action.sessionId} ${why}; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
     const launchId = started.launchId ?? action.launchId;
 
     if (target === null) {
-      return ended({ error: 'its provider gives nothing to stop it by' });
+      return ended({ error: 'its harness gives nothing to stop it by' });
     }
 
     const stop: StopSession = { type: 'stop-session', ...target, shortId: started.shortId, ...(launchId == null ? {} : { launchId }), reason: 'operator' };
 
-    return provider.stop(stop, ended);
+    return harness.stop(stop, ended);
   }
 
-  /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its provider about. */
+  /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its harness about. */
   #late(action: StartSession, deadlineMs: number): void {
     const why = `The start did not finish within ${deadlineMs / 1000} seconds; Volant Code checks it again at each roster read.`;
 

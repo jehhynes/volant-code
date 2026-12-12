@@ -289,7 +289,7 @@ describe('a fresh install', () => {
 
       expect((await post('/v1/conversation/page-focus', { focused: true, notify: true })).status).toBe(200);
 
-      const made = await post('/v1/conversation/page-new-session', { opId: 'o1', folder: work, provider: 'claude', run: 'now' });
+      const made = await post('/v1/conversation/page-new-session', { opId: 'o1', folder: work, harness: 'claude', run: 'now' });
 
       expect(made.status, made.body).toBe(200);
 

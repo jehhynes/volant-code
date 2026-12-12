@@ -3,7 +3,7 @@ import type { ScheduleSettings } from '../../../../domain/src/settings/settings.
 import type { SourceCommands } from '../../../../domain/src/transitions/domain.js';
 import { ADHOC_COMMANDS } from '../../transitions/adhocStore.js';
 import type { RunScheduleEvent } from '../../../../domain/src/transitions/schedule.js';
-import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
+import { Rig, MINUTE, playbooks, settings } from './flowRig.js';
 
 // Local times, because schedules run at their time where the operator is. Thursday 15 October 2026.
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
@@ -15,24 +15,24 @@ const OPS = {
 
 const WEEKLY: ScheduleSettings = { playbook: 'ops:cleanup', repo: 'widgets', every: 'week', day: 'fri', at: 12 * 60 };
 
-function harness(schedules: Record<string, ScheduleSettings> = { cleanup: WEEKLY }): Harness {
-  const h = new Harness({ settings: settings({ schedules }), playbooks: playbooks(undefined, OPS) });
+function rig(schedules: Record<string, ScheduleSettings> = { cleanup: WEEKLY }): Rig {
+  const h = new Rig({ settings: settings({ schedules }), playbooks: playbooks(undefined, OPS) });
 
   h.now = at(15, 10);
   return h;
 }
 
-function tick(h: Harness, time: number) {
+function tick(h: Rig, time: number) {
   h.now = time;
   return h.act({ type: 'tick' });
 }
 
-const ticket = (h: Harness, name = 'cleanup') => h.store.work.findTicket('schedule', name)!;
-const items = (h: Harness, name = 'cleanup') => h.store.work.workItemsForTicket(ticket(h, name).id);
+const ticket = (h: Rig, name = 'cleanup') => h.store.work.findTicket('schedule', name)!;
+const items = (h: Rig, name = 'cleanup') => h.store.work.workItemsForTicket(ticket(h, name).id);
 
 describe('schedules', () => {
   it('makes a ticket for each schedule, titled by its playbook, and no run for a time before it first saw the schedule', () => {
-    const h = harness({ cleanup: WEEKLY, review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
+    const h = rig({ cleanup: WEEKLY, review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
 
     tick(h, at(15, 10));
 
@@ -43,7 +43,7 @@ describe('schedules', () => {
   });
 
   it('queues a run of a playbook that starts automatically at the tick after its time, in the schedule repo root', () => {
-    const h = harness();
+    const h = rig();
     tick(h, at(15, 10));
 
     expect(tick(h, at(16, 11, 59))).toEqual([]);
@@ -56,7 +56,7 @@ describe('schedules', () => {
   });
 
   it('leaves a run of a playbook that does not start automatically unstarted', () => {
-    const h = harness({ review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
+    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
     tick(h, at(15, 8));
 
     expect(tick(h, at(15, 9, 1))).toEqual([]);
@@ -64,7 +64,7 @@ describe('schedules', () => {
   });
 
   it('runs once for every time that passed while the server was stopped', () => {
-    const h = harness({ review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
+    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
     tick(h, at(12, 8));
 
     tick(h, at(15, 10));
@@ -74,7 +74,7 @@ describe('schedules', () => {
   });
 
   it('makes no run while an earlier run is open and logs the skipped time, then runs again once it is done', () => {
-    const h = harness();
+    const h = rig();
     tick(h, at(15, 10));
     const [start] = tick(h, at(16, 12));
     const session = h.started(start);
@@ -98,7 +98,7 @@ describe('schedules', () => {
   });
 
   it('does not run a time a settings change moved to between the last check and now, and runs the moved time after that', () => {
-    const h = harness();
+    const h = rig();
     tick(h, at(16, 12) + 30_000);
     h.settings = settings({ schedules: { cleanup: { ...WEEKLY, at: 13 * 60 } } });
     tick(h, at(16, 12, 1));
@@ -113,7 +113,7 @@ describe('schedules', () => {
   });
 
   it('starts a schedule added again from when it returns, without catching up on the times it was gone', () => {
-    const h = harness();
+    const h = rig();
     tick(h, at(15, 10));
     h.settings = settings();
     tick(h, at(15, 11));
@@ -132,7 +132,7 @@ describe('schedules', () => {
   });
 
   it('does not run a time that passed before a settings change moved it', () => {
-    const h = harness();
+    const h = rig();
     tick(h, at(16, 12, 30));
     h.settings = settings({ schedules: { cleanup: { ...WEEKLY, at: 12 * 60 + 15 } } });
 
@@ -142,7 +142,7 @@ describe('schedules', () => {
   });
 
   it('runs a schedule by hand with Run now, whatever its playbook says, and refuses while a run is open', () => {
-    const h = harness({ review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
+    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
 
     const actions = h.act({ type: 'run-schedule', name: 'review' });
 
@@ -156,7 +156,7 @@ describe('schedules', () => {
   });
 
   it('fails a run whose playbook is missing or is a triage playbook, naming the cause', () => {
-    const h = harness({ gone: { ...WEEKLY, playbook: 'ops:gone' }, triage: { ...WEEKLY, playbook: 'triage:github' } });
+    const h = rig({ gone: { ...WEEKLY, playbook: 'ops:gone' }, triage: { ...WEEKLY, playbook: 'triage:github' } });
     tick(h, at(15, 10));
 
     tick(h, at(16, 12));
@@ -171,7 +171,7 @@ describe('schedules', () => {
   });
 
   it('fails a run again on Retry until its playbook loads, then starts it', () => {
-    const h = harness({ review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
+    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
     h.act({ type: 'run-schedule', name: 'review' });
     h.act({ type: 'mark-done', workItemId: 1 });
     h.act({ type: 'session-start-failed', sessionId: 's1', message: 'Stopped.' });
@@ -189,7 +189,7 @@ describe('schedules', () => {
   });
 
   it("follows a change of playbook description and of its repository's folder on the next tick", () => {
-    const h = harness();
+    const h = rig();
     tick(h, at(15, 10));
     h.settings = settings({ schedules: { cleanup: WEEKLY }, repos: [{ name: 'widgets', folder: 'E:/widgets' }] });
     h.playbooks = playbooks(undefined, { ...OPS, 'ops:cleanup': { ...OPS['ops:cleanup'], description: 'Prune worktrees' } });
@@ -200,7 +200,7 @@ describe('schedules', () => {
   });
 
   it('queues a run of a snoozed schedule until the snooze ends', () => {
-    const h = harness();
+    const h = rig();
     tick(h, at(15, 10));
     h.act({ type: 'snooze', ticketId: ticket(h).id, until: at(17, 6) });
 

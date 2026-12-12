@@ -11,12 +11,12 @@ const comment: PageAction = { id: 'comment', label: 'Add comment…', icon: 'com
 const done: PageAction = { id: 'done', label: 'Mark done', icon: 'check', group: 'state', form: null };
 const handoff: PageAction = {
   id: 'continue',
-  label: 'Continue on another provider…',
+  label: 'Continue in another harness…',
   icon: 'arrow-swap',
   group: 'work',
-  form: pageForm('Continue on another provider', 'Continue', { fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note' }] }),
+  form: pageForm('Continue in another harness', 'Continue', { fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note' }] }),
 };
-const target = (model: string, fits: boolean) => ({ id: `beta ${model}`, provider: 'beta', providerLabel: 'Beta', model, modelLabel: model, fits, text: fits ? 'fits' : 'too big' });
+const target = (model: string, fits: boolean) => ({ id: `beta ${model}`, harness: 'beta', harnessLabel: 'Beta', model, modelLabel: model, fits, text: fits ? 'fits' : 'too big' });
 
 /** The row controls over rows 1, the selected work item's, and 2; each call to the server waits until the test answers it. */
 const setup = () => {
@@ -86,7 +86,7 @@ describe("a row's controls (rowActions.ts)", () => {
     await Promise.resolve();
     expect([actions.dialog(), actions.acting(), shown]).toEqual([null, false, ['clear']]);
   });
-  it("Continue on another provider… asks for the targets, chooses the server's, and sends the chosen target and the note under one operation", async () => {
+  it("Continue in another harness… asks for the targets, chooses the server's, and sends the chosen target and the note under one operation", async () => {
     const { actions, calls, shown } = setup();
     const settle = async () => {
       await Promise.resolve();
@@ -104,7 +104,7 @@ describe("a row's controls (rowActions.ts)", () => {
     actions.enter(1, ' Finish the tests. ');
     actions.go({ choice: 'beta b-2', text: ' Finish the tests. ' });
     expect(actions.acting()).toBe(true);
-    expect(calls[1]).toMatchObject({ path: '/v1/conversation/handoff', input: { scopeGen: 3, opId: 'op', provider: 'beta', model: 'b-2', note: 'Finish the tests.' } });
+    expect(calls[1]).toMatchObject({ path: '/v1/conversation/handoff', input: { scopeGen: 3, opId: 'op', harness: 'beta', model: 'b-2', note: 'Finish the tests.' } });
 
     // Refused, the dialog stays open with why; sent again, it closes once the server answers.
     calls[1]!.answer({ failed: { status: 409, body: { error: 'A session of this work item runs again.' } } });
@@ -112,7 +112,7 @@ describe("a row's controls (rowActions.ts)", () => {
     expect([actions.dialog() !== null, actions.acting(), shown]).toEqual([true, false, ['A session of this work item runs again.']]);
 
     actions.go({ choice: 'beta b-2' });
-    expect(calls[2]!.input).toMatchObject({ provider: 'beta', model: 'b-2', note: null });
+    expect(calls[2]!.input).toMatchObject({ harness: 'beta', model: 'b-2', note: null });
     calls[2]!.answer({ value: { workItemId: 1, sessionId: 's2' } });
     await settle();
     expect([actions.dialog(), actions.acting(), shown.at(-1)]).toEqual([null, false, 'clear']);

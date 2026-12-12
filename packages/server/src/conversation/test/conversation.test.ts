@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { backgroundDetail } from '@volant/domain/list/group';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
-import { sessionViewOf } from '@volant/domain/providers/provider';
+import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session as StoredSession } from '@volant/domain/model';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, heldRecord } from '@volant/claude';
 import { currentSpans, sessionView } from '../conversation.js';
@@ -13,7 +13,7 @@ import type { QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
-import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, pageEventsOf, select } from './conversationFixtures.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
@@ -35,7 +35,7 @@ describe('standalone sessions on the page', () => {
     let id = 0;
     const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
     const pageEvents = pageEventsOf(scopes);
-    const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -48,7 +48,7 @@ describe('standalone sessions on the page', () => {
       tracked: () => true,
       now: () => NOW,
       newId: () => String(++id),
-      providerTitle: (workItemId, title, origin) => titles.push({ workItemId, title, origin }),
+      harnessTitle: (workItemId, title, origin) => titles.push({ workItemId, title, origin }),
       log: (line) => logs.push(line),
     }));
     const logs: string[] = [];
@@ -60,7 +60,7 @@ describe('standalone sessions on the page', () => {
     const standalone = (sessionId: string, status = 'running') => {
       const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
       const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
-      const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: `n-${sessionId}`, state: 'idle' });
+      const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', harnessRecord: heldRecord(true), nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
       store.sessions.insertSession(one as StoredSession);
       standaloneItems.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, worktrees: [], focus: null, sessions: [one] }));
@@ -88,13 +88,13 @@ describe('standalone sessions on the page', () => {
     const id = context.standalone('titles');
     context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
     await context.service.poll();
-    expect(context.titles).toEqual([{ workItemId: id, title: 'Investigate build failure', origin: 'provider-auto' }]);
+    expect(context.titles).toEqual([{ workItemId: id, title: 'Investigate build failure', origin: 'harness-auto' }]);
     context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' }), JSON.stringify({ type: 'custom-title', customTitle: 'Investigate build failure' })]);
     await context.service.poll();
-    expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Investigate build failure', origin: 'provider-manual' });
+    expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Investigate build failure', origin: 'harness-manual' });
     context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' }), JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' })]);
     await context.service.poll();
-    expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Build regression', origin: 'provider-manual' });
+    expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Build regression', origin: 'harness-manual' });
   });
 
   it('sends the manual title when one read sees a /rename and then an automatic title', async () => {
@@ -102,7 +102,7 @@ describe('standalone sessions on the page', () => {
     const id = context.standalone('renamed');
     context.transcript('n-renamed', [JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' }), JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
     await context.service.poll();
-    expect(context.titles).toEqual([{ workItemId: id, title: 'Build regression', origin: 'provider-manual' }]);
+    expect(context.titles).toEqual([{ workItemId: id, title: 'Build regression', origin: 'harness-manual' }]);
   });
 
   it('reads the title of a transcript the conversation cannot store, several batches past the failure, and the sessions after it, logging the failure once', async () => {
@@ -124,8 +124,8 @@ describe('standalone sessions on the page', () => {
       // Sessions are read side by side, so the first poll hears their titles in either order.
       expect(context.titles).toHaveLength(2);
       expect(context.titles).toEqual(expect.arrayContaining([
-        { workItemId: first, title: 'Too big to read', origin: 'provider-auto' },
-        { workItemId: second, title: 'Read after it', origin: 'provider-auto' },
+        { workItemId: first, title: 'Too big to read', origin: 'harness-auto' },
+        { workItemId: second, title: 'Read after it', origin: 'harness-auto' },
       ]));
       context.transcript('n-big', [...filler, JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' }), JSON.stringify({ type: 'custom-title', customTitle: 'Renamed' })]);
       await context.service.poll();
@@ -133,7 +133,7 @@ describe('standalone sessions on the page', () => {
       spy.mockRestore();
     }
 
-    expect(context.titles.slice(2)).toEqual([{ workItemId: first, title: 'Renamed', origin: 'provider-manual' }]);
+    expect(context.titles.slice(2)).toEqual([{ workItemId: first, title: 'Renamed', origin: 'harness-manual' }]);
     expect(context.logs.filter((line) => line.includes('conversation read failed'))).toEqual(['session big conversation read failed: Error: database disk image is malformed']);
   });
 
@@ -202,7 +202,7 @@ describe('ConversationService', () => {
     const logs: string[] = [];
     let id = 0;
     const pageEvents = pageEventsOf(scopes, () => held.clock);
-    const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -516,7 +516,7 @@ describe('ConversationService', () => {
         status: 200,
         body: {
           details: {
-            provider: 'claude',
+            harness: 'claude',
             model: 'claude-opus-5-5',
             effort: 'high',
             parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
@@ -580,18 +580,18 @@ describe('ConversationService', () => {
     expect(await commandsVia(service, { pageKey: key, scopeGen: 1, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
   });
 
-  it("gives a session of a provider that is not registered no composer and says why, and reads and offers nothing of it, even with a Claude session's fields", async () => {
+  it("gives a session of a harness that is not registered no composer and says why, and reads and offers nothing of it, even with a Claude session's fields", async () => {
     const { service, transcript, reply, open, store } = setup();
 
     // s2 keeps Code Mode and a native ID, which Claude's adapter would read as its own.
-    store.sessions.updateSession('s2', { provider: 'acme' });
+    store.sessions.updateSession('s2', { harness: 'acme' });
     transcript('D:/w12', 'n2', [reply('a1', 'Hi.')]);
     await service.poll();
     service.readNow(['s2']);
     const { key, frames } = open(2);
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no provider acme, so this session takes no messages here.', context: null }], items: [] });
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no harness acme, so this session takes no messages here.', context: null }], items: [] });
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
     expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Volant Code reads no details for this session.' } });
     expect(await sendVia(service, { ...body, launch: null, text: 'Hello' })).toMatchObject({ status: 409 });
@@ -601,7 +601,7 @@ describe('ConversationService', () => {
   it("reads and offers nothing of a Claude session Volant Code does not hold, which keeps only what History stored", async () => {
     const { service, transcript, reply, open, store } = setup();
 
-    store.sessions.updateSession('s2', { providerRecord: null, state: 'ended', endedAt: NOW });
+    store.sessions.updateSession('s2', { harnessRecord: null, state: 'ended', endedAt: NOW });
     transcript('D:/w12', 'n2', [reply('a1', 'Hi.')]);
     const { key, frames } = open(2);
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
@@ -674,49 +674,49 @@ it("sends a window its session's context size from the transcript, again only wh
 
 describe('sessionView', () => {
   it('marks a running session whose turn ended with background tasks as in no turn, and no other', () => {
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'running', background: { agents: 0, shells: 0, other: 0 } });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null })), true, true)).toMatchObject({ state: 'running', background: null });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'idle', background: null });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'running', background: { agents: 0, shells: 0, other: 0 } });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: null })), true, true)).toMatchObject({ state: 'running', background: null });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'idle', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'idle', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'idle', background: null });
   });
 
   it('names what the view can do with each kind of session', () => {
     // An ended held session takes a message, which resumes it, unless the server cannot track it.
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'full', reason: null });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'ended' })), true, false)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' });
-    expect(sessionView(session({ state: 'waiting', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'waiting', stateDetail: null })), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'full', reason: null });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'ended' })), true, false)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'idle' }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' });
+    expect(sessionView(session({ state: 'waiting', stateDetail: null }), sessionViewOf(BUILT_IN_HARNESSES, session({ state: 'waiting', stateDetail: null })), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'failed' }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
     // A session Volant Code did not hold has no conversation and cannot be resumed, ended or not.
-    expect(sessionView(session({ state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'ended' })), true, true)).toMatchObject({ conversation: 'none' });
-    expect(sessionView(session({ state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
+    expect(sessionView(session({ state: 'ended' }), sessionViewOf(BUILT_IN_HARNESSES, session({ state: 'ended' })), true, true)).toMatchObject({ conversation: 'none' });
+    expect(sessionView(session({ state: 'idle' }), sessionViewOf(BUILT_IN_HARNESSES, session({ state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
   });
 
-  it('offers no Resume for a session that ended before its start gave it an ID, of either provider', () => {
-    const view = (patch: Partial<StoredSession>) => sessionView(session(patch), sessionViewOf(BUILT_IN_PROVIDERS, session(patch)), true, true);
+  it('offers no Resume for a session that ended before its start gave it an ID, of either harness', () => {
+    const view = (patch: Partial<StoredSession>) => sessionView(session(patch), sessionViewOf(BUILT_IN_HARNESSES, session(patch)), true, true);
     const never = { conversation: 'none', reason: 'The session never started.' };
 
-    expect(view({ providerRecord: heldRecord(true), state: 'ended', outcome: 'failed', nativeSessionId: null, shortId: null })).toMatchObject(never);
-    expect(view({ provider: 'codex', providerRecord: threadRecord(null), state: 'ended', outcome: 'failed', nativeSessionId: null, shortId: null })).toMatchObject(never);
+    expect(view({ harnessRecord: heldRecord(true), state: 'ended', outcome: 'failed', nativeSessionId: null, shortId: null })).toMatchObject(never);
+    expect(view({ harness: 'codex', harnessRecord: threadRecord(null), state: 'ended', outcome: 'failed', nativeSessionId: null, shortId: null })).toMatchObject(never);
     // One that started takes its Resume, and one still starting has no ID yet.
-    expect(view({ provider: 'codex', providerRecord: threadRecord(null), state: 'ended', nativeSessionId: 'thread-1' })).toMatchObject({ conversation: 'full' });
-    expect(view({ providerRecord: heldRecord(true), state: 'starting', nativeSessionId: null })).toMatchObject({ conversation: 'full', reason: null });
+    expect(view({ harness: 'codex', harnessRecord: threadRecord(null), state: 'ended', nativeSessionId: 'thread-1' })).toMatchObject({ conversation: 'full' });
+    expect(view({ harnessRecord: heldRecord(true), state: 'starting', nativeSessionId: null })).toMatchObject({ conversation: 'full', reason: null });
   });
 
   it('counts the background work a turn left running, from the state detail of its Stop', () => {
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null })), true, true).background).toBeNull();
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: null })), true, true).background).toBeNull();
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'running', stateDetail: null })), true, true).background).toBeNull();
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'idle', stateDetail: null }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'idle', stateDetail: null })), true, true).background).toBeNull();
   });
 
   it('carries when a held session waiting on its limit resumes: the reset Claude Code waits for, else the next attempt', () => {
     const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: NOW + 3_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 3_780_000 };
 
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: limit })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } })), true, true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', rateLimit: limit })), true, true).limit).toBeNull();
-    expect(sessionView(session({ state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'failed', rateLimit: limit })), true, true).limit).toBeNull();
-    // A provider's throttle is told apart from a usage limit, so the page names it Rate limited.
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, kind: 'throttle' } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, kind: 'throttle' } })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false, throttle: true });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: limit })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } })), true, true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'running', rateLimit: limit }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'running', rateLimit: limit })), true, true).limit).toBeNull();
+    expect(sessionView(session({ state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_HARNESSES, session({ state: 'failed', rateLimit: limit })), true, true).limit).toBeNull();
+    // A harness's throttle is told apart from a usage limit, so the page names it Rate limited.
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, kind: 'throttle' } }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, kind: 'throttle' } })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false, throttle: true });
   });
 });
 
@@ -737,12 +737,12 @@ describe('the Claude conversation poll', () => {
       });
     };
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => store.work.worktreesFor(ticketId), worktreePick: (workItemId) => store.pageState.worktreeView(workItemId).pick }, newKey: () => 'k1' });
-    const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, pageEvents: pageEventsOf(scopes), projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
+    const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session), activity: new Activity(), store, pageScopes: scopes, pageEvents: pageEventsOf(scopes), projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 
     for (let n = 1; n <= 6; n++) {
-      store.sessions.insertSession(session({ id: `b${n}`, workItemId: workItem.id, cwd: 'D:/w12', providerRecord: heldRecord(true), nativeSessionId: `n-b${n}`, state: 'running', startedAt: NOW + n }) as StoredSession);
+      store.sessions.insertSession(session({ id: `b${n}`, workItemId: workItem.id, cwd: 'D:/w12', harnessRecord: heldRecord(true), nativeSessionId: `n-b${n}`, state: 'running', startedAt: NOW + n }) as StoredSession);
     }
 
     return { service, waiting, asked, most: () => most };

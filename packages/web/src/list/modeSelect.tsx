@@ -1,4 +1,4 @@
-// The Mode select of New session and New session in this work item…, for a provider whose sessions run in one mode at a time.
+// The Mode select of New session and New session in this work item…, for a harness whose sessions run in one mode at a time.
 import type { SessionMode } from '@volant/shared/sessionMode';
 
 /** The modes as the select names them, in its order. */
@@ -7,12 +7,12 @@ export const MODE_LABELS: ReadonlyArray<{ value: SessionMode; label: string; tit
   { value: 'structured', label: 'Structured', title: "The session runs through its CLI's structured protocol, which has no console; Open in terminal switches it." },
 ];
 
-/** The mode a form sends: none while the operator kept the provider's default, else the one chosen. */
+/** The mode a form sends: none while the operator kept the harness's default, else the one chosen. */
 export function chosenMode(mode: SessionMode | '', offered: { default: SessionMode } | null | undefined): SessionMode | undefined {
   return offered == null || mode === '' || mode === offered.default ? undefined : mode;
 }
 
-/** The select, starting at the provider's default (`offered.default`) until the operator chooses another mode; nothing for a provider that does not switch. */
+/** The select, starting at the harness's default (`offered.default`) until the operator chooses another mode; nothing for a harness that does not switch. */
 export function ModeSelect({ offered, mode, disabled = false, setMode }: { offered: { default: SessionMode } | null | undefined; mode: SessionMode | ''; disabled?: boolean; setMode(mode: SessionMode): void }) {
   if (offered == null) {
     return null;
