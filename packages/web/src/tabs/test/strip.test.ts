@@ -137,10 +137,9 @@ describe('the artifact tabs', () => {
     expect(menu.querySelector('[data-path="chat/a1.md"]')!.getAttribute('aria-label')).toBe('Note 1, Markdown document, 3 min ago');
     const strip = parse(markup);
 
-    // Right after its icon, so page.css draws it on the icon's corner, as a tab's; the button has no caret, its menu named by aria-haspopup and its tooltip.
-    expect(strip.querySelectorAll('.tab-more-button > .codicon-ellipsis + .unread-dot')).toHaveLength(1);
+    // Right after its chevron, so page.css draws it on the icon's corner, as a tab's; its menu is named by aria-haspopup and its tooltip.
+    expect(strip.querySelectorAll('.tab-more-button > .codicon-chevron-down + .unread-dot')).toHaveLength(1);
     expect(strip.querySelector('.tab-more-button')!.textContent).toBe('');
-    expect(strip.querySelector('.tab-more-button .codicon-chevron-down')).toBeNull();
     expect(strip.querySelector('.tab-more-button')!.getAttribute('aria-haspopup')).toBe('menu');
     expect(css).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--vc-unread-dot)); box-shadow: 0 0 0 1.5px var(--vc-tab-strip); }');
     expect(strip.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('8 more tabs, 1 unread');

@@ -417,8 +417,8 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
       <span class={`codicon codicon-refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
     </button>,
     <Menu as="span" class="changes-more-anchor" place={inBar} rows=".menu-option" button={(open, toggle) => (
-      <button class={`icon changes-more${open ? ' open' : ''}`} type="button" data-action="changes-more" title="More" aria-label="More" aria-expanded={open} onClick={toggle}>
-        <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+      <button class={`icon changes-more${open ? ' open' : ''}`} type="button" data-action="changes-more" title="View options" aria-label="View options" aria-expanded={open} onClick={toggle}>
+        <span class="codicon codicon-settings" aria-hidden="true"></span>
       </button>
     )}>
       {(close) => <MoreMenu changes={changes} wrapped={wrapped} tree={tree} empty={empty} close={close} />}

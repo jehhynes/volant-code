@@ -92,7 +92,7 @@ function MoreMenu({ hidden, closed, closeOn }: { hidden: TabView[]; closed: Read
       closeOn={closeOn}
       button={(open, toggle) => (
         <button class={`tab tab-more-button${open ? ' open' : ''}`} type="button" data-action="tab-menu" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title}>
-          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+          <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
           {unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}
         </button>
       )}
