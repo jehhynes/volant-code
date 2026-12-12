@@ -1,78 +1,107 @@
+import { PAGE_COMMAND_PATH } from './route.js';
 import type { Schema } from './schema.js';
 
 // Wire names from before "provider" became "harness". A server writes each beside its current name, and a page reads it where the current name
-// is absent, so a page and an environment of either build work together within the protocol window (PROTOCOL in pageRoutes.ts). Both go once
-// `PROTOCOL.oldest` passes the first version that sends no older name.
-
-/** Each current wire name with its older name. */
-const OLDER_NAMES: readonly (readonly [current: string, older: string])[] = [
-  ['harness', 'provider'],
-  ['harnesses', 'providers'],
-  ['defaultHarness', 'defaultProvider'],
-  ['harnessLabel', 'providerLabel'],
-];
+// is absent, so a page and an environment of either build work together within the protocol window (PROTOCOL in pageRoutes.ts). Builds of
+// protocol 2 before the rename send only the older names: remove this module once `PROTOCOL.oldest` is 3 or more.
 
 type Json = Record<string, unknown>;
+type Names = readonly (readonly [current: string, older: string])[];
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Whether a value under one of these names is a harness on the wire: an ID or label, a row's `{id, live}`, or a list of harness descriptors.
- * Anything else, such as Settings' list of harness IDs or settings.json's own keys, keeps its one name.
- */
-function isHarnessValue(name: string, value: unknown): boolean {
-  if (name === 'harnesses') {
-    return Array.isArray(value) && value.every((entry) => isObject(entry) && typeof entry['id'] === 'string' && typeof entry['label'] === 'string');
-  }
+const HARNESS: Names = [['harness', 'provider']];
+const HARNESS_LIST: Names = [['defaultHarness', 'defaultProvider'], ['harnesses', 'providers']];
 
-  return typeof value === 'string' || (name === 'harness' && isObject(value) && typeof value['id'] === 'string' && typeof value['live'] === 'boolean');
+/** Where a declared shape whose fields were renamed sits in a payload: its path, `*` for each entry of a list, and its renamed fields. */
+interface Place {
+  readonly path: readonly string[];
+  readonly names: Names;
 }
 
-/**
- * Keys whose values belong to settings.json or to a plugin's declarations, where a `provider` or `harness` key is that owner's own word: settings.json
- * itself, declared fields and their choices and labels, and a source's description of itself.
- */
-const OWNED = new Set(['settings', 'fields', 'sourceFields', 'harnessSettings', 'options', 'optionLabels', 'identity']);
+const rows = (...path: string[]): Place => ({ path: [...path, '*'], names: HARNESS });
+/** A list's groups' rows (`PageRow`). */
+const groupRows = rows('groups', '*', 'rows');
+/** The list's header (`PageHeader`). */
+const header: Place = { path: ['header'], names: [['harnesses', 'providers']] };
+/** A work item's entry (`WorkItemEntry`) and its earlier sessions (`SessionEntry`) at `path`. */
+const workItem = (...path: string[]): Place[] => [{ path, names: HARNESS }, rows(...path, 'sessions')];
 
-/** `value` with `from`'s names copied to `to`'s where `to`'s is absent, in every object inside it but those under an `OWNED` key. */
-function copied(value: unknown, pairs: readonly (readonly [from: string, to: string])[]): unknown {
-  if (Array.isArray(value)) {
-    return value.map((entry) => copied(entry, pairs));
+/**
+ * Each event, by name, and each reply, by its route's path, that carries a shape whose fields were renamed, with where. Only these places gain
+ * a name: every other value, an open dictionary such as Settings' source labels or the harness list's models by harness ID included, is left as
+ * it is, whatever its keys spell.
+ */
+const PLACES: Readonly<Record<string, readonly Place[]>> = {
+  hello: [groupRows, header, ...workItem('scope', 'workItem'), rows('sessions')],
+  list: [groupRows, header],
+  scope: workItem('scope', 'workItem'),
+  'work-item': workItem('workItem'),
+  session: [{ path: ['session'], names: HARNESS }],
+  [`${PAGE_COMMAND_PATH}harnesses`]: [{ path: [], names: HARNESS_LIST }],
+  [`${PAGE_COMMAND_PATH}providers`]: [{ path: [], names: HARNESS_LIST }],
+  [`${PAGE_COMMAND_PATH}handoff-preview`]: [{ path: ['targets', '*'], names: [['harness', 'provider'], ['harnessLabel', 'providerLabel']] }],
+  [`${PAGE_COMMAND_PATH}context-details`]: [{ path: ['details'], names: HARNESS }],
+  [`${PAGE_COMMAND_PATH}page-search`]: [rows('rows')],
+  '/v1/page/list': [groupRows],
+};
+
+/** `value` with the object at `path` given `names` copied from `from` to `to` where `to` is absent; unchanged parts are the same objects. */
+function copiedAt(value: unknown, path: readonly string[], names: Names, direction: 'older' | 'current'): unknown {
+  if (path.length === 0) {
+    if (!isObject(value)) {
+      return value;
+    }
+
+    let out: Json | null = null;
+
+    for (const [current, older] of names) {
+      const [from, to] = direction === 'older' ? [current, older] : [older, current];
+
+      if (Object.hasOwn(value, from) && !Object.hasOwn(value, to)) {
+        out ??= { ...value };
+        out[to] = value[from];
+      }
+    }
+
+    return out ?? value;
   }
 
-  if (!isObject(value)) {
+  const [step, ...rest] = path as [string, ...string[]];
+
+  if (step === '*') {
+    if (!Array.isArray(value)) {
+      return value;
+    }
+
+    const entries = value.map((entry) => copiedAt(entry, rest, names, direction));
+
+    return entries.some((entry, index) => entry !== value[index]) ? entries : value;
+  }
+
+  if (!isObject(value) || !Object.hasOwn(value, step)) {
     return value;
   }
 
-  const out: Json = {};
+  const next = copiedAt(value[step], rest, names, direction);
 
-  for (const [key, entry] of Object.entries(value)) {
-    out[key] = OWNED.has(key) ? entry : copied(entry, pairs);
-  }
-
-  for (const [from, to] of pairs) {
-    const current = pairs === OLDER_NAMES ? from : to;
-
-    if (Object.hasOwn(out, from) && !Object.hasOwn(out, to) && isHarnessValue(current, out[from])) {
-      out[to] = out[from];
-    }
-  }
-
-  return out;
+  return next === value[step] ? value : { ...value, [step]: next };
 }
 
-const CURRENT_NAMES = OLDER_NAMES.map(([current, older]) => [older, current] as const);
-
-/** A page reply or event with each older name beside its current one, for a page of an earlier build. */
-export function withOlderNames(value: unknown): unknown {
-  return copied(value, OLDER_NAMES);
+function copied(name: string, value: unknown, direction: 'older' | 'current'): unknown {
+  return (PLACES[name] ?? []).reduce((out, place) => copiedAt(out, place.path, place.names, direction), value);
 }
 
-/** A reply or event from an environment of an earlier build with each current name taken from its older one. */
-export function withCurrentNames(value: unknown): unknown {
-  return copied(value, CURRENT_NAMES);
+/** The payload of event `name`, or the reply of the route at path `name`, with each older name beside its current one, for a page of an earlier build. */
+export function withOlderNames(name: string, value: unknown): unknown {
+  return copied(name, value, 'older');
+}
+
+/** The payload of event `name`, or the reply of the route at path `name`, from an environment of an earlier build, with each current name taken from its older one. */
+export function withCurrentNames(name: string, value: unknown): unknown {
+  return copied(name, value, 'current');
 }
 
 /** A request body with its harness also under its older name, for an environment of an earlier build, which reads only that one. */

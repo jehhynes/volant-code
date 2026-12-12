@@ -30,7 +30,7 @@ export function decodeEvent<E extends StreamEvent<string, unknown>>(events: read
     return { error: `${name}: Expected JSON.` };
   }
 
-  const parsed = event.payload.parse(withCurrentNames(json));
+  const parsed = event.payload.parse(withCurrentNames(name, json));
 
   return 'error' in parsed ? { error: `${name}: ${parsed.error}` } : { value: { ...(parsed.value as object), type: name } as Decoded<E> };
 }

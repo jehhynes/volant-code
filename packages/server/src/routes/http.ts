@@ -506,7 +506,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
             } else if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
               sendFile(response, declared.route, reply.file, reply.etag === undefined ? undefined : { etag: reply.etag, asked: request.headers['if-none-match'] });
             } else {
-              jsonCompressed(request, response, { ...reply, body: withOlderNames(reply.body) });
+              jsonCompressed(request, response, { ...reply, body: withOlderNames(route.path, reply.body) });
             }
           }, (error: unknown) => json(response, 500, { error: String(error) }));
         } else if (route.response === 'download' && answer.download !== undefined) {
@@ -525,7 +525,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
           if (typeof key === 'string' && now === null) {
             Promise.resolve(declared.answer(body, { key, remote: remoteCaller, scopes: page.scopes })).then(
-              (reply) => json(response, reply.status, withOlderNames(reply.body)),
+              (reply) => json(response, reply.status, withOlderNames(declared.route.path, reply.body)),
               (error: unknown) => failed(response, error),
             );
           } else {

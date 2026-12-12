@@ -163,8 +163,9 @@ export const SETTINGS_READ: Route<{ shape?: number }, EditorConfig> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-settings-read`,
   input: object('Expected {shape?}.', shapeOf),
-  // The file and its folder must be named; the editor's offers default to none.
-  response: object('Expected {settings, configDir}.', (body) => (isObject(body['settings']) && typeof body['settings']['path'] === 'string' && typeof body['configDir'] === 'string' ? parseConfig(body) : null)),
+  // The file and its folder must be named; the editor's offers default to none. A server of a build from before the harness rename, which
+  // ignores `shape`, sends `providers`: its settings are not opened, rather than opened without their harnesses.
+  response: object('Expected {settings, configDir, harnesses}.', (body) => (isObject(body['settings']) && typeof body['settings']['path'] === 'string' && typeof body['configDir'] === 'string' && !(Object.hasOwn(body, 'providers') && !Object.hasOwn(body, 'harnesses')) ? parseConfig(body) : null)),
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };

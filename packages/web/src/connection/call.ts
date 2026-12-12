@@ -29,7 +29,7 @@ export async function call<I extends Record<string, unknown>, O, P extends Poste
     return { failed: answer };
   }
 
-  const parsed = route.response.parse(withCurrentNames(answer.body));
+  const parsed = route.response.parse(withCurrentNames(route.path, answer.body));
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
@@ -77,7 +77,7 @@ export async function read<I extends Record<string, string | undefined>, O>(deps
     return { failed: { status: response.status, body: { ...body, error: String(body['error'] ?? `Volant Code could not load this (status ${response.status}). Try again.`) } } };
   }
 
-  const parsed = route.response.parse(withCurrentNames(body));
+  const parsed = route.response.parse(withCurrentNames(route.path, body));
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
@@ -108,7 +108,7 @@ export async function upload<I extends Record<string, string | undefined>, O>(de
     return { failed: { status: response.status, body } };
   }
 
-  const parsed = route.response.parse(withCurrentNames(body));
+  const parsed = route.response.parse(withCurrentNames(route.path, body));
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);

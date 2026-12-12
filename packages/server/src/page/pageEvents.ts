@@ -162,6 +162,6 @@ export class PageEvents {
   #frame<N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>): string {
     const seq = ++this.#seq;
 
-    return `id: ${seq}\nevent: ${event.name}\ndata: ${JSON.stringify(withOlderNames({ v: PAGE_PROTOCOL, seq, type: event.name, at: this.deps.now(), ...payload }))}\n\n`;
+    return `id: ${seq}\nevent: ${event.name}\ndata: ${JSON.stringify(withOlderNames(event.name, { v: PAGE_PROTOCOL, seq, type: event.name, at: this.deps.now(), ...payload }))}\n\n`;
   }
 }
