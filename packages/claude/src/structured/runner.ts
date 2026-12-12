@@ -53,6 +53,9 @@ export async function rosterRefusal(roster: Roster, nativeSessionId: string, own
  * launch's stdout, its `initialize` answer, and the first message over stdin under the launch ID as its UUID, without waiting for `system/init`.
  */
 export class StructuredRunner {
+  /** Launches `reconcile` began to end, as `<session> <launch>`: a later reconcile finishes ending them, whatever evidence comes after. */
+  readonly #ending = new Set<string>();
+
   constructor(private readonly ports: StructuredRunnerPorts) {}
 
   async start(action: StartAction): Promise<StartResult> {
@@ -145,12 +148,20 @@ export class StructuredRunner {
       return { sessionId: session.id, pending: (error as Error).message };
     }
 
+    const key = `${session.id} ${session.launchId}`;
     // Only the first message's own UUID proves it arrived; a transcript alone does not.
     const reached = session.promptless === true || live.reader.commands.has(session.launchId) || this.ports.transcriptHas(session.cwd, nativeSessionId, session.launchId);
 
-    if (!reached) {
-      await this.#end(found.holder, session.id, session.launchId);
+    if (!reached || this.#ending.has(key)) {
+      this.#ending.add(key);
+      const unended = await this.#end(found.holder, session.id, session.launchId);
 
+      if (unended !== '') {
+        // The leg may still run, so it is not reported ended: the next reconcile tries to end it again.
+        return { sessionId: session.id, pending: `Volant Code could not tell that the first message reached Claude, nor end the session; it tries again.${unended}`, attention: true };
+      }
+
+      this.#ending.delete(key);
       return { sessionId: session.id, failed: 'The server stopped before the first message reached Claude, so the session was ended; start it again.' };
     }
 

@@ -221,6 +221,20 @@ describe('a structured session a stopped server left starting (revision 12)', ()
     expect(one.types()).toEqual(['control_request']);
   });
 
+  it('leaves one it could not end pending with attention, and ends it on a later reconcile even if the first message shows up meanwhile', async () => {
+    let kills = 0;
+    let arrived = false;
+    const one = leftStarting([], { transcriptHas: () => arrived }, { access: { kill: async () => (++kills === 1 ? Promise.reject(new Error('The terminal host did not answer.')) : 0) } });
+    const starting = session({ state: 'starting' });
+
+    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', pending: 'Volant Code could not tell that the first message reached Claude, nor end the session; it tries again. Ending it failed too: The terminal host did not answer.', attention: true });
+    // The first kill may still take effect, so the session is ended rather than taken as started.
+    arrived = true;
+    expect(await one.runner.reconcile(starting)).toEqual({ sessionId: 's1', failed: 'The server stopped before the first message reached Claude, so the session was ended; start it again.' });
+    expect(kills).toBe(2);
+    expect(one.types()).toEqual(['control_request']);
+  });
+
   it('waits while the holder cannot be read, the leg still starts or Claude does not answer, and fails one no leg runs for', async () => {
     const starting = session({ state: 'starting' });
 
