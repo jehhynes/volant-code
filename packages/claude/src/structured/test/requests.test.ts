@@ -53,6 +53,36 @@ describe('requests as cards (§8)', () => {
   });
 });
 
+describe('what a card says about a request Claude sends', () => {
+  /** A `can_use_tool` request for `tool` with `body` beside its input. */
+  const asked = (tool: string, input: unknown, body: Record<string, unknown> = {}): ToolRequest => ({
+    requestId: 'r1', seq: 1, toolName: tool, toolUseId: null, request: { subtype: 'can_use_tool', tool_name: tool, input, ...body }, settled: false, answered: false,
+  });
+  const title = (tool: string, input: unknown, body?: Record<string, unknown>) => nativeRequest(asked(tool, input, body), null).title;
+
+  it("names a tool's file, path, URL or description, preferring its display name, and only the tool when it says nothing", () => {
+    expect(title('Edit', { file_path: 'src/a.ts', description: 'Fix it' })).toBe('Edit: src/a.ts');
+    expect(title('Glob', { path: 'src' })).toBe('Glob: src');
+    expect(title('WebFetch', { url: 'https://example.com' }, { display_name: 'Fetch' })).toBe('Fetch: https://example.com');
+    expect(title('Task', { description: 'Find the tests' })).toBe('Task: Find the tests');
+    expect(title('mcp__x__y', {}, { description: 'Reads a page' })).toBe('mcp__x__y: Reads a page');
+    expect(title('Bash', { command: '  ' })).toBe('Claude asks to use Bash.');
+    expect(nativeRequest({ ...asked('Bash', null), request: { input: 'none' } }, null).title).toBe('Claude asks to use A tool.');
+  });
+
+  it('asks several questions together, takes plain option strings, and cannot answer a question list it cannot read', () => {
+    const card = nativeRequest(asked('AskUserQuestion', { questions: [{ question: 'Colour?', options: ['Red', { label: 'Blue' }, { label: ' ' }, 7] }, { question: 'Size?' }, { options: ['no question'] }] }), null);
+
+    expect(card).toMatchObject({ title: 'Claude asks you some questions', kind: 'question', questions: [{ id: 'q0', question: 'Colour?', options: ['Red', 'Blue'] }, { id: 'q1', question: 'Size?', options: [] }] });
+    expect(nativeRequest(asked('AskUserQuestion', { questions: 'Colour?' }), null)).toMatchObject({ kind: 'unsupported', questions: [] });
+  });
+
+  it('asks to leave plan mode when the plan is missing, and offers no decision while it cannot be answered', () => {
+    expect(nativeRequest(asked('ExitPlanMode', {}), null).title).toBe('Claude asks to leave plan mode.');
+    expect(nativeRequest(asked('ExitPlanMode', { plan: 'Do it.' }), 'Volant Code may have missed a question from Claude.')).toMatchObject({ title: 'Do it.', decisions: [] });
+  });
+});
+
 describe('Deny with the operator\'s reason (§16 q7)', () => {
   const deny = (request: ToolRequest, answer: unknown) => answerLine(request, answer) as { response: { response: Record<string, unknown> } };
 

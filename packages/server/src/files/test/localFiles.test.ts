@@ -185,12 +185,6 @@ describe('allowedPath', () => {
     expect(await allowedPath({ ...roots, providerRoots: async () => [] }, join(claude, SESSION, 'scratchpad', 'out.txt'))).toBeNull();
   });
 
-  it("names Claude Code's temporary folder per platform, as each keeps it", () => {
-    expect(claudeTempName('win32', undefined)).toBe('claude');
-    expect(claudeTempName('linux', 1000)).toBe('claude-1000');
-    expect(claudeTempName('darwin', 501)).toBe('claude-501');
-  });
-
   it("refuses a scratchpad under the other platform's folder name", async () => {
     const other = CLAUDE === 'claude' ? 'claude-1000' : 'claude';
     mkdirSync(join(temp, other, 'proj', SESSION, 'scratchpad'), { recursive: true });

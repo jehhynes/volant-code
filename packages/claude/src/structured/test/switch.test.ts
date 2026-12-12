@@ -7,8 +7,8 @@ import { BACKGROUND_DETAIL } from '@volant/domain/list/group';
 import { StructuredSessions } from '../live.js';
 import { ClaudeSwitch } from '../switch.js';
 import { ClaudeRunner } from '../dispatch.js';
-import { CodeModeRunner } from '../../sessions/codeMode.js';
-import { START_PROMPT } from '../../view.js';
+import { CodeModeRunner, NO_PIPES } from '../../sessions/codeMode.js';
+import { NOT_HELD, START_PROMPT } from '../../view.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
@@ -418,5 +418,250 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
     expect(heldOf(none.stored()!)).toEqual({ codeMode: false, mode: 'terminal' });
     expect(none.resumes).toEqual([]);
     expect((await leftAt('ending', null, { leftovers: [{ pid: 900, created: '7' }] })).steps).toMatchObject([{ step: 'failed', ended: true, error: 'Earlier processes of this session still run (pids 900).' }]);
+  });
+});
+
+describe('a switch refused before it ends anything (§10.1)', () => {
+  /** The switch's ports, which a case replaces one of. */
+  const portsOf = (one: Awaited<ReturnType<typeof setup>>) => (one.switches as unknown as { ports: Record<string, unknown> }).ports;
+
+  it('refuses a second switch of the session while one runs', async () => {
+    const one = await setup();
+    let resume: () => void = () => {};
+
+    one.runner.resumeHeld.mockImplementationOnce(async (_target, _mode, _label, launch) => {
+      await new Promise<void>((resolve) => (resume = resolve));
+      one.host.launch = launch ?? null;
+      return { launchId: launch! };
+    });
+
+    const first = one.run();
+
+    await vi.waitFor(() => expect(one.runner.resumeHeld).toHaveBeenCalled());
+    expect(one.switches.running('s1')).toBe(true);
+    expect(await one.run()).toEqual({ error: 'The session is switching modes.' });
+    resume();
+    expect(await first).toBeNull();
+    expect(one.switches.running('s1')).toBe(false);
+  });
+
+  it('refuses a session it does not know, does not hold, or that moved to another launch or is already switching', async () => {
+    const one = await setup();
+    const unknown = await setup();
+
+    portsOf(unknown).session = () => null;
+    expect(await unknown.run({ sessionId: 's9' })).toEqual({ error: 'No session s9.' });
+    expect(await (await setup({ providerRecord: null })).run()).toEqual({ error: NOT_HELD });
+    expect(await one.run({ launchId: 'L0' })).toEqual({ error: 'The session changed; try again.' });
+    expect(await (await setup({ providerRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'ending', tree: [] }) })).run()).toEqual({ error: 'The session changed; try again.' });
+    expect(one.steps).toEqual([]);
+  });
+
+  it('refuses while the terminal host does not run or answer, or cannot run structured legs', async () => {
+    const gone = await setup();
+
+    portsOf(gone).holder = async () => ({ gone: true });
+    expect(await gone.run()).toEqual({ error: 'The terminal host is not running.' });
+    portsOf(gone).holder = async () => ({ error: 'The terminal host did not answer.' });
+    expect(await gone.run()).toEqual({ error: 'The terminal host did not answer.' });
+
+    const old = await setup({ providerRecord: heldRecord(false, 'terminal') });
+    const access = old.host.access();
+
+    portsOf(old).holder = async () => ({ holder: { ...access, pipes: () => false } });
+    expect(await old.run({ to: 'structured' })).toEqual({ error: NO_PIPES });
+
+    const unread = await setup();
+
+    unread.host.listError = new Error('The terminal host closed the connection.');
+    expect(await unread.run()).toEqual({ error: 'The terminal host closed the connection.' });
+  });
+
+  it("refuses a structured leg it does not follow, or whose initialize fails, says nothing, or shows a turn or pending request", async () => {
+    const unfollowed = await setup();
+
+    unfollowed.sessions.drop('s1');
+    expect(await unfollowed.run()).toEqual({ error: 'Volant Code is not following this session yet; try again in a moment.' });
+
+    const answers: Array<[object, string]> = [
+      [{ subtype: 'error', error: 'busy' }, 'Claude did not say what it is doing; try again.'],
+      [{ subtype: 'success', response: { pid: 900, session_state: 'running', work_in_flight: {} }, pending_permission_requests: [] }, 'A turn runs.'],
+      [{ subtype: 'success', response: { pid: 900, session_state: 'idle', work_in_flight: {} }, pending_permission_requests: [{ request_id: 'r1' }] }, 'A turn runs.'],
+    ];
+
+    for (const [response, error] of answers) {
+      const one = await setup();
+
+      // The leg's stdout is the host's; this initialize answer replaces the host's own.
+      (one.sessions.live('s1')!.holder as { writePipe: unknown }).writePipe = async (_s: string, _l: string, data: string) => {
+        one.host.emit({ type: 'control_response', response: { ...response, request_id: (JSON.parse(data) as Record<string, unknown>)['request_id'] } });
+      };
+      expect(await one.run()).toEqual({ error });
+    }
+
+    const failing = await setup();
+
+    (failing.sessions.live('s1')!.holder as { writePipe: unknown }).writePipe = async () => {
+      throw new Error('The terminal host refused it.');
+    };
+    expect(await failing.run()).toEqual({ error: 'The terminal host refused it.' });
+  });
+
+  it('names the background work it would end in the plural', async () => {
+    const tasks = await setup();
+
+    tasks.host.work = { background_tasks: 2, session_crons: 0 };
+    expect(await tasks.run()).toEqual({ error: '2 background tasks run; switching ends them.', background: true });
+
+    const crons = await setup();
+
+    crons.host.work = { background_tasks: 0, session_crons: 2 };
+    expect(await crons.run()).toEqual({ error: '2 wakeups are scheduled; switching ends them.', background: true });
+  });
+
+  it("refuses a terminal leg whose marker shows a turn, or whose console activity cannot be read", async () => {
+    const busy = await setup({ providerRecord: heldRecord(false, 'terminal') });
+
+    busy.runner.markers = () => new Map([['native-1', { at: 1, observed: { state: 'running', detail: null } }]]);
+    expect(await busy.run({ to: 'structured' })).toEqual({ error: 'A turn runs.' });
+
+    const unread = await setup({ providerRecord: heldRecord(false, 'terminal') });
+
+    (unread.runner as { heldActivity: unknown }).heldActivity = async () => ({ error: 'The terminal host did not answer.' });
+    expect(await unread.run({ to: 'structured' })).toEqual({ error: 'The terminal host did not answer.' });
+    expect(unread.steps).toEqual([]);
+  });
+
+  it('refuses one that is cancelled, or whose begun step the flow refuses, before it ends anything', async () => {
+    const cancelled = await setup();
+
+    cancelled.cancel();
+    expect(await cancelled.run()).toEqual({ error: 'The switch was cancelled.' });
+
+    const refused = await setup();
+
+    expect(await refused.switches.switchMode(ACTION, async () => 'The session runs under another launch now.', refused.operation)).toEqual({ error: 'The session runs under another launch now.' });
+    expect(refused.host.killed).toEqual([]);
+  });
+});
+
+describe('a switch that fails once the old leg ends (§10, G-S)', () => {
+  it('keeps the session in its mode when the old leg does not exit, clearing the switch', async () => {
+    const one = await setup();
+    const access = one.host.access();
+
+    one.host.access = () => ({ ...access, kill: async () => {
+      throw new Error('The terminal host refused it.');
+    } }) as never;
+    expect(await one.run()).toEqual({ error: 'The session still runs in structured mode: The terminal host refused it.' });
+    expect(one.steps.map((step) => step.step)).toEqual(['begun', 'failed']);
+    expect(heldOf(one.stored()!)).toEqual({ codeMode: false, mode: 'structured' });
+
+    const stuck = await setup();
+    const stuckAccess = stuck.host.access();
+
+    stuck.host.access = () => ({ ...stuckAccess, kill: async () => 0 }) as never;
+    expect(await stuck.run()).toEqual({ error: 'The session still runs in structured mode: Its process did not exit.' });
+  });
+
+  it('stops when the flow refuses its ended-old or done step, ending the new leg after done', async () => {
+    const ended = await setup();
+    let calls = 0;
+
+    expect(await ended.switches.switchMode(ACTION, async (step) => (++calls === 2 ? 'The session was deleted.' : (ended.steps.push(step), null)), ended.operation)).toEqual({ error: 'The session was deleted.' });
+    expect(ended.resumes).toEqual([]);
+
+    const done = await setup();
+    const apply = async (step: SwitchStep) => (step.step === 'done' ? 'The session was deleted.' : null);
+
+    expect(await done.switches.switchMode(ACTION, apply, done.operation)).toEqual({ error: 'The session was deleted.' });
+    expect(done.host.killed).toEqual(['L1', 'L2']);
+  });
+
+  it('fails, leaving the session ended in the new mode, when leftovers cannot be read, no work item holds it, or the resume fails', async () => {
+    const unread = await setup();
+
+    unread.runner.leftovers.mockResolvedValueOnce({ error: 'Listing processes failed.' } as never);
+    expect(await unread.run()).toEqual({ error: 'Listing processes failed.' });
+    expect(unread.stored()).toMatchObject({ state: 'ended', providerRecord: heldRecord(false, 'terminal') });
+
+    const orphan = await setup();
+
+    (orphan.switches as unknown as { ports: { launch: () => null } }).ports.launch = () => null;
+    expect(await orphan.run()).toEqual({ error: 'The switch to the terminal was cancelled; send a message or Resume to start the session.' });
+
+    const failed = await setup();
+
+    failed.runner.resumeHeld.mockResolvedValueOnce({ error: 'Spawning claude failed.' } as never);
+    expect(await failed.run()).toEqual({ error: 'The switch did not start the terminal: Spawning claude failed. Send a message or Resume to start it.' });
+
+    const unable = await setup();
+
+    (unable.runner as { resumeHeld?: unknown }).resumeHeld = undefined;
+    expect(await unable.run()).toEqual({ error: 'The switch did not start the terminal: The runner cannot resume sessions. Send a message or Resume to start it.' });
+  });
+
+  it('starts a session that never had a message again with its contract', async () => {
+    const one = await setup({ promptless: true });
+
+    expect(await one.run()).toBeNull();
+    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1', model: null });
+  });
+
+  it('leaves the switch to recovery when the new leg is still starting past the wait, or the holder is gone after the spawn', async () => {
+    const slow = await setup();
+
+    slow.runner.resumeHeld.mockImplementationOnce(async (_target, _mode, _label, launch) => {
+      slow.host.launch = launch ?? null;
+      slow.host.starting = true;
+      return { launchId: launch! };
+    });
+    expect(await slow.run()).toEqual({ error: 'Volant Code could not tell how the switch went; it settles it once the terminal host answers. The terminal host did not confirm the new leg.' });
+    expect(heldOf(slow.stored()!)?.switching?.phase).toBe('starting');
+
+    const gone = await setup();
+    let spawned = false;
+    const access = gone.host.access();
+
+    // The holder stops running once it spawned the new leg.
+    (gone.switches as unknown as { ports: { holder: unknown } }).ports.holder = async () => (spawned ? { gone: true } : { holder: access });
+    gone.runner.resumeHeld.mockImplementationOnce(async (_target, _mode, _label, launch) => {
+      gone.host.launch = launch ?? null;
+      spawned = true;
+      return { launchId: launch! };
+    });
+    expect(await gone.run()).toEqual({ error: expect.stringMatching(/The terminal host did not confirm the new leg/) });
+  });
+});
+
+describe('recovery of a switch it cannot settle yet (§10.2)', () => {
+  const switching = heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [{ pid: 900, created: '7' }] });
+
+  it('settles nothing while the holder is not running, its leftovers cannot be read, or a leg of another launch runs', async () => {
+    const gone = await setup({ providerRecord: switching });
+
+    (gone.switches as unknown as { ports: { holder: unknown } }).ports.holder = async () => ({ gone: true });
+    gone.host.launch = null;
+    await gone.switches.recover([gone.stored()!]);
+    expect(gone.steps).toEqual([]);
+
+    const unread = await setup({ providerRecord: switching });
+
+    unread.host.launch = null;
+    unread.runner.leftovers.mockResolvedValueOnce({ error: 'Listing processes failed.' } as never);
+    await unread.switches.recover([unread.stored()!]);
+    expect(unread.steps).toEqual([]);
+
+    const other = await setup({ providerRecord: switching });
+
+    other.host.launch = 'L9';
+    await other.switches.recover([other.stored()!]);
+    expect(other.steps).toEqual([]);
+
+    // A session with no switch in its record is left alone.
+    const plain = await setup();
+
+    await plain.switches.recover([plain.stored()!]);
+    expect(plain.steps).toEqual([]);
   });
 });

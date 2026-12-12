@@ -1,106 +1,14 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { ProviderEvent } from '@volant/domain/contract/provider';
-import type { ConversationMessage } from '@volant/domain/conversation/conversation';
-import type { DeliveryOutcome } from '@volant/domain/contract/conversation';
-import type { Session } from '@volant/domain/model';
 import { HolderError } from '@volant/holder';
 import { heldRecord } from '../../sessions/record.js';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { ClaudeRunner } from '../dispatch.js';
-import { StructuredInput } from '../input.js';
-import { LIVE_TEXT_MS, MISSED, StructuredSessions } from '../live.js';
-import type { StreamListener } from '../live.js';
+import { LIVE_TEXT_MS, MISSED } from '../live.js';
 import { nativeRequest } from '../requests.js';
 import { recorded } from './fixtures.js';
-import { ReplayHolder } from './replay.js';
-
-function session(patch: Partial<Session> = {}): Session {
-  return {
-    id: 's1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'C:/work/repo', state: 'idle', stateAt: 0,
-    stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], providerRecord: heldRecord(false, 'structured'), launchId: 'L1', ...patch,
-  };
-}
-
-function message(id: string): ConversationMessage {
-  return { id, sessionId: 's1', workItemId: 1, at: 0, origin: 'page', text: 'hi', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'open', error: null, opId: null, pastedAt: null, launch: 'L1', ord: 1 } as unknown as ConversationMessage;
-}
-
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-/**
- * A structured leg replaying the recorded run `name` under launch L1, followed by `StructuredSessions` with timers the test fires, and the
- * input that writes to it; the flow's events apply the state they carry to the stored session.
- */
-function setup(name: string, patch: Partial<Session> = {}) {
-  const holder = new ReplayHolder(name);
-  let stored = session(patch);
-  const events: ProviderEvent[] = [];
-  const timers: Array<{ run: () => void; ms: number; live: boolean }> = [];
-  const heard: Array<[string, ...unknown[]]> = [];
-  let ids = 0;
-  let clock = 1_000;
-  const sessions = new StructuredSessions({
-    holder: async () => ({ holder: holder.access() }),
-    session: () => stored,
-    send: (event) => {
-      events.push(event);
-      if (event.type === 'state-observed') stored = { ...stored, state: event.state, stateDetail: event.detail };
-    },
-    ending: () => false,
-    transcriptLimit: () => null,
-    now: () => clock,
-    newId: () => `req-${++ids}`,
-    setTimer: (run, ms) => {
-      const timer = { run, ms, live: true };
-
-      timers.push(timer);
-      return { cancel: () => void (timer.live = false) };
-    },
-    log: () => {},
-  });
-  const listener: StreamListener = {
-    accepted: (...args) => heard.push(['accepted', ...args]),
-    dropped: (...args) => heard.push(['dropped', ...args]),
-    requests: () => heard.push(['requests']),
-    note: (...args) => heard.push(['note', ...args]),
-    leftCodeMode: (...args) => heard.push(['left', ...args]),
-    text: (...args) => heard.push(['text', ...args]),
-    activity: (...args) => heard.push(['activity', ...args]),
-    finished: (...args) => heard.push(['finished', ...args]),
-  };
-
-  sessions.listen(listener);
-
-  const input = new StructuredInput({ sessions, session: () => stored, now: () => 1_000, log: () => {} });
-  /** Fires the live timers of `ms`, such as the ack's or a deadline. */
-  const fire = (ms: number) => {
-    for (const timer of timers.filter((one) => one.live && one.ms === ms)) {
-      timer.live = false;
-      timer.run();
-    }
-  };
-  const send = async (id: string, text = 'hi') => {
-    let outcome: DeliveryOutcome | null = null;
-
-    await input.send(stored, message(id), text, (one) => (outcome = one), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }), pasting: () => {} });
-    return outcome as DeliveryOutcome | null;
-  };
-
-  const advance = (ms: number) => {
-    clock += ms;
-    fire(ms);
-  };
-
-  return { holder, sessions, input, events, heard, fire, advance, send, stored: () => stored, setStored: (next: Partial<Session>) => (stored = { ...stored, ...next }) };
-}
-
-/** The `uuid` the recorded run's `index`-th written message had. */
-function recordedUuid(name: string, index: number): string {
-  return String(recorded(name).filter((one) => one.dir === 'out' && one.e['type'] === 'user')[index]!.e['uuid']);
-}
+import { recordedUuid, session, setup, tick } from './leg.js';
 
 describe('a structured leg followed through the holder', () => {
   it("sends a message as a user line under its ID's UUID, sent once the CLI queues it, with each state the stream shows sent under its launch", async () => {
@@ -437,5 +345,77 @@ describe('the live text of a structured leg', () => {
 
     expect(shown).toEqual(['Read', 'Read: C:\\work\\repo\\notes.txt', null]);
     expect(sessions.activity('s1', 'L2')).toBeNull();
+  });
+});
+
+describe('which structured legs a roster read follows, and what dropping one ends', () => {
+  const switching = heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'ending', tree: [] });
+
+  it('follows each active structured session under its stored launch once, and none starting, ended, in the terminal or switching', async () => {
+    const { sessions } = setup('multiturn');
+    const skipped = [
+      session({ id: 's2', state: 'starting' }),
+      session({ id: 's3', state: 'ended' }),
+      session({ id: 's4', providerRecord: heldRecord(false, 'terminal') }),
+      session({ id: 's5', launchId: null }),
+      session({ id: 's6', providerRecord: switching }),
+    ];
+
+    await sessions.reattach([session(), ...skipped]);
+    const live = sessions.live('s1');
+
+    expect(live?.launch).toBe('L1');
+    expect(skipped.map((one) => sessions.live(one.id))).toEqual(skipped.map(() => undefined));
+    await sessions.reattach([session()]);
+    expect(sessions.live('s1')).toBe(live);
+  });
+
+  it('follows nothing while the holder is gone or after close, and logs a launch it cannot follow', async () => {
+    const gone = setup('multiturn');
+
+    (gone.sessions as unknown as { ports: { holder: unknown } }).ports.holder = async () => ({ gone: true });
+    await gone.sessions.reattach([session()]);
+    expect(gone.sessions.live('s1')).toBeUndefined();
+
+    const closed = setup('multiturn');
+
+    closed.sessions.close();
+    await closed.sessions.reattach([session()]);
+    expect(closed.sessions.live('s1')).toBeUndefined();
+
+    const failing = setup('multiturn');
+    const access = failing.holder.access();
+
+    (failing.sessions as unknown as { ports: { holder: unknown } }).ports.holder = async () => ({ holder: { ...access, tail: async () => Promise.reject(new Error('No session s1 is held.')) } });
+    await failing.sessions.reattach([session()]);
+    expect(failing.logs).toContain('session s1: following its structured process failed: No session s1 is held.');
+  });
+
+  it("tells a launch's open requests for that launch only", async () => {
+    const { holder, sessions, send } = setup('permission');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('permission', 0)}`, 'Run this exact shell command');
+    await vi.waitFor(() => expect(live.reader.open()).toHaveLength(1));
+    expect(sessions.requests('s1', 'L1').open.map((one) => one.requestId)).toEqual([live.reader.open()[0]!.requestId]);
+    expect(sessions.requests('s1', 'L2')).toEqual({ open: [], uncertain: null });
+  });
+
+  it("rejects the dropped launch's waiting control requests, acceptances and waits", async () => {
+    const { holder, sessions } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    holder.hold = true;
+    const control = sessions.control(live, { subtype: 'initialize' });
+    const accepted = sessions.accepted(live, 'u1', 10_000);
+    const until = sessions.until(live, () => false, 10_000, 'never');
+
+    sessions.drop('s1');
+    await expect(control).rejects.toThrow('The session is no longer followed.');
+    expect(await accepted).toBeNull();
+    await expect(until).rejects.toThrow('The session is no longer followed.');
+    expect(sessions.live('s1')).toBeUndefined();
   });
 });
