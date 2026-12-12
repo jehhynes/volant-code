@@ -1,5 +1,6 @@
 import { isRecord, checkNodes, ResponseError } from '../response.js';
-import type { AssignmentLookup } from '@volant/domain/contract/source';
+import type { AssignmentLookup, TicketLookup } from '@volant/domain/contract/source';
+import type { TicketBlocker } from '@volant/domain/model';
 import type { GithubConfig } from '../config.js';
 import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
@@ -12,6 +13,7 @@ export const ASSIGNMENT_QUERY = `query($owner:String!, $name:String!, $number:In
   repository(owner:$owner,name:$name){issue(number:$number){
     id number title url state updatedAt
     assignees(first:100){nodes{login} pageInfo{hasNextPage}}
+    blockedBy(first:50){nodes{number title url state repository{nameWithOwner}}}
     projectItems(first:100){pageInfo{hasNextPage} nodes{
       project{number owner{... on Organization{login} ... on User{login}}}
       fieldValueByName(name:$status){... on ProjectV2ItemFieldSingleSelectValue{name}}
@@ -27,11 +29,48 @@ export const ASSIGNMENT_QUERY = `query($owner:String!, $name:String!, $number:In
 interface AssignmentIssue {
   id: string; number: number; title: string; url: string; state: string; updatedAt: string;
   assignees: { nodes: { login: string }[]; pageInfo: { hasNextPage: boolean } };
+  /** Read for the ticket lookup alone; a claim's read ignores it. */
+  blockedBy?: { nodes: (BlockerNode | null)[] };
   projectItems: { pageInfo: { hasNextPage: boolean }; nodes: ProjectItem[] };
   timelineItems: {
     pageInfo: { hasPreviousPage: boolean; startCursor: string | null };
     nodes: { __typename: string; id: string; assignee: { login?: string } | null }[];
   };
+}
+
+/** An issue blocking another, as `blockedBy` lists it; GitHub answers null for one the token cannot see. */
+export interface BlockerNode {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  repository: { nameWithOwner: string };
+}
+
+/** The open issues among `blockedBy`'s, none while `waitForBlockers` is off: the poll's rule and the lookup's. */
+export function openBlockers(config: Pick<GithubConfig, 'repo' | 'waitForBlockers'>, nodes: readonly (BlockerNode | null)[]): TicketBlocker[] {
+  if (!config.waitForBlockers) {
+    return [];
+  }
+
+  return nodes.flatMap((issue) => {
+    if (issue === null || issue.state !== 'OPEN') {
+      return [];
+    }
+
+    const repo = issue.repository.nameWithOwner;
+
+    return [{ url: issue.url, ref: repo.toLowerCase() === config.repo ? `#${issue.number}` : `${repo}#${issue.number}`, title: issue.title }];
+  });
+}
+
+/** Whether `blockedBy` holds a list of blockers, each null or with its number, title, link, state and repository. */
+export function isBlockerList(value: unknown): value is { nodes: (BlockerNode | null)[] } {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.nodes) &&
+    value.nodes.every((blocker: unknown) => blocker === null || (isRecord(blocker) && typeof blocker.number === 'number' && typeof blocker.title === 'string' && typeof blocker.url === 'string' && typeof blocker.state === 'string' && isRecord(blocker.repository) && typeof blocker.repository.nameWithOwner === 'string'))
+  );
 }
 
 /** gh's stderr for an issue number the repository does not have, or that is a pull request. */
@@ -76,18 +115,54 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
 }
 
 /** Whether the issue is in the assigned state, read from the issue itself rather than issue search; a missing issue is not. */
-export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): Promise<{ assigned: boolean } | { error: string }> {
+export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): Promise<{ assigned: boolean; keyed: boolean } | { error: string }> {
   try {
     const read = await readIssue(config, gh, id, null);
     if ('error' in read) {
       // gh reports every GraphQL error; another one beside the missing issue leaves the read failed.
       const lines = read.error.split('\n').filter((line) => line.trim() !== '');
-      return lines.length > 0 && lines.every((line) => NO_ISSUE.test(line)) ? { assigned: false } : read;
+      return lines.length > 0 && lines.every((line) => NO_ISSUE.test(line)) ? { assigned: false, keyed: false } : read;
     }
-    return { assigned: read.assigned };
+    return { assigned: read.assigned, keyed: hasOperator(config, read.names) };
   } catch (error) {
     return { error: error instanceof ResponseError ? error.message : 'GitHub returned unexpected assignment data.' };
   }
+}
+
+/** Whether one of the operator's logins is among the issue's assignees, so its assignment has a key. */
+function hasOperator(config: Pick<GithubConfig, 'logins'>, names: readonly string[]): boolean {
+  const own = new Set(config.logins.map((login) => login.toLowerCase()));
+
+  return names.some((login) => own.has(login));
+}
+
+/**
+ * The ticket lookup's read of one issue: whether it is in the assigned state, by `readIssue`, the poll's one-issue rule, its open blockers by the
+ * poll's rule, and the key of the operator's current assignment; `missing` for an issue GitHub does not have. The caller checks the status field.
+ */
+export async function readLookup(config: GithubConfig, gh: Gh, id: IssueId): Promise<TicketLookup> {
+  const walked = await walkAssignment(config, gh, id, false);
+
+  if (walked === null) {
+    return { error: 'GitHub returned no assignment.' };
+  }
+
+  if ('error' in walked || 'missing' in walked) {
+    return walked;
+  }
+
+  const { lookup, issue } = walked;
+
+  if (!isBlockerList(issue.blockedBy)) {
+    return { error: `GitHub returned the blockers of ${lookup.ticket.ref} without their number, title, link, state or repository.` };
+  }
+
+  const { ticket } = lookup;
+
+  return {
+    ticket: { sourceKey: ticket.sourceKey, ref: ticket.ref, number: ticket.number!, repo: ticket.repo, sourceId: null, title: ticket.title, url: ticket.url, assigned: lookup.assigned, pool: false, sortAt: null, enteredAt: null, blockers: openBlockers(config, issue.blockedBy.nodes), keyed: lookup.assignmentKey !== null },
+    assignmentKey: lookup.assignmentKey,
+  };
 }
 
 /**
@@ -96,6 +171,19 @@ export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): P
  * does not fail its source's poll.
  */
 export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, onBoard = false): Promise<AssignmentLookup | null> {
+  const walked = await walkAssignment(config, gh, id, onBoard);
+
+  if (walked === null || 'error' in walked) {
+    return walked;
+  }
+
+  return 'missing' in walked ? { error: `Issue ${refOf(config.repo, id.repo, id.number)} was not found.` } : walked.lookup;
+}
+
+type Walked = { lookup: Exclude<AssignmentLookup, { error: string }>; issue: AssignmentIssue } | { missing: true } | { error: string } | null;
+
+/** `readAssignment`'s walk, with the issue it read last; `missing` for an issue GitHub does not have. */
+async function walkAssignment(config: GithubConfig, gh: Gh, id: IssueId, onBoard: boolean): Promise<Walked> {
   const { repo, number } = id;
   const ref = refOf(config.repo, repo, number);
   const own = new Set(config.logins.map((login) => login.toLowerCase()));
@@ -106,16 +194,19 @@ export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, 
   try {
     for (let page = 0; page < config.maxPages; page++) {
       const read = await readIssue(config, gh, id, before);
-      if ('error' in read) return read;
+      if ('error' in read) {
+        const lines = read.error.split('\n').filter((line) => line.trim() !== '');
+        return before === null && lines.length > 0 && lines.every((line) => NO_ISSUE.test(line)) ? { missing: true } : read;
+      }
       const { issue, names, assigned } = read;
-      if (issue === null) return { error: `Issue ${ref} was not found.` };
+      if (issue === null) return { missing: true };
       if (onBoard && !read.onBoard) return null;
       const current = JSON.stringify([issue.updatedAt, names]);
       if (snapshot !== null && snapshot !== current) return { error: `Assignment changed while reading ${ref}; retry.` };
       snapshot = current;
       held ??= new Set(names.filter((login) => own.has(login)));
       const ticket = { sourceKey: keyOf(config.repo, repo, number), ref, number: String(number), repo, title: issue.title, url: issue.url, open: issue.state === 'OPEN' || config.includeClosed };
-      if (held.size === 0) return { ticket, assignmentKey: null, assigned };
+      if (held.size === 0) return { lookup: { ticket, assignmentKey: null, assigned }, issue };
 
       const info: Record<string, unknown> = issue.timelineItems.pageInfo;
       for (const event of [...issue.timelineItems.nodes].reverse()) {
@@ -124,7 +215,7 @@ export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, 
         if (event.__typename === 'UnassignedEvent') held.add(login);
         else {
           held.delete(login);
-          if (held.size === 0) return { ticket, assignmentKey: `${issue.id}:${event.id}`, assigned };
+          if (held.size === 0) return { lookup: { ticket, assignmentKey: `${issue.id}:${event.id}`, assigned }, issue };
         }
       }
       if (info.hasPreviousPage !== true || typeof info.startCursor !== 'string' || !info.startCursor || info.startCursor === before) break;

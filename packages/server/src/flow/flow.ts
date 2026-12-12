@@ -35,6 +35,7 @@ import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import type { AdhocEvent, ConversationTitleEvent } from '@volant/domain/transitions/adhoc';
 import { applyConversationTitle, applyNewSession } from '../transitions/adhocStore.js';
 import type { Store } from '../db/store.js';
+import { managesHere } from '@volant/domain/settings/settings';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import type { TriageAction, TriageEvent } from '@volant/domain/transitions/triage';
 import { applyTriageEnd, scheduleTriages } from '../transitions/triageStore.js';
@@ -88,6 +89,8 @@ export type FlowAction = TriageAction | StartSession | StopSession;
 
 export interface FlowContext extends StartConfig {
   now: number;
+  /** This environment's ID, which decides whether it manages the project (`managesHere`); left out, it manages it. */
+  environment?: string;
   /** Why the operator's choice of `harness` is refused, such as one that is not registered; null when it is not. */
   harnessRefusal(harness: Harness): string | null;
   /** Why an interactive session cannot start in `harness` now (HarnessKind.interactiveRefusal); null when it can. */
@@ -128,8 +131,10 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       store.recordFact({ type: 'snooze-ended' });
     }
 
-    // The server ticks every minute, so a schedule's run starts within a minute of its time.
-    if (event.type === 'tick') {
+    const manages = managesNow(context);
+
+    // The server ticks every minute, so a schedule's run starts within a minute of its time; only the managing environment runs schedules.
+    if (event.type === 'tick' && manages) {
       applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: context.settings.sessions.autoStart }, context.now);
     }
 
@@ -150,9 +155,17 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       throw error;
     }
 
-    releaseUnownedClaims(store, context.now);
-    scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage }, flow.actions, context.now);
+    releaseUnownedClaims(store, context.now, manages);
+    scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages }, flow.actions, context.now);
     scheduleStarts(store, flow.writes);
+
+    // The managing environment remembers that it worked a ticket last once a session of it started, so a later return defaults here and starts by itself.
+    if (context.environment !== undefined && manages && event.type === 'session-started') {
+      const session = store.sessions.session(event.sessionId);
+      const item = session === null ? null : store.work.workItem(session.workItemId);
+
+      if (item !== null) store.link.setTicketWork(item.ticketId, context.environment, context.now);
+    }
 
     // A transition that writes through the store, such as a poll's claim release, records its fact itself.
     const fact = known ?? flow.fact ?? (store.factRecorded() ? null : recordFact(event));
@@ -207,13 +220,20 @@ class Flow {
   apply(event: FlowEvent): void {
     const { store, context, writes } = this;
     const now = context.now;
+    const manages = managesNow(context);
+
+    // Schedules and the pool are the managing environment's alone (multi-environment.md § Managing a project).
+    if (!manages && (event.type === 'run-schedule' || event.type === 'pick' || event.type === 'retriage-pool')) {
+      throw new Refusal(`This environment does not manage the project, so ${event.type === 'run-schedule' ? 'its schedules run' : 'its pool is worked'} in its managing environment.`);
+    }
+
     const command = sourceCommand(event);
     if (command !== null) return this.applied(command.apply(store, event, { now, schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, harnessRefusal: (harness) => (harness === undefined ? null : context.harnessRefusal(harness)) }));
     switch (event.type) {
       case 'poll':
-        return applyPoll(store, event, writes);
+        return applyPoll(store, event, writes, manages);
       case 'claim':
-        return refuseWith(applyClaim(store, event, now));
+        return refuseWith(applyClaim(store, event, now, manages));
       case 'environment-claim': {
         const { answer, fact } = applyEnvironmentClaim(store, event, now);
 
@@ -228,7 +248,7 @@ class Flow {
       case 'triage-succeeded':
       case 'triage-failed':
       case 'triage-cancelled':
-        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: context.settings.sessions.autoStart }, event, now);
+        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: context.settings.sessions.autoStart, manages, heldFor: (ticketId) => heldFor(store, context, ticketId) }, event, now);
       case 'session-started':
       case 'session-start-pending':
       case 'session-start-unconfirmed':
@@ -338,6 +358,26 @@ class Flow {
 
     this.fact = result.fact ?? this.fact;
   }
+}
+
+/** Whether this environment manages the project now; a context without its ID manages it. */
+function managesNow(context: Pick<FlowContext, 'environment' | 'settings'>): boolean {
+  return context.environment === undefined || managesHere(context.settings.projects, context.environment);
+}
+
+/**
+ * The environment a ticket was last worked in, by its paired machine's name, when that is another environment; null when it is this one or
+ * unknown. It holds an automatic start (multi-environment.md § Where a work item runs).
+ */
+function heldFor(store: Store, context: Pick<FlowContext, 'environment'>, ticketId: number): string | null {
+  const own = context.environment;
+  const worked = own === undefined ? null : store.link.ticketWork(ticketId);
+
+  if (own === undefined || worked === null || worked === own) {
+    return null;
+  }
+
+  return store.link.grants(own).find((grant) => grant.sender === worked)?.machine ?? `environment ${worked}`;
 }
 
 /** Refuses the event with a transition's refusal, if it has one. */

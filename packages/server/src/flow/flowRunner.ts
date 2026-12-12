@@ -66,6 +66,8 @@ export interface FlowRunnerDeps {
   changed(): void;
   now(): number;
   newSessionId(): string;
+  /** This environment's ID, which decides whether it manages the project; left out, it manages it. */
+  environment?(): string;
   log(line: string, level?: LogLevel): void;
 }
 
@@ -348,8 +350,10 @@ export class FlowRunner {
     }
 
     const result = store.transaction(() => {
+      const environment = this.deps.environment?.();
       const handled = handle(store, event, {
         now: this.deps.now(),
+        ...(environment === undefined ? {} : { environment }),
         settings,
         playbooks,
         report: this.deps.reportCommand(),

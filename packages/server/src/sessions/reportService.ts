@@ -28,7 +28,7 @@ export interface ReportServiceDeps {
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
   harnesses: Pick<Registry<Pick<HarnessKind, 'instructions' | 'restore' | 'session'>>, 'get'>;
-  sources: Pick<SourcesService, 'source' | 'read' | 'withAssignment'>;
+  sources: Pick<SourcesService, 'source' | 'read' | 'withAssignment' | 'assignedNow'>;
   starts: Pick<SessionStarts, 'unsettled' | 'reconcile'>;
   git: Git;
   /** Read each time, so a change to `sessions.nodePath` applies to the next contract. */
@@ -200,11 +200,12 @@ export class ReportService {
     return 'why' in named ? { refused: `${path} is not an artifact: ${named.why}.` } : named;
   }
 
-  /** Whether a fresh read of the ticket's source lists it as assigned; false when the read fails, `late` when it takes longer than REPORT_CHECK_MS. */
-  private async assigned(ticket: Ticket): Promise<boolean | 'late'> {
-    const tickets = await Promise.race([this.deps.sources.read(ticket.source).catch(() => null), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
-
-    return tickets === 'late' ? tickets : (tickets?.some((entry) => entry.sourceKey === ticket.sourceKey && entry.assigned) ?? false);
+  /**
+   * Whether a fresh read of the ticket's source lists it as assigned: a poll in the managing environment, false when it fails, `late` when it takes
+   * longer than REPORT_CHECK_MS; the ticket lookup in another environment, null when it fails or is late, which settles nothing.
+   */
+  private assigned(ticket: Ticket): Promise<boolean | 'late' | null> {
+    return this.deps.sources.assignedNow(ticket);
   }
 
   /**
@@ -220,18 +221,15 @@ export class ReportService {
     }
 
     const ticket = this.deps.work.ticket(item.ticketId)!;
-
-    if (this.deps.sources.source(ticket.source) === undefined) {
-      return false;
-    }
-
+    // In the managing environment a source turned off reads as not assigned; elsewhere it settles nothing (`assignedNow`).
     const assigned = await this.assigned(ticket);
 
     if (assigned === 'late') {
       this.deps.log(`session ${sessionId}: accepted its done report for ${ticket.ref} without checking ${ticket.source}, which took over ${REPORT_CHECK_MS / 1000} s to answer`, 'warn');
     }
 
-    return assigned === true;
+    // A failed lookup settles nothing: the recheck reads again.
+    return assigned === true || assigned === null;
   }
 
   /**
@@ -245,7 +243,18 @@ export class ReportService {
       return;
     }
 
-    const assigned = await this.assigned(ticket);
+    let assigned = await this.assigned(ticket);
+
+    // A failed lookup settles nothing: it reads again after RECHECK_MS while the attempt still waits.
+    while (assigned === null && !this.deps.stopped() && this.deps.sessions.doneChecks().some((check) => check.sessionId === sessionId && check.attempt === attempt)) {
+      this.deps.log(`session ${sessionId}: the lookup of ${ticket.ref} failed, so its done report waits for the next one`, 'warn');
+      await this.deps.sleep(RECHECK_MS);
+      assigned = this.deps.stopped() ? null : await this.assigned(ticket);
+    }
+
+    if (assigned === null) {
+      return;
+    }
 
     if (assigned === 'late') {
       this.deps.log(`session ${sessionId}: accepted its done report for ${ticket.ref} without a second check of ${ticket.source}, which took over ${REPORT_CHECK_MS / 1000} s to answer`, 'warn');

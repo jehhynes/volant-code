@@ -164,6 +164,10 @@ export const MIGRATIONS: readonly string[] = [
     environment TEXT NOT NULL,
     at INTEGER NOT NULL
   );`,
+  // 125: whether a read showed the ticket's assignment through an operator assignee, so it has a key a notice can name; an operator's Start
+  // that a work item's triage carries out.
+  `ALTER TABLE tickets ADD COLUMN keyed INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workItems ADD COLUMN startRequested INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -190,6 +194,7 @@ export const SCHEMA = `
     blockers TEXT NOT NULL DEFAULT '[]',
     repo TEXT NOT NULL DEFAULT '',
     number TEXT NOT NULL DEFAULT '',
+    keyed INTEGER NOT NULL DEFAULT 0,
     UNIQUE (source, sourceKey)
   );
   CREATE INDEX ticketsBySnoozed ON tickets (snoozed);
@@ -244,7 +249,8 @@ export const SCHEMA = `
     icon TEXT,
     color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey')),
     pinnedAt INTEGER,
-    mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured'))
+    mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured')),
+    startRequested INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);

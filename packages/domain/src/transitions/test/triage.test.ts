@@ -67,7 +67,7 @@ function triaging(change: Partial<TriagedItem> = {}): TriagedItem {
 }
 
 function result(change: Partial<ResultRecords> = {}): ResultRecords {
-  return { attempt: running(), item: triaging(), playbook: CASE, repo: 'acme/app', defaultRepository: 'acme/app', autoStart: true, ...change };
+  return { attempt: running(), item: triaging(), playbook: CASE, repo: 'acme/app', defaultRepository: 'acme/app', autoStart: true, manages: true, heldFor: null, ...change };
 }
 
 function succeeded(change: Partial<TriageSucceededEvent> = {}): TriageSucceededEvent {

@@ -193,6 +193,7 @@ export class FakeSource implements Source {
   context: (ticket: { sourceKey: string }) => Promise<ContextResult> = async (ticket) => ({ context: `Issue ${ticket.sourceKey} text` });
   checkLink?: NonNullable<Source['checkLink']>;
   assignmentAt?: NonNullable<Source['assignmentAt']>;
+  lookup?: NonNullable<Source['lookup']>;
 
   async poll(current: readonly Ticket[]): Promise<PollResult> {
     this.polls++;

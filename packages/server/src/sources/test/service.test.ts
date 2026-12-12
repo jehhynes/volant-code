@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 /** The sources service built from only its declared inputs: settings, an in-memory store, a fake source and git, and a recorder for the events it sends. */
-function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
+function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}, manages = true) {
   const store = migrated.open();
   stores.push(store);
 
@@ -43,6 +43,7 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
     send: (event) => events.push(event),
     enabledChanged: () => {},
     sleep: (ms) => (ms === REPORT_CHECK_MS ? late.promise : Promise.resolve()),
+    manages: () => manages,
     log: (line, level) => {
       logs.push(line);
       levels.push(level);
@@ -348,5 +349,96 @@ describe('SourcesService', () => {
 
     expect(without.events.map((event) => event.type)).toEqual(['poll']);
     expect(without.cli.gitCwds).toEqual([]);
+  });
+});
+
+describe('an environment that does not manage the project', () => {
+  /** A lookup answer for ticket `key`, assigned or not. */
+  const looked = (key: string, assigned: boolean, extra: Record<string, unknown> = {}) => ({ ticket: { ...issue(key), url: `u/${key}`, assigned, ...extra }, assignmentKey: assigned ? `k${key}` : null });
+  /** S with tickets 7 and 8 stored, each with an open work item, and ticket 9 stored with a done one. */
+  const held = () => {
+    const rig = setup(config(), {}, false);
+
+    for (const key of ['7', '8', '9']) {
+      const stored = rig.store.work.insertTicket(ticket('github', key, { url: `u/${key}`, sortAt: 5 }));
+      rig.store.work.insertWorkItem({ ticketId: stored.id, playbook: 'dev:develop', status: key === '9' ? 'done' : 'running', taskPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: 1, statusAt: 1, readyAt: null, runStartedAt: 1, arrivedAt: null, doneAt: null, doneReason: null, guidance: null });
+    }
+
+    return rig;
+  };
+
+  it('never polls: it looks up each ticket it holds an open work item for, and sends a lookup round of those alone', async () => {
+    const { source, service, events } = held();
+    const asked: string[] = [];
+    source.lookup = async (url) => (asked.push(url), looked(url.slice(2), true, { blockers: [{ url: 'b', ref: '#1', title: 'B' }] }));
+
+    await service.poll('github');
+
+    expect(source.polls).toBe(0);
+    expect(asked).toEqual(['u/7', 'u/8']);
+    expect(events.filter((event) => event.type !== 'worktree-found')).toEqual([{ type: 'poll', source: 'github', tickets: [expect.objectContaining({ sourceKey: '7', assigned: true, sortAt: 5, blockers: [{ url: 'b', ref: '#1', title: 'B' }] }), expect.objectContaining({ sourceKey: '8', assigned: true })], assignments: [], lookup: true }]);
+  });
+
+  it('lets a ticket leave only when a second lookup at once agrees, and keeps one whose lookup failed, counting the round as failed', async () => {
+    const { source, service, events, logs } = held();
+    const answers: Record<string, unknown[]> = { 'u/7': [looked('7', false), looked('7', true)], 'u/8': [{ missing: true }, { missing: true }] };
+    source.lookup = async (url) => answers[url]!.shift() as never;
+
+    await service.poll('github');
+    expect(events[0]).toMatchObject({ type: 'poll', lookup: true, tickets: [expect.objectContaining({ sourceKey: '7', assigned: true }), expect.objectContaining({ sourceKey: '8', assigned: false })] });
+
+    events.length = 0;
+    answers['u/7'] = [{ error: 'GitHub is not reachable.' }];
+    answers['u/8'] = [looked('8', true)];
+    await service.poll('github');
+    expect(events.filter((event) => event.type !== 'worktree-found')).toEqual([expect.objectContaining({ type: 'poll', lookup: true, tickets: [expect.objectContaining({ sourceKey: '8' })] }), { type: 'poll-failed', source: 'github', error: 'Could not look up #7: GitHub is not reachable.' }]);
+    expect(logs.at(-1)).toContain('Could not look up #7');
+  });
+
+  it('checks a done report through the lookup, applying it, and settles nothing on a failed lookup', async () => {
+    const { store, source, service, events } = held();
+    const stored = store.work.findTicket('github', '7')!;
+    const answers: unknown[] = [looked('7', true), looked('7', false), looked('7', false), { error: 'down' }];
+    source.lookup = async () => answers.shift() as never;
+
+    expect(await service.assignedNow(stored)).toBe(true);
+    expect(await service.assignedNow(stored)).toBe(false);
+    expect(events.map((event) => event.type === 'poll' && event.tickets.map((entry) => entry.assigned))).toEqual([[true], [false]]);
+    expect(await service.assignedNow(stored)).toBeNull();
+    expect(source.polls).toBe(0);
+  });
+
+  it('gives a done check one deadline for the wait and both lookups, and applies nothing after it', async () => {
+    const { store, source, service, events, late } = held();
+    let resolve!: (value: unknown) => void;
+    const answer = { promise: new Promise((done) => (resolve = done)), resolve: (value: unknown) => resolve(value) };
+    source.lookup = () => answer.promise as never;
+
+    const check = service.assignedNow(store.work.findTicket('github', '7')!);
+    late.resolve();
+    expect(await check).toBeNull();
+    answer.resolve(looked('7', true));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(events).toEqual([]);
+  });
+
+  it('refuses a URL the source does not read as final, not as a lookup to try again', async () => {
+    const { source, service } = held();
+    source.lookup = async () => null;
+
+    expect(await service.withLookup('github', 'https://example.com/7', () => 'applied')).toEqual({ error: expect.stringContaining('does not read'), retry: false });
+  });
+
+  it('starts through the lookup in the source operation, refusing a source without one or off', async () => {
+    const { source, service } = held();
+
+    expect(await service.withLookup('github', 'u/7', () => 'applied')).toEqual({ error: expect.stringContaining('cannot look up one ticket'), retry: false });
+    expect(await service.withLookup('zoho', 'u/7', () => 'applied')).toEqual({ error: expect.stringContaining('off or not configured'), retry: false });
+    source.lookup = async () => ({ error: 'down' });
+    expect(await service.withLookup('github', 'u/7', () => 'applied')).toEqual({ error: 'down', retry: true });
+    source.lookup = async () => ({ ticket: { ...issue('7'), pool: true }, assignmentKey: null });
+    expect(await service.withLookup('github', 'u/7', () => 'applied')).toEqual({ error: expect.stringContaining('Invalid ticket lookup'), retry: true });
+    source.lookup = async () => looked('7', true);
+    expect(await service.withLookup('github', 'u/7', (lookup) => lookup)).toEqual({ value: looked('7', true) });
   });
 });

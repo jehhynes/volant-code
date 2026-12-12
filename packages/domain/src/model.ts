@@ -66,6 +66,8 @@ export interface Ticket {
   adhocKey: string | null;
   /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it. */
   blockers: TicketBlocker[];
+  /** A read showed the operator's assignment through an operator assignee, so it has a key a notice can name; false until one did. */
+  keyed?: boolean;
 }
 
 /** An open issue that blocks a ticket. `ref` is `#12` in the ticket's repository, else `owner/repo#12`. */
@@ -76,6 +78,8 @@ export interface TicketBlocker {
 }
 
 export interface WorkItem {
+  /** The operator's Start, sent from another environment's page before triage chose a playbook: a successful triage queues the work item. */
+  startRequested?: boolean;
   /** An empty, interactive session that stays open between turns. */
   interactive?: boolean;
   /** Model chosen when this interactive work item was created; null uses the harness default. */

@@ -10,6 +10,7 @@ import { migrated } from './migrated.js';
 
 const TICKET_ROW = {
   id: 1,
+  keyed: 0,
   source: 'acme',
   sourceKey: '7',
   sourceId: null,
@@ -54,6 +55,7 @@ const NEW_TICKET: NewTicket = {
 
 const WORK_ITEM_ROW = {
   id: 3,
+  startRequested: 0,
   ticketId: 1,
   playbook: 'dev:fix',
   status: 'done',
@@ -139,12 +141,13 @@ describe('work row decoders', () => {
       assigned: true,
       pool: false,
       snoozed: false,
+      keyed: false,
       blockers: [{ url: 'https://example.com/acme/app/6', ref: '#6', title: 'Blocker' }],
     });
   });
 
   it('read a work item with its flags', () => {
-    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, interactive: false });
+    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, interactive: false, startRequested: false });
   });
 
   it('read a triage', () => {

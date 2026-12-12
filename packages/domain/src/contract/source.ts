@@ -23,6 +23,8 @@ export interface PolledTicket {
   enteredAt: number | null;
   /** The open issues blocking the ticket; a source that does not read them omits it. */
   blockers?: TicketBlocker[];
+  /** The read showed the operator's assignment through an operator assignee, so it has a key a notice can name; left out when it did not. */
+  keyed?: boolean;
 }
 
 /** A complete read of the source's tickets, or why the read failed or was incomplete. A failed read changes nothing. */
@@ -58,6 +60,12 @@ export type AssignmentLookup =
   | { ticket: { sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; open: boolean }; assignmentKey: string | null; assigned: boolean }
   | { error: string };
 
+/**
+ * The ticket lookup: one ticket read as a poll would read it (multi-environment.md § Managing a project), with the key of its current operator
+ * assignment, null when it has none; `missing` when the source has no such ticket, which is not in the assigned state.
+ */
+export type TicketLookup = { ticket: PolledTicket; assignmentKey: string | null } | { missing: true } | { error: string };
+
 /** A source plugin. It reads and never writes. */
 export interface Source {
   /** The settings key, such as `github`. */
@@ -78,6 +86,11 @@ export interface Source {
    * source's board. A claimed ticket is read with `anyBoard`, so leaving the board does not fail the poll.
    */
   assignmentAt?(url: string, anyBoard?: boolean): Promise<AssignmentLookup | null>;
+  /**
+   * The ticket lookup of the ticket at `url`, deciding the assigned state with the code the poll uses for one ticket; null for a URL the source
+   * does not read. A source without it has its tickets run only in the project's managing environment.
+   */
+  lookup?(url: string): Promise<TicketLookup | null>;
 }
 
 /**

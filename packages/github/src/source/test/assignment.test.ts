@@ -125,3 +125,54 @@ describe('operator assignment identity', () => {
     expect(await readAssignment(config, vi.fn<Gh>().mockResolvedValue({ error: 'offline' }), WIDGETS_7)).toEqual({ error: 'offline' });
   });
 });
+
+describe('the ticket lookup', () => {
+  const SINGLE_SELECT = { json: { data: { repositoryOwner: { projectV2: { field: { __typename: 'ProjectV2SingleSelectField' } } } } } };
+  const blocker = { number: 12, title: 'Blocker 12', url: 'https://github.com/acme/widgets/issues/12', state: 'OPEN', repository: { nameWithOwner: 'acme/widgets' } };
+  const withBlockers = (data: ReturnType<typeof issue>, nodes: unknown[] = [blocker]) => ({ ...data, blockedBy: { nodes } });
+  const lookup = (configured: typeof config, ...reads: unknown[]) => {
+    const gh = vi.fn<Gh>();
+    for (const read of [SINGLE_SELECT, ...reads]) gh.mockResolvedValueOnce(read as Awaited<ReturnType<Gh>>);
+    return { gh, source: new GithubSource(configured, gh) };
+  };
+  const URL_7 = 'https://github.com/acme/widgets/issues/7';
+
+  it('reads one issue as a poll would, with its open blockers and its assignment key', async () => {
+    const { gh, source } = lookup({ ...config, waitForBlockers: true }, response(withBlockers(issue(), [blocker, { ...blocker, number: 13, state: 'CLOSED' }, null])));
+
+    expect(await source.lookup(URL_7)).toEqual({
+      ticket: { sourceKey: '7', ref: '#7', number: '7', repo: 'acme/widgets', sourceId: null, title: 'Issue 7', url: URL_7, assigned: true, pool: false, sortAt: null, enteredAt: null, blockers: [{ url: blocker.url, ref: '#12', title: 'Blocker 12' }], keyed: true },
+      assignmentKey: 'I1:a1',
+    });
+    expect(gh).toHaveBeenCalledTimes(2);
+    expect(ASSIGNMENT_QUERY).toContain('blockedBy(first:50)');
+    // Blockers count only while waitForBlockers is on, as in a poll.
+    expect(await lookup(config, response(withBlockers(issue()))).source.lookup(URL_7)).toMatchObject({ ticket: { blockers: [] } });
+  });
+
+  it('answers not assigned for another status, a closed issue, one off the board or without an operator assignee, and missing for no issue', async () => {
+    const other = withBlockers(issue());
+    other.projectItems.nodes[0]!.fieldValueByName = { name: 'Backlog' };
+    expect(await lookup(config, response(other)).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: false }, assignmentKey: 'I1:a1' });
+    expect(await lookup(config, response({ ...withBlockers(issue()), state: 'CLOSED' })).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: false } });
+    const off = withBlockers(issue());
+    off.projectItems.nodes = [];
+    expect(await lookup(config, response(off)).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: false } });
+    expect(await lookup(config, response(withBlockers(issue([], [])))).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: false, keyed: false }, assignmentKey: null });
+    expect(await lookup(config, response(null)).source.lookup(URL_7)).toEqual({ missing: true });
+    expect(await lookup(config, { error: 'gh: Could not resolve to an Issue with the number of 7.' }).source.lookup(URL_7)).toEqual({ missing: true });
+  });
+
+  it('with requireAssignee off, an issue in an assigned status with no operator assignee is assigned without a key', async () => {
+    expect(await lookup({ ...config, requireAssignee: false }, response(withBlockers(issue([], ['someone'])))).source.lookup(URL_7)).toMatchObject({ ticket: { assigned: true, keyed: false }, assignmentKey: null });
+  });
+
+  it('fails on a status field the project lacks, a failed or malformed read, and is null for another URL', async () => {
+    const missingField = vi.fn<Gh>().mockResolvedValueOnce({ error: 'gh: Could not resolve to a ProjectV2FieldConfiguration with the name Status.' });
+    expect(await new GithubSource(config, missingField).lookup(URL_7)).toEqual({ error: 'Project acme/3 has no field named "Status". Set sources.github.project.statusField.' });
+    expect(await lookup(config, { error: 'GitHub is not reachable.' }).source.lookup(URL_7)).toEqual({ error: 'GitHub is not reachable.' });
+    expect(await lookup(config, response(issue())).source.lookup(URL_7)).toEqual({ error: 'GitHub returned the blockers of #7 without their number, title, link, state or repository.' });
+    expect(await lookup(config, response(withBlockers(issue(), [{ number: 1 }]))).source.lookup(URL_7)).toMatchObject({ error: expect.stringContaining('blockers of #7') });
+    expect(await new GithubSource(config, vi.fn<Gh>()).lookup('https://example.com/acme/widgets/issues/7')).toBeNull();
+  });
+});

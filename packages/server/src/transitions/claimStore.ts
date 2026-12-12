@@ -35,7 +35,7 @@ const STARTING = new Set(['queued', 'setup']);
  * Claims another ticket for the current session, replacing that ticket's unstarted work items, or
  * releases it, giving the ticket a work item again when the source still assigns it. Returns the refusal, or null; a repeat changes nothing.
  */
-export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number): string | null {
+export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number, creates = true): string | null {
   const session = store.sessions.session(event.sessionId);
   if (session === null) return `Unknown session ${event.sessionId}.`;
   const origin = store.work.workItem(session.workItemId)!;
@@ -49,7 +49,7 @@ export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number): s
     // A session that held this assignment before cannot release another environment's claim of it.
     if (store.claims.environmentOf(ticket.id, event.key) !== null) return 'Another environment claims this assignment.';
     store.work.updateTicket(ticket.id, { claimKey: null, assigned: event.assigned });
-    if (event.assigned) applyArrival(store, ticket.id, now);
+    if (event.assigned) applyArrival(store, ticket.id, now, creates);
     return null;
   }
   if (origin.playbook === null) return 'Claiming an assignment requires a work item with a playbook.';
@@ -74,7 +74,8 @@ export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number): s
  * Releases each claim whose reporting work item is done or deleted, and gives a still-assigned ticket a work item, so no ticket stays hidden
  * after its reporting work item ends.
  */
-export function releaseUnownedClaims(store: ClaimStore, now: number): void {
+/** `creates`: whether a released ticket still assigned gets a new work item, which only the managing environment makes by itself. */
+export function releaseUnownedClaims(store: ClaimStore, now: number, creates = true): void {
   for (const ticket of store.work.claimedTickets()) {
     // Another environment's claim ends only when the source's read finds the assignment changed or gone.
     if (store.claims.environmentOf(ticket.id, ticket.claimKey!) !== null) {
@@ -91,7 +92,7 @@ export function releaseUnownedClaims(store: ClaimStore, now: number): void {
     store.work.releaseClaim(ticket.id);
 
     if (ticket.assigned) {
-      applyArrival(store, ticket.id, now);
+      applyArrival(store, ticket.id, now, creates);
     }
   }
 }

@@ -1,4 +1,5 @@
-import type { AssignmentLookup, PolledTicket, Source } from '@volant/domain/contract/source';
+import type { AssignmentLookup, PolledTicket, Source, TicketLookup } from '@volant/domain/contract/source';
+import type { Ticket } from '@volant/domain/model';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -9,7 +10,7 @@ import type { Activity } from '../activity.js';
 import { noKind } from './plugins.js';
 import { listWorktrees } from '../git/worktrees.js';
 import type { Git } from '../git/command.js';
-import { pollResult } from './poll.js';
+import { lookupResult, pollResult } from './poll.js';
 
 /** How many failed polls in a row show a source's error. */
 export const POLL_FAILURES_SHOWN = 2;
@@ -20,7 +21,7 @@ export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'w
 
 /** What the sources service reads and writes in the store: the on/off states, and the tickets and worktrees its reads concern. */
 export type SourceStore = Pick<Store, 'enabledSources' | 'setSourceEnabled' | 'keepSourceStates'> & {
-  work: Pick<Store['work'], 'fillDefaultRepository' | 'currentTickets' | 'claimedTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreesFor'>;
+  work: Pick<Store['work'], 'fillDefaultRepository' | 'currentTickets' | 'openTickets' | 'claimedTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreesFor'>;
 };
 
 export interface SourcesDeps {
@@ -37,8 +38,13 @@ export interface SourcesDeps {
   /** A source toggle succeeded; reconsider queued work and publish the new state. */
   enabledChanged(): void;
   sleep(ms: number): Promise<void>;
+  /** Whether this environment manages the project; one that does not never polls, and looks up the tickets it holds work for instead. */
+  manages?(): boolean;
   log(line: string, level?: LogLevel): void;
 }
+
+/** A looked-up ticket: as a poll would list it, or why the lookup failed. */
+type LookedUp = { entry: PolledTicket; assignmentKey: string | null } | { error: string };
 
 /**
  * The sources the operator turned on, built from settings: polls each on its interval, one read at a time per source, drops a read that ends after
@@ -132,6 +138,64 @@ export class SourcesService {
     return { error: `No enabled source has ${url} on its board.` };
   }
 
+  /**
+   * Looks up the ticket at `url` through `name` and applies the answer before the next read of that source, refusing a changed source or one
+   * without the ticket lookup. `apply` gets the lookup, which it checks.
+   */
+  async withLookup<T>(name: string, url: string, apply: (lookup: Exclude<TicketLookup, { error: string }>) => T, settled: () => T | null = () => null): Promise<{ value: T } | { error: string; retry: boolean }> {
+    const source = this.sources.get(name);
+
+    if (source?.lookup === undefined) {
+      return { error: source === undefined ? `The ${name} source is off or not configured here.` : `The ${name} source cannot look up one ticket, so its tickets start only in the managing environment.`, retry: false };
+    }
+
+    return this.operation(name, async () => {
+      // A repeat that waited behind the first in the source's reads answers what the first settled, without reading again.
+      const first = settled();
+
+      if (first !== null) return { value: first };
+
+      const lookup = await this.lookupRead(source, url);
+
+      if ('error' in lookup) return { error: lookup.error, retry: !('unread' in lookup) };
+      if (!this.current(name, source)) return { error: `The ${name} source changed during the lookup. Try again.`, retry: true };
+      return { value: apply(lookup) };
+    });
+  }
+
+  /**
+   * Whether a fresh read of the source lists the ticket as assigned, for a done report's check: a poll in the managing environment, else the
+   * ticket lookup, applied as a lookup round of that ticket. `late` past REPORT_CHECK_MS; null when the lookup failed, which settles nothing.
+   */
+  async assignedNow(ticket: Ticket): Promise<boolean | 'late' | null> {
+    if (this.manages()) {
+      const tickets = await Promise.race([this.read(ticket.source).catch(() => null), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
+
+      return tickets === 'late' ? tickets : (tickets?.some((entry) => entry.sourceKey === ticket.sourceKey && entry.assigned) ?? false);
+    }
+
+    const source = this.sources.get(ticket.source);
+
+    if (source?.lookup === undefined) {
+      return null;
+    }
+
+    // One deadline covers the wait behind other reads and both lookups, so the report's answer stays within the report command's timeout.
+    let expired = false;
+    const check = this.operation(ticket.source, async () => {
+      const looked = expired ? { error: 'expired' } : await this.lookUpTicket(source, ticket);
+
+      if (expired || 'error' in looked || !this.current(ticket.source, source)) {
+        return null;
+      }
+
+      this.deps.send({ type: 'poll', source: ticket.source, tickets: [looked.entry], lookup: true });
+      return looked.entry.assigned;
+    });
+
+    return Promise.race([check, this.deps.sleep(REPORT_CHECK_MS).then(() => ((expired = true), null))]);
+  }
+
   /** The source built for `name`, or undefined when it is off or could not be built. */
   source(name: string): Source | undefined {
     return this.sources.get(name);
@@ -177,6 +241,80 @@ export class SourcesService {
     });
 
     return read;
+  }
+
+  private manages(): boolean {
+    return this.deps.manages?.() ?? true;
+  }
+
+  /** The source's lookup of the ticket at `url`, checked as a poll is; an error when it fails, outlasts `REPORT_CHECK_MS` or the source has none. */
+  private async lookupRead(source: Source, url: string): Promise<TicketLookup | { error: string; unread: true }> {
+    const read = await Promise.race([
+      (source.lookup?.(url) ?? Promise.resolve(null)).then(
+        (value) => (value === null ? { error: `The ${source.name} source does not read ${url}.`, unread: true as const } : value),
+        (error: unknown) => ({ error: String(error) }),
+      ),
+      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: 'The ticket lookup timed out.' })),
+    ]);
+    if ('unread' in read) {
+      return read;
+    }
+
+    const parsed = lookupResult.parse(read);
+
+    return 'error' in parsed ? { error: `Invalid ticket lookup: ${parsed.error}` } : parsed.value;
+  }
+
+  /**
+   * A stored ticket looked up as a poll would list it. One found not assigned, or missing, is looked up again at once and leaves only when the
+   * second read agrees, as a poll confirms a ticket gone with a read of its own.
+   */
+  private async lookUpTicket(source: Source, ticket: Ticket): Promise<LookedUp> {
+    let read: TicketLookup | { error: string; unread: true } = { error: '' };
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      read = await this.lookupRead(source, ticket.url);
+
+      if ('error' in read) {
+        return { error: `Could not look up ${ticket.ref}: ${read.error}` };
+      }
+
+      if ('ticket' in read && read.ticket.sourceKey !== ticket.sourceKey) {
+        return { error: `The lookup of ${ticket.ref} answered for ${read.ticket.ref}.` };
+      }
+
+      if ('ticket' in read && read.ticket.assigned) {
+        break;
+      }
+    }
+
+    if ('ticket' in read) {
+      return { entry: { ...read.ticket, sortAt: ticket.sortAt, sourceId: ticket.sourceId }, assignmentKey: read.assignmentKey };
+    }
+
+    // A missing ticket is not in the assigned state.
+    return { entry: { sourceKey: ticket.sourceKey, ref: ticket.ref, number: ticket.number, repo: ticket.repo, sourceId: ticket.sourceId, title: ticket.title, url: ticket.url, assigned: false, pool: false, sortAt: ticket.sortAt, enteredAt: null }, assignmentKey: null };
+  }
+
+  /**
+   * An environment that does not manage the project looks up each ticket of the source it holds an open work item for, in place of a poll; a
+   * ticket whose lookup failed stays as it is, and the round counts as a failed poll.
+   */
+  private async lookupRound(name: string, source: Source): Promise<{ tickets: PolledTicket[]; failed: string | null }> {
+    const tickets: PolledTicket[] = [];
+    let failed: string | null = null;
+
+    for (const ticket of this.deps.store.work.openTickets(name)) {
+      const looked = source.lookup === undefined ? { error: `The ${name} source cannot look up one ticket.` } : await this.lookUpTicket(source, ticket);
+
+      if ('error' in looked) {
+        failed ??= looked.error;
+      } else {
+        tickets.push(looked.entry);
+      }
+    }
+
+    return { tickets, failed };
   }
 
   /** Whether `source` is still the one built for `name`: not turned off or rebuilt since it was read, and the server is not stopping. */
@@ -324,13 +462,23 @@ export class SourcesService {
     }
 
     const store = this.deps.store;
+    const lookup = !this.manages();
     let result: Awaited<ReturnType<Source['poll']>>;
-    // A poll that throws fails like one that returns an error.
-    try {
-      const parsed = pollResult.parse(await source.poll(store.work.currentTickets(name)));
-      result = 'error' in parsed ? { error: `Invalid source poll: ${parsed.error}` } : parsed.value;
-    } catch (error) {
-      result = { error: error instanceof Error ? error.message : String(error) };
+    let lookupFailed: string | null = null;
+
+    if (lookup) {
+      const round = await this.lookupRound(name, source);
+
+      result = { tickets: round.tickets };
+      lookupFailed = round.failed;
+    } else {
+      // A poll that throws fails like one that returns an error.
+      try {
+        const parsed = pollResult.parse(await source.poll(store.work.currentTickets(name)));
+        result = 'error' in parsed ? { error: `Invalid source poll: ${parsed.error}` } : parsed.value;
+      } catch (error) {
+        result = { error: error instanceof Error ? error.message : String(error) };
+      }
     }
     const assignments: NonNullable<Extract<SourceEvent, { type: 'poll' }>['assignments']> = [];
     // A copy, so the source's result is not changed.
@@ -379,9 +527,17 @@ export class SourcesService {
       return true;
     });
 
-    delete this.errors[name];
-    delete this.failures[name];
-    this.deps.send({ type: 'poll', source: name, tickets, assignments });
+    if (lookupFailed === null) {
+      delete this.errors[name];
+      delete this.failures[name];
+    }
+
+    this.deps.send({ type: 'poll', source: name, tickets, assignments, ...(lookup ? { lookup: true as const } : {}) });
+
+    if (lookupFailed !== null) {
+      this.pollFailed(name, lookupFailed);
+    }
+
     await this.linkWorktrees(name, source);
 
     return tickets;

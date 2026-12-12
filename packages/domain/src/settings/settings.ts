@@ -866,6 +866,14 @@ function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<stri
 /** An environment ID: a UUID as its server creates it, in lowercase. */
 export const ENVIRONMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/**
+ * Whether this environment manages its project: with no project, or when the project's `managedBy` is left out or names this environment's ID.
+ * One project holds every source for now, so the answer is the environment's (multi-environment.md § Managing a project).
+ */
+export function managesHere(projects: Readonly<Record<string, ProjectSettings>>, environmentId: string): boolean {
+  return Object.values(projects).every((project) => project.managedBy === null || project.managedBy.id === environmentId);
+}
+
 /** A project's name's longest length. */
 export const PROJECT_NAME_MAX = 80;
 

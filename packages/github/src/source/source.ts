@@ -1,5 +1,5 @@
 import { isRecord, absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
-import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source, TicketLookup } from '@volant/domain/contract/source';
 import type { Ticket, TicketBlocker } from '@volant/domain/model';
 import { clip } from '@volant/shared/clip';
 import type { GithubConfig } from '../config.js';
@@ -7,7 +7,7 @@ import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
 import { CONTEXT_QUERY, FIELD_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from './queries.js';
 import type { Roles, RolesResult } from './roles.js';
-import { readAssigned, readAssignment } from './assignment.js';
+import { openBlockers, readAssigned, readAssignment, readLookup } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
 import { boardItem, isProject } from './board.js';
 import type { ProjectItem, ProjectRef } from './board.js';
@@ -263,6 +263,26 @@ export class GithubSource implements Source {
     return issue === null ? null : readAssignment(this.config, this.gh, issue, !anyBoard);
   }
 
+  /**
+   * The ticket lookup of an issue URL in any repository: the poll's status-field check, then the issue read on its own as a poll confirms one
+   * (`readAssigned`'s rule), with its blockers and its assignment key; null for another URL.
+   */
+  async lookup(target: string): Promise<TicketLookup | null> {
+    const issue = this.issueOfUrl(target);
+
+    if (issue === null) {
+      return null;
+    }
+
+    try {
+      const problem = await this.fieldProblem();
+
+      return problem !== null ? { error: problem } : await readLookup(this.config, this.gh, issue);
+    } catch (error) {
+      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
+    }
+  }
+
   private issueOfUrl(target: string): IssueId | null {
     const issue = githubUrlOf(target, ISSUE_PATH);
     return issue === null ? null : { repo: issue.repo.toLowerCase(), number: issue.number };
@@ -342,19 +362,7 @@ export class GithubSource implements Source {
 
   /** The open issues blocking an issue, none while `waitForBlockers` is off; `blockedBy` also lists closed ones. */
   private blockers(node: IssueNode): TicketBlocker[] {
-    if (!this.config.waitForBlockers) {
-      return [];
-    }
-
-    return (node.blockedBy?.nodes ?? []).flatMap((issue) => {
-      if (issue === null || issue.state !== 'OPEN') {
-        return [];
-      }
-
-      const repo = issue.repository.nameWithOwner;
-
-      return [{ url: issue.url, ref: repo.toLowerCase() === this.config.repo ? `#${issue.number}` : `${repo}#${issue.number}`, title: issue.title }];
-    });
+    return openBlockers(this.config, node.blockedBy?.nodes ?? []);
   }
 
   /**
@@ -415,7 +423,7 @@ export class GithubSource implements Source {
       if (read.assigned) {
         // The search's blockers are current; an issue missing from the search keeps the stored ones, or none while the check is off.
         const blockers = this.config.waitForBlockers ? tickets[index]?.blockers : [];
-        const entry: PolledTicket = { sourceKey: ticket.sourceKey, ref: ticket.ref, number: String(id.number), repo: ticket.repo, sourceId: null, title: ticket.title, url: ticket.url, assigned: true, pool: false, sortAt: ticket.sortAt, enteredAt: null, ...(blockers === undefined ? {} : { blockers }) };
+        const entry: PolledTicket = { sourceKey: ticket.sourceKey, ref: ticket.ref, number: String(id.number), repo: ticket.repo, sourceId: null, title: ticket.title, url: ticket.url, assigned: true, pool: false, sortAt: ticket.sortAt, enteredAt: null, keyed: read.keyed, ...(blockers === undefined ? {} : { blockers }) };
         tickets.splice(index === -1 ? tickets.length : index, index === -1 ? 0 : 1, entry);
       }
     }
@@ -497,6 +505,8 @@ export class GithubSource implements Source {
           // Scope then starts at a status change, which the timeline no longer logs, so core keeps the time it first saw the issue.
           enteredAt: requireAssignee ? this.assignedSince(issue) : null,
           blockers: this.blockers(issue),
+          // Only an operator among the returned assignees gives the assignment a key; with `requireAssignee` off an assigned issue may have none.
+          keyed: (issue.assignees?.nodes ?? []).some((actor) => logins.some((login) => login.toLowerCase() === actor.login.toLowerCase())),
         });
       }
 

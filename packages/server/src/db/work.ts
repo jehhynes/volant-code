@@ -121,6 +121,7 @@ const TICKET: Columns<Ticket> = {
   claimKey: optionalText,
   blockers: json(isBlockers, 'a JSON list of blockers'),
   repo: text,
+  keyed: flag,
 };
 
 const WORK_ITEM: Columns<WorkItem> = {
@@ -144,6 +145,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   // A harness ID, which the harness registry resolves; an unregistered one still reads, so it is not checked here.
   harness: optionalText,
   interactive: flag,
+  startRequested: flag,
   titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true })),
   lastHarnessName: optionalText,
   model: optionalText,
@@ -285,6 +287,7 @@ export class WorkQueries {
   readonly #ticketByUrl: StatementSync;
   readonly #tickets: StatementSync;
   readonly #currentTickets: StatementSync;
+  readonly #openTickets: StatementSync;
   readonly #claimedTickets: StatementSync;
   readonly #snoozedTickets: StatementSync;
   readonly #dueSnoozes: StatementSync;
@@ -333,6 +336,7 @@ export class WorkQueries {
     this.#ticketByUrl = db.prepare("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE ORDER BY id LIMIT 1");
     this.#tickets = db.prepare('SELECT * FROM tickets WHERE source = ? ORDER BY id');
     this.#currentTickets = db.prepare('SELECT * FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1) ORDER BY id');
+    this.#openTickets = db.prepare("SELECT * FROM tickets t WHERE source = ? AND EXISTS (SELECT 1 FROM workItems w WHERE w.ticketId = t.id AND w.status != 'done') ORDER BY id");
     this.#claimedTickets = db.prepare('SELECT * FROM tickets WHERE (:source IS NULL OR source = :source) AND claimKey IS NOT NULL ORDER BY id');
     this.#snoozedTickets = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND (snoozedUntil IS NULL OR snoozedUntil > ?) ORDER BY id');
     this.#dueSnoozes = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND snoozedUntil IS NOT NULL AND snoozedUntil <= ? ORDER BY id');
@@ -430,7 +434,7 @@ export class WorkQueries {
   }
 
   insertTicket(ticket: NewTicket): Ticket {
-    const row = { adhocKey: null, repo: '', number: '', claimKey: null, blockers: [], ...ticket };
+    const row = { adhocKey: null, repo: '', number: '', claimKey: null, blockers: [], keyed: false, ...ticket };
     const inserted = { id: insertRow(this.#statements, 'tickets', TICKET, row), ...row };
 
     this.#record(() => ticketAdded(inserted));
@@ -474,6 +478,11 @@ export class WorkQueries {
   /** The source's tickets in the assigned state or the pool, which a poll that misses them takes out of both. */
   currentTickets(source: string): Ticket[] {
     return this.#currentTickets.all(source).map(decodeTicket);
+  }
+
+  /** The source's tickets with an open work item, which an environment that does not manage the project looks up at each poll interval. */
+  openTickets(source: string): Ticket[] {
+    return this.#openTickets.all(source).map(decodeTicket);
   }
 
   /** Tickets with a claim, of one source or of all. */
@@ -535,7 +544,8 @@ export class WorkQueries {
   }
 
   insertWorkItem(item: NewWorkItem): WorkItem {
-    const inserted = { id: insertRow(this.#statements, 'workItems', WORK_ITEM, item), ...item };
+    const row = { startRequested: false, ...item };
+    const inserted = { id: insertRow(this.#statements, 'workItems', WORK_ITEM, row), ...row };
 
     this.#record(() => workItemAdded(inserted));
 

@@ -42,7 +42,7 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
  * the arrival or departure it names, each reading what the writes before it stored, so a ticket the source lists twice ends as its last entry
  * says. A departing work item made done ends its held sessions, whose releases go to `context.actions`.
  */
-export function applyPoll(store: AssignmentStore, event: PollEvent, context: StatusContext): void {
+export function applyPoll(store: AssignmentStore, event: PollEvent, context: StatusContext, creates = true): void {
   const { now } = context;
   const { changes, fact } = poll({ tickets: pollTickets(store, event) }, event, now);
 
@@ -63,7 +63,7 @@ export function applyPoll(store: AssignmentStore, event: PollEvent, context: Sta
       inserted.set(ticket.sourceKey, ticket.id);
 
       if (write.assignment === 'arrived') {
-        applyArrival(store, ticket.id, now);
+        applyArrival(store, ticket.id, now, creates);
       }
 
       continue;
@@ -83,7 +83,7 @@ export function applyPoll(store: AssignmentStore, event: PollEvent, context: Sta
     }
 
     if (write.assignment === 'arrived') {
-      applyArrival(store, id, now);
+      applyArrival(store, id, now, creates);
     } else if (write.assignment === 'departed') {
       applyDeparture(store, id, context);
     }
@@ -98,14 +98,18 @@ function pollTickets(store: AssignmentStore, event: PollEvent): KnownTicket[] {
   };
 
   event.tickets.forEach((entry) => add(store.work.findTicket(event.source, entry.sourceKey)));
-  store.work.currentTickets(event.source).forEach(add);
+  // A lookup round reads only the tickets it lists, so no other ticket of the source leaves.
+  if (event.lookup !== true) store.work.currentTickets(event.source).forEach(add);
   event.assignments?.forEach((read) => add(store.work.ticket(read.ticketId)));
 
   return [...tickets.values()].sort((a, b) => a.id - b.id);
 }
 
-/** Gives a ticket that entered the assigned state a work item, or continues its open one. */
-export function applyArrival(store: AssignmentStore, ticketId: number, now: number): void {
+/**
+ * Gives a ticket that entered the assigned state a work item, or continues its open one. Without `creates`, as in an environment that does not
+ * manage the project, which creates no work by itself, it only continues an open one.
+ */
+export function applyArrival(store: AssignmentStore, ticketId: number, now: number, creates = true): void {
   const ticket = store.work.ticket(ticketId);
 
   if (ticket === null) {
@@ -119,7 +123,7 @@ export function applyArrival(store: AssignmentStore, ticketId: number, now: numb
     store.work.updateWorkItem(id, { unassignedAt: null });
   }
 
-  if (changes.insert !== null) {
+  if (changes.insert !== null && creates) {
     store.work.insertWorkItem(changes.insert);
   }
 }

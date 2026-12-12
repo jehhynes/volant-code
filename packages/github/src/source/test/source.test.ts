@@ -63,6 +63,8 @@ describe('GithubSource.poll', () => {
         sortAt: null,
         enteredAt: null,
         blockers: [],
+        // The recorded issues list no assignees, so none shows an operator assignee to key its assignment.
+        keyed: false,
       })),
     });
   });
@@ -165,14 +167,15 @@ describe('GithubSource.poll', () => {
     const listed = (number: number) => ({ sourceKey: String(number), ref: `#${number}`, number: String(number), repo: 'acme/widgets', sourceId: null, title: `Issue ${number}`, url: `u${number}`, assigned: true, pool: false, sortAt: Date.parse('2026-10-04T00:00:00Z'), enteredAt: null, blockers: [] });
 
     expect(gh).toHaveBeenCalledWith(ISSUES_QUERY, { q: 'is:issue is:open project:acme/3', status: 'Status' });
-    expect(result).toEqual({ tickets: [listed(1), listed(2), listed(3)] });
+    // Only an issue with an operator assignee has an assignment key a notice could name.
+    expect(result).toEqual({ tickets: [{ ...listed(1), keyed: true }, { ...listed(2), keyed: false }, { ...listed(3), keyed: false }] });
 
     // With no status configured, any status or none is in scope, but an issue with no item for the board is not.
     const noStatus = { ...node(6, 3, '', null), projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: null }] } };
     (json.data.search.nodes as unknown[]).push(noStatus);
     const all = await new GithubSource(config({ requireAssignee: false, assignedStatuses: [] }), fakeGh(SINGLE_SELECT, { json })).poll();
 
-    expect(all).toEqual({ tickets: [listed(1), listed(2), listed(3), listed(4), { ...listed(6), sortAt: null }] });
+    expect(all).toEqual({ tickets: [{ ...listed(1), keyed: true }, { ...listed(2), keyed: false }, { ...listed(3), keyed: false }, { ...listed(4), keyed: true }, { ...listed(6), sortAt: null, keyed: false }] });
   });
 
   it('with waitForBlockers, lists the open issues blocking each issue, by number in the configured repository and by full name in another', async () => {
@@ -293,7 +296,7 @@ describe('GithubSource.poll', () => {
       },
     });
     const stored = (number: number, patch: Partial<Ticket> = {}): Ticket => ({ ...ticket(String(number)), title: `Stored ${number}`, url: `https://github.com/acme/widgets/issues/${number}`, sortAt: 1000 + number, ...patch });
-    const kept = (number: number) => ({ sourceKey: String(number), ref: `#${number}`, number: String(number), repo: '', sourceId: null, title: `Stored ${number}`, url: `https://github.com/acme/widgets/issues/${number}`, assigned: true, pool: false, sortAt: 1000 + number, enteredAt: null, blockers: [] as TicketBlocker[] });
+    const kept = (number: number) => ({ sourceKey: String(number), ref: `#${number}`, number: String(number), repo: '', sourceId: null, title: `Stored ${number}`, url: `https://github.com/acme/widgets/issues/${number}`, assigned: true, pool: false, sortAt: 1000 + number, enteredAt: null, blockers: [] as TicketBlocker[], keyed: true });
 
     it('reads each one on its own and keeps those still assigned, so an empty search ends no work item', async () => {
       const gh = fakeGh(
@@ -369,7 +372,8 @@ describe('GithubSource.poll', () => {
 
     it('without requireAssignee, keeps an issue in a configured status whoever is assigned', async () => {
       const gh = fakeGh(SINGLE_SELECT, search(), issue(1, '⚒️ Dev', ['someone']));
-      expect(await new GithubSource(config({ requireAssignee: false }), gh).poll([stored(1)])).toEqual({ tickets: [kept(1)] });
+      // Assigned by its status alone, it has no assignment key a notice could name.
+      expect(await new GithubSource(config({ requireAssignee: false }), gh).poll([stored(1)])).toEqual({ tickets: [{ ...kept(1), keyed: false }] });
     });
   });
 

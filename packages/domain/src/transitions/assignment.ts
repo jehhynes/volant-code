@@ -20,10 +20,10 @@ export interface AssignmentRead {
 }
 
 /**
- * A complete poll of one source, its confirming reads included. A failed poll is `poll-failed`, which changes nothing, so no
- * transition here receives one.
+ * A complete poll of one source, its confirming reads included; a failed poll is `poll-failed`, which changes nothing. With `lookup`, a lookup round of the tickets it lists alone, made by an
+ * environment that does not manage the project (multi-environment.md § Managing a project), so a stored ticket it does not list stays as it is.
  */
-export type PollEvent = { type: 'poll'; source: string; tickets: PolledTicket[]; assignments?: AssignmentRead[] };
+export type PollEvent = { type: 'poll'; source: string; tickets: PolledTicket[]; assignments?: AssignmentRead[]; lookup?: true };
 /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice. */
 export type PickEvent = { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null };
 /** Triage again for a pool ticket whose triage failed or chose wrongly. */
@@ -143,7 +143,8 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
     }
   }
 
-  const own = tickets.filter((ticket) => ticket.source === event.source);
+  const listedKeys = new Set(event.tickets.map((entry) => entry.sourceKey));
+  const own = tickets.filter((ticket) => ticket.source === event.source && (event.lookup !== true || listedKeys.has(ticket.sourceKey)));
   // Each ticket's state as the entries before read it, so a ticket listed twice changes as the entries say in order.
   const current = new Map<string, Pick<KnownTicket, 'assigned' | 'pool' | 'arrivedAt'> & { id: number | null }>(own.map((ticket) => [ticket.sourceKey, ticket]));
   const writes: TicketWrite[] = [];
@@ -164,6 +165,7 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
       lastPolledAt: now,
       // A read that does not list blockers, such as GitHub's read of an issue missing from the search, keeps the last ones seen.
       ...(entry.blockers === undefined ? {} : { blockers: entry.blockers }),
+      ...(entry.keyed === undefined ? {} : { keyed: entry.keyed }),
       ...(entry.assigned || entry.pool ? {} : UNSNOOZED),
     };
 

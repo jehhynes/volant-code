@@ -16,6 +16,14 @@ export const NOTHING_NEW = 'Nothing new since the earlier work item';
 /** Why work that would have queued by itself waits in Not started: `sessions.autoStart` was off. */
 export const AUTO_START_OFF = 'Auto-start was off, so it waits for Start.';
 
+/** Why triage's automatic start waits in an environment that does not manage the project, which starts nothing by itself. */
+export const NOT_MANAGED = 'This environment does not manage the project, so it starts nothing by itself; it waits for Start.';
+
+/** Why the managing environment holds an automatic start: the ticket was last worked in another environment (multi-environment.md § Where a work item runs). */
+export function heldElsewhere(environment: string): string {
+  return `Would have started automatically; the ticket was last worked in ${environment}, so it waits for Start.`;
+}
+
 export type TriageSucceededEvent = {
   type: 'triage-succeeded';
   triageId: number;
@@ -197,7 +205,7 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
 export type Attempt = (Pick<Triage, 'id' | 'ticketId' | 'workItemId' | 'endedAt'> & { inPool: boolean }) | null;
 
 /** The attempt's work item: whether it still waits on triage, and whether its ticket left during the triage before it had a session. */
-export type TriagedItem = Pick<WorkItem, 'id' | 'status' | 'unassignedAt'> & { hadSession: boolean };
+export type TriagedItem = Pick<WorkItem, 'id' | 'status' | 'unassignedAt' | 'startRequested'> & { hadSession: boolean };
 
 export interface FailureRecords {
   attempt: Attempt;
@@ -213,6 +221,10 @@ export interface ResultRecords extends FailureRecords {
   defaultRepository: string;
   /** `sessions.autoStart`: off, a playbook that starts by itself waits for Start instead. */
   autoStart: boolean;
+  /** Whether this environment manages the project; one that does not starts nothing by itself. */
+  manages: boolean;
+  /** The environment the ticket was last worked in when it is another one, which holds an automatic start; null otherwise. */
+  heldFor: string | null;
 }
 
 /** The work item's next status: queued to start, waiting for Start with the reason, or failed at triage. */
@@ -260,11 +272,13 @@ function itemAfter(item: TriagedItem | null, next: (item: TriagedItem) => ItemCh
 }
 
 /**
- * stores the result and its focus and links. The work item takes the chosen playbook, and queues when the playbook starts
- * by itself, auto-start is on, nothing new held and the ticket is in its source's default repository; otherwise it waits for Start with the reason.
+ * stores the result and its focus and links. The work item takes the chosen playbook, and queues when the operator's Start is waiting on
+ * triage (`startRequested`), or when the playbook starts by itself, auto-start is on, nothing new held, the ticket is in its source's default
+ * repository, this environment manages the project and the ticket was not last worked in another; otherwise it waits for Start with the reason.
  */
 export function triageSucceeded(records: ResultRecords, event: TriageSucceededEvent, now: number): EndChanges {
-  const fact: TriageFact = { type: 'triaged', playbook: event.playbook, immediacy: event.immediacy, severity: event.severity, model: event.model, stale: event.stale === true };
+  // A stale result holds nothing when the operator's Start waits on triage, so History does not say it waits.
+  const fact: TriageFact = { type: 'triaged', playbook: event.playbook, immediacy: event.immediacy, severity: event.severity, model: event.model, stale: event.stale === true && records.item?.startRequested !== true };
   const stale = staleAttempt(records.attempt, fact);
 
   if (stale !== null) {
@@ -282,12 +296,24 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   const attempt = records.attempt!;
   const outside = records.repo === '' || records.defaultRepository === '' || records.repo === records.defaultRepository ? null : `${records.repo} is outside the default repository ${records.defaultRepository}, so it waits for Start.`;
   // The row says why the work item waits; Start clears it.
-  const status = (): TriagedStatus => {
+  const status = (item: TriagedItem): TriagedStatus => {
+    if (item.startRequested === true) {
+      return { status: 'queued' };
+    }
+
     if (!playbook.autoStart || event.stale || outside !== null) {
       return { status: 'unstarted', error: event.stale ? NOTHING_NEW : outside };
     }
 
-    return records.autoStart ? { status: 'queued' } : { status: 'unstarted', error: AUTO_START_OFF };
+    if (!records.autoStart) {
+      return { status: 'unstarted', error: AUTO_START_OFF };
+    }
+
+    if (!records.manages) {
+      return { status: 'unstarted', error: NOT_MANAGED };
+    }
+
+    return records.heldFor === null ? { status: 'queued' } : { status: 'unstarted', error: heldElsewhere(records.heldFor) };
   };
 
   return {
@@ -304,7 +330,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
       },
     },
     links: (event.links ?? []).map((link) => ({ ticketId: attempt.ticketId, label: link.label, target: link.target, reportedAt: now, mentioned: link.mentioned === true })),
-    item: itemAfter(records.item, (item) => ({ id: item.id, playbook: playbook.name, status: status() })),
+    item: itemAfter(records.item, (item) => ({ id: item.id, playbook: playbook.name, status: status(item) })),
     fact,
   };
 }

@@ -29,6 +29,8 @@ function reporting(ops: SessionOps = {}) {
   const refused: Array<{ event: FlowEvent; message: string }> = [];
   const logs: string[] = [];
   const reads: Array<Promise<PolledTicket[] | null>> = [];
+  /** An environment that does not manage the project: each check's lookup answer in turn, null for a failed one. */
+  const lookups: Array<boolean | null> = [];
   const waits = { [REPORT_CHECK_MS]: deferred<void>(), [RECHECK_MS]: deferred<void>() };
   const checks: Array<{ sessionId: string; attempt: number }> = [];
   const gitCalls: string[][] = [];
@@ -44,6 +46,13 @@ function reporting(ops: SessionOps = {}) {
       source: (name) => (name === 'github' ? ({} as never) : undefined),
       read: () => reads.shift() ?? Promise.resolve(null),
       withAssignment: async () => ({ error: 'unused' }),
+      // The managing environment's check: a poll, false when it fails, late past REPORT_CHECK_MS (SourcesService.assignedNow).
+      assignedNow: async (one) => {
+        if (lookups.length > 0) return lookups.shift()!;
+        const tickets = await Promise.race([reads.shift() ?? Promise.resolve(null), waits[REPORT_CHECK_MS].promise.then(() => 'late' as const)]);
+
+        return tickets === 'late' ? tickets : (tickets?.some((entry) => entry.sourceKey === one.sourceKey && entry.assigned) ?? false);
+      },
     },
     starts: { unsettled: () => false, reconcile: async () => [] },
     git: async (args) => (gitCalls.push(args), { code: 1, stdout: '', stderr: 'not a worktree' }) as never,
@@ -73,7 +82,7 @@ function reporting(ops: SessionOps = {}) {
     log: (line) => logs.push(line),
   };
 
-  return { service: new ReportService(deps), sent, refused, logs, reads, waits, gitCalls };
+  return { service: new ReportService(deps), sent, refused, logs, reads, lookups, waits, gitCalls };
 }
 
 const assigned = (yes: boolean): PolledTicket[] => [{ sourceKey: '5', assigned: yes } as PolledTicket];
@@ -123,6 +132,21 @@ describe('session reports', () => {
     r.waits[RECHECK_MS].resolve();
     await new Promise((resolve) => setImmediate(resolve));
     expect(r.sent.at(-1)).toEqual({ type: 'done-checked', sessionId: 's1', attempt: 7, assigned: false });
+  });
+
+  it('settles nothing on a failed lookup in an environment that does not manage the project: it reads again until a lookup answers', async () => {
+    const r = reporting();
+
+    r.lookups.push(null);
+    expect(await r.service.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(r.sent).toEqual([{ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: true } }]);
+
+    r.lookups.push(null, null, false);
+    r.waits[RECHECK_MS].resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(r.sent.at(-1)).toEqual({ type: 'done-checked', sessionId: 's1', attempt: 7, assigned: false });
+    expect(r.sent.filter((event) => event.type === 'done-checked')).toHaveLength(1);
   });
 
   it('accepts a done report when the source takes longer than REPORT_CHECK_MS to answer, and logs it', async () => {

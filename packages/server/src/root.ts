@@ -1,3 +1,4 @@
+import { managesHere } from '@volant/domain/settings/settings';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -136,6 +137,8 @@ const IDLE_MS = 60 * 60_000;
 export interface ServiceParts {
   /** The operator's home directory; the Volant Code folder is `<home>/.volant`. */
   home: string;
+  /** This environment's ID, which decides whether it manages the project; left out, it manages it. */
+  environment?(): string;
   /** The harnesses the composition root registers, in order, which the snapshot worker takes too. */
   harnesses: Contributions['harnesses'];
   /** The operator's home folder and the server's environment, where the harnesses' CLIs keep their own files. */
@@ -280,7 +283,9 @@ export function composeServices(parts: ServiceParts): Services {
     log,
   });
   const minute = new MinuteTimer({ send, harnesses, limits: { run: () => limits.run() }, track });
-  const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, log });
+  const environment = parts.environment;
+  const manages = (): boolean => environment === undefined || managesHere(config.current().settings.projects, environment());
+  const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
@@ -302,6 +307,7 @@ export function composeServices(parts: ServiceParts): Services {
     changed,
     now,
     newSessionId: parts.newSessionId,
+    ...(environment === undefined ? {} : { environment }),
     ...(parts.isFolder === undefined ? {} : { isFolder: parts.isFolder }),
     log,
   });
@@ -427,6 +433,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   try {
     services = composeServices({
       home: options.home,
+      environment: () => environment.id,
       harnesses,
       osHome: homedir(),
       env: process.env,
