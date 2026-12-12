@@ -293,19 +293,14 @@ describe("Codex's conversation adapter", () => {
     expect(card(resumed, 2, thread({ launchId: 'launch-2' }))).toMatchObject(unknown);
   });
 
-  it("ends an approval another client answered, one resolved before it arrived at once with no card, and refuses a page of an older build's answer", async () => {
+  it("ends an approval another client answered, and refuses a page of an older build's answer", async () => {
     const c = setup();
 
     c.emit(approvals.command);
     await expect(c.adapter.answer(thread(), '1:0', 'd0')).rejects.toThrow('Reload the page to answer this prompt.');
     c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
-    c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 2 } });
-    c.emit(approvals.fileChange);
     expect(c.permissions.open(thread())).toEqual([]);
-    expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([
-      ['c1:0', { how: 'answered-elsewhere', where: 'another client' }],
-      ['c1:2', { how: 'answered-elsewhere', where: 'another client' }],
-    ]);
+    expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([['c1:0', { how: 'answered-elsewhere', where: 'another client' }]]);
     expect(c.appServer.respond).not.toHaveBeenCalled();
   });
 
@@ -441,7 +436,7 @@ describe("Codex's conversation adapter", () => {
     expect(c.ended).toHaveLength(1);
   });
 
-  it('settles an answer by what came while it was sent: a turn completed, a resolved notice, or a lost connection, each ending it once', async () => {
+  it('settles an answer by what came while it was sent: a turn completed or a lost connection, each ending it once', async () => {
     const turnId = String((approvals.command['params'] as Json)['turnId']);
     // Deny and stop's turn completed while the cancel was sent: the hold ends with it.
     const completed = setup();
@@ -450,19 +445,6 @@ describe("Codex's conversation adapter", () => {
     completed.appServer.respond.mockImplementationOnce(async () => completed.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: turnId, status: 'interrupted' } } }));
     await completed.permissions.answer(thread(), 'c1:0', { decision: 'd2' }, 'Phone', guard);
     expect(completed.permissions.blocker(thread())).toBeNull();
-
-    // Resolved by another client while this server's answer failed unsent: answered elsewhere, never reopened.
-    const elsewhere = setup();
-
-    elsewhere.emit(approvals.command);
-    elsewhere.appServer.respond.mockImplementationOnce(async () => {
-      elsewhere.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
-      throw new AppServerError('The connection to Codex is not open.', false, true);
-    });
-    await expect(elsewhere.permissions.answer(thread(), 'c1:0', { decision: 'd2' }, 'Phone', guard)).rejects.toThrow('not open');
-    expect(elsewhere.permissions.open(thread())).toEqual([]);
-    expect(elsewhere.permissions.blocker(thread())).toBeNull();
-    expect(elsewhere.ended.map(([, , end]) => end)).toEqual([{ how: 'answered-elsewhere', where: 'another client' }]);
 
     // The connection lost while the answer was sent, which then went: answered once, never also gone.
     const lost = setup();

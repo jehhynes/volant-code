@@ -98,8 +98,6 @@ interface Approval {
   claimed: boolean;
   /** This server's answer reached Codex; kept until its `serverRequest/resolved`, so that notice ends nothing. */
   answered: boolean;
-  /** What was seen while the answer was sent, which its outcome settles: Codex resolved it, or the connection was lost. */
-  seen: { resolved: boolean; lost: boolean };
   /** Its end was reported. */
   ended: boolean;
 }
@@ -128,8 +126,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #requests = new Map<string, { sessionId: string; connection: string; nativeId: string | number; view: NativeRequest }>();
   /** Command and file change approvals, by ID `<connection>:<request id>` (design §6.1). */
   #approvals = new Map<string, Approval>();
-  /** `serverRequest/resolved` notices that came before their request on the current connection, by thread and request ID. */
-  #resolvedEarly = new Set<string>();
   /**
    * Each session's Deny and stop until the turn it cancelled has ended: its `turn/completed`, or after the connection was lost a read of the thread
    * that shows that turn ended.
@@ -402,7 +398,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
   }
 
-  /** A command or file change approval as its card, ended at once when another client answered it before it came. */
+  /** A command or file change approval as its card. */
   #approval(session: Session, id: string, nativeId: string | number, method: string, params: Json): void {
     const connection = this.deps.appServer.connection;
     // Every entry keeps an ID of its own, an object one too, since two can share a kind; only those Volant Code offers show. A list that is
@@ -432,15 +428,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
       more: [...entries.values()].some(entry => entry !== 'decline' && approvalDecision(method, entry) === null),
       notNow: decisions.length === 0 ? 'Volant Code cannot answer this approval; answer it in the Console.' : null,
     };
-    const approval: Approval = { sessionId: session.id, launch: session.launchId ?? null, connection, nativeId, method, params, entries, card, claimed: false, answered: false, seen: { resolved: false, lost: false }, ended: false };
+    const approval: Approval = { sessionId: session.id, launch: session.launchId ?? null, connection, nativeId, method, params, entries, card, claimed: false, answered: false, ended: false };
 
     this.#seen.set(session.id, connection);
-
-    if (this.#resolvedEarly.delete(`${String(params['threadId'])} ${String(nativeId)}`)) {
-      this.#end(approval, { how: 'answered-elsewhere', where: 'another client' });
-      return;
-    }
-
     this.#approvals.set(id, approval);
     this.deps.viewChanged();
   }
@@ -448,21 +438,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
   /** Codex says a request is settled: a question leaves; an approval this server did not answer ended in another client. */
   #resolved(session: Session, nativeId: unknown): void {
     const connection = this.deps.appServer.connection;
-    let known = false;
 
-    for (const [id, request] of this.#requests) if (request.sessionId === session.id && request.nativeId === nativeId && request.connection === connection) { this.#requests.delete(id); known = true; }
+    for (const [id, request] of this.#requests) if (request.sessionId === session.id && request.nativeId === nativeId && request.connection === connection) this.#requests.delete(id);
 
     for (const approval of this.#approvals.values()) {
-      if (approval.sessionId !== session.id || approval.nativeId !== nativeId || approval.connection !== connection) continue;
-      known = true;
-      // An answer being sent settles it once its outcome is known; this server's own answer was noted where it was sent.
-      if (approval.claimed) approval.seen.resolved = true;
-      else if (approval.answered) this.#approvals.delete(approval.card.id);
+      // An answer being sent is settled by its send's outcome; this server's own answer was noted where it was sent.
+      if (approval.sessionId !== session.id || approval.nativeId !== nativeId || approval.connection !== connection || approval.claimed) continue;
+      if (approval.answered) this.#approvals.delete(approval.card.id);
       else this.#end(approval, { how: 'answered-elsewhere', where: 'another client' });
     }
-
-    // A notice before its request: the request, when it comes, is ended at once.
-    if (!known && (typeof nativeId === 'string' || typeof nativeId === 'number')) this.#resolvedEarly.add(`${String(session.nativeSessionId)} ${String(nativeId)}`);
   }
 
   /** Forgets an approval and reports its end once. */
@@ -484,12 +468,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
    */
   #lost(): void {
     for (const approval of [...this.#approvals.values()]) {
-      if (approval.claimed) approval.seen.lost = true;
-      else if (approval.answered) this.#approvals.delete(approval.card.id);
+      if (approval.claimed) continue;
+      if (approval.answered) this.#approvals.delete(approval.card.id);
       else this.#end(approval, { how: 'gone', why: LOST });
     }
 
-    this.#resolvedEarly.clear();
     // The new connection starts each file change again with its approval.
     this.#fileChanges.clear();
     if (!this.#closed) this.deps.viewChanged();
@@ -573,8 +556,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   /**
    * Sends the operator's answer to an approval (design §6.1), under the server's reservation: checked against its card, claimed while it is sent,
-   * and settled by its outcome and what was seen meanwhile. Sent, it is answered; not sent, it is open again, unless Codex resolved it meanwhile
-   * (another client) or the connection was lost (gone); unknown, it is unanswerable until Codex's own evidence ends it. A Deny and stop holds
+   * and settled by its outcome. Sent, it is answered; not sent, it is open again, unless the connection was lost meanwhile (gone); unknown, it is
+   * unanswerable until Codex's own evidence ends it. A Deny and stop holds
    * messages from before it is sent until its turn has ended, so a completion read during the send is never missed.
    */
   async #answerApproval(session: Session, id: string, answer: PermissionAnswer, from: string, guard: AnswerGuard): Promise<void> {
@@ -602,8 +585,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
       approval.claimed = false;
       if (unsent && this.#stopping.get(session.id) === stop) this.#stopping.delete(session.id);
-      if (approval.seen.resolved) this.#end(approval, unsent ? { how: 'answered-elsewhere', where: 'another client' } : { how: 'gone', why: 'Codex settled it, but Volant Code does not know whether by its answer.' });
-      else if (approval.seen.lost) this.#end(approval, { how: 'gone', why: LOST });
+      if (approval.connection !== this.deps.appServer.connection) this.#end(approval, { how: 'gone', why: LOST });
       else if (!unsent) approval.card = { ...approval.card, decisions: [], notNow: ANSWER_UNKNOWN };
       this.deps.viewChanged();
       throw error;
@@ -611,8 +593,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
     approval.claimed = false;
     approval.answered = true;
-    // Kept until its resolved notice, which then ends nothing; one that came during the send, or a lost connection, leaves nothing to wait for.
-    if (approval.seen.resolved || approval.seen.lost) this.#approvals.delete(id);
+    // Kept until its resolved notice, which then ends nothing; after a lost connection none comes.
+    if (approval.connection !== this.deps.appServer.connection) this.#approvals.delete(id);
     this.#report(approval, { how: 'answered', kind: decision.kind, from });
     this.deps.viewChanged();
   }
