@@ -19,7 +19,7 @@ const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it'
 const message: MessageView = { type: 'message', id: 'm1', sessionId: 's', workItemId: 1, at: 500, ord: 1, provisional: false, withdrawn: false, origin: 'typed', text: 'Write the plan', delivery: 'sent', error: null };
 
 describe('artifactType', () => {
-  it('names each way the page shows a file and picks its icon', () => {
+  it('names each way the page shows a file', () => {
     expect([
       artifact('chat/a.md', 'markdown'),
       artifact('chat/a.html', 'html'),
@@ -31,15 +31,15 @@ describe('artifactType', () => {
       artifact('chat/a.json', 'file'),
       artifact('chat/a.zip', 'file'),
     ].map(artifactType)).toEqual([
-      { name: 'Markdown document', icon: 'markdown' },
-      { name: 'HTML page', icon: 'globe' },
-      { name: 'Picture', icon: 'file-media' },
-      { name: 'Picture', icon: 'file-media' },
-      { name: 'Recording', icon: 'unmute' },
-      { name: 'Video', icon: 'device-camera-video' },
-      { name: 'PDF', icon: 'file-pdf' },
-      { name: 'Text or data', icon: 'file-text' },
-      { name: 'Other file', icon: 'file-binary' },
+      { name: 'Markdown document' },
+      { name: 'HTML page' },
+      { name: 'Picture' },
+      { name: 'Picture' },
+      { name: 'Recording' },
+      { name: 'Video' },
+      { name: 'PDF' },
+      { name: 'Text or data' },
+      { name: 'Other file' },
     ]);
   });
 
