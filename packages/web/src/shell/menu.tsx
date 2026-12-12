@@ -168,3 +168,43 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
     </Tag>
   );
 }
+
+/** What a Filters button takes: how many filters are set apart from the default, and the word for them a screen reader hears, such as `hidden`. */
+export interface FiltersButtonProps {
+  count: number;
+  counted: string;
+  open: boolean;
+  /** What it opens: a sheet on a phone, else a menu under it. */
+  popup: 'dialog' | 'menu';
+  onClick: (event: Event) => void;
+  /** The feature's own class, which places it. */
+  class: string;
+  title?: string;
+  /** The `data-action` a test or a handler finds it by. */
+  action?: string;
+}
+
+/** A bar's Filters dropdown (menu.css): the filter icon, Filters, the count of filters set apart from the default, and the chevron. */
+export function FiltersButton({ count, counted, open, popup, onClick, class: own, title, action }: FiltersButtonProps) {
+  return (
+    <button
+      type="button"
+      class={`bar-dropdown ${own}${count === 0 ? '' : ' on'}${open ? ' open' : ''}`}
+      {...(action === undefined ? {} : { 'data-action': action })}
+      aria-haspopup={popup}
+      aria-expanded={open}
+      {...(title === undefined ? {} : { title })}
+      aria-label={count === 0 ? 'Filters' : `Filters, ${count} ${counted}`}
+      onClick={onClick}
+    >
+      <span class="codicon codicon-filter" aria-hidden="true"></span>
+      <span class="bar-dropdown-label">Filters</span>
+      {count === 0 ? null : (
+        <span class="bar-dropdown-count" aria-hidden="true">
+          {count}
+        </span>
+      )}
+      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
+    </button>
+  );
+}

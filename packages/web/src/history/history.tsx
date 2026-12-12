@@ -15,7 +15,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { Menu } from '../shell/menu.js';
+import { FiltersButton, Menu } from '../shell/menu.js';
 
 /** Which state the States dialog shows: the History group it pages through, by its key, the state's ID, and the button that opened it, by selector. */
 export interface StateAt {
@@ -803,25 +803,16 @@ function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonl
   const actions = HistoryActionsContext.use();
   const hidden = ui.hidden.length;
   const filters = (open: boolean, onClick: (event: Event) => void) => (
-    <button
-      type="button"
-      class={`bar-dropdown filters-button${hidden === 0 ? '' : ' on'}${open ? ' open' : ''}`}
-      data-action="history-chips"
-      aria-haspopup={phone ? 'dialog' : 'menu'}
-      aria-expanded={open}
-      title={hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden`}
-      aria-label={hidden === 0 ? 'Filters' : `Filters, ${hidden} hidden`}
+    <FiltersButton
+      count={hidden}
+      counted="hidden"
+      open={open}
+      popup={phone ? 'dialog' : 'menu'}
       onClick={onClick}
-    >
-      <span class="codicon codicon-filter" aria-hidden="true"></span>
-      <span class="bar-dropdown-label">Filters</span>
-      {hidden === 0 ? null : (
-        <span class="bar-dropdown-count" aria-hidden="true">
-          {hidden}
-        </span>
-      )}
-      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-    </button>
+      class="filters-button"
+      action="history-chips"
+      title={hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden`}
+    />
   );
 
   return (

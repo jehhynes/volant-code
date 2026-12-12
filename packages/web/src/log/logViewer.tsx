@@ -1,7 +1,7 @@
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
-import { Menu } from '../shell/menu.js';
+import { FiltersButton, Menu } from '../shell/menu.js';
 
 export const LOG_POLL_MS = 2_000;
 /** Lines each poll reads; new lines beyond it in one poll leave a gap the view says. */
@@ -362,12 +362,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const resume = m.waiting > 0 ? 'Jump to latest' : 'Resume';
   /** Filters, a bar dropdown (menu.css) with the count of filters changed from the default. */
   const filtersButton = (count: number, open: boolean, popup: 'dialog' | 'menu', onClick: (event: Event) => void) => (
-    <button type="button" class={`bar-dropdown server-log-filters${count === 0 ? '' : ' on'}${open ? ' open' : ''}`} aria-haspopup={popup} aria-expanded={open} aria-label={count === 0 ? 'Filters' : `Filters, ${count} changed`} onClick={onClick}>
-      <span class="codicon codicon-filter" aria-hidden="true"></span>
-      <span class="bar-dropdown-label">Filters</span>
-      {count === 0 ? null : <span class="bar-dropdown-count" aria-hidden="true">{count}</span>}
-      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-    </button>
+    <FiltersButton count={count} counted="changed" open={open} popup={popup} onClick={onClick} class="server-log-filters" />
   );
   const pause = following
     ? <button type="button" class="icon server-log-pause" title="Pause" aria-label="Pause" onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>
