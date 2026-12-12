@@ -195,7 +195,8 @@ describe('the hold-to-talk zone in a real browser', () => {
   it("does not show over the phone's Chat tab, whose composer has its own mic, and on its other tabs takes the whole corner square", async () => {
     const page = await open(390, 844, true);
 
-    expect(await measure(page)).toMatchObject({ zone: null, composer: expect.anything() });
+    // The composer is in the page before it is laid out, which a slower runner shows a frame later.
+    await expect.poll(() => measure(page)).toMatchObject({ zone: null, composer: expect.anything() });
     await page.getByRole('tab', { name: 'Changes' }).click();
     await page.waitForSelector('#hold-talk .hold-talk');
 

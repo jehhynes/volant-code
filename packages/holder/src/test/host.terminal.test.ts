@@ -102,7 +102,8 @@ describe('ending a session by closing its terminal', () => {
     ref.current.ptys[0]!.emit('\u001b[?9001h\u001b[?1004h');
     expect(await killed).toBe(1);
     expect(closedAt).toBeGreaterThan(0);
-    expect(killedAt - closedAt).toBeGreaterThanOrEqual(199);
+    // Node's timers count from the event loop's millisecond clock, so the 200 ms wait can end a little before performance.now() says it should.
+    expect(killedAt - closedAt).toBeGreaterThanOrEqual(198);
     expect(logs).toEqual(['Session s1 did not exit within 0.2 s of its terminal closing as it started; ending its process tree.']);
     client.close();
   });
