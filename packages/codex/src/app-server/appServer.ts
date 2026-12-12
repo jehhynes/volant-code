@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { Duplex } from 'node:stream';
 import WebSocket from 'ws';
 import { cliEnvironment, executableDirOnPath } from '@volant/core/exec';
@@ -31,9 +32,12 @@ export class AppServer {
   #connection: RpcConnection | null = null;
   #connecting: Promise<RpcConnection> | null = null;
   #generation = 0;
+  /** A random ID of the current connection, so a request ID of one connection is never taken for another's, after a restart too. */
+  #connectionId = '';
   #seq = 0;
   #pending = new Map<number, { resolve(value: Json): void; reject(error: Error): void; timer: NodeJS.Timeout }>();
   #listeners = new Set<(message: Json) => void>();
+  #lostListeners = new Set<() => void>();
   #closed = false;
 
   constructor(private readonly deps: AppServerDeps) {}
@@ -43,7 +47,16 @@ export class AppServer {
     return () => this.#listeners.delete(listener);
   }
 
+  /** Hears each loss of the connection, after which no request of it can be answered. */
+  listenLost(listener: () => void): () => void {
+    this.#lostListeners.add(listener);
+    return () => this.#lostListeners.delete(listener);
+  }
+
   get generation(): number { return this.#generation; }
+
+  /** The current connection's random ID; empty before the first. */
+  get connection(): string { return this.#connectionId; }
 
   /** `check` runs once the connection is ready, just before the write; a reason it returns refuses the request unsent. */
   async request(method: string, params: Json = {}, check?: () => string | null): Promise<Json> {
@@ -55,7 +68,7 @@ export class AppServer {
 
   async respond(id: string | number, result: unknown): Promise<void> {
     // A response belongs to this connection; reconnecting cannot answer a stale request.
-    if (this.#connection === null) throw new AppServerError('Codex disconnected; reopen the pending request.');
+    if (this.#connection === null) throw new AppServerError('Codex disconnected; reopen the pending request.', false, true);
     await this.#connection.send({ id, result });
   }
 
@@ -91,6 +104,7 @@ export class AppServer {
     const connection = await (this.deps.connect?.(receive, closed) ?? connectDaemon(this.deps, receive, closed));
     if (this.#closed || generation !== this.#generation) { connection.close(); throw new AppServerError('Codex disconnected while connecting.'); }
     this.#connection = connection;
+    this.#connectionId = randomUUID();
     try {
       await this.#request(connection, 'initialize', { clientInfo: { name: 'volant', version: '0.0.0' }, capabilities: { experimentalApi: true } });
       await connection.send({ method: 'initialized' });
@@ -117,8 +131,10 @@ export class AppServer {
   #lost(error: string): void {
     const connection = this.#connection;
     this.#connection = null;
+    this.#connectionId = '';
     ++this.#generation;
     connection?.close();
+    if (connection !== null) for (const listener of this.#lostListeners) listener();
     for (const pending of this.#pending.values()) {
       clearTimeout(pending.timer);
       pending.reject(new AppServerError(error));

@@ -73,6 +73,31 @@ describe('Codex app-server connection', () => {
     p.appServer.close(); await expect(p.appServer.request('closed')).rejects.toThrow('has closed');
   });
 
+  it('gives each connection a random ID, empty while none is open or after a failed attempt, and tells of each loss', async () => {
+    const failing = peer();
+
+    failing.connect.mockRejectedValueOnce(new Error('refused'));
+    await expect(failing.appServer.request('first')).rejects.toThrow('refused');
+    expect(failing.appServer.connection).toBe('');
+
+    const p = peer();
+    const lost = vi.fn();
+
+    p.appServer.listenLost(lost);
+    expect(p.appServer.connection).toBe('');
+    await p.appServer.request('first');
+    const first = p.appServer.connection;
+
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    p.disconnect();
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(p.appServer.connection).toBe('');
+    // An answer with no connection was not sent.
+    await expect(p.appServer.respond(1, {})).rejects.toMatchObject({ notSent: true });
+    await p.appServer.request('second');
+    expect(p.appServer.connection).not.toBe(first);
+  });
+
   it('checks a request at dispatch, after the wait for the connection, and refuses it unsent when the check fails then', async () => {
     const p = peer(() => ({ ok: true }));
     let connected = (): void => {};
