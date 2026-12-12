@@ -70,12 +70,62 @@ export function nativeRequest(request: ToolRequest, uncertain: string | null): N
   };
 }
 
-/** A rule suggestion Claude offers to keep: `addRules` that allow, or `addDirectories`, at a destination a card can name. */
-type Lasting = Json & { destination: string };
+/** A rule a lasting answer keeps: a tool, with its content when Claude gave one. */
+interface Rule {
+  toolName: string;
+  ruleContent?: string;
+}
+
+/**
+ * A rule suggestion Claude offers to keep, checked member by member: `addRules` that allow, or `addDirectories`, at a destination a card can
+ * name. Its label and the answer's `updatedPermissions` are both built from this value, so the answer sends exactly what the card says.
+ */
+type Lasting =
+  | { type: 'addRules'; rules: Rule[]; behavior: 'allow'; destination: string }
+  | { type: 'addDirectories'; directories: string[]; destination: string };
+
+/** A label shows each rule and folder in a code span, which cannot hold a backtick: one with a backtick is not offered rather than shown altered. */
+const spannable = (value: string): boolean => !value.includes('`');
+
+/** A suggestion as a lasting change, or null when any of its members cannot be named on the card. */
+function checked(suggestion: Json): Lasting | null {
+  const destination = suggestion['destination'];
+
+  if (typeof destination !== 'string' || !Object.hasOwn(PLACES, destination)) {
+    return null;
+  }
+
+  if (suggestion['type'] === 'addDirectories') {
+    const folders = Array.isArray(suggestion['directories']) ? suggestion['directories'] : [];
+
+    return folders.length > 0 && folders.every((one) => text(one) !== null && spannable(one as string)) ? { type: 'addDirectories', directories: folders as string[], destination } : null;
+  }
+
+  const behavior = suggestion['behavior'];
+  const rules = Array.isArray(suggestion['rules']) ? suggestion['rules'] : [];
+  const parsed = rules.map((one): Rule | null => {
+    const rule = object(one);
+    const tool = text(rule['toolName']);
+    const content = rule['ruleContent'];
+
+    if (tool === null || !spannable(tool) || (content !== undefined && (text(content) === null || !spannable(content as string)))) {
+      return null;
+    }
+
+    return content === undefined ? { toolName: tool } : { toolName: tool, ruleContent: content as string };
+  });
+
+  if ((behavior !== undefined && behavior !== 'allow') || parsed.length === 0 || parsed.some((one) => one === null)) {
+    return null;
+  }
+
+  // Claude's PermissionUpdate requires a behavior; an absent one allows, as the card says.
+  return { type: 'addRules', rules: parsed as Rule[], behavior: 'allow', destination };
+}
 
 /**
  * The suggestions an allow-always answer sends back as `updatedPermissions`, as one set; none when Claude asks not to offer them
- * (`suppress_always_allow_rule`, `auto_mode_unchecked`), or when any of them names a rule or a place the card cannot say.
+ * (`suppress_always_allow_rule`, `auto_mode_unchecked`), or when any member of them names a rule or a place the card cannot say.
  */
 function lasting(request: ToolRequest): Lasting[] {
   const body = request.request;
@@ -85,31 +135,20 @@ function lasting(request: ToolRequest): Lasting[] {
     return [];
   }
 
-  // A mode change is never offered (design §3.2); other suggestions go back as Claude gave them.
-  const kept = suggestions.filter((one) => one['type'] === 'addRules' || one['type'] === 'addDirectories');
-  // A label shows each rule in a code span, which cannot hold a backtick: a rule with one is not offered rather than shown altered.
-  const named = kept.every((one) => typeof one['destination'] === 'string' && PLACES[one['destination']] !== undefined && items(one).length > 0 && !items(one).some((item) => item.slice(item.indexOf('`') + 1, -1).includes('`')) && (one['type'] !== 'addRules' || (one['behavior'] ?? 'allow') === 'allow'));
+  // A mode change is never offered (design §3.2), nor sent.
+  const kept = suggestions.filter((one) => one['type'] === 'addRules' || one['type'] === 'addDirectories').map(checked);
 
-  return named ? (kept as Lasting[]) : [];
+  return kept.every((one) => one !== null) ? kept : [];
 }
 
 /** What a suggestion keeps, as the label names it: each rule, or each folder. */
-function items(suggestion: Json): string[] {
-  if (suggestion['type'] === 'addDirectories') {
-    const folders = Array.isArray(suggestion['directories']) ? suggestion['directories'].filter((one): one is string => text(one) !== null) : [];
-
-    return folders.map((one) => `the folder ${code(one)}`);
+function items(suggestion: Lasting): string[] {
+  if (suggestion.type === 'addDirectories') {
+    return suggestion.directories.map((one) => `the folder ${code(one)}`);
   }
 
-  const rules = Array.isArray(suggestion['rules']) ? suggestion['rules'].map(object) : [];
-
-  return rules.flatMap((rule) => {
-    const tool = text(rule['toolName']);
-    const content = text(rule['ruleContent']);
-
-    // A Bash rule is its command pattern, as Claude Code's terminal names it; another tool's rule names the tool.
-    return tool === null ? [] : [code(content === null ? tool : tool === 'Bash' ? content : `${tool}(${content})`)];
-  });
+  // A Bash rule is its command pattern, as Claude Code's terminal names it; another tool's rule names the tool.
+  return suggestion.rules.map(({ toolName, ruleContent }) => code(ruleContent === undefined ? toolName : toolName === 'Bash' ? ruleContent : `${toolName}(${ruleContent})`));
 }
 
 /** `a`, `a and b`, `a, b and c`. */

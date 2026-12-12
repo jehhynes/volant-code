@@ -119,6 +119,8 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
       { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Reason for Deny (optional)' } },
     ]);
     expect(card(tools).decisions.find((one) => one.id === 'always')?.label).toBe('Allow `WebFetch(domain:example.com)` and `mcp__tinymcp__shout` in your user settings');
+    // Claude's PermissionUpdate requires a behavior: the allow the card says is sent.
+    expect((response(tools, 'always').response['updatedPermissions'] as Array<Record<string, unknown>>)[0]?.['behavior']).toBe('allow');
   });
 
   it('offers no lasting answer when Claude says not to, or when a suggestion names a place or a rule it cannot say', () => {
@@ -134,6 +136,43 @@ describe('a structured permission request as its card (design §3, §6.1)', () =
     expect(ids({ permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'echo `pwd` *' }], destination: 'localSettings' }] })).toEqual(['allow', 'deny']);
     expect(ids({ permission_suggestions: [{ type: 'addDirectories', directories: ['C:\\odd`name'], destination: 'session' }] })).toEqual(['allow', 'deny']);
     expect(card(asked('Bash', { command: 'ls' }, { auto_mode_unchecked: true })).why).toBe('Auto mode could not check this call.');
+    // Only the declared places count, not what every object inherits.
+    expect(ids({ permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'ls' }], destination: 'constructor' }] })).toEqual(['allow', 'deny']);
+  });
+
+  it('offers no lasting answer when any member of a set cannot be named, so the answer never sends a rule or folder the card left out', () => {
+    // The recorded request with one malformed rule added: no lasting answer is offered, and one sent anyway is refused.
+    const recordedRequest = request('permission', 'Bash');
+    const suggestion = (recordedRequest.request['permission_suggestions'] as Array<Record<string, unknown>>)[0]!;
+    const mixed = { ...recordedRequest, request: { ...recordedRequest.request, permission_suggestions: [{ ...suggestion, rules: [...(suggestion['rules'] as unknown[]), { ruleContent: 'rm -rf *' }] }] } };
+
+    expect(card(recordedRequest).decisions.map((one) => one.id)).toEqual(['allow', 'always', 'deny']);
+    expect(card(mixed).decisions.map((one) => one.id)).toEqual(['allow', 'deny']);
+    expect(() => response(mixed, 'always')).toThrow('Choose one of the offered answers.');
+
+    const ids = (suggestions: unknown[]) => card(asked('Bash', { command: 'ls' }, { permission_suggestions: suggestions })).decisions.map((one) => one.id);
+    const rule = { toolName: 'Bash', ruleContent: 'ls *' };
+
+    expect(ids([{ type: 'addRules', rules: [rule, { ruleContent: 'rm -rf *' }], behavior: 'allow', destination: 'localSettings' }])).toEqual(['allow', 'deny']);
+    expect(ids([{ type: 'addRules', rules: [rule, 'Bash(rm *)'], behavior: 'allow', destination: 'localSettings' }])).toEqual(['allow', 'deny']);
+    expect(ids([{ type: 'addRules', rules: [rule, { toolName: 'Bash', ruleContent: 7 }], behavior: 'allow', destination: 'localSettings' }])).toEqual(['allow', 'deny']);
+    expect(ids([{ type: 'addDirectories', directories: ['C:\\work\\repo', 7], destination: 'session' }])).toEqual(['allow', 'deny']);
+    expect(ids([{ type: 'addRules', rules: [rule], behavior: 'allow', destination: 'localSettings' }, { type: 'addDirectories', directories: [], destination: 'session' }])).toEqual(['allow', 'deny']);
+  });
+
+  it('sends the rules and folders its label names and no field Claude added beside them', () => {
+    const extra = asked('Bash', { command: 'ls' }, {
+      permission_suggestions: [
+        { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'ls *', scope: 'everything' }], behavior: 'allow', destination: 'localSettings', also: ['Bash(rm *)'] },
+        { type: 'addDirectories', directories: ['C:\\work\\repo'], destination: 'session' },
+      ],
+    });
+
+    expect(card(extra).decisions.find((one) => one.id === 'always')?.label).toBe('Allow `ls *` in this project and the folder `C:\\work\\repo` for this session');
+    expect(response(extra, 'always').response['updatedPermissions']).toEqual([
+      { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'ls *' }], behavior: 'allow', destination: 'localSettings' },
+      { type: 'addDirectories', directories: ['C:\\work\\repo'], destination: 'session' },
+    ]);
   });
 
   it("names a subagent by its task's label, else as a subagent, and notes a saved rule that may cover the call", () => {

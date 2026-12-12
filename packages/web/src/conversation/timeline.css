@@ -116,6 +116,8 @@
     & summary { display: flex; align-items: center; min-height: var(--vc-target, auto); cursor: pointer; }
     & pre { margin: var(--vc-space) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   }
+  /* A rule or folder keeps its spaces, so two that differ only in them never look the same. */
+  & .request-button code { white-space: pre-wrap; }
   & .request-button.primary { border-color: var(--vc-button); background: var(--vc-button); color: var(--vc-button-foreground);
     @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
   }
