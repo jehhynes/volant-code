@@ -1,7 +1,7 @@
-import { realpathSync } from 'node:fs';
+import { realpathSync, statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, sep } from 'node:path';
-import { sameSpelling } from './pathRules.js';
+import { join, relative } from 'node:path';
+import { realPathWithin, sameSpelling } from './pathRules.js';
 
 /** The real path of `path`, with every link and junction on the way resolved; null when it does not exist. */
 export function realPath(path: string): Promise<string | null> {
@@ -17,11 +17,30 @@ export function realPathSync(path: string): string | null {
   }
 }
 
-/** Whether `real` is `root` or lies under it, both real paths. */
-export function under(root: string, real: string): boolean {
-  const inside = relative(root, real);
+/** Whether two paths name one file or folder, by device and file ID; false when either cannot be read. */
+function sameFile(one: string, other: string): boolean {
+  try {
+    const [a, b] = [statSync(one, { bigint: true }), statSync(other, { bigint: true })];
 
-  return inside === '' || (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside));
+    return a.dev === b.dev && a.ino === b.ino;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether `real` is `root` or lies under it, both real paths, name by name (`realPathWithin`); where the names match only in a case the volume
+ * may ignore, only when that folder of `real` is `root` itself.
+ */
+export function under(root: string, real: string): boolean {
+  const within = realPathWithin(root, real);
+
+  return within === 'exact' || (within !== null && sameFile(within.folded, root));
+}
+
+/** Whether two real paths name one file or folder (`under`). */
+export function sameReal(one: string, other: string): boolean {
+  return under(one, other) && under(other, one);
 }
 
 /** Whether `real` lies under `root` and is not `root` itself, both real paths. */

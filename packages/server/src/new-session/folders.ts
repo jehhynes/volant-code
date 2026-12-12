@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { sessionFolderKey, isSessionFolder } from '@volant/domain/conversation/conversation';
 import { SKIPPED } from '../files/filePicker.js';
 import { computerPlaces } from '../files/pathRules.js';
+import { under } from '../files/realPath.js';
 import { folderRefusal } from '../sessions/sessionStarts.js';
 import { isFolder } from '../git/worktrees.js';
 
@@ -67,14 +68,6 @@ export interface FolderListing {
   more: boolean;
 }
 
-/** Whether canonical `folder` is canonical `root` or inside it, in any spelling `sessionFolderKey` treats as one. */
-function within(folder: string, root: string): boolean {
-  const inner = sessionFolderKey(folder);
-  const outer = sessionFolderKey(root).replace(/\/+$/, '');
-
-  return inner === outer || inner.startsWith(`${outer}/`);
-}
-
 /**
  * The server's folder check for new work: `path` as a canonical folder, which resolves links, when it is an absolute path to a readable
  * folder and, for a paired device (`roots` given), when it is one of `roots` or inside one, so no link leads a paired device out of them;
@@ -95,7 +88,8 @@ export function allowedFolder(path: string, roots: readonly string[] | null): { 
   if (roots !== null && !roots.some((root) => {
     const real = canonicalFolder(root);
 
-    return real !== null && within(folder, real);
+    // By the real paths' names, never `sessionFolderKey`, which folds case and backslashes and so can name another macOS or Linux folder.
+    return real !== null && under(real, folder);
   })) {
     return { error: `${typed} is not in a recent folder, a listed repository or a worktree. Choose it on the computer that runs Volant Code first.` };
   }

@@ -40,7 +40,24 @@ describe('under', () => {
     expect(under(join(root, 'sub'), join(dir, 'outside', 'a.txt'))).toBe(false);
   });
 
-  it('refuses the root itself when strictly under', () => {
+  it('takes a path that names the root only in another case when it is that folder, and refuses one a case-sensitive volume holds apart', () => {
+    const other = join(dir, 'ROOT');
+    // A volume that ignores case already holds `ROOT` as `root`; a case-sensitive one makes a second folder.
+    const distinct = (() => {
+      try {
+        mkdirSync(other);
+        return true;
+      } catch (error) {
+        expect((error as NodeJS.ErrnoException).code).toBe('EEXIST');
+        return false;
+      }
+    })();
+
+    expect(under(root, join(other, 'sub'))).toBe(!distinct);
+    expect(under(root, join(dir, 'ROOT2'))).toBe(false);
+  });
+
+    it('refuses the root itself when strictly under', () => {
     expect(strictlyUnder(root, root)).toBe(false);
     expect(strictlyUnder(root, join(root, 'sub'))).toBe(true);
     expect(strictlyUnder(root, dir)).toBe(false);

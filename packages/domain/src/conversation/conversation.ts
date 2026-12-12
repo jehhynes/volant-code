@@ -149,8 +149,9 @@ export function isSessionFolder(folder: string): boolean {
 }
 
 /**
- * How New session compares paths: `windowFileKey`, except that folders keep their case where paths do (`foldsPathCase`),
- * so two Linux folders that differ only in case stay distinct.
+ * How New session matches folders to list and remember each once: `windowFileKey`, except that folders keep their case where paths do
+ * (`foldsPathCase`), so two Linux folders that differ only in case stay distinct. Never what decides access: it folds macOS case, which a
+ * case-sensitive volume does not, so access compares real paths name by name.
  */
 export function sessionFolderKey(folder: string, platform: string | undefined = hostPlatform()): string {
   // A POSIX folder name may hold a backslash, so only a trailing separator is dropped there.

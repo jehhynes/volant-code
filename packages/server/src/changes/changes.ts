@@ -6,8 +6,7 @@ import type { ChangedPath, ChangeKind, DiffRow } from './changesPlan.js';
 import { hiddenPath, insideFolders } from './explorer.js';
 import { readLimited } from '../files/byteLimit.js';
 import { openFile } from '../files/openFile.js';
-import { sameRealPath } from '../files/pathRules.js';
-import { realInside } from '../files/realPath.js';
+import { realInside, sameReal } from '../files/realPath.js';
 import { nodeGit } from '../git/command.js';
 import type { Git, GitResult } from '../git/command.js';
 import { readInTarget } from '../access/tabsTarget.js';
@@ -444,7 +443,7 @@ export async function readChanges(
   // item window's Open changes refuses a repository at another path.
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);
 
-  if (!sameRealPath(realRoot, realFolder)) {
+  if (!sameReal(realRoot, realFolder)) {
     return { error: `${folder} is not the top of its git repository, ${root}.` };
   }
 
@@ -971,7 +970,7 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
 
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);
 
-  return sameRealPath(realRoot, realFolder) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
+  return sameReal(realRoot, realFolder) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
 }
 
 /** The bases a kept read was made with, as text it is matched by. */
