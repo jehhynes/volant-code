@@ -867,23 +867,82 @@ describe('Settings on the web page', () => {
     expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
   });
 
-  it("shows a field's help under its label, read with its control, and no help where it has none", async () => {
+  it("shows a field's help in a popover from an info icon beside its label, read with its control, and no icon where it has none", async () => {
     await opened();
 
-    const help = host.querySelector('[data-path="sessions.concurrency"] .settings-help')!;
+    const concurrency = '[data-path="sessions.concurrency"]';
+    const help = host.querySelector<HTMLElement>(`${concurrency} .settings-help`)!;
+    const icon = host.querySelector<HTMLButtonElement>(`${concurrency} .settings-help-button`)!;
+    const press = async (target: EventTarget, type: string, init: EventInit = {}) => {
+      target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, ...init }));
+      await settle();
+    };
 
+    // The help is hidden until asked for, and is the description of both its control and its icon.
     expect(help.textContent).toBe('1 to 10. A start waits as queued while this many sessions run.');
-    expect(help.closest('.settings-caption')?.querySelector('label')?.textContent).toBe('Session concurrency');
+    expect(help.hidden).toBe(true);
+    expect(help.getAttribute('role')).toBe('tooltip');
+    expect(icon.closest('.settings-caption')?.querySelector('label')?.textContent).toBe('Session concurrency');
+    expect([icon.getAttribute('aria-label'), icon.getAttribute('aria-expanded'), icon.getAttribute('aria-describedby')]).toEqual(['About Session concurrency', 'false', help.id]);
     expect(field<HTMLInputElement>('sessions.concurrency').getAttribute('aria-describedby')).toBe(help.id);
+    expect(icon.querySelector('.codicon-info')).not.toBeNull();
+
+    // A press (a tap, or Enter from the keyboard) opens it and another closes it.
+    icon.click();
+    await settle();
+    expect([help.hidden, icon.getAttribute('aria-expanded')]).toEqual([false, 'true']);
+    icon.click();
+    await settle();
+    expect([help.hidden, icon.getAttribute('aria-expanded')]).toEqual([true, 'false']);
+
+    // A press outside closes it.
+    icon.click();
+    await settle();
+    await press(host.querySelector('.settings-page-title h2')!, 'pointerdown');
+    expect(help.hidden).toBe(true);
+
+    // Escape closes it and not Settings.
+    icon.click();
+    await settle();
+    icon.focus();
+    icon.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+    expect(help.hidden).toBe(true);
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+
+    // A mouse over the icon shows it and leaving hides it; a touch does not count as hovering.
+    const pointer = (type: string, pointerType: string) => Object.assign(new Event(type, { bubbles: false }), { pointerType });
+    const tip = icon.closest<HTMLElement>('.settings-help-tip')!;
+
+    tip.dispatchEvent(pointer('pointerenter', 'touch'));
+    await settle();
+    expect(help.hidden).toBe(true);
+    tip.dispatchEvent(pointer('pointerenter', 'mouse'));
+    await settle();
+    expect(help.hidden).toBe(false);
+    tip.dispatchEvent(pointer('pointerleave', 'mouse'));
+    await settle();
+    expect(help.hidden).toBe(true);
+
+    // The focus leaving the icon closes it, though the mouse is still over the icon.
+    tip.dispatchEvent(pointer('pointerenter', 'mouse'));
+    icon.focus();
+    icon.click();
+    await settle();
+    field<HTMLInputElement>('sessions.concurrency').focus();
+    await settle();
+    expect(help.hidden).toBe(true);
+
     await go('triage');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
     expect(host.querySelector('[data-path="triage.concurrency"] .settings-help')).toBeNull();
+    expect(host.querySelector('[data-path="triage.concurrency"] .settings-help-button')).toBeNull();
     expect(field<HTMLInputElement>('triage.concurrency').hasAttribute('aria-describedby')).toBe(false);
     // An on/off setting is a switch on its row's right, and the whole row is its label, so a press anywhere on the row flips it.
     await go('advanced');
     const codeMode = field<HTMLInputElement>('sessions.codeMode');
-    const row = codeMode.closest('label.settings-switch-row')!;
+    const row = codeMode.closest('.settings-switch-row')!;
 
     expect(codeMode.getAttribute('role')).toBe('switch');
     // Its name is the label alone, the help its description, though both lie inside the row's label.
@@ -893,6 +952,13 @@ describe('Settings on the web page', () => {
     expect(row.closest('[data-path="sessions.codeMode"]')).not.toBeNull();
     const was = codeMode.checked;
 
+    row.querySelector<HTMLElement>('.settings-switch-label')!.click();
+    expect(codeMode.checked).toBe(!was);
+
+    // The info icon and its popover sit in the row's label, but a press on either leaves the switch as it is.
+    row.querySelector<HTMLElement>('.settings-help-button')!.click();
+    await settle();
+    expect(row.querySelector<HTMLElement>('.settings-help')!.hidden).toBe(false);
     row.querySelector<HTMLElement>('.settings-help')!.click();
     expect(codeMode.checked).toBe(!was);
   });

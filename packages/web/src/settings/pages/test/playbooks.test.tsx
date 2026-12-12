@@ -145,7 +145,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Agent', 'Permission mode', 'Model', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Agent', 'Permission mode', 'Model', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
@@ -181,7 +181,7 @@ describe('Settings playbooks', () => {
     await open();
     entry('triage').click();
     await settle();
-    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Rate priority', 'Classifier instructions']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Rate priority', 'Classifier instructions']);
 
     entry('build').click();
     await settle();
@@ -201,7 +201,7 @@ describe('Settings playbooks', () => {
     await open();
     entry('sort').click();
     await settle();
-    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Rate priority', 'Classifier instructions']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Rate priority', 'Classifier instructions']);
     control<HTMLInputElement>('rates').click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:sort']).toEqual({ description: 'Sort', kind: 'triage', rates: true, template: 'Classify.' });

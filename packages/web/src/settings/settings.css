@@ -130,6 +130,21 @@
   &:has(input:disabled) { cursor: default; background: transparent; }
 }
 .settings-help { display: block; }
+/* A setting's label with its help's info icon beside it (Caption in fieldRows.tsx); the help shows in a popover under the icon (helpTip.tsx),
+   moved left where it would pass Settings' page.
+   On a touch screen the icon's target is 44 px, its negative margins keeping the label's line as tall as without it. */
+.settings-label-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--vc-space); min-width: 0; }
+.settings-help-tip { position: relative; display: inline-flex; }
+.settings-help-button { display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-space) * 5); height: calc(var(--vc-space) * 5); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer;
+  &:hover, &[aria-expanded="true"] { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+  @media (hover: none), (pointer: coarse) { width: var(--vc-target); height: var(--vc-target); margin: calc((var(--vc-space) * 5 - var(--vc-target)) / 2); }
+}
+.settings-help-popover { position: absolute; z-index: var(--vc-z-popover); top: calc(100% + var(--vc-space)); left: 0; box-sizing: border-box; width: max-content; max-width: min(320px, calc(100vw - var(--vc-space) * 12)); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); box-shadow: var(--vc-shadow-popover); font-size: var(--vc-text-secondary); font-weight: normal; text-align: left; white-space: normal; overflow-wrap: break-word; cursor: auto;
+  &[hidden] { display: none; }
+  /* Spans the gap to the icon, so a mouse moving from the icon into the help stays over it. */
+  &::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--vc-space) + var(--vc-hairline)); }
+}
 .settings-switch { position: relative; flex: none; display: inline-flex;
   & input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; clip-path: inset(50%); pointer-events: none;
     &:checked + .settings-switch-track { border-color: var(--vc-button); background: var(--vc-button);

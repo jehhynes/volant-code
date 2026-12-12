@@ -3,7 +3,7 @@ import { BACKGROUND_IMAGE, MAX_BACKGROUND_BYTES } from '@volant/shared/routes/ba
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
-import { Errors } from '../fieldRows.js';
+import { Caption, Errors } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import type { Handlers } from '../settingsView.js';
 
@@ -50,12 +50,7 @@ function Slider({ field, value, min, max, unit, errors, on }: { field: Field; va
 
   return (
     <div class="settings-row range" data-path={field.path}>
-      <div class="settings-caption">
-        <label for={id}>{field.label}</label>
-        <p class="settings-help" id={`${id}-help`}>
-          {field.help}
-        </p>
-      </div>
+      <Caption id={id} label={field.label} help={field.help} labelFor={id} />
       <div class="settings-input settings-range">
         <input type="range" id={id} min={min} max={max} step={1} value={value} aria-describedby={`${id}-help`} aria-valuetext={`${value} ${unit === '%' ? 'percent' : 'pixels'}`} onInput={(event) => on.edit(field, (event.currentTarget as HTMLInputElement).value)} />
         <output for={id} class="settings-range-value">
@@ -90,12 +85,7 @@ export function BackgroundBlock({ state, scheme, background, fields, on }: { sta
   return (
     <div class="settings-background" data-key={`settings-background-${scheme}`} data-scheme={scheme}>
       <div class="settings-row background-image">
-        <div class="settings-caption">
-          <span class="settings-label">Image</span>
-          <p class="settings-help">
-            PNG, JPEG or WebP, up to {MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the {scheme} scheme.
-          </p>
-        </div>
+        <Caption id={`settings-background-${scheme}-image`} label="Image" help={`PNG, JPEG or WebP, up to ${MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the ${scheme} scheme.`} />
         <div class="settings-input">
           {background.image === null ? (
             <span class="background-thumb empty">No image</span>
@@ -111,6 +101,7 @@ export function BackgroundBlock({ state, scheme, background, fields, on }: { sta
                 type="file"
                 accept={ACCEPT}
                 aria-label={`Choose the ${scheme} background image`}
+                aria-describedby={`settings-background-${scheme}-image-help`}
                 disabled={background.busy}
                 onChange={(event) => {
                   const input = event.currentTarget as HTMLInputElement;

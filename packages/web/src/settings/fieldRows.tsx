@@ -1,8 +1,46 @@
+import type { ComponentChildren } from 'preact';
+import { useRef } from 'preact/hooks';
 import type { Field, FieldView } from './fields.js';
+import { HelpTip } from './helpTip.js';
 import type { NewNameView } from './settingsPage.js';
 import type { Handlers, View } from './settingsView.js';
 
-const inputId = (path: string): string => `settings-field-${path.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+export const inputId = (path: string): string => `settings-field-${path.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+
+/**
+ * A setting's caption, the same on every row: its label, its Required mark, and its help, if any, behind an info icon beside them, at
+ * `${id}-help`. The label is for the control `labelFor` names; without it the label is text at `${id}-label`, which a switch names with
+ * `aria-labelledby`. `inline` draws it in phrasing content, as inside a switch row's label.
+ */
+export function Caption({ id, label, help, labelFor, required = false, inline = false }: { id: string; label: string; help: ComponentChildren; labelFor?: string; required?: boolean; inline?: boolean }) {
+  const mark = required ? <span class="settings-required">Required</span> : null;
+  const name =
+    labelFor === undefined ? (
+      <span class={inline ? 'settings-switch-label' : 'settings-label'} id={`${id}-label`}>
+        {label}
+        {mark}
+      </span>
+    ) : (
+      <label for={labelFor}>
+        {label}
+        {mark}
+      </label>
+    );
+  const Tag = inline ? 'span' : 'div';
+
+  return (
+    <Tag class="settings-caption">
+      <span class="settings-label-line">
+        {name}
+        {help === '' || help === null || help === undefined ? null : (
+          <HelpTip id={`${id}-help`} label={label}>
+            {help}
+          </HelpTip>
+        )}
+      </span>
+    </Tag>
+  );
+}
 
 export function Errors({ errors }: { errors: readonly string[] }) {
   return (
@@ -36,17 +74,7 @@ export function FieldRow({ field: shown, view, on }: { field: FieldView; view: V
 
   return (
     <div class={`settings-row ${field.kind}`} data-path={field.path}>
-      <div class="settings-caption">
-        <label for={id}>
-          {field.label}
-          {field.required === true ? <span class="settings-required">Required</span> : null}
-        </label>
-        {field.help === '' ? null : (
-          <p class="settings-help" id={`${id}-help`}>
-            {field.help}
-          </p>
-        )}
-      </div>
+      <Caption id={id} label={field.label} help={field.help} labelFor={id} required={field.required === true} />
       <div class="settings-input">
         <Input shown={shown} id={id} typed={view.typing.get(field.path)} on={on} />
       </div>
@@ -60,28 +88,30 @@ export function FieldRow({ field: shown, view, on }: { field: FieldView; view: V
 }
 
 /**
- * An on/off setting: the whole row, its label, help and switch, is one label and so one target, highlighted as one on hover, press and focus
- * (operator decision 2026-11-27), with no area that takes presses beyond the box it shows.
+ * An on/off setting: the whole row, its label and switch, is one target, highlighted as one on hover, press and focus (operator decision
+ * 2026-11-27), with no area that takes presses beyond the box it shows. A press anywhere on it but the help's icon and popover flips the switch;
+ * the row is not a <label>, which may not hold the icon's button too.
  */
 function SwitchRow({ id, label, required, help, checked, disabled, onChange }: { id: string; label: string; required: boolean; help: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+
   return (
-    <label class="settings-switch-row">
-      <span class="settings-caption">
-        <span class="settings-switch-label" id={`${id}-label`}>
-          {label}
-          {required ? <span class="settings-required">Required</span> : null}
-        </span>
-        {help === '' ? null : (
-          <span class="settings-help" id={`${id}-help`}>
-            {help}
-          </span>
-        )}
-      </span>
+    <div
+      class="settings-switch-row"
+      onClick={(event) => {
+        const target = event.target as Element;
+
+        if (target !== input.current && target.closest('.settings-help-tip') === null) {
+          input.current?.click();
+        }
+      }}
+    >
+      <Caption id={id} label={label} help={help} required={required} inline />
       <span class="settings-switch">
-        <input type="checkbox" role="switch" id={id} checked={checked} disabled={disabled} aria-labelledby={`${id}-label`} aria-describedby={help === '' ? undefined : `${id}-help`} onChange={(event) => onChange((event.currentTarget as HTMLInputElement).checked)} />
+        <input ref={input} type="checkbox" role="switch" id={id} checked={checked} disabled={disabled} aria-labelledby={`${id}-label`} aria-describedby={help === '' ? undefined : `${id}-help`} onChange={(event) => onChange((event.currentTarget as HTMLInputElement).checked)} />
         <span class="settings-switch-track" aria-hidden="true"></span>
       </span>
-    </label>
+    </div>
   );
 }
 
@@ -167,7 +197,7 @@ export function NameFields({ names, on }: { names: NewNameView; on: Handlers }) 
             <span>:</span>
           </>
         )}
-        <input type="text" id="settings-new-name" class="settings-text" placeholder={names.placeholder} value={names.name} spellcheck={false} onInput={(event) => on.editName('name', (event.currentTarget as HTMLInputElement).value)} />
+        <input type="text" id="settings-new-name" class="settings-text" aria-describedby="settings-new-name-help" placeholder={names.placeholder} value={names.name} spellcheck={false} onInput={(event) => on.editName('name', (event.currentTarget as HTMLInputElement).value)} />
       </span>
       <Errors errors={names.error === null ? [] : [names.error]} />
     </div>
@@ -178,12 +208,9 @@ export function NameFields({ names, on }: { names: NewNameView; on: Handlers }) 
       <div class="settings-card">
       {names.kinds === undefined ? null : (
         <div class="settings-row select" data-path="new-kind">
-          <div class="settings-caption">
-            <label for="settings-new-kind">Kind</label>
-            <p class="settings-help">{KIND_FIELD.help}</p>
-          </div>
+          <Caption id="settings-new-kind" label="Kind" help={KIND_FIELD.help} labelFor="settings-new-kind" />
           <div class="settings-input">
-            <select id="settings-new-kind" class="dialog-select settings-select" onChange={(event) => on.editName('kind', (event.currentTarget as HTMLSelectElement).value)}>
+            <select id="settings-new-kind" class="dialog-select settings-select" aria-describedby="settings-new-kind-help" onChange={(event) => on.editName('kind', (event.currentTarget as HTMLSelectElement).value)}>
               {names.kinds.map((kind) => (
                 <option value={kind.value} selected={kind.value === names.kind}>
                   {kind.label}
@@ -194,10 +221,7 @@ export function NameFields({ names, on }: { names: NewNameView; on: Handlers }) 
         </div>
       )}
       <div class="settings-row text" data-path="new-name">
-        <div class="settings-caption">
-          <label for="settings-new-name">{names.label}</label>
-          <p class="settings-help">{nameField.help}</p>
-        </div>
+        <Caption id="settings-new-name" label={names.label} help={nameField.help} labelFor="settings-new-name" />
         {name}
       </div>
       </div>
