@@ -23,6 +23,7 @@ import { Activity, tracker } from './activity.js';
 import type { Contributions } from './contributions.js';
 import { pageApp } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
+import { environmentIdentity, readMachineId } from './environment/identity.js';
 import { PageAddress } from './access/pageAddress.js';
 import { PageScopes } from './access/pageScopes.js';
 import { selectRoute } from './access/select.js';
@@ -403,6 +404,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const now = options.deps?.now ?? Date.now;
   const exec = options.deps?.exec ?? spawnExec;
   const windows = windowsDir(options.home);
+  environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
   let services: Services;
 
   if (options.idleReleaseMs !== undefined) {

@@ -68,6 +68,14 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE viewedFilesNext RENAME TO viewedFiles;`,
   // 119: the branch a work item's view of a worktree compares its changes against, in place of the repository's base.
   'ALTER TABLE worktreeViews ADD COLUMN baseOverride TEXT;',
+  // 120: this environment's ID, the hash of the machine ID it was created on, and the ID it was copied from.
+  `CREATE TABLE environment (
+    only INTEGER PRIMARY KEY CHECK (only = 1),
+    id TEXT NOT NULL,
+    machine TEXT,
+    createdAt INTEGER NOT NULL,
+    copiedFrom TEXT
+  );`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -442,4 +450,12 @@ export const SCHEMA = `
     fact TEXT NOT NULL
   );
   CREATE INDEX eventsByTicket ON events (ticketId);
+
+  CREATE TABLE environment (
+    only INTEGER PRIMARY KEY CHECK (only = 1),
+    id TEXT NOT NULL,
+    machine TEXT,
+    createdAt INTEGER NOT NULL,
+    copiedFrom TEXT
+  );
 `;

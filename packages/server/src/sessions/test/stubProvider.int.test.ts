@@ -288,6 +288,9 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
     await vi.waitFor(() => expect(script.stops.map(({ sessionId, provider, shortId }) => [sessionId, provider, shortId])).toEqual([['s1', 'acme', 'acme-s1']]));
     await vi.waitFor(() => expect(app.store.work.workItem(workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
     await vi.waitFor(() => expect(app.store.sessions.session('s1')).toMatchObject({ state: 'ended' }));
-    expect(exec.mock.calls.map(([file]) => file)).toEqual(exec.mock.calls.map(() => 'node'));
+    // Besides Windows' read of the machine ID at startup, everything the server ran was Acme's node.
+    const ran = exec.mock.calls.map(([file]) => file).filter((file) => file !== 'reg');
+
+    expect(ran).toEqual(ran.map(() => 'node'));
   }, 30_000);
 });

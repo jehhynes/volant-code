@@ -8,6 +8,7 @@ import type { ConversationState } from '@volant/domain/conversation/conversation
 import { ConversationQueries } from './conversation.js';
 import { ClaimQueries } from './claims.js';
 import { ScheduleStateQueries } from './scheduleStates.js';
+import { EnvironmentQueries } from './environment.js';
 import { OperationQueries } from './operations.js';
 import { AccessQueries } from './access.js';
 import { PageStateQueries } from './pageState.js';
@@ -138,6 +139,8 @@ export class Store {
   readonly operations: OperationQueries;
   /** Each schedule's last check. */
   readonly schedules: ScheduleStateQueries;
+  /** This environment's ID. */
+  readonly environment: EnvironmentQueries;
   /** The event whose changes are recorded; its ID is null until it is stored, and `writes` counts its recorded writes. */
   #event: (EventRecord & { id: number | null; fact: boolean; writes: number }) | null = null;
 
@@ -157,6 +160,7 @@ export class Store {
     this.claims = new ClaimQueries(db);
     this.operations = new OperationQueries(db);
     this.schedules = new ScheduleStateQueries(db);
+    this.environment = new EnvironmentQueries(db);
   }
 
   /**
