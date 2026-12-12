@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PageGroup, PageHeader } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { Store } from '../../shell/store.js';
+import { rowKey } from '../listState.js';
 import { listSearch, SEARCH_DELAY_MS } from '../search.js';
 import { listGroup, listRow } from '../../test/pageFixtures.js';
 
@@ -101,5 +102,23 @@ describe("the list's search", () => {
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     expect(one.get().filter).toBe('');
     expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3]]]);
+  });
+
+  it("searches further back in every environment of the open project, keeps equal IDs apart and names each row's environment", async () => {
+    const answer = (rows: PageRow[]) => async () => ({ status: 200, body: { rows, more: false } });
+    const one = listSearch(new Store(), { get: () => ({ groups, header: null }), subscribe: () => () => {} }, answer([]), () => new Date(2026, 10, 21, 12).getTime(), page.signal, () => [
+      { own: true, address: 'http://127.0.0.1:47600', id: 'env-a', name: 'This computer', post: answer([listRow(9, { search: 'inbox', order: [-500] })]) },
+      { own: false, address: 'https://laptop.example.ts.net', id: 'env-b', name: 'laptop', post: answer([listRow(9, { search: 'inbox', order: [-900] })]) },
+    ]);
+
+    one.setOpen(true);
+    one.type('inbox');
+    vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    one.setRange(1);
+    await vi.waitFor(() => expect(one.get().older).toHaveLength(2));
+    expect(one.get().older.map((row) => [rowKey(row), row.environmentName])).toEqual([
+      ['item:env-b/9', 'laptop'],
+      ['item:9', 'This computer'],
+    ]);
   });
 });

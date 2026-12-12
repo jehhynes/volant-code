@@ -107,7 +107,9 @@ export function mergeGroups(lists: readonly EnvironmentGroups[], now: number = D
 
   for (const list of lists) {
     for (const group of list.groups) {
-      const rows = list.own ? group.rows : group.rows.map((row): ListRow => ({ ...row, environment: list.address, environmentId: list.id ?? '' }));
+      // With more than one environment, each row names the one that runs it.
+      const name = lists.length > 1 ? { environmentName: environmentName(list) } : {};
+      const rows = list.own ? (lists.length > 1 ? group.rows.map((row): ListRow => ({ ...row, ...name })) : group.rows) : group.rows.map((row): ListRow => ({ ...row, environment: list.address, environmentId: list.id ?? '', ...name }));
       const held = merged.get(group.key);
 
       if (held === undefined) {
@@ -169,7 +171,7 @@ export function listSlice(
     const all = ofProject();
     const named = new Set(all.map(namedBy));
 
-    return all.find((one) => one.link.id() !== null && named.has(one.link.id())) ?? null;
+    return all.find((one) => named.has(one.link.id())) ?? null;
   };
   /** The shown environment's address, null for the page's own. */
   const shownAddress = (): string | null => {
@@ -258,6 +260,8 @@ export function listSlice(
 
       return one === undefined || list === undefined ? null : projectOf(one.environment, list.header);
     },
+    /** The header the environment at `address` last sent; null before it sent one. */
+    headerOf: (address: string): PageHeader | null => sent.get().lists.get(address)?.header ?? null,
     /** The open project's key; null before any environment sent its list. */
     project: (): string | null => openProject(reached()),
     /** The addresses of the environments whose rows the list shows, the page's own first: with more than one, each row names its environment. */

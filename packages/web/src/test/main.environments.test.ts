@@ -95,7 +95,7 @@ describe('a page that reaches two environments', () => {
     // The page's own environment's events change nothing of the work item shown.
     act(() => own.emit('scope', { scope: { ...scope, title: 'Desktop work' } }));
     await shows(laptop, 'Laptop work');
-    expect(root.querySelector('#list .row.selected')?.getAttribute('data-row')).toBe('item:env-b/1');
+    expect([...root.querySelectorAll('#list .row.selected')].map((row) => row.getAttribute('data-row'))).toEqual(['item:env-b/1']);
 
     await click('#list .row[data-row="item:1"]');
     expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`, '/v1/conversation/select']);
@@ -156,16 +156,100 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("puts a message another environment did not send back in its own work item's draft there, not in the one shown", async () => {
+  it("puts a message an environment took and then did not send back in its own work item's draft there, after the page left for another", async () => {
     const { page, own, laptop } = await start();
+    const box = () => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
     await hellos(own, laptop);
     await click('#list .row[data-row="item:1"]');
     await shows(own, 'Desktop work');
-    act(() => laptop.emit('message', { message: { ...message('m9', 9, { text: 'Laptop words', delivery: 'not-sent', workItemId: 1 }) }, giveBack: true }));
+    act(() => {
+      box().value = 'Desktop words';
+      box().dispatchEvent(new Event('input'));
+    });
     await rendered();
-    expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('');
-    expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ 'env-b/1': 'Laptop words' });
+    await click('[aria-label="Send"]');
+    await vi.waitFor(() => expect(posted('/send')).toEqual(['/v1/conversation/send']));
+    await vi.waitFor(() => expect(box().value).toBe(''));
+
+    await click('#list .row[data-row="item:env-b/1"]');
+    await shows(laptop, 'Laptop work');
+    // The desktop's server took it, then could not type it: without `giveBack`, as for a message this page sent.
+    act(() => own.emit('message', { message: { ...message('m1', 9, { text: 'Desktop words', delivery: 'not-sent', workItemId: 1 }) } }));
+    await rendered();
+    expect(box().value).toBe('');
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ 'env-a/1': 'Desktop words' });
+    page.close();
+  });
+
+  it("reads Task Manager from the environment its switcher chooses, and draws the project switcher and each row's environment", async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop);
+    expect([...root.querySelectorAll('#list .row .row-environment')].map((one) => one.textContent)).toEqual(['laptop', 'This computer']);
+    expect(root.querySelector('[data-action="project-switch"]')).toBeNull();
+
+    await click('.icon-strip [data-action="icon-strip-task-manager"]');
+    await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list']));
+
+    const switcher = root.querySelector<HTMLSelectElement>('[data-action="environment-switch"]')!;
+
+    act(() => {
+      switcher.value = LAPTOP;
+      switcher.dispatchEvent(new Event('change'));
+    });
+    await rendered();
+    await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list', `${LAPTOP}/v1/conversation/held-list`]));
+    page.close();
+  });
+
+  it('offers the projects of both environments when they differ, and shows the one chosen', async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop, { own: 'acme', laptop: 'home' });
+
+    const projects = root.querySelector<HTMLSelectElement>('[data-action="project-switch"]')!;
+
+    expect([...projects.options].map((one) => one.textContent)).toEqual(['ACME', 'Home lab']);
+    act(() => {
+      projects.value = 'home';
+      projects.dispatchEvent(new Event('change'));
+    });
+    await rendered();
+    expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:env-b/1']);
+    expect(localStorage.getItem('volant.project')).toBe('home');
+    page.close();
+  });
+
+  it("edits the page's own environment's Settings while another environment's work item is open", async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop);
+    await click('#list .row[data-row="item:env-b/1"]');
+    await shows(laptop, 'Laptop work');
+    await click('.icon-strip [data-action="icon-strip-settings"]');
+    await vi.waitFor(() => expect(posts.some((one) => one.url.includes('settings'))).toBe(true));
+    expect(posts.filter((one) => one.url.includes('settings')).every((one) => one.url.startsWith('/v1/'))).toBe(true);
+    page.close();
+  });
+
+  it("leaves another environment's work item when that environment is removed, and a later alert from it opens nothing on this one", async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop);
+    await click('#list .row[data-row="item:env-b/1"]');
+    await shows(laptop, 'Laptop work');
+    act(() => laptop.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Laptop work needs you' }] }));
+    await rendered();
+
+    await click('.side-head .more-actions');
+    await click('[data-action="list-environments"]');
+    await click('[data-action="environment-remove"]');
+    expect(location.hash).toBe('');
+    expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:1']);
+
+    await click('.toast.info .toast-open');
+    expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]);
     page.close();
   });
 });

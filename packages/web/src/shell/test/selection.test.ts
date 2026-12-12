@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Store } from '../store.js';
 import { selection as selectionSlice } from '../selection.js';
 import type { Target } from '../selection.js';
@@ -26,23 +26,19 @@ describe('the selection across environments', () => {
     choose({ workItemId: 1, sessionId: null });
     choose({ workItemId: 1, sessionId: null, environment: OTHER.address });
     choose({ workItemId: 2, sessionId: null });
+    // The page's own server shows the last select it takes: the second select to it waits for the first to answer.
     expect(sent.map((one) => [one.target.workItemId, one.target.environment ?? null])).toEqual([
       [1, null],
       [1, OTHER.address],
-      [2, null],
     ]);
     expect(selection.wantedEnvironment()).toBeNull();
 
-    // The first visit's answer comes last: the page asks for nothing again for it, and the third choice's select stays the one on its way.
+    // The first visit's answer comes: it counts for nothing, and the third choice's select goes after it.
     sent[0]!.answer(200);
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[2]!.target).toEqual({ workItemId: 2, sessionId: null });
     sent[1]!.answer(200);
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(answered).toEqual([]);
     sent[2]!.answer(200);
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(answered).toEqual([[{ workItemId: 2, sessionId: null }, 'taken']]);
-    expect(sent).toHaveLength(3);
+    await vi.waitFor(() => expect(answered).toEqual([[{ workItemId: 2, sessionId: null }, 'taken']]));
   });
 });

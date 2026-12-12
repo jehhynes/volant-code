@@ -3,6 +3,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { bandOpen, rowKey, titleTooltip } from './listState.js';
+import type { ListRow } from './listState.js';
 import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { SourceLogo } from './listHeader.js';
@@ -192,6 +193,8 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
         {returned}
       </span>
     );
+  /** The environment that runs the row, named while the list holds more than one environment's rows. */
+  const environment = (row as ListRow).environmentName;
   const hasLine2 = repo !== null || ref !== null || playbook !== null || links !== null || end !== null;
   const details = row.details.map((detail, index) => [
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
@@ -291,9 +294,10 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {end}
               </span>
             )}
-            {mark === null && details.length === 0 && row.provider === undefined ? null : (
+            {mark === null && details.length === 0 && row.provider === undefined && environment === undefined ? null : (
               <span class="row-line row-details">
                 {mark}
+                {environment === undefined ? null : <span class="row-environment" title={`Runs in ${environment}`}>{environment}</span>}
                 {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}
                 <ProviderMark provider={row.provider?.id} mark={providers.find((one) => one.id === row.provider?.id)} class={`provider row-provider${row.provider?.live === false ? ' idle' : ''}`} />
               </span>
@@ -430,7 +434,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
         const rows = open ? listed : listed.filter(isSelected);
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
-            <WindowRows rows={shown} selected={typeof selected === 'number' ? selected : null} renderRow={(row, index) => (
+            <WindowRows rows={shown} selected={typeof selected === 'number' ? `item:${selected}` : selected} renderRow={(row, index) => (
               <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} showItemNumbers={showItemNumbers} providers={providers} />
             )} />
           ) : (

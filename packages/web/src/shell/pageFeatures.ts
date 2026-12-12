@@ -6,8 +6,9 @@ import { h } from 'preact';
 import { ownEnvironment } from '../connection/environment.js';
 import { pageEnvironments } from '../connection/environments.js';
 import { shownClient } from '../connection/shownClient.js';
+import { dialogEnvironment, EnvironmentSwitcher } from '../connection/dialogEnvironment.js';
+import { environmentName } from '../connection/environment.js';
 import type { Environment } from '../connection/environment.js';
-import { draftOf, keepDraft } from '../conversation/drafts.js';
 import { moveKeptKeys } from './keptKeys.js';
 import { keptEnvironments } from '../connection/deviceEnvironments.js';
 import { environmentsDialog } from '../list/environmentsDialog.js';
@@ -209,7 +210,17 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   });
   // The shown environment's client (shownClient.ts): the one that holds the work item the page opens, else the page's own. Everything about
   // the work item goes through it; the list, alerts and the page's own Settings reach each environment themselves.
-  const shown = shownClient(environments, () => selection.wantedEnvironment(), (listener) => selection.subscribe((next, before) => next !== before && listener()));
+  const shown = shownClient(environments, () => selection.wantedEnvironment(), (listener) => {
+    // Only a change of the shown environment changes the client.
+    let before: string | null = null;
+
+    return selection.subscribe(() => {
+      if (selection.wantedEnvironment() !== before) {
+        before = selection.wantedEnvironment();
+        listener();
+      }
+    });
+  });
   const { link, post, callRoute, callRetrying, newOp } = shown;
   const own = environments.own;
 
@@ -251,7 +262,13 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     shown: shownTarget,
     send: async (target) => {
       // The select goes to the environment that holds the work item, which shows it on this page's stream there.
-      const client = target.environment == null ? own : (environments.of(target.environment) ?? own);
+      const client = target.environment == null ? own : environments.of(target.environment);
+
+      // An environment the page no longer reaches opens nothing, never the same ID on another.
+      if (client === null) {
+        return { status: 0, error: 'This environment is no longer on this page. Add it again in Environments.' };
+      }
+
       const answer = await client.callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
 
       // A 200 answer the declaration does not read is no answer (status 0), so it is not taken.
@@ -268,6 +285,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       if (selection.wantedEnvironment() !== shownEnvironment) {
         shownEnvironment = selection.wantedEnvironment();
         session.clear();
+        links.environmentChanged();
       }
     }),
   );
@@ -381,9 +399,10 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const settingsPane = settings(
     settingsHost,
     {
-      post,
+      // Settings edit the page's own environment, whichever work item is open.
+      post: own.post,
       root,
-      local: link.local,
+      local: own.link.local,
       focusAfterDraw: focus.after,
       opened: () => {
         listView.drawer.close();
@@ -392,7 +411,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       background: {
         image: (scheme) => settingsShown.background()?.[scheme].image ?? null,
         set: async (scheme, file) => {
-          const key = link.key();
+          const key = own.link.key();
 
           if (key === null) {
             return 'The page is not connected to Volant Code.';
@@ -407,7 +426,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           }
         },
         remove: async (scheme) => {
-          const answer = await callRoute(BACKGROUND_REMOVE, { scheme });
+          const answer = await own.callRoute(BACKGROUND_REMOVE, { scheme });
 
           return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The background image was not removed.');
         },
@@ -491,9 +510,36 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   );
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
-  const search = listSearch(store, listed, post, () => deps.now(), signal);
-  const sessionForm = newSession(store, post, headerDialogs, listed, selecting, () => deps.now(), signal);
-  const held = heldSessions(store, post, signal, {
+  // Done search asks every environment of the open project.
+  const search = listSearch(store, listed, post, () => deps.now(), signal, () =>
+    listed.shownEnvironments().flatMap((address) => {
+      const client = environments.of(address);
+
+      return client === null ? [] : [{ own: client.environment.own, address, id: client.link.id(), name: environmentName(client.environment), post: client.post }];
+    }),
+  );
+  // The environment Task Manager, the worktree browser and New session show (dialogEnvironment.tsx), chosen in their switcher.
+  const dialogs = dialogEnvironment(store, environments, () => listed.shownEnvironments());
+  /** The commands of the environment the dialogs show. */
+  const dialogPost: typeof post = (...args) => dialogs.client().post(...args);
+  const sessionForm = newSession(
+    store,
+    dialogPost,
+    headerDialogs,
+    // The chosen environment's repositories, and the managing environment's schedules, which only it runs.
+    {
+      get: () => {
+        const header = listed.headerOf(dialogs.client().environment.address);
+
+        return { groups: [], header: header === null ? null : { ...header, schedules: listed.get().header?.schedules ?? [] } };
+      },
+    },
+    selecting,
+    () => deps.now(),
+    signal,
+    { at: () => dialogs.address(), manager: () => ({ post: headerPost, address: headerClient().environment.own ? null : headerClient().environment.address }) },
+  );
+  const held = heldSessions(store, dialogPost, signal, {
     onOpen: () => {
       listView.drawer.close();
       focus.after(() => panel.querySelector<HTMLElement>('[data-action="list-held-refresh"]') ?? panel.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]'));
@@ -513,21 +559,43 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       });
     },
   });
-  const holderRestart = restartHolder(store, post, headerDialogs);
+  // The bell and its holder restart act on the environment whose header the list shows: the open project's managing one.
+  const headerClient = (): typeof own => {
+    const address = listed.managing();
+
+    return (address === null ? null : environments.of(address)) ?? own;
+  };
+  // With the managing environment not reached, its sources and auto-start cannot change from here.
+  const headerPost: typeof post = async (...args) =>
+    listed.managing() === null && listed.projects().length > 0 ? { status: 0, body: { error: 'The environment that manages this project is not reached.' }, failure: 'refused' } : headerClient().post(...args);
+  const holderRestart = restartHolder(store, headerPost, headerDialogs);
   // The Environments dialog (environmentsDialog.tsx): the environments this page reaches, added by address and pairing code.
-  const environmentsView = environmentsDialog(store, { environments, storage: device, requests: timers, dialogs: headerDialogs });
+  const environmentsView = environmentsDialog(store, {
+    environments,
+    storage: device,
+    requests: timers,
+    dialogs: headerDialogs,
+    // Its work item open leaves the page showing none, its address with it.
+    removed: (address) => {
+      if (selection.wantedEnvironment() === address) {
+        selection.forget(address);
+        history.replaceState(history.state, '', '#');
+      }
+    },
+  });
   // The worktree browser (worktreeBrowser.tsx): its list in the page's store, its Changes and Files in a store of their own.
   const worktreeView = worktreeBrowser(store, browseStore, {
     requests: timers,
-    key: link.key,
-    local: link.local,
-    post,
+    key: () => dialogs.client().link.key(),
+    local: () => dialogs.client().link.local(),
+    post: dialogPost,
+    switcher: () => h(EnvironmentSwitcher, { choice: dialogs }),
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     signal,
     goTo: (workItemId, path) => {
       repository.pickOnOpen(workItemId, path);
       listView.drawer.close();
-      void selecting.select(workItemId, null, false, null);
+      void selecting.select(workItemId, null, false, dialogs.address());
     },
     opened: () => {
       held.close();
@@ -539,7 +607,20 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   });
 
   // A browser opened on its address at the start reads its list once the stream gives the page key.
-  link.subscribe(() => worktreeView.keyed());
+  environments.subscribe(() => worktreeView.keyed());
+  // Another environment chosen: the dialogs open read it anew.
+  signal.addEventListener(
+    'abort',
+    dialogs.subscribe(() => {
+      if (worktreeView.isOpen()) {
+        worktreeView.back();
+        worktreeView.refresh();
+      }
+
+      held.reset();
+      if (headerDialogs.shown() === 'new') void sessionForm.open();
+    }),
+  );
   // Task Manager or Settings opening closes the browser.
   held.subscribe((next, before) => next.open && !before.open && worktreeView.close());
   // The browser closing, as by the icon strip's Worktrees while the drawer shows its list, takes the drawer with it.
@@ -585,7 +666,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       openNewTab: (url) => openNewTab(url),
       focusAfterDraw: focus.after,
     },
-    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
+    // The rows' menus and links follow the page's own connection: another environment's rows show only while it is reached.
+    { list: listed, session, connection: own.link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
@@ -691,12 +773,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     ownLink: own.link,
     /** What the device kept by bare IDs becomes the page's own environment's, once its `hello` names its ID (keptKeys.ts). */
     ownId: (id: string): void => moveKeptKeys(device, id),
-    /** A message another environment did not send goes below its work item's kept draft there. */
-    giveBackElsewhere: (item: string, text: string): void => {
-      const draft = draftOf(item);
-
-      keepDraft(item, draft.trim() === '' ? text : `${draft.replace(/\n+$/, '')}\n\n${text}`);
-    },
     session,
     listed,
     webSettings: settingsShown,
@@ -718,7 +794,20 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     consoles,
     resuming,
     settings: settingsPane,
-    header: { search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, post: post, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
+    header: {
+      /** Shows another project; a work item open in an environment that does not run it is left for none. */
+      openProject: (key: string): void => {
+        listed.openProject(key);
+
+        const address = selection.wantedEnvironment() ?? own.environment.address;
+
+        if (selection.wanted() !== null && !listed.shownEnvironments().includes(address)) {
+          selection.clear();
+          session.clear();
+          history.replaceState(history.state, '', '#');
+        }
+      },
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, post: headerPost, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
     documents,
     list: listView,
     interactions: asked,

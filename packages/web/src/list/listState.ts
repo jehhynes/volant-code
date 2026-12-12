@@ -9,7 +9,12 @@ export const LINK_LABEL_MAX = 48;
  * A row of the merged list (multi-environment.md § The page and its environments): another environment's row names that environment by its
  * address and its ID; the page's own environment's names none.
  */
-export type ListRow = Readonly<PageRow> & { readonly environment?: string; readonly environmentId?: string };
+export type ListRow = Readonly<PageRow> & {
+  readonly environment?: string;
+  readonly environmentId?: string;
+  /** The name of the environment that runs it, while the list holds more than one environment's rows. */
+  readonly environmentName?: string;
+};
 
 /**
  * A row's key in the list: `item:<work item ID>`, or a pool ticket's `ticket:<ticket ID>`, for the page's own environment; another

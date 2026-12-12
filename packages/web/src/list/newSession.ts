@@ -124,7 +124,20 @@ function lastRun(): RunAs {
  * Adds the New session form's slice to the store. `dialogs` shows the form; `list` gives the server's repositories and schedules, read as the form
  * acts; `selecting` opens the work item a send created; `signal` ends the folder check's timer with the page.
  */
-export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list: Pick<ListSlice, 'get'>, selecting: Pick<SelectCommands, 'select'>, now: () => number, signal: AbortSignal) {
+export function newSession(
+  store: Store,
+  post: Post,
+  dialogs: HeaderDialog,
+  list: Pick<ListSlice, 'get'>,
+  selecting: Pick<SelectCommands, 'select'>,
+  now: () => number,
+  signal: AbortSignal,
+  /**
+   * Where the form's work goes: `at` the address of the environment a new session starts in (null for the page's own); `manager` the commands
+   * and address of the managing environment, which alone runs a schedule. Both the page's own when left out.
+   */
+  where: { at(): string | null; manager(): { post: Post; address: string | null } } = { at: () => null, manager: () => ({ post, address: null }) },
+) {
   const slice = store.own<'newSession', NewSessionForm>('newSession', BLANK);
   let ops = 0;
   // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
@@ -344,11 +357,14 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
 
       update({ busy: true, refusal: null });
 
+      // The environment chosen when it was sent, and the manager, which runs a schedule, whatever changes while the server answers.
+      const at = where.at();
+      const manager = where.manager();
       const message = form.prompt.trim();
       const run: RunAs = message === '' ? 'now' : form.run;
       const model = chosenModel(form.model, form.otherModel);
       const answer = scheduled
-        ? await call(post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
+        ? await call(manager.post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
         : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), provider: form.provider, model, ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.provider])) });
 
       if (slice.get().opId !== form.opId) return;
@@ -374,7 +390,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
         dialogs.close();
       }
 
-      void selecting.select(answer.value.workItemId, null, false, null);
+      void selecting.select(answer.value.workItemId, null, false, scheduled ? manager.address : at);
     },
   };
 }

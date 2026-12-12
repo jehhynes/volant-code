@@ -74,6 +74,11 @@ export function selection(store: Store, deps: SelectionDeps) {
   /** What the server shows the page, as the page's choice shown with nothing pending; null with none. */
   const shownChoice = (shown: Target | null): Chosen | null => (shown === null ? null : { target: shown, shows: SHOWN });
 
+  /**
+   * The select on its way to each environment, by its address ('' for the page's own), even one the page left since: a server shows the last
+   * select it takes, so a select to an environment waits for the one before to answer, and one left behind cannot overtake a newer one.
+   */
+  const flying = new Map<string, Promise<unknown>>();
   /** Asks the server for the target, unless it took it already or a select is on its way; the answer asks again for a target chosen meanwhile. */
   const ask = (): void => {
     const now = slice.get();
@@ -84,10 +89,24 @@ export function selection(store: Store, deps: SelectionDeps) {
       return;
     }
 
-    const binding = now.binding;
+    const at = environmentOf(asked) ?? '';
+    const before = flying.get(at);
 
+    if (before !== undefined) {
+      void before.then(() => ask());
+      return;
+    }
+
+    const binding = now.binding;
+    const sent = deps.send(asked);
+
+    flying.set(at, sent);
+    void sent.then(
+      () => flying.get(at) === sent && flying.delete(at),
+      () => flying.get(at) === sent && flying.delete(at),
+    );
     update({ request: { target: asked, key, binding } });
-    void deps.send(asked).then((answer) => {
+    void sent.then((answer) => {
       // An answer for a stream that has gone, or from an environment the page left since, even one it came back to, leaves the new select alone.
       if (key !== deps.key() || binding !== slice.get().binding) {
         return;
@@ -222,6 +241,16 @@ export function selection(store: Store, deps: SelectionDeps) {
 
       if (chosen?.shows.as === 'opening' && chosen.shows.error === null && workItemId === chosen.target.workItemId) {
         update({ chosen: { target: chosen.target, shows: SHOWN } });
+      }
+    },
+    /** The page leaves the work item shown for none, as when its project is no longer shown. */
+    clear: (): void => update({ chosen: null, bound: null, request: null, binding: slice.get().binding + 1 }),
+    /** The environment at `address` is no longer reached: a choice of its work item ends, the page showing none. */
+    forget: (address: string): void => {
+      const now = slice.get();
+
+      if (environmentOf(now.chosen?.target ?? null) === address) {
+        update({ chosen: null, bound: null, request: null, binding: now.binding + 1 });
       }
     },
     /** A new stream has a new key, unbound: nothing it took and no select on it yet. */

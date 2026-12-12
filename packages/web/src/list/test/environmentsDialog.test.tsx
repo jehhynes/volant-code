@@ -110,7 +110,7 @@ describe('the Environments dialog', () => {
     ] } as unknown as PageEnvironments;
 
     render(<EnvironmentNotices environments={environments} open={open} />, host);
-    expect([...host.querySelectorAll('.environment-notice')].map((one) => one.textContent)).toEqual(['https://laptop.example.ts.net: Runs an older Volant Code: update Volant Code on that computer.']);
+    expect([...host.querySelectorAll('.environment-notice')].map((one) => one.textContent)).toEqual(['https://laptop.example.ts.net: its work items are not shown. Runs an older Volant Code: update Volant Code on that computer.']);
     host.querySelector<HTMLElement>('[data-action="environment-notice"]')!.click();
     expect(open).toHaveBeenCalled();
     render(null, host);

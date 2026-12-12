@@ -22,7 +22,7 @@ export interface SelectAnswerOwners {
   /** Back to the list on a phone (browserHistory.ts). */
   back(): void;
   /** The work item shown was deleted (browserHistory.ts). */
-  deleted(workItemId: number): void;
+  deleted(workItemId: number, environmentId: string | null): void;
   /** The ID an environment's routes and row keys name it by: null for the page's own (environments.ts `routeId`). */
   routeId(address: string | null): string | null;
 }
@@ -80,6 +80,9 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
       }
     },
     gone: (workItemId) => {
+      // The deleted work item's environment, before the page leaves it.
+      const environmentId = owners.routeId(selection.wantedEnvironment());
+
       selection.leave();
       list.focusRow(null);
       rowControl.take();
@@ -89,7 +92,7 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
         history.replaceState(history.state, '', '#');
       }
 
-      owners.deleted(workItemId);
+      owners.deleted(workItemId, environmentId);
     },
     opening: {
       retry: () => {

@@ -23,7 +23,8 @@ function visibleAnchor(ul: HTMLUListElement): { key: string; top: number } | nul
 /** Done's rows share the list's scroller. Measured heights keep the normal row layout, including wrapping on a narrow list. */
 export function WindowRows({ rows, selected, renderRow }: {
   rows: readonly PageRow[];
-  selected: number | null;
+  /** The key of the selected row (`rowKey`), kept drawn; null with none. */
+  selected: string | null;
   renderRow(row: PageRow, index: number): VNode;
 }): VNode {
   const host = useRef<HTMLUListElement>(null);
@@ -53,7 +54,7 @@ export function WindowRows({ rows, selected, renderRow }: {
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index]!;
     if ((offsets[index + 1]! >= viewport.top - BUFFER && offsets[index]! <= viewport.top + viewport.height + BUFFER)
-      || (row.workItemId !== null && row.workItemId === selected) || rowKey(row) === focused || rowKey(row) === anchor.current?.key) visible.push(index);
+      || rowKey(row) === selected || rowKey(row) === focused || rowKey(row) === anchor.current?.key) visible.push(index);
   }
 
   useLayoutEffect(() => {

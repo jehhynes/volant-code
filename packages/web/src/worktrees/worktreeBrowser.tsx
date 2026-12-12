@@ -57,6 +57,8 @@ export interface WorktreeBrowserPorts {
   showToast(text: string): void;
   /** How often the Files tab's file on disk is read again while it shows. */
   pollMs: number;
+  /** The switcher of the environment the browser shows (dialogEnvironment.tsx), drawn in its head. */
+  switcher?: () => ComponentChild;
 }
 
 /** Where the page keeps the operator's open or closed choice per repository group: `{<root>: open}`. */
@@ -316,6 +318,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     return (
       <div class="wt-list-head">
         <h2>Worktrees</h2>
+        {ports.switcher?.() ?? null}
         <button class="icon" type="button" data-action="worktrees-refresh" title="Refresh" aria-label="Refresh" disabled={view.loading} onClick={commands.refresh}>
           <span class={`codicon codicon-refresh${view.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         </button>

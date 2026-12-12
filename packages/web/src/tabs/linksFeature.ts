@@ -137,6 +137,8 @@ export interface Links {
    * to open Volant Code in its host and resolves to why it could not, or null. Null where More actions does not offer it.
    */
   hostLaunch(): (() => Promise<string | null>) | null;
+  /** The page shows another environment's work items: no link tabs of the one before follow. */
+  environmentChanged(): void;
   /** A work item was chosen: what the extension's host asked to show for another waits no more. */
   selected(workItemId: number): void;
   /** The work item's select was refused: what the extension's host asked to show for it waits no more. */
@@ -555,6 +557,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     // The `links` probe's answer (`askLinks`) says the extension is installed and hears this page; a browser that cannot install it, as a
     // phone's, is left out whatever answers.
     hostLaunch: () => (owners.settings.iframeBrowser() && !hosted && installable && tabs.tabGroup() ? launchHost : null),
+    /** The page shows another environment's work items: no link tabs of the one before follow (linksSlice.ts `forgetItems`). */
+    environmentChanged: (): void => tabs.forgetItems(),
     selected: (id) => {
       if (tabs.waiting() !== null && tabs.waiting()!.workItemId !== id) tabs.drop();
     },

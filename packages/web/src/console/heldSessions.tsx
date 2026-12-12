@@ -1,7 +1,7 @@
 // Task Manager (held sessions), from the icon strip, More actions or a notice's Review: the `held` slice, which holds
 // whether the pane is open and what it lists and asks, its commands, and the Task Manager header and sortable table pane.
 // Only this module writes the slice.
-import type { VNode } from 'preact';
+import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { HeldView } from '@volant/shared/routes/heldRoutes';
 import { HELD_LIST, HELD_STOP } from '@volant/shared/routes/heldRoutes';
@@ -224,6 +224,18 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
       update({ stopping: null });
       void refresh();
     },
+    /**
+     * Another environment chosen: nothing of the one before shows or answers, its rows, Stop question and reads dropped, and the list is read
+     * from the one chosen.
+     */
+    reset: (): void => {
+      if (!slice.get().open) return;
+      sheet++;
+      refreshing = null;
+      stopTimer();
+      update({ rows: null, busy: false, listError: null, error: null, result: null, stopping: null });
+      void refresh();
+    },
     /** Stop confirmed: the server ends the session's process; the outcome shows, then the list is read again. */
     stop: async (): Promise<void> => {
       const opened = sheet;
@@ -261,12 +273,13 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
  * The Task Manager header bar in the main column. It has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
  * On a phone (`held` given) Sessions' Refresh is an icon button at its end, as Worktrees' is; elsewhere Refresh stays above the table.
  */
-export function renderTaskManagerHeader(held: HeldSessions | null = null): VNode {
+export function renderTaskManagerHeader(held: HeldSessions | null = null, switcher: ComponentChild = null): VNode {
   const state = held?.get() ?? null;
 
   return (
     <div class="header task-manager-header">
       <h2 class="task-manager-title">Task Manager</h2>
+      {switcher}
       {held === null || state === null || state.tab !== 'sessions' ? null : (
         <button type="button" class="icon task-manager-refresh" data-action="list-held-refresh" title="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
           <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>

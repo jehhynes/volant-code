@@ -5,6 +5,10 @@
 import type { Post } from '../connection/call.js';
 import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { credentialsOf, environmentUrl } from '../connection/environment.js';
+import { EnvironmentSwitcher } from '../connection/dialogEnvironment.js';
+import { ProjectBar } from '../list/projectBar.js';
+import type { DialogEnvironment } from '../connection/dialogEnvironment.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
 import { renderTaskManagerHeader, TaskManagerPane } from '../console/heldSessions.js';
 import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
@@ -73,6 +77,12 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly environmentsDialog: EnvironmentsDialog;
   readonly environments: PageEnvironments;
   readonly post: Post;
+  /** The connection of the environment whose header the list shows, on which its toggles and the bell act. */
+  headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;
+  /** The environment Task Manager, the worktree browser and New session show, and its switcher's choices. */
+  readonly dialogEnvironment: DialogEnvironment;
+  /** Shows another project, leaving a work item of an environment that does not run it. */
+  openProject(key: string): void;
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
   /** The worktree browser, in the list's column and the conversation's place while open. */
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get' | 'back' | 'SideHead' | 'List' | 'MainBody'>;
@@ -82,7 +92,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked' | 'headerOf' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing'>;
   readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -149,7 +159,29 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** Whether the maximized column covers the page beside the icon strip, the list a drawer meanwhile: the column shows and is maximized. */
   const covered = (): boolean => layout.maximized() && shownNow().side;
   /** Reads the server log, one function for every draw, so a draw does not start the log's read again. */
-  const readLog: typeof fetch = (...args) => ports.fetch(...args);
+  /** Reads the server log of the environment Task Manager shows. */
+  const readLog: typeof fetch = (input, init) => {
+    const environment = header.dialogEnvironment.client().environment;
+
+    return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
+  };
+  /** The environment switcher of Task Manager and New session. */
+  const switcher = (): ComponentChild => h(EnvironmentSwitcher, { choice: header.dialogEnvironment });
+  /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
+  const headerDialogs = (): ComponentChild => {
+    const shownIn = header.dialogEnvironment.client();
+
+    return h(HeaderDialogs, {
+      dialogs: header.dialogs,
+      newSession: header.newSession,
+      restart: header.restart,
+      header: listed.get().header,
+      local: header.headerLink().local(),
+      environmentsDialog: header.environmentsDialog,
+      environments: header.environments,
+      newIn: { switcher: h(EnvironmentSwitcher, { choice: header.dialogEnvironment, disabled: header.newSession.get().busy }), header: listed.headerOf(shownIn.environment.address), local: shownIn.link.local() },
+    });
+  };
   // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
   const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
   /** The list's header and its dialogs for the server's latest header and list. */
@@ -157,7 +189,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     createPortal(
       h(Fragment, null, h(ListHeader, {
         list: listed,
-        connection: link,
+        connection: header.headerLink(),
         now: ports.now(),
         // The pin shows only where it changes the list: with no work item open the list is a column either way, and under the maximized
         // column a drawer either way.
@@ -176,10 +208,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         openEnvironments: header.environmentsDialog.open,
       }),
       // Each added environment that is not live, under the list header (environmentsDialog.tsx).
-      h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open })),
+      h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open }),
+      // The project switcher and the open project's warnings (projectBar.tsx).
+      h(ProjectBar, { list: { projects: listed.projects, project: listed.project, managedTwice: listed.managedTwice, managing: listed.managing, openProject: header.openProject } })),
       hosts.sideHead,
     ),
-    createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local(), environmentsDialog: header.environmentsDialog, environments: header.environments }), hosts.listDialog),
+    createPortal(headerDialogs(), hosts.listDialog),
   ];
   /**
    * Shows a work item's current session: the dropdown's row or the note's button of the shown work item shows it in place, from an earlier
@@ -269,7 +303,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     if (settingsOpen) {
       return [
         createPortal(barFrame(header.settings.SideHead()), hosts.sideHead),
-        createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local(), environmentsDialog: header.environmentsDialog, environments: header.environments }), hosts.listDialog),
+        createPortal(headerDialogs(), hosts.listDialog),
         createPortal(barFrame(header.settings.MainHead()), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
@@ -291,9 +325,14 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     if (taskManager) {
       return tree(
-        barFrame(renderTaskManagerHeader(isPhone() ? header.held : null)),
+        barFrame(renderTaskManagerHeader(isPhone() ? header.held : null, switcher())),
         null,
-        { id: 'task-manager', classes: ['task-manager-pane'], content: h(TaskManagerPane, { held: header.held, fetch: readLog, onOpenWorkItem: openWorkItem, phone: isPhone(), sheet: logSheet }) },
+        {
+          id: 'task-manager',
+          classes: ['task-manager-pane'],
+          // Keyed by its environment, so its log reads anew from another.
+          content: h(TaskManagerPane, { key: header.dialogEnvironment.client().environment.address, held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }),
+        },
         null,
       );
     }

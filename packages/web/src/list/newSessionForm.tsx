@@ -1,4 +1,5 @@
 // The New session form, drawn from the `newSession` slice (newSession.ts), with the folder browser over it.
+import type { ComponentChild } from 'preact';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { GrowingText } from '../dialogs/grow.js';
@@ -43,7 +44,7 @@ function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; labe
  * optional First message, Run as once there is one, and More options' Run a schedule now, which hides the other fields; or the folder browser
  * over it. With no repository listed, Folder alone shows, saying where to add them. `local`: whether the page is this computer's.
  */
-export function NewSessionForm({ session, header, local }: { session: NewSession; header: PageHeader | null; local: boolean }) {
+export function NewSessionForm({ session, header, local, switcher = null }: { session: NewSession; header: PageHeader | null; local: boolean; switcher?: ComponentChild }) {
   const form = session.get();
   const dismiss = (): void => session.close();
   const escape = (): void => {
@@ -67,6 +68,7 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
   return (
     <Frame
       title="New session"
+      lead={switcher}
       dismiss={dismiss}
       escape={escape}
       focus=".dialog-prompt"

@@ -27,6 +27,8 @@ export function shownClient(environments: Pick<PageEnvironments, 'own' | 'of' | 
   const current = (): EnvironmentClient => {
     const named = address();
 
+    // An environment removed while chosen: the selection forgets it (pageFeatures.ts); meanwhile the page's own answers, whose commands name
+    // no work item of the one removed, since its session was cleared with the choice.
     return (named === null ? null : environments.of(named)) ?? environments.own;
   };
   const link: ConnectionSlice = {

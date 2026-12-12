@@ -51,8 +51,6 @@ export interface StreamOwners {
   readonly seen: Pick<SeenMarks, 'unreadAgain' | 'report'>;
   /** The page's own environment named its ID: what the device kept by bare IDs becomes that environment's (keptKeys.ts). */
   ownId(id: string): void;
-  /** A message another environment did not send goes back to its work item's kept draft there, by the work item's key (`itemKey`). */
-  giveBackElsewhere(item: string, text: string): void;
   readonly settings: Pick<Settings, 'reload'>;
   readonly toast: Pick<Toast, 'show'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
@@ -168,8 +166,9 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
       const id = link.id();
 
-      if (data.type === 'message' && data.message.delivery === 'not-sent' && data.giveBack === true && data.message.workItemId !== null && id !== null) {
-        owners.giveBackElsewhere(`${id}/${data.message.workItemId}`, data.message.text);
+      // A message this page sent there, or one the server gives back, goes back below that work item's draft, as for the one shown.
+      if (data.type === 'message' && data.message.delivery === 'not-sent' && data.message.workItemId !== null && id !== null) {
+        composer.notSent(data.message, data.message.error ?? 'Your message was not sent. Try again.', data.giveBack === true, `${id}/${data.message.workItemId}`);
       }
 
       return true;
@@ -208,6 +207,13 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
     if (reconnected) {
       rebound = false;
+    }
+
+    // A work item opened from an address or an alert shows with its project.
+    if (type === 'hello' && scope?.workItemId != null) {
+      const project = list.projectOf(environment.address);
+
+      if (project !== null && list.project() !== project.key) list.openProject(project.key);
     }
 
     // The work item being opened has come: its conversation replaces the placeholder.

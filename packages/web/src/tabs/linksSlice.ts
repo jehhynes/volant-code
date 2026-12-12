@@ -177,6 +177,11 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
      * the links it gained. A new row's selection is its pull request's in Ready for review (`review`), else its first. True when it followed
      * another row.
      */
+    /**
+     * The page shows another environment's work items: the link tabs kept in this page by work item ID are the one before's, so they go, and
+     * each work item's come back from what the device keeps (tabSets.ts), which names its environment.
+     */
+    forgetItems: (): void => slice.set({ ...slice.get(), followed: NONE, kept: new Map() }),
     follow: (row: PageRow | null, review: boolean): boolean => {
       const now = followed();
       const item = frameItem(row);

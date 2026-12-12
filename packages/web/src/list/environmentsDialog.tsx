@@ -38,7 +38,7 @@ export function environmentState(view: ConnectionView): string {
 }
 
 /** Adds the `environmentsDialog` slice: the add form's address, code and pairing. */
-export function environmentsDialog(store: Store, deps: { environments: PageEnvironments; storage: EnvironmentStorage; requests: RequestDeps; dialogs: HeaderDialog }) {
+export function environmentsDialog(store: Store, deps: { environments: PageEnvironments; storage: EnvironmentStorage; requests: RequestDeps; dialogs: HeaderDialog; removed?: (address: string) => void }) {
   const slice = store.own<'environmentsDialog', EnvironmentsForm>('environmentsDialog', EMPTY);
   const keep = (): void => keepEnvironments(deps.storage, deps.environments.all().map((one) => one.environment));
 
@@ -94,6 +94,7 @@ export function environmentsDialog(store: Store, deps: { environments: PageEnvir
     /** Stops reaching an environment and forgets it on this device; it works while the environment is off. */
     remove: (address: string): void => {
       deps.environments.remove(address);
+      deps.removed?.(address);
       keep();
     },
   };
@@ -147,7 +148,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
   );
 }
 
-/** The list's notice for each added environment that is not live: its address, what is wrong and what fixes it; none while all are. */
+/** The list's notice for each added environment that is not live: its address, that its work items are hidden, what is wrong and what fixes it; none while all are. */
 export function EnvironmentNotices({ environments, open }: { environments: Pick<PageEnvironments, 'all'>; open(): void }) {
   const failing = environments.all().filter(({ environment, link }) => !environment.own && !['live', 'connecting', 'reconnecting'].includes(link.view().state));
 
@@ -158,7 +159,7 @@ export function EnvironmentNotices({ environments, open }: { environments: Pick<
           <button type="button" class="link" data-action="environment-notice" onClick={open}>
             {environment.address}
           </button>
-          : {environmentState(link.view())}
+          : its work items are not shown. {environmentState(link.view())}
         </li>
       ))}
     </ul>

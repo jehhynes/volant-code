@@ -60,7 +60,8 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
     'abort',
     owners.opened.subscribe((_item, before) => {
       for (const key of placed) {
-        if (before !== null && key.startsWith(`${before} `)) placed.delete(key);
+        // A key starts with its environment's ID and a slash (`scrollScope`), then the work item.
+        if (before !== null && key.replace(/^[^ ]*\//, '').startsWith(`${before} `)) placed.delete(key);
       }
     }),
   );
@@ -88,7 +89,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
 
   /** Brings a conversation put in the pane host to where it was left in this page, else to its kept place, else to its end. */
   const place = (w: number | null, sessionId: string): void => {
-    const conversation = `${w ?? ''} ${sessionId}`;
+    const conversation = `${owners.scope?.() ?? ''}${w ?? ''} ${sessionId}`;
     const kept = left !== null && left.conversation === conversation ? left : null;
     const key = placeKey(w, sessionId);
     const stored = key === null || placed.has(key) ? undefined : parseScrolls(storage.read(SCROLL_KEY))[key];
@@ -150,7 +151,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
       return () => {
         // Another tab or a pool ticket took the conversation's place in the same work item: it comes back there.
         if (showing && session.scope()?.workItemId === workItemId && (!tabs.homeChosen() || pool.shown() !== null)) {
-          left = { conversation: `${workItemId ?? ''} ${sessionId}`, pinned, top: panel.scrollTop };
+          left = { conversation: `${owners.scope?.() ?? ''}${workItemId ?? ''} ${sessionId}`, pinned, top: panel.scrollTop };
         }
 
         if (showing) keep(key);

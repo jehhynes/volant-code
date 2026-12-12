@@ -50,7 +50,7 @@ export interface BrowserHistory {
   /** Switches to the work items list on a phone (from the bottom bar), closing Task Manager and reconciling history entries. */
   showList(): void;
   /** The work item shown was deleted: a phone shows the list, as after Back, and neither Forward nor an installed app started again opens it. */
-  deleted(workItemId: number): void;
+  deleted(workItemId: number, environmentId?: string | null): void;
   /** In the page's tree: puts the route of what it drew in the address and keeps it on this device, once the work item asked for shows. */
   Route(): null;
 }
@@ -246,8 +246,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       dropConversationEntry();
     }
   };
-  const deleted = (workItemId: number): void => {
-    const place = placeOf({ w: workItemId, e: wantedId() });
+  const deleted = (workItemId: number, environmentId: string | null = wantedId()): void => {
+    const place = placeOf({ w: workItemId, e: environmentId });
 
     gone.add(place);
 

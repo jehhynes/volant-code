@@ -6,6 +6,8 @@ import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
 import type { ListSlice } from './listSlice.js';
+import { rowKey } from './listState.js';
+import type { ListRow } from './listState.js';
 
 /** The search box searches once it holds this many characters. */
 export const SEARCH_MINIMUM = 3;
@@ -67,12 +69,21 @@ export function filterGroups(groups: readonly PageGroup[], filter: string, older
   }
 
   return groups.flatMap((group) => {
-    const listed = new Set(group.rows.map((row) => row.workItemId));
-    const all = group.key === 'done' ? [...group.rows, ...older.filter((row) => !listed.has(row.workItemId))] : group.rows;
+    const listed = new Set(group.rows.map(rowKey));
+    const all = group.key === 'done' ? [...group.rows, ...older.filter((row) => !listed.has(rowKey(row)))] : group.rows;
     const rows = all.filter((row) => matches(row.search, filter));
 
     return rows.length === 0 ? [] : [{ ...group, rows }];
   });
+}
+
+/** An environment Done search asks: its address, its ID and name, whether it is the page's own, and its commands. */
+export interface SearchTarget {
+  readonly own: boolean;
+  readonly address: string;
+  readonly id: string | null;
+  readonly name: string;
+  readonly post: Post;
 }
 
 /** The search's state: the box, what it applied, its range, and the rows the server found before the Done list. */
@@ -84,7 +95,7 @@ export interface Search {
   readonly filter: string;
   /** An index of `RANGES`. */
   readonly range: number;
-  readonly older: readonly PageRow[];
+  readonly older: readonly ListRow[];
   readonly more: boolean;
   readonly pending: boolean;
   readonly error: string | null;
@@ -96,7 +107,9 @@ export const NO_SEARCH: Search = { open: false, query: '', filter: '', range: 0,
  * Adds the search slice to the store; `list` gives the rows whose keys the box takes at once, read as it is typed in; `post` asks the server for
  * older Done rows, and `signal` ends the search's timer with the page.
  */
-export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe'>, post: Post, now: () => number, signal: AbortSignal) {
+export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe'>, post: Post, now: () => number, signal: AbortSignal, targets?: () => readonly SearchTarget[]) {
+  /** The environments searched: the open project's, else the one `post` reaches. */
+  const searched = (): readonly SearchTarget[] => targets?.() ?? [{ own: true, address: '', id: null, name: '', post }];
   const slice = store.own<'search', Search>('search', NO_SEARCH);
   const update = (change: Partial<Search>): void => slice.set({ ...slice.get(), ...change });
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -116,7 +129,8 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
   const repoSettings = (): string => {
     const header = list.get().header;
 
-    return header === null ? '' : JSON.stringify(header.repos);
+    // The environments searched too: another project or an environment gone or back asks again.
+    return header === null ? '' : JSON.stringify([header.repos, searched().map((one) => one.address)]);
   };
   let named = repoSettings();
   const unsubscribe = list.subscribe(() => {
@@ -126,13 +140,16 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
       return;
     }
 
-    const before = named;
-
     named = current;
 
-    if (before !== '' && slice.get().older.length > 0) {
-      void searchOlder();
+    // An answer asked of the environments before counts for nothing; the rows found further back go, and a search reaching past the list asks again.
+    run++;
+
+    if (slice.get().older.length > 0 || slice.get().pending) {
+      update({ older: [], pending: false, more: false, error: null });
     }
+
+    void searchOlder();
   });
 
   signal.addEventListener('abort', unsubscribe);
@@ -149,17 +166,27 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
 
     update({ pending: true });
 
-    const answer = await call(post, DONE_SEARCH, { text: filter.trim(), since: rangeSince(range, now()) });
+    const environments = searched();
+    const answers = await Promise.all(environments.map((one) => call(one.post, DONE_SEARCH, { text: filter.trim(), since: rangeSince(range, now()) })));
 
     if (asked !== run) {
       return;
     }
 
+    const failed = answers.flatMap((answer, at) => ('failed' in answer ? [`${environments.length > 1 ? `${environments[at]!.name}: ` : ''}${String(answer.failed.body['error'] ?? 'no answer')}`] : []));
+    // Each environment's rows, another's naming it, newest first by the done time each carries.
+    const rows = answers.flatMap((answer, at) => {
+      const one = environments[at]!;
+      const name = environments.length > 1 ? { environmentName: one.name } : {};
+
+      return 'failed' in answer ? [] : answer.value.rows.map((row): ListRow => (one.own ? { ...row, ...name } : { ...row, environment: one.address, environmentId: one.id ?? '', ...name }));
+    });
+
     update({
       pending: false,
-      error: 'failed' in answer ? `Volant Code could not search further back: ${String(answer.failed.body['error'] ?? 'no answer')}` : null,
-      older: 'failed' in answer ? [] : answer.value.rows,
-      more: 'value' in answer && answer.value.more,
+      error: failed.length === 0 ? null : `Volant Code could not search further back: ${failed.join('; ')}`,
+      older: environments.length > 1 ? rows.sort((a, b) => (a.order?.[0] ?? 0) - (b.order?.[0] ?? 0)) : rows,
+      more: answers.some((answer) => 'value' in answer && answer.value.more),
     });
   };
   /** Sets the filter, and the range when given, dropping the rows found for the one before, and asks the server again. */

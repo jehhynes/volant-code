@@ -1033,10 +1033,13 @@ export function composerFeature(
         giveBack(workItemId, words, 'refused' in answer ? answer.refused : answer.failed, true);
       }
     },
-    /** A not-sent event for a message no card took: its text goes back to its own work item's draft when it is this page's or the server gives it back. */
-    notSent(message: MessageView, error: string, back: boolean): void {
+    /**
+     * A not-sent event for a message no card took: its text goes back to its own work item's draft when it is this page's or the server gives it
+     * back; `item` names that work item's key in another environment than the one shown.
+     */
+    notSent(message: MessageView, error: string, back: boolean, item?: string): void {
       if (sends.notSent(message, error, back)) {
-        giveBack(message.workItemId === null ? null : keyOf(message.workItemId), message.text, error, message.origin === 'voice');
+        giveBack(item ?? (message.workItemId === null ? null : keyOf(message.workItemId)), message.text, error, message.origin === 'voice');
       }
     },
     takeUnsent: (messageId: string): string | undefined => sends.takeUnsent(messageId),

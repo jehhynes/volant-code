@@ -94,10 +94,12 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
-  const rowAction = rowActions(store, ports, listed, session, toast);
+  const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
+  /** A row by its key: the list's, else a Done row a search found further back, which names its environment too. */
+  const rowOf = (key: string): ListRow | null => listed.rowByKey(key) ?? search.get().older.find((row) => rowKey(row) === key) ?? null;
   /** The key of the row of the work item open, or opening, in its environment; null with none or while the list lacks it. */
   const openRowKey = (): string | null => {
     const id = selection.pending() ?? session.scope()?.workItemId ?? null;
@@ -179,7 +181,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
    * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown.
    */
   const forRow = (key: string, run: () => void, opens = false): void => {
-    const row = listed.rowByKey(key);
+    const row = rowOf(key);
     if (row === null) return;
     const wanted = selection.wanted();
     // The environment that holds the row: its work item is the one shown only in the shown environment.
@@ -301,7 +303,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
    * default browser or a new tab.
    */
   const openLink = (key: string, which: string, external = false): void => {
-    const row = listed.rowByKey(key);
+    const row = rowOf(key);
     const url = row === null ? null : rowLink(row, which);
     const target = url === null ? null : tabUrl(url);
 
@@ -310,7 +312,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }
 
     if (external) {
-      if (connection.local()) {
+      // Only the page's own environment's computer opens a link for it; another environment's runs elsewhere.
+      if (connection.local() && (row as ListRow).environment === undefined) {
         openOnComputer(row, url);
       } else ports.openNewTab(target);
       return;
@@ -330,14 +333,14 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const openOutside = (row: PageRow, target: string): void => {
     const url = [row.url, ...row.links.map((link) => link.url)].find((one) => one !== '' && tabUrl(one) === target);
 
-    if (ports.standalone() && connection.local() && url !== undefined) {
+    if (ports.standalone() && connection.local() && (row as ListRow).environment === undefined && url !== undefined) {
       openOnComputer(row, url);
     } else {
       ports.openNewTab(target);
     }
   };
   /** The row the list draws selected: the pool ticket shown, else the work item opening or open. */
-  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (selection.pending() ?? session.scope()?.workItemId ?? null));
+  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : openRowKey());
 
   type Draft = Parameters<RowMenuActions['report']>[1];
   /**
@@ -396,13 +399,13 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const listActions: ListActions = {
     open: (key, workItemId) => {
       listFocus = key;
-      void selecting.select(workItemId, null, false, listed.rowByKey(key)?.environment ?? null);
+      void selecting.select(workItemId, null, false, rowOf(key)?.environment ?? null);
     },
     // A row's waiting questions open its work item at its oldest open card, within a few seconds of its conversation coming; in the background
     // session whose prompt they wait in, when the row names one.
     questions: (key, workItemId) => {
       listFocus = key;
-      const row = listed.rowByKey(key);
+      const row = rowOf(key);
       const background = row?.questionSession;
 
       cards.forRow(workItemId, selecting.select(workItemId, background ?? null, false, row?.environment ?? null));
@@ -543,7 +546,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
           held.close();
           worktrees.close();
           drawer.close();
-          listActions.open(key, listed.rowByKey(key)?.workItemId ?? -1);
+          listActions.open(key, rowOf(key)?.workItemId ?? -1);
         };
 
         if (settings.isOpen()) {
