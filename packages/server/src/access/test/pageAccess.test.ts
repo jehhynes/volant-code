@@ -77,15 +77,17 @@ describe("the page's cookie and the installed app", () => {
 });
 
 describe('PAIR_SCRIPT', () => {
-  // Runs the pairing page's script against a fake for its input: each call sets the value and caret as the browser would before `input`.
+  // Runs the pairing page's script against a fake for its input, which takes only `input` and `compositionend` listeners, as Android sends no
+  // key events: each call sets the value and caret as the browser would before the event, an `input` with its `inputType` and `isComposing`.
   function codeBox() {
+    type Event = { inputType?: string; isComposing?: boolean };
+    const listeners = new Map<string, (event: Event) => void>();
     const input = {
       value: '',
       selectionStart: 0 as number | null,
-      listener: (_event: { isComposing: boolean }) => {},
-      addEventListener(type: string, listener: (event: { isComposing: boolean }) => void) {
-        expect(type).toBe('input');
-        input.listener = listener;
+      addEventListener(type: string, listener: (event: Event) => void) {
+        expect(['input', 'compositionend']).toContain(type);
+        listeners.set(type, listener);
       },
       setSelectionRange(start: number, end: number) {
         expect(end).toBe(start);
@@ -94,49 +96,77 @@ describe('PAIR_SCRIPT', () => {
     };
 
     runInNewContext(PAIR_SCRIPT, { document: { querySelector: (selector: string) => (selector === 'input[name=code]' ? input : null) } });
-    return (value: string, caret = value.length, isComposing = false) => {
+
+    const fire = (type: string, event: Event) => (value: string, caret = value.length) => {
       input.value = value;
       input.selectionStart = caret;
-      input.listener({ isComposing });
+      listeners.get(type)!(event);
       return [input.value, input.selectionStart];
     };
+    const type = (value: string, caret = value.length, inputType = 'insertText') => fire('input', { inputType, isComposing: false })(value, caret);
+
+    return Object.assign(type, { composing: fire('input', { inputType: 'insertCompositionText', isComposing: true }), composed: fire('compositionend', {}) });
   }
 
-  it('upper-cases the code and adds the dash after the fourth character as it is typed', () => {
+  it('upper-cases the code and adds the dash once the fourth character is typed', () => {
     const type = codeBox();
 
     expect(type('abc')).toEqual(['ABC', 3]);
-    expect(type('ABCd')).toEqual(['ABCD', 4]);
-    expect(type('ABCDe')).toEqual(['ABCD-E', 6]);
+    expect(type('ABCd')).toEqual(['ABCD-', 5]);
+    expect(type('ABCD-e')).toEqual(['ABCD-E', 6]);
     expect(type('ABCD-EFGHJ')).toEqual(['ABCD-EFGH', 9]);
+    // A dash or space typed after the dash the script put in stays one dash; typed before it, it becomes the dash.
+    expect(type('ABCD--')).toEqual(['ABCD-', 5]);
+    expect(type('ABCD- ')).toEqual(['ABCD-', 5]);
+    expect(codeBox()('abcd-')).toEqual(['ABCD-', 5]);
+    expect(codeBox()('abcd ')).toEqual(['ABCD-', 5]);
+  });
+
+  it('formats as an Android keyboard types, with no key events, once it ends a composed word, and takes the dash or space that ends it', () => {
+    const type = codeBox();
+
+    // A word being composed is the keyboard's: rewriting it can make the keyboard type it again.
+    expect(type.composing('a')).toEqual(['a', 1]);
+    expect(type.composing('abcde')).toEqual(['abcde', 5]);
+    expect(type.composed('abcde')).toEqual(['ABCD-E', 6]);
+    // A typed dash ends the word, then is inserted.
+    const dash = codeBox();
+
+    expect(dash.composing('abcd')).toEqual(['abcd', 4]);
+    expect(dash.composed('abcd')).toEqual(['ABCD-', 5]);
+    expect(dash('ABCD--')).toEqual(['ABCD-', 5]);
+    expect(dash.composing('ABCD-efgh')).toEqual(['ABCD-efgh', 9]);
+    expect(dash.composed('ABCD-efgh')).toEqual(['ABCD-EFGH', 9]);
   });
 
   it('drops spaces, dashes and other characters from a paste and keeps 8', () => {
     const type = codeBox();
 
-    expect(type(' abcd efgh ')).toEqual(['ABCD-EFGH', 9]);
-    expect(type('a-b c.d_e/f g h j k')).toEqual(['ABCD-EFGH', 9]);
+    expect(type(' abcd efgh ', 11, 'insertFromPaste')).toEqual(['ABCD-EFGH', 9]);
+    expect(type('a-b c.d_e/f g h j k', 19, 'insertFromPaste')).toEqual(['ABCD-EFGH', 9]);
   });
 
   it('keeps the caret after the same characters on a backspace or an edit in the middle', () => {
     const type = codeBox();
 
-    // Backspace over the dash puts it back, the caret before it.
-    expect(type('ABCDEFGH', 4)).toEqual(['ABCD-EFGH', 4]);
+    // Backspace over the dash the script put in after four characters takes it out, so the next one takes the fourth.
+    expect(type('ABCD', 4, 'deleteContentBackward')).toEqual(['ABCD', 4]);
+    expect(type('ABC', 3, 'deleteContentBackward')).toEqual(['ABC', 3]);
+    // Backspace over the dash between both halves puts it back, the caret before it.
+    expect(type('ABCDEFGH', 4, 'deleteContentBackward')).toEqual(['ABCD-EFGH', 4]);
     // Backspace over the character after the dash.
-    expect(type('ABCD-FGH', 5)).toEqual(['ABCD-FGH', 5]);
+    expect(type('ABCD-FGH', 5, 'deleteContentBackward')).toEqual(['ABCD-FGH', 5]);
     // Backspace over the second character.
-    expect(type('ACD-EFGH', 1)).toEqual(['ACDE-FGH', 1]);
+    expect(type('ACD-EFGH', 1, 'deleteContentBackward')).toEqual(['ACDE-FGH', 1]);
     // A character typed before the dash pushes the rest along.
     expect(type('ABXCD-EFG', 3)).toEqual(['ABXC-DEFG', 3]);
     expect(type('ABCDX-EFG', 5)).toEqual(['ABCD-XEFG', 6]);
   });
 
-  it('leaves a value it would not change, and one still being composed, alone', () => {
+  it('leaves a value it would not change alone', () => {
     const type = codeBox();
 
     expect(type('ABCD-E', 2)).toEqual(['ABCD-E', 2]);
-    expect(type('abc', 3, true)).toEqual(['abc', 3]);
   });
 });
 
