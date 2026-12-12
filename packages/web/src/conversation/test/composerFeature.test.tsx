@@ -503,7 +503,7 @@ describe('the composer in the page\'s layout', () => {
 
   it('sizes a box drawn while another tab hid it again when the conversation shows', () => {
     let home = true;
-    const { box, page, layoutRoot, typeIn, composer, close } = start({}, { page: { homeChosen: () => home } });
+    const { box, page, layoutRoot, typeIn, composer, close } = start({}, { page: { homeShown: () => home, homeChosen: () => home } });
     const tree = document.createElement('div');
     /** The page's draw: the root's class from the composer's `hidden`, then the composer's place in the page's tree. */
     const draw = (): void => {
@@ -785,7 +785,7 @@ describe("the composer's sends", () => {
     close();
   });
 
-  it('says Sent in its own line under a maximized column, where the composer still shows, and leaves the tab for files dropped there', async () => {
+  it('says Sent in the toast under a maximized column, which covers the composer, and leaves the tab for files dropped there', async () => {
     const showHome = vi.fn();
     const { fetch } = heldFetch();
     // The column covers the Chat tab, which stays the one chosen.
@@ -795,8 +795,8 @@ describe("the composer's sends", () => {
     key('Enter');
     await flush();
     expect(sends().map((one) => one['text'])).toEqual(['Over the diff']);
-    expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(false);
-    expect(said()).toBeNull();
+    expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
+    expect(said()).toBe('Sent. Its reply shows on the Chat tab.');
 
     const dropped = new Event('drop', { bubbles: true, cancelable: true });
 

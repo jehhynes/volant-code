@@ -86,6 +86,8 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   };
   let onPhone = phone;
   let chat = composerShown;
+  /** Whether the History and Artifacts column is maximized over the conversation, its composer too. */
+  let maximized = false;
   const layout = pageLayout(store, document.createElement('div'), { wanted: () => 1 }, () => onPhone);
   const media = { matches: touch, changed: [] as Array<() => void> };
   /** A session the page has taken but not drawn yet. */
@@ -109,7 +111,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       connection: { connected: () => shown.get().connected, key: () => 'pk', state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
       selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
       layout,
-      tabs: { homeShown: () => chat, homeChosen: () => chat, showHome: () => {} },
+      tabs: { homeShown: () => chat && !maximized, homeChosen: () => chat, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
     },
@@ -179,6 +181,11 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     /** The Chat tab, whose composer shows, or another tab is chosen. */
     chatTab: (value: boolean): void => {
       chat = value;
+      draw();
+    },
+    /** The column is maximized over the conversation, or restored. */
+    maximize: (value: boolean): void => {
+      maximized = value;
       draw();
     },
     /** The page takes the phone's layout or a wider one. */
@@ -868,6 +875,28 @@ describe('the hold-to-talk button', () => {
   });
 
   describe('while the composer shows', () => {
+    it('uses its own line, not the box, while the maximized column covers the composer, and never shows the composer', async () => {
+      const { pointer, type, box, line, sends, composer, button, maximize, close } = start({}, { composerShown: true, phone: false });
+
+      type('draft');
+      maximize(true);
+      expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([true, HOLD_NAME]);
+      pointer('pointerdown');
+      FakeRecognition.last!.listen();
+      FakeRecognition.last!.hear(['open the logs', true]);
+      await flush();
+      expect([composer.dictating(), composer.hidden(), line()!.textContent, box.value]).toEqual([false, true, 'open the logs', 'draft']);
+      pointer('pointerup');
+      FakeRecognition.last!.end();
+      await flush();
+      expect([sends.map((one) => one['text']), box.value, composer.hidden()]).toEqual([['open the logs'], 'draft', true]);
+
+      // Restored, the composer shows, and a hold goes into its box again.
+      maximize(false);
+      expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([false, HOLD_NAME_BOX]);
+      close();
+    });
+
     it('dictates into the box as its mic does, and on release sends the whole box, the words still being heard as they are', async () => {
       const { pointer, type, box, line, sends, mic, button, close } = start({}, { composerShown: true, phone: false });
       const live = () => document.querySelector<HTMLElement>('.live-words')!;

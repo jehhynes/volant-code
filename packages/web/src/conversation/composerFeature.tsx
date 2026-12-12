@@ -304,16 +304,17 @@ export function composerFeature(
     draw();
   };
   /**
-   * Whether no conversation shows, so neither does the composer: a pool ticket, or another tab where the tabs fold into the conversation's
-   * while dictation is off; a work item being opened opens on the Chat tab there, so its composer keeps its place meanwhile.
+   * Whether no conversation shows, so neither does the composer: a pool ticket, or, while dictation is off, another tab where the tabs fold
+   * into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Chat tab there, so its
+   * composer keeps its place meanwhile.
    */
   const hidden = (): boolean =>
-    parts().links.pool.row() !== null || (session.scope() !== null && selection.placeholder() === null && !tabs.homeChosen() && slice.get().dictation === 'off');
+    parts().links.pool.row() !== null || (session.scope() !== null && selection.placeholder() === null && !tabs.homeShown() && slice.get().dictation === 'off');
   /** A message sent from another tab leaves that tab shown, with a short line that it went. */
   const confirmSent = (): void => {
     clearTimeout(sentTimer);
 
-    // Where the tabs fold into the conversation's, the composer hides off the Chat tab, so the toast says it there.
+    // Where the composer hides, off the Chat tab where the tabs fold into the conversation's or under the maximized column, the toast says it.
     if (hidden()) {
       set({ sent: false });
       showToast(SENT, 'info');
@@ -802,9 +803,10 @@ export function composerFeature(
   fileDrop(
     host,
     canAttach,
-    // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show.
+    // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show; under the maximized
+    // column the Chat tab is chosen already, and the column keeps its tab.
     (picked) => {
-      if (hidden() && canAttach()) {
+      if (hidden() && !tabs.homeChosen() && canAttach()) {
         tabs.showHome();
       }
 
