@@ -225,8 +225,9 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
 
     const row = async () => (await rows()).find((one) => one.workItemId === workItemId);
 
-    // Acme's view says Volant Code holds the session, so the row offers Stop session and shows it running.
-    await vi.waitFor(async () => expect((await row())?.actions.map((action) => action.id)).toContain('stop'));
+    // Acme's view says Volant Code holds the session, so the row offers Stop session and shows it running. The list comes from the worker's
+    // first build, which waits on the worker loading @volant/server; on a macOS runner that took over a second.
+    await vi.waitFor(async () => expect((await row())?.actions.map((action) => action.id)).toContain('stop'), { timeout: 10_000 });
     expect((await row())?.mark?.kind).toBe('running');
     expect((app.services.snapshot() as Snapshot).providers.map(({ id: one, label }) => [one, label])).toEqual([['acme', 'Acme']]);
 
