@@ -582,9 +582,12 @@ describe('Store', () => {
     store.work.linkWorktree({ ticketId: ticket.id, path: '/work/Wt-d/', branch: '1-d', linkedBy: 'report', linkedAt: 0 });
     expect(use(store.work.workItemsAtWorktrees(['/work/Wt-d'], 'linux'), '/work/Wt-d')).toEqual({ id: newer.id, title: 'One' });
     expect(use(store.work.workItemsAtWorktrees(['/work/wt-d'], 'linux'), '/work/wt-d')).toBeNull();
+    // macOS compares as Linux does: a case-sensitive volume can hold both spellings, and these paths decide what a paired device may open.
+    expect(use(store.work.workItemsAtWorktrees(['/work/Wt-d'], 'darwin'), '/work/Wt-d')).toEqual({ id: newer.id, title: 'One' });
+    expect(use(store.work.workItemsAtWorktrees(['/work/wt-d'], 'darwin'), '/work/wt-d')).toBeNull();
   });
 
-  it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
+  it('tells apart worktree paths that differ only in case on Linux', () => {
     const store = migrated.open();
     const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null }) as const;
@@ -593,10 +596,10 @@ describe('Store', () => {
     const upperItem = store.work.insertWorkItem(item(upper.id, 1));
     // The newer work item is at the other path, so a case-insensitive match would find it first.
     store.work.insertWorkItem(item(lower.id, 2));
-    store.work.linkWorktree({ ticketId: upper.id, path: '/work/Feature', branch: null, linkedBy: 'report', linkedAt: 0 });
-    store.work.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report', linkedAt: 0 });
+    store.work.linkWorktree({ ticketId: upper.id, path: '/work/Feature', branch: null, linkedBy: 'report', linkedAt: 0 }, 'linux');
+    store.work.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report', linkedAt: 0 }, 'linux');
 
-    expect(use(store.work.workItemsAtWorktrees(['/work/Feature']), '/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
+    expect(use(store.work.workItemsAtWorktrees(['/work/Feature'], 'linux'), '/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
   });
 
   it("keeps a work item's web page tabs, replaces them whole, reads a malformed closed list as none, and drops them with the work item", () => {

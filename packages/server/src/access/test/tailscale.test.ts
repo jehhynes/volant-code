@@ -17,9 +17,10 @@ const STATUS = `{
 const result = (over: Partial<ExecResult>): ExecResult => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false, ...over });
 
 /** An exec that answers each file from `answers`, recording the calls. */
-function fakeExec(answers: Record<string, ExecResult>, calls: string[][]): Exec {
-  return async (file, args) => {
+function fakeExec(answers: Record<string, ExecResult>, calls: string[][], envs: Array<Record<string, string> | undefined> = []): Exec {
+  return async (file, args, options) => {
     calls.push([file, ...args]);
+    envs.push(options.env);
     return answers[file] ?? result({ code: null, missing: true });
   };
 }
@@ -32,13 +33,24 @@ describe('tailscaleIdentity', () => {
     expect(calls).toEqual([['tailscale', 'status', '--json']]);
   });
 
-  it('tries the Windows install folder when tailscale is not on PATH, and only on Windows', async () => {
-    const calls: string[][] = [];
+  it("tries the Windows install folder or the macOS app's CLI when tailscale is not on PATH, and nothing more on Linux", async () => {
     const windows = 'C:\\Program Files\\Tailscale\\tailscale.exe';
+    const mac = '/Applications/Tailscale.app/Contents/MacOS/Tailscale';
 
-    expect(await tailscaleIdentity(fakeExec({ [windows]: result({ stdout: STATUS }) }, calls), 'win32')).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
-    expect(calls.map((call) => call[0])).toEqual(['tailscale', windows]);
-    expect(await tailscaleIdentity(fakeExec({ [windows]: result({ stdout: STATUS }) }, []), 'linux')).toEqual({ error: 'the tailscale command was not found' });
+    // The macOS app's executable is told to act as the CLI, since a server started at login has no terminal.
+    for (const [platform, installed, env] of [['win32', windows, undefined], ['darwin', mac, { TAILSCALE_BE_CLI: '1' }]] as const) {
+      const calls: string[][] = [];
+      const envs: Array<Record<string, string> | undefined> = [];
+
+      expect(await tailscaleIdentity(fakeExec({ [installed]: result({ stdout: STATUS }) }, calls, envs), platform)).toEqual({ host: 'pc.tail1234.ts.net', login: 'alex@example.com' });
+      expect(calls.map((call) => call[0])).toEqual(['tailscale', installed]);
+      expect(envs).toEqual([undefined, env]);
+    }
+
+    const calls: string[][] = [];
+
+    expect(await tailscaleIdentity(fakeExec({ [windows]: result({ stdout: STATUS }), [mac]: result({ stdout: STATUS }) }, calls), 'linux')).toEqual({ error: 'the tailscale command was not found' });
+    expect(calls.map((call) => call[0])).toEqual(['tailscale']);
   });
 
   it('says why when tailscale fails, is stopped, has no MagicDNS name, names no owner, or prints no JSON', async () => {

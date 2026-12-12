@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MemorySampler, killTree, procTable, treeOf, windowsTable } from '../processes.js';
+import { MemorySampler, killTree, procTable, psTable, treeOf, windowsTable } from '../processes.js';
 import type { ProcessRow, RunFile } from '../processes.js';
 import { until } from './hostFixtures.js';
 
@@ -81,6 +81,41 @@ describe('procTable', () => {
   });
 });
 
+/** `ps -ax -o pid=,ppid=,rss=,stat=,lstart=` as macOS prints it in the C locale and UTC. */
+const PS = [
+  '    1     0  13616 Ss   Thu Dec  3 08:00:01 2026',
+  '  610     1   4512 S    Sat Dec 12 09:15:42 2026',
+  '  611   610  88004 S+   Sat Dec 12 09:15:43 2026',
+  '  612   611      0 Z+   Sat Dec 12 09:15:44 2026',
+  '  613   611   1200 R+   Sat Dec 12 23:59:59 2026',
+  'ps: junk',
+  '',
+].join('\n');
+
+
+describe('psTable', () => {
+  it('reads parent, start time and resident memory from one ps in the C locale, skipping zombies and other lines', async () => {
+    const calls: Array<[string, string[]]> = [];
+    const at = (y: number, mo: number, d: number, h: number, mi: number, se: number) => String(Date.UTC(y, mo - 1, d, h, mi, se) / 1000);
+
+    expect(await psTable(fakeRun({ code: 0, stdout: PS }, '/usr/bin/env', calls))).toEqual([
+      row(1, 0, at(2026, 12, 3, 8, 0, 1), 13616 * 1024),
+      row(610, 1, at(2026, 12, 12, 9, 15, 42), 4512 * 1024),
+      row(611, 610, at(2026, 12, 12, 9, 15, 43), 88004 * 1024),
+      row(613, 611, at(2026, 12, 12, 23, 59, 59), 1200 * 1024),
+    ]);
+    expect(calls).toEqual([['/usr/bin/env', ['LC_ALL=C', 'TZ=UTC', '/bin/ps', '-ax', '-o', 'pid=,ppid=,rss=,stat=,lstart=']]]);
+    expect(await psTable(fakeRun({ code: 1, stderr: 'ps: illegal option\n' }, '/usr/bin/env'))).toEqual({ error: 'ps: illegal option' });
+    expect(await psTable(fakeRun({ code: null }, '/usr/bin/env'))).toEqual({ error: 'ps exited with code null.' });
+  });
+
+  it.runIf(process.platform === 'darwin')('lists this process under its parent on macOS', async () => {
+    const rows = await psTable();
+
+    expect(Array.isArray(rows) && rows.find((one) => one.pid === process.pid)).toMatchObject({ ppid: process.ppid, memoryBytes: expect.any(Number) as unknown });
+  });
+});
+
 describe('killTree', () => {
   it('runs taskkill on the tree on Windows and counts a process that is gone as ended', async () => {
     const calls: Array<[string, string[]]> = [];
@@ -120,6 +155,29 @@ describe('killTree', () => {
 
     expect(await killTree(10, 'linux', fakeRun({ code: 0 }, 'none'), signal, proc)).toBeNull();
     expect(signalled).toEqual([10, 12]);
+  });
+
+  it('reads the tree from ps on macOS, and each member again before signalling it, skipping one whose pid another process took or that is gone', async () => {
+    const calls: string[][] = [];
+    const lines = PS.split('\n');
+    // 611 is asked about after 610 is signalled; by then its PID belongs to a process started later, and 613 has exited.
+    const one = (pid: string) => (pid === '611' ? '  611     1    900 S    Sun Dec 13 00:00:05 2026\n' : pid === '613' ? '' : `${lines.find((line) => line.trim().startsWith(`${pid} `))}\n`);
+    const run: RunFile = (file, args) => {
+      calls.push([file, ...args]);
+      const pid = args[args.indexOf('-p') + 1];
+
+      return Promise.resolve(args.includes('-ax') ? { code: 0, stdout: PS, stderr: '' } : one(pid!) === '' ? { code: 1, stdout: '', stderr: '' } : { code: 0, stdout: one(pid!), stderr: '' });
+    };
+    const signalled: number[] = [];
+
+    expect(await killTree(610, 'darwin', run, (pid) => void signalled.push(pid))).toBeNull();
+    expect(signalled).toEqual([610]);
+    expect(calls).toEqual([
+      ['/usr/bin/env', 'LC_ALL=C', 'TZ=UTC', '/bin/ps', '-ax', '-o', 'pid=,ppid=,rss=,stat=,lstart='],
+      ...['610', '611', '613'].map((pid) => ['/usr/bin/env', 'LC_ALL=C', 'TZ=UTC', '/bin/ps', '-p', pid, '-o', 'pid=,ppid=,rss=,stat=,lstart=']),
+    ]);
+    expect(await killTree(610, 'darwin', fakeRun({ code: 1, stderr: 'ps: denied' }, '/usr/bin/env'), () => signalled.push(-1))).toEqual({ error: 'ps: denied' });
+    expect(signalled).toEqual([610]);
   });
 
   it('reports a signal it may not send, and ignores a process already gone', async () => {

@@ -30,11 +30,13 @@ describe('scriptFolder', () => {
 });
 
 describe('sameScript', () => {
-  it('matches either slash and any case only on Windows; elsewhere a backslash is part of a name', () => {
+  it('matches either slash only on Windows and any case on Windows and macOS; elsewhere a backslash is part of a name', () => {
     expect(sameScript('C:/Temp/Home/.volant/hook.mjs', 'c:\\temp\\home\\.volant\\hook.mjs', 'win32')).toBe(true);
     expect(sameScript('/tmp/Home/.volant/hook.mjs', '/tmp/home/.volant/hook.mjs', 'linux')).toBe(false);
     expect(sameScript('/tmp/a\\b/.volant/hook.mjs', '/tmp/a/b/.volant/hook.mjs', 'linux')).toBe(false);
     expect(sameScript('/tmp/home/.volant/hook.mjs', '/tmp/home/.volant/contract.mjs', 'win32')).toBe(false);
+    expect(sameScript('/Users/Me/.volant/hook.mjs', '/users/me/.volant/hook.mjs', 'darwin')).toBe(true);
+    expect(sameScript('/Users/a\\b/.volant/hook.mjs', '/Users/a/b/.volant/hook.mjs', 'darwin')).toBe(false);
   });
 });
 

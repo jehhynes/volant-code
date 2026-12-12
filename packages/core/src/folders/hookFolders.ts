@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, openSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, win32 } from 'node:path';
+import { caseKey } from '@volant/domain/git/pathCase';
 import { answers } from './answers.js';
 import { volantFolderOf } from './paths.js';
 
@@ -12,8 +13,8 @@ import { volantFolderOf } from './paths.js';
  */
 const SCRIPT = { win32: /^([A-Za-z]:\/.*\/\.volant)\/(?:hook|contract)\.mjs$/i, posix: /^(\/.*\/\.volant)\/(?:hook|contract)\.mjs$/ };
 
-/** A path as the platform compares it: with forward slashes and lower case on Windows, unchanged elsewhere. */
-const comparable = (path: string, platform: NodeJS.Platform) => (platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path);
+/** A path as the platform compares it: with forward slashes on Windows, and in lower case where case names no other file (`foldsPathCase`). */
+const comparable = (path: string, platform: NodeJS.Platform) => caseKey(platform === 'win32' ? path.replaceAll('\\', '/') : path, platform);
 
 /** Whether two hook script paths name one file under the platform's path rules. */
 export function sameScript(a: string, b: string, platform: NodeJS.Platform = process.platform): boolean {
@@ -44,7 +45,7 @@ export function serverRunning(volantFolder: string): Promise<boolean> {
   return answers(lockAddress(dirname(volantFolder)));
 }
 
-const sameFolder = (a: string, b: string) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b));
+const sameFolder = (a: string, b: string) => caseKey(resolve(a), process.platform) === caseKey(resolve(b), process.platform);
 
 /** Whether a Volant Code folder is the user's own, `~/.volant`, whose hook entries a server never removes, even its own when it stops. */
 export function isProfileFolder(volantFolder: string, home: string = homedir()): boolean {

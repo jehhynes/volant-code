@@ -122,7 +122,7 @@ describe('systemNotifier', () => {
     systemNotifier(() => {}, run, 'darwin', {}).notify([ALERT], true);
     systemNotifier(() => {}, run, 'darwin', {}).notify([ALERT], false);
     await settle();
-    expect(calls[0]).toEqual({ file: 'osascript', args: ['-e', 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv) sound name "default"\nend run', ALERT.title, 'Review, then approve'] });
+    expect(calls[0]).toEqual({ file: 'osascript', args: ['-e', 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv) sound name "Glass"\nend run', ALERT.title, 'Review, then approve'] });
     expect(calls[1]!.args[1]).not.toContain('sound');
   });
 });

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { lockAddress } from '@volant/core/folders/hookFolders';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { lockAddress as folderLockAddress } from './processLock.js';
+import { lockAddress as folderLockAddress, takeLock } from './processLock.js';
 
 /** How often the supervisor checks the server lock. */
 export const SUPERVISE_CHECK_MS = 2_000;
@@ -57,13 +57,18 @@ export function clearStopped(home: string): void {
 /**
  * The supervisor's own lock: a named pipe beside the server's on Windows, and on Linux an abstract socket named from the home folder's real path
  * (`lockAddress` of processLock.ts), which has no file to outlive a crashed supervisor, so no start ever has to remove one another holds.
+ * Elsewhere, as on macOS, a socket file in the Volant Code folder, which `holdSupervisorLock` guards with a flock.
  */
 export function supervisorAddress(home: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
     return `${lockAddress(home, 'win32')}-supervisor`;
   }
 
-  return folderLockAddress(home, 'supervisor', platform);
+  if (platform === 'linux') {
+    return folderLockAddress(home, 'supervisor', platform);
+  }
+
+  return join(volantFolderOf(home), 'supervisor.sock');
 }
 
 const STOP_LINE = 'stop';
@@ -108,17 +113,50 @@ function listenSupervisor(address: string, token: string, onStop: () => void): P
   });
 }
 
-/** Holds the supervisor lock of a Volant Code folder, or null when another supervisor holds it. A `stop` line with the token file's secret calls `onStop`. */
+/**
+ * Holds the supervisor lock of a Volant Code folder, or null when another supervisor holds it. A `stop` line with the token file's secret calls
+ * `onStop`. Where the lock is a socket file, which outlives a crashed supervisor, the supervisor first takes the flock `supervisor.lock` beside
+ * it, which the system releases with its process, so only one supervisor at a time removes a stale socket and listens; closing the socket
+ * releases the flock.
+ */
 export async function holdSupervisorLock(home: string, onStop: () => void): Promise<Server | null> {
   const token = randomBytes(24).toString('hex');
-  const socketServer = await listenSupervisor(supervisorAddress(home), token, onStop);
+  const folder = volantFolderOf(home);
+  const address = supervisorAddress(home);
 
-  if (socketServer !== null) {
-    const path = supervisorTokenPath(home);
+  mkdirSync(folder, { recursive: true });
 
-    mkdirSync(volantFolderOf(home), { recursive: true });
-    writeFileSync(`${path}.${process.pid}.tmp`, token, { mode: 0o600 });
-    renameSync(`${path}.${process.pid}.tmp`, path);
+  const guard = process.platform === 'win32' || process.platform === 'linux' ? null : await takeLock(folder, 'supervisor', 0);
+
+  if (guard === null && process.platform !== 'win32' && process.platform !== 'linux') {
+    return null;
+  }
+
+  let socketServer: Server | null = null;
+
+  try {
+    if (guard !== null) {
+      rmSync(address, { force: true });
+    }
+
+    socketServer = await listenSupervisor(address, token, onStop);
+
+    if (socketServer !== null) {
+      const path = supervisorTokenPath(home);
+
+      writeFileSync(`${path}.${process.pid}.tmp`, token, { mode: 0o600 });
+      renameSync(`${path}.${process.pid}.tmp`, path);
+    }
+  } catch (error) {
+    socketServer?.close();
+    await guard?.release();
+    throw error;
+  }
+
+  if (socketServer === null) {
+    await guard?.release();
+  } else if (guard !== null) {
+    socketServer.once('close', () => void guard.release());
   }
 
   return socketServer;

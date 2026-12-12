@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
+import { caseKey } from '@volant/domain/git/pathCase';
 
 /** The real path of `path`, with every link and junction on the way resolved; null when it does not exist. */
 export function realPath(path: string): Promise<string | null> {
@@ -56,8 +57,8 @@ export function realInsideSync(root: string, rel: string, options: InsideOptions
 }
 
 function contained(top: string, lexical: string, real: string, options: InsideOptions): boolean {
-  // Without links, the real path is the path as written, but for the case Windows ignores.
-  const direct = process.platform === 'win32' ? real.toLowerCase() === lexical.toLowerCase() : real === lexical;
+  // Without links, the real path is the path as written, but for the case Windows and macOS ignore.
+  const direct = caseKey(real, process.platform) === caseKey(lexical, process.platform);
 
   return strictlyUnder(top, real) && (options.links !== false || direct);
 }

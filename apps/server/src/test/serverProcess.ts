@@ -59,8 +59,7 @@ export function writeBuildFolder(dist: string, server: string, holderBuild = '01
  * detached from the children the test started.
  */
 export function homeLocks(folder: string): string[] {
-  // A supervisor runs on Windows and Linux only.
-  return [lockAddress(folder), ...(process.platform === 'win32' || process.platform === 'linux' ? [supervisorAddress(folder)] : []), holderLockAddress(volantFolderOf(folder))];
+  return [lockAddress(folder), supervisorAddress(folder), holderLockAddress(volantFolderOf(folder))];
 }
 
 /** The temporary OS home folder of the test that runs now. */

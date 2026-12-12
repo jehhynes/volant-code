@@ -131,8 +131,12 @@ export async function folderPlaces(roots: FolderRoots, local: boolean, platform:
   return { recent, repos, worktrees, computer: local ? [homedir(), ...(await drives(platform))] : [] };
 }
 
-/** The drives that answer, C: to Z:, on Windows; the file system's root elsewhere. */
+/** The drives that answer, C: to Z:, on Windows; the file system's root elsewhere, and on macOS /Volumes, which holds each mounted volume. */
 async function drives(platform: NodeJS.Platform): Promise<string[]> {
+  if (platform === 'darwin') {
+    return ['/', ...((await stat('/Volumes').then((info) => info.isDirectory(), () => false)) ? ['/Volumes'] : [])];
+  }
+
   if (platform !== 'win32') {
     return ['/'];
   }

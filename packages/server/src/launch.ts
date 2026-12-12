@@ -58,19 +58,23 @@ export function launchEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !/^(ELECTRON_|VSCODE_)/i.test(name)));
 }
 
+/** Where VS Code's app keeps its `code` command on macOS, which a server started at login finds when launchd's PATH lacks it. */
+const MAC_CODE = 'Visual Studio Code.app/Contents/Resources/app/bin/code';
+
 /**
  * The VS Code that Open in VS Code starts: on Windows `Code.exe` beside the `bin\code.cmd` found on PATH, else in the per-user install
- * folder; elsewhere `code` on PATH. Throws when there is none.
+ * folder; elsewhere `code` on PATH, and on macOS else the app's own `code` in /Applications or ~/Applications. Throws when there is none.
  */
 export function codeExecutable(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, exists: (path: string) => boolean = existsSync): string {
   const path = platform === 'win32' ? win32 : posix;
   const folders = (env['PATH'] ?? env['Path'] ?? '').split(platform === 'win32' ? ';' : ':').filter((folder) => folder !== '');
 
   if (platform !== 'win32') {
-    const found = folders.map((folder) => path.join(folder, 'code')).find(exists);
+    const apps = platform === 'darwin' ? ['/Applications', ...(env['HOME'] ? [path.join(env['HOME'], 'Applications')] : [])].map((folder) => path.join(folder, MAC_CODE)) : [];
+    const found = [...folders.map((folder) => path.join(folder, 'code')), ...apps].find(exists);
 
     if (found === undefined) {
-      throw new Error('code was not found on PATH.');
+      throw new Error(platform === 'darwin' ? 'code was not found on PATH or in Visual Studio Code.app.' : 'code was not found on PATH.');
     }
 
     return found;

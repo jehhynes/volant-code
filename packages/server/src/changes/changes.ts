@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
+import { caseKey } from '@volant/domain/git/pathCase';
 import { changesPlan, MAX_ROWS } from './changesPlan.js';
 import type { ChangedPath, ChangeKind, DiffRow } from './changesPlan.js';
 import { hiddenPath, insideFolders } from './explorer.js';
@@ -443,7 +444,7 @@ export async function readChanges(
   // item window's Open changes refuses a repository at another path.
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);
 
-  if (process.platform === 'win32' ? realRoot.toLowerCase() !== realFolder.toLowerCase() : realRoot !== realFolder) {
+  if (caseKey(realRoot, process.platform) !== caseKey(realFolder, process.platform)) {
     return { error: `${folder} is not the top of its git repository, ${root}.` };
   }
 
@@ -970,7 +971,7 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
 
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);
 
-  return (process.platform === 'win32' ? realRoot.toLowerCase() === realFolder.toLowerCase() : realRoot === realFolder) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
+  return caseKey(realRoot, process.platform) === caseKey(realFolder, process.platform) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
 }
 
 /** The bases a kept read was made with, as text it is matched by. */

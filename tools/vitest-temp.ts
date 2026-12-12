@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,8 +26,11 @@ const STALE_MS = 24 * 60 * 60 * 1000;
  *
  * The folder is given by its real path, so a test comparing a path it made with one the code resolved agrees even where the OS temp
  * folder is a short 8.3 name, as on GitHub's Windows runners (C:\Users\RUNNER~1), or reached through a link.
+ *
+ * On macOS the folder is under /tmp/v<uid>, private to the user, rather than the per-user folder under /var/folders, whose length would
+ * put the socket a test server holds in its Volant Code folder past the 104 bytes macOS allows a socket path.
  */
-export function testTemp(given = tmpdir()): Record<string, string> {
+export function testTemp(given = process.platform === 'darwin' ? shortTemp() : tmpdir()): Record<string, string> {
   const base = realPath(given);
 
   for (const name of Object.keys(process.env)) {
@@ -50,6 +53,29 @@ export function testTemp(given = tmpdir()): Record<string, string> {
 
   endAfterRun(root);
   return { TEMP: run, TMP: run, TMPDIR: run, ...providerEnvironment(root) };
+}
+
+/**
+ * A short temporary folder of the user's own on macOS, `/tmp/v<uid>`, unless the run inherited a run's folder, which it keeps. A folder already
+ * there is used only when it is a real folder of this user's that no one else may enter.
+ */
+function shortTemp(): string {
+  const inherited = tmpdir();
+
+  if (inherited.split('/').includes(ROOT_NAME)) return inherited;
+
+  const uid = process.getuid!();
+  const own = `/tmp/v${String(uid)}`;
+
+  mkdirSync(own, { recursive: true, mode: 0o700 });
+
+  const found = lstatSync(own);
+
+  if (!found.isDirectory() || found.uid !== uid || (found.mode & 0o077) !== 0) {
+    throw new Error(`${own} is not a folder of this user's that only this user may enter; remove it, or set TMPDIR to such a folder.`);
+  }
+
+  return own;
 }
 
 /**

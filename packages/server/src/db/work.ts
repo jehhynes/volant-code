@@ -23,7 +23,8 @@ export interface WorktreeUse {
 
 /**
  * How two worktree paths are compared: on Windows git names a worktree C:/..., which a stored path may spell with backslashes or another case
- * (`pathKey`); elsewhere paths differ by case and a backslash is a file name character, so only a trailing separator is ignored.
+ * (`pathKey`); elsewhere paths differ by case and a backslash is a file name character, so only a trailing separator is ignored. macOS
+ * counts case too, though its volumes usually ignore it: a case-sensitive volume holds both spellings, and these keys decide what a paired device may open.
  */
 export function pathKeyOn(platform: NodeJS.Platform): (path: string) => string {
   return platform === 'win32' ? pathKey : (one: string) => one.replace(/\/+$/, '');

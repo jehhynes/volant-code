@@ -88,8 +88,34 @@ function procRow(proc: string, name: string, pageBytes = 4096): ProcessRow | nul
   }
 }
 
+/** `ps`'s columns for `psTable`: the start time last, since it holds spaces. */
+const PS_COLUMNS = 'pid=,ppid=,rss=,stat=,lstart=';
+
+/**
+ * Processes on macOS, which has no `/proc`, from one `ps` in the C locale and UTC, so `lstart` reads as `Sat Dec 12 10:22:33 2026` with no
+ * daylight saving hour read twice: memory from `rss` in KiB, and the start time in whole seconds as the creation key. `pid` asks for that
+ * process alone; without it, every process.
+ */
+export async function psTable(run: RunFile = runFile, pid?: number): Promise<ProcessRow[] | { error: string }> {
+  const result = await run('/usr/bin/env', ['LC_ALL=C', 'TZ=UTC', '/bin/ps', ...(pid === undefined ? ['-ax'] : ['-p', String(pid)]), '-o', PS_COLUMNS], 30_000);
+
+  // ps -p exits 1 with no line when the process is gone.
+  if (result.code !== 0 && !(pid !== undefined && result.code === 1 && result.stdout.trim() === '')) {
+    return { error: result.stderr.trim() || `ps exited with code ${String(result.code)}.` };
+  }
+
+  return result.stdout.split('\n').flatMap((line) => {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S.*?)\s*$/.exec(line);
+    const started = match === null ? Number.NaN : Date.parse(`${match[5]} UTC`);
+
+    return match === null || match[4]!.startsWith('Z') || Number.isNaN(started)
+      ? []
+      : [{ pid: Number(match[1]), ppid: Number(match[2]), created: String(started / 1000), memoryBytes: Number(match[3]) * 1024 }];
+  });
+}
+
 export async function processTable(platform: NodeJS.Platform = process.platform, run: RunFile = runFile): Promise<ProcessRow[] | { error: string }> {
-  return platform === 'win32' ? windowsTable(run) : procTable();
+  return platform === 'win32' ? windowsTable(run) : platform === 'darwin' ? psTable(run) : procTable();
 }
 
 /** The process and its descendants, root first. */
@@ -122,8 +148,8 @@ export function treeOf(rows: ProcessRow[], pid: number): ProcessRow[] {
 }
 
 /**
- * Ends the process and its descendants at once: `taskkill /T /F` on Windows, `SIGKILL` to each member of the tree elsewhere. A process
- * that is already gone counts as ended.
+ * Ends the process and its descendants at once: `taskkill /T /F` on Windows, `SIGKILL` to each member of the tree elsewhere, read from
+ * `/proc`, or on macOS from `ps`. A process that is already gone counts as ended.
  */
 export async function killTree(
   pid: number,
@@ -139,15 +165,21 @@ export async function killTree(
     return result.code === 0 || result.code === 128 ? null : { error: result.stderr.trim() || result.stdout.trim() || `taskkill exited with code ${String(result.code)}.` };
   }
 
-  const rows = procTable(proc);
+  const rows = platform === 'darwin' ? await psTable(run) : procTable(proc);
 
   if (!Array.isArray(rows)) {
     return rows;
   }
 
   for (const member of treeOf(rows, pid)) {
-    // A member that exited since the scan may have passed its PID to another process, which must not be ended.
-    if (procRow(proc, String(member.pid))?.created !== member.created) {
+    // A member that exited since the scan may have passed its PID to another process, which must not be ended. macOS keeps start times to the
+    // second, so a PID reused within the second of the scan still passes; it allots PIDs in turn, which makes that unlikely.
+    const now = platform === 'darwin' ? await psTable(run, member.pid) : procRow(proc, String(member.pid));
+    if (now !== null && !Array.isArray(now) && 'error' in now) {
+      return now;
+    }
+
+    if ((Array.isArray(now) ? now[0] : now)?.created !== member.created) {
       continue;
     }
 

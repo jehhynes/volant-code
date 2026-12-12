@@ -170,6 +170,27 @@ describe('stop record and supervisor lock', () => {
     const link = join(home, 'linked-home');
     symlinkSync(home, link, 'junction');
     expect(supervisorAddress(link, 'linux')).toBe(supervisorAddress(home, 'linux'));
+    // Elsewhere, as on macOS, a socket file in the Volant Code folder.
+    expect(supervisorAddress('/Users/me', 'darwin')).toBe(join('/Users/me', '.volant', 'supervisor.sock'));
+  });
+
+  it.runIf(process.platform !== 'win32' && process.platform !== 'linux')('takes the lock over the socket file a crashed supervisor left, and again once a held lock is closed', async () => {
+    mkdirSync(volantFolderOf(home), { recursive: true });
+    writeFileSync(supervisorAddress(home), '');
+
+    const first = await holdSupervisorLock(home, () => {});
+
+    expect(first).not.toBeNull();
+    expect(await answers(supervisorAddress(home))).toBe(true);
+    expect(await holdSupervisorLock(home, () => {})).toBeNull();
+    // The second try left the first's socket in place.
+    expect(await answers(supervisorAddress(home))).toBe(true);
+    await new Promise<void>((done) => first!.close(() => done()));
+
+    const second = await holdSupervisorLock(home, () => {});
+
+    expect(second).not.toBeNull();
+    second!.close();
   });
 
   it('leaves one supervisor holding the lock when several start at once', async () => {

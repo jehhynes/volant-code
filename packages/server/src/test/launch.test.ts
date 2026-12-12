@@ -45,6 +45,15 @@ describe('launcher', () => {
     expect(() => codeExecutable('win32', env, has())).toThrow('Code.exe was not found beside code on PATH.');
     expect(codeExecutable('linux', { PATH: '/usr/bin:/snap/bin' }, has('/snap/bin/code'))).toBe('/snap/bin/code');
     expect(() => codeExecutable('linux', { PATH: '/usr/bin' }, has())).toThrow('code was not found on PATH.');
+    // On macOS a server started by launchd has no Homebrew or VS Code folder on PATH, so the app's own code is found.
+    const app = '/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code';
+    const userApp = '/Users/a/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code';
+
+    expect(codeExecutable('darwin', { PATH: '/usr/bin:/usr/local/bin', HOME: '/Users/a' }, has('/usr/local/bin/code', app))).toBe('/usr/local/bin/code');
+    expect(codeExecutable('darwin', { PATH: '/usr/bin:/bin', HOME: '/Users/a' }, has(app, userApp))).toBe(app);
+    expect(codeExecutable('darwin', { PATH: '/usr/bin:/bin', HOME: '/Users/a' }, has(userApp))).toBe(userApp);
+    expect(() => codeExecutable('darwin', { PATH: '/usr/bin', HOME: '/Users/a' }, has())).toThrow('code was not found on PATH or in Visual Studio Code.app.');
+    expect(() => codeExecutable('linux', { PATH: '/usr/bin', HOME: '/home/a' }, has(app))).toThrow('code was not found on PATH.');
 
     const runs: Array<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> = [];
 

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { claudeTempName, scratchpadRoots } from '../scratchpad.js';
+import { claudeTempName, claudeTempRoot, scratchpadRoots } from '../scratchpad.js';
 
 let temp: string;
 let claude: string;
@@ -30,6 +30,13 @@ describe("a Claude session's scratchpads", () => {
     expect(claudeTempName('win32', 1000)).toBe('claude');
     expect(claudeTempName('linux', 1000)).toBe('claude-1000');
     expect(claudeTempName('darwin', 501)).toBe('claude-501');
+    // macOS's os.tmpdir() is a per-user folder under /var/folders, which Claude Code does not use.
+    expect(claudeTempRoot('darwin', {}, '/var/folders/ab/cd/T')).toBe('/tmp');
+    expect(claudeTempRoot('linux', {}, '/tmp')).toBe('/tmp');
+    expect(claudeTempRoot('win32', {}, 'C:\\Users\\me\\AppData\\Local\\Temp')).toBe('C:\\Users\\me\\AppData\\Local\\Temp');
+    // CLAUDE_CODE_TMPDIR moves Claude Code's temporary folder on every platform.
+    expect(claudeTempRoot('darwin', { CLAUDE_CODE_TMPDIR: '/Volumes/scratch' }, '/var/folders/ab/cd/T')).toBe('/Volumes/scratch');
+    expect(claudeTempRoot('linux', { CLAUDE_CODE_TMPDIR: '' }, '/tmp')).toBe('/tmp');
   });
 
   it("are those of its current and retired native IDs in every project, and no other session's", async () => {

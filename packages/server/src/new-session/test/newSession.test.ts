@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
+import { folderPlaces } from '../folders.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
 import type { NewSessionDeps } from '../newSession.js';
 import type { RouteContext } from '../../routes/routeHandler.js';
@@ -21,6 +22,16 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
+});
+
+describe('folderPlaces', () => {
+  it("offers the home folder and the root off Windows, and on macOS /Volumes where it is, as Windows offers its drives", async () => {
+    const roots = { recent: [], repos: [], worktrees: [] };
+
+    expect((await folderPlaces(roots, true, 'linux')).computer).toEqual([homedir(), '/']);
+    expect((await folderPlaces(roots, true, 'darwin')).computer).toEqual([homedir(), '/', ...(existsSync('/Volumes') ? ['/Volumes'] : [])]);
+    expect((await folderPlaces(roots, false, 'darwin')).computer).toEqual([]);
+  });
 });
 
 /** The New session form's routes, built from their declared inputs alone, with what each was asked to do; `extra` replaces deps. */

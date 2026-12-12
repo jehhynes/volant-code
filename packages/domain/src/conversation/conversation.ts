@@ -1,3 +1,5 @@
+import { foldsPathCase } from '../git/pathCase.js';
+
 /**
  * What became of a message typed from the view: `open` while it waits or is being typed, `sent` once the
  * transcript has it or Claude Code's input box no longer holds it, and `not-sent` when nothing was typed or Claude Code did not take it. A Claude
@@ -147,14 +149,14 @@ export function isSessionFolder(folder: string): boolean {
 }
 
 /**
- * How New session compares paths: `windowFileKey`, except that folders keep their case outside Windows and macOS,
+ * How New session compares paths: `windowFileKey`, except that folders keep their case where paths do (`foldsPathCase`),
  * so two Linux folders that differ only in case stay distinct.
  */
 export function sessionFolderKey(folder: string): string {
   const platform = (globalThis as { process?: { platform?: string } }).process?.platform;
 
   // A POSIX folder name may hold a backslash, so only a trailing separator is dropped there.
-  return isSessionFolder(folder) && platform !== 'win32' && platform !== 'darwin' ? folder.replace(/(.)\/+$/, '$1') : windowFileKey(folder);
+  return isSessionFolder(folder) && !foldsPathCase(platform) ? folder.replace(/(.)\/+$/, '$1') : windowFileKey(folder);
 }
 
 /** How workspace file paths compare: forward slashes, no trailing slash, lower case, so spellings of one file match. */

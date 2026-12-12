@@ -1,8 +1,14 @@
 import { REMOTE_HOST } from '@volant/domain/settings/settings';
 import type { Exec } from '@volant/domain/contract/provider';
 
-/** The Tailscale CLI's usual place on Windows, tried when `tailscale` is not on PATH. */
-const WINDOWS_CLI = 'C:\\Program Files\\Tailscale\\tailscale.exe';
+/**
+ * The Tailscale CLI's usual place on Windows and in the macOS app, tried when `tailscale` is not on PATH. The macOS app's executable acts as the
+ * CLI only when told to, since a server started by launchd has no terminal it could tell from.
+ */
+const INSTALLED_CLI: Partial<Record<NodeJS.Platform, { file: string; env?: Record<string, string> }>> = {
+  win32: { file: 'C:\\Program Files\\Tailscale\\tailscale.exe' },
+  darwin: { file: '/Applications/Tailscale.app/Contents/MacOS/Tailscale', env: { TAILSCALE_BE_CLI: '1' } },
+};
 
 /**
  * This machine's Tailscale name and its owner's login from `tailscale status --json`: `Self.DNSName` without its
@@ -10,9 +16,10 @@ const WINDOWS_CLI = 'C:\\Program Files\\Tailscale\\tailscale.exe';
  */
 export async function tailscaleIdentity(exec: Exec, platform: NodeJS.Platform = process.platform): Promise<{ host: string; login: string } | { error: string }> {
   let result = await exec('tailscale', ['status', '--json'], { timeoutMs: 10_000 });
+  const installed = INSTALLED_CLI[platform];
 
-  if (result.missing && platform === 'win32') {
-    result = await exec(WINDOWS_CLI, ['status', '--json'], { timeoutMs: 10_000 });
+  if (result.missing && installed !== undefined) {
+    result = await exec(installed.file, ['status', '--json'], { timeoutMs: 10_000, ...(installed.env === undefined ? {} : { env: installed.env }) });
   }
 
   if (result.missing) {

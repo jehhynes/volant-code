@@ -8,13 +8,21 @@ export function claudeTempName(platform: NodeJS.Platform = process.platform, uid
   return platform === 'win32' || uid === undefined ? 'claude' : `claude-${uid}`;
 }
 
+/**
+ * The folder that holds Claude Code's temporary folder: `CLAUDE_CODE_TMPDIR` when set; else `/tmp` on macOS, where Claude Code does not use
+ * the per-user `os.tmpdir()` under /var/folders, and the system temporary folder elsewhere.
+ */
+export function claudeTempRoot(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, temp: string = tmpdir()): string {
+  return env['CLAUDE_CODE_TMPDIR'] || (platform === 'darwin' ? '/tmp' : temp);
+}
+
 /** The real path of `path`, or null when it does not exist. */
 function realPath(path: string): Promise<string | null> {
   return realpath(path).catch(() => null);
 }
 
 /** Scratchpads of this session's current and retired native IDs, without following links outside that layout. */
-export async function scratchpadRoots(session: Pick<Session, 'nativeSessionId' | 'retiredIds'>, temp = tmpdir()): Promise<string[]> {
+export async function scratchpadRoots(session: Pick<Session, 'nativeSessionId' | 'retiredIds'>, temp = claudeTempRoot()): Promise<string[]> {
   const base = await realPath(join(temp, claudeTempName()));
 
   if (base === null) return [];
