@@ -428,12 +428,12 @@ describe('TerminalPermissions cards and answers', () => {
 
     const out = await t.permissions.answer(t.session, 'L:1', { decision: t.decision('deny'), reason: 'Use pnpm' }, 'Phone', t.read);
 
-    expect(out).toMatchObject({ out: 'keys', steps: [{ data: '\u001b[B\u001b[B\u001b[B' }, { data: '\t' }, { data: '\u001b[200~Use pnpm\u001b[201~' }, { data: '\r' }] });
+    expect(out).toMatchObject({ steps: [{ data: '\u001b[B\u001b[B\u001b[B' }, { data: '\t' }, { data: '\u001b[200~Use pnpm\u001b[201~' }, { data: '\r' }] });
     expect(t.cards()[0]!.notNow).toBe('Volant Code is answering this prompt.');
     await expect(t.permissions.answer(t.session, 'L:1', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow('Volant Code is answering this prompt.');
 
     // The keys all took; the dialog redraws for a moment, so the answer waits until it stays gone.
-    if (out.out === 'keys') out.wrote('confirmed');
+    out.wrote('confirmed');
     // The read the answer starts, of the dialog still on screen.
     await t.refresh();
     expect(t.cards()[0]!.notNow).toBe('Volant Code is answering this prompt.');
@@ -466,12 +466,12 @@ describe('TerminalPermissions cards and answers', () => {
 
     const none = await t.permissions.answer(t.session, 'L:1', { decision: t.decision('allow-once') }, 'Phone', t.read);
 
-    if (none.out === 'keys') none.wrote('none');
+    none.wrote('none');
     expect(t.cards()[0]!.notNow).toBeNull();
 
     const partial = await t.permissions.answer(t.session, 'L:1', { decision: t.decision('deny') }, 'Phone', t.read);
 
-    if (partial.out === 'keys') partial.wrote('partial');
+    partial.wrote('partial');
     expect(t.cards()[0]!.notNow).toBe("Volant Code's answer stopped partway; finish it in the Console.");
     await expect(t.permissions.answer(t.session, 'L:1', { decision: t.decision('allow-once') }, 'Phone', t.read)).rejects.toThrow();
 

@@ -314,7 +314,7 @@ describe('Codex conversation adapter and shared service',()=>{
   it("holds a message sent during an approval, answers Deny and stop through the page's route, and sends the message as the next turn once that turn has ended",async()=>{
     const p=setup();await p.service.poll();
     const store=p.store;
-    const answers=scopedBy(new PermissionAnswers({session:(id)=>store.sessions.session(id),adapter:(session)=>p.service.adapter(session),input:{reserve:async()=>({current:()=>true,release:()=>{}}),write:async()=>{throw new Error('Codex must not type');}},device:()=>'Phone',changed:()=>p.service.sessionsChanged(),now:()=>1_000,log:()=>{}}),p.scopes);
+    const answers=scopedBy(new PermissionAnswers({session:(id)=>store.sessions.session(id),adapter:(session)=>p.service.adapter(session),input:{reserve:async()=>({current:()=>true,release:()=>{}})},device:()=>'Phone',changed:()=>p.service.sessionsChanged(),log:()=>{}}),p.scopes);
     const ports={operations:store.operations,actor:()=>'phone',now:()=>1_000};
     const settle=()=>new Promise(resolve=>setImmediate(resolve));
     p.emit({method:'item/commandExecution/requestApproval',id:4,params:{threadId:'thread-1',turnId:'turn-9',command:'rm -rf build',commandActions:[{type:'unknown',command:'rm -rf build'}],availableDecisions:['accept','cancel']}});

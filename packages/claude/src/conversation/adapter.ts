@@ -24,7 +24,9 @@ import { answerLine, isQuestion, lastingKey, nativeRequest, permissionLine, perm
 import type { ToolRequest } from '../structured/stream.js';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionAnswer, PermissionRequest } from '@volant/domain/contract/permission';
-import { answerRefusal } from '@volant/domain/conversation/permissions';
+import { writeSteps } from '@volant/domain/providers/sessionWrites';
+import type { StagedOutcome } from '@volant/domain/providers/sessionWrites';
+import { answerRefusal, reasonRefusal } from '@volant/domain/conversation/permissions';
 
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
@@ -197,7 +199,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
    * Writes the operator's answer to a structured permission request (design §6.1) under the server's reservation, after checking it against the
    * card; notes its end as answered from `from`, unless Claude withdrew it during the write, and marks the other open cards of a set it saved.
    */
-  async #answerStructured(session: Session, id: string, answer: PermissionAnswer, from: string, check: () => string | null): Promise<{ out: 'written' }> {
+  async #answerStructured(session: Session, id: string, answer: PermissionAnswer, from: string, check: () => string | null): Promise<void> {
     const structured = this.deps.structured!;
     const card = this.#structuredCards(session).find((one) => one.id === id);
     const refusal = answerRefusal(card, answer);
@@ -216,7 +218,6 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     if (kind === 'allow-always' && key !== null && live !== undefined) for (const other of live.reader.open()) if (lastingKey(other) === key) live.covered.add(other.requestId);
     if (superseded === null) this.deps.permissionEnded?.(session.id, card!, { how: 'answered', kind, from });
     this.deps.viewChanged?.();
-    return { out: 'written' };
   }
   /** What a structured leg's running turn does now, from the stream of the session's current launch: the tool it runs. */
   activity(session: Session): string | null {
@@ -258,10 +259,42 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       },
       answer: (session, id, answer, from, guard) => {
         if (isStructured(session)) return this.deps.structured === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : this.#answerStructured(session, id, answer, from, () => guard.check());
-        return tracker === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : tracker.answer(session, id, answer, from, this.#answerRead(session));
+        return tracker === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : this.#answerTerminal(tracker, session, id, answer, from, () => guard.check());
       },
-      screen: (session) => (isStructured(session) || tracker === undefined ? Promise.resolve(null) : tracker.screen(this.#answerRead(session))),
     };
+  }
+  /**
+   * Gives a terminal launch's request the operator's answer by keys (design §6.2): the tracker claims it and names the steps, written one at a
+   * time with the holder's revision-checked write, each while `check` holds and the screen still shows the dialog; the words go on one line,
+   * since Enter would confirm the field. Throws when the keys did not all take.
+   */
+  async #answerTerminal(tracker: TerminalPermissions, session: Session, id: string, answer: PermissionAnswer, from: string, check: () => string | null): Promise<void> {
+    const read = this.#answerRead(session);
+    // The words are checked as typed, then their tabs and line breaks become spaces.
+    const refused = answer.reason === undefined ? null : reasonRefusal(answer.reason);
+
+    if (refused !== null) throw new Error(refused);
+    const words = answer.reason?.replace(/ *[\r\n\t]+ */g, ' ').trim();
+    const claimed = await tracker.answer(session, id, { decision: answer.decision, ...(words === undefined || words === '' ? {} : { reason: words }) }, from, read);
+    let outcome: StagedOutcome = 'partial';
+
+    try {
+      outcome = await writeSteps((screen) => screen.promptId === claimed.promptId, claimed.steps, {
+        read: () => tracker.screen(read),
+        write: (data, rev) => this.deps.input.write(session.id, data, rev),
+        check,
+        now: this.deps.now,
+        sleep: (ms) => this.#sleep(ms),
+      });
+    } finally {
+      // Every claim reports one outcome, a failed screen read too; unknown counts as partial.
+      claimed.wrote(outcome);
+    }
+
+    if (outcome !== 'confirmed') {
+      this.deps.log(`session ${session.id}: the page's answer to permission request ${id} stopped ${outcome === 'none' ? 'before its first key' : 'partway'}`);
+      throw new Error(outcome === 'none' ? 'The terminal shows something else now. Answer there, or try again here.' : "Volant Code's answer stopped partway; finish it in the Console.");
+    }
   }
   /** Permission prompts, questions and start prompts read from the session's screen. */
   readonly prompts: TerminalPrompts = {

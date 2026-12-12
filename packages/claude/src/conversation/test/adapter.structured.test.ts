@@ -109,7 +109,7 @@ describe("a structured leg's permission requests as permission cards (design §6
     const { permissions, stored, responses, ended, live } = await asking();
     const [a, b] = permissions.open(stored());
 
-    expect(await permissions.answer(stored(), b!.id, { decision: 'deny', reason: 'Use the file name sc.txt instead.' }, 'Phone', guard)).toEqual({ out: 'written' });
+    expect(await permissions.answer(stored(), b!.id, { decision: 'deny', reason: 'Use the file name sc.txt instead.' }, 'Phone', guard)).toBeUndefined();
     expect(responses()).toEqual([{ behavior: 'deny', message: 'The operator denied this in Volant Code: Use the file name sc.txt instead.' }]);
     expect(permissions.open(stored()).map((one) => one.id)).toEqual([a!.id]);
 

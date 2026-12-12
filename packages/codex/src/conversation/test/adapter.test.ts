@@ -200,7 +200,7 @@ describe("Codex's conversation adapter", () => {
     expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });
 
     // The amendment object goes back unchanged.
-    expect(await c.permissions.answer(thread(), 'c1:0', { decision: 'd1' }, 'Phone', guard)).toEqual({ out: 'written' });
+    expect(await c.permissions.answer(thread(), 'c1:0', { decision: 'd1' }, 'Phone', guard)).toBeUndefined();
     expect(c.appServer.respond).toHaveBeenCalledWith(0, { decision: ((approvals.command['params'] as Json)['availableDecisions'] as unknown[])[1] });
     expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([['c1:0', { how: 'answered', kind: 'allow-always', from: 'Phone' }]]);
     // The resolved notice that follows this server's own answer ends nothing more.

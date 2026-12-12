@@ -535,7 +535,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
    * (another client) or the connection was lost (gone); unknown, it is unanswerable until Codex's own evidence ends it. A Deny and stop holds
    * messages from before it is sent until its turn has ended, so a completion read during the send is never missed.
    */
-  async #answerApproval(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<{ out: 'written' }> {
+  async #answerApproval(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<void> {
     const approval = this.#approvals.get(id);
 
     if (approval === undefined || approval.sessionId !== session.id || approval.launch !== (session.launchId ?? null) || approval.connection !== this.deps.appServer.connection) throw new Error('This prompt has changed; answer the card again.');
@@ -573,7 +573,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (approval.seen.resolved || approval.seen.lost) this.#approvals.delete(id);
     this.#report(approval, { how: 'answered', kind: decision.kind, from });
     this.deps.viewChanged();
-    return { out: 'written' };
   }
 
   async answer(session: Session, id: string, answer: unknown): Promise<void> {

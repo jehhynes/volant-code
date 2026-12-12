@@ -731,7 +731,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
           return (signIn === null ? undefined : store.access.pageSessions().find((one) => one.hash === signIn)?.label) ?? 'this computer';
         },
         changed: () => conversation.sessionsChanged(),
-        now,
         log,
       }),
       { operations: store.operations, actor: (key) => scopes.signInOf(key), now },

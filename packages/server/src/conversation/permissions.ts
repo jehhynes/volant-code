@@ -1,7 +1,6 @@
 import type { ConversationAdapter, HeldInput } from '@volant/domain/contract/conversation';
-import type { AnswerOut, AnswerScreen, StepsOutcome } from '@volant/domain/contract/permission';
 import type { Session } from '@volant/domain/model';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
+import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { PERMISSION_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
@@ -11,33 +10,24 @@ import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { Repeats } from '../routes/repeats.js';
 import type { RepeatPorts } from '../routes/repeats.js';
 
-/** How long a staged answer waits, reading only, for the screen to show a step took. */
-export const STEP_TOOK_MS = 1_000;
-/** How often it reads the screen meanwhile. */
-const STEP_READ_MS = 50;
-const STALLED = "Volant Code's answer stopped partway; finish it in the Console.";
-const ELSEWHERE = 'The terminal shows something else now. Answer there, or try again here.';
-
 type Reply = ReplyTo<typeof PERMISSION_ANSWER>;
 
 export interface PermissionAnswersDeps {
   session(id: string): Session | null;
   /** The adapter of the session's provider, for one the page can answer; none otherwise. */
   adapter(session: Session): ConversationAdapter | undefined;
-  input: Pick<HeldInput, 'reserve' | 'write'>;
+  input: Pick<HeldInput, 'reserve'>;
   /** The device that holds a page key, by its label, for the end's note: "this computer" for one with no sign-in. */
   device(key: string): string;
   /** What the page shows of the session changed. */
   changed(): void;
-  now(): number;
-  sleep?(ms: number): Promise<void>;
   log(line: string): void;
 }
 
 /**
- * The page's answers to permission cards (design §4.3, §6.2): each takes the session's lane as an answer, is checked against the request as its
- * provider has it now, and is written by the provider, or pressed by the server one step at a time, each step only while its screen still shows
- * the request's dialog and no key was typed in a terminal, never again after a step did not take.
+ * The page's answers to permission cards (design §4.3): each takes the session's lane as an answer and is given by the session's provider, which
+ * checks it against the request as it has it now and writes it by its own means, each write only while the answer still holds the lane, the page
+ * still shows the session and the session runs the launch the page answered.
  */
 export class PermissionAnswers {
   constructor(private readonly deps: PermissionAnswersDeps) {}
@@ -84,30 +74,10 @@ export class PermissionAnswers {
 
         return !reservation.current() ? SUPERSEDED : scope.recheck() !== null ? 'The page shows another conversation now.' : now === null || now.state === 'ended' ? 'This session has ended.' : (now.launchId ?? null) !== launch ? SESSION_RELAUNCHED : null;
       };
-      // Line breaks become spaces, since a terminal's field would take one as its answer.
-      const words = reason?.replace(/\s*\r?\n\s*/g, ' ').trim();
-      let out: AnswerOut;
-
       try {
-        out = await permissions.answer(session, requestId, { decision, ...(words === undefined || words === '' ? {} : { reason: words }) }, this.deps.device(scope.key), { check, reserve: async () => reservation });
+        await permissions.answer(session, requestId, { decision, ...(reason === undefined || reason.trim() === '' ? {} : { reason }) }, this.deps.device(scope.key), { check, reserve: async () => reservation });
       } catch (error) {
         return refuse(error instanceof Error ? error.message : String(error));
-      }
-
-      if (out.out === 'keys') {
-        let outcome: StepsOutcome = 'partial';
-
-        try {
-          outcome = await this.#press(session, out, permissions.screen?.bind(permissions), check);
-        } finally {
-          // Every staged answer reports one outcome, a failed screen check too; unknown counts as partial.
-          out.wrote(outcome);
-        }
-
-        if (outcome !== 'confirmed') {
-          this.deps.log(`session ${session.id}: the page's answer to permission request ${requestId} stopped ${outcome === 'none' ? 'before its first key' : 'partway'}`);
-          return refuse(outcome === 'none' ? ELSEWHERE : STALLED);
-        }
       }
 
       this.deps.log(`session ${session.id}: the page answered permission request ${requestId}`);
@@ -115,89 +85,6 @@ export class PermissionAnswers {
     } finally {
       reservation.release();
       this.deps.changed();
-    }
-  }
-
-  /**
-   * Writes a staged answer's steps. The first goes only to a screen that shows the request's prompt; each later one only to the very screen on which
-   * the step before was seen to take, by its revision, so a screen that changed in between refuses it. Before each, `check` holds and no key was
-   * typed in a terminal in the last `TYPING_PAUSE_MS` or since the answer began. After each, it reads the screen, without writing, until the step's
-   * `took` says it took, for up to `STEP_TOOK_MS`. Any other result, an unreadable screen too, stops the answer for good.
-   */
-  async #press(session: Session, out: Extract<AnswerOut, { out: 'keys' }>, screen: ((session: Session) => Promise<AnswerScreen | null>) | undefined, check: () => string | null): Promise<StepsOutcome> {
-    const began = this.deps.now();
-    const typed = (read: AnswerScreen) => read.keyAt !== null && (read.keyAt >= began || this.deps.now() - read.keyAt < TYPING_PAUSE_MS);
-    let written = 0;
-
-    if (screen === undefined) {
-      return 'none';
-    }
-
-    let shown: AnswerScreen | null = await screen(session).catch(() => null);
-
-    if (shown === null || shown.promptId !== out.promptId) {
-      return 'none';
-    }
-
-    for (const step of out.steps) {
-      if (check() !== null || typed(shown)) {
-        break;
-      }
-
-      try {
-        await this.deps.input.write(session.id, step.data, shown.rev);
-      } catch (error) {
-        // A write the holder refused wrote nothing; any other failure may have written it.
-        written += error instanceof NotWritten ? 0 : 1;
-        break;
-      }
-
-      written++;
-      shown = await this.#took(session, step.took, screen, typed);
-
-      if (shown === null) {
-        break;
-      }
-
-      if (written === out.steps.length) {
-        return 'confirmed';
-      }
-    }
-
-    return written === 0 ? 'none' : 'partial';
-  }
-
-  /**
-   * The screen on which the step is seen to take, read within `STEP_TOOK_MS` without writing; null once a read fails, shows a key typed in a
-   * terminal or cannot tell, or the time runs out.
-   */
-  async #took(session: Session, took: (rows: readonly string[]) => boolean | 'ambiguous', screen: (session: Session) => Promise<AnswerScreen | null>, typed: (read: AnswerScreen) => boolean): Promise<AnswerScreen | null> {
-    const until = this.deps.now() + STEP_TOOK_MS;
-
-    for (;;) {
-      const read = await screen(session).catch(() => null);
-
-      if (read === null || typed(read)) {
-        return null;
-      }
-
-      let result: boolean | 'ambiguous';
-
-      try {
-        result = took(read.rows);
-      } catch {
-        return null;
-      }
-
-      if (result !== false) {
-        return result === true ? read : null;
-      }
-
-      if (this.deps.now() >= until) {
-        return null;
-      }
-
-      await (this.deps.sleep?.(STEP_READ_MS) ?? new Promise((resolve) => setTimeout(resolve, STEP_READ_MS)));
     }
   }
 }

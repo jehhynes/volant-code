@@ -4,7 +4,8 @@ import type { LiveState } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 import type { Marker } from '../hooks/hooks.js';
 import { PERMISSION_PROMPT } from '../view.js';
-import type { AnswerOut, AnswerScreen, DecisionKind, PermissionAnswer, PermissionEnd, PermissionRequest, StepsOutcome } from '@volant/domain/contract/permission';
+import type { DecisionKind, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
+import type { StagedOutcome, StagedScreen, StagedStep } from '@volant/domain/providers/sessionWrites';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import type { PermissionDecision } from '@volant/shared/routes/sessionRoutes';
 import { decisionIdOf, dialogSteps, readDialog, readPermissionDialog, readPrompt, screenRows } from './prompt.js';
@@ -420,6 +421,21 @@ export interface TerminalPermissionPorts {
   changed(): void;
 }
 
+/** A screen as an answer's keys are checked against it, with the identity of the dialog it shows; null when none. */
+export interface AnswerScreen extends StagedScreen {
+  promptId: string | null;
+}
+
+/**
+ * A claimed request's answer as keys: the dialog it was claimed on, the steps that give it, and where the outcome of writing them is reported;
+ * only `confirmed` records the page's answer.
+ */
+export interface TerminalAnswer {
+  promptId: string;
+  steps: StagedStep[];
+  wrote(outcome: StagedOutcome): void;
+}
+
 /** A screen read for an answer: its rows, its revision, and the permission dialog it shows. */
 interface AnswerRead {
   rows: string[];
@@ -543,7 +559,7 @@ export class TerminalPermissions {
    * on a fresh read of the screen: it must show the request, and no other open one, with every option known (design §6.2). How the keys went
    * is recorded in the log, so a restart never presses a request again whose answer stopped partway.
    */
-  async answer(session: Session, id: string, answer: PermissionAnswer, from: string, read: () => Promise<AnswerRead | null>): Promise<AnswerOut> {
+  async answer(session: Session, id: string, answer: PermissionAnswer, from: string, read: () => Promise<AnswerRead | null>): Promise<TerminalAnswer> {
     const launch = session.launchId;
     const request = this.view(session)?.requests.find((one) => one.id === id);
 
@@ -581,7 +597,7 @@ export class TerminalPermissions {
 
     const kind = option.kind === 'deny-field' ? 'deny' : option.kind === 'left-out' ? 'allow-once' : option.kind;
     const steps = dialogSteps(dialog, option, answer.reason ?? '', (shown) => shows(shown, request));
-    const wrote = (outcome: StepsOutcome): void => {
+    const wrote = (outcome: StagedOutcome): void => {
       const log = permissionLogPath(this.ports.volantFolder, launch);
 
       // Keys that all took are this server's answer once the dialog stays gone, which the screen reads decide.
@@ -592,7 +608,7 @@ export class TerminalPermissions {
       void this.refresh(session.id);
     };
 
-    return { out: 'keys', promptId: dialog.identity, steps, wrote };
+    return { promptId: dialog.identity, steps, wrote };
   }
 
   /** The screen as an answer's keys are checked against it: its rows, revision, the last key typed in a terminal, and the dialog's identity. */

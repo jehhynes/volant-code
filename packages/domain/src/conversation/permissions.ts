@@ -1,7 +1,7 @@
 import type { PermissionAnswer, PermissionEnd, PermissionRequest } from '../contract/permission.js';
 
-/** Control characters, which typed words must not carry into a terminal; the server turns line breaks into spaces before it checks. */
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+/** Control characters other than tabs and line breaks, which a provider whose field takes one line turns into spaces before it checks. */
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
 
 /** Why the operator's answer cannot go to the request as it stands, or null when it can (design §8.2). */
 export function answerRefusal(request: PermissionRequest | undefined, answer: PermissionAnswer): string | null {
@@ -23,7 +23,12 @@ export function answerRefusal(request: PermissionRequest | undefined, answer: Pe
     return `${decision.label} takes no reason.`;
   }
 
-  return answer.reason !== undefined && CONTROL.test(answer.reason) ? 'The reason holds a control character.' : null;
+  return answer.reason === undefined ? null : reasonRefusal(answer.reason);
+}
+
+/** Why the operator's words cannot go to an agent: they hold a control character other than a tab or a line break; else null. */
+export function reasonRefusal(reason: string): string | null {
+  return CONTROL.test(reason) ? 'The reason holds a control character.' : null;
 }
 
 /** The tool call a note names: the tool, and its summary when it has one. */

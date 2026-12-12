@@ -3,7 +3,7 @@ import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { LogLevel } from './log.js';
-import type { AnswerOut, AnswerScreen, MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
+import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
 
 /** The lines of a reply read from one API message, which Claude Code writes one per content block. */
 export type ReplyBlock = { uuid: string | null; text: string };
@@ -236,14 +236,14 @@ export interface PermissionRequests {
   /** What keeps the session's messages back now: the oldest open request, or one this server answered whose effect has not settled; null for none. */
   blocker(session: Session): { requestId: string } | null;
   /**
-   * Answers one under the server's `answer` reservation: checks it is still open, answerable, not claimed by another answer, and the decision is
-   * offered; claims it, then writes it or returns the steps. A claimed request stays open, keeps its holds and refuses other answers; it becomes
-   * answered once the reply is written or the steps are confirmed, and returns to open when nothing was written. `from` names the device that
-   * answered, for the end's note. Throws with why not. Never called but for the operator's answer.
+   * Answers one under the server's `answer` reservation, which `guard.check` says is still held before each write: checks it is still open,
+   * answerable, not claimed by another answer, and the decision is offered; claims it, then gives the answer by the provider's own means, a
+   * protocol reply or keys written to its terminal. A claimed request stays open, keeps its holds and refuses other answers; it becomes answered
+   * once the answer is given, and returns to open when nothing was written. `from` names the device that answered, for the end's note; the
+   * operator's words come as typed, which the provider fits to its own field. Resolves once given; throws with why not. Never called but for the
+   * operator's answer.
    */
-  answer(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<AnswerOut>;
-  /** Reads the session's screen for a staged answer's steps; absent for a provider that answers by protocol. */
-  screen?(session: Session): Promise<AnswerScreen | null>;
+  answer(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<void>;
 }
 
 /** What the server gives a provider's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
