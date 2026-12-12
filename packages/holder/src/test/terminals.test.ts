@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { closePseudoTerminal, releasePseudoTerminal } from '../close.js';
+import { pseudoTerminals } from '../terminals.js';
+import { destroyTerminal, linuxTerminals } from '../terminals/linux.js';
+import { macTerminals } from '../terminals/macos.js';
+import { windowsTerminals } from '../terminals/windows.js';
 
 /** A node-pty Windows terminal as far as the close reads it. */
 function windowsPty(agent: Record<string, unknown>): { pty: unknown; calls: unknown[][] } {
@@ -8,18 +11,18 @@ function windowsPty(agent: Record<string, unknown>): { pty: unknown; calls: unkn
   return { pty: { _agent: { _useConpty: true, _useConptyDll: false, _pty: 3, _ptyNative: { kill: (...args: unknown[]) => calls.push(args) }, ...agent } }, calls };
 }
 
-describe('closePseudoTerminal', () => {
+describe('pseudoTerminals close', () => {
   it('closes a ConPTY pseudo-console through the native kill with its id, and reports it closed', () => {
     const { pty, calls } = windowsPty({});
 
-    expect(closePseudoTerminal(pty, 'win32')).toBe(true);
+    expect(pseudoTerminals('win32').close(pty)).toBe(true);
     expect(calls).toEqual([[3, false]]);
   });
 
   it('closes a node-pty 1.2 pseudo-console, whose agent has no _useConpty', () => {
     const { pty, calls } = windowsPty({ _useConpty: undefined });
 
-    expect(closePseudoTerminal(pty, 'win32')).toBe(true);
+    expect(pseudoTerminals('win32').close(pty)).toBe(true);
     expect(calls).toEqual([[3, false]]);
   });
 
@@ -32,20 +35,20 @@ describe('closePseudoTerminal', () => {
   ])('refuses %s on Windows without calling anything', (_name, agent) => {
     const { pty, calls } = windowsPty(agent);
 
-    expect(closePseudoTerminal(pty, 'win32')).toBe(false);
+    expect(pseudoTerminals('win32').close(pty)).toBe(false);
     expect(calls).toEqual([]);
   });
 
   it('refuses a Windows terminal without an agent, or none at all', () => {
-    expect(closePseudoTerminal({ destroy: () => undefined }, 'win32')).toBe(false);
-    expect(closePseudoTerminal(null, 'win32')).toBe(false);
+    expect(pseudoTerminals('win32').close({ destroy: () => undefined })).toBe(false);
+    expect(pseudoTerminals('win32').close(null)).toBe(false);
   });
 
   it('destroys a Unix terminal, which closes its master side, and reports it closed', () => {
     const calls: unknown[] = [];
     const pty = { destroy(this: unknown) { calls.push(this); } };
 
-    expect(closePseudoTerminal(pty, 'linux')).toBe(true);
+    expect(pseudoTerminals('linux').close(pty)).toBe(true);
     expect(calls).toEqual([pty]);
   });
 
@@ -53,22 +56,22 @@ describe('closePseudoTerminal', () => {
     const hungUp: number[] = [];
     const pty = { pid: 4321, destroy: () => undefined };
 
-    expect(closePseudoTerminal(pty, 'darwin', (pid) => hungUp.push(pid))).toBe(true);
-    expect(closePseudoTerminal(pty, 'linux', (pid) => hungUp.push(pid))).toBe(true);
+    expect(pseudoTerminals('darwin', (pid) => hungUp.push(pid)).close(pty)).toBe(true);
+    expect(pseudoTerminals('linux', (pid) => hungUp.push(pid)).close(pty)).toBe(true);
     expect(hungUp).toEqual([4321]);
     // A group that has already ended is no failure.
-    expect(closePseudoTerminal(pty, 'darwin', () => {
+    expect(pseudoTerminals('darwin', () => {
       throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
-    })).toBe(true);
+    }).close(pty)).toBe(true);
   });
 
   it('refuses a Unix terminal without destroy, or none at all', () => {
-    expect(closePseudoTerminal({ _agent: {} }, 'linux')).toBe(false);
-    expect(closePseudoTerminal(undefined, 'linux')).toBe(false);
+    expect(pseudoTerminals('linux').close({ _agent: {} })).toBe(false);
+    expect(pseudoTerminals('linux').close(undefined)).toBe(false);
   });
 });
 
-describe('releasePseudoTerminal', () => {
+describe('pseudoTerminals release', () => {
   /** A node-pty Windows terminal as far as the release reads it, recording each call with its receiver. */
   function windowsAgent(agent: Record<string, unknown> = {}): { pty: unknown; calls: string[] } {
     const calls: string[] = [];
@@ -87,7 +90,7 @@ describe('releasePseudoTerminal', () => {
   it("disposes node-pty's output Worker, ignoring its errors from then on, and destroys its input pipe on Windows", () => {
     const { pty, calls } = windowsAgent();
 
-    expect(releasePseudoTerminal(pty, 'win32')).toEqual(['worker', 'input']);
+    expect(pseudoTerminals('win32').release(pty)).toEqual(['worker', 'input']);
     expect(calls).toEqual(['thread.on error', 'worker.dispose', 'input.destroy']);
   });
 
@@ -100,19 +103,82 @@ describe('releasePseudoTerminal', () => {
   ])('frees only what it finds when the agent has %s', (_name, agent, released, called) => {
     const { pty, calls } = windowsAgent(agent);
 
-    expect(releasePseudoTerminal(pty, 'win32')).toEqual(released);
+    expect(pseudoTerminals('win32').release(pty)).toEqual(released);
     expect(calls).toEqual(called);
   });
 
   it('frees nothing for a terminal without an agent, or none at all', () => {
-    expect(releasePseudoTerminal({}, 'win32')).toEqual([]);
-    expect(releasePseudoTerminal(null, 'win32')).toEqual([]);
+    expect(pseudoTerminals('win32').release({})).toEqual([]);
+    expect(pseudoTerminals('win32').release(null)).toEqual([]);
   });
 
   it('frees nothing on other platforms, where node-pty frees its own', () => {
     const { pty, calls } = windowsAgent();
 
-    expect(releasePseudoTerminal(pty, 'linux')).toEqual([]);
+    expect(pseudoTerminals('linux').release(pty)).toEqual([]);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('pseudoTerminals', () => {
+  it("picks Windows' for win32, macOS's for darwin and Linux's elsewhere", () => {
+    expect(pseudoTerminals('win32')).toBe(windowsTerminals);
+    expect(pseudoTerminals('linux')).toBe(linuxTerminals);
+    expect(pseudoTerminals('freebsd')).toBe(linuxTerminals);
+    expect(pseudoTerminals('darwin')).not.toBe(linuxTerminals);
+  });
+});
+
+describe('windowsTerminals', () => {
+  it('closes a pseudo-console only after its first output', () => {
+    expect(windowsTerminals.closeAfterOutput).toBe(true);
+  });
+});
+
+describe('linuxTerminals', () => {
+  it('closes at once and frees nothing', () => {
+    expect(linuxTerminals.closeAfterOutput).toBe(false);
+    expect(linuxTerminals.release({ destroy: () => undefined })).toEqual([]);
+  });
+
+  it('destroys a terminal, and reports false for one without destroy', () => {
+    let destroyed = 0;
+    const destroy = () => void destroyed++;
+
+    expect(destroyTerminal({ destroy })).toBe(true);
+    expect(destroyTerminal({ pid: 12 })).toBe(false);
+    expect(destroyed).toBe(1);
+  });
+
+  it('never reads the pid, so a terminal whose pid fails once destroyed still closes', () => {
+    const pty = {
+      destroy: () => undefined,
+      get pid(): number {
+        throw new Error('destroyed');
+      },
+    };
+
+    expect(linuxTerminals.close(pty)).toBe(true);
+  });
+});
+
+describe('macTerminals', () => {
+  it('closes at once, frees nothing, and hangs up no group for a terminal without a pid or a destroy', () => {
+    const hungUp: number[] = [];
+    const terminals = macTerminals((pid) => hungUp.push(pid));
+
+    expect(terminals.closeAfterOutput).toBe(false);
+    expect(terminals.release({ pid: 7, destroy: () => undefined })).toEqual([]);
+    expect(terminals.close({ destroy: () => undefined })).toBe(true);
+    expect(terminals.close({ pid: 7 })).toBe(false);
+    expect(hungUp).toEqual([]);
+  });
+
+  it('hangs up the group after destroying the terminal, so the pid it reads is the one the terminal had', () => {
+    const calls: string[] = [];
+    const terminals = macTerminals((pid) => calls.push(`hang up ${pid}`));
+
+    expect(terminals.close({ pid: 9, destroy: () => calls.push('destroy') })).toBe(true);
+    expect(calls).toEqual(['destroy', 'hang up 9']);
   });
 });

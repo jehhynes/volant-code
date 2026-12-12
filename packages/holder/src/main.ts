@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { createConnection } from 'node:net';
 import { answers } from '@volant/core/folders/answers';
 import { Host } from './host.js';
-import { closePseudoTerminal, releasePseudoTerminal } from './close.js';
 import { loadNodePty } from './nodePty.js';
 import { spawnPipe } from './pipeChild.js';
 import { MemorySampler, processSystem } from './processes.js';
+import { pseudoTerminals } from './terminals.js';
 import { PROTOCOL } from './protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from './record.js';
 import { removeRecord, writeRecord } from './writeRecord.js';
@@ -141,6 +141,7 @@ async function main(): Promise<void> {
   let idleTimer: NodeJS.Timeout | null = null;
   let host: Host | null = null;
   const processes = processSystem(process.platform);
+  const terminals = pseudoTerminals(process.platform);
   const sampler = new MemorySampler(() => host?.list().filter((entry) => entry.exitedAt === null).map((entry) => entry.pid) ?? [], () => processes.table(), 30_000, (error) => log(`Process memory could not be read: ${error}`));
 
   let exiting = false;
@@ -181,9 +182,9 @@ async function main(): Promise<void> {
     spawnPty: await loadNodePty(),
     spawnPipe: (file, args, options) => spawnPipe(file, args, options),
     killTree: (pid) => processes.killTree(pid),
-    closePty: (pty) => closePseudoTerminal(pty),
-    closeAfterOutput: process.platform === 'win32',
-    releasePty: (pty) => void releasePseudoTerminal(pty),
+    closePty: (pty) => terminals.close(pty),
+    closeAfterOutput: terminals.closeAfterOutput,
+    releasePty: (pty) => void terminals.release(pty),
     log,
     memory: (pids) => sampler.memory(pids),
     tree: (pid) => sampler.tree(pid),

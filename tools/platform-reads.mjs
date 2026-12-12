@@ -19,7 +19,6 @@ export const RULE_TABLES = [
   'packages/core/src/exec.ts',
   'packages/core/src/folders/hookFolders.ts',
   'packages/core/src/watchRules.ts',
-  'packages/holder/src/close.ts',
   'packages/holder/src/processes.ts',
   'packages/holder/src/record.ts',
   'packages/server/src/access/tailscale.ts',

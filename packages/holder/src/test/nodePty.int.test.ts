@@ -1,12 +1,13 @@
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HolderClient } from '../client.js';
-import { closePseudoTerminal, releasePseudoTerminal } from '../close.js';
+import { pseudoTerminals } from '../terminals.js';
 import { Host } from '../host.js';
 import { loadNodePty } from '../nodePty.js';
 import { processSystem } from '../processes.js';
 
 const killTree = (pid: number) => processSystem(process.platform).killTree(pid);
+const terminals = pseudoTerminals(process.platform);
 
 const TOKEN = 'b'.repeat(64);
 let host: Host | null = null;
@@ -44,7 +45,7 @@ const program = (code: string) => ({ label: 'test', file: process.execPath, args
 
 describe('node-pty on Windows', () => {
   it.skipIf(process.platform !== 'win32')("closes each ended session's input pipe and output Worker, whether the program exits or is killed", async () => {
-    host = new Host({ token: TOKEN, build: 'test', spawnPty: await loadNodePty(), killTree, closePty: (pty) => closePseudoTerminal(pty), releasePty: (pty) => void releasePseudoTerminal(pty) });
+    host = new Host({ token: TOKEN, build: 'test', spawnPty: await loadNodePty(), killTree, closePty: (pty) => terminals.close(pty), releasePty: (pty) => void terminals.release(pty) });
 
     const client = await HolderClient.connect({ port: await host.listen(), token: TOKEN });
     const ended = (session: string): Promise<void> => until(async () => (await client.list()).some((entry) => entry.session === session && entry.exitedAt !== null), `session ${session} to end`);
