@@ -81,7 +81,7 @@ describe('artifacts', () => {
     const head = document.createElement('div');
 
     head.innerHTML = drawArtifact({ ...pageArtifact('chat/v.mp4', 'video', 'mp4'), kind: 'demo', title: 'Demo' }, undefined, 1500 + 5 * 60_000);
-    expect(head.querySelector('.artifact-head > .artifact-type.codicon-device-camera-video')!.getAttribute('aria-label')).toBe('Video');
+    expect(head.querySelector('.artifact-head > .artifact-type')!.getAttribute('aria-label')).toBe('Video');
     expect(head.querySelector('.artifact-head > .artifact-age')!.textContent).toBe('5 min ago');
     expect(head.querySelector('.artifact-head > .artifact-age')!.getAttribute('datetime')).toBe(new Date(1500).toISOString());
     expect(head.querySelector('.artifact-badge')).toBeNull();

@@ -5,6 +5,7 @@ import type { IconTone } from '@volant/shared/list/marks';
 import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { EarlierReply, SessionView } from '@volant/shared/routes/sessionRoutes';
 import { useRef } from 'preact/hooks';
+import { FileIcon } from '../files/fileIcons.js';
 import { ModelSelect } from '../list/modelSelect.js';
 import { ModeSelect } from '../list/modeSelect.js';
 import type { SessionMode } from '@volant/shared/sessionMode';
@@ -99,7 +100,7 @@ function Menu({ list, active }: { list: ComposerMenu; active: number }) {
       {list.kind === 'files'
         ? list.items.map((item, index) => (
             <div class={`menu-item${index === active ? ' active' : ''}`} id={composerOptionId(index)} role="option" aria-selected={index === active} data-index={String(index)} onMouseDown={press(index)}>
-              <span class={`codicon codicon-${item.dir ? 'folder' : 'file'}`}></span>
+              {item.dir ? <span class="codicon codicon-folder" aria-hidden="true"></span> : <FileIcon path={item.path} />}
               <span class="menu-name">{item.path}</span>
             </div>
           ))

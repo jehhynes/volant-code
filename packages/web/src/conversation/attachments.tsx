@@ -6,6 +6,7 @@ import { UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
 import { routeUrl, upload as post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { RequestDeps } from '../connection/request.js';
+import { FileIcon } from '../files/fileIcons.js';
 import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import type { PageKey } from '../connection/environment.js';
@@ -220,11 +221,10 @@ export type Attachments = ReturnType<typeof attachments>;
 
 /**
  * One attached file: a spinner while the server takes it, then a picture's preview, which opens it in the picture viewer (`view-picture`,
- * pageFeatures.ts), or a file or picture icon, as for a preview that did not load, such as one the server deleted after a week; its name; and a
+ * pageFeatures.ts), or its file type icon, as for a preview that did not load, such as one the server deleted after a week; its name; and a
  * button that removes it.
  */
 function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }) {
-  const icon = file.path === null ? 'loading codicon-modifier-spin' : file.image ? 'file-media' : 'file';
   const [failed, setFailed] = useState<string | null>(null);
 
   return (
@@ -232,7 +232,7 @@ function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }
       {file.path !== null && file.preview !== null && failed !== file.preview ? (
         <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} title={`Open ${file.name} in the picture viewer`} data-action="view-picture" draggable={false} onError={() => setFailed(file.preview)} />
       ) : (
-        <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+        file.path === null ? <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> : <FileIcon path={file.name} />
       )}
       <span class="attachment-name">{file.name}</span>
       <button type="button" class="attachment-remove" aria-label={`Remove ${file.name}`} onClick={() => onRemove(file.id)}>

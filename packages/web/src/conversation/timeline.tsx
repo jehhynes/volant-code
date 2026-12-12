@@ -19,7 +19,7 @@ import type { CardDictationState } from './cardDictation.js';
 import { CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
-import { ArtifactIcon } from '../files/artifactIcon.js';
+import { ArtifactFileIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, shownSpans, timeline } from './timelineModel.js';
 import { renderReply } from '../markdown/markdown.js';
 import { placeName, replyPicture } from '../files/localLinks.js';
@@ -236,14 +236,14 @@ function foldsOf(open: ReadonlySet<string>, item: ReplyView, card: boolean): Rea
   return own;
 }
 
-/** An artifact's card in the conversation: its type's icon, its title and when it changed. */
+/** An artifact's card in the conversation: its file type icon, as its tab shows it, its title and when it changed. */
 function ArtifactRow({ artifact, now }: { artifact: ArtifactView; now: number }) {
   const actions = TimelineActionsContext.use();
 
   return (
     <li class="artifact">
       <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path} onClick={() => actions.openArtifact(artifact.path)}>
-        <ArtifactIcon artifact={artifact} named />
+        <ArtifactFileIcon artifact={artifact} />
         <span class="artifact-title">{artifact.title}</span>
         <span class="artifact-age">{ago(artifact.updatedAt, now)}</span>
       </button>

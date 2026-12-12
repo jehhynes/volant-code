@@ -2,6 +2,7 @@
 // VS Code picks it. The mapping and the font load the first time an icon is asked for; until then, and when they cannot load, a file shows the
 // generic file codicon. Any list of files on the page draws its icons with `FileIcon` or `fileIconClass`.
 import type { VNode } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import type { Store } from '../shell/store.js';
 
 /** The mapping generate-seti-icons.mjs writes to src/seti/file-icons.json, which the server serves as /page/file-icons.json. */
@@ -46,6 +47,9 @@ function globExpression(glob: string): RegExp {
 
 const globs = new Map<string, RegExp>();
 
+/** A table's own entry, so a name such as `constructor` finds nothing rather than an `Object.prototype` member. */
+const own = <T,>(table: Record<string, T>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
+
 /**
  * The language VS Code gives a file by its path alone: an exact file name, else the longest matching glob (matched against the path when it has a
  * slash, else the name), else the longest matching name ending; a later registration wins a tie. Null when none matches.
@@ -53,7 +57,7 @@ const globs = new Map<string, RegExp>();
 export function languageOf(map: FileIconMap, path: string): string | null {
   const lower = path.toLowerCase();
   const name = lower.slice(lower.lastIndexOf('/') + 1);
-  const named = map.languages.names[name];
+  const named = own(map.languages.names, name);
 
   if (named !== undefined) {
     return named;
@@ -99,7 +103,7 @@ export function languageOf(map: FileIconMap, path: string): string | null {
  */
 export function iconOf(map: FileIconMap, path: string): number {
   const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase();
-  const named = map.fileNames[name];
+  const named = own(map.fileNames, name);
 
   if (named !== undefined) {
     return named;
@@ -108,7 +112,7 @@ export function iconOf(map: FileIconMap, path: string): number {
   const parts = name.split('.');
 
   for (let at = 1; at < parts.length; at++) {
-    const icon = map.fileExtensions[parts.slice(at).join('.')];
+    const icon = own(map.fileExtensions, parts.slice(at).join('.'));
 
     if (icon !== undefined) {
       return icon;
@@ -116,7 +120,7 @@ export function iconOf(map: FileIconMap, path: string): number {
   }
 
   const language = languageOf(map, path);
-  const icon = language === null ? undefined : map.languageIds[language];
+  const icon = language === null ? undefined : own(map.languageIds, language);
 
   return icon ?? map.file;
 }
@@ -138,7 +142,11 @@ interface Loader {
 let loader: Loader | null = null;
 let map: FileIconMap | null = null;
 let loading = false;
+/** The load on its way, which settles once the mapping has loaded or failed to. */
+let pending: Promise<void> | null = null;
 const cache = new Map<string, string>();
+/** The icons drawn before the mapping loaded, each drawn again once it has. */
+const waiting = new Set<() => void>();
 
 /**
  * Sets how the mapping loads and what draws once it has; the page calls it at start. Nothing loads until an icon is asked for. Answers a function
@@ -168,7 +176,9 @@ export function resetFileIcons(): void {
   loader = null;
   map = null;
   loading = false;
+  pending = null;
   cache.clear();
+  waiting.clear();
   document.querySelectorAll('style[data-file-icons]').forEach((style) => style.remove());
 }
 
@@ -210,6 +220,7 @@ async function load(from: Loader): Promise<void> {
 
     map = body;
     from.loaded();
+    waiting.forEach((redraw) => redraw());
   } catch {
     // The generic icon stays.
     style.remove();
@@ -220,11 +231,18 @@ async function load(from: Loader): Promise<void> {
  * The classes of a file's icon element, `file-icon seti-<n>`, or null before the mapping has loaded or when it cannot, when the element should
  * be the file codicon; the first call starts the load.
  */
-export function fileIconClass(path: string): string | null {
+export function fileIconClass(file: string): string | null {
+  // A Windows path's folders count as a slash-separated one's do, for the rules that name a folder.
+  const path = file.replaceAll('\\', '/');
+
   if (map === null) {
     if (!loading && loader !== null) {
       loading = true;
-      void load(loader);
+      const run: Promise<void> = load(loader).finally(() => {
+        if (pending === run) pending = null;
+      });
+
+      pending = run;
     }
 
     return null;
@@ -240,7 +258,32 @@ export function fileIconClass(path: string): string | null {
   return classes;
 }
 
-/** A file's type icon by its path or name, as VS Code's Explorer draws it. */
-export function FileIcon({ path }: { path: string }): VNode {
-  return <span class={fileIconClass(path) ?? 'codicon codicon-file'} aria-hidden="true"></span>;
+/** The load of the mapping while it is on its way, settled once it has loaded or failed to; null while none is. */
+export const fileIconsLoading = (): Promise<void> | null => pending;
+
+/**
+ * A file's type icon by its path or name, as VS Code's Explorer draws it, drawn again once the mapping loads, so an icon under a part of the page
+ * that is not redrawn shows it too. Named for screen readers by `name` where nothing around it names the file's type, and then carrying its
+ * path, by which a Markdown window picks its icon (markdownWindow.ts); else hidden from them.
+ */
+export function FileIcon({ path, name, className }: { path: string; name?: string; className?: string }): VNode {
+  const classes = fileIconClass(path);
+  const [, redraw] = useState(0);
+  const drawn = classes !== null;
+
+  useEffect(() => {
+    if (drawn) return;
+
+    const listener = (): void => redraw((count) => count + 1);
+
+    waiting.add(listener);
+    // The mapping may have loaded between the draw and this effect.
+    if (map !== null) listener();
+
+    return () => void waiting.delete(listener);
+  }, [drawn]);
+
+  const shown = `${classes ?? 'codicon codicon-file'}${className === undefined ? '' : ` ${className}`}`;
+
+  return name === undefined ? <span class={shown} aria-hidden="true"></span> : <span class={shown} role="img" aria-label={name} title={name} data-file={path}></span>;
 }

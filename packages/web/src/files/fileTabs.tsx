@@ -39,7 +39,7 @@ export function fileStrip(files: () => Pick<LocalFilesView, 'tabs' | 'open'>, ac
             const name = localTabName(file);
             const dir = file.entry.state === 'ok' && file.entry.data.kind === 'dir';
 
-            return <MenuRow attrs={{ 'data-action': 'local-tab', 'data-local': String(file.id) }} icon={dir ? <span class="codicon codicon-folder" /> : <FileIcon path={name} />} label={name} type={dir ? 'folder' : 'file'} title={path} onClick={() => actions.open(file)} />;
+            return <MenuRow attrs={{ 'data-action': 'local-tab', 'data-local': String(file.id) }} icon={dir ? <span class="codicon codicon-folder" /> : <FileIcon path={path} />} label={name} type={dir ? 'folder' : 'file'} title={path} onClick={() => actions.open(file)} />;
           },
         };
       });

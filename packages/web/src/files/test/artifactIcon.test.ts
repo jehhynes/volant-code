@@ -47,7 +47,7 @@ describe('artifactType', () => {
     const root = parse(html(timelineOf({ ...NOTHING, connected: true, scope, session, items: [message], artifacts: [artifact('chat/plan.html', 'html')] }, timelineUi(), 1_000 + 2 * 3_600_000)));
     const card = root.querySelector('li.artifact .artifact-open')!;
 
-    expect(card.querySelector('.artifact-type.codicon-globe')!.getAttribute('aria-label')).toBe('HTML page');
+    expect(card.querySelector('.artifact-type')!.getAttribute('aria-label')).toBe('HTML page');
     expect(card.querySelector('.artifact-title')!.textContent).toBe('Rollout steps');
     expect(card.querySelector('.artifact-age')!.textContent).toBe('2 h ago');
     expect(card.textContent).not.toContain('plan');

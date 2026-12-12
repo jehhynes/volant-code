@@ -4,12 +4,17 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileIcon, fileIconClass, iconOf, iconStyles, languageOf, resetFileIcons, registerFileIconLoader } from '../fileIcons.js';
 import type { FileIconMap } from '../fileIcons.js';
+import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { html } from '../../test/html.js';
 import { rendered } from '../../test/rendered.js';
-import { NO_ARCHIVE, serverAnswer } from '../../test/pageFixtures.js';
+import { artifact, message, NO_ARCHIVE, NOTHING, scope, serverAnswer, session, timelineOf, timelineUi } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { ArtifactFileIcon } from '../artifactIcon.js';
+import { FileHead } from '../fileView.js';
+import { LocalTabButton } from '../localFiles.js';
+import type { LocalTab } from '../localFiles.js';
 
 const MAP = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../seti/file-icons.json'), 'utf8')) as FileIconMap;
 const flush = async (): Promise<void> => {
@@ -48,6 +53,8 @@ describe("VS Code's Seti file icons", () => {
     expect(iconOf(MAP, 'src/main.ts')).toBe(MAP.languageIds['typescript']);
     expect(iconOf(MAP, 'package.json')).toBe(MAP.languageIds['json']);
     expect(iconOf(MAP, 'notes.zzz')).toBe(MAP.file);
+    // A name the tables inherit from Object.prototype is no entry of theirs.
+    expect(['constructor', 'a.constructor', 'tostring', 'a.__proto__'].map((name) => iconOf(MAP, name))).toEqual([MAP.file, MAP.file, MAP.file, MAP.file]);
     expect(iconOf(MAP, 'Makefile')).toBe(MAP.languageIds['makefile']);
     expect(new Set([MAP.file, MAP.languageIds['typescript'], MAP.languageIds['json'], MAP.languageIds['dockerfile'], MAP.languageIds['ignore']]).size).toBe(5);
   });
@@ -74,15 +81,55 @@ describe('fileIconClass', () => {
 
     expect(fileIconClass('a.ts')).toBeNull();
     registerFileIconLoader({ fetch: fetch as unknown as typeof globalThis.fetch, loaded });
-    expect(html(FileIcon({ path: 'a.ts' }))).toBe('<span class="codicon codicon-file" aria-hidden="true"></span>');
+    expect(html(<FileIcon path="a.ts" />)).toBe('<span class="codicon codicon-file" aria-hidden="true"></span>');
     expect(fileIconClass('b.md')).toBeNull();
     await flush();
 
     expect(fetch.mock.calls).toEqual([['/page/file-icons.json', { credentials: 'same-origin' }]]);
     expect(loaded).toHaveBeenCalledTimes(1);
     expect(fileIconClass('a.ts')).toBe(`file-icon seti-${MAP.languageIds['typescript']}`);
-    expect(html(FileIcon({ path: 'Dockerfile' }))).toBe(`<span class="file-icon seti-${MAP.languageIds['dockerfile']}" aria-hidden="true"></span>`);
+    expect(html(<FileIcon path="Dockerfile" />)).toBe(`<span class="file-icon seti-${MAP.languageIds['dockerfile']}" aria-hidden="true"></span>`);
     expect(document.querySelectorAll('style[data-file-icons]')).toHaveLength(1);
+  });
+
+  it("draws a conversation card's icon once the mapping loads, while nothing in the conversation changes", async () => {
+    let deliver: (body: FileIconMap) => void = () => {};
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => (deliver = (body) => resolve(answer(200, body)))));
+    const host = document.createElement('div');
+
+    registerFileIconLoader({ fetch: fetch as unknown as typeof globalThis.fetch, loaded: () => {} });
+    act(() => render(timelineOf({ ...NOTHING, connected: true, scope, session: session(), items: [message('m1', 1)], artifacts: [artifact('chat/plan.md', 'markdown', 'md')] }, timelineUi(), 2_000), host));
+
+    const icon = () => host.querySelector('li.artifact .artifact-type')!;
+
+    expect([icon().className, icon().getAttribute('aria-label')]).toEqual(['codicon codicon-file artifact-type', 'Markdown document']);
+    deliver(MAP);
+    await flush();
+    expect(icon().className).toBe(`file-icon seti-${iconOf(MAP, 'chat/plan.md')} artifact-type`);
+    act(() => render(null, host));
+  });
+
+  it("picks a file's icon by its whole path, its folders by either slash, in its tab, its head and an external artifact's card", async () => {
+    registerFileIconLoader({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded: () => {} });
+    fileIconClass('a.ts');
+    await flush();
+
+    // `.cursor/**/*.mdc` names the folder, so the name alone has the plain file icon.
+    const markdown = `file-icon seti-${MAP.languageIds['markdown']}`;
+    const parse = (markup: string): Element => {
+      const root = document.createElement('div');
+
+      root.innerHTML = markup;
+      return root;
+    };
+    const tab: LocalTab = { id: 1, target: '.cursor/rules/team.mdc', line: null, entry: { state: 'ok', data: { path: 'D:\\w\\.cursor\\rules\\team.mdc', name: 'team.mdc', kind: 'text' } as never, version: '1', etag: null } };
+    const external = { path: '@884/team.mdc', file: 'D:/w/.cursor/rules/team.mdc', owner: '@884', kind: 'note', title: 'Team rules', ext: 'mdc', type: 'file' as const, updatedAt: 1 };
+
+    expect(fileIconClass('team.mdc')).toBe(`file-icon seti-${MAP.file}`);
+    expect(fileIconClass('D:\\w\\.cursor\\rules\\team.mdc')).toBe(markdown);
+    expect(parse(html(LocalTabButton({ tab, selected: true, open: () => {}, close: () => {} }))).querySelector('.tab-open > span')!.className).toBe(markdown);
+    expect(parse(html(<FileHead kind="code" title="team.mdc" path=".cursor/rules/team.mdc" pathTitle="D:/w/.cursor/rules/team.mdc" line={null} />)).querySelector('.artifact-type')!.className).toBe(`${markdown} artifact-type`);
+    expect(parse(html(<ArtifactFileIcon artifact={external} />)).firstElementChild!.className).toBe(`${markdown} artifact-type`);
   });
 
   it('keeps the file codicon, and asks no more, when the mapping does not load or is not one', async () => {

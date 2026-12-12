@@ -8,6 +8,8 @@ import { startPage } from '../../main.js';
 import { rendered } from '../../test/rendered.js';
 import { serverAnswer, withoutWt, noteScope } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { resetFileIcons } from '../fileIcons.js';
+import type { FileIconMap } from '../fileIcons.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -99,6 +101,8 @@ describe('the Changes file view', () => {
   let select: ((range: { start: number; end: number } | null) => void) | undefined;
   let disposed = 0;
   let loadMermaid: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
+  /** The file type icons' mapping the server sends, null for none. */
+  let fileIcons: FileIconMap | null;
 
   const module: DiffModule = {
     mountDiff: () => null,
@@ -131,6 +135,8 @@ describe('the Changes file view', () => {
     select = undefined;
     disposed = 0;
     loadMermaid = vi.fn(async () => false);
+    fileIcons = null;
+    resetFileIcons();
     fileAnswers = {
       'docs/a.md': { status: 200, body: { path: 'docs/a.md', side: 'disk', contents: '# A\n\n[b](b.md) [far](../../x.md) [abs](/etc/passwd) [uri](file:///D:/w/a.md)\n\n![pic](shot.png)', binary: false, tooLarge: false, bytes: 40, media: null }, etag: 'e1' },
       'docs/b.md': { status: 200, body: { path: 'docs/b.md', side: 'disk', contents: '# B', binary: false, tooLarge: false, bytes: 3, media: null }, etag: 'eb' },
@@ -145,6 +151,7 @@ describe('the Changes file view', () => {
     pages.forEach((page) => page.close());
     vi.useRealTimers();
     vi.restoreAllMocks();
+    resetFileIcons();
   });
 
   const start = async (filePollMs = 1_000_000, list: ChangesList = LIST) => {
@@ -180,6 +187,10 @@ describe('the Changes file view', () => {
         if (stackFields !== null) {
           return { status: 200, ok: true, headers: new Headers(), json: async () => ({ ...(serverAnswer(url, init) as object), ...stackFields }) } as unknown as Response;
         }
+      }
+
+      if (url === '/page/file-icons.json' && fileIcons !== null) {
+        return { status: 200, ok: true, headers: new Headers(), json: async () => fileIcons } as unknown as Response;
       }
 
       if (url.startsWith('/v1/conversation/local-file?')) {
@@ -290,6 +301,29 @@ describe('the Changes file view', () => {
       expect(overlay()!.querySelector('.artifact-doc h1')!.textContent).toBe('A');
     } finally {
       markdown.source = true;
+    }
+  });
+
+  it("opens a Markdown file in a new window with its bar's file type icon, from the bar's button and from File actions", async () => {
+    fileIcons = { source: 'test', file: 0, fileNames: {}, fileExtensions: { md: 1 }, languageIds: {}, languages: { names: {}, extensions: {}, patterns: [] }, icons: [0, 1].map((at) => [String.fromCharCode(0xe000 + at), '#ffffff', '#000000'] as [string, string, string]) };
+    await start();
+    await openTab();
+    await openLine('docs/a.md', 'new', 1);
+    bar()!.querySelector<HTMLElement>('[data-action="file-source"]')?.click();
+    await rendered();
+    await flush();
+
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    const blobs: Blob[] = [];
+    const heads = async () => Promise.all(blobs.map(async (blob) => new DOMParser().parseFromString(await blob.text(), 'text/html').querySelector('.artifact-head')!));
+
+    Object.assign(URL, { createObjectURL: vi.fn((value: Blob) => (blobs.push(value), 'blob:x')), revokeObjectURL: vi.fn() });
+    bar()!.querySelector<HTMLElement>('.file-tools [data-action="artifact-window"]')!.click();
+    (await fileAction('artifact-window'))!.click();
+    expect(opened).toHaveBeenCalledTimes(2);
+
+    for (const head of await heads()) {
+      expect([...head.children].map((node) => [node.className, node.getAttribute('aria-label')])).toEqual([['file-icon seti-1 artifact-type', 'Markdown document'], ['artifact-title', null]]);
     }
   });
 

@@ -87,7 +87,7 @@ export function LocalTabButton({ tab, selected, open, close }: { tab: LocalTab; 
   const name = localTabName(tab);
   const title = tab.entry.state === 'ok' ? tab.entry.data.path : tab.target;
 
-  return FileTab({ open: { 'data-action': 'local-tab', 'data-local': String(tab.id) }, close: { 'data-action': 'local-close', 'data-local': String(tab.id) }, onOpen: open, onClose: close, path: name, label: name, title: tab.line === null ? title : `${title}:${tab.line}`, selected, className: 'diff-tab local-tab' });
+  return FileTab({ open: { 'data-action': 'local-tab', 'data-local': String(tab.id) }, close: { 'data-action': 'local-close', 'data-local': String(tab.id) }, onOpen: open, onClose: close, path: filePath(tab), label: name, title: tab.line === null ? title : `${title}:${tab.line}`, selected, className: 'diff-tab local-tab' });
 }
 
 /** What the file tab says in place of the file: a read on its way, why it failed, a binary file or one too large. */

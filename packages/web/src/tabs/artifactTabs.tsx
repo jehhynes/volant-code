@@ -1,7 +1,7 @@
 // The artifacts' kind of tab: a tab per artifact neither closed nor archived, latest change first, and More's row for each artifact.
 import type { VNode } from 'preact';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
-import { artifactType } from '../files/artifactIcon.js';
+import { artifactIconPath, artifactType } from '../files/artifactIcon.js';
 import { byChange, changedAt } from '../files/artifactState.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';
@@ -22,7 +22,7 @@ function ArtifactTab({ artifact, selected, unread, now, input }: { artifact: Art
     close: { 'data-action': 'close-artifact', 'data-path': artifact.path },
     onOpen: () => input.show(artifact.path),
     onClose: () => input.closeTab(artifact.path),
-    path: artifact.path,
+    path: artifactIconPath(artifact),
     label: artifact.title,
     title: `${artifact.title} · ${artifactType(artifact).name} · ${ago(artifact.updatedAt, now)}`,
     selected,
@@ -33,7 +33,7 @@ function ArtifactTab({ artifact, selected, unread, now, input }: { artifact: Art
 
 /** The row of More for an artifact, aged by its last change or announcement (`changedAt`), the order More lists it in; marked while its tab is selected. */
 function artifactRow(artifact: ArtifactView, unread: boolean, selected: boolean, now: number, input: ArtifactsStripInput): VNode {
-  return <MenuRow attrs={{ 'data-action': 'artifact', 'data-path': artifact.path }} onClick={() => input.show(artifact.path)} icon={<FileIcon path={artifact.path} />} label={artifact.title} type={artifactType(artifact).name} note={ago(changedAt(artifact), now)} unread={unread} selected={selected} title={artifact.file ?? artifact.path} />;
+  return <MenuRow attrs={{ 'data-action': 'artifact', 'data-path': artifact.path }} onClick={() => input.show(artifact.path)} icon={<FileIcon path={artifactIconPath(artifact)} />} label={artifact.title} type={artifactType(artifact).name} note={ago(changedAt(artifact), now)} unread={unread} selected={selected} title={artifact.file ?? artifact.path} />;
 }
 
 /**

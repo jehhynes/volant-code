@@ -11,6 +11,7 @@ import { fullTime } from '../shell/formatTime.js';
 import { usePanePlace } from '../shell/panes.js';
 import { timeAgo as ago } from '@volant/shared/time';
 import { showToast } from '../shell/toast.js';
+import { FileIcon } from './fileIcons.js';
 import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
@@ -194,18 +195,18 @@ function HeadButton({ action, icon, label, pressed, data = {}, onClick }: { acti
 }
 
 /**
- * A file's head, the same wherever the file shows: its type's icon, named for screen readers, its title, its path with the line and revision
+ * A file's head, the same wherever the file shows: its file type icon, as its tab and More show it, named by its type for screen readers, its title, its path with the line and revision
  * after it, cut at its start, when it changed, with the full time as its tooltip, then Quote while lines are selected, the caller's tools,
  * Source, Wrap, Copy path and Open in new window. Drawn as the children of the caller's row: an artifact view's head or the Changes tab's bar.
  */
 export function FileHead(input: HeadInput): VNode {
-  const type = input.kind === null ? { label: 'File', icon: 'file' } : rendererOf(input.kind);
+  const type = input.kind === null ? { label: 'File' } : rendererOf(input.kind);
   const full = input.pathTitle ?? input.path;
   const view = (one: { view?: string }): Record<string, string> => (one.view === undefined ? {} : { 'data-view': one.view });
 
   return (
     <>
-      <span class={`codicon codicon-${type.icon} artifact-type`} role="img" aria-label={type.label} title={type.label}></span>
+      <FileIcon path={full} name={type.label} className="artifact-type" />
       <span class="file-name" title={input.line === null ? full : `${full}:${input.line}`}>
         <span class="artifact-title">{input.title}</span>
         {/* The path cuts its start, right to left; the path, its line and revision read left to right as one run, so `../a:12 at HEAD` stays in that order. */}

@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount } from '../../shell/island.js';
 import { AttachedFiles, attachments } from '../attachments.js';
 import type { Attached } from '../attachments.js';
 import { Store } from '../../shell/store.js';
 import { OTHER, pageKey } from '../../test/pageKeys.js';
+import { registerFileIconLoader, resetFileIcons } from '../../files/fileIcons.js';
+import { rendered } from '../../test/rendered.js';
+import { act } from 'preact/test-utils';
 
 const file = (id: number, name: string, path: string | null, image = false): Attached => ({ id, name, path, image, abort: null, preview: null });
 /** Draws the chips into host's list, which it answers. */
@@ -23,6 +26,18 @@ describe('attachment chips', () => {
     expect(host.querySelector('.attachment-name')!.textContent).toBe(name);
     expect(host.querySelector('.attachment')!.getAttribute('title')).toBe(name);
     expect(host.querySelector('.attachment-remove')!.getAttribute('aria-label')).toBe(`Remove ${name}`);
+  });
+
+  it("draws a file that arrived without a preview with its file type icon, as its tab would", async () => {
+    const host = document.createElement('div');
+    const icons = { source: 'test', file: 0, fileNames: {}, fileExtensions: { txt: 1, png: 2 }, languageIds: {}, languages: { names: {}, extensions: {}, patterns: [] }, icons: [0, 1, 2].map((at) => [String.fromCharCode(0xe000 + at), '#ffffff', '#000000']) };
+
+    registerFileIconLoader({ fetch: (async () => new Response(JSON.stringify(icons), { status: 200 })) as unknown as typeof globalThis.fetch, loaded: () => {} });
+    onTestFinished(resetFileIcons);
+    act(() => void drawChips(host, [file(1, 'notes.txt', null), file(2, 'notes.txt', 'C:/Temp/notes.txt'), file(3, 'shot.png', 'C:/Temp/shot.png', true)], () => {}));
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+    expect([...host.querySelectorAll('.attachment > span:first-child')].map((icon) => icon.className)).toEqual(['codicon codicon-loading codicon-modifier-spin', 'file-icon seti-1', 'file-icon seti-2']);
   });
 
   it('keeps a chip whose file arrived, swapping its spinner for its icon, hides the host with no files, and removes by ID', () => {

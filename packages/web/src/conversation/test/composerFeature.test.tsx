@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Shown as Page } from '../../test/pageFixtures.js';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { failureOf } from '../../connection/request.js';
@@ -16,6 +16,7 @@ import { keepNewDraft } from '../drafts.js';
 import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
 import { keyOf } from '../../test/pageKeys.js';
 import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
+import { registerFileIconLoader, resetFileIcons } from '../../files/fileIcons.js';
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
@@ -869,6 +870,22 @@ describe('the composer list', () => {
     close();
   });
 
+  it("draws each file the @ list offers with its file type icon, and a folder with the folder icon", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ files: [{ path: 'src/a.ts', dir: false }, { path: 'data', dir: true }] }), { status: 200 }));
+    const icons = { source: 'test', file: 0, fileNames: {}, fileExtensions: { ts: 1 }, languageIds: {}, languages: { names: {}, extensions: {}, patterns: [] }, icons: [['\ue000', '#ffffff', '#000000'], ['\ue001', '#ffffff', '#000000']] };
+
+    registerFileIconLoader({ fetch: (async () => new Response(JSON.stringify(icons), { status: 200 })) as unknown as typeof globalThis.fetch, loaded: () => {} });
+    onTestFinished(resetFileIcons);
+
+    const { typeIn, menu, close } = start({}, { fetch: fetch as unknown as typeof globalThis.fetch });
+
+    typeIn('@a');
+    await flush();
+    await flush();
+    expect([...menu().querySelectorAll('.menu-item > span:first-child')].map((icon) => icon.className)).toEqual(['file-icon seti-1', 'codicon codicon-folder']);
+    close();
+  });
+
   it('sends a /name typed again by hand escaped, and the chosen one as a command while the text starts with it', async () => {
     const { box: input, typeIn, key, sends, pending, close } = start({}, { hold: /commands/ });
     const choose = async () => {
@@ -1364,10 +1381,10 @@ describe('attaching files from the composer', () => {
     expect(preview.getAttribute('src')).toBe(`/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('C:\\Temp\\volant-pasted\\pasted-1.png')}`);
     expect([preview.alt, preview.dataset['action']]).toEqual(['shot.png', 'view-picture']);
 
-    // A file the server deleted, or will not send, leaves the picture's icon.
+    // A file the server deleted, or will not send, leaves the picture's file type icon.
     preview.dispatchEvent(new Event('error'));
     await flush();
-    expect(chipNames(second.host)).toEqual([['shot.png', 'codicon codicon-file-media'], ['notes.txt', 'codicon codicon-file']]);
+    expect(chipNames(second.host)).toEqual([['shot.png', 'codicon codicon-file'], ['notes.txt', 'codicon codicon-file']]);
     second.close();
   });
 
