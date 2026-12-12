@@ -1,6 +1,9 @@
 import { win32 } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findBash } from '../bash.js';
+import { bashFinder, findBash } from '../bash.js';
+import { linuxBash } from '../bash/linux.js';
+import { macBash } from '../bash/macos.js';
+import { windowsBash } from '../bash/windows.js';
 
 const files = (...paths: string[]) => (path: string) => paths.includes(path);
 
@@ -24,5 +27,42 @@ describe('findBash', () => {
 
     expect(findBash('win32', { Path: 'C:\\Git\\mingw64\\bin' }, files(win32.join('C:\\Git\\mingw64\\bin', 'git.exe'), gitBash))).toBe(gitBash);
     expect(findBash('win32', { PATH: 'C:\\Windows\\System32' }, files('C:\\Windows\\System32\\bash.exe'))).toBe('bash');
+  });
+});
+
+describe('bashFinder', () => {
+  it("picks Git Bash's finder on Windows, macOS's on darwin and Linux's elsewhere", () => {
+    expect(bashFinder('win32')).toBe(windowsBash);
+    expect(bashFinder('darwin')).toBe(macBash);
+    expect(bashFinder('linux')).toBe(linuxBash);
+    expect(bashFinder('freebsd')).toBe(linuxBash);
+  });
+});
+
+describe('windowsBash', () => {
+  it('ignores an empty CLAUDE_CODE_GIT_BASH_PATH and an empty PATH entry', () => {
+    const gitBash = win32.join('C:\\Git\\bin', '..', 'bin', 'bash.exe');
+
+    const found = files(win32.join('C:\\Git\\bin', 'git.exe'), gitBash);
+    // Probing the empty setting or the empty entry's bare git.exe fails the test.
+    const exists = (path: string) => {
+      if (path === '' || path === 'git.exe') {
+        throw new Error(`probed ${path === '' ? 'an empty path' : path}`);
+      }
+
+      return found(path);
+    };
+
+    expect(windowsBash({ CLAUDE_CODE_GIT_BASH_PATH: '', PATH: ';C:\\Git\\bin' }, exists)).toBe(gitBash);
+    expect(windowsBash({}, files())).toBe('bash');
+  });
+});
+
+describe('linuxBash and macBash', () => {
+  it('use bash on PATH, whatever CLAUDE_CODE_GIT_BASH_PATH names', () => {
+    const env = { PATH: '/usr/bin', CLAUDE_CODE_GIT_BASH_PATH: '/opt/bash' };
+
+    expect(linuxBash(env, files('/opt/bash'))).toBe('bash');
+    expect(macBash(env, files('/opt/bash'))).toBe('bash');
   });
 });

@@ -106,6 +106,7 @@ import { followsTurns, harnessRoots, sessionOpsOf, sessionResumes } from './sess
 import { ConfigService } from './settings/configService.js';
 import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
 import { PluginRegistry } from './sources/plugins.js';
+import { findBash } from './sources/bash.js';
 import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
@@ -395,7 +396,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   mkdirSync(configDir, { recursive: true });
   const store = Store.open(join(volantFolder, 'volant.db'));
   const activity = new Activity();
-  const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
+  const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins, findBash());
   const { harnesses, linkKinds, workActions } = options.contributions;
   const log = (line: string, level?: LogLevel) => options.log(labelSessions(line, workItemOfSession(store.sessions)), level);
   const recorded = () => store.work.defaultRepositories();

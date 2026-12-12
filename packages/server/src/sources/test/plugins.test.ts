@@ -52,6 +52,21 @@ describe('PluginRegistry', () => {
     expect(registry.makeSource('support', { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
   });
 
+  it('gives each source the bash it was made with, and bash on PATH without one', async () => {
+    const ports: unknown[] = [];
+    const importModule = async () => ({ default: { kind: 'forum', label: 'Forum', settings: { fields: [], parse: (options: unknown) => ({ value: options, issues: [] }) }, create: (name: string, _options: unknown, given: { bash: string }) => (ports.push(given.bash), { name }) } });
+    const settings = { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} };
+    const found = new PluginRegistry(temp.home, importModule, [], 'C:\\Git\\bin\\bash.exe');
+    const plain = new PluginRegistry(temp.home, importModule, []);
+
+    await found.use([join(temp.home, 'forum.mjs')]);
+    await plain.use([join(temp.home, 'forum.mjs')]);
+    found.makeSource('support', settings, LINK_KINDS);
+    plain.makeSource('support', settings, LINK_KINDS);
+
+    expect(ports).toEqual(['C:\\Git\\bin\\bash.exe', 'bash']);
+  });
+
   it("gives why a source cannot be built: its keys' issues, a parse answer with no value, or a create that throws", async () => {
     const answers: Record<string, unknown> = {
       issues: { value: null, issues: [{ path: 'board', text: 'must be set.' }, { path: 'limit', text: 'must be a number.' }] },

@@ -9,10 +9,6 @@ import type { SourceSettings } from '@volant/domain/settings/settings';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { linksIn } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
-import { findBash } from './bash.js';
-
-const BASH = findBash();
-
 const KIND = /^[a-z0-9][a-z0-9-]*$/;
 
 export type Loaded = { plugin: SourcePlugin } | { error: string };
@@ -166,6 +162,8 @@ export class PluginRegistry {
     private readonly home = homedir(),
     private readonly importModule: (url: string) => Promise<unknown> = (url) => import(url),
     private readonly initial: readonly SourcePlugin[] = [],
+    /** The bash that runs source commands, which the composition root finds (`findBash`); `bash` on PATH when left out. */
+    private readonly bash = 'bash',
   ) {
     this.current = pluginSet([], initial);
   }
@@ -185,7 +183,7 @@ export class PluginRegistry {
     }
 
     try {
-      return { source: plugin.create(name, parsed.value, { bash: BASH, findLinks: (texts) => linksIn(linkKinds, texts) }) };
+      return { source: plugin.create(name, parsed.value, { bash: this.bash, findLinks: (texts) => linksIn(linkKinds, texts) }) };
     } catch (error) {
       return { error: `sources.${name}: the ${settings.kind} plugin's create failed: ${(error as Error).message}` };
     }
