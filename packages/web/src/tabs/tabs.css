@@ -37,6 +37,14 @@
     --vc-tab-close-room: 50px;
   }
   &.tab-more-button.open { color: var(--vc-foreground); background: var(--vc-tab-surface); }
+  /* More's chevron sits in a rounded outline of its own colour and line weight, so it reads as one icon and its unread dot sits on the
+     outline's corner rather than on nothing (operator decision 2026-12-12). */
+  /* The outline takes the other tabs' icon size and a fainter line than the chevron, which is drawn larger and a touch bolder inside it. */
+  &.tab-more-button > .codicon { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: var(--vc-icon); height: var(--vc-icon); border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: var(--vc-radius-control); font-size: calc(var(--vc-icon) * 0.9); -webkit-text-stroke: 0.3px currentColor;
+    /* The chevron's glyph sits high in its em box: a padding at the outline's top centres it inside. */
+    padding-top: calc(var(--vc-space) / 2); }
+  /* Its dot reaches as far past the outline's top as past its right, --vc-space, so it sits squarely on the corner. */
+  &.tab-more-button > .codicon + .unread-dot { top: calc(var(--vc-unread-dot) / 2 - var(--vc-icon) / 2 - var(--vc-space)); }
   @container (max-width: 480px) {
     /* Under 480 px, as on a phone, the tabs' padding shrinks, so a strip there keeps more of them. */
     --vc-tab-pad: calc(var(--vc-space) * 2.25);
