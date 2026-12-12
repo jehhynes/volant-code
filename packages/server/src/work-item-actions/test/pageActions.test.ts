@@ -192,6 +192,16 @@ describe('pageActions', () => {
     expect(sendsOn(pinned, 'pin', {})).toEqual({ refused: 'This work item can no longer do that.', code: 'not-offered' });
   });
 
+  it("offers Retry as the main control and Mark done on a done report's blocked check, while its session is still open", () => {
+    const blocked = item(1, { status: 'blocked', error: 'The session reported done, but Volant Code could not check whether the ticket is still assigned to you.', sessions: [session({ id: 's1', workItemId: 1, kind: 'task', state: 'idle', outcome: 'done' })] });
+    const ids = rowOf(blocked).actions.map((one) => [one.id, one.group]);
+
+    expect(ids[0]).toEqual(['retry', 'main']);
+    expect(ids.map(([id]) => id)).toContain('mark-done');
+    expect(ids.map(([id]) => id)).not.toContain('retry-in');
+    expect(sendsOn(blocked, 'retry', { until: null })).toEqual({ event: { type: 'retry', workItemId: 1 } });
+  });
+
   it('offers Retry, and Retry setup in another harness… by harness label, for a blocked setup whose session ended with no worktree linked', () => {
     const setup = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'setup', state: 'ended', ...patch });
     const blocked = item(1, { status: 'blocked', error: 'Stopped by you.', sessions: [setup()] });

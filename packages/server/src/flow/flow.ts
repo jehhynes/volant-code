@@ -22,7 +22,7 @@ import { SESSION_ENDED_MESSAGE, SESSION_ENDED_WITHOUT_APPROVAL, TURN_ENDED_WITHO
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import type { StopEvent, StopResultEvent, StopSession } from '@volant/domain/transitions/sessionStop';
 import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
-import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
+import type { DoneCheckedEvent, RecheckDone } from '@volant/domain/transitions/doneCheck';
 import { applyApprove } from '../transitions/approvalStore.js';
 import type { OperatorActionEvent } from '@volant/domain/transitions/operatorActions';
 import { applyOperatorAction, wakeSnoozes } from '../transitions/operatorActionsStore.js';
@@ -89,7 +89,7 @@ export type FlowEvent =
   | StartTicketEvent
   | { type: 'tick' };
 
-export type FlowAction = TriageAction | StartSession | StopSession;
+export type FlowAction = TriageAction | StartSession | StopSession | RecheckDone;
 
 export interface FlowContext extends StartConfig {
   now: number;

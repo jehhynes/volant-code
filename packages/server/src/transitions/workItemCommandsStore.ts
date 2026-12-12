@@ -1,4 +1,5 @@
 import type { WorkQueries } from '../db/work.js';
+import type { SessionQueries } from '../db/sessions.js';
 import type { QueueWait, Ticket, WorkItem, Harness } from '@volant/domain/model';
 import type { StartKind } from '@volant/domain/harnesses/detection';
 import type { Applied } from '@volant/domain/transitions/domain';
@@ -12,12 +13,14 @@ import { QUESTION_CARD } from '@volant/domain/list/group';
 import { itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
-import type { StopEvent } from '@volant/domain/transitions/sessionStop';
+import type { StopEvent, StopSession } from '@volant/domain/transitions/sessionStop';
+import type { RecheckDone } from '@volant/domain/transitions/doneCheck';
+import type { StartSession } from '@volant/domain/transitions/sessionStart';
 
 /** What the operator's commands on a work item read and write. */
 export interface CommandStore extends StartStore {
   work: StartStore['work'] & QueueStore['work'] & Pick<WorkQueries, 'workItemsForTicket'>;
-  sessions: StartStore['sessions'] & QueueStore['sessions'];
+  sessions: StartStore['sessions'] & QueueStore['sessions'] & Pick<SessionQueries, 'startDoneCheck'>;
 }
 
 /** The ticket of a work item that exists, which the store's foreign key guarantees. */
@@ -70,8 +73,15 @@ function setupWait(store: CommandStore, context: StartContext, item: WorkItem, h
   return wait === undefined ? null : `${why[wait.kind]} Retry to queue setup.`;
 }
 
-/** Retry: starts a standalone session again, triages again, queues, or starts setup in the chosen harness unless it refuses; returns the refusal, or null. */
-export function applyRetry(store: CommandStore, context: StartContext & Pick<HarnessRefusals, 'harnessRefusal'>, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): string | null {
+/**
+ * Retry: starts a standalone session again, triages again, queues, starts setup in the chosen harness unless it refuses, or sets a blocked done
+ * report waiting for its second read again; returns the refusal, or null.
+ */
+export function applyRetry(
+  store: CommandStore,
+  context: StartContext & Pick<HarnessRefusals, 'harnessRefusal'> & { actions: { push(action: StartSession | StopSession | RecheckDone): void } },
+  event: Extract<WorkItemCommandEvent, { type: 'retry' }>,
+): string | null {
   const item = store.work.workItem(event.workItemId);
   const outcome = retry(
     {
@@ -114,6 +124,12 @@ export function applyRetry(store: CommandStore, context: StartContext & Pick<Har
       break;
     case 'queue':
       queue(store, context.now, event.workItemId);
+      break;
+    case 'recheck':
+      // Running with a pending done check, as when the first read still listed the ticket, until the second read settles it.
+      setStatus(store, context.now, event.workItemId, { status: 'running', error: null });
+      store.sessions.startDoneCheck(outcome.changes.sessionId);
+      context.actions.push({ type: 'recheck-done' });
       break;
   }
 

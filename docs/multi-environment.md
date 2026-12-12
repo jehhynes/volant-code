@@ -95,7 +95,7 @@ A project's `managedBy` names its managing environment by its [environment ID](#
 | The environment | Does |
 |---|---|
 | Manages the project | Polls its sources, triages arrivals, shows its pool, runs its schedules and starts work items whose playbook has `autoStart`. A playbook without `autoStart` still waits for the operator. |
-| Runs the project without managing it | Creates no work by itself and never polls. At each poll interval it looks up each ticket it holds an open work item for, so it learns that one left the assigned state, checks that a ticket is no longer assigned when its session reports done, and sees its blockers, and no other assigned or pool ticket reaches it. |
+| Runs the project without managing it | Creates no work by itself and never polls. At each poll interval it looks up each ticket it holds an open work item for, so it learns that one left the assigned state, checks that a ticket is no longer assigned when its session reports done (when that check's second lookup fails too, the work item is blocked with the cause, and Retry looks it up again or Mark done accepts the report), and sees its blockers, and no other assigned or pool ticket reaches it. |
 | Does not name the project | Takes no part in it. |
 
 The ticket lookup is a new, optional member of the source interface. Three rules keep it equal to a poll:

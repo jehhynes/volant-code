@@ -112,8 +112,8 @@ export interface ReportReaders {
   worktreeLinked(sessionId: string, path: string): boolean;
   /** Why the ticket's source refuses a link the session reports, or null. */
   linkRefusal(sessionId: string, target: string): Promise<string | null>;
-  /** Whether a fresh read still lists the session's ticket as assigned. */
-  stillAssigned(sessionId: string): Promise<boolean>;
+  /** Whether a fresh read still lists the session's ticket as assigned; `unchecked` when the lookup failed, which the second read settles. */
+  stillAssigned(sessionId: string): Promise<boolean | 'unchecked'>;
   /**
    * The name of the session's work item's artifact whose file is at `path`, which this announces as an artifact as an artifact tag does; or why
    * it is none.
@@ -235,11 +235,13 @@ const done = reportTool({
       return { changes: { reportedDone: session.id } };
     }
 
-    return { changes: input.assigned === true ? { reportedDone: session.id, doneCheck: session.id } : { reportedDone: session.id, done: latest.id } };
+    return { changes: input.assigned === true || input.assigned === 'unchecked' ? { reportedDone: session.id, doneCheck: session.id } : { reportedDone: session.id, done: latest.id } };
   },
   history: (detail) =>
     detail['assigned'] === true
       ? { icon: 'warning', text: 'Reported done, but the ticket is still assigned to you', tone: 'warning', says: ['outcome'] }
+      : detail['assigned'] === 'unchecked'
+      ? { icon: 'warning', text: "Reported done; the ticket's assignment could not be checked yet", tone: 'warning', says: ['outcome'] }
       : { icon: 'pass-filled', text: 'Reported done', tone: 'success', says: ['outcome'] },
 });
 

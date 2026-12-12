@@ -331,6 +331,7 @@ export function composeServices(parts: ServiceParts): Services {
     starts,
     lanes,
     findSetupWorktrees: () => roster.findSetupWorktrees(),
+    recheckDone: () => reports.recheckDoneReports(),
     unguard: (sessionId) => held.guard(sessionId, null),
     guarded: (sessionId) => held.isGuarded(sessionId),
     detection,

@@ -78,15 +78,23 @@ export function failedAtTriage(item: Pick<WorkItem, 'status'> & { triage: Pick<T
 
 /**
  * Retry applies: the work item failed, or its setup stopped before it finished, which blocks it rather than failing it: at a usage or rate limit,
- * by Stop, or when its process ended. Its next start runs setup, or its task when a worktree was linked since.
+ * by Stop, or when its process ended. Its next start runs setup, or its task when a worktree was linked since. A done report's check that
+ * blocked the work item is checked again (`rechecksDone`).
  */
-export function retries(item: Pick<WorkItem, 'status'> & { sessions: Pick<Session, 'kind'>[] }): boolean {
-  return item.status === 'failed' || (item.status === 'blocked' && item.sessions.at(-1)?.kind === 'setup');
+export function retries(item: Pick<WorkItem, 'status'> & { sessions: Pick<Session, 'kind' | 'outcome'>[] }): boolean {
+  return item.status === 'failed' || (item.status === 'blocked' && item.sessions.at(-1)?.kind === 'setup') || rechecksDone(item);
 }
 
-/** Retry is offered now: it applies and the latest session has ended. */
-export function retryOffered(item: Pick<WorkItem, 'status'> & { sessions: Pick<Session, 'kind' | 'state'>[] }): boolean {
-  return retries(item) && activeSession(item) === null;
+/** A task session's done report blocked the work item: its ticket was still assigned, or the lookup failed. Retry reads the source again. */
+export function rechecksDone(item: Pick<WorkItem, 'status'> & { sessions: Pick<Session, 'kind' | 'outcome'>[] }): boolean {
+  const latest = item.sessions.at(-1);
+
+  return item.status === 'blocked' && latest?.kind === 'task' && latest.outcome === 'done';
+}
+
+/** Retry is offered now: it applies and the latest session has ended, which a check of a done report does not need. */
+export function retryOffered(item: Pick<WorkItem, 'status'> & { sessions: Pick<Session, 'kind' | 'state' | 'outcome'>[] }): boolean {
+  return retries(item) && (activeSession(item) === null || rechecksDone(item));
 }
 
 /** The latest session while it has not ended; an earlier session left open idle in VS Code is not the work item's. */

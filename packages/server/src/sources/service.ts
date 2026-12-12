@@ -1,3 +1,4 @@
+import { builtInSource } from '@volant/domain/sources/builtInSources';
 import type { AssignmentLookup, PolledTicket, Source, TicketLookup } from '@volant/domain/contract/source';
 import type { Ticket } from '@volant/domain/model';
 import type { FlowEvent } from '../flow/flow.js';
@@ -165,9 +166,15 @@ export class SourcesService {
 
   /**
    * Whether a fresh read of the source lists the ticket as assigned, for a done report's check: a poll in the managing environment, else the
-   * ticket lookup, applied as a lookup round of that ticket. `late` past REPORT_CHECK_MS; null when the lookup failed, which settles nothing.
+   * ticket lookup, applied as a lookup round of that ticket. `late` past REPORT_CHECK_MS; `failed` with the cause when the lookup failed or
+   * was late, which settles nothing.
    */
-  async assignedNow(ticket: Ticket): Promise<boolean | 'late' | null> {
+  async assignedNow(ticket: Ticket): Promise<boolean | 'late' | { failed: string }> {
+    // A built-in source's ticket, such as an ad-hoc task's, is assigned to no one outside Volant Code.
+    if (builtInSource(ticket.source) !== null) {
+      return false;
+    }
+
     if (this.manages()) {
       const tickets = await Promise.race([this.read(ticket.source).catch(() => null), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
 
@@ -177,23 +184,24 @@ export class SourcesService {
     const source = this.sources.get(ticket.source);
 
     if (source?.lookup === undefined) {
-      return null;
+      return { failed: source === undefined ? `The ${ticket.source} source is off or not configured here.` : `The ${ticket.source} source cannot look up one ticket.` };
     }
 
     // One deadline covers the wait behind other reads and both lookups, so the report's answer stays within the report command's timeout.
     let expired = false;
-    const check = this.operation(ticket.source, async () => {
+    const check = this.operation(ticket.source, async (): Promise<boolean | { failed: string }> => {
       const looked = expired ? { error: 'expired' } : await this.lookUpTicket(source, ticket);
 
-      if (expired || 'error' in looked || !this.current(ticket.source, source)) {
-        return null;
-      }
+      if (expired) return { failed: '' };
+      if ('error' in looked) return { failed: looked.error };
+      if (!this.current(ticket.source, source)) return { failed: `The ${ticket.source} source changed during the lookup.` };
 
       this.deps.send({ type: 'poll', source: ticket.source, tickets: [looked.entry], lookup: true });
       return looked.entry.assigned;
     });
+    const late = { failed: `The ${ticket.source} lookup took over ${REPORT_CHECK_MS / 1000} s.` };
 
-    return Promise.race([check, this.deps.sleep(REPORT_CHECK_MS).then(() => ((expired = true), null))]);
+    return Promise.race([check, this.deps.sleep(REPORT_CHECK_MS).then(() => ((expired = true), late))]);
   }
 
   /** The source built for `name`, or undefined when it is off or could not be built. */

@@ -202,17 +202,18 @@ export class ReportService {
 
   /**
    * Whether a fresh read of the ticket's source lists it as assigned: a poll in the managing environment, false when it fails, `late` when it takes
-   * longer than REPORT_CHECK_MS; the ticket lookup in another environment, null when it fails or is late, which settles nothing.
+   * longer than REPORT_CHECK_MS; the ticket lookup in another environment, `failed` with the cause when it fails or is late.
    */
-  private assigned(ticket: Ticket): Promise<boolean | 'late' | null> {
+  private assigned(ticket: Ticket): Promise<boolean | 'late' | { failed: string }> {
     return this.deps.sources.assignedNow(ticket);
   }
 
   /**
-   * Whether a fresh read lists a task session's ticket as assigned when it reports done; if so, `recheck` settles the report. False
-   * when the read fails or takes longer than REPORT_CHECK_MS, which keeps the reply inside the report CLI's 10-second timeout.
+   * Whether a fresh read lists a task session's ticket as assigned when it reports done, or `unchecked` when the lookup failed; either way
+   * `recheck` settles the report. False when the managing environment's read fails or takes longer than REPORT_CHECK_MS, which keeps the reply
+   * inside the report CLI's 10-second timeout.
    */
-  private async stillAssigned(sessionId: string): Promise<boolean> {
+  private async stillAssigned(sessionId: string): Promise<boolean | 'unchecked'> {
     const session = this.deps.sessions.session(sessionId);
     const item = session === null ? null : this.deps.work.workItem(session.workItemId);
 
@@ -221,20 +222,21 @@ export class ReportService {
     }
 
     const ticket = this.deps.work.ticket(item.ticketId)!;
-    // In the managing environment a source turned off reads as not assigned; elsewhere it settles nothing (`assignedNow`).
+    // In the managing environment a source turned off reads as not assigned; elsewhere a failed lookup settles nothing (`assignedNow`).
     const assigned = await this.assigned(ticket);
 
     if (assigned === 'late') {
       this.deps.log(`session ${sessionId}: accepted its done report for ${ticket.ref} without checking ${ticket.source}, which took over ${REPORT_CHECK_MS / 1000} s to answer`, 'warn');
     }
 
-    // A failed lookup settles nothing: the recheck reads again.
-    return assigned === true || assigned === null;
+    // A failed lookup leaves the report to the second read, which settles it.
+    return typeof assigned === 'object' ? 'unchecked' : assigned === true;
   }
 
   /**
-   * After RECHECK_MS, reads the ticket's source again, behind any read in flight, and sends whether it still lists the ticket as assigned. A
-   * failed read, one over REPORT_CHECK_MS or a source turned off accepts the done report; a stop leaves it for the next start.
+   * After RECHECK_MS, reads the ticket's source again, behind any read in flight, and sends whether it still lists the ticket as assigned, or why
+   * the lookup failed, which blocks the work item until the operator retries or marks it done. A read over REPORT_CHECK_MS in the managing
+   * environment, or a source turned off there, accepts the done report; a stop leaves it for the next start.
    */
   private async recheck(sessionId: string, attempt: number, ticket: Ticket): Promise<void> {
     await this.deps.sleep(RECHECK_MS);
@@ -243,25 +245,14 @@ export class ReportService {
       return;
     }
 
-    let assigned = await this.assigned(ticket);
-
-    // A failed lookup settles nothing: it reads again after RECHECK_MS while the attempt still waits.
-    while (assigned === null && !this.deps.stopped() && this.deps.sessions.doneChecks().some((check) => check.sessionId === sessionId && check.attempt === attempt)) {
-      this.deps.log(`session ${sessionId}: the lookup of ${ticket.ref} failed, so its done report waits for the next one`, 'warn');
-      await this.deps.sleep(RECHECK_MS);
-      assigned = this.deps.stopped() ? null : await this.assigned(ticket);
-    }
-
-    if (assigned === null) {
-      return;
-    }
+    const assigned = await this.assigned(ticket);
 
     if (assigned === 'late') {
       this.deps.log(`session ${sessionId}: accepted its done report for ${ticket.ref} without a second check of ${ticket.source}, which took over ${REPORT_CHECK_MS / 1000} s to answer`, 'warn');
     }
 
     if (!this.deps.stopped()) {
-      this.deps.send({ type: 'done-checked', sessionId, attempt, assigned: assigned === true });
+      this.deps.send({ type: 'done-checked', sessionId, attempt, ...(typeof assigned === 'object' ? { failed: assigned.failed } : { assigned: assigned === true }) });
     }
   }
 

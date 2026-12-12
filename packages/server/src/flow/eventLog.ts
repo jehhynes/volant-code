@@ -150,7 +150,7 @@ export function recordFact(event: FlowEvent): RecordFact | null {
     case 'release-cancelled':
       return { type: 'release-cancelled' };
     case 'done-checked':
-      return { type: 'done-check-read', attempt: event.attempt, assigned: event.assigned };
+      return { type: 'done-check-read', attempt: event.attempt, ...('failed' in event ? { failed: event.failed } : { assigned: event.assigned }) };
     case 'new-session':
       return { type: 'session-opened' };
     case 'item-session':

@@ -119,6 +119,10 @@ describe('the report tools', () => {
 
     expect(done(RECORDS, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1', done: 3 } });
     expect(done(RECORDS, { assigned: true }, 1000)).toEqual({ changes: { reportedDone: 's1', doneCheck: 's1' } });
+    expect(done(RECORDS, { assigned: 'unchecked' }, 1000)).toEqual({ changes: { reportedDone: 's1', doneCheck: 's1' } });
+    // History says a failed lookup left the assignment unchecked, never that the ticket is still assigned.
+    expect(tools.get('done')!.history!({ assigned: 'unchecked' }, 1)).toMatchObject({ text: "Reported done; the ticket's assignment could not be checked yet" });
+    expect(tools.get('done')!.history!({ assigned: true }, 1)).toMatchObject({ text: 'Reported done, but the ticket is still assigned to you' });
     expect(done(SUPERSEDED, { assigned: true }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
     expect(done({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
   });

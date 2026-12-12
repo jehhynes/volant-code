@@ -395,7 +395,7 @@ describe('an environment that does not manage the project', () => {
     expect(logs.at(-1)).toContain('Could not look up #7');
   });
 
-  it('checks a done report through the lookup, applying it, and settles nothing on a failed lookup', async () => {
+  it('checks a done report through the lookup, applying it, and gives the cause of a failed lookup', async () => {
     const { store, source, service, events } = held();
     const stored = store.work.findTicket('github', '7')!;
     const answers: unknown[] = [looked('7', true), looked('7', false), looked('7', false), { error: 'down' }];
@@ -404,8 +404,13 @@ describe('an environment that does not manage the project', () => {
     expect(await service.assignedNow(stored)).toBe(true);
     expect(await service.assignedNow(stored)).toBe(false);
     expect(events.map((event) => event.type === 'poll' && event.tickets.map((entry) => entry.assigned))).toEqual([[true], [false]]);
-    expect(await service.assignedNow(stored)).toBeNull();
+    expect(await service.assignedNow(stored)).toEqual({ failed: 'Could not look up #7: down' });
+    expect(events).toHaveLength(2);
     expect(source.polls).toBe(0);
+    delete source.lookup;
+    expect(await service.assignedNow(stored)).toEqual({ failed: 'The github source cannot look up one ticket.' });
+    // An ad-hoc task's ticket has no source to look up, so it is assigned to no one.
+    expect(await service.assignedNow({ ...stored, source: 'adhoc' })).toBe(false);
   });
 
   it('gives a done check one deadline for the wait and both lookups, and applies nothing after it', async () => {
@@ -416,7 +421,7 @@ describe('an environment that does not manage the project', () => {
 
     const check = service.assignedNow(store.work.findTicket('github', '7')!);
     late.resolve();
-    expect(await check).toBeNull();
+    expect(await check).toEqual({ failed: expect.stringContaining('github lookup took over') });
     answer.resolve(looked('7', true));
     await new Promise((resolve) => setImmediate(resolve));
     expect(events).toEqual([]);

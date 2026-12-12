@@ -28,7 +28,7 @@ import type { TriageRunner } from '../triage/triageRunner.js';
 const STOPPING = 'The server is stopping, so no new session started.';
 
 /** What each flow action is doing, as a restart onto a new build names it while it waits. */
-const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
+const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING, 'recheck-done': 'a done report is being checked' };
 
 /** How the flow reads a session's conversation before deciding its turn's end. */
 export interface ConversationReader {
@@ -57,6 +57,8 @@ export interface FlowRunnerDeps {
   lanes: Pick<SessionLanes, 'run' | 'pending' | 'resuming'>;
   /** Links worktrees setup sessions created without reporting them, before a stop's result decides a setup. */
   findSetupWorktrees(): Promise<void>;
+  /** Starts the second read of each done report that waits for one (`ReportService.recheckDoneReports`). */
+  recheckDone(): void;
   /** Clears the leftover pids the resume guard refused a resume for, once a leftover stop succeeded. */
   unguard(sessionId: string): void;
   /** Whether the resume guard holds leftover pids for the session, which Stop ends. */
@@ -253,6 +255,8 @@ export class FlowRunner {
         return this.deps.starts.start(action);
       case 'stop-session':
         return this.stop(action);
+      case 'recheck-done':
+        return this.deps.recheckDone();
     }
   }
 

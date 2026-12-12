@@ -70,6 +70,41 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
+  it('waits for the second read after a failed lookup, blocks a done report whose second lookup failed with its cause, and Retry, with the session still open, waits for another read', () => {
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
+    const { item, session } = running(h, '1', 'dev:finish');
+
+    h.report(session, { kind: 'done', assigned: 'unchecked' });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)!.attempt, failed: 'Could not look up #1: GitHub is not reachable.' });
+    expect(h.item(item)).toMatchObject({
+      status: 'blocked',
+      error: 'The session reported done, but Volant Code could not check whether the ticket is still assigned to you. Could not look up #1: GitHub is not reachable.',
+    });
+    expect(h.store.sessions.doneCheck(session)).toBeNull();
+
+    expect(h.send({ type: 'retry', workItemId: item })).toEqual({ actions: [{ type: 'recheck-done' }], refused: null });
+    expect(h.item(item)).toMatchObject({ status: 'running', error: null });
+    expect(h.store.sessions.session(session)?.state).toBe('idle');
+
+    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)!.attempt, assigned: false });
+    expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session', error: null });
+  });
+
+  it('offers Retry on a done report blocked while its ticket is still assigned, and Mark done ends it', () => {
+    const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
+    const { item, session } = running(h, '1', 'dev:finish');
+
+    h.report(session, { kind: 'done', assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)!.attempt, assigned: true });
+    expect(h.send({ type: 'retry', workItemId: item }).refused).toBeNull();
+    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)!.attempt, assigned: true });
+    expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned });
+
+    h.send({ type: 'mark-done', workItemId: item });
+    expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator' });
+  });
+
   it('finishes a done report on a recheck that lists the ticket unassigned', () => {
     const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');

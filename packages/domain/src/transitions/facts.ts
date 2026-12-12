@@ -35,7 +35,8 @@ export type RecordFact =
   | { type: 'idle-released' }
   | { type: 'resume-launched' }
   | { type: 'release-cancelled' }
-  | { type: 'done-check-read'; attempt: number; assigned: boolean }
+  /** A done report's second read: whether the ticket is `assigned`, or why the lookup `failed`. */
+  | { type: 'done-check-read'; attempt: number; assigned?: boolean; failed?: string }
   | { type: 'session-opened' }
   | { type: 'item-session-started' }
   | { type: 'conversation-titled'; title: string }

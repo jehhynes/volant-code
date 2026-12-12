@@ -29,8 +29,8 @@ function reporting(ops: SessionOps = {}) {
   const refused: Array<{ event: FlowEvent; message: string }> = [];
   const logs: string[] = [];
   const reads: Array<Promise<PolledTicket[] | null>> = [];
-  /** An environment that does not manage the project: each check's lookup answer in turn, null for a failed one. */
-  const lookups: Array<boolean | null> = [];
+  /** An environment that does not manage the project: each check's lookup answer in turn, or why it failed. */
+  const lookups: Array<boolean | { failed: string }> = [];
   const waits = { [REPORT_CHECK_MS]: deferred<void>(), [RECHECK_MS]: deferred<void>() };
   const checks: Array<{ sessionId: string; attempt: number }> = [];
   const gitCalls: string[][] = [];
@@ -62,7 +62,7 @@ function reporting(ops: SessionOps = {}) {
       sent.push(event);
 
       // A done report the first read found assigned leaves a pending check, as the flow records it.
-      if (event.type === 'report' && event.report['kind'] === 'done' && event.report['assigned'] === true) {
+      if (event.type === 'report' && event.report['kind'] === 'done' && (event.report['assigned'] === true || event.report['assigned'] === 'unchecked')) {
         session.outcome = 'done';
         checks.push({ sessionId: 's1', attempt: 7 });
       }
@@ -134,19 +134,20 @@ describe('session reports', () => {
     expect(r.sent.at(-1)).toEqual({ type: 'done-checked', sessionId: 's1', attempt: 7, assigned: false });
   });
 
-  it('settles nothing on a failed lookup in an environment that does not manage the project: it reads again until a lookup answers', async () => {
+  it('leaves a done report whose lookup failed to the second read, and sends why a second failed lookup failed, reading no more', async () => {
     const r = reporting();
+    const failed = { failed: 'Could not look up #5: GitHub is not reachable.' };
 
-    r.lookups.push(null);
+    r.lookups.push(failed);
     expect(await r.service.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
-    expect(r.sent).toEqual([{ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: true } }]);
+    expect(r.sent).toEqual([{ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: 'unchecked' } }]);
 
-    r.lookups.push(null, null, false);
+    r.lookups.push(failed, false);
     r.waits[RECHECK_MS].resolve();
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
-    expect(r.sent.at(-1)).toEqual({ type: 'done-checked', sessionId: 's1', attempt: 7, assigned: false });
-    expect(r.sent.filter((event) => event.type === 'done-checked')).toHaveLength(1);
+    expect(r.sent.at(-1)).toEqual({ type: 'done-checked', sessionId: 's1', attempt: 7, ...failed });
+    expect(r.lookups).toEqual([false]);
   });
 
   it('accepts a done report when the source takes longer than REPORT_CHECK_MS to answer, and logs it', async () => {
