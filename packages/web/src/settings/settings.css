@@ -136,7 +136,8 @@
 .settings-label-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--vc-space); min-width: 0; }
 .settings-help-tip { position: relative; display: inline-flex; }
 .settings-help-button { display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-space) * 5); height: calc(var(--vc-space) * 5); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer;
-  &:hover, &[aria-expanded="true"] { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  &[aria-expanded="true"] { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   @media (hover: none), (pointer: coarse) { width: var(--vc-target); height: var(--vc-target); margin: calc((var(--vc-space) * 5 - var(--vc-target)) / 2); }
 }
