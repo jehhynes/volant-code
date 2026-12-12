@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MarkerReading, ProviderEvent, SessionOperation, SwitchAction, SwitchStep } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 import type { HolderAccess, SessionEntry, TailOptions } from '@volant/holder';
+import { HolderError } from '@volant/holder';
+import { switchStale, switchStepped } from '@volant/domain/transitions/observation';
 import { heldOf, heldRecord } from '../../sessions/record.js';
 import { BACKGROUND_DETAIL } from '@volant/domain/list/group';
 import { StructuredSessions } from '../live.js';
@@ -50,7 +52,9 @@ class Host {
         if (launch === undefined || launch === this.launch) this.launch = null;
         return 0;
       },
-      writePipe: async (_session: string, _launch: string, data: string) => {
+      writePipe: async (session: string, launch: string, data: string) => {
+        // As the holder, which writes only to the running leg's pipe and refuses any other, writing nothing.
+        if (session !== 's1' || launch !== this.launch) throw new HolderError(`No leg of session ${session} under launch ${launch} runs.`, true);
         this.writes.push(data);
         const sent = JSON.parse(data) as Record<string, unknown>;
 
@@ -92,11 +96,18 @@ async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ s
   const resumes: Array<{ mode: string | undefined; launch: string | undefined }> = [];
   let clock = 100_000;
   const sessions = new StructuredSessions({ holder: async () => ({ holder: host.access() }), session: () => stored, send: () => {}, ending: () => false, transcriptLimit: () => null, now: () => 0, log: () => {} });
+  // The flow's step check and writes (`switchStale`, `switchStepped`); the session end a failed switch's `ended` asks for is the flow's, which the
+  // tests check as that step, not as a stored state.
   const apply = (step: SwitchStep): string | null => {
-    if (stored === null || stored.launchId !== step.expectedLaunch) return 'The session runs under another launch now.';
-    if (JSON.stringify(stored.providerRecord) !== JSON.stringify(step.previousRecord)) return 'The session changed during the switch.';
+    const stale = switchStale(stored, step);
+
+    if (stale !== null) return stale;
     steps.push(step);
-    stored = { ...stored, providerRecord: step.providerRecord, ...(step.step === 'done' ? { launchId: step.launchId } : {}), ...(step.step === 'failed' && step.ended === true ? { state: 'ended' as const } : {}) };
+
+    for (const one of switchStepped(stored!, step, clock)) {
+      if (one.type === 'session') stored = { ...stored!, ...one.patch };
+    }
+
     return null;
   };
   const runner = {
@@ -191,7 +202,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     } }) as never;
     expect(await exited.run()).toEqual({ error: expect.stringMatching(/exited as it started/) });
     expect(exited.steps.map((one) => one.step)).toEqual(['begun', 'ended-old', 'failed']);
-    expect(exited.stored()).toMatchObject({ state: 'ended' });
+    expect(exited.steps.at(-1)).toMatchObject({ step: 'failed', ended: true });
 
     const lost = await setup({}, { unmarked: true });
     const lostAccess = lost.host.access();
@@ -258,7 +269,8 @@ describe("a switch of a Claude session's mode (§10)", () => {
     expect(await run()).toEqual({ error: 'Earlier processes of this session still run (pids 900).' });
     expect(steps.map((one) => one.step)).toEqual(['begun', 'ended-old', 'failed']);
     expect(resumes).toEqual([]);
-    expect(stored()).toMatchObject({ state: 'ended', providerRecord: heldRecord(false, 'terminal') });
+    expect(steps.at(-1)).toMatchObject({ step: 'failed', ended: true });
+    expect(stored()).toMatchObject({ providerRecord: heldRecord(false, 'terminal') });
   });
 
   it('ends a new leg that started after a Stop took the switch, under its own launch (G-S)', async () => {
@@ -583,7 +595,8 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
 
     unread.runner.leftovers.mockResolvedValueOnce({ error: 'Listing processes failed.' } as never);
     expect(await unread.run()).toEqual({ error: 'Listing processes failed.' });
-    expect(unread.stored()).toMatchObject({ state: 'ended', providerRecord: heldRecord(false, 'terminal') });
+    expect(unread.steps.at(-1)).toMatchObject({ step: 'failed', ended: true });
+    expect(unread.stored()).toMatchObject({ providerRecord: heldRecord(false, 'terminal') });
 
     const orphan = await setup();
 
