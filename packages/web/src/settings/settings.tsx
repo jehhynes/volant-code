@@ -128,7 +128,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   // Whether Harnesses and models read the harnesses' status since Settings opened, and each read, so only the latest answer shows.
   let harnessesAsked = false;
   let harnessSeq = 0;
-  // The Refresh or Check again in flight, which a background read waits for rather than replacing its answer.
+  // The Refresh in flight, which a background read waits for rather than replacing its answer.
   let harnessRefresh: Promise<void> | null = null;
   // The page Settings shows once its first read answers, as Pair a device… in More actions asks for Devices.
   let startPage: string | null = null;
@@ -239,7 +239,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
   /**
    * Reads each harness's status, detecting again as `refresh` asks: `stale` for a result over ten minutes old or one a settings reload
-   * dropped, which it waits for; `all` for Refresh, or Check again with `harness`. Only the latest read's answer shows.
+   * dropped, which it waits for; `all` for Refresh, of every harness or `harness` alone. Only the latest read's answer shows.
    */
   const harnessStatus = async (refresh: 'stale' | 'all', harness?: string): Promise<void> => {
     const current = state;

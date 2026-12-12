@@ -22,7 +22,7 @@ const PREFIX = 'harness:';
 export interface HarnessesView {
   /** The last answer, or null before the first. */
   states: HarnessState[] | null;
-  /** Whether a status read, Refresh or Check again is in flight. */
+  /** Whether a status read or Refresh is in flight. */
   busy: boolean;
   error: string | null;
   /** The command Copy last put on the clipboard, and whether the browser allowed it. */
@@ -146,21 +146,13 @@ export const HARNESSES: SettingsPage = {
 /** The head of the harnesses' page: when detection last checked, Refresh, and the default harness with why it is not offered, if it is not. */
 export function HarnessHead({ state, section, view, on }: { state: EditorState; section: SectionView; view: View; on: Handlers }) {
   const shown = state.harnessStatus;
-  const checked = (shown.states ?? []).map((one) => one.checkedAt).filter((at): at is number => at !== null);
   const field = section.fields[0];
   const chosen = field === undefined ? undefined : field.selected;
   const status = chosen === undefined || chosen === '' ? null : shownStatus(state, chosen);
 
   return (
     <>
-      <div class="settings-row action settings-harness-checked" data-key="harness-checked">
-        <span class="settings-help" aria-live="polite">
-          {shown.busy ? 'Checking…' : checked.length === 0 ? 'Not checked yet.' : `Checked ${timeAt(Math.min(...checked), Date.now())}`}
-        </span>
-        <button type="button" class="dialog-button secondary" title="Look for every harness's program again" disabled={shown.busy} onClick={() => on.checkHarnesses()}>
-          Refresh
-        </button>
-      </div>
+      <Checked state={state} on={on} />
       {shown.error === null ? null : (
         <p class="settings-error" role="alert">
           {shown.error}
@@ -176,6 +168,29 @@ export function HarnessHead({ state, section, view, on }: { state: EditorState; 
         </p>
       )}
     </>
+  );
+}
+
+/** When detection last checked, with Refresh: every harness, or `harness` alone on its own page. */
+function Checked({ state, harness, on }: { state: EditorState; harness?: string; on: Handlers }) {
+  const shown = state.harnessStatus;
+  const checked = (shown.states ?? []).filter((one) => harness === undefined || one.id === harness).map((one) => one.checkedAt).filter((at): at is number => at !== null);
+
+  return (
+    <div class="settings-row action settings-harness-checked" data-key="harness-checked">
+      <span class="settings-help" aria-live="polite">
+        {shown.busy ? 'Checking…' : checked.length === 0 ? 'Not checked yet.' : `Checked ${timeAt(Math.min(...checked), Date.now())}`}
+      </span>
+      <button
+        type="button"
+        class="dialog-button secondary"
+        title={harness === undefined ? "Look for every harness's program again" : `Look for ${harnessName(state, harness)} again`}
+        disabled={shown.busy}
+        onClick={() => on.checkHarnesses(harness)}
+      >
+        Refresh
+      </button>
+    </div>
   );
 }
 
@@ -205,21 +220,12 @@ function Fact({ label, children }: { label: string; children: ComponentChildren 
   );
 }
 
-function CheckAgain({ state, id, found, on }: { state: EditorState; id: string; found: HarnessState; on: Handlers }) {
-  return (
-    <button type="button" class="dialog-button secondary" title={`Look for ${found.program.name} again`} disabled={state.harnessStatus.busy} onClick={() => on.checkHarnesses(id)}>
-      Check again
-    </button>
-  );
-}
-
 const RUNS: Record<NonNullable<HarnessState['runs']>, string> = { together: 'Terminal and structured together', switch: 'Terminal or structured, chosen per session', terminal: 'Terminal only', structured: 'Structured only' };
 
 /** What detection found of a harness, as the card's rows for its status, with the commands and buttons that fix what keeps it from running. */
 function Facts({ state, id, status, found, on }: { state: EditorState; id: string; status: HarnessStatus; found: HarnessState; on: Handlers }) {
   const name = found.program.name;
   const onComputer = state.local ? null : <span class="settings-help">Set its path on the computer itself.</span>;
-  const checkAgain = <CheckAgain state={state} id={id} found={found} on={on} />;
   const program = (
     <Fact label="Program">
       {found.path === undefined ? null : <span class="settings-harness-path">{found.path}</span>}
@@ -237,7 +243,6 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
           <Fact label="Program">
             <span class="settings-harness-warning">{overridden(state, id) ? (found.missing ?? 'Not found at your path.') : 'Not found on PATH or in its usual folders.'}</span>
             {onComputer}
-            {checkAgain}
           </Fact>
           <Fact label="Install">
             <a href={install.url} target="_blank" rel="noreferrer">
@@ -257,10 +262,11 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
             </span>{' '}
             Not offered for new sessions; running ones continue.
           </Fact>
-          <Fact label="Update">
-            {found.program.update === undefined ? null : <Command command={found.program.update} state={state} on={on} />}
-            {checkAgain}
-          </Fact>
+          {found.program.update === undefined ? null : (
+            <Fact label="Update">
+              <Command command={found.program.update} state={state} on={on} />
+            </Fact>
+          )}
           {program}
         </>
       );
@@ -269,7 +275,6 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
         <>
           <Fact label="Problem">
             <span class="settings-harness-warning">{shownReason(state, id)}</span>
-            {checkAgain}
           </Fact>
           {program}
         </>
@@ -351,6 +356,7 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
         <span class="settings-harness-head-space"></span>
         {enabled === undefined ? null : <HarnessSwitch shown={enabled} name={name} on={on} />}
       </div>
+      {state.page === HARNESSES_PAGE ? null : <Checked state={state} harness={id} on={on} />}
       {state.page === HARNESSES_PAGE || state.harnessStatus.error === null ? null : (
         <p class="settings-error settings-harness-read-error" role="alert">
           {state.harnessStatus.error}
@@ -418,7 +424,7 @@ function Reset({ title, onClick }: { title: string; onClick: () => void }) {
 /**
  * A harness's Models section: its listed models but aliases, as Models shown decides them from the draft's switches, so a change shows before
  * Save; grouped by model provider when the list has more than one. A model not for coding or that the harness hides shows its switch disabled,
- * since no switch shows it. A list whose read failed shows why, with Check again.
+ * since no switch shows it. A list whose read failed shows why; Refresh reads it again.
  */
 function Models({ state, id, found, on }: { state: EditorState; id: string; found: HarnessState; on: Handlers }) {
   const list = found.models!;
@@ -482,7 +488,6 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
           <span class="settings-harness-warning" role="alert">
             {list.error}
           </span>
-          <CheckAgain state={state} id={id} found={found} on={on} />
         </p>
       )}
       {groups.map((group) => {

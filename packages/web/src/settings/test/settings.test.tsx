@@ -1057,7 +1057,7 @@ describe('Settings on the web page', () => {
       // A harness that cannot run shows only how to fix it, not its settings.
       expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Not found');
       expect(facts('codex')).toEqual([
-        ['Program', 'Not found on PATH or in its usual folders.Check again'],
+        ['Program', 'Not found on PATH or in its usual folders.'],
         ['Install', 'https://example.com/codexnpm install -g codexCopy'],
       ]);
       expect(card('codex').querySelector('[data-path="harnesses.codex.model"]')).toBeNull();
@@ -1066,11 +1066,9 @@ describe('Settings on the web page', () => {
       expect(field<HTMLInputElement>('harnesses.claude.path').placeholder).toBe('C:/bin/claude.exe');
       expect(field<HTMLInputElement>('harnesses.codex.path').placeholder).toBe('Found by detection');
 
-      buttonIn('[data-key="harness-codex"]', 'Check again').click();
-      await settle();
       button('Refresh').click();
       await settle();
-      expect(named('harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }, { refresh: 'all', harness: 'codex' }, { refresh: 'all' }]);
+      expect(named('harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }, { refresh: 'all' }]);
     });
 
     it('shows Signed out with its sign-in command, Outdated with its update, an unknown sign-in, and the default harness that is not offered', async () => {
@@ -1085,7 +1083,7 @@ describe('Settings on the web page', () => {
       expect(facts('claude')[2]).toEqual(['Sign-in', 'Signed out. Offered with a warning; unattended starts wait.claude loginCopy']);
       expect(facts('codex').slice(0, 2)).toEqual([
         ['Version', '1.0.0 is older than 2.0.0, which Volant Code needs. Not offered for new sessions; running ones continue.'],
-        ['Update', 'codex updateCopyCheck again'],
+        ['Update', 'codex updateCopy'],
       ]);
       expect(host.querySelector('[data-key="harness-default-warning"]')?.textContent).toBe('Codex 1.0.0 is older than 2.0.0. New sessions fall back to another harness. Open its settings');
       buttonIn('[data-key="harness-default-warning"]', 'Open its settings').click();
@@ -1111,7 +1109,7 @@ describe('Settings on the web page', () => {
       card('codex').querySelector<HTMLElement>('.settings-switch-track')!.click();
       await settle();
       expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Error');
-      expect(facts('codex')[0]).toEqual(['Problem', 'Codex did not answer --version.Check again']);
+      expect(facts('codex')[0]).toEqual(['Problem', 'Codex did not answer --version.']);
       field<HTMLInputElement>('harnesses.claude.enabled').click();
       await settle();
       expect(card('claude').querySelector('.settings-harness-status')?.textContent).toBe('Off');
@@ -1288,7 +1286,7 @@ describe('Settings on the web page', () => {
         expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
       });
 
-      it("offers the model's efforts and speeds in its card's selector, keeping a saved value no model takes, and shows a failed read with Check again", async () => {
+      it("offers the model's efforts and speeds in its card's selector, keeping a saved value no model takes, and shows a failed read", async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { effort: 'turbo' } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', listed([], [], { error: 'model/list did not answer.' })), harness('codex', { mark: { label: 'Codex', icon: 'M0 0' }, ...listed([
           model('a', { label: 'A', provider: 'openai', efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: true }),
@@ -1323,10 +1321,7 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('[data-path="harnesses.codex.models"]')).toBeNull();
         expect(host.querySelector('[data-path="harnesses.codex.providers"]')).toBeNull();
 
-        expect(card('claude').querySelector('.settings-models-error')!.textContent).toBe('model/list did not answer.Check again');
-        buttonIn('[data-key="harness-claude"] .settings-models-error', 'Check again').click();
-        await settle();
-        expect(named('harnesses/status').at(-1)!.body).toEqual({ refresh: 'all', harness: 'claude' });
+        expect(card('claude').querySelector('.settings-models-error')!.textContent).toBe('model/list did not answer.');
       });
 
       describe('Harness and model selectors', () => {
@@ -1412,7 +1407,7 @@ describe('Settings on the web page', () => {
       expect(named('harnesses/status')).toHaveLength(2);
     });
 
-    it('shows a failed Check again on the harness page that asked', async () => {
+    it("refreshes only the harness on its own page, and shows a failed Refresh there", async () => {
       vi.stubGlobal('screen', { width: 390, height: 844 });
       window.innerWidth = 390;
       onTestFinished(() => {
@@ -1425,8 +1420,9 @@ describe('Settings on the web page', () => {
       await settle();
 
       answers['harnesses/status'] = { status: 503, body: { error: 'Volant Code is restarting.' } };
-      buttonIn('[data-key="harness-codex"]', 'Check again').click();
+      buttonIn('[data-key="harness-codex"]', 'Refresh').click();
       await settle();
+      expect(named('harnesses/status').at(-1)!.body).toEqual({ refresh: 'all', harness: 'codex' });
       expect(texts('[data-key="harness-codex"] .settings-harness-read-error')).toEqual(['Volant Code is restarting.']);
     });
 
@@ -1436,7 +1432,7 @@ describe('Settings on the web page', () => {
       await opened();
       await go('harnesses');
 
-      expect(facts('codex')[0]).toEqual(['Program', 'Not found at C:/old/codex.exe.Check again']);
+      expect(facts('codex')[0]).toEqual(['Program', 'Not found at C:/old/codex.exe.']);
       expect(field<HTMLInputElement>('harnesses.codex.path').value).toBe('C:/old/codex.exe');
     });
 
