@@ -23,11 +23,14 @@ const OTHER = { id: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', address: 'https://la
 describe('Settings › Projects', () => {
   let host: HTMLElement;
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
+  // The link commands' answers, which a test sets.
+  let links: Record<string, Answer>;
 
   beforeEach(() => {
     window.innerWidth = 1280;
     vi.useFakeTimers();
     posts = [];
+    links = {};
     host = document.createElement('div');
     document.body.replaceChildren(host);
   });
@@ -50,7 +53,7 @@ describe('Settings › Projects', () => {
       local: () => local,
       post: async (name, body) => {
         posts.push({ name, body });
-        return answers[name] ?? { status: 404, body: {} };
+        return answers[name] ?? links[name] ?? { status: 404, body: {} };
       },
     });
 
@@ -173,4 +176,74 @@ describe('Settings › Projects', () => {
 
     expect(texts('.settings-nav-entry .settings-nav-label')).not.toContain('Projects');
   });
+
+  it('pairs a project managed elsewhere by a code from its managing environment, shows its waiting notices, and forgets the pairing', async () => {
+    const peer = { project: 'acme-storefront', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 2, waitingSince: null, lastError: null };
+
+    links['links'] = { status: 200, body: { grants: [], peers: [peer] } };
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
+    entry('ACME Storefront').click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const block = () => host.querySelector('[data-key="settings-project-link"]')!;
+
+    expect(posts.filter((one) => one.name === 'links')).toHaveLength(1);
+    expect(block().closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Managing environment');
+    expect([...block().querySelectorAll('.settings-help')].map((one) => one.textContent)).toEqual([
+      `Not paired with environment ${OTHER.id} at ${OTHER.address}. Work started here still runs; the notices that tell it wait for the pairing.`,
+      '2 notices wait.',
+    ]);
+
+    // A refused code says why and keeps what was typed.
+    const box = block().querySelector<HTMLInputElement>('input')!;
+
+    box.value = 'abcd-efgh';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    links['link-pair'] = { status: 409, body: { error: 'That code is wrong or has expired.' } };
+    press('Pair');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.filter((one) => one.name === 'link-pair').map((one) => one.body)).toEqual([{ project: 'acme-storefront', code: 'abcd-efgh' }]);
+    expect(block().querySelector('.settings-error')?.textContent).toBe('That code is wrong or has expired.');
+    expect(block().querySelector<HTMLInputElement>('input')?.value).toBe('abcd-efgh');
+
+    links['link-pair'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }] } };
+    press('Pair');
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...block().querySelectorAll('.settings-help')].map((one) => one.textContent)).toEqual([`Paired with environment ${OTHER.id} at ${OTHER.address}, which is told of the work started here.`]);
+    expect(block().querySelector('.settings-error')).toBeNull();
+    // Pairing changes nothing in settings.json.
+    expect(host.querySelector('.settings-bar')).toBeNull();
+
+    links['link-forget'] = { status: 200, body: { grants: [], peers: [peer] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [peer] } };
+    press('Forget pairing');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.filter((one) => one.name === 'link-forget').map((one) => one.body)).toEqual([{ project: 'acme-storefront' }]);
+    expect(block().querySelector('input')).not.toBeNull();
+  });
+
+  it('shows no pairing on a project this environment manages', async () => {
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id } } } });
+    entry('ACME Storefront').click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(host.querySelector('[data-key="settings-project-link"]')).toBeNull();
+  });
+
+  it('says why the pairing could not be read and reads it again on Try again', async () => {
+    links['links'] = { status: 500, body: { error: 'The store is busy.' } };
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
+    entry('ACME Storefront').click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const block = () => host.querySelector('[data-key="settings-project-link"]')!;
+
+    expect(block().querySelector('.settings-error')?.textContent).toBe('The store is busy.');
+    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme-storefront', manager: OTHER.id, address: OTHER.address, paired: true, waiting: 0, waitingSince: null, lastError: null }] } };
+    press('Try again');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(block().querySelector('.settings-help')?.textContent).toMatch(/^Paired with environment/);
+  });
 });
+

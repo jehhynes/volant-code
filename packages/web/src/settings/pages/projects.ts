@@ -5,8 +5,14 @@ import { type PageButton, type SettingsPage, add, entryPages, group, item, named
 
 const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together. Volant Code runs one project for now; it holds every source.';
 
-function projectFields(_state: EditorState, key: string): Section[] {
-  return [{ heading: 'Project', fields: [{ path: `projects.${key}.name`, label: 'Name', kind: 'text', help: 'What the page shows for this project.', required: true }] }];
+function projectFields(state: EditorState, key: string): Section[] {
+  const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
+  const elsewhere = isObject(by) && typeof by['id'] === 'string' && state.config.environment !== undefined && by['id'] !== state.config.environment.id;
+
+  return [
+    { heading: 'Project', fields: [{ path: `projects.${key}.name`, label: 'Name', kind: 'text', help: 'What the page shows for this project.', required: true }] },
+    ...(elsewhere ? [{ heading: 'Managing environment', block: 'project-link' as const, project: key, fields: [] }] : []),
+  ];
 }
 
 /** `managedBy` naming this environment: its ID, and its address when it has one. */

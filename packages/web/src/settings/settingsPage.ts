@@ -297,7 +297,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
 
   if (value === null) {
     // The paired devices are not in settings.json, so they stay while the file cannot be read.
-    const devices = sections.filter((section) => section.block === 'devices').map((section) => ({ heading: section.heading, advanced: false, summary: '', block: 'devices' as const, fields: [] }));
+    const devices = sections.filter((section) => section.block === 'devices' || section.block === 'links').map((section) => ({ heading: section.heading, advanced: false, summary: '', block: section.block, fields: [] }));
 
     return { title, lede, buttons: [], notes, errors: [`${settings.path}: ${settings.error ?? 'settings.json must contain an object.'}`], message: FIX_BY_HAND, sections: devices };
   }
@@ -320,6 +320,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     summary: section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
     ...(section.scheme === undefined ? {} : { scheme: section.scheme }),
+    ...(section.project === undefined ? {} : { project: section.project }),
     fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map((issue) => issue.message))),
   }));
 

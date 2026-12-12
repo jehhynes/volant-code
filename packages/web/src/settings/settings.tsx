@@ -11,6 +11,9 @@ import type { Store } from '../shell/store.js';
 import { type Field, getAt, isObject, readField, setAt, withoutEmptyHarnesses } from './fields.js';
 import { NO_BACKGROUND } from './pages/background.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
+import { NO_LINKS } from './pages/links.js';
+import { LINK_CODE, LINK_FORGET, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
+import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
 import { managedHere } from './pages/projects.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
@@ -96,7 +99,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), background: NO_BACKGROUND() };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND() };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -109,6 +112,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   // Whether Devices listed the devices since Settings opened, and each devices request, so an answer a close overtook is dropped.
   let devicesAsked = false;
   let remoteSeq = 0;
+  // Whether the links were listed since Settings opened, and each links request, so an answer a close or a newer request overtook is dropped.
+  let linksAsked = false;
+  let linksSeq = 0;
   // The page Settings shows once its first read answers, as Pair a device… in More actions asks for Devices.
   let startPage: string | null = null;
   // Navigation to run once Settings closes (after clean close, Discard, or Save from the unsaved-changes dialog).
@@ -170,6 +176,43 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /**
+   * The environments paired with this one and the pairings of projects others manage: lists them, after `act` when given, a link command whose
+   * answer is a link code or the links themselves.
+   */
+  const links = async (act?: () => Promise<Called<unknown>>, code = false): Promise<void> => {
+    const shown = view.links;
+
+    if (shown.busy && act === undefined) {
+      return;
+    }
+
+    const mine = ++linksSeq;
+
+    shown.busy = true;
+    shown.error = null;
+    draw();
+
+    const acted = act === undefined ? null : await act();
+    const listed = await call(deps.post, LINKS, {});
+
+    if (mine !== linksSeq) {
+      return;
+    }
+
+    shown.busy = false;
+    shown.view = 'value' in listed ? listed.value : shown.view;
+    shown.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Volant Code did not list the paired environments.');
+
+    if (acted !== null && 'failed' in acted) {
+      shown.error = String(acted.failed.body['error'] ?? 'That did not work.');
+    } else if (code && acted !== null) {
+      shown.code = acted.value as LinkCode;
+    }
+
+    draw();
+  };
+
   /** Sets or removes a scheme's background image, then shows the outcome. */
   const changeBackground = async (scheme: BackgroundScheme, change: () => Promise<string | null>): Promise<void> => {
     const shown = view.background[scheme];
@@ -207,6 +250,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (isLocal() && state?.page === 'devices' && !devicesAsked) {
       devicesAsked = true;
       void devices();
+    }
+
+    // Devices and a project's page list the links when one first shows.
+    if (isLocal() && (state?.page === 'devices' || state?.page.startsWith('project:') === true) && !linksAsked) {
+      linksAsked = true;
+      void links();
     }
 
     if (paneMode) {
@@ -673,6 +722,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     devicesAsked = false;
     remoteSeq++;
     view.remote = NO_REMOTE();
+    linksAsked = false;
+    linksSeq++;
+    view.links = NO_LINKS();
     loads++;
     draw();
 
@@ -825,6 +877,27 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     setBackground: (scheme, file) => void changeBackground(scheme, () => deps.background?.set(scheme, file) ?? Promise.resolve(null)),
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
     pair: () => void devices({ pair: true }),
+    pairEnvironment: () => void links(() => call(deps.post, LINK_CODE, {}), true),
+    revokeEnvironment: (environment) => void links(() => call(deps.post, LINK_REVOKE, { environment })),
+    typeLinkCode: (project, text) => {
+      view.links.typed = { ...view.links.typed, [project]: text };
+      draw();
+    },
+    pairWith: (project) => {
+      const code = (view.links.typed[project] ?? '').trim();
+
+      void links(async () => {
+        const paired = await call(deps.post, LINK_PAIR_WITH, { project, code });
+
+        if ('value' in paired) {
+          view.links.typed = { ...view.links.typed, [project]: '' };
+        }
+
+        return paired;
+      });
+    },
+    forgetPairing: (project) => void links(() => call(deps.post, LINK_FORGET, { project })),
+    reloadLinks: () => void links(),
     signOut: (id) => void devices({ revoke: id }),
     copyAddress: () => {
       const remote = view.remote;

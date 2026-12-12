@@ -205,6 +205,11 @@ textarea.settings-text { resize: vertical;
   & .device-list { align-self: stretch; margin-bottom: var(--vc-space); }
   & .pair { align-self: stretch; margin-top: calc(var(--vc-space) * 2); }
 }
+/* Devices' paired environments and Pair an environment, and a project's pairing with its managing environment. */
+.settings-links { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x);
+  & .device-list { align-self: stretch; margin-bottom: var(--vc-space); }
+  & .pair { align-self: stretch; margin-top: calc(var(--vc-space) * 2); }
+}
 /* Browser extension and app shortcut blocks under Embedded browser tabs. */
 .settings-browser-block { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 3.5);
   & .extension-steps { margin: 0; padding-left: calc(var(--vc-space) * 5); display: flex; flex-direction: column; gap: var(--vc-space); }

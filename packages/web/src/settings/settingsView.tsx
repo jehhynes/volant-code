@@ -8,6 +8,7 @@ import { FileBlock } from './pages/advanced.js';
 import { BackgroundBlock, type BackgroundView } from './pages/background.js';
 import { BrowserBlock } from './pages/browser.js';
 import { DevicesBlock, type RemoteView } from './pages/devices.js';
+import { LinksBlock, ProjectLinkBlock, type LinkState } from './pages/links.js';
 import { ReposBlock } from './pages/repos.js';
 import { Table } from './pages/playbooks.js';
 import { bar, EditorState, nav, pageView } from './settingsModel.js';
@@ -37,6 +38,8 @@ export interface View {
   ask: Ask | null;
   /** Devices' paired devices and Pair a device. */
   remote: RemoteView;
+  /** The environments paired with this one, and the pairings of the projects others manage. */
+  links: LinkState;
   /** Appearance's background image for each colour scheme. */
   background: BackgroundView;
 }
@@ -63,6 +66,17 @@ export interface Handlers {
   signOut(id: string): void;
   /** Copies the pairing address. */
   copyAddress(): void;
+  /** Devices' Pair an environment…: a new link code. */
+  pairEnvironment(): void;
+  /** Ends another environment's pairing, by its ID. */
+  revokeEnvironment(environment: string): void;
+  /** The link code typed on a project's page. */
+  typeLinkCode(project: string, text: string): void;
+  /** Pairs with the environment that manages the project, by the code typed. */
+  pairWith(project: string): void;
+  forgetPairing(project: string): void;
+  /** Lists the links again, after a read that failed. */
+  reloadLinks(): void;
   /** Makes a file a colour scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
   removeBackground(scheme: BackgroundScheme): void;
@@ -410,6 +424,8 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
         <div class="settings-card">
           {rows}
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
+          {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
+          {section.block === 'project-link' && section.project !== undefined ? <ProjectLinkBlock links={view.links} project={section.project} on={on} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}

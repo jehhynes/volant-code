@@ -1,6 +1,6 @@
 # Running a project in several environments
 
-This design builds on the architecture [architecture.md](architecture.md) describes, and is being built in the order of [Build order](#build-order): steps 1 to 4 are built (environment IDs and projects, the page's per-environment connection, cross-origin sign-in with the version check, and the merged list with alerts across environments and the dialogs' environment switchers), and [product.md](product.md)'s opening, Scope and Non-goals describe it.
+This design builds on the architecture [architecture.md](architecture.md) describes, and is being built in the order of [Build order](#build-order): steps 1 to 5 are built (environment IDs and projects, the page's per-environment connection, cross-origin sign-in with the version check, the merged list with alerts across environments and the dialogs' environment switchers, and pairing between environments with the notice), and [product.md](product.md)'s opening, Scope and Non-goals describe it.
 
 The priority is simplicity. A simpler design that meets the goals replaces this one.
 

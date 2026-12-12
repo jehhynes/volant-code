@@ -146,7 +146,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
-    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
+    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Paired environments', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
     // Install hooks shows the file's false over its default true.
@@ -438,6 +438,41 @@ describe('Settings on the web page', () => {
     await go('devices');
     expect(named('page-devices')).toHaveLength(5);
     expect(host.querySelector('.settings-devices .pair')).toBeNull();
+  });
+
+  it('lists the paired environments on Devices, revokes one, and gives a link code for the projects this environment manages', async () => {
+    const now = Date.now();
+    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', login: 'alex@example.com', projects: ['acme'], createdAt: now, usedAt: now };
+
+    answers['page-devices'] = { status: 200, body: { devices: [] } };
+    answers['links'] = { status: 200, body: { grants: [laptop], peers: [] } };
+    answers['link-code'] = { status: 409, body: { error: 'This environment manages no project, so no other environment sends it notices.' } };
+    await opened();
+    await go('devices');
+
+    const block = () => host.querySelector('[data-key="settings-links"]')!;
+
+    expect(named('links')).toHaveLength(1);
+    expect(block().closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Paired environments');
+    expect([...block().querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['laptop.tail.ts.net']);
+    expect(block().querySelector('.device-detail')?.textContent).toMatch(/^Environment b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b as alex@example.com · acme · last used /);
+
+    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
+    await settle();
+    expect(block().querySelector('.settings-error')?.textContent).toBe('This environment manages no project, so no other environment sends it notices.');
+
+    answers['link-code'] = { status: 200, body: { code: 'WXYZ-2345', host: 'pc.tail.ts.net', projects: ['acme'], expiresAt: now + 5 * 60_000 } };
+    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
+    await settle();
+    expect(block().querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
+    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Projects › acme and enter this code:");
+
+    answers['link-revoke'] = { status: 200, body: { revoked: 1 } };
+    answers['links'] = { status: 200, body: { grants: [], peers: [] } };
+    buttonIn('[data-key="link-b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b"]', 'Revoke').click();
+    await settle();
+    expect(named('link-revoke').map((one) => one.body)).toEqual([{ environment: laptop.environment }]);
+    expect(block().querySelector('.settings-help')?.textContent).toBe('No other environment is paired with this one.');
   });
 
   it('keeps what was typed in a field while the draft holds its reading, and keeps a key the page has no field for', async () => {
