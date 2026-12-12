@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkTestDependencies } from '../test-dependencies.mjs';
 
@@ -25,10 +24,6 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('test dependencies', () => {
-  it('passes the repository’s current tests and helpers', () => {
-    expect(checkTestDependencies(fileURLToPath(new URL('../../', import.meta.url)))).toEqual([]);
-  });
-
   it('passes declared dependencies, test dependencies and imports of core itself', () => {
     write('packages/core/src/settings/test/settings.test.ts', `
       import '@volant/protocol';

@@ -995,45 +995,45 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it("opens a History web link as a conversation link opens: in a link tab where the extension's host shows them, else in a browser tab", async () => {
+  // A page per case, each its own test, as a page start costs several times as much on a busy machine.
+  it.each([
+    { enabled: true, hosted: true, where: "in a link tab where the extension's host shows them" },
+    { enabled: false, hosted: true, where: 'in a browser tab where the link tabs are off' },
+    { enabled: true, hosted: false, where: "in a browser tab without the extension's host" },
+  ])('opens a History web link as a conversation link opens: $where', async ({ enabled, hosted }) => {
     vi.useFakeTimers();
     const url = 'https://forum.example.com/t/5';
     const web = { label: 'Forum thread', icon: 'link-external', title: url, open: { type: 'openUrl', url } };
 
     answers['/page-history'] = { status: 200, body: { view: view({ links: [web] }), categories: CATEGORIES } };
 
-    for (const { enabled, hosted } of [{ enabled: true, hosted: true }, { enabled: false, hosted: true }, { enabled: true, hosted: false }]) {
-      const embedded = enabled && hosted;
-      const parent = hosted ? vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost()) : null;
-      opened = [];
-      root = document.createElement('div');
-      document.body.replaceChildren(root);
-      // The extension embeds links, but does not open them in its tab group.
-      const { page, source } = start({ extensionInstallable: () => true, toExtension: async (_id, message) => (message['type'] === 'links' ? null : { ok: true }) });
+    const embedded = enabled && hosted;
 
-      source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: enabled } });
-      await rendered();
-      await flush();
-      await openTab();
-      await flush();
-      root.querySelector<HTMLElement>('.hist-head-links [data-action="history-open"]')!.click();
-      await rendered();
-      await flush();
-      const tab = root.querySelector<HTMLElement>('[data-action="iframe-open"][aria-selected="true"]');
+    if (hosted) vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
+    // The extension embeds links, but does not open them in its tab group.
+    const { page, source } = start({ extensionInstallable: () => true, toExtension: async (_id, message) => (message['type'] === 'links' ? null : { ok: true }) });
 
-      if (embedded) {
-        // Its tab is named by the History link's label.
-        expect(tab?.dataset['url']).toBe(url);
-        expect(tab?.textContent).toBe('Forum thread');
-        expect(opened).toEqual([]);
-      } else {
-        expect(tab).toBeNull();
-        expect(opened).toEqual([url]);
-      }
+    source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: enabled } });
+    await rendered();
+    await flush();
+    await openTab();
+    await flush();
+    root.querySelector<HTMLElement>('.hist-head-links [data-action="history-open"]')!.click();
+    await rendered();
+    await flush();
+    const tab = root.querySelector<HTMLElement>('[data-action="iframe-open"][aria-selected="true"]');
 
-      page.close();
-      parent?.mockRestore();
+    if (embedded) {
+      // Its tab is named by the History link's label.
+      expect(tab?.dataset['url']).toBe(url);
+      expect(tab?.textContent).toBe('Forum thread');
+      expect(opened).toEqual([]);
+    } else {
+      expect(tab).toBeNull();
+      expect(opened).toEqual([url]);
     }
+
+    page.close();
   });
 
   it("opens a web link in the States dialog's state as a conversation link opens, ahead of the dialog's own controls", async () => {

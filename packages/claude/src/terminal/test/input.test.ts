@@ -1,24 +1,14 @@
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import { NotWritten, SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { CLEAR_LINE, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
-import { TranscriptFile, TranscriptLine } from '../../transcript/file.js';
+import { TranscriptLine } from '../../transcript/file.js';
+import type { CursorStart, TranscriptConsumer, TranscriptCursor, TranscriptFile } from '../../transcript/file.js';
 
 const sentInTranscript = (lines: string[], text: string, since: number): boolean => sentIn(lines.map((line) => new TranscriptLine(line)), text, since);
 import type { InputOutcome, InputSteps, SubmitScreen } from '../input.js';
-
-let dir: string;
-
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'conversation-input-'));
-});
-
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
-});
 
 const RULE = '─'.repeat(30);
 const T0 = Date.parse('2026-11-19T12:00:00Z');
@@ -172,6 +162,66 @@ describe('sentInTranscript', () => {
   });
 });
 
+/**
+ * A session's transcript in memory, read as SessionInput reads a TranscriptFile: whole lines from a cursor's offset, and the file's tail. The
+ * tests' clock runs SessionInput's polls back to back, each reading the transcript; a file's reads are system calls, and on a busy machine at
+ * the tests' lowered priority each read waited for a time slice (15 to 30 ms), so a test's 300 reads took 5 to 9 seconds.
+ */
+class MemoryTranscript {
+  #text = '';
+  readonly #cursors = new Set<{ offset: number; consumer: TranscriptConsumer; close(): void }>();
+
+  append(text: string): void {
+    this.#text += text;
+  }
+
+  size(): number {
+    return Buffer.byteLength(this.#text);
+  }
+
+  cursor(start: CursorStart, consumer: TranscriptConsumer): TranscriptCursor {
+    const cursor = { offset: 'at' in start ? start.at : Math.max(0, this.size() - start.tail), consumer, close: () => void this.#cursors.delete(cursor) };
+
+    this.#cursors.add(cursor);
+    return cursor;
+  }
+
+  readBatch(scope?: TranscriptCursor): boolean {
+    for (const cursor of this.#cursors) {
+      if (scope !== undefined && scope !== cursor) continue;
+
+      const lines = this.#lines(cursor.offset);
+
+      if (lines.length > 0) {
+        cursor.offset = this.size();
+        cursor.consumer(lines, false, cursor.offset);
+      }
+    }
+
+    return false;
+  }
+
+  tail(bytes: number): TranscriptLine[] {
+    return this.#lines(this.size() - bytes);
+  }
+
+  /** The lines that start at or after `from`; every write ends its lines. */
+  #lines(from: number): TranscriptLine[] {
+    const lines: TranscriptLine[] = [];
+
+    for (let at = 0, start = 0; start < this.#text.length; ) {
+      const end = this.#text.indexOf('\n', start);
+      const text = this.#text.slice(start, end);
+
+      if (at >= from && text.trim() !== '') lines.push(new TranscriptLine(text));
+      at += Buffer.byteLength(text) + 1;
+      start = end + 1;
+    }
+
+    return lines;
+  }
+}
+
 /** A held Claude Code session as the holder serves it: its input box, a menu, Enters it drops, and its transcript. */
 class FakeSession {
   box = '';
@@ -190,13 +240,10 @@ class FakeSession {
   after: string[] = [];
   readonly writes: string[] = [];
   clock = T0;
-  readonly transcript: string;
-  readonly file: TranscriptFile;
+  readonly transcript = new MemoryTranscript();
 
   constructor() {
-    this.transcript = join(dir, 'session.jsonl');
-    this.file = new TranscriptFile(this.transcript);
-    writeFileSync(this.transcript, `${user('earlier', T0 - 60_000)}\n`);
+    this.transcript.append(`${user('earlier', T0 - 60_000)}\n`);
   }
 
   write(data: string): { rev: number } {
@@ -220,7 +267,7 @@ class FakeSession {
         const command = this.runsCommands ? /^\/(\S+)(?: (.*))?$/.exec(this.box) : null;
 
         if (this.saves) {
-          appendFileSync(this.transcript, `${user(command === null ? this.box : `<command-message>${command[1]}</command-message>\n<command-name>/${command[1]}</command-name>${command[2] === undefined ? '' : `\n<command-args>${command[2]}</command-args>`}`, this.clock)}\n${this.after.map((line) => `${line}\n`).join('')}`);
+          this.transcript.append(`${user(command === null ? this.box : `<command-message>${command[1]}</command-message>\n<command-name>/${command[1]}</command-name>${command[2] === undefined ? '' : `\n<command-args>${command[2]}</command-args>`}`, this.clock)}\n${this.after.map((line) => `${line}\n`).join('')}`);
         }
 
         this.box = '';
@@ -242,7 +289,7 @@ class FakeSession {
       deps: {
         snapshot: async () => ({ data: drawn(this.box.split('\n').join('\r\n  '), this.menu), cols: 40, rows: 8, rev: this.rev, keyAt: this.keyAt }),
         write: async (data: string) => this.write(data),
-        transcript: () => this.file,
+        transcript: () => this.transcript as unknown as TranscriptFile,
         check: () => null,
         reserve: async () => {
           reservations.taken++;
@@ -715,7 +762,7 @@ describe('SessionInput', () => {
           }
 
           // Claude takes the message late, as the clearing key fails or its screen read does.
-          appendFileSync(session.transcript, `${user('Hello', session.clock)}\n`);
+          session.transcript.append(`${user('Hello', session.clock)}\n`);
           cleared = true;
 
           if (fails === 'write') {
@@ -738,7 +785,7 @@ describe('SessionInput', () => {
       write: async (data: string) => {
         // Claude takes the message late, as the first Ctrl+U arrives.
         if (data === CLEAR_LINE) {
-          appendFileSync(session.transcript, `${user('one\ntwo', session.clock)}\n`);
+          session.transcript.append(`${user('one\ntwo', session.clock)}\n`);
         }
 
         return session.write(data);
@@ -1039,7 +1086,7 @@ describe('SessionInput.resolve', () => {
 
     const confirmed = new FakeSession();
 
-    appendFileSync(confirmed.transcript, `${user('Hello', T0 + 10)}\n`);
+    confirmed.transcript.append(`${user('Hello', T0 + 10)}\n`);
     await new SessionInput('s1', confirmed.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, ANY_LAUNCH);
 
     const empty = new FakeSession();

@@ -737,52 +737,57 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('logo.png false');
   });
 
-  it('collapses a file another device ticked while the diffs were away once they show again, unless the tick was cleared meanwhile', async () => {
-    const { source } = await start();
+  describe('a file another device ticked while the diffs were away', () => {
+    /** The work item's Changes tab opened, then left for the conversation, which disposes the diffs. */
+    const away = async () => {
+      const { source } = await start();
 
-    await openRow(0);
-    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    await rendered();
-    await flush();
-    expect(changesMounts[0]!.disposed).toBe(true);
-    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true });
-    await rendered();
-    await openRow(0);
-    expect(changesMounts[1]!.collapsed).toContain('docs/a.md true');
-
-    // Ticked and cleared again while away: the file shows as it was.
-    changesMounts[1]!.header('docs/a.md');
-    await rendered();
-    expect(changesMounts[1]!.collapsed.at(-1)).toBe('docs/a.md false');
-    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    await rendered();
-    await flush();
-    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: false });
-    await rendered();
-    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true });
-    await rendered();
-    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: false });
-    await rendered();
-    await openRow(0);
-    expect(changesMounts[2]!.collapsed).not.toContain('docs/a.md true');
-
-    // Ticked while away, then the file changed and a list read dropped the tick: it shows as it is now.
-    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    await rendered();
-    await flush();
-    source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed: true });
-    await rendered();
-    answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'docs/a.md' ? { ...row, hash: 'h-a2', viewed: false } : row)) } });
-    source.emit('session', { session: { ...session, state: 'running' } });
-    await rendered();
-    source.emit('session', { session: { ...session, state: 'idle' } });
-    await rendered();
-    for (let index = 0; index < 4; index++) {
+      await openRow(0);
+      root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+      await rendered();
       await flush();
-    }
+      expect(changesMounts[0]!.disposed).toBe(true);
+      return source;
+    };
+    const tick = async (source: FakeSource, viewed: boolean) => {
+      source.emit('viewed', { workItemId: 1, worktree: '', path: 'docs/a.md', hash: 'h-a', viewed });
+      await rendered();
+    };
 
-    await openRow(0);
-    expect(changesMounts.at(-1)!.collapsed).not.toContain('docs/a.md true');
+    it('collapses once the diffs show again', async () => {
+      const source = await away();
+
+      await tick(source, true);
+      await openRow(0);
+      expect(changesMounts[1]!.collapsed).toContain('docs/a.md true');
+    });
+
+    it('shows as it was when the tick was cleared again meanwhile', async () => {
+      const source = await away();
+
+      await tick(source, false);
+      await tick(source, true);
+      await tick(source, false);
+      await openRow(0);
+      expect(changesMounts[1]!.collapsed).not.toContain('docs/a.md true');
+    });
+
+    it('shows as it is now when the file changed and a list read dropped the tick', async () => {
+      const source = await away();
+
+      await tick(source, true);
+      answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'docs/a.md' ? { ...row, hash: 'h-a2', viewed: false } : row)) } });
+      source.emit('session', { session: { ...session, state: 'running' } });
+      await rendered();
+      source.emit('session', { session: { ...session, state: 'idle' } });
+      await rendered();
+      for (let index = 0; index < 4; index++) {
+        await flush();
+      }
+
+      await openRow(0);
+      expect(changesMounts.at(-1)!.collapsed).not.toContain('docs/a.md true');
+    });
   });
 
   it('reads no diff of a large file a refreshed list adds in view until it is expanded', async () => {

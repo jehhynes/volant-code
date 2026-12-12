@@ -84,138 +84,158 @@ describe('the repository tree', () => {
     expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/file?')).at(-1)).toBe('/v1/conversation/file?pageKey=pk&path=src%2Fmatch%2Fpool.ts&side=disk&from=HEAD&to=worktree');
   });
 
-  it('keeps the search options in one menu from a button at the box\'s right end, open while choosing, until Escape or a press outside', async () => {
-    await fixture.start();
-    await fixture.openFilesTab();
-
+  describe("keeps the search options in one menu from a button at the box's right end, open while choosing, until Escape or a press outside", () => {
     const search = () => fixture.tree().querySelector<HTMLElement>('.tree-search')!;
     const button = () => search().querySelector<HTMLButtonElement>('[data-action="tree-options"]')!;
     const menu = () => search().querySelector<HTMLElement>('.tree-options-menu');
     const checked = () => [...menu()!.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].map((item) => [item.dataset['option'], item.getAttribute('aria-checked')]);
-
-    // The box holds the field and the one button, last; no option shows until the menu opens.
-    expect([...search().children].map((one) => one.tagName.toLowerCase() + (one.className ? '.' + one.className.split(' ').join('.') : ''))).toEqual(['span.codicon.codicon-search', 'input', 'div.menu-anchor.tree-options']);
-    expect(search().querySelector('[data-option]')).toBeNull();
-    expect(button().getAttribute('aria-expanded')).toBe('false');
-    expect(button().getAttribute('aria-label')).toBe('Search options');
-    expect(button().querySelector('.tree-options-count')).toBeNull();
-
-    act(() => button().click());
-    await rendered();
-    await fixture.flush();
-    expect(button().getAttribute('aria-expanded')).toBe('true');
-    expect(menu()!.getAttribute('role')).toBe('menu');
-    expect([...menu()!.querySelectorAll('.title')].map((one) => one.textContent)).toEqual(['Match case', 'Whole word', 'Regular expression', 'Search the text of every file']);
-    expect(checked()).toEqual([
-      ['matchCase', 'false'],
-      ['word', 'false'],
-      ['regex', 'false'],
-      ['text', 'false'],
-    ]);
-
-    // Choosing an option keeps the menu open, ticks it, and the button counts it without growing.
-    act(() => menu()!.querySelector<HTMLElement>('[data-option="word"]')!.click());
-    await rendered();
-    await fixture.flush();
-    act(() => menu()!.querySelector<HTMLElement>('[data-option="regex"]')!.click());
-    await rendered();
-    await fixture.flush();
-    expect(menu()).not.toBeNull();
-    expect(checked()).toEqual([
-      ['matchCase', 'false'],
-      ['word', 'true'],
-      ['regex', 'true'],
-      ['text', 'false'],
-    ]);
-    expect(button().classList.contains('active')).toBe(true);
-    expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
-    expect(button().querySelector('.tree-options-count')?.textContent).toBe('2');
-
-    // A press inside the menu keeps it; Escape closes it and gives the focus back to the button.
-    act(() => void menu()!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
-    await rendered();
-    await fixture.flush();
-    expect(menu()).not.toBeNull();
-    menu()!.querySelector<HTMLElement>('[data-option="word"]')!.focus();
-    await rendered();
-    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    await rendered();
-    await fixture.flush();
-    expect(menu()).toBeNull();
-    expect(document.activeElement).toBe(button());
-
-    // A press outside closes it too, keeping the options chosen.
-    act(() => button().click());
-    await rendered();
-    await fixture.flush();
-    expect(menu()).not.toBeNull();
-    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
-    await rendered();
-    await fixture.flush();
-    expect(menu()).toBeNull();
-    expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
-
-    // Up and Down move along the open menu's rows, from its button too.
     const key = async (name: string) => {
-  act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
-  await rendered();
-};
+      act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+      await rendered();
+    };
+    /** The Files tab, its search options' menu opened from the button. */
+    const opened = async () => {
+      await fixture.start();
+      await fixture.openFilesTab();
+      act(() => button().click());
+      await rendered();
+      await fixture.flush();
+    };
+    /** Ticks options in the open menu. */
+    const choose = async (...options: string[]) => {
+      for (const option of options) {
+        act(() => menu()!.querySelector<HTMLElement>(`[data-option="${option}"]`)!.click());
+        await rendered();
+        await fixture.flush();
+      }
+    };
 
-    act(() => button().click());
-    await rendered();
-    await fixture.flush();
-    button().focus();
-    await rendered();
-    await key('ArrowDown');
-    expect((document.activeElement as HTMLElement).dataset['option']).toBe('matchCase');
-    await key('ArrowDown');
-    await key('ArrowDown');
-    expect((document.activeElement as HTMLElement).dataset['option']).toBe('regex');
-    await key('ArrowUp');
-    expect((document.activeElement as HTMLElement).dataset['option']).toBe('word');
+    it('holds the field and the one button, last, and shows the options only in its menu, unticked', async () => {
+      await fixture.start();
+      await fixture.openFilesTab();
+      expect([...search().children].map((one) => one.tagName.toLowerCase() + (one.className ? '.' + one.className.split(' ').join('.') : ''))).toEqual(['span.codicon.codicon-search', 'input', 'div.menu-anchor.tree-options']);
+      expect(search().querySelector('[data-option]')).toBeNull();
+      expect(button().getAttribute('aria-expanded')).toBe('false');
+      expect(button().getAttribute('aria-label')).toBe('Search options');
+      expect(button().querySelector('.tree-options-count')).toBeNull();
 
-    // In the unpinned tree, as on a phone, Escape closes the menu and leaves the tree open; a second closes the tree.
-    await key('Escape');
-    await fixture.flush();
-    document.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
-    await rendered();
-    await fixture.flush();
-    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
-    await rendered();
-    await fixture.flush();
-    act(() => button().click());
-    await rendered();
-    await fixture.flush();
-    menu()!.querySelector<HTMLElement>('[data-option="text"]')!.focus();
-    await rendered();
-    await key('Escape');
-    await fixture.flush();
-    expect(menu()).toBeNull();
-    expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
-    expect(document.activeElement).toBe(button());
-    await key('Escape');
-    await fixture.flush();
-    expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
-
-    // The menu open when a press on the tree's button closes the tree does not come back with the tree.
-    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
-    await rendered();
-    await fixture.flush();
-    act(() => button().click());
-    await rendered();
-    await fixture.flush();
-    act(() => {
-      const flyout = document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!;
-
-      flyout.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-      flyout.click();
+      act(() => button().click());
+      await rendered();
+      await fixture.flush();
+      expect(button().getAttribute('aria-expanded')).toBe('true');
+      expect(menu()!.getAttribute('role')).toBe('menu');
+      expect([...menu()!.querySelectorAll('.title')].map((one) => one.textContent)).toEqual(['Match case', 'Whole word', 'Regular expression', 'Search the text of every file']);
+      expect(checked()).toEqual([
+        ['matchCase', 'false'],
+        ['word', 'false'],
+        ['regex', 'false'],
+        ['text', 'false'],
+      ]);
     });
-    await rendered();
-    await fixture.flush();
-    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
-    await rendered();
-    await fixture.flush();
-    expect(menu()).toBeNull();
+
+    it('keeps the menu open while choosing, ticks each option, and counts them on the button without growing it', async () => {
+      await opened();
+      await choose('word', 'regex');
+      expect(menu()).not.toBeNull();
+      expect(checked()).toEqual([
+        ['matchCase', 'false'],
+        ['word', 'true'],
+        ['regex', 'true'],
+        ['text', 'false'],
+      ]);
+      expect(button().classList.contains('active')).toBe(true);
+      expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
+      expect(button().querySelector('.tree-options-count')?.textContent).toBe('2');
+    });
+
+    it('keeps the menu for a press inside it, and closes it on Escape, giving the focus back to the button, or on a press outside, keeping the options chosen', async () => {
+      await opened();
+      await choose('word', 'regex');
+      act(() => void menu()!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+      await rendered();
+      await fixture.flush();
+      expect(menu()).not.toBeNull();
+      menu()!.querySelector<HTMLElement>('[data-option="word"]')!.focus();
+      await rendered();
+      act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      await rendered();
+      await fixture.flush();
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(button());
+
+      act(() => button().click());
+      await rendered();
+      await fixture.flush();
+      expect(menu()).not.toBeNull();
+      act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+      await rendered();
+      await fixture.flush();
+      expect(menu()).toBeNull();
+      expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
+    });
+
+    it("moves along the open menu's rows with Up and Down, from its button too", async () => {
+      await opened();
+      button().focus();
+      await rendered();
+      await key('ArrowDown');
+      expect((document.activeElement as HTMLElement).dataset['option']).toBe('matchCase');
+      await key('ArrowDown');
+      await key('ArrowDown');
+      expect((document.activeElement as HTMLElement).dataset['option']).toBe('regex');
+      await key('ArrowUp');
+      expect((document.activeElement as HTMLElement).dataset['option']).toBe('word');
+    });
+
+    it('closes the menu on Escape in the unpinned tree, as on a phone, leaving the tree open, and the tree on a second Escape', async () => {
+      await fixture.start();
+      await fixture.openFilesTab();
+      document.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
+      await rendered();
+      await fixture.flush();
+      document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+      await rendered();
+      await fixture.flush();
+      act(() => button().click());
+      await rendered();
+      await fixture.flush();
+      menu()!.querySelector<HTMLElement>('[data-option="text"]')!.focus();
+      await rendered();
+      await key('Escape');
+      await fixture.flush();
+      expect(menu()).toBeNull();
+      expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
+      expect(document.activeElement).toBe(button());
+      await key('Escape');
+      await fixture.flush();
+      expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
+    });
+
+    it("does not bring back with the tree a menu open when a press on the tree's button closed it", async () => {
+      await fixture.start();
+      await fixture.openFilesTab();
+      document.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
+      await rendered();
+      await fixture.flush();
+      document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+      await rendered();
+      await fixture.flush();
+      act(() => button().click());
+      await rendered();
+      await fixture.flush();
+      act(() => {
+        const flyout = document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!;
+
+        flyout.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        flyout.click();
+      });
+      await rendered();
+      await fixture.flush();
+      document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+      await rendered();
+      await fixture.flush();
+      expect(menu()).toBeNull();
+    });
   });
 
   it('shows the ignored entries the server lists muted, reads an ignored folder only when it opens, and says why one cannot be read', async () => {

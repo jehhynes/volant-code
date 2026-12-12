@@ -162,12 +162,14 @@ describe('the hold-to-talk zone in a real browser', () => {
     });
   }
 
-  it('keeps Update ready above the zone, so a press in the zone never lands on it', async () => {
-    for (const [width, height, mobile] of [
-      [1920, 1080, false],
-      [912, 1368, false],
-      [390, 844, true],
-    ] as const) {
+  // One page per layout, each its own test: a page start takes about a third of a second alone and several times that on a busy machine.
+  for (const [name, width, height, mobile] of [
+    ['a desktop', 1920, 1080, false],
+    ["a Surface's portrait", 912, 1368, false],
+    ['a phone', 390, 844, true],
+  ] as const) {
+    /** The page with the zone shown: on a phone, off the Chat tab, where the composer folds away. */
+    const shown = async () => {
       const page = await open(width, height, mobile);
 
       if (mobile) {
@@ -175,6 +177,11 @@ describe('the hold-to-talk zone in a real browser', () => {
         await page.waitForSelector('#hold-talk .hold-talk');
       }
 
+      return page;
+    };
+
+    it(`keeps Update ready above the zone, so a press in the zone never lands on it, on ${name}'s screen`, async () => {
+      const page = await shown();
       // Update ready as connection.css places it, as wide as the screen allows.
       const update = await page.evaluate(() => {
         const notice = document.createElement('div');
@@ -189,24 +196,12 @@ describe('the hold-to-talk zone in a real browser', () => {
       });
       const { zone } = await measure(page);
 
-      expect(overlaps(zone!, update), `${width} by ${height}`).toBe(false);
+      expect(overlaps(zone!, update)).toBe(false);
       await page.context().close();
-    }
-  });
+    });
 
-  it("stays above the console's keys bar, in every layout", async () => {
-    for (const [width, height, mobile] of [
-      [1920, 1080, false],
-      [912, 1368, false],
-      [390, 844, true],
-    ] as const) {
-      const page = await open(width, height, mobile);
-
-      // On a phone the button shows off the Chat tab, where the composer folds away.
-      if (mobile) {
-        await page.getByRole('tab', { name: 'Changes' }).click();
-        await page.waitForSelector('#hold-talk .hold-talk');
-      }
+    it(`stays above the console's keys bar on ${name}'s screen`, async () => {
+      const page = await shown();
 
       // The console's keys bar, 120 px tall, as console.ts says where its top is.
       await page.evaluate(() => {
@@ -220,11 +215,11 @@ describe('the hold-to-talk zone in a real browser', () => {
 
       const { zone } = await measure(page);
 
-      expect(zone, `${width} by ${height}`).not.toBeNull();
-      expect(zone!.bottom, `${width} by ${height}`).toBe(height - 120);
+      expect(zone).not.toBeNull();
+      expect(zone!.bottom).toBe(height - 120);
       await page.context().close();
-    }
-  });
+    });
+  }
 
   it("does not show over the phone's Chat tab, whose composer has its own mic, and on its other tabs takes the whole corner square", async () => {
     const page = await open(390, 844, true);

@@ -465,196 +465,207 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('fits the tabs to the strip, keeping the chosen one, Changes and History, and lists the rest in More, every tab reachable through it', async () => {
-    window.innerWidth = 1920;
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
-
-    const { page, source } = start();
-
-    await hello(source);
-
-    for (let index = 0; index < 8; index++) {
-      source.emit('artifact', { artifact: { path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 10_000 + index } });
-      await rendered();
-    }
-
+  describe('fits the tabs to the strip, keeping the chosen one, Changes and History, and lists the rest in More', () => {
     const paths = () => [...root.querySelectorAll<HTMLElement>('#detail .artifact-tab[data-path]')].map((tab) => tab.dataset['path']);
     const selected = () => root.querySelector<HTMLElement>('#detail .tabs > .tab.selected');
     const menuRows = () => [...root.querySelectorAll<HTMLElement>('#detail .tab-menu .menu-row')];
-
-    await openHistory();
-    // Unmeasured, the strip shows every tab and no More.
-    expect(paths()).toHaveLength(10);
-    expect(root.querySelector('#detail .tab-more')).toBeNull();
-
-    // A 417 px strip. jsdom draws every tab 0 wide, so each measures as its 44 px least label alone, and More as its 44 px before it is drawn: 373 px keep
-    // eight tabs, Console chosen, Changes, History, Files, then the four newest artifacts.
-    const narrow = vi.spyOn(root.querySelector('#detail .tabs')!, 'getBoundingClientRect').mockReturnValue({ width: 417 } as DOMRect);
-
-    await click('#detail [data-side="console"]');
-    expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md']);
-    expect(root.querySelector('#detail .side-switch > .changes-tab')).not.toBeNull();
-    expect(root.querySelector('#detail .side-switch > [data-id="history"]')).not.toBeNull();
-    expect(root.querySelector('#detail .tab-more-button')!.getAttribute('title')).toBe('6 more tabs');
-
-    // More lists the rest in strip order, the older artifacts; picking one chooses it, closes the menu, and gives it a tab in place of Console,
-    // which More now holds.
-    await click('#detail [data-action="tab-menu"]');
-    expect(menuRows().slice(0, 4).map((row) => row.dataset['path'])).toEqual(['chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
-    expect(root.querySelector('#detail .tab-menu [data-action="diff-tab"]')).toBeNull();
-    expect(menuRows()).toHaveLength(6);
-    await click('#detail .tab-menu [data-path="chat/a1.md"]');
-    expect(root.querySelector('#detail .tab-menu')).toBeNull();
-    expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a1.md']);
-    expect(selected()!.dataset['path']).toBe('chat/a1.md');
-    expect(root.querySelector('#detail .side-switch > [data-side="console"]')).toBeNull();
-
-    // Console is reached through More too, and so is Changes in a strip with room for the chosen tab alone.
-    await click('#detail [data-action="tab-menu"]');
-    narrow.mockReturnValue({ width: 115 } as DOMRect);
-    await click('#detail .tab-menu [data-side="console"]');
-    expect(selected()!.dataset['side']).toBe('console');
-    expect(root.querySelector('#detail .tab-menu')).toBeNull();
-    answers['/v1/conversation/changes'] = { status: 404, body: { error: 'No changes here.' } };
-    await click('#detail [data-action="tab-menu"]');
-    await click('#detail .tab-menu [data-action="diff-tab"]');
-    expect(root.querySelector('#detail .changes-tab.selected')).not.toBeNull();
-    expect(root.querySelector('#detail .tab-menu')).toBeNull();
-    narrow.mockReturnValue({ width: 417 } as DOMRect);
-
-    // Up and Down move through the menu's rows; Escape closes it and gives the focus back to More; so does a press elsewhere.
-    await click('#detail [data-action="tab-menu"]');
-    const more = root.querySelector<HTMLElement>('#detail .tab-more-button')!;
-
-    more.focus();
-    await rendered();
-    more.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    await rendered();
-    expect(document.activeElement).toBe(menuRows()[0]);
-    menuRows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    await rendered();
-    expect(document.activeElement).toBe(menuRows()[1]);
-    menuRows()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    await rendered();
-    expect(document.activeElement).toBe(menuRows()[0]);
-    act(() => void menuRows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    await rendered();
-    expect(root.querySelector('#detail .tab-menu')).toBeNull();
-    expect(document.activeElement).toBe(root.querySelector('#detail .tab-more-button'));
-    await click('#detail [data-action="tab-menu"]');
-    act(() => {
-      root.querySelector('#panel')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-      root.querySelector('#panel')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      root.querySelector('#panel')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    await rendered();
-    expect(root.querySelector('#detail .tab-menu')).toBeNull();
-
-    // A narrower strip keeps the chosen tab and Changes, the rest going into More.
-    await click('#detail [data-action="tab-menu"]');
-    await click('#detail .tab-menu [data-path="chat/a1.md"]');
-    narrow.mockReturnValue({ width: 173 } as DOMRect);
-    await click('#detail .artifact-tab[data-path="chat/a1.md"] .tab-open');
-    expect(paths()).toEqual(['chat/a1.md']);
-    expect(selected()!.dataset['path']).toBe('chat/a1.md');
-    expect([...root.querySelectorAll<HTMLElement>('#detail .side-switch > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(['changes', 'artifact:chat/a1.md']);
-    narrow.mockReturnValue({ width: 417 } as DOMRect);
-    await click('#detail .artifact-tab[data-path="chat/a1.md"] .tab-open');
-
-    // Left, Right, Home and End move between the strip's tabs, the artifact tabs among them, in the strip's order (tabs.ts) as on screen.
-    const strip = () => [...root.querySelectorAll<HTMLElement>('#detail .tabs [role="tab"]')];
-
-    strip()[0]!.focus();
-    await rendered();
-    strip()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await rendered();
-    expect(document.activeElement).toBe(strip()[1]);
-    strip()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    await rendered();
-    expect((document.activeElement as HTMLElement).closest<HTMLElement>('.artifact-tab')!.dataset['path']).toBe('chat/a1.md');
-    (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    await rendered();
-    expect((document.activeElement as HTMLElement).closest<HTMLElement>('.artifact-tab')!.dataset['path']).toBe('chat/a4.md');
-    (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    await rendered();
-    (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await rendered();
-    expect(document.activeElement).toBe(strip()[0]);
-    // The open artifact's close button is its own, and shows the tab before it in the strip, from More.
     const kept = () => posts.filter((post) => post.url.endsWith('/page-tabs')).map((post) => post.body);
-    const before = kept().length;
+    /**
+     * History open with ten artifacts, then a 417 px strip with Console chosen. jsdom draws every tab 0 wide, so each measures as its 44 px
+     * least label alone, and More as its 44 px before it is drawn: 373 px keep eight tabs, Console chosen, Changes, History, Files, then the
+     * four newest artifacts.
+     */
+    const fitted = async () => {
+      window.innerWidth = 1920;
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
 
-    root.querySelector<HTMLElement>('#detail .artifact-tab.selected .tab-close')!.click();
-    await rendered();
-    expect(selected()!.dataset['path']).toBe('chat/a2.md');
-    // Closed, its tab is gone for the work item, kept in the server for every device; the tab shown in its place is no choice, so it is not kept.
-    expect(paths()).not.toContain('chat/a1.md');
-    expect(kept().slice(before)).toEqual([expect.objectContaining({ workItemId: 1, close: { path: 'chat/a1.md', updatedAt: 10_001 } })]);
-    await click('#detail [data-action="tab-menu"]');
-    expect(root.querySelector('#detail .tab-menu .menu-separator + [data-path="chat/a1.md"]')).not.toBeNull();
-    // Choosing it opens its tab again.
-    await click('#detail .tab-menu [data-path="chat/a1.md"]');
-    expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
-    expect(posts.filter((post) => post.url.endsWith('/page-tabs')).at(-2)?.body).toMatchObject({ workItemId: 1, reopen: 'chat/a1.md' });
-    // The server sends this page's own changes back as `tabs`, each with its request's opId, its close after the reopen here: neither moves anything
-    // or keeps anything. Nor does another device's older event in which the artifact was open, though it holds the reopen's state before the
-    // reopen's own echo.
-    const echoed = kept().length;
-    const opOf = (key: string) => ([...kept()].reverse().find((body) => (body as Record<string, unknown>)[key] !== undefined) as { opId: string }).opId;
-    const [closeOp, reopenOp] = [opOf('close'), opOf('reopen')];
+      const started = start();
 
-    expect(closeOp).not.toBe(reopenOp);
-    source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [] } });
-    await rendered();
-    expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
-    source.emit('tabs', { workItemId: 1, opId: closeOp, tabs: { tab: null, closed: [{ path: 'chat/a1.md', updatedAt: 10_001 }] } });
-    await rendered();
-    expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
-    source.emit('tabs', { workItemId: 1, opId: reopenOp, tabs: { tab: 'artifact:chat/a1.md', closed: [] } });
-    await rendered();
-    expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
-    expect(kept()).toHaveLength(echoed);
-    // Another device closing the open artifact shows Status here, and keeps nothing.
-    source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/a1.md', updatedAt: 10_001 }] } });
-    await rendered();
-    expect(kept()).toHaveLength(echoed);
-    expect(selected()!.getAttribute('data-id')).toBe('history');
-    expect(paths()).not.toContain('chat/a1.md');
-    narrow.mockRestore();
-    await click('#detail [data-side="history"]');
-    // Another device closing a tab closes it here too, and a newer version opens it again.
-    source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/a7.md', updatedAt: 10_007 }] } });
-    await rendered();
-    expect(paths()).not.toContain('chat/a7.md');
-    source.emit('artifact', { artifact: { path: 'chat/a7.md', owner: 'chat', kind: 'note', title: 'Note 7', ext: 'md', type: 'markdown', updatedAt: 20_000 } });
-    await rendered();
-    expect(paths()).toContain('chat/a7.md');
+      await hello(started.source, { artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html'), ...Array.from({ length: 8 }, (_, index) => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown' as const, updatedAt: 10_000 + index }))] });
+      await openHistory();
+      // Unmeasured, the strip shows every tab and no More.
+      expect(paths()).toHaveLength(10);
+      expect(root.querySelector('#detail .tab-more')).toBeNull();
 
-    // An artifact that goes away leaves Status shown.
-    await click('#detail .artifact-tab[data-path="chat/a7.md"]');
-    await hello(source, { artifacts: [] });
-    expect(root.querySelector('#detail .artifact-tab[data-path]')).toBeNull();
-    expect(root.querySelector('#detail .tab.selected')!.getAttribute('data-id')).toBe('history');
-    vi.unstubAllGlobals();
-    page.close();
+      const narrow = vi.spyOn(root.querySelector('#detail .tabs')!, 'getBoundingClientRect').mockReturnValue({ width: 417 } as DOMRect);
+
+      await click('#detail [data-side="console"]');
+      return { ...started, narrow };
+    };
+    /** Chooses chat/a1.md from More, which gives it a tab in place of Console. */
+    const chooseA1 = async () => {
+      await click('#detail [data-action="tab-menu"]');
+      await click('#detail .tab-menu [data-path="chat/a1.md"]');
+    };
+
+    it('lists the rest in More in strip order, the older artifacts; picking one chooses it, closes the menu, and gives it a tab in place of Console', async () => {
+      await fitted();
+      expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md']);
+      expect(root.querySelector('#detail .side-switch > .changes-tab')).not.toBeNull();
+      expect(root.querySelector('#detail .side-switch > [data-id="history"]')).not.toBeNull();
+      expect(root.querySelector('#detail .tab-more-button')!.getAttribute('title')).toBe('6 more tabs');
+
+      await click('#detail [data-action="tab-menu"]');
+      expect(menuRows().slice(0, 4).map((row) => row.dataset['path'])).toEqual(['chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
+      expect(root.querySelector('#detail .tab-menu [data-action="diff-tab"]')).toBeNull();
+      expect(menuRows()).toHaveLength(6);
+      await click('#detail .tab-menu [data-path="chat/a1.md"]');
+      expect(root.querySelector('#detail .tab-menu')).toBeNull();
+      expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a1.md']);
+      expect(selected()!.dataset['path']).toBe('chat/a1.md');
+      expect(root.querySelector('#detail .side-switch > [data-side="console"]')).toBeNull();
+    });
+
+    it('reaches Console through More, and Changes in a strip with room for the chosen tab alone', async () => {
+      const { narrow } = await fitted();
+
+      await chooseA1();
+      await click('#detail [data-action="tab-menu"]');
+      narrow.mockReturnValue({ width: 115 } as DOMRect);
+      await click('#detail .tab-menu [data-side="console"]');
+      expect(selected()!.dataset['side']).toBe('console');
+      expect(root.querySelector('#detail .tab-menu')).toBeNull();
+      answers['/v1/conversation/changes'] = { status: 404, body: { error: 'No changes here.' } };
+      await click('#detail [data-action="tab-menu"]');
+      await click('#detail .tab-menu [data-action="diff-tab"]');
+      expect(root.querySelector('#detail .changes-tab.selected')).not.toBeNull();
+      expect(root.querySelector('#detail .tab-menu')).toBeNull();
+    });
+
+    it("moves through More's rows with Up and Down, and closes it with Escape, giving the focus back to More, or a press elsewhere", async () => {
+      await fitted();
+      await click('#detail [data-action="tab-menu"]');
+      const more = root.querySelector<HTMLElement>('#detail .tab-more-button')!;
+
+      more.focus();
+      await rendered();
+      more.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await rendered();
+      expect(document.activeElement).toBe(menuRows()[0]);
+      menuRows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await rendered();
+      expect(document.activeElement).toBe(menuRows()[1]);
+      menuRows()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      await rendered();
+      expect(document.activeElement).toBe(menuRows()[0]);
+      act(() => void menuRows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      await rendered();
+      expect(root.querySelector('#detail .tab-menu')).toBeNull();
+      expect(document.activeElement).toBe(root.querySelector('#detail .tab-more-button'));
+      await click('#detail [data-action="tab-menu"]');
+      act(() => {
+        root.querySelector('#panel')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        root.querySelector('#panel')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        root.querySelector('#panel')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      await rendered();
+      expect(root.querySelector('#detail .tab-menu')).toBeNull();
+    });
+
+    it('keeps the chosen tab and Changes in a narrower strip, the rest going into More', async () => {
+      const { narrow } = await fitted();
+
+      await chooseA1();
+      narrow.mockReturnValue({ width: 173 } as DOMRect);
+      await click('#detail .artifact-tab[data-path="chat/a1.md"] .tab-open');
+      expect(paths()).toEqual(['chat/a1.md']);
+      expect(selected()!.dataset['path']).toBe('chat/a1.md');
+      expect([...root.querySelectorAll<HTMLElement>('#detail .side-switch > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(['changes', 'artifact:chat/a1.md']);
+    });
+
+    it("moves between the strip's tabs, the artifact tabs among them, with Left, Right, Home and End in the strip's order (tabs.ts) as on screen", async () => {
+      await fitted();
+      await chooseA1();
+
+      const strip = () => [...root.querySelectorAll<HTMLElement>('#detail .tabs [role="tab"]')];
+
+      strip()[0]!.focus();
+      await rendered();
+      strip()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await rendered();
+      expect(document.activeElement).toBe(strip()[1]);
+      strip()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      await rendered();
+      expect((document.activeElement as HTMLElement).closest<HTMLElement>('.artifact-tab')!.dataset['path']).toBe('chat/a1.md');
+      (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await rendered();
+      expect((document.activeElement as HTMLElement).closest<HTMLElement>('.artifact-tab')!.dataset['path']).toBe('chat/a4.md');
+      (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      await rendered();
+      (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await rendered();
+      expect(document.activeElement).toBe(strip()[0]);
+    });
+
+    it("closes the open artifact with its own close button, showing the tab before it in the strip, and keeps the close and a reopen from More in the server, not their echoes", async () => {
+      const { source } = await fitted();
+
+      await chooseA1();
+
+      const before = kept().length;
+
+      root.querySelector<HTMLElement>('#detail .artifact-tab.selected .tab-close')!.click();
+      await rendered();
+      expect(selected()!.dataset['path']).toBe('chat/a2.md');
+      // Closed, its tab is gone for the work item, kept in the server for every device; the tab shown in its place is no choice, so it is not kept.
+      expect(paths()).not.toContain('chat/a1.md');
+      expect(kept().slice(before)).toEqual([expect.objectContaining({ workItemId: 1, close: { path: 'chat/a1.md', updatedAt: 10_001 } })]);
+      await click('#detail [data-action="tab-menu"]');
+      expect(root.querySelector('#detail .tab-menu .menu-separator + [data-path="chat/a1.md"]')).not.toBeNull();
+      // Choosing it opens its tab again.
+      await click('#detail .tab-menu [data-path="chat/a1.md"]');
+      expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
+      expect(posts.filter((post) => post.url.endsWith('/page-tabs')).at(-2)?.body).toMatchObject({ workItemId: 1, reopen: 'chat/a1.md' });
+      // The server sends this page's own changes back as `tabs`, each with its request's opId, its close after the reopen here: neither moves anything
+      // or keeps anything. Nor does another device's older event in which the artifact was open, though it holds the reopen's state before the
+      // reopen's own echo.
+      const echoed = kept().length;
+      const opOf = (key: string) => ([...kept()].reverse().find((body) => (body as Record<string, unknown>)[key] !== undefined) as { opId: string }).opId;
+      const [closeOp, reopenOp] = [opOf('close'), opOf('reopen')];
+
+      expect(closeOp).not.toBe(reopenOp);
+      source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [] } });
+      await rendered();
+      expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
+      source.emit('tabs', { workItemId: 1, opId: closeOp, tabs: { tab: null, closed: [{ path: 'chat/a1.md', updatedAt: 10_001 }] } });
+      await rendered();
+      expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
+      source.emit('tabs', { workItemId: 1, opId: reopenOp, tabs: { tab: 'artifact:chat/a1.md', closed: [] } });
+      await rendered();
+      expect(selected()!.getAttribute('data-path')).toBe('chat/a1.md');
+      expect(kept()).toHaveLength(echoed);
+      // Another device closing the open artifact shows Status here, and keeps nothing.
+      source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/a1.md', updatedAt: 10_001 }] } });
+      await rendered();
+      expect(kept()).toHaveLength(echoed);
+      expect(selected()!.getAttribute('data-id')).toBe('history');
+      expect(paths()).not.toContain('chat/a1.md');
+    });
+
+    it('closes a tab another device closed, opens it again for a newer version, and leaves Status shown when the open artifact goes away', async () => {
+      const { source, narrow } = await fitted();
+
+      narrow.mockRestore();
+      await click('#detail [data-side="history"]');
+      source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/a7.md', updatedAt: 10_007 }] } });
+      await rendered();
+      expect(paths()).not.toContain('chat/a7.md');
+      source.emit('artifact', { artifact: { path: 'chat/a7.md', owner: 'chat', kind: 'note', title: 'Note 7', ext: 'md', type: 'markdown', updatedAt: 20_000 } });
+      await rendered();
+      expect(paths()).toContain('chat/a7.md');
+
+      await click('#detail .artifact-tab[data-path="chat/a7.md"]');
+      await hello(source, { artifacts: [] });
+      expect(root.querySelector('#detail .artifact-tab[data-path]')).toBeNull();
+      expect(root.querySelector('#detail .tab.selected')!.getAttribute('data-id')).toBe('history');
+    });
   });
 
-  it('closes More for a tab chosen by a press or a key, a press elsewhere, the window losing the focus, Escape, its button, another work item, a switch to the other layout, and a strip without More', async () => {
-    window.innerWidth = 1920;
-    answers['/v1/conversation/changes'] = { status: 404, body: { error: 'No changes here.' } };
-
-    const { page, source } = start();
+  describe('closes More', () => {
     const artifacts = Array.from({ length: 8 }, (_, index) => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown' as const, updatedAt: 10_000 + index }));
-    let strip = 400;
-
-    // A 400 px strip shows Changes, History and five artifacts, and More holds the rest.
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return { width: this.matches('#detail .tabs, #head .tabs') ? strip : 0 } as DOMRect;
-    });
-    await hello(source, { artifacts });
-
+    let strip: number;
     const menu = () => root.querySelector('#detail .tab-menu');
     const more = () => root.querySelector<HTMLElement>('#detail [data-action="tab-menu"]')!;
     const openMore = async () => {
@@ -663,117 +674,149 @@ describe('the page in use', () => {
       expect(menu()).not.toBeNull();
     };
     /** A mouse's or a finger's press: pointerdown, then the click. */
-    const press = async (target: Element) =>
-      {
-  act(() => {
+    const press = async (target: Element) => {
+      act(() => {
         target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
         target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         (target as HTMLElement).click();
       });
-  await rendered();
-};
+      await rendered();
+    };
     const selected = () => root.querySelector<HTMLElement>('#detail .tabs > .tab.selected, #detail .tabs > .selected')!.dataset['id'];
+    /** The page with History open and More drawn: a 400 px strip shows Changes, History and five artifacts, and More holds the rest. */
+    const open = async () => {
+      window.innerWidth = 1920;
+      answers['/v1/conversation/changes'] = { status: 404, body: { error: 'No changes here.' } };
+      strip = 400;
 
-    await openHistory();
-    expect(root.querySelector('#detail .tab-more')).not.toBeNull();
+      const started = start();
 
-    // A press on another tab in the strip chooses it and closes the menu.
-    await openMore();
-    await press(root.querySelector('#detail .artifact-tab[data-path="chat/a7.md"] .tab-open')!);
-    expect(menu()).toBeNull();
-    expect(selected()).toBe('artifact:chat/a7.md');
-    await openMore();
-    await press(root.querySelector('#detail [data-side="history"]')!);
-    expect(menu()).toBeNull();
-    expect(selected()).toBe('history');
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return { width: this.matches('#detail .tabs, #head .tabs') ? strip : 0 } as DOMRect;
+      });
+      await hello(started.source, { artifacts });
+      await openHistory();
+      expect(root.querySelector('#detail .tab-more')).not.toBeNull();
+      return started;
+    };
 
-    // Enter or Space on a focused tab clicks it with no press: History, Changes and an artifact's tab each close it too.
-    await openMore();
-    await click('#detail .changes-tab');
-    expect(menu()).toBeNull();
-    expect(selected()).toBe('changes');
-    await openMore();
-    await click('#detail [data-side="history"]');
-    expect(menu()).toBeNull();
-    expect(selected()).toBe('history');
-    await openMore();
-    await click('#detail .artifact-tab[data-path="chat/a6.md"] .tab-open');
-    expect(menu()).toBeNull();
+    it('for a press on another tab in the strip, which it chooses', async () => {
+      await open();
+      await openMore();
+      await press(root.querySelector('#detail .artifact-tab[data-path="chat/a7.md"] .tab-open')!);
+      expect(menu()).toBeNull();
+      expect(selected()).toBe('artifact:chat/a7.md');
+      await openMore();
+      await press(root.querySelector('#detail [data-side="history"]')!);
+      expect(menu()).toBeNull();
+      expect(selected()).toBe('history');
+    });
 
-    // A row of the menu does what its tab does, and closes it.
-    await openMore();
-    await click('#detail .tab-menu [data-path="chat/a0.md"]');
-    expect(menu()).toBeNull();
-    expect(selected()).toBe('artifact:chat/a0.md');
+    it('for Enter or Space on a focused tab, which clicks it with no press: History, Changes and an artifact\'s tab', async () => {
+      await open();
+      await openMore();
+      await click('#detail .changes-tab');
+      expect(menu()).toBeNull();
+      expect(selected()).toBe('changes');
+      await openMore();
+      await click('#detail [data-side="history"]');
+      expect(menu()).toBeNull();
+      expect(selected()).toBe('history');
+      await openMore();
+      await click('#detail .artifact-tab[data-path="chat/a6.md"] .tab-open');
+      expect(menu()).toBeNull();
+    });
 
-    // A press in the list or the conversation closes it, and so does the window losing the focus, as to a website's frame.
-    await openMore();
-    await press(root.querySelector('#list')!);
-    expect(menu()).toBeNull();
-    await openMore();
-    await press(root.querySelector('#panel')!);
-    expect(menu()).toBeNull();
-    await openMore();
-    act(() => void window.dispatchEvent(new Event('blur')));
-    await rendered();
-    expect(menu()).toBeNull();
+    it('for a row of the menu, which does what its tab does', async () => {
+      await open();
+      await openMore();
+      await click('#detail .tab-menu [data-path="chat/a0.md"]');
+      expect(menu()).toBeNull();
+      expect(selected()).toBe('artifact:chat/a0.md');
+    });
 
-    // Escape closes it, giving the focus back to More; More's button closes it again.
-    await openMore();
-    act(() => void more().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    await rendered();
-    expect(menu()).toBeNull();
-    expect(document.activeElement).toBe(more());
-    await openMore();
-    act(() => more().click());
-    await rendered();
-    expect(menu()).toBeNull();
+    it('for a press in the list or the conversation, and the window losing the focus, as to a website\'s frame', async () => {
+      await open();
+      await openMore();
+      await press(root.querySelector('#list')!);
+      expect(menu()).toBeNull();
+      await openMore();
+      await press(root.querySelector('#panel')!);
+      expect(menu()).toBeNull();
+      await openMore();
+      act(() => void window.dispatchEvent(new Event('blur')));
+      await rendered();
+      expect(menu()).toBeNull();
+    });
 
-    // Another work item, opened from its row by a key or by the server, closes it.
-    await openMore();
-    await click('#list .row[data-work-item="2"]');
-    expect(menu()).toBeNull();
-    await hello(source, { artifacts, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
-    await openMore();
-    await hello(source, { artifacts, scope: { ...scope, workItemId: 1, scopeGen: 5 } });
-    expect(root.querySelector('#detail .tab-more')).not.toBeNull();
-    expect(menu()).toBeNull();
+    it('for Escape, giving the focus back to More, and for More\'s button', async () => {
+      await open();
+      await openMore();
+      act(() => void more().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      await rendered();
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(more());
+      await openMore();
+      act(() => more().click());
+      await rendered();
+      expect(menu()).toBeNull();
+    });
 
-    // A page narrowed out of the column's layout draws the tabs in the conversation's strip, its More closed.
-    await hello(source, { artifacts });
-    await openMore();
-    window.innerWidth = 900;
-    window.dispatchEvent(new Event('resize'));
-    await rendered();
-    expect(root.querySelector('#head .tab-more')).not.toBeNull();
-    expect(root.querySelector('.tab-menu')).toBeNull();
-    window.innerWidth = 1920;
-    window.dispatchEvent(new Event('resize'));
-    await rendered();
-    expect(root.querySelector('#detail .tab-more')).not.toBeNull();
+    it('for another work item, opened from its row by a key or by the server', async () => {
+      const { source } = await open();
 
-    // A strip with room for every tab draws no More and closes its menu, so More starts closed when it shows again.
-    await openMore();
-    // A redraw for the stream, as an artifact's new version, measures the strip again.
-    strip = 4_000;
-    source.emit('artifact', { artifact: { ...artifacts[0]!, updatedAt: 20_000 } });
-    await rendered();
-    expect(root.querySelector('#detail .tab-more')).toBeNull();
-    strip = 400;
-    source.emit('artifact', { artifact: { ...artifacts[0]!, updatedAt: 20_001 } });
-    await rendered();
-    expect(root.querySelector('#detail .tab-more')).not.toBeNull();
-    expect(menu()).toBeNull();
+      await openMore();
+      await click('#list .row[data-work-item="2"]');
+      expect(menu()).toBeNull();
+      await hello(source, { artifacts, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
+      await openMore();
+      await hello(source, { artifacts, scope: { ...scope, workItemId: 1, scopeGen: 5 } });
+      expect(root.querySelector('#detail .tab-more')).not.toBeNull();
+      expect(menu()).toBeNull();
+    });
 
-    // The page closing with More open ends its menu, which takes no key after.
-    await openMore();
-    page.close();
+    it('for a page narrowed out of the column\'s layout, which draws the tabs in the conversation\'s strip', async () => {
+      await open();
+      await openMore();
+      window.innerWidth = 900;
+      window.dispatchEvent(new Event('resize'));
+      await rendered();
+      expect(root.querySelector('#head .tab-more')).not.toBeNull();
+      expect(root.querySelector('.tab-menu')).toBeNull();
+      window.innerWidth = 1920;
+      window.dispatchEvent(new Event('resize'));
+      await rendered();
+      expect(root.querySelector('#detail .tab-more')).not.toBeNull();
+    });
 
-    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    it('for a strip with room for every tab, which draws no More, so More starts closed when it shows again', async () => {
+      const { source } = await open();
 
-    document.body.dispatchEvent(escape);
-    await rendered();
-    expect(escape.defaultPrevented).toBe(false);
+      await openMore();
+      // A redraw for the stream, as an artifact's new version, measures the strip again.
+      strip = 4_000;
+      source.emit('artifact', { artifact: { ...artifacts[0]!, updatedAt: 20_000 } });
+      await rendered();
+      expect(root.querySelector('#detail .tab-more')).toBeNull();
+      strip = 400;
+      source.emit('artifact', { artifact: { ...artifacts[0]!, updatedAt: 20_001 } });
+      await rendered();
+      expect(root.querySelector('#detail .tab-more')).not.toBeNull();
+      expect(menu()).toBeNull();
+    });
+
+    it('for the page closing, after which its menu takes no key', async () => {
+      const { page } = await open();
+
+      await openMore();
+      page.close();
+
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+      document.body.dispatchEvent(escape);
+      await rendered();
+      expect(escape.defaultPrevented).toBe(false);
+    });
   });
 
   it('measures hidden tabs again when the strip crosses the 480 px breakpoint, so a tab measured under the other padding neither overflows nor hides', async () => {
