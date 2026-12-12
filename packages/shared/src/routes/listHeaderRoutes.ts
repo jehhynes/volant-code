@@ -66,7 +66,8 @@ export interface PageRow {
   search: string;
   /**
    * What the row opens, each with its codicon's name: Open in VS Code, which the server runs with `row-command`, and Open report, whose draft
-   * the page opens in its artifact's tab (`artifact`), or, for a draft stored as a file path whose file was gone, in a file tab (`file`).
+   * the page opens in its artifact's tab (`artifact`), or in a file tab (`file`): for a draft stored as a file path whose file was gone, or for
+   * an artifact the work item no longer lists, as after its file was deleted, so the tab says the file is gone.
    */
   opens: Array<{ label: string; icon: string; artifact?: string; file?: string }>;
   /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026`; null in the other groups. */

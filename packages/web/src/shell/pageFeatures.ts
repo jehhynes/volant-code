@@ -530,7 +530,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       openNewTab: (url) => openNewTab(url),
       focusAfterDraw: focus.after,
     },
-    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
+    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];

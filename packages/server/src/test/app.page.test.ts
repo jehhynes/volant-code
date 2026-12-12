@@ -568,7 +568,8 @@ describe('createServerApp', () => {
     type Listed = { workItemId: number | null; opens: Array<{ label: string; artifact?: string; file?: string }> };
     const opens = async (id: number) => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: Listed[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === id)!.opens;
 
-    await vi.waitFor(async () => expect(await opens(1)).toEqual([{ label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md' }]));
+    // With the file the artifact names, which the page opens when the artifact is gone.
+    await vi.waitFor(async () => expect(await opens(1)).toEqual([{ label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md', file: realpathSync.native(reply) }]));
     expect(await opens(2)).toEqual([{ label: 'Open report', icon: 'symbol-file', file: join(drafts, 'gone.md') }]);
     expect(readFileSync(reply, 'utf8')).toBe('# Reply\n');
 

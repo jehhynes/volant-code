@@ -125,7 +125,7 @@ export interface PageRow {
   actions: PageAction[];
   /** The label of the row's main action, shown as its button; else null. */
   main: string | null;
-  /** What the row opens: Open in VS Code, run with `row-command`, and Open report, opened in its artifact's tab. */
+  /** What the row opens: Open in VS Code, run with `row-command`, and Open report, opened in its artifact's tab, or its file's while the artifact is gone. */
   opens: PageOpen[];
   /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch. */
   search: string;
@@ -323,7 +323,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     dim: lines.dim,
     actions: offered,
     main: offered.find((one) => one.group === 'main')?.label ?? null,
-    opens: pageOpens('status' in entry ? windowOf(entry, windows, snapshot.repoKeys.labels) : null, report),
+    opens: pageOpens('status' in entry ? windowOf(entry, windows, snapshot.repoKeys.labels) : null, report, ('status' in entry ? entry.draftFile : undefined) ?? null),
     search: searchText(entry, group, snapshot, linkKinds),
     band,
     questions: 0,

@@ -17,6 +17,7 @@ import type { TicketRepository } from '@volant/domain/git/repo';
 import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
 import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
 import { queueRecords } from '../transitions/startsStore.js';
+import { draftFile } from '../work-item-actions/pageOpens.js';
 import { reopenRefusal } from '@volant/domain/transitions/workItemCommands';
 import { sessionViewOf } from '@volant/domain/providers/provider';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
@@ -67,6 +68,8 @@ export interface WorkItemView extends WorkItem {
   ticket: Ticket;
   /** The approval its session reported, or null. */
   approval: Approval | null;
+  /** The file of an awaiting approval's draft that names an artifact (`draftFile`), which Open report opens when the artifact is gone. */
+  draftFile?: string;
   /** The work item's newest state, which line 3 of its row shows; null with none. */
   state: ConversationState | null;
   /** The latest triage, which may still be running. */
@@ -251,11 +254,15 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
     const siblings = ticketItems.get(item.ticketId) ?? [];
     const provider = stored.at(-1)?.provider ?? itemProvider(settings, playbooks, item);
     const sessionViews = stored.map((session) => ({ ...shown(session), view: sessionViewOf(providers, session, defect) }));
+    const approval = approvals.get(item.id) ?? null;
+    const draft = item.status === 'awaiting-approval' ? (approval?.draft ?? null) : null;
+    const file = draft === null ? null : draftFile(draft, item.id, stored.at(-1)?.cwd || null, draft.startsWith('@') ? store.conversations.externalArtifacts(item.id) : []);
 
     return {
       ...item,
       ticket,
-      approval: approvals.get(item.id) ?? null,
+      approval,
+      ...(file === null ? {} : { draftFile: file }),
       triage: own.at(-1) ?? null,
       state: states.get(item.id) ?? null,
       focus: effectiveFocus(own, ticket.url),

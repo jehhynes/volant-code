@@ -26,6 +26,7 @@ import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import type { Toast } from '../shell/toast.js';
 import type { Links } from '../tabs/linksFeature.js';
+import type { OpenedSlice } from '../tabs/tabs.js';
 import { listDrawer } from './drawer.js';
 import type { DrawerHosts } from './drawer.js';
 import { isPinned, pinnedEntries, StatusIconStrip, unpinnedRows } from './iconStrip.js';
@@ -68,7 +69,9 @@ export interface ListOwners {
   links: Pick<Links, 'pool' | 'openRowLink'>;
   selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean): Promise<void> };
   /** The drafts a row's menu opens. */
-  documents: Pick<Documents, 'openArtifact' | 'openFile'>;
+  documents: Pick<Documents, 'artifacts' | 'openArtifact' | 'openFile'>;
+  /** The work item opened last, whose `hello` brings its artifacts and kept tabs, after which Open report's draft opens. */
+  opened: Pick<OpenedSlice, 'item' | 'subscribe'>;
   /** History, which a row's menu opens once its work item shows. */
   history: { openWithTabs(): void };
   /** The question cards a row's waiting questions go to. */
@@ -86,7 +89,7 @@ export interface ListOwners {
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
-  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings, held, worktrees } = owners;
+  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
@@ -326,11 +329,55 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /** The row the list draws selected: the pool ticket shown, else the work item opening or open. */
   const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (selection.pending() ?? session.scope()?.workItemId ?? null));
 
+  type Draft = Parameters<RowMenuActions['report']>[1];
+  /**
+   * Open report's draft: its artifact's tab, or, for an artifact the work item no longer lists, as after its file was deleted, its file in a file
+   * tab, which says the file is gone.
+   */
+  const openDraft = (draft: Draft): void => {
+    const file = draft.file;
+
+    if ('artifact' in draft && (file === undefined || documents.artifacts().some((one) => one.path === draft.artifact))) {
+      documents.openArtifact(draft.artifact);
+    } else if (file !== undefined) {
+      documents.openFile(file);
+    }
+  };
+  /** The draft Open report chose for a work item whose `hello` has not come: its `scope` comes first, with the work item before's artifacts. */
+  let draftWaiting: { workItemId: number; draft: Draft } | null = null;
+
+  // The draft opens once its work item's artifacts and kept tabs are back, after the page's own `opened` listener puts its tabs out.
+  signal.addEventListener(
+    'abort',
+    opened.subscribe((item) => {
+      const waiting = draftWaiting;
+
+      draftWaiting = null;
+
+      if (waiting !== null && waiting.workItemId === item) {
+        soon(() => session.scope()?.workItemId === item && openDraft(waiting.draft));
+      }
+    }),
+  );
+
   /** What a row menu's items do, in the list and in the header (header.tsx `menuRows`). */
   const rowMenuActions: RowMenuActions = {
     act: (key, id) => forRow(key, () => rowAction.choose(key, id)),
     command: (key) => forRow(key, () => void rowAction.runCommand()),
-    report: (key, draft) => forRow(key, () => ('artifact' in draft ? documents.openArtifact(draft.artifact) : documents.openFile(draft.file)), true),
+    report: (key, draft) =>
+      forRow(
+        key,
+        () => {
+          const workItemId = session.scope()?.workItemId ?? null;
+
+          if (workItemId !== null && workItemId !== opened.item()) {
+            draftWaiting = { workItemId, draft };
+          } else {
+            openDraft(draft);
+          }
+        },
+        true,
+      ),
     // History opens once its work item shows, after the work item's kept tabs are back.
     history: (key) => forRow(key, () => history.openWithTabs(), true),
     openLink: (key, which, external) => openLink(key, which, external),

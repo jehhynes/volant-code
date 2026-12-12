@@ -329,7 +329,7 @@ describe('the page in use', () => {
   it("runs Open in VS Code through the server and opens Open report's draft in its artifact's tab from the menu's opens group, and shows a refusal", async () => {
     window.innerWidth = 1440;
     const { page, source } = start();
-    const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md' }];
+    const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md', file: 'D:/drafts/reply.md' }];
 
     answers['/artifact/'] = { status: 200, body: {}, text: '# Reply' };
     await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, url: 'https://github.com/o/r/issues/1' })])], artifacts: [artifact('@1/reply.md', 'markdown', 'md')] });
@@ -347,6 +347,19 @@ describe('the page in use', () => {
     expect(root.querySelector<HTMLElement>('#detail .artifact-tab.selected')?.dataset['path']).toBe('@1/reply.md');
     expect(root.querySelector('[data-action="local-tab"]')).toBeNull();
 
+    // Its file deleted, the artifact is no longer listed: Open report opens the draft's file in a file tab, which says the server's refusal.
+    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+    source.emit('artifact', { artifact: { path: '@1/reply.md' }, removed: true });
+    await flush();
+    await click('button.actions');
+    await click('.actions-menu [data-action="row-report"]');
+    await flush();
+    expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent('D:/drafts/reply.md')}`))).toBe(true);
+    expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('reply.md');
+    expect(root.querySelector('#detail .local-tab.selected [data-action="local-tab"]')?.getAttribute('title')).toBe('D:/drafts/reply.md');
+    expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation’s folders.');
+    expect(root.querySelector('#detail .artifact-tab')).toBeNull();
+
     answers['/row-command'] = { status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } };
     await click('button.actions');
     await click('.actions-menu [data-action="row-command"]');
@@ -361,7 +374,34 @@ describe('the page in use', () => {
     await click('.actions-menu [data-action="row-report"]');
     await flush();
     expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent('D:/drafts/gone.md')}`))).toBe(true);
-    expect(root.querySelector('[data-action="local-tab"]')?.textContent).toContain('gone.md');
+    expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('gone.md');
+    page.close();
+  });
+
+  it("opens another work item's draft by that work item's artifacts, which come with its hello after its scope, not by those of the work item before", async () => {
+    window.innerWidth = 1440;
+    const { page, source } = start();
+    const file = 'D:/w/.wip/artifacts/w2/chat/report.md';
+    const groups = [listGroup('review', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', opens: [{ label: 'Open report', icon: 'symbol-file', artifact: 'chat/report.md', file }] })])];
+    const second = { ...scope, scopeGen: scope.scopeGen + 1, workItemId: 2 };
+
+    answers['/local-file?'] = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+    // Work item 1 lists an artifact of the same name; work item 2's was deleted.
+    await hello(source, { groups, artifacts: [artifact('chat/report.md', 'markdown', 'md')] });
+    act(() => void root.querySelector<HTMLElement>('#list .row[data-work-item="2"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await rendered();
+    await click('.row-menu [data-action="row-report"]');
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => (post.body as { workItemId: number }).workItemId)).toEqual([2]);
+    source.emit('scope', { scope: second });
+    await flush();
+    expect(posts.filter((post) => post.url.startsWith('/v1/conversation/local-file?'))).toEqual([]);
+    await hello(source, { groups, scope: second, artifacts: [] });
+    await flush();
+    expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent(file)}`))).toBe(true);
+    expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('report.md');
+    expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation’s folders.');
+    expect(root.querySelector('#detail .artifact-tab')).toBeNull();
     page.close();
   });
 
