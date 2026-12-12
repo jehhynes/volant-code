@@ -256,8 +256,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
     toast: { show: (text, tone) => toastBox.show(text, tone) },
     open: (workItemId, address) => void selecting.select(workItemId, null, false, address),
-    setTimeout: (run, ms) => setTimeout(run, ms),
-    clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
     signal,
   });
   const listed = listSlice(store, environments, session, () => selection.wantedEnvironment(), device, () => deps.now(), starts);

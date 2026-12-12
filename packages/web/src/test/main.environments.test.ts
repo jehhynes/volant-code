@@ -239,18 +239,18 @@ describe('a page that reaches two environments', () => {
       expect(sent.url).toBe(`${LAPTOP}/v1/conversation/start-ticket`);
       expect(sent.body).toEqual({ pageKey: 'k', opId: expect.any(String), project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build', playbook: null, guidance: null });
       // The answer was lost: the row offers no Start and says so, as the list's notice does.
-      await vi.waitFor(() => expect(root.querySelector('.start-notice')?.textContent).toBe('Start of #7 in laptop: outcome unknown; asking again.'));
-      expect(root.querySelector('#list .row[data-row="item:1"]')?.textContent).toContain('Start in laptop: outcome unknown; asking again.');
+      await vi.waitFor(() => expect(root.querySelector('.start-notice')?.textContent).toBe('Start of #7 in laptop: outcome unknown. Check Dismiss'));
+      expect(root.querySelector('#list .row[data-row="item:1"]')?.textContent).toContain('Start in laptop: outcome unknown. Check or Dismiss it above the list.');
       expect(root.querySelector('.row-main')).toBeNull();
       // Snoozed meanwhile, the row no longer offers a start elsewhere, and still offers no Start while the outcome is unknown.
       const { startElsewhere: _gone, ...snoozed } = waiting;
 
       act(() => own.emit('list', { groups: [listGroup('snoozed', [snoozed])] }));
       await rendered();
-      expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Start in laptop: outcome unknown; asking again.')]);
+      expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Start in laptop: outcome unknown. Check or Dismiss it above the list.')]);
       page.close();
 
-      // A reloaded page asks the laptop again with the same request ID once it connects, and the answer settles it.
+      // A reloaded page sends nothing by itself; Check asks the laptop for the outcome of the same request ID, and the answer settles it.
       answer = (url) => (url.endsWith('/start-ticket') ? Promise.resolve({ status: 200, body: { workItemId: 5 } }) : undefined);
       posts = [];
       Streams.all = [];
@@ -258,7 +258,10 @@ describe('a page that reaches two environments', () => {
       const again = await start();
 
       await both(again.own, again.laptop);
-      await vi.waitFor(() => expect(starts().map((one) => one.body)).toEqual([sent.body]));
+      await vi.waitFor(() => expect(root.querySelector('.start-notice')).not.toBeNull());
+      expect(starts()).toEqual([]);
+      await click('.start-notice [data-action="start-check"]');
+      await vi.waitFor(() => expect(starts().map((one) => one.body)).toEqual([{ ...sent.body, check: true }]));
       await vi.waitFor(() => expect(root.querySelector('.start-notice')).toBeNull());
       expect(localStorage.getItem('volant.pendingStarts')).toBe('[]');
       again.page.close();

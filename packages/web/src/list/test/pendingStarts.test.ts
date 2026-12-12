@@ -20,7 +20,6 @@ function page(stored: Storage = new MemoryStorage()) {
   const laptop = { connected: true, present: true };
   const opened: Array<[number, string | null]> = [];
   const toasts: string[] = [];
-  const timers: Array<() => void> = [];
   const abort = new AbortController();
   let others: (() => void) | null = null;
   const starts = pendingStarts(new Store(), {
@@ -40,13 +39,11 @@ function page(stored: Storage = new MemoryStorage()) {
     storageChanged: (listener) => (tabs.add(listener), others = listener, () => tabs.delete(listener)),
     toast: { show: (text) => void toasts.push(text) },
     open: (workItemId, address) => void opened.push([workItemId, address]),
-    setTimeout: (run, ms) => (expect(ms).toBe(30_000), timers.push(run)),
-    clearTimeout: () => {},
     signal: abort.signal,
   });
   const changed = () => listeners.forEach((listener) => listener());
 
-  return { starts, sent, laptop, opened, toasts, changed, stored, abort, elapse: () => timers.shift()?.() };
+  return { starts, sent, laptop, opened, toasts, changed, stored, abort };
 }
 
 class MemoryStorage implements Storage {
@@ -91,42 +88,43 @@ describe('pending starts', () => {
     expect([starts.get(), toasts, stored.getItem(PENDING_STARTS_KEY)]).toEqual([[], ['laptop did not start #7: #7 is not assigned to you, so it cannot start.'], '[]']);
   });
 
-  it('keeps a start whose answer was lost and asks again with the same request ID when its environment is back, and every 30 seconds', async () => {
-    const { starts, sent, laptop, changed, elapse, opened } = page();
+  it('keeps a start whose answer was lost, sends nothing by itself, and asks for its recorded outcome only on Check', async () => {
+    const { starts, sent, laptop, changed, opened, toasts } = page();
 
     starts.start(start());
     await sent[0]!.answer(503, { error: 'The server is restarting. Try again in a moment.' });
     expect(starts.unknown().map((one) => one.input.opId)).toEqual(['r-1']);
 
-    // While the laptop is out of reach nothing is sent; its connection coming back asks again at once.
+    // The laptop's connection going and coming back sends nothing.
     laptop.connected = false;
     changed();
-    elapse();
-    expect(sent).toHaveLength(1);
+    starts.check('r-1');
+    expect([sent, toasts]).toEqual([[expect.anything()], ['laptop is not connected; check again once it is.']]);
     laptop.connected = true;
     changed();
-    expect(sent.map((one) => one.input)).toEqual([input('r-1'), input('r-1')]);
+    expect(sent).toHaveLength(1);
 
-    // A change of another connection does not ask again while the laptop stays connected; the 30 seconds do.
-    await sent[1]!.answer(0);
-    changed();
-    expect(sent).toHaveLength(2);
-    elapse();
-    expect(sent).toHaveLength(3);
     // Each of these counts as a lost answer, which keeps the start.
-    for (const status of [401, 403, 408, 429, 502]) {
+    for (const status of [0, 401, 403, 408, 429, 502]) {
+      starts.check('r-1');
+      expect(starts.get().map((one) => one.state)).toEqual(['sending']);
       await sent.at(-1)!.answer(status);
       expect(starts.unknown()).toHaveLength(1);
-      elapse();
     }
 
+    // No record there keeps it unknown and says so.
+    starts.check('r-1');
+    await sent.at(-1)!.answer(404, { error: 'This environment has no record of that start.' });
+    expect([starts.unknown().length, toasts.at(-1)]).toEqual([1, 'laptop: This environment has no record of that start.']);
+
+    starts.check('r-1');
+    expect(sent.map((one) => one.input)).toEqual([input('r-1'), ...Array(8).fill({ ...input('r-1'), check: true })]);
     await sent.at(-1)!.answer(200, { workItemId: 42 });
     expect(starts.get()).toEqual([]);
-    // Only a start pressed on this page opens; this one was pressed here.
     expect(opened).toEqual([[42, LAPTOP]]);
   });
 
-  it('keeps its starts on the device, so a reloaded page asks again once the environment connects, and opens nothing', async () => {
+  it('keeps its starts on the device, so a reloaded page shows them unknown and asks nothing until Check; Dismiss drops one', async () => {
     const first = page();
 
     first.starts.start(start());
@@ -136,9 +134,18 @@ describe('pending starts', () => {
 
     expect(reloaded.starts.unknown().map((one) => [one.destination, one.input])).toEqual([['env-b', input('r-1')]]);
     reloaded.changed();
-    expect(reloaded.sent.map((one) => one.input.opId)).toEqual(['r-1']);
+    expect(reloaded.sent).toEqual([]);
+    reloaded.starts.check('r-1');
+    expect(reloaded.sent.map((one) => one.input)).toEqual([{ ...input('r-1'), check: true }]);
     await reloaded.sent[0]!.answer(200, { workItemId: 42 });
-    expect([reloaded.starts.get(), reloaded.opened, reloaded.stored.getItem(PENDING_STARTS_KEY)]).toEqual([[], [], '[]']);
+    expect([reloaded.starts.get(), reloaded.opened, reloaded.stored.getItem(PENDING_STARTS_KEY)]).toEqual([[], [[42, LAPTOP]], '[]']);
+
+    const again = page();
+
+    again.starts.start(start('r-2'));
+    await again.sent[0]!.answer(502);
+    again.starts.dismiss('r-2');
+    expect([again.starts.get(), again.stored.getItem(PENDING_STARTS_KEY)]).toEqual([[], '[]']);
   });
 
   it('forgets the starts of an environment removed from the device', () => {
@@ -160,6 +167,8 @@ describe('pending starts', () => {
     second.starts.start(other('r-2'));
     expect(JSON.parse(first.stored.getItem(PENDING_STARTS_KEY)!).map((one: { input: StartTicket }) => one.input.opId)).toEqual(['r-1', 'r-2']);
     expect(first.starts.get().map((one) => one.input.opId)).toEqual(['r-1', 'r-2']);
+    // Another tab's start on its way shows as sending, with no Check or Dismiss.
+    expect([first.starts.unknown(), second.starts.unknown()]).toEqual([[], []]);
 
     second.starts.start(start('r-3'));
     expect([second.sent.map((one) => one.input.opId), second.toasts]).toEqual([['r-2'], ['A start of #7 in laptop is already waiting for its answer.']]);

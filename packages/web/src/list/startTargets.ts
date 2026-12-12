@@ -109,9 +109,8 @@ export interface PendingOnRow {
   readonly unknown: boolean;
 }
 
-/** The pending start's line, on its row and as the list's notice. */
-export const pendingText = (machine: string, ref: string | null, unknown: boolean): string =>
-  unknown ? `Start${ref === null ? '' : ` of ${ref}`} in ${machine}: outcome unknown; asking again.` : `Starting${ref === null ? '' : ` ${ref}`} in ${machine}…`;
+/** The pending start's line on its row. */
+export const pendingText = (machine: string, unknown: boolean): string => (unknown ? `Start in ${machine}: outcome unknown. Check or Dismiss it above the list.` : `Starting in ${machine}…`);
 
 /** The row's controls that start its ticket, which a pending start of it withholds. */
 const starts = (action: PageAction): boolean => action.id === 'start' || action.id === 'start-with-guidance' || action.id.startsWith(START_IN);
@@ -123,7 +122,7 @@ const starts = (action: PageAction): boolean => action.id === 'start' || action.
  */
 export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, pending: PendingOnRow | null): R & { startIn?: StartChoice; startTitle?: string } {
   if (pending !== null) {
-    return { ...row, main: row.main === 'start' ? null : row.main, actions: row.actions.filter((action) => !starts(action)), details: [{ text: pendingText(pending.machine, null, pending.unknown), title: null, tone: pending.unknown ? 'warning' : 'dim' }, ...row.details] };
+    return { ...row, main: row.main === 'start' ? null : row.main, actions: row.actions.filter((action) => !starts(action)), details: [{ text: pendingText(pending.machine, pending.unknown), title: null, tone: pending.unknown ? 'warning' : 'dim' }, ...row.details] };
   }
 
   if (choice === null) {

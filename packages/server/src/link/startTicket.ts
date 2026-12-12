@@ -71,6 +71,10 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         return earlier;
       }
 
+      if (input.check === true) {
+        return { status: 404, body: { error: 'This environment has no record of that start. Look for its work item there before you dismiss it.' } };
+      }
+
       const settings = deps.settings();
       const project = settings.projects[input.project];
 

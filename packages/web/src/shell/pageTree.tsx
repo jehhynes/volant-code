@@ -79,7 +79,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly environmentsDialog: EnvironmentsDialog;
   readonly environments: PageEnvironments;
   /** The starts sent to other environments, whose lost answers the list's notices name. */
-  readonly starts: Pick<PendingStarts, 'unknown'>;
+  readonly starts: Pick<PendingStarts, 'unknown' | 'check' | 'dismiss'>;
   readonly post: Post;
   /** The connection of the environment whose header the list shows, on which its toggles and the bell act. */
   headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;

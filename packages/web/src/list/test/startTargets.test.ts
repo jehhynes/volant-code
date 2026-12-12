@@ -74,7 +74,7 @@ describe('where a row of the managing environment may start its ticket', () => {
     const choice = startTargets(row(), 'desk', [desk, laptop]);
     const pending = withStarts(row({ actions: [start, guided, { id: 'snooze', label: 'Snooze…', icon: 'bell', group: 'state', form: null }], main: 'start' }), choice, { machine: 'laptop', unknown: true });
 
-    expect([pending.actions.map((one) => one.id), pending.main, pending.details.map((one) => [one.text, one.tone])]).toEqual([['snooze'], null, [['Start in laptop: outcome unknown; asking again.', 'warning']]]);
+    expect([pending.actions.map((one) => one.id), pending.main, pending.details.map((one) => [one.text, one.tone])]).toEqual([['snooze'], null, [['Start in laptop: outcome unknown. Check or Dismiss it above the list.', 'warning']]]);
     expect(withStarts(row({ actions: [start] }), null, { machine: 'laptop', unknown: false }).details.map((one) => one.text)).toEqual(['Starting in laptop…']);
   });
 });

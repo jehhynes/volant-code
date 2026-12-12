@@ -65,6 +65,16 @@ describe('start-ticket on an environment that does not manage the project', () =
     expect(await r.answer({ guidance: 'other' })).toMatchObject({ status: 409 });
   });
 
+  it('answers a check with the recorded outcome only, and 404 with no record, starting nothing', async () => {
+    const r = setup();
+
+    expect(await r.answer({ check: true })).toEqual({ status: 404, body: { error: 'This environment has no record of that start. Look for its work item there before you dismiss it.' } });
+    expect(r.events).toEqual([]);
+    expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(await r.answer({ check: true })).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(r.events).toHaveLength(1);
+  });
+
   it('refuses a project managed here or left without managedBy, another source kind, and a ticket not assigned, keyless, missing or owned by another source', async () => {
     const refused = async (over: Parameters<typeof setup>[0], body: Record<string, unknown> = {}) => {
       const r = setup(over);
