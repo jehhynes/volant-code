@@ -10,7 +10,8 @@ import { sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import { item, session, snapshot } from '../../test/viewFixtures.js';
-import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
+import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
+import { PermissionAnswers } from '../permissions.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
 import { pageEventsOf } from './conversationFixtures.js';
@@ -33,7 +34,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   scopes.select(key,1);
   scopes.select(other,2);
   let receive=(_event:Json):void=>{};
-  const appServer={generation:1,listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
+  const appServer={generation:1,connection:'1',listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},listenLost:()=>()=>{},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
   let turns:Json[]=[];
   let start:Json|null={model:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'};
   let windows:Json[]=[];
@@ -41,7 +42,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
   const pageEvents=pageEventsOf(scopes,()=>now);
   const questions=questionsOf({store,pageScopes:scopes,pageEvents,providerView:(session)=>sessionViewOf(BUILT_IN_PROVIDERS,session),tracked:()=>true,now:()=>now});
-  const service=declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
+  const service=declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),permissionEnded:(sessionId,request,end)=>service.permissionEnded(sessionId,request,end),providerTitle:(_id,title)=>titles.push(title)})]])}));
   pageEvents.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   pageEvents.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{questions.stop();service.stop();store.close();});
@@ -266,7 +267,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await answerVia(p.service, answer)).status).toBe(200);
     expect(p.appServer.respond).toHaveBeenCalledWith(0,{answers:{color:{answers:['Red']}}});
     expect((await answerVia(p.service, answer)).status).toBe(409);
-    p.emit(recorded.question);++p.appServer.generation;
+    p.emit(recorded.question);p.appServer.connection='2';
     expect((await answerVia(p.service, answer)).status).toBe(409);
   });
 
@@ -294,18 +295,48 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.appServer.respond).not.toHaveBeenCalled();
   });
 
-  it('validates permission decisions, leaves unsupported requests visible for the terminal, and removes resolved requests',async()=>{
+  it('shows an approval as a permission card, refuses an old page its answer, leaves unsupported requests to the terminal, and removes resolved ones',async()=>{
     const p=setup();await p.service.poll();
-    p.emit({method:'item/commandExecution/requestApproval',id:4,params:{threadId:'thread-1',command:'test command',availableDecisions:['accept','decline','cancel']}});
-    // The offered decline (d1) is not Volant Code's to offer on a command.
-    expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'d1'})).status).toBe(409);
-    expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'d2'})).status).toBe(200);
-    expect(p.appServer.respond).toHaveBeenCalledWith(4,{decision:'cancel'});
+    p.emit({method:'item/commandExecution/requestApproval',id:4,params:{threadId:'thread-1',turnId:'turn-9',command:'test command',availableDecisions:['accept','decline','cancel']}});
+    const hello=p.pageEvents.hello(p.key) as {sessions:Array<{interactions:readonly unknown[];permissions?:readonly unknown[]}>};
+    expect(hello.sessions[0]!.interactions).toEqual([]);
+    expect(hello.sessions[0]!.permissions).toEqual([expect.objectContaining({id:'1:4',tool:'Shell',decisions:[{id:'d0',kind:'allow-once',label:'Allow once'},{id:'d2',kind:'deny',label:'Deny and stop'}]})]);
+    // A page of an older build answers the approval as a request.
+    expect(await answerVia(p.service,{...p.body,requestId:'1:4',answer:'d2'})).toMatchObject({status:409,body:{error:expect.stringContaining('Reload the page to answer this prompt.')}});
+    expect(p.appServer.respond).not.toHaveBeenCalled();
     p.emit({method:'mcpServer/elicitation/request',id:5,params:{threadId:'thread-1',reason:'Choose in terminal'}});
     expect(p.adapter().requests(p.store.sessions.session('s1')!)[0]?.kind).toBe('unsupported');
     expect((await answerVia(p.service, {...p.body,requestId:'1:5',answer:'accept'})).status).toBe(409);
     p.emit({method:'serverRequest/resolved',params:{threadId:'thread-1',requestId:5}});
     expect(p.adapter().requests(p.store.sessions.session('s1')!)).toEqual([]);
+  });
+
+  it("holds a message sent during an approval, answers Deny and stop through the page's route, and sends the message as the next turn once that turn has ended",async()=>{
+    const p=setup();await p.service.poll();
+    const store=p.store;
+    const answers=scopedBy(new PermissionAnswers({session:(id)=>store.sessions.session(id),adapter:(session)=>p.service.adapter(session),input:{reserve:async()=>({current:()=>true,release:()=>{}}),write:async()=>{throw new Error('Codex must not type');}},device:()=>'Phone',changed:()=>p.service.sessionsChanged(),now:()=>1_000,log:()=>{}}),p.scopes);
+    const ports={operations:store.operations,actor:()=>'phone',now:()=>1_000};
+    const settle=()=>new Promise(resolve=>setImmediate(resolve));
+    p.emit({method:'item/commandExecution/requestApproval',id:4,params:{threadId:'thread-1',turnId:'turn-9',command:'rm -rf build',commandActions:[{type:'unknown',command:'rm -rf build'}],availableDecisions:['accept','cancel']}});
+    const result=await sendVia(p.service,p.body);expect(result.status).toBe(200);
+    const id=(result.body as {message:{id:string}}).message.id;
+    // The page hears the hold on the message.
+    await vi.waitFor(()=>expect(JSON.stringify(p.frames)).toContain('"hold":{"on":"permission","requestId":"1:4"}'));
+    expect(p.runner.send).not.toHaveBeenCalled();
+    const answer={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'answer-1',sessionId:'s1',launch:'launch-1',requestId:'1:4',decision:'d1'};
+    expect(await permissionAnswerVia(answers,ports,answer)).toEqual({status:200,body:{answered:true}});
+    expect(await permissionAnswerVia(answers,ports,answer)).toEqual({status:200,body:{answered:true}});
+    expect(p.appServer.respond.mock.calls).toEqual([[4,{decision:'cancel'}]]);
+    // Still held until the cancelled turn has ended.
+    p.emit({method:'serverRequest/resolved',params:{threadId:'thread-1',requestId:4}});
+    p.service.sessionsChanged();await settle();
+    expect(p.adapter().permissions.blocker(store.sessions.session('s1')!)).toEqual({requestId:'1:4'});
+    expect(p.runner.send).not.toHaveBeenCalled();
+    p.emit({method:'turn/completed',params:{threadId:'thread-1',turn:{id:'turn-9',status:'interrupted'}}});
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function)),{timeout:3_000});
+    expect(p.runner.send).toHaveBeenCalledTimes(1);
+    expect(store.conversations.message(id)?.delivery).toBe('sent');
+    expect(JSON.stringify(p.pageEvents.hello(p.key))).toContain('You denied Shell: `rm -rf build` (from Phone).');
   });
 
   it('bounds automatic checks for unknown delivery and refuses sends during release',async()=>{

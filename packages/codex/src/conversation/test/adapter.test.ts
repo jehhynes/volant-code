@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session } from '@volant/domain/model';
 import type { ConversationPorts, ConversationSink, DeliveryOutcome } from '@volant/domain/contract/conversation';
-import type { MessageHold } from '@volant/domain/contract/permission';
+import type { MessageHold, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
+import type { ResolveGuard } from '@volant/domain/contract/conversation';
 import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
@@ -31,9 +32,13 @@ function setup(sessions: Session[] = [thread()]) {
   let changed = 0;
   let now = 1_000;
   let receive = (_event: Json): void => {};
+  let lose = (): void => {};
+  const ended: Array<[string, PermissionRequest, PermissionEnd]> = [];
   const appServer = {
     generation: 1,
+    connection: 'c1',
     listen: (listener: (event: Json) => void) => ((receive = listener), () => {}),
+    listenLost: (listener: () => void) => ((lose = listener), () => {}),
     request: vi.fn(async (_method: string, _params?: Json, _check?: () => string | null): Promise<Json> => ({ data: [] })),
     respond: vi.fn(async () => {}),
   };
@@ -70,6 +75,7 @@ function setup(sessions: Session[] = [thread()]) {
     now: () => now,
     log: (line) => logs.push(line),
     viewChanged: () => changed++,
+    permissionEnded: (sessionId, request, end) => ended.push([sessionId, request, end]),
     providerTitle: (_workItemId, title) => titles.push(title),
   });
   const message = (id: string, patch: Partial<ConversationMessage> = {}): ConversationMessage => {
@@ -81,10 +87,18 @@ function setup(sessions: Session[] = [thread()]) {
   const send = (session: Session, sent: ConversationMessage, text: string, guard: { check?: () => string | null; command?: boolean; blocked?: () => MessageHold | null } = {}) =>
     new Promise<DeliveryOutcome>((done) => adapter.send(session, sent, text, done, { check: guard.check ?? (() => null), reserve: async () => ({ current: () => true, release: () => {} }), ...(guard.command === undefined ? {} : { command: guard.command }), ...(guard.blocked === undefined ? {} : { blocked: guard.blocked }) }));
 
-  return { adapter, appServer, runner, stored, messages, written, logs, titles, message, send, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
+  /** The connection is lost, and a new one has the ID `next`. */
+  const reconnect = (next: string) => {
+    appServer.connection = '';
+    lose();
+    appServer.connection = next;
+  };
+
+  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, logs, titles, message, send, ended, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
 }
 
 const userItem = (recorded.user['params'] as Json)['item'] as Json;
+const guard: ResolveGuard = { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) };
 const replyItem = (recorded.reply['params'] as Json)['item'] as Json;
 
 describe("Codex's conversation adapter", () => {
@@ -141,55 +155,78 @@ describe("Codex's conversation adapter", () => {
     expect(c.logs).toEqual(['Codex conversation unavailable: Error: closed']);
   });
 
-  it("lists a question or approval of the current connection's generation with its decisions' labels, answers it with a valid answer only, and drops it once resolved", async () => {
+  it("lists a question of the current connection, answers it with a valid answer only, drops it once resolved, and leaves other requests to the terminal", async () => {
     const c = setup();
 
     c.emit(recorded.question);
-    c.emit({ method: 'item/commandExecution/requestApproval', id: 4, params: { threadId: 'thread-1', command: 'npm test', availableDecisions: ['accept', 'acceptForSession', 'decline', 'cancel', 'later'] } });
     c.emit({ method: 'mcpServer/elicitation/request', id: 5, params: { threadId: 'thread-1', reason: 'Choose in terminal' } });
-    const [question, permission, other] = c.adapter.requests(thread());
+    c.emit({ method: 'item/permissions/requestApproval', id: 6, params: { threadId: 'thread-1', reason: 'Read outside the workspace', permissions: { read: ['D:/elsewhere'] } } });
+    const [question, other, permissions] = c.adapter.requests(thread());
 
-    expect([question?.kind, permission?.kind, other?.kind]).toEqual(['question', 'permission', 'unsupported']);
-    // A command offers Allow once and Codex's own refusal; a plain decline, a session grant meant for files and a decision Codex adds later are
-    // not offered, nor answerable by their IDs.
-    expect(permission).toMatchObject({ shape: 'request', id: '1:4', title: 'npm test', decisions: [{ id: 'd0', label: 'Allow once' }, { id: 'd3', label: 'Deny and stop' }] });
-    for (const hidden of ['d1', 'd2', 'd4', 'accept']) await expect(c.adapter.answer(thread(), permission!.id, hidden)).rejects.toThrow('Choose one of the offered decisions.');
+    expect([question?.id, other?.kind, permissions?.kind]).toEqual(['c1:0', 'unsupported', 'unsupported']);
+    expect(permissions?.title).toBe('Read outside the workspace\n\n{"read":["D:/elsewhere"]}');
     await expect(c.adapter.answer(thread(), question!.id, {})).rejects.toThrow('Answer every question.');
     await expect(c.adapter.answer(thread(), other!.id, 'x')).rejects.toThrow('Answer this Codex request in its terminal.');
-    await c.adapter.answer(thread(), permission!.id, 'd0');
-    expect(c.appServer.respond).toHaveBeenCalledWith(4, { decision: 'accept' });
-    await expect(c.adapter.answer(thread(), permission!.id, 'd0')).rejects.toThrow('This Codex request is no longer pending.');
 
     c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 5 } });
-    expect(c.adapter.requests(thread()).map((one) => one.id)).toEqual([question!.id]);
-    c.appServer.generation = 2;
+    expect(c.adapter.requests(thread()).map((one) => one.id)).toEqual([question!.id, permissions!.id]);
+    c.reconnect('c2');
     expect(c.adapter.requests(thread())).toEqual([]);
     expect(c.changed()).toBeGreaterThan(0);
   });
 
-  it("offers a recorded command approval's Allow once and Deny and stop, leaving its execpolicy amendment out, and sends the chosen entry back", async () => {
+  it("shows a recorded command approval as a card with Allow once, its execpolicy amendment as a lasting rule, and Deny and stop", async () => {
     const c = setup();
 
     c.emit(approvals.command);
-    const [command] = c.adapter.requests(thread());
+    expect(c.adapter.requests(thread())).toEqual([]);
+    expect(c.permissions.open(thread())).toEqual([{
+      id: 'c1:0',
+      tool: 'Shell',
+      summary: 'echo c1 > c1.txt',
+      detail: `${String((approvals.command['params'] as Json)['command'])}\nin D:\\git\\widgets`,
+      asker: { kind: 'main' },
+      why: null,
+      since: 1_000,
+      expires: null,
+      decisions: [
+        { id: 'd0', kind: 'allow-once', label: 'Allow once' },
+        { id: 'd1', kind: 'allow-always', label: "Allow commands that start with `C:\\Users\\operator\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe` `-Command` `echo c1 > c1.txt` (saved in Codex's rules)" },
+        { id: 'd2', kind: 'deny', label: 'Deny and stop' },
+      ],
+      more: false,
+      notNow: null,
+    }]);
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });
 
-    expect(command).toMatchObject({ kind: 'permission', decisions: [{ id: 'd0', label: 'Allow once' }, { id: 'd2', label: 'Deny and stop' }] });
-    await expect(c.adapter.answer(thread(), command!.id, 'd1')).rejects.toThrow('Choose one of the offered decisions.');
-    await c.adapter.answer(thread(), command!.id, 'd2');
-    expect(c.appServer.respond).toHaveBeenCalledWith(0, { decision: 'cancel' });
+    // The amendment object goes back unchanged.
+    expect(await c.permissions.answer(thread(), 'c1:0', { decision: 'd1' }, 'Phone', guard)).toEqual({ out: 'written' });
+    expect(c.appServer.respond).toHaveBeenCalledWith(0, { decision: ((approvals.command['params'] as Json)['availableDecisions'] as unknown[])[1] });
+    expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([['c1:0', { how: 'answered', kind: 'allow-always', from: 'Phone' }]]);
+    // The resolved notice that follows this server's own answer ends nothing more.
+    c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
+    expect(c.ended).toHaveLength(1);
+    expect(c.permissions.open(thread())).toEqual([]);
   });
 
-  it('offers only the exact entries it knows: an object named like one, an inherited name or an unreadable list offers nothing', async () => {
+  it('offers only the entries it knows: never decline, a session grant on a command, an inherited name or a network amendment', async () => {
     const c = setup();
-    const offered = (availableDecisions: unknown, id: number) => {
-      c.emit({ method: 'item/fileChange/requestApproval', id, params: { threadId: 'thread-1', availableDecisions } });
-      return c.adapter.requests(thread()).find((one) => one.id === `1:${id}`)!;
+    const card = (method: string, availableDecisions: unknown, id: number) => {
+      c.emit({ method, id, params: { threadId: 'thread-1', command: 'npm test', availableDecisions } });
+      return c.permissions.open(thread()).find((one) => one.id === `c1:${id}`)!;
     };
 
-    const named = offered([{ acceptForSession: { scope: 'a' } }, 'toString', 'cancel'], 7);
-    expect(named.decisions).toEqual([{ id: 'd2', label: 'Deny and stop' }]);
-    for (const hidden of ['d0', 'd1']) await expect(c.adapter.answer(thread(), named.id, hidden)).rejects.toThrow('Choose one of the offered decisions.');
-    expect(offered({}, 8)).toMatchObject({ kind: 'unsupported', decisions: [] });
+    const command = card('item/commandExecution/requestApproval', ['accept', 'acceptForSession', 'decline', 'cancel', 'later', { applyNetworkPolicyAmendment: { network_policy_amendment: { host: 'x', action: 'allow' } } }], 4);
+
+    expect(command.decisions.map((one) => [one.id, one.label])).toEqual([['d0', 'Allow once'], ['d3', 'Deny and stop']]);
+    expect(command.more).toBe(true);
+    for (const hidden of ['d1', 'd2', 'd4', 'd5', 'accept']) await expect(c.permissions.answer(thread(), command.id, { decision: hidden }, 'Phone', guard)).rejects.toThrow('Choose one of the offered answers.');
+    await expect(c.permissions.answer(thread(), command.id, { decision: 'd3', reason: 'No.' }, 'Phone', guard)).rejects.toThrow('Deny and stop takes no reason.');
+
+    const named = card('item/fileChange/requestApproval', [{ acceptForSession: { scope: 'a' } }, 'toString', 'cancel'], 7);
+
+    expect(named.decisions.map((one) => one.id)).toEqual(['d2']);
+    expect(card('item/fileChange/requestApproval', {}, 8)).toMatchObject({ decisions: [], notNow: 'Volant Code cannot answer this approval; answer it in the Console.' });
     expect(c.appServer.respond).not.toHaveBeenCalled();
   });
 
@@ -198,11 +235,178 @@ describe("Codex's conversation adapter", () => {
 
     c.emit(approvals.fileChangeStarted);
     c.emit(approvals.fileChange);
-    const [change] = c.adapter.requests(thread());
+    const [change] = c.permissions.open(thread());
 
-    expect(change).toMatchObject({ kind: 'permission', title: 'Codex needs permission\n\nD:\\git\\widgets\\c4.txt\nhi\n', decisions: [{ id: 'd0', label: 'Allow once' }, { id: 'd1', label: 'Allow these files for this session' }, { id: 'd2', label: 'Deny and stop' }] });
-    await c.adapter.answer(thread(), change!.id, 'd1');
+    expect(change).toMatchObject({ tool: 'Edit', summary: 'D:\\git\\widgets\\c4.txt', detail: 'D:\\git\\widgets\\c4.txt\nhi\n', decisions: [{ id: 'd0', kind: 'allow-once', label: 'Allow once' }, { id: 'd1', kind: 'allow-always', label: 'Allow these files for this session' }, { id: 'd2', kind: 'deny', label: 'Deny and stop' }] });
+    await c.permissions.answer(thread(), change!.id, { decision: 'd1' }, 'Phone', guard);
     expect(c.appServer.respond).toHaveBeenCalledWith(2, { decision: 'acceptForSession' });
+  });
+
+  it("ends an approval another client answered, one resolved before it arrived at once with no card, and refuses a page of an older build's answer", async () => {
+    const c = setup();
+
+    c.emit(approvals.command);
+    await expect(c.adapter.answer(thread(), '1:0', 'd0')).rejects.toThrow('Reload the page to answer this prompt.');
+    c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
+    c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 2 } });
+    c.emit(approvals.fileChange);
+    expect(c.permissions.open(thread())).toEqual([]);
+    expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([
+      ['c1:0', { how: 'answered-elsewhere', where: 'another client' }],
+      ['c1:2', { how: 'answered-elsewhere', where: 'another client' }],
+    ]);
+    expect(c.appServer.respond).not.toHaveBeenCalled();
+  });
+
+  it("holds messages after Deny and stop until its turn completed, in S6's order and spacing", async () => {
+    const c = setup();
+    const turnId = String((approvals.command['params'] as Json)['turnId']);
+
+    c.emit(approvals.command);
+    await c.permissions.answer(thread(), 'c1:0', { decision: 'd2' }, 'Desktop', guard);
+    expect(c.appServer.respond).toHaveBeenCalledWith(0, { decision: 'cancel' });
+    expect(c.permissions.open(thread())).toEqual([]);
+    // S6: `serverRequest/resolved`, then about 350 ms later `turn/completed` with status interrupted.
+    c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });
+    c.advance(350);
+    c.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'another-turn', status: 'completed' } } });
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });
+    c.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: turnId, status: 'interrupted' } } });
+    expect(c.permissions.blocker(thread())).toBeNull();
+    expect(c.ended.map(([, , end]) => end)).toEqual([{ how: 'answered', kind: 'deny', from: 'Desktop' }]);
+  });
+
+  it('after a lost connection, ends its approvals gone, never reuses their IDs, shows one uncertain card while Codex waits, and settles a Deny and stop by a read of the thread', async () => {
+    const c = setup();
+    const waiting = thread({ state: 'waiting', stateDetail: 'permission-prompt' });
+
+    c.emit(approvals.fileChange);
+    c.emit({ ...approvals.command, id: 1 });
+    await c.permissions.answer(waiting, 'c1:1', { decision: 'd2' }, 'Phone', guard);
+    c.reconnect('c2');
+    expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([
+      ['c1:1', { how: 'answered', kind: 'deny', from: 'Phone' }],
+      ['c1:2', { how: 'gone', why: "Volant Code's connection to Codex was lost." }],
+    ]);
+
+    // Codex still waits on the file change, which this server can no longer see.
+    const unseen = `unseen:launch-1:${String(waiting.stateAt)}`;
+
+    expect(c.permissions.open(waiting)).toEqual([expect.objectContaining({ id: unseen, decisions: [], notNow: 'Codex waits on an approval Volant Code cannot see since its app-server restarted. Answer it in the Console.' })]);
+    expect(c.permissions.blocker(waiting)).toEqual({ requestId: unseen });
+    await expect(c.permissions.answer(waiting, unseen, { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
+
+    // The new connection's request 2 is another request.
+    c.emit(approvals.fileChange);
+    expect(c.permissions.open(waiting).map((one) => one.id)).toEqual(['c2:2']);
+    c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 2 } });
+    expect(c.permissions.open(thread({ state: 'running' }))).toEqual([]);
+
+    // The cancelled turn's end may have come while no connection heard it: a read of the thread settles it.
+    c.turns([{ id: 'turn-1', status: 'inProgress' }]);
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:1' });
+    await vi.waitFor(() => expect(c.runner.history).toHaveBeenCalledTimes(1));
+    expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:1' });
+    c.turns([{ id: 'turn-1', status: 'interrupted' }]);
+    c.advance(5_000);
+    c.permissions.blocker(thread());
+    await vi.waitFor(() => expect(c.permissions.blocker(thread())).toBeNull());
+  });
+
+  it('holds messages with one uncertain card, under one ID for the wait, while Codex waits on an approval no current connection brought: after a start, while disconnected and after a reconnect', () => {
+    const c = setup();
+    const waiting = thread({ state: 'waiting', stateDetail: 'permission-prompt', stateAt: 7 });
+
+    expect(c.permissions.blocker(waiting)).toEqual({ requestId: 'unseen:launch-1:7' });
+    expect(c.permissions.open(thread({ state: 'running' }))).toEqual([]);
+
+    // An approval on the current connection is the card; once answered, the wait the stored state still shows is not an unseen one.
+    c.emit(approvals.command);
+    expect(c.permissions.open(waiting).map((one) => one.id)).toEqual(['c1:0']);
+    c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
+    expect(c.permissions.open(waiting)).toEqual([]);
+
+    // Lost before an approval came: while disconnected and on the next connection until Codex sends it again, the wait is held.
+    c.appServer.connection = '';
+    expect(c.permissions.blocker(waiting)).toEqual({ requestId: 'unseen:launch-1:7' });
+    c.appServer.connection = 'c2';
+    expect(c.permissions.blocker(waiting)).toEqual({ requestId: 'unseen:launch-1:7' });
+    c.emit(approvals.command);
+    expect(c.permissions.open(waiting).map((one) => one.id)).toEqual(['c2:0']);
+  });
+
+  it("ends an approval of a launch that no longer runs at the next poll, and neither shows nor answers it for the next launch", async () => {
+    const c = setup();
+
+    c.emit(approvals.command);
+    c.stored.set('s1', thread({ launchId: 'launch-2' }));
+    expect(c.permissions.open(thread({ launchId: 'launch-2' }))).toEqual([]);
+    expect(c.permissions.blocker(thread({ launchId: 'launch-2' }))).toBeNull();
+    await expect(c.permissions.answer(thread({ launchId: 'launch-2' }), 'c1:0', { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
+    await c.adapter.poll([thread({ launchId: 'launch-2' })]);
+    expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([['c1:0', { how: 'gone', why: 'The session was launched again.' }]]);
+    await c.adapter.poll([thread({ launchId: 'launch-2' })]);
+    expect(c.ended).toHaveLength(1);
+  });
+
+  it('settles an answer by what came while it was sent: a turn completed, a resolved notice, or a lost connection, each ending it once', async () => {
+    const turnId = String((approvals.command['params'] as Json)['turnId']);
+    // Deny and stop's turn completed while the cancel was sent: the hold ends with it.
+    const completed = setup();
+
+    completed.emit(approvals.command);
+    completed.appServer.respond.mockImplementationOnce(async () => completed.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: turnId, status: 'interrupted' } } }));
+    await completed.permissions.answer(thread(), 'c1:0', { decision: 'd2' }, 'Phone', guard);
+    expect(completed.permissions.blocker(thread())).toBeNull();
+
+    // Resolved by another client while this server's answer failed unsent: answered elsewhere, never reopened.
+    const elsewhere = setup();
+
+    elsewhere.emit(approvals.command);
+    elsewhere.appServer.respond.mockImplementationOnce(async () => {
+      elsewhere.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
+      throw new AppServerError('The connection to Codex is not open.', false, true);
+    });
+    await expect(elsewhere.permissions.answer(thread(), 'c1:0', { decision: 'd2' }, 'Phone', guard)).rejects.toThrow('not open');
+    expect(elsewhere.permissions.open(thread())).toEqual([]);
+    expect(elsewhere.permissions.blocker(thread())).toBeNull();
+    expect(elsewhere.ended.map(([, , end]) => end)).toEqual([{ how: 'answered-elsewhere', where: 'another client' }]);
+
+    // The connection lost while the answer was sent, which then went: answered once, never also gone.
+    const lost = setup();
+
+    lost.emit(approvals.command);
+    lost.appServer.respond.mockImplementationOnce(async () => lost.reconnect('c2'));
+    await lost.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', guard);
+    expect(lost.ended.map(([, , end]) => end)).toEqual([{ how: 'answered', kind: 'allow-once', from: 'Phone' }]);
+  });
+
+  it('labels an amendment by each token, so a token with a space reads apart from two, and offers none it cannot show', () => {
+    const c = setup();
+    const label = (tokens: string[], id: number) => {
+      c.emit({ method: 'item/commandExecution/requestApproval', id, params: { threadId: 'thread-1', command: 'x', availableDecisions: ['accept', { acceptWithExecpolicyAmendment: { execpolicy_amendment: tokens } }, 'cancel'] } });
+      return c.permissions.open(thread()).find((one) => one.id === `c1:${id}`)!.decisions.find((one) => one.kind === 'allow-always')?.label;
+    };
+
+    expect(label(['echo', 'a b'], 1)).toBe("Allow commands that start with `echo` `a b` (saved in Codex's rules)");
+    expect(label(['echo', 'a', 'b'], 2)).toBe("Allow commands that start with `echo` `a` `b` (saved in Codex's rules)");
+    expect(label(['echo', '`pwd`'], 3)).toBeUndefined();
+  });
+
+  it('reopens an approval whose answer was not sent, and leaves one whose answer may have reached Codex unanswerable', async () => {
+    const c = setup();
+
+    c.emit(approvals.command);
+    c.appServer.respond.mockRejectedValueOnce(new AppServerError('Codex disconnected; reopen the pending request.', false, true));
+    await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('Codex disconnected');
+    expect(c.permissions.open(thread())[0]).toMatchObject({ notNow: null, decisions: expect.arrayContaining([expect.objectContaining({ id: 'd0' })]) });
+
+    c.appServer.respond.mockRejectedValueOnce(new Error('socket hung up'));
+    await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', guard)).rejects.toThrow('socket hung up');
+    expect(c.permissions.open(thread())[0]).toMatchObject({ decisions: [], notNow: 'Volant Code does not know whether Codex got the answer; answer it in the Console.' });
+    await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', { ...guard })).rejects.toThrow('Volant Code does not know whether Codex got the answer');
+    expect(c.ended).toEqual([]);
   });
 
   it("measures the thread's context from its token usage, answers its details, and notes a settings change made outside Volant Code and its return", async () => {

@@ -1,9 +1,10 @@
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
-import type { MessageHold } from '@volant/domain/contract/permission';
-import type { ContextParts, ContextView, NativeRequest, ProviderContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
+import { answerRefusal } from '@volant/domain/conversation/permissions';
+import type { ContextParts, ContextView, NativeRequest, PermissionDecision, ProviderContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
@@ -11,23 +12,81 @@ import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-se
 import type { AppServerRunner } from '../app-server/appServerRunner.js';
 import { settingsDifferences, threadSettings } from '../app-server/threadSettings.js';
 import type { ThreadSettings } from '../app-server/threadSettings.js';
-import { isThread } from '../view.js';
+import { isThread, PERMISSION_PROMPT } from '../view.js';
 
 /** How long an interrupt waits for Codex to report its turn completed. */
 export const INTERRUPT_MS = 30_000;
 /** Why a dispatch was refused for a hold; the message goes back to the server's queue, never shown as an error. */
 const HELD = 'A permission request holds this message.';
 const UNKNOWN = 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.';
-/**
- * The decisions Volant Code offers on an approval, by its method and the `availableDecisions` entry, a decision's name, with their labels; Codex
- * sends no `availableDecisions` on a file change, which gets these in this order. `decline` is never offered: Codex's own refusal is `cancel`, which
- * also ends the turn. The object entry `acceptWithExecpolicyAmendment` saves a prefix rule where Codex keeps its rules, a place not measured yet, so
- * it is not offered either.
- */
-const DECISIONS = new Map<string, ReadonlyMap<string, string>>([
-  ['item/commandExecution/requestApproval', new Map([['accept', 'Allow once'], ['cancel', 'Deny and stop']])],
-  ['item/fileChange/requestApproval', new Map([['accept', 'Allow once'], ['acceptForSession', 'Allow these files for this session'], ['cancel', 'Deny and stop']])],
+const COMMAND = 'item/commandExecution/requestApproval';
+const FILE_CHANGE = 'item/fileChange/requestApproval';
+/** The decisions offered when Codex sends no `availableDecisions`, as on every file change (design §6.1, open question 2 built as (a)). */
+const FALLBACK = new Map<string, readonly string[]>([
+  [COMMAND, ['accept', 'cancel']],
+  [FILE_CHANGE, ['accept', 'acceptForSession', 'cancel']],
 ]);
+/** Why a Codex card cannot be answered after an answer whose outcome is unknown. */
+const ANSWER_UNKNOWN = 'Volant Code does not know whether Codex got the answer; answer it in the Console.';
+/** The card for an approval Codex waits on that this server never saw on its current connection. */
+const UNSEEN = 'Codex waits on an approval Volant Code cannot see since its app-server restarted. Answer it in the Console.';
+/** Why an approval ended when Volant Code's connection to Codex was lost. */
+const LOST = "Volant Code's connection to Codex was lost.";
+/** How often a Deny and stop whose turn's end was missed rereads the thread. */
+const STOP_READ_MS = 5_000;
+
+/**
+ * The decision an `availableDecisions` entry gives on a card, or null when Volant Code does not offer it (design §3.2): `decline` never, since
+ * Codex's own refusal is `cancel`, which also ends the turn; `acceptWithExecpolicyAmendment` as a rule saved in Codex's rules
+ * (`~/.codex/rules/default.rules`, measured 2026-12-12); a network amendment, whose rule's place is not known, never.
+ */
+export function approvalDecision(method: string, entry: unknown): Omit<PermissionDecision, 'id'> | null {
+  if (entry === 'accept') return { kind: 'allow-once', label: 'Allow once' };
+  if (entry === 'cancel') return { kind: 'deny', label: 'Deny and stop' };
+  if (entry === 'acceptForSession' && method === FILE_CHANGE) return { kind: 'allow-always', label: 'Allow these files for this session' };
+  const pattern = object(object(entry)['acceptWithExecpolicyAmendment'])['execpolicy_amendment'];
+
+  // Each token is its own code span, so `["echo", "a b"]` never reads as `["echo", "a", "b"]`; a token a code span cannot show is not offered.
+  if (method === COMMAND && Array.isArray(pattern) && pattern.length > 0 && pattern.every((token) => typeof token === 'string' && token !== '' && !token.includes('`'))) {
+    return { kind: 'allow-always', label: `Allow commands that start with ${pattern.map((token) => `\`${token}\``).join(' ')} (saved in Codex's rules)` };
+  }
+
+  return null;
+}
+
+/** A Deny and stop this server sent, which holds the session's messages until the turn it cancelled has ended. */
+interface Stop {
+  requestId: string;
+  threadId: string;
+  turnId: string;
+  launch: string | null;
+  /** The connection that would hear the turn's end; after it is lost, a read of the thread settles it. */
+  connection: string;
+  readAt: number;
+  reading: boolean;
+}
+
+/** An approval request Codex sent on a connection, and what became of this server's answer to it. */
+interface Approval {
+  sessionId: string;
+  /** The launch it was asked under; a later launch never shows or answers it. */
+  launch: string | null;
+  connection: string;
+  nativeId: string | number;
+  method: string;
+  params: Json;
+  /** Each `availableDecisions` entry by its ID; an offered one goes back unchanged as the answer. */
+  entries: Map<string, unknown>;
+  card: PermissionRequest;
+  /** This server's answer is being sent. */
+  claimed: boolean;
+  /** This server's answer reached Codex; kept until its `serverRequest/resolved`, so that notice ends nothing. */
+  answered: boolean;
+  /** What was seen while the answer was sent, which its outcome settles: Codex resolved it, or the connection was lost. */
+  seen: { resolved: boolean; lost: boolean };
+  /** Its end was reported. */
+  ended: boolean;
+}
 
 export interface CodexConversationDeps {
   appServer: AppServer;
@@ -40,6 +99,8 @@ export interface CodexConversationDeps {
   now(): number;
   log(line: string, level?: LogLevel): void;
   viewChanged(): void;
+  /** An approval ended (design §3.3): the server notes it and releases the messages it held. */
+  permissionEnded?(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
 }
 
@@ -47,8 +108,22 @@ export interface CodexConversationDeps {
 export class CodexConversationAdapter implements ConversationAdapter {
   #logs = new Map<string, ConversationSink>();
   #followed = new Map<string, string>();
-  /** Open requests by ID; `entries` holds each `availableDecisions` entry by its ID, and an offered one is sent back unchanged as the answer. */
-  #requests = new Map<string, { sessionId: string; generation: number; nativeId: string | number; method: string; params: Json; entries: Map<string, unknown>; view: NativeRequest }>();
+  /** Open questions and requests answered only in the terminal, by ID. */
+  #requests = new Map<string, { sessionId: string; connection: string; nativeId: string | number; view: NativeRequest }>();
+  /** Command and file change approvals, by ID `<connection>:<request id>` (design §6.1). */
+  #approvals = new Map<string, Approval>();
+  /** `serverRequest/resolved` notices that came before their request on the current connection, by thread and request ID. */
+  #resolvedEarly = new Set<string>();
+  /**
+   * Each session's Deny and stop until the turn it cancelled has ended: its `turn/completed`, or after the connection was lost a read of the thread
+   * that shows no turn in progress.
+   */
+  #stopping = new Map<string, Stop>();
+  /** The connection each session's latest approval came on; a session waiting on one with none on the current connection waits on one unseen. */
+  #seen = new Map<string, string>();
+  readonly #unlistenLost: () => void;
+  /** Codex approvals as permission cards. */
+  readonly permissions: PermissionRequests;
   #commands = new Map<string, SlashCommand[]>();
   #skillPaths = new Map<string, Map<string, string>>();
   #retryAt = new Map<string, number>();
@@ -73,10 +148,16 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   constructor(private readonly deps: CodexConversationDeps) {
     this.#unlisten = deps.appServer.listen(event => this.#event(event));
+    this.#unlistenLost = deps.appServer.listenLost(() => this.#lost());
+    this.permissions = {
+      open: (session) => this.#open(session),
+      blocker: (session) => this.#blocker(session),
+      answer: (session, id, answer, from, guard) => this.#answerApproval(session, id, answer, from, guard),
+    };
   }
   supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
-  close(): void { this.#closed = true; this.#unlisten(); this.#logs.clear(); this.#requests.clear(); }
+  close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
   /** A dictated message goes to Codex as written, through the app-server rather than typed into a terminal. */
   pasteText(text: string): string { return text; }
@@ -96,7 +177,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       usageNote: 'Codex sends its plan usage during a turn; none has come since Volant Code started.',
     };
   }
-  requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.generation === this.deps.appServer.generation).map(r => r.view); }
+  requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.connection === this.deps.appServer.connection).map(r => r.view); }
 
   /**
    * Notes in the conversation a change of the thread's model, approvals, sandbox or collaboration mode away from what Volant Code started it
@@ -130,6 +211,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #revision(session: Session): string { return `${this.deps.appServer.generation}/${this.deps.runner.subscription(session)}/${session.launchId ?? ''}`; }
 
   async poll(sessions: Session[]): Promise<void> {
+    this.#sweep(sessions);
     for (const session of sessions.filter(s => this.supports(s) && !s.releasing && s.state !== 'starting' && s.state !== 'ended' && s.nativeSessionId !== null)) {
       if ((this.#retryAt.get(session.id) ?? 0) > this.deps.now()) continue;
       const uncertain = this.deps.store.conversations.openMessages().some(m => m.sessionId === session.id && m.delivery === 'uncertain');
@@ -259,6 +341,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (event['method'] === 'turn/completed') {
       this.#uncertainChecks.delete(session.id);
       this.#interrupts.get(`${String(params['threadId'])} ${String(object(params['turn'])['id'])}`)?.();
+      const stop = this.#stopping.get(session.id);
+
+      // The turn a Deny and stop cancelled has ended: held messages may go as the next turn.
+      if (stop !== undefined && stop.threadId === params['threadId'] && stop.turnId === String(object(params['turn'])['id'])) {
+        this.#stopping.delete(session.id);
+        this.deps.viewChanged();
+      }
     }
     if (event['method'] === 'item/completed') {
       const item = object(params['item']);
@@ -266,37 +355,233 @@ export class CodexConversationAdapter implements ConversationAdapter {
       else this.#item(session, item, this.deps.now());
     }
     if (event['method'] === 'serverRequest/resolved') {
-      for (const [id, request] of this.#requests) if (request.sessionId === session.id && request.nativeId === params['requestId']) this.#requests.delete(id);
+      this.#resolved(session, params['requestId']);
       this.deps.viewChanged();
     }
     if (event['id'] !== undefined && typeof event['method'] === 'string' && (typeof event['id'] === 'string' || typeof event['id'] === 'number')) {
-      const id = `${this.deps.appServer.generation}:${event['id']}`;
+      const connection = this.deps.appServer.connection;
+      const id = `${connection}:${event['id']}`;
       const method = event['method'];
+
+      if (method === COMMAND || method === FILE_CHANGE) {
+        this.#approval(session, id, event['id'], method, params);
+        return;
+      }
+
       const question = method === 'item/tool/requestUserInput';
-      const permission = method === 'item/commandExecution/requestApproval' || method === 'item/fileChange/requestApproval';
       const questions = Array.isArray(params['questions']) ? params['questions'].map(object).map(q => ({ id: String(q['id']), question: String(q['question'] ?? q['header'] ?? ''), options: Array.isArray(q['options']) ? q['options'].map(o => String(object(o)['label'] ?? '')) : [], ...(q['isSecret'] === true ? { secret: true } : {}) })) : [];
-      // Every entry keeps an ID of its own, an object one too, since two can share a kind; only those Volant Code offers show. A list that is
-      // present but not a list offers nothing.
-      const offered = DECISIONS.get(method) ?? new Map<string, string>();
-      const listed = params['availableDecisions'];
-      const available: unknown[] = listed === undefined || listed === null ? [...offered.keys()] : Array.isArray(listed) ? listed : [];
-      const entries = new Map(available.map((entry, index) => [`d${index}`, entry] as const));
-      const file = this.#toolItems.get(`${session.id}:${String(params['itemId'])}`);
-      const diffs = Array.isArray(file?.['changes']) ? file['changes'].map(object).map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') : '';
-      const title = [String(params['command'] ?? params['reason'] ?? (question ? 'Codex has a question' : 'Codex needs permission')), diffs, params['additionalPermissions'] === undefined ? '' : JSON.stringify(params['additionalPermissions']), params['networkApprovalContext'] === undefined ? '' : JSON.stringify(params['networkApprovalContext'])].filter(Boolean).join('\n\n');
-      const decisions = [...entries].flatMap(([decision, entry]) => { const label = typeof entry === 'string' ? offered.get(entry) : undefined; return label === undefined ? [] : [{ id: decision, label }]; });
-      this.#requests.set(id, { sessionId: session.id, generation: this.deps.appServer.generation, nativeId: event['id'], method, params, entries, view: { shape: 'request', id, kind: question ? 'question' : permission && decisions.length > 0 ? 'permission' : 'unsupported', title, questions, decisions } });
+      // Any other request, `item/permissions/requestApproval` too, shows what it asks and is answered in the terminal.
+      const title = [String(params['reason'] ?? (question ? 'Codex has a question' : 'Codex needs permission')), params['permissions'] === undefined ? '' : JSON.stringify(params['permissions'])].filter(Boolean).join('\n\n');
+      this.#requests.set(id, { sessionId: session.id, connection, nativeId: event['id'], view: { shape: 'request', id, kind: question ? 'question' : 'unsupported', title, questions, decisions: [] } });
       this.deps.viewChanged();
     }
   }
 
+  /** A command or file change approval as its card, ended at once when another client answered it before it came. */
+  #approval(session: Session, id: string, nativeId: string | number, method: string, params: Json): void {
+    const connection = this.deps.appServer.connection;
+    // Every entry keeps an ID of its own, an object one too, since two can share a kind; only those Volant Code offers show. A list that is
+    // present but not a list offers nothing.
+    const listed = params['availableDecisions'];
+    const available: unknown[] = listed === undefined || listed === null ? [...(FALLBACK.get(method) ?? [])] : Array.isArray(listed) ? listed : [];
+    const entries = new Map(available.map((entry, index) => [`d${index}`, entry] as const));
+    const decisions = [...entries].flatMap(([decision, entry]) => { const offered = approvalDecision(method, entry); return offered === null ? [] : [{ id: decision, ...offered }]; });
+    const command = method === COMMAND;
+    const actions = Array.isArray(params['commandActions']) ? params['commandActions'].map(object).flatMap(action => (typeof action['command'] === 'string' ? [action['command']] : [])) : [];
+    const file = this.#toolItems.get(`${session.id}:${String(params['itemId'])}`);
+    const changes = Array.isArray(file?.['changes']) ? file['changes'].map(object) : [];
+    const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value : null);
+    const card: PermissionRequest = {
+      id,
+      tool: command ? 'Shell' : 'Edit',
+      summary: command ? (actions.length > 0 ? actions.join('; ') : (text(params['command']) ?? 'a command')) : changes.map(change => String(change['path'] ?? '')).filter(Boolean).join(', ') || 'files',
+      detail: command ? [text(params['command']), text(params['cwd']) === null ? null : `in ${String(params['cwd'])}`].filter(Boolean).join('\n') || null : changes.map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') || null,
+      asker: { kind: 'main' },
+      why: text(params['reason']),
+      since: this.deps.now(),
+      expires: null,
+      decisions,
+      // Choices left out, `decline` aside, which Codex's terminal shows as its No.
+      more: [...entries.values()].some(entry => entry !== 'decline' && approvalDecision(method, entry) === null),
+      notNow: decisions.length === 0 ? 'Volant Code cannot answer this approval; answer it in the Console.' : null,
+    };
+    const approval: Approval = { sessionId: session.id, launch: session.launchId ?? null, connection, nativeId, method, params, entries, card, claimed: false, answered: false, seen: { resolved: false, lost: false }, ended: false };
+
+    this.#seen.set(session.id, connection);
+
+    if (this.#resolvedEarly.delete(`${String(params['threadId'])} ${String(nativeId)}`)) {
+      this.#end(approval, { how: 'answered-elsewhere', where: 'another client' });
+      return;
+    }
+
+    this.#approvals.set(id, approval);
+    this.deps.viewChanged();
+  }
+
+  /** Codex says a request is settled: a question leaves; an approval this server did not answer ended in another client. */
+  #resolved(session: Session, nativeId: unknown): void {
+    const connection = this.deps.appServer.connection;
+    let known = false;
+
+    for (const [id, request] of this.#requests) if (request.sessionId === session.id && request.nativeId === nativeId && request.connection === connection) { this.#requests.delete(id); known = true; }
+
+    for (const approval of this.#approvals.values()) {
+      if (approval.sessionId !== session.id || approval.nativeId !== nativeId || approval.connection !== connection) continue;
+      known = true;
+      // An answer being sent settles it once its outcome is known; this server's own answer was noted where it was sent.
+      if (approval.claimed) approval.seen.resolved = true;
+      else if (approval.answered) this.#approvals.delete(approval.card.id);
+      else this.#end(approval, { how: 'answered-elsewhere', where: 'another client' });
+    }
+
+    // A notice before its request: the request, when it comes, is ended at once.
+    if (!known && (typeof nativeId === 'string' || typeof nativeId === 'number')) this.#resolvedEarly.add(`${String(session.nativeSessionId)} ${String(nativeId)}`);
+  }
+
+  /** Forgets an approval and reports its end once. */
+  #end(approval: Approval, end: PermissionEnd): void {
+    this.#approvals.delete(approval.card.id);
+    this.#report(approval, end);
+  }
+
+  /** Reports an approval's end once, for the conversation's note and to release held messages. */
+  #report(approval: Approval, end: PermissionEnd): void {
+    if (approval.ended) return;
+    approval.ended = true;
+    if (!this.#closed) this.deps.permissionEnded?.(approval.sessionId, approval.card, end);
+  }
+
+  /**
+   * The connection was lost: its approvals can no longer be answered, one being answered once its outcome is known, and a Deny and stop's turn
+   * is settled by a read of the thread.
+   */
+  #lost(): void {
+    for (const approval of [...this.#approvals.values()]) {
+      if (approval.claimed) approval.seen.lost = true;
+      else if (approval.answered) this.#approvals.delete(approval.card.id);
+      else this.#end(approval, { how: 'gone', why: LOST });
+    }
+
+    this.#resolvedEarly.clear();
+    if (!this.#closed) this.deps.viewChanged();
+  }
+
+  /** Ends the approvals of a launch that no longer runs: one whose session ended or runs another launch now. */
+  #sweep(active: readonly Session[]): void {
+    for (const approval of [...this.#approvals.values()]) {
+      const session = active.find(one => one.id === approval.sessionId) ?? this.deps.store.sessions.session(approval.sessionId);
+
+      if (approval.claimed || (session !== null && session.state !== 'ended' && (session.launchId ?? null) === approval.launch)) continue;
+      if (approval.answered) this.#approvals.delete(approval.card.id);
+      else this.#end(approval, { how: 'gone', why: session === null || session.state === 'ended' ? 'The session ended.' : 'The session was launched again.' });
+    }
+  }
+
+  /**
+   * The session's open approvals of its launch and the current connection; with none, while the session waits on an approval that came on no
+   * current connection, as after a lost connection or when this server started, one uncertain card under an ID stable for that wait.
+   */
+  #open(session: Session): PermissionRequest[] {
+    const connection = this.deps.appServer.connection;
+
+    if (session.state === 'ended') return [];
+    const open = [...this.#approvals.values()].filter(approval => approval.sessionId === session.id && approval.launch === (session.launchId ?? null) && approval.connection === connection && !approval.answered).map(approval => approval.card);
+    const unseen = session.state === 'waiting' && session.stateDetail === PERMISSION_PROMPT && (connection === '' || this.#seen.get(session.id) !== connection);
+
+    return open.length === 0 && unseen
+      ? [{ id: `unseen:${session.launchId ?? ''}:${session.stateAt}`, tool: 'Approval', summary: 'An approval Volant Code cannot see', detail: null, asker: { kind: 'main' }, why: null, since: session.stateAt, expires: null, decisions: [], more: false, notNow: UNSEEN }]
+      : open;
+  }
+
+  /** What holds the session's messages: an open approval, else a Deny and stop whose turn has not ended (design §7). */
+  #blocker(session: Session): { requestId: string } | null {
+    const open = this.#open(session)[0];
+
+    if (open !== undefined) return { requestId: open.id };
+    const stop = this.#stopping.get(session.id);
+
+    if (stop === undefined) return null;
+    if ((session.launchId ?? null) !== stop.launch || session.state === 'ended') {
+      this.#stopping.delete(session.id);
+      return null;
+    }
+
+    // The turn's end may have come while no connection heard it: a read of the thread settles it, at most every `STOP_READ_MS`.
+    if (stop.connection !== this.deps.appServer.connection && !stop.reading && this.deps.now() - stop.readAt >= STOP_READ_MS) void this.#readStop(session.id, stop);
+    return { requestId: stop.requestId };
+  }
+
+  async #readStop(sessionId: string, stop: Stop): Promise<void> {
+    stop.reading = true;
+    stop.readAt = this.deps.now();
+
+    try {
+      const turns = await this.deps.runner.history(stop.threadId);
+
+      if (!turns.some(turn => turn['status'] === 'inProgress') && this.#stopping.get(sessionId) === stop) {
+        this.#stopping.delete(sessionId);
+        this.deps.viewChanged();
+      }
+    } catch (error) {
+      this.deps.log(`session ${sessionId}: reading its thread after a Deny and stop failed: ${String(error)}`, 'warn');
+    } finally {
+      stop.reading = false;
+    }
+  }
+
+  /**
+   * Sends the operator's answer to an approval (design §6.1), under the server's reservation: checked against its card, claimed while it is sent,
+   * and settled by its outcome and what was seen meanwhile. Sent, it is answered; not sent, it is open again, unless Codex resolved it meanwhile
+   * (another client) or the connection was lost (gone); unknown, it is unanswerable until Codex's own evidence ends it. A Deny and stop holds
+   * messages from before it is sent until its turn has ended, so a completion read during the send is never missed.
+   */
+  async #answerApproval(session: Session, id: string, answer: PermissionAnswer, from: string, guard: ResolveGuard): Promise<{ out: 'written' }> {
+    const approval = this.#approvals.get(id);
+
+    if (approval === undefined || approval.sessionId !== session.id || approval.launch !== (session.launchId ?? null) || approval.connection !== this.deps.appServer.connection) throw new Error('This prompt has changed; answer the card again.');
+    if (approval.claimed || approval.answered) throw new Error('Already answered');
+    const refusal = answerRefusal(approval.card, answer) ?? guard.check();
+
+    if (refusal !== null) throw new Error(refusal);
+    const decision = approval.card.decisions.find(one => one.id === answer.decision)!;
+    const entry = approval.entries.get(answer.decision);
+    const threadId = approval.params['threadId'];
+    const turnId = approval.params['turnId'];
+    const stop: Stop | null = entry === 'cancel' && typeof threadId === 'string' && typeof turnId === 'string' ? { requestId: id, threadId, turnId, launch: approval.launch, connection: approval.connection, readAt: Number.NEGATIVE_INFINITY, reading: false } : null;
+
+    approval.claimed = true;
+    if (stop !== null) this.#stopping.set(session.id, stop);
+    this.deps.viewChanged();
+
+    try {
+      await this.deps.appServer.respond(approval.nativeId, { decision: entry });
+    } catch (error) {
+      const unsent = error instanceof AppServerError && (error.refused || error.notSent);
+
+      approval.claimed = false;
+      if (unsent && this.#stopping.get(session.id) === stop) this.#stopping.delete(session.id);
+      if (approval.seen.resolved) this.#end(approval, unsent ? { how: 'answered-elsewhere', where: 'another client' } : { how: 'gone', why: 'Codex settled it, but Volant Code does not know whether by its answer.' });
+      else if (approval.seen.lost) this.#end(approval, { how: 'gone', why: LOST });
+      else if (!unsent) approval.card = { ...approval.card, decisions: [], notNow: ANSWER_UNKNOWN };
+      this.deps.viewChanged();
+      throw error;
+    }
+
+    approval.claimed = false;
+    approval.answered = true;
+    // Kept until its resolved notice, which then ends nothing; one that came during the send, or a lost connection, leaves nothing to wait for.
+    if (approval.seen.resolved || approval.seen.lost) this.#approvals.delete(id);
+    this.#report(approval, { how: 'answered', kind: decision.kind, from });
+    this.deps.viewChanged();
+    return { out: 'written' };
+  }
+
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
+    // A page of an older build answers an approval as a request; this build answers it only through its permission card.
+    if (this.#approvals.has(id) || [...this.#approvals.values()].some(approval => approval.sessionId === session.id && id.endsWith(`:${String(approval.nativeId)}`))) throw new Error('Reload the page to answer this prompt.');
     const request = this.#requests.get(id);
-    if (request === undefined || request.sessionId !== session.id || request.generation !== this.deps.appServer.generation) throw new Error('This Codex request is no longer pending.');
-    if (request.view.kind === 'permission') {
-      if (typeof answer !== 'string' || !request.view.decisions.some(decision => decision.id === answer)) throw new Error('Choose one of the offered decisions.');
-      await this.deps.appServer.respond(request.nativeId, { decision: request.entries.get(answer) });
-    } else if (request.view.kind === 'question') {
+    if (request === undefined || request.sessionId !== session.id || request.connection !== this.deps.appServer.connection) throw new Error('This Codex request is no longer pending.');
+    if (request.view.kind === 'question') {
       const answers = object(answer);
       if (request.view.questions.some(q => typeof answers[q.id] !== 'string' || String(answers[q.id]).trim() === '')) throw new Error('Answer every question.');
       await this.deps.appServer.respond(request.nativeId, { answers: Object.fromEntries(request.view.questions.map(q => [q.id, { answers: [answers[q.id]] }])) });
