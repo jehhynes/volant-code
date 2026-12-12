@@ -8,6 +8,7 @@ import { useRef } from 'preact/hooks';
 import { FileIcon } from '../files/fileIcons.js';
 import { ModelSelect } from '../list/modelSelect.js';
 import { ModeSelect } from '../list/modeSelect.js';
+import { ModelPicker } from '../models/modelPicker.js';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { handlersContext } from '../shell/handlersContext.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
@@ -52,6 +53,8 @@ export interface ComposerView {
   send: boolean;
   /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
   meter: ComponentProps<typeof ContextMeter> | null;
+  /** The running session's model chip, null for a session with no model to show or a draft of another kind. */
+  model: ComponentProps<typeof ModelPicker> | null;
   mic: ComponentProps<typeof MicButton> | null;
   /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
   kind: DraftKind;
@@ -207,6 +210,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <span class="context-meter" ref={view.meterHost}>
               {view.meter === null ? null : <ContextMeter {...view.meter} />}
             </span>
+            {view.model === null ? null : <ModelPicker {...view.model} />}
             {view.chips}
           </div>
           <div class="composer-end">

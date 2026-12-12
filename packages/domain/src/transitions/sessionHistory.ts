@@ -35,7 +35,12 @@ export type SessionFact =
   /** The operator's switch of the session's mode ran: it now runs in `to`. */
   | { type: 'mode-switched'; to: SessionMode }
   /** A switch to `to` failed, with why. */
-  | { type: 'mode-switch-failed'; to: SessionMode; message: string };
+  | { type: 'mode-switch-failed'; to: SessionMode; message: string }
+  /**
+   * The operator switched the session's model, effort or speed, from its next turn: the model ID its harness answered, else the one sent (null
+   * for the harness's default); a null effort or speed is the model's own. Absent fields stayed as they were.
+   */
+  | { type: 'model-switched'; model?: string | null; effort?: string | null; speed?: string | null };
 
 /** A mode as History names it, after "runs" or "to". */
 const MODE_WORDS: Record<SessionMode, string> = { terminal: 'in the terminal', structured: 'structured' };
@@ -90,6 +95,17 @@ export function limitText(limit: Partial<LimitFact>, continues: string | null, n
   return limit.cli === true && continues !== null ? `${reset}; ${continues}` : reset;
 }
 
+/** A model switch's fields as History words them, such as "claude-sonnet-5-5, effort medium". */
+function switchedText(fact: Extract<SessionFact, { type: 'model-switched' }>): string {
+  const parts = [
+    ...(fact.model === undefined ? [] : [fact.model ?? 'its default model']),
+    ...(fact.effort === undefined ? [] : [`effort ${fact.effort ?? 'default'}`]),
+    ...(fact.speed === undefined ? [] : [`speed ${fact.speed ?? 'default'}`]),
+  ];
+
+  return parts.join(', ');
+}
+
 /** A session fact's History entry; `now` words a limit's reset. */
 export function sessionLine(fact: SessionFact, session: SessionNames, now: number): HistoryLine {
   const { name } = session;
@@ -121,6 +137,8 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
       return { category: 'session', icon: 'arrow-swap', text: `${capital(name)} now runs ${MODE_WORDS[fact.to]}`, says: ['launchId', 'harnessRecord'] };
     case 'mode-switch-failed':
       return { category: 'session', icon: 'error', text: `Switching ${name} to run ${MODE_WORDS[fact.to]} failed`, detail: fact.message, tone: 'error' };
+    case 'model-switched':
+      return { category: 'session', icon: 'arrow-swap', text: `${capital(name)} switched to ${switchedText(fact)} from its next turn`, says: ['requested', 'launched', 'effort', 'speed'] };
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HarnessModel } from '@volant/shared/models';
-import { launchedId, modelsShown, resolveChoice, shownSwitches } from '../models.js';
+import { launchedId, modelsShown, resolveChoice, shownSwitches, switchTarget } from '../models.js';
 
 const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'acme', id, label: id, coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
 
@@ -112,5 +112,40 @@ describe('modelsShown', () => {
       ['own-1', false, 'provider'],
       ['own-3', true, 'you'],
     ]);
+  });
+});
+
+describe('switchTarget', () => {
+  const all = { model: true, effort: true, speed: true };
+  const switchList = { models: [...list.models, model('mid-1', { isDefault: true, defaultEffort: 'high', speeds: ['standard', 'fast'], defaultSpeed: 'fast' })] };
+  const running = { model: 'big-1', effort: 'high', speed: null };
+
+  it('refuses a field the session cannot switch, and a switch of nothing', () => {
+    expect(switchTarget({ speed: 'fast' }, running, { ...all, speed: false }, switchList, 'Acme')).toEqual({ error: 'Acme cannot switch speed in this session.' });
+    expect(switchTarget({}, running, all, switchList, 'Acme')).toEqual({ error: 'Nothing to switch.' });
+  });
+
+  it("follows a family through its alias, and names the list's default model for the harness default", () => {
+    expect(switchTarget({ model: { follow: 'big' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { follow: 'big' }, id: 'big' } });
+    expect(switchTarget({ model: 'default' }, running, all, switchList, 'Acme')).toEqual({ model: { requested: 'default', id: 'mid-1' } });
+    expect(switchTarget({ model: 'default' }, running, all, { models: list.models }, 'Acme')).toEqual({ model: { requested: 'default', id: null } });
+  });
+
+  it('checks an effort and speed against the model they run on, and keeps a custom ID unchecked against its own entry', () => {
+    expect(switchTarget({ effort: 'ultra' }, running, all, switchList, 'Acme')).toEqual({ error: 'big-1 takes no effort ultra.' });
+    expect(switchTarget({ model: { id: 'big-2' }, speed: 'fast' }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'big-2' }, id: 'big-2' }, speed: 'fast' });
+    expect(switchTarget({ model: { id: 'custom-9' }, effort: 'low' }, running, all, switchList, 'Acme')).toMatchObject({ effort: 'low' });
+    expect(switchTarget({ model: { id: 'custom-9' }, effort: 'ultra' }, running, all, switchList, 'Acme')).toEqual({ error: 'custom-9 takes no effort ultra.' });
+    expect(switchTarget({ effort: 'ultra' }, running, all, null, 'Acme')).toEqual({ effort: 'ultra' });
+  });
+
+  it("names a model's own default effort and speed where the list gives one, else null", () => {
+    expect(switchTarget({ model: { id: 'mid-1' }, effort: null, speed: null }, running, all, switchList, 'Acme')).toMatchObject({ effort: 'high', speed: 'fast' });
+    expect(switchTarget({ effort: null }, running, all, switchList, 'Acme')).toEqual({ effort: null });
+  });
+
+  it('sets the running effort to the new model default when the new model does not take it', () => {
+    expect(switchTarget({ model: { id: 'small-3' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'small-3' }, id: 'small-3' }, effort: null });
+    expect(switchTarget({ model: { id: 'big-2' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'big-2' }, id: 'big-2' } });
   });
 });

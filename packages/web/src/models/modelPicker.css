@@ -11,6 +11,8 @@
 }
 .mp-levels, .mp-in { color: var(--vc-muted); }
 .mp-warn { flex: none; color: var(--vc-warning); }
+.mp-before { color: var(--vc-muted); }
+.mp-lock { flex: none; font-size: var(--vc-icon-small); color: var(--vc-muted); }
 .mp-menu { width: 420px; max-width: min(420px, calc(100vw - 16px)); }
 .mp-search { display: flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height); margin: 0 0 var(--vc-space); padding: 0 var(--vc-field-padding-x); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-placeholder);
   &:focus-within { border-color: var(--vc-focus); }
@@ -51,6 +53,10 @@
   &:focus-visible { outline: 1px solid var(--vc-focus); }
 }
 .mp-note { margin: 0 var(--vc-space) var(--vc-space) calc(var(--vc-space) * 6); font-size: var(--vc-text-secondary); color: var(--vc-muted); white-space: normal; }
+/* A running session's switch that waits, or a refusal, above the list, with its Undo or Retry. */
+.mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: var(--vc-selected-background); color: var(--vc-foreground);
+  & .mp-link { margin-left: auto; }
+}
 .mp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) var(--vc-space); border-top: 1px solid var(--vc-menu-separator);
   & .mp-manage { margin-left: auto; }
 }

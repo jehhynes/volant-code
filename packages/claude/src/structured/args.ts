@@ -36,7 +36,7 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
   ];
 }
 
-/** A structured resume; as a terminal resume, it passes no `--model`, so Claude keeps the session's, and the effort it launched with. */
-export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode: boolean, effort: string | null = null): string[] {
-  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...effortArgs(effort), '--append-system-prompt', structuredPrompt(artifacts), '--settings', codeModeSettings(codeMode)];
+/** A structured resume; as a terminal resume, it passes the model (`resumeModel`) and effort the session recorded, since a switch does not survive `--resume`. */
+export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
+  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(artifacts), '--settings', codeModeSettings(codeMode)];
 }

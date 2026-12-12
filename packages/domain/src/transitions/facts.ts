@@ -122,6 +122,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'limit-skipped':
     case 'mode-switched':
     case 'mode-switch-failed':
+    case 'model-switched':
       return sessionLine(fact, context.session, context.now);
     case 'observed':
       return observedLine(fact, context.workItemId, context.sessions, context.now);

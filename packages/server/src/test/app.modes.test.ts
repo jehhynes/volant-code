@@ -1,12 +1,13 @@
 import type { ModeSupport, HarnessContribution, HarnessRuntime, HarnessSessionView, SessionModes, SwitchAction, SwitchStep } from '@volant/domain/contract/harness';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
-import type { ConversationAdapter, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationPorts, ModelSwitch, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { HarnessModel } from '@volant/shared/models';
 import type { Session } from '@volant/domain/model';
 import { NO_TERMINAL } from '@volant/domain/harnesses/harness';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
-import { ANSWER, INTERRUPT, SWITCH_MODE } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, INTERRUPT, SWITCH_MODE, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
 import { operationKey } from '../routes/operations.js';
 import { OUTCOME_UNKNOWN } from '../routes/repeats.js';
 import { REFUSAL } from '@volant/shared/routes/route';
@@ -16,6 +17,7 @@ import { decodePageEvent } from '@volant/shared/routes/pageEvents';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
+import { SWITCH_RELAUNCHED } from '../conversation/conversation.js';
 import type { Contributions } from '../contributions.js';
 import { closers, noCli, routeOf, temp, useAppHome } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -40,6 +42,10 @@ interface Calls {
   switchAnswer?: { error: string; background?: true } | null;
   /** Runs as a switch has read its state, before its first step. */
   beforeBegin?: () => void;
+  /** The harness's model list; none when left out. */
+  models?: HarnessModel[];
+  /** The ports its adapter was given. */
+  ports?: ConversationPorts;
 }
 
 /** A harness's settings with no fields, or with a select of the modes that `launch.mode` names, whose default is `mode`. */
@@ -78,7 +84,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     stop: async (_action, settle) => settle(null),
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => void calls.closed.push(`${id} runtime`),
-    models: async () => ({ from: 'catalog', at: 0, models: [], providers: [] }),
+    models: async () => ({ from: 'catalog', at: 0, models: calls.models ?? [], providers: [] }),
     classify: async () => ({ error: 'No triage here.' }),
     prepare: (_values, _uuid, mode) => {
       prepared = mode;
@@ -117,7 +123,8 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
           },
         }
       : {}),
-    conversation: () => ({
+    conversation: (ports) => ({
+      ...((calls.ports = ports), {}),
       poll: async () => {},
       readEnded: () => {},
       send: (_session, _message, _text, done) => done({ delivery: 'sent' }),
@@ -427,6 +434,64 @@ describe('switching and interrupting from the page', () => {
     expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'i1', sessionId: kite.sessionId })).toMatchObject({ status: 200 });
     expect(await routeOf(app, INTERRUPT.path)({ pageKey: reel.page, scopeGen: reel.scopeGen, opId: 'i2', sessionId: reel.sessionId })).toMatchObject({ status: 409, body: { error: 'This session has no turn to interrupt.' } });
     expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`]);
+  });
+
+  it("switches a session's model and effort through its adapter, checked against the harness's list, and records what the harness took", async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const listed = (id: string, efforts: string[]): HarnessModel => ({ harness: 'kite', id, label: id.toUpperCase(), coding: null, efforts, speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
+
+    calls.models = [listed('m-2', ['low', 'high']), listed('m-1', ['low'])];
+
+    const models = {
+      switches: () => ({ model: true, effort: true, speed: false }),
+      running: () => null,
+      switch: async (session: Session, to: ModelSwitch) => {
+        calls.asked!.push(`switch ${session.id} ${JSON.stringify(to)}`);
+        calls.ports!.modelSwitched(session.id, session.launchId ?? null, to, to.model?.id === 'm-2' ? 'm-2-0001' : null);
+        return 'confirmed' as const;
+      },
+    };
+    const app = await serverWith([
+      madeUp('kite', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls),
+      madeUp('reel', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, { models: { ...models, switches: () => ({ readOnly: 'Reel switches in its console.' }) } }, calls),
+    ]);
+    const kite = await opened(app, 'kite', { model: 'm-1', modelRef: { id: 'm-1' } });
+    const reel = await opened(app, 'reel');
+    const launch = app.store.sessions.session(kite.sessionId)!.launchId ?? null;
+    const ask = (opId: string, to: unknown, more: object = {}) => routeOf(app, SWITCH_MODEL.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId, sessionId: kite.sessionId, launch, to, ...more });
+
+    expect((await ask('a', { effort: 'high' })).body).toEqual({ error: 'M-1 takes no effort high.' });
+    expect((await ask('b', { speed: 'fast' })).body).toEqual({ error: 'Kite cannot switch speed in this session.' });
+    expect((await ask('c', { effort: 'low' }, { launch: 'another' })).body).toEqual({ error: SWITCH_RELAUNCHED });
+    expect((await routeOf(app, SWITCH_MODEL.path)({ pageKey: reel.page, scopeGen: reel.scopeGen, opId: 'd', sessionId: reel.sessionId, launch: app.store.sessions.session(reel.sessionId)!.launchId ?? null, to: { effort: 'low' } })).body).toEqual({ error: 'Reel switches in its console.' });
+    expect(calls.asked).toEqual([]);
+
+    expect(await ask('e', { model: { id: 'm-2' }, effort: 'high' })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(await ask('e', { model: { id: 'm-2' }, effort: 'high' })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(calls.asked).toEqual([`switch ${kite.sessionId} {"model":{"requested":{"id":"m-2"},"id":"m-2"},"effort":"high"}`]);
+    await vi.waitFor(() => expect(app.store.sessions.session(kite.sessionId)).toMatchObject({ requested: { id: 'm-2' }, launched: 'm-2', effort: 'high' }));
+
+    // The page's view of the session gives the chip what runs and what it can switch, and nothing for a session whose harness says read-only.
+    const frames: string[] = [];
+    const stream = app.conversation!(kite.page, (frame) => frames.push(frame))!;
+
+    closers.push(() => stream.close());
+    await vi.waitFor(() => {
+      const view = decoded(frames).flatMap((event) => (event.type === 'session' ? [event.session] : event.type === 'hello' ? (event.sessions ?? []) : [])).filter((one) => one.id === kite.sessionId).at(-1);
+
+      expect(view?.model).toEqual({ model: 'm-2', effort: 'high', speed: null, requested: { id: 'm-2' }, switches: { model: true, effort: true, speed: false }, readOnly: null, pending: null });
+    });
+
+    // What a harness reports under a launch the session no longer runs changes nothing.
+    calls.ports!.modelSwitched(kite.sessionId, 'an-old-launch', { effort: 'low' }, null);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(app.store.sessions.session(kite.sessionId)).toMatchObject({ launched: 'm-2', effort: 'high' });
+
+    // History keeps the one switch taken, with the model the harness answered.
+    const ticketId = app.store.work.workItem(app.store.sessions.session(kite.sessionId)!.workItemId)!.ticketId;
+    const switches = app.store.ticketHistory(ticketId)!.events.flatMap((event) => (event.fact.type === 'model-switched' ? [event.fact] : []));
+
+    expect(switches).toEqual([{ type: 'model-switched', model: 'm-2-0001', effort: 'high' }]);
   });
 
   it("takes a New session mode only for a harness that switches, keeping it for that session's start", async () => {

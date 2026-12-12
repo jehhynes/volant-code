@@ -18,6 +18,7 @@ import {
   codeModeEvidence,
   codeModePrompt,
   codeModeResumeArgs,
+  resumeModel,
   codeModeSettings,
   codeModeStartArgs,
   makeArtifactsDir,
@@ -249,6 +250,14 @@ describe('Code Mode command', () => {
     expect(start.slice(start.indexOf('--model'), start.indexOf('--model') + 4)).toEqual(['--model', 'opus', '--effort', 'xhigh']);
     expect(codeModeStartArgs({ permissionMode: 'auto', name: '', model: null, effort: null, contract: 'C', prompt: '' }, NATIVE)).not.toContain('--effort');
     expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low').slice(0, 6)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--effort', 'low']);
+  });
+
+  it('resumes with the model the session recorded, since a switch does not survive --resume, and none for the default or an older session', () => {
+    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low', 'sonnet').slice(0, 8)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--model', 'sonnet', '--effort', 'low']);
+    expect(resumeModel({ requested: { follow: 'sonnet' }, launched: 'sonnet' })).toBe('sonnet');
+    expect(resumeModel({ requested: 'default', launched: null })).toBeNull();
+    // A session from before choices were recorded resumes as it did: no model.
+    expect(resumeModel({ requested: null, launched: 'claude-opus-5-5' })).toBeNull();
   });
 
 });

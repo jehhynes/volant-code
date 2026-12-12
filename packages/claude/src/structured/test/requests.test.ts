@@ -239,6 +239,8 @@ describe('structured arguments (§4)', () => {
     expect(args).not.toContain('--effort');
     expect(JSON.parse(args.at(-1)!).env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
     expect(structuredResumeArgs('native-1', 'auto', null, true, 'high')).toEqual(expect.arrayContaining(['--effort', 'high']));
+    expect(structuredResumeArgs('native-1', 'auto', null, true, 'high', 'claude-sonnet-5-5')).toEqual(expect.arrayContaining(['--model', 'claude-sonnet-5-5']));
+    expect(structuredResumeArgs('native-1', 'auto', null, true, 'high')).not.toContain('--model');
     expect(structuredStartArgs({ permissionMode: 'auto', name: '', model: 'opus', effort: 'max', contract: 'C' }, 'native-1', true)).toEqual(expect.arrayContaining(['--model', 'opus', '--effort', 'max']));
   });
 });

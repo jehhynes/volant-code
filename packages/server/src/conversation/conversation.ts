@@ -18,7 +18,7 @@ import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
-import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
+import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, artifactName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
@@ -32,6 +32,8 @@ import type { RequestAnswer, ANSWER } from '@volant/shared/routes/sessionInputRo
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { switchTarget } from '@volant/domain/harnesses/models';
+import type { HarnessModels, SwitchRequest } from '@volant/shared/models';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { artifactMime } from '../files/artifactFiles.js';
@@ -120,6 +122,8 @@ export function stateView(state: ConversationState, session: Session | null, lat
 
 /** Why the page offers no Resume for an ended session whose start never gave it an ID. */
 const NEVER_STARTED = 'The session never started.';
+/** Why a model switch asked under an earlier launch of the session is refused. */
+export const SWITCH_RELAUNCHED = 'The session was relaunched meanwhile; check its model and switch again.';
 
 function sessionType(kind: Session['kind'], interactive: boolean): string {
   return kind === 'setup' ? 'Worktree setup session' : interactive ? 'Interactive session' : 'Task session';
@@ -328,6 +332,8 @@ export interface ConversationServiceDeps {
   volantFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
   artifactTagged?(cwd: string, real: string): void;
+  /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
+  models?(harness: string): { label: string; list: HarnessModels | null };
   log(line: string, level?: LogLevel): void;
 }
 
@@ -568,10 +574,91 @@ export class ConversationService {
     const carded = permissions.length > 0 && shown.waitsOn === 'permission';
     const interactions = [...(requests?.call(adapter, session) ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
-    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }) };
+    const model = this.#modelView(session, adapter);
+    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
+  }
+
+  /**
+   * The model a live session runs for the composer's chip, from what its harness reports, else its record; the recorded reference while it
+   * still runs the recorded ID, so a followed family or the harness's default reads as such; null for one its harness switches nothing of.
+   */
+  #modelView(session: Session, adapter: ConversationAdapter | undefined): SessionModelView | null {
+    const models = adapter?.models;
+
+    if (models === undefined || session.state === 'ended' || session.launchId == null) return null;
+
+    const fields = models.switches(session);
+    const running = models.running(session);
+    const recorded = session.requested == null ? null : (session.launched ?? null);
+    const model = running?.model ?? recorded;
+    const pending = models.pending?.(session) ?? null;
+
+    return {
+      model,
+      effort: running?.effort ?? session.effort ?? null,
+      speed: running?.speed ?? session.speed ?? null,
+      // A harness default stands while the harness reports no model; once it names one, the chip shows that model.
+      requested: session.requested != null && (recorded === null ? running?.model == null : model === recorded) ? session.requested : null,
+      switches: 'readOnly' in fields ? null : fields,
+      readOnly: 'readOnly' in fields ? fields.readOnly : null,
+      pending: pending === null ? null : { ...(pending.model === undefined ? {} : { model: pending.model.requested }), ...(pending.effort === undefined ? {} : { effort: pending.effort }), ...(pending.speed === undefined ? {} : { speed: pending.speed }) },
+    };
+  }
+
+  /**
+   * `switch-model` (`SWITCH_MODEL`): switches the model, effort or speed of the page's session within the session, checked against its harness's
+   * list and against a switch it keeps for the next message merged over what runs; the harness takes it at once or with the next message.
+   * `to` null drops the kept switch. Answers what happened, or why not.
+   */
+  async switchModel(scope: SessionScope, launch: string | null, to: SwitchRequest | null): Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }> {
+    const { sessionId } = scope;
+    const session = this.deps.sessions.session(sessionId);
+    const models = session === null ? undefined : this.#adapter(session)?.models;
+
+    if (session === null || session.state === 'ended' || models === undefined) return { error: 'This session switches no model here.' };
+    if ((session.launchId ?? null) !== launch) return { error: SWITCH_RELAUNCHED };
+
+    if (to === null) {
+      try {
+        return models.undo?.(session) === true ? { switched: 'undone' } : { error: 'No switch waits for the next message.' };
+      } catch (error) {
+        return { error: (error as Error).message };
+      } finally {
+        this.sessionsChanged();
+      }
+    }
+
+    const fields = models.switches(session);
+
+    if ('readOnly' in fields) return { error: fields.readOnly };
+
+    const view = this.#modelView(session, this.#adapter(session));
+
+    if (view === null) return { error: 'This session has no process to switch.' };
+
+    const pending = models.pending?.(session) ?? null;
+    // A pick after a switch the harness keeps is checked against that switch, as it will run.
+    const running = { model: pending?.model !== undefined ? pending.model.id : view.model, effort: pending?.effort !== undefined ? pending.effort : view.effort, speed: pending?.speed !== undefined ? pending.speed : view.speed };
+    const harness = this.deps.models?.(session.harness) ?? { label: session.harness, list: null };
+    const target = switchTarget(to, running, fields, harness.list, harness.label);
+
+    if ('error' in target) return target;
+
+    try {
+      const switched = await models.switch(session, target, {
+        check: () => (scope.recheck() === null ? this.#check(sessionId, launch) : 'The page shows another conversation now.'),
+        reserve: () => this.deps.input.reserve(sessionId, launch, 'answer'),
+      });
+
+      return { switched };
+    } catch (error) {
+      return { error: (error as Error).message };
+    } finally {
+      this.sessionsChanged();
+    }
   }
 
   /** Whether an earlier session takes a reply, which makes it the work item's session: a task session whose view takes messages. */

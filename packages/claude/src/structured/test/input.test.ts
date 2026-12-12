@@ -203,3 +203,69 @@ describe("a structured leg's idle release (D4)", () => {
     expect(await asked).toBe('Claude did not answer initialize within 10 seconds; its outcome is unknown.');
   });
 });
+
+describe('a switch of a structured leg’s model and effort (M192)', () => {
+  /** A leg whose `set_model` and `apply_flag_settings` Claude answers with `answers` by subtype, as the probe recorded them; none for no answer. */
+  function switching(answers: Record<string, ((request: Record<string, unknown>) => Record<string, unknown>) | null>) {
+    return followed('multiturn', (line, one) => {
+      const request = line['request'] as Record<string, unknown> | undefined;
+      const subtype = String(request?.['subtype'] ?? '');
+
+      if (!(subtype in answers)) return false;
+
+      const answer = answers[subtype];
+
+      if (answer !== null && answer !== undefined) one.holder.emit({ type: 'control_response', response: { request_id: line['request_id'], ...answer(request!) } });
+      return true;
+    });
+  }
+
+  it("sends set_model and then the effort, and hears what Claude took with the model ID it answered", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const one = await switching({
+      set_model: (request) => (asked.push(request), { subtype: 'success', response: { model: 'claude-sonnet-5-5' } }),
+      apply_flag_settings: (request) => (asked.push(request), { subtype: 'success' }),
+    });
+    const heard: unknown[] = [];
+
+    await one.input.switchModel(one.stored(), { model: { requested: { follow: 'sonnet' }, id: 'sonnet' }, effort: null }, guard(), (applied, resolved) => heard.push([applied, resolved]));
+    expect(asked).toEqual([{ subtype: 'set_model', model: 'sonnet' }, { subtype: 'apply_flag_settings', settings: { effortLevel: null } }]);
+    expect(heard).toEqual([[{ model: { requested: { follow: 'sonnet' }, id: 'sonnet' }, effort: null }, 'claude-sonnet-5-5']]);
+  });
+
+  it("names the harness default as \"default\", and refuses with Claude's reason, leaving what it did not take unheard", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const one = await switching({
+      set_model: (request) => (asked.push(request), { subtype: 'error', error: 'Unable to validate model', error_code: 'check_failed' }),
+    });
+    const heard: unknown[] = [];
+
+    await expect(one.input.switchModel(one.stored(), { model: { requested: 'default', id: null } }, guard(), (...args) => heard.push(args))).rejects.toThrow('Claude refused its default model: Unable to validate model (check_failed)');
+    expect(asked).toEqual([{ subtype: 'set_model', model: 'default' }]);
+    expect(heard).toEqual([]);
+  });
+
+  it('keeps a model Claude took when the effort after it gets no answer, whose outcome is then unknown', async () => {
+    const one = await switching({ set_model: () => ({ subtype: 'success', response: { model: 'claude-opus-5-5' } }), apply_flag_settings: null });
+    const heard: unknown[] = [];
+    const switched = one.input.switchModel(one.stored(), { model: { requested: { id: 'claude-opus-5-5' }, id: 'claude-opus-5-5' }, effort: 'high' }, guard(), (...args) => heard.push(args));
+
+    await tick();
+    await tick();
+    one.fire(CONTROL_MS);
+    await expect(switched).rejects.toThrow('Claude did not answer apply_flag_settings within 10 seconds; its outcome is unknown.');
+    expect(heard).toEqual([[{ model: { requested: { id: 'claude-opus-5-5' }, id: 'claude-opus-5-5' } }, 'claude-opus-5-5']]);
+  });
+
+  it('writes nothing when the input is not reserved, the guard refuses, or the launch is not followed', async () => {
+    const asked: Record<string, unknown>[] = [];
+    const one = await switching({ apply_flag_settings: (request) => (asked.push(request), { subtype: 'success' }) });
+    const to = { effort: 'high' };
+
+    await expect(one.input.switchModel(one.stored(), to, guard(null, 'A message is being sent.'), () => {})).rejects.toThrow('A message is being sent.');
+    await expect(one.input.switchModel(one.stored(), to, guard('The session has ended.'), () => {})).rejects.toThrow('The session has ended.');
+    one.setStored({ launchId: 'L2' });
+    await expect(one.input.switchModel(one.stored(), to, guard(), () => {})).rejects.toThrow('Volant Code is not following this session yet');
+    expect(asked).toEqual([]);
+  });
+});

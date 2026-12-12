@@ -1,7 +1,7 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { itemHarness } from '@volant/domain/transitions/starts';
-import { adoptIdentity, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
+import { adoptIdentity, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/harness';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from '@volant/domain/transitions/observation';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
@@ -229,7 +229,8 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
 
   switch (event.type) {
     case 'mode-switch':
-      // Applied by `applyModeSwitch`, which the flow calls for it.
+    case 'model-switched':
+      // Applied by `applyModeSwitch` and `applyModelSwitched`, which the flow calls for them.
       return { fact: null };
     case 'state-observed': {
       if (session === null) {
@@ -299,6 +300,14 @@ export function applyModeSwitch(store: ObservationStore, context: ObservationCon
   }
 
   return { fact: step.step === 'done' ? { type: 'mode-switched', to: step.to } : step.step === 'failed' ? { type: 'mode-switch-failed', to: step.to, message: step.error } : null };
+}
+
+/** Applies a switch of a session's model, effort or speed its harness took (`modelSwitched`); returns its History fact. */
+export function applyModelSwitched(store: ObservationStore, context: ObservationContext, event: Extract<ObservationEvent, { type: 'model-switched' }>): { fact: SessionFact | null } {
+  const changes = modelSwitched(store.sessions.session(event.sessionId), event);
+
+  write(store, context, changes.steps);
+  return { fact: changes.fact };
 }
 
 /** Applies a session's start as its harness reported it; refuses one for a session the store does not hold. */

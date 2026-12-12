@@ -59,7 +59,7 @@ import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { pageUploadRoute, UPLOADS } from './conversation/uploads.js';
 import { pageResumeRoute, pageSessionStopRoute } from './sessions/pageResume.js';
-import { interruptRoute, ModeSwitch, switchModeRoute } from './sessions/modeSwitch.js';
+import { interruptRoute, ModeSwitch, switchModelRoute, switchModeRoute } from './sessions/modeSwitch.js';
 import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
 import { PermissionAnswers, permissionAnswerRoutes } from './conversation/permissions.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
@@ -661,7 +661,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       new Map(
         registered.all().map(([id, kind]) => [
           id,
-          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, harnessTitle: titles.harnessTitle, viewChanged: () => conversation.sessionsChanged(), permissionEnded: (sessionId, request, end) => conversation.permissionEnded(sessionId, request, end), delivery, undelivered: (id, error) => conversation.undelivered(id, error), log }),
+          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, harnessTitle: titles.harnessTitle, viewChanged: () => conversation.sessionsChanged(), permissionEnded: (sessionId, request, end) => conversation.permissionEnded(sessionId, request, end), delivery, undelivered: (id, error) => conversation.undelivered(id, error), modelSwitched: (sessionId, launchId, to, resolved) => { flow.send({ type: 'model-switched', sessionId, launchId, to, resolved }); conversation.sessionsChanged(); }, log }),
         ]),
       ),
     conversations: store.conversations,
@@ -686,6 +686,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pick: (workItemId, sessionId) => flow.pickSession(workItemId, sessionId),
     ending: (sessionId) => (services.lanes.pending(sessionId, ENDS) ? services.lanes.enter(sessionId, 'send').then((hold) => hold.release()) : null),
     harnessView,
+    models: (harness) => ({ label: registered.get(harness)?.label ?? harness, list: services.detection.modelList(harness) }),
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,
@@ -809,6 +810,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
     pageSessionStopRoute((workItemId, sessionId) => flow.send({ type: 'stop', workItemId, sessionId }).refused),
     interruptRoute((scope) => conversation.interrupt(scope), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
+    switchModelRoute((scope, launch, to) => conversation.switchModel(scope, launch, to), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
     switchModeRoute(
       new ModeSwitch({
         session: (id) => store.sessions.session(id),

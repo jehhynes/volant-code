@@ -1,7 +1,8 @@
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import { STANDARD_SPEED } from '@volant/shared/models';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import type { ContextParts, ContextView, NativeRequest, HarnessContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
@@ -10,7 +11,7 @@ import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
-import type { AppServerRunner } from '../app-server/appServerRunner.js';
+import type { AppServerRunner, TurnOverrides } from '../app-server/appServerRunner.js';
 import { settingsDifferences, threadSettings } from '../app-server/threadSettings.js';
 import type { ThreadSettings } from '../app-server/threadSettings.js';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
@@ -116,6 +117,17 @@ export interface CodexConversationDeps {
   /** An approval ended (design §3.3): the server notes it and releases the messages it held. */
   permissionEnded?(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
   harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void;
+  /** A switch of the session's model, effort or speed went with its message's `turn/start`: the server records it. */
+  modelSwitched?(sessionId: string, launchId: string | null, to: ModelSwitch, resolved: string | null): void;
+}
+
+/** A switch as a `turn/start` carries it: the model's ID, the effort, and the service tier, null for the standard one (M193). */
+export function turnOverrides(to: ModelSwitch): TurnOverrides {
+  return {
+    ...(to.model?.id == null ? {} : { model: to.model.id }),
+    ...(to.effort == null ? {} : { effort: to.effort }),
+    ...(to.speed === undefined ? {} : { serviceTier: to.speed === null || to.speed === STANDARD_SPEED ? null : to.speed }),
+  };
 }
 
 /** Codex history and structured events, with message confirmation by client ID. No terminal or transcript parsing. */
@@ -157,10 +169,45 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #current = new Map<string, ThreadSettings>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
+  /** Each session's switch of its model, effort or speed waiting for its next message, with the launch it was asked under. */
+  #switches = new Map<string, { launch: string | null; to: ModelSwitch; sending?: boolean }>();
   /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
   #interrupts = new Map<string, () => void>();
   readonly #unlisten: () => void;
   #closed = false;
+  /**
+   * A thread switches its model, effort and service tier on a `turn/start`, from that turn on (M193): a switch waits in memory for the session's
+   * next message and goes with it; a server restart drops it, and the session runs as before.
+   */
+  readonly models: ModelSwitching = {
+    switches: () => ({ model: true, effort: true, speed: true }),
+    running: (session) => {
+      const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session) ?? undefined;
+
+      return settings === undefined ? null : { model: settings.model, effort: settings.effort, speed: settings.serviceTier === 'default' ? STANDARD_SPEED : settings.serviceTier };
+    },
+    pending: (session) => this.#pendingSwitch(session)?.to ?? null,
+    switch: (session, to) => {
+      // Codex takes no null model or effort (M193): a default it cannot name stays as it is.
+      if (to.model !== undefined && to.model.id === null) return Promise.reject(new Error('Codex names no default model here; pick a model.'));
+      if (to.effort === null) return Promise.reject(new Error("Codex cannot go back to this model's default effort here; pick an effort."));
+
+      const before = this.#pendingSwitch(session)?.to ?? {};
+
+      this.#switches.set(session.id, { launch: session.launchId ?? null, to: { ...before, ...to } });
+      this.deps.viewChanged();
+      return Promise.resolve('pending');
+    },
+    undo: (session) => {
+      if (this.#pendingSwitch(session)?.sending === true) throw new Error('The switch is on its way with your message; switch again to change it.');
+
+      const had = this.#pendingSwitch(session) !== undefined;
+
+      this.#switches.delete(session.id);
+      if (had) this.deps.viewChanged();
+      return had;
+    },
+  };
 
   constructor(private readonly deps: CodexConversationDeps) {
     this.#unlisten = deps.appServer.listen(event => this.#event(event));
@@ -170,6 +217,12 @@ export class CodexConversationAdapter implements ConversationAdapter {
       blocker: (session) => this.#blocker(session),
       answer: (session, id, answer, from, guard) => this.#answerApproval(session, id, answer, from, guard),
     };
+  }
+  /** The session's pending switch, when it was asked under the launch the session runs now. */
+  #pendingSwitch(session: Session): { launch: string | null; to: ModelSwitch; sending?: boolean } | undefined {
+    const pending = this.#switches.get(session.id);
+
+    return pending !== undefined && pending.launch === (session.launchId ?? null) ? pending : undefined;
   }
   supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
@@ -675,7 +728,20 @@ export class CodexConversationAdapter implements ConversationAdapter {
           text = `$${text.slice(1)}`;
         }
         this.deps.store.conversations.updateMessage(message.id, { pastedAt: this.deps.now() });
-        await this.deps.runner.send(session.nativeSessionId!, message.id, text, attachments, undefined, check);
+        // A pending switch goes with this message; an unknown outcome keeps it, so the next message sends the same values again.
+        const switching = this.#pendingSwitch(this.deps.store.sessions.session(session.id) ?? session);
+
+        if (switching !== undefined) switching.sending = true;
+        try {
+          await this.deps.runner.send(session.nativeSessionId!, message.id, text, attachments, undefined, check, ...(switching === undefined ? [] : [turnOverrides(switching.to)]));
+        } finally {
+          if (switching !== undefined) switching.sending = false;
+        }
+        if (switching !== undefined) {
+          if (this.#switches.get(session.id) === switching) this.#switches.delete(session.id);
+          this.deps.modelSwitched?.(session.id, switching.launch, switching.to, null);
+          this.deps.viewChanged();
+        }
         done({ delivery: 'sent' });
       } catch (error) {
         if (holding.hold !== null && error instanceof AppServerError && error.notSent) {

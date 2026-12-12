@@ -151,17 +151,27 @@ export function effortArgs(effort: string | null | undefined): string[] {
 }
 
 /**
+ * The model a resume passes: the one the session recorded, at its start or by its latest switch, since Claude starts a resumed process on its
+ * flags and a switch does not survive `--resume` (claude-code.md M192); none for the harness's default or a session from before choices were
+ * recorded.
+ */
+export function resumeModel(session: Pick<Session, 'requested' | 'launched'>): string | null {
+  return session.requested == null ? null : (session.launched ?? null);
+}
+
+/**
  * A promptless resume, which reads as idle until the operator types. Claude resends the start's system prompt until a
  * compaction, which renders it again from this process's flags, so the resume appends `codeModePrompt`; the contract hook
- * restores the contract after a compaction. It passes no `--model`, so Claude keeps the model the session last ran with, and the effort it
- * launched with, which Claude takes from each process's flags. `codeMode` false resumes one that ran without Code Mode.
+ * restores the contract after a compaction. It passes the model and effort the session recorded (`resumeModel`), which Claude takes from each
+ * process's flags. `codeMode` false resumes one that ran without Code Mode.
  */
-export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode = true, effort: string | null = null): string[] {
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode = true, effort: string | null = null, model: string | null = null): string[] {
   return [
     '--resume',
     nativeSessionId,
     '--permission-mode',
     permissionMode,
+    ...(model === null ? [] : ['--model', model]),
     ...effortArgs(effort),
     '--append-system-prompt',
     codeModePrompt(artifacts),
@@ -417,14 +427,14 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   /**
-   * Resumes an ended session in the holder with a new launch; the session keeps the mode and permission mode it started with, and Claude keeps
-   * its model. A session started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so
+   * Resumes an ended session in the holder with a new launch; the session keeps the mode and permission mode it started with, and the model and
+   * effort it recorded. A session started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so
    * with `fresh`, its contract, name and model, it starts again under its session ID with no prompt. One whose record says it ran without Code Mode resumes
    * without it. A spawn whose answer was lost resumes
    * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'requested' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,
@@ -440,7 +450,7 @@ export class CodeModeRunner implements SessionRunner {
     const codeMode = heldOf(session)?.codeMode !== false;
     const args = again
       ? codeModeStartArgs({ permissionMode, name: fresh.name, model: fresh.model, effort: session.effort ?? null, contract: fresh.contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
-      : codeModeResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode, session.effort ?? null);
+      : codeModeResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode, session.effort ?? null, resumeModel(session));
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 
     if ('error' in spawned) {

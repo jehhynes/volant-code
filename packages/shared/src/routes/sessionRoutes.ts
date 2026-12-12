@@ -8,6 +8,8 @@ import type { Schema } from './schema.js';
 import { sessionModeSchema } from '../sessionMode.js';
 import type { SessionMode } from '../sessionMode.js';
 import { permissionCardSchema } from '../conversation/permission.js';
+import { modelRefSchema } from '../models.js';
+import type { ModelRef, SwitchFields } from '../models.js';
 import type { PermissionCard } from '../conversation/permission.js';
 
 /**
@@ -60,6 +62,23 @@ export interface SessionView {
   readonly earlier?: EarlierReply;
   /** The modes the session runs in, from its harness's view. */
   readonly modes: SessionModesView;
+  /** The model it runs, for the composer's chip; absent from an earlier build and for a session its harness switches no model of. */
+  readonly model?: SessionModelView;
+}
+
+/**
+ * A running session's model for the composer's chip: what it runs (an ID, null for the harness's default; a null effort or speed the model's
+ * own), the reference the session recorded while it still runs it, which fields it can switch now or why none (`readOnly`), and a switch its
+ * harness keeps for the next message.
+ */
+export interface SessionModelView {
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly speed: string | null;
+  readonly requested: Readonly<ModelRef> | null;
+  readonly switches: Readonly<SwitchFields> | null;
+  readonly readOnly: string | null;
+  readonly pending: { readonly model?: Readonly<ModelRef>; readonly effort?: string | null; readonly speed?: string | null } | null;
 }
 
 /**
@@ -144,6 +163,17 @@ const sessionView = viewOf<SessionView>({
   activity: absentOr(stringSchema),
   earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only')),
   modes,
+  model: absentOr(
+    viewOf<SessionModelView>({
+      model: nullOr(stringSchema),
+      effort: nullOr(stringSchema),
+      speed: nullOr(stringSchema),
+      requested: nullOr(modelRefSchema),
+      switches: nullOr(objectOf<SwitchFields>({ model: booleanSchema, effort: booleanSchema, speed: booleanSchema })),
+      readOnly: nullOr(stringSchema),
+      pending: nullOr(viewOf<NonNullable<SessionModelView['pending']>>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(stringSchema)), speed: absentOr(nullOr(stringSchema)) })),
+    }),
+  ),
 });
 
 /**

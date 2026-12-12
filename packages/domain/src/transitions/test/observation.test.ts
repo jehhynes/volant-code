@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, WorkItem } from '../../model.js';
-import { adoptIdentity, idleRelease, limitFound, observeState, sessionEnded } from '../observation.js';
+import { adoptIdentity, idleRelease, limitFound, modelSwitched, observeState, sessionEnded } from '../observation.js';
+import { sessionLine } from '../sessionHistory.js';
 import type { StateRecords } from '../observation.js';
 
 // The transitions run on records built here: no store, no settings, no rig.
@@ -129,5 +130,24 @@ describe('a session that waited on a prompt before it started', () => {
 
     expect(running[0]).toMatchObject({ patch: { state: 'running', turnAt: NOW } });
     expect(running).toContainEqual({ type: 'work', item: finished, step: { type: 'status', patch: { status: 'running', error: null } } });
+  });
+});
+
+describe('a switch of the model a harness took', () => {
+  const names = { name: 'session 3', mode: '', continues: null };
+
+  it("writes only the fields switched as the session's choice, and words the History entry with the model the harness answered", () => {
+    const switched = modelSwitched(session({ launchId: 'L1' }), { type: 'model-switched', sessionId: 's1', launchId: 'L1', to: { model: { requested: { follow: 'sonnet' }, id: 'sonnet' }, effort: null }, resolved: 'claude-sonnet-5-5' });
+
+    expect(switched.steps).toEqual([{ type: 'session', sessionId: 's1', patch: { requested: { follow: 'sonnet' }, launched: 'sonnet', effort: null } }]);
+    expect(sessionLine(switched.fact!, names, 0).text).toBe('Session 3 switched to claude-sonnet-5-5, effort default from its next turn');
+    expect(sessionLine({ type: 'model-switched', model: null, speed: 'priority' }, names, 0).text).toBe('Session 3 switched to its default model, speed priority from its next turn');
+  });
+
+  it('changes nothing for a session gone or running under another launch', () => {
+    const event = { type: 'model-switched' as const, sessionId: 's1', launchId: 'L1', to: { effort: 'high' }, resolved: null };
+
+    expect(modelSwitched(session({ launchId: 'L2' }), event)).toEqual({ steps: [], fact: null });
+    expect(modelSwitched(null, event)).toEqual({ steps: [], fact: null });
   });
 });

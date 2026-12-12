@@ -483,7 +483,7 @@ export interface SessionRunner {
    * confirm the spawn, which may have run.
    */
   resumeHeld?(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'requested' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
     launchId?: string,

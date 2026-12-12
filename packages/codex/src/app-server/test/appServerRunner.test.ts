@@ -54,10 +54,10 @@ describe("a thread's start settings", () => {
     const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
     const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto' }) });
-    expect(runner.startSettings({ ...(session as object), nativeSessionId: 'thread-9' } as never)).toEqual({ model: null, effort: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });
+    expect(runner.startSettings({ ...(session as object), nativeSessionId: 'thread-9' } as never)).toEqual({ model: null, effort: null, serviceTier: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });
     await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'vc-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: 'n' } as never);
     await runner.configure(session);
-    expect(runner.startSettings(session)).toEqual({ model: 'gpt-a', effort: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' });
+    expect(runner.startSettings(session)).toEqual({ model: 'gpt-a', effort: null, serviceTier: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' });
   });
 });
 
@@ -78,5 +78,27 @@ describe('a start whose app-server cannot run', () => {
     expect(other).toEqual({ error: expect.any(String) });
     expect(JSON.stringify(other)).not.toContain(program);
     expect(logs.filter((line) => line.includes(program))).toHaveLength(2);
+  });
+});
+
+describe('a turn that carries a switch (M193)', () => {
+  it("sends the switch on turn/start and moves the thread's start settings to it, back when Codex refuses the turn", async () => {
+    let refuse = false;
+    const request = vi.fn(async (method: string, _params?: Json): Promise<Json> => {
+      if (method === 'turn/start' && refuse) throw new AppServerError('Codex refused it.', true);
+      return method === 'thread/start' ? { thread: { id: 'thread-1' }, model: 'gpt-a', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: { type: 'dangerFullAccess' } } : {};
+    });
+    const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+    const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
+    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], sessionByNative: () => session, created: () => {}, instructions: () => '', state: () => {}, now: () => 0 });
+
+    await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'vc-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: '' } as never);
+    refuse = true;
+    await expect(runner.send('thread-1', 'm1', 'hi', [], 'D:/repo', undefined, { model: 'gpt-b', effort: 'high' })).rejects.toThrow('Codex refused it.');
+    expect(runner.startSettings(session)).toMatchObject({ model: 'gpt-a', effort: null });
+    refuse = false;
+    await runner.send('thread-1', 'm2', 'hi', [], 'D:/repo', undefined, { model: 'gpt-b', effort: 'high', serviceTier: null });
+    expect(request).toHaveBeenLastCalledWith('turn/start', expect.objectContaining({ threadId: 'thread-1', model: 'gpt-b', effort: 'high', serviceTier: null }), undefined);
+    expect(runner.startSettings(session)).toMatchObject({ model: 'gpt-b', effort: 'high' });
   });
 });

@@ -1,10 +1,11 @@
 import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
 import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
 import type { IdentityChange, LiveState, ObservedSession, HarnessEvent, HarnessSessionView, SwitchStep } from '../contract/harness.js';
+import type { ModelSwitch } from '../contract/conversation.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
 import { backoff, limitFor, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
-import type { SessionObservation } from './sessionHistory.js';
+import type { SessionFact, SessionObservation } from './sessionHistory.js';
 
 /**
  * Session observations: what a harness observed of its sessions, and the usage limits their turns ended
@@ -24,7 +25,31 @@ export type ObservationEvent =
   /** The server did not continue a session waiting on its limit, because the operator acted in its terminal since. */
   | { type: 'limit-skipped'; sessionId: string; reason: string }
   /** A step of a switch of the session's mode, as its harness reports it (`HarnessKind.switchMode`). */
-  | { type: 'mode-switch'; sessionId: string; step: SwitchStep };
+  | { type: 'mode-switch'; sessionId: string; step: SwitchStep }
+  /** The session's harness took a switch of its model, effort or speed under `launchId` (`ConversationPorts.modelSwitched`). */
+  | { type: 'model-switched'; sessionId: string; launchId: string | null; to: ModelSwitch; resolved: string | null };
+
+/**
+ * A switch its harness took, written on the session as its model choice now (`requested`, `launched`, `effort`, `speed`, each only when
+ * switched), which every resume and fresh start reads, with its History fact; nothing for a session gone or running under another launch.
+ */
+export function modelSwitched(session: Session | null, event: Extract<ObservationEvent, { type: 'model-switched' }>): { steps: SessionStep[]; fact: SessionFact | null } {
+  if (session === null || (session.launchId ?? null) !== event.launchId) {
+    return { steps: [], fact: null };
+  }
+
+  const { to } = event;
+  const patch = {
+    ...(to.model === undefined ? {} : { requested: to.model.requested, launched: to.model.id }),
+    ...(to.effort === undefined ? {} : { effort: to.effort }),
+    ...(to.speed === undefined ? {} : { speed: to.speed }),
+  };
+
+  return {
+    steps: [{ type: 'session', sessionId: session.id, patch }],
+    fact: { type: 'model-switched', ...(to.model === undefined ? {} : { model: event.resolved ?? to.model.id }), ...(to.effort === undefined ? {} : { effort: to.effort }), ...(to.speed === undefined ? {} : { speed: to.speed }) },
+  };
+}
 
 /** Whether an observation read from `launchId` is about the launch the session runs under now; one without a launch is. */
 export function ofLaunch(session: Pick<Session, 'launchId'>, launchId: string | undefined): boolean {

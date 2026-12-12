@@ -1,6 +1,8 @@
 // The page's input to the session it shows: an answer to a native request, a resume, a stop of an earlier session still running, a key on the prompt its
 // terminal shows, the console's stream and keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // Send is declared in conversationRoutes.ts, and the prompt, the context details and the commands in sessionRoutes.ts.
+import { switchRequestSchema } from '../models.js';
+import type { SwitchRequest } from '../models.js';
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
 import type { Route, StreamRoute, UploadRoute } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
@@ -95,6 +97,26 @@ export const SWITCH_MODE: Route<SwitchMode, { switched: true }> = {
     objectOf<SwitchMode>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, to: sessionModeSchema, endsBackgroundWork: absentOr(booleanSchema) }),
   ),
   response: objectOf<{ switched: true }>({ switched: trueSchema }),
+  access: { localOnly: false, scope: 'session' },
+  timeoutMs: SWITCH_MS,
+};
+
+export type SwitchModel = { scopeGen: number; opId: string; sessionId: string; launch: string | null; to: SwitchRequest | null };
+
+/**
+ * Switches the page's session's model, effort or speed within the session (`to`'s fields; a null effort or speed is the model's own), or with
+ * `to` null drops the switch its harness keeps for the next message. `confirmed`: the harness took it; `pending`: it goes with the next message;
+ * `undone`. 409 with why not, such as a session in a mode that switches nothing here, another launch, or an effort the model does not take. A
+ * repeated `opId` answers the first result.
+ */
+export const SWITCH_MODEL: Route<SwitchModel, { switched: 'confirmed' | 'pending' | 'undone' }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}switch-model`,
+  input: expecting(
+    'Expected {pageKey, scopeGen, opId, sessionId, launch, to}.',
+    objectOf<SwitchModel>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), to: nullOr(switchRequestSchema) }),
+  ),
+  response: objectOf<{ switched: 'confirmed' | 'pending' | 'undone' }>({ switched: oneOf('confirmed', 'pending', 'undone') }),
   access: { localOnly: false, scope: 'session' },
   timeoutMs: SWITCH_MS,
 };

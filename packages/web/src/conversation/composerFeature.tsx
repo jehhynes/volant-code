@@ -27,6 +27,7 @@ import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
+import { modelChip } from './modelChip.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
@@ -214,6 +215,7 @@ export function composerFeature(
   const replies = (): boolean => talks() && other() === null;
   const list = composerList(store, server, session, connection, selection, editing);
   const meter = contextMenu(store, server, session, connection, meterHost, signal);
+  const models = modelChip(store, server, session, connection);
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
@@ -398,6 +400,7 @@ export function composerFeature(
           attach: replies(),
           send: canSend(),
           meter: meter.meter(replies(), (error) => refuse(workItemId, error)),
+          model: spec === null ? models.chip() : null,
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
           label: spec?.label ?? 'Message',
@@ -975,6 +978,7 @@ export function composerFeature(
       showError(error);
       list.close();
       meter.reset();
+      models.reset();
     }
 
     // Dictation stops, with why, when the session can no longer take a message; not while the page is offline, since its words go into the box.
@@ -988,6 +992,7 @@ export function composerFeature(
     }
 
     meter.follow(replies());
+    models.follow();
     draw();
   };
 
@@ -998,7 +1003,7 @@ export function composerFeature(
   session.subscribe((next, before) => next.items !== before.items && settlePending());
   for (const one of [connection, kinds]) one.subscribe(() => followShown());
   // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
-  for (const one of [slice, list, meter, files, cards, newSession]) one.subscribe(() => draw());
+  for (const one of [slice, list, meter, models, files, cards, newSession]) one.subscribe(() => draw());
   // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
   // kept, unless its Stop already turned the mic off and the last words are still to come.
   let listing = layout.listing();

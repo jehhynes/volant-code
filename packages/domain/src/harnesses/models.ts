@@ -1,4 +1,5 @@
-import type { Generations, HarnessModel, HarnessModels, ModelChoice, ModelPreference, ModelRef, ShownModel, ShownRule } from '@volant/shared/models';
+import type { Generations, HarnessModel, HarnessModels, ModelChoice, ModelPreference, ModelRef, RunningModel, ShownModel, ShownRule, SwitchFields, SwitchRequest } from '@volant/shared/models';
+import type { ModelSwitch } from '../contract/conversation.js';
 
 /**
  * What a session in `harness` launches with: the model, effort and speed each from the first of `layers` that sets it, after leaving out layers
@@ -36,6 +37,50 @@ function runsOn(requested: ModelRef, launched: string | null, models: readonly H
   const entry = models.find((one) => one.id === launched);
 
   return entry?.alias === true ? models.find((one) => one.family === entry.family && one.alias !== true) : entry;
+}
+
+/**
+ * What a switch in a running session sends its harness, checked against the harness's list (`label` names the harness): a field the session
+ * cannot switch now is refused; `'default'` names the list's default model where it has one, else null; an effort or speed is checked against
+ * the model it will run on, as `resolveChoice` checks a start's, and null names that model's own default where the list gives one, since a
+ * harness may have no way to clear one. A model change keeps the running effort and speed only where the new model takes them.
+ */
+export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: SwitchFields, list: Pick<HarnessModels, 'models'> | null, label: string): ModelSwitch | { error: string } {
+  const names = { model: 'its model', effort: 'effort', speed: 'speed' } as const;
+
+  for (const key of ['model', 'effort', 'speed'] as const) {
+    if (ask[key] !== undefined && !fields[key]) return { error: `${label} cannot switch ${names[key]} in this session.` };
+  }
+
+  const models = list?.models ?? [];
+  const id = ask.model === undefined ? running.model : ask.model === 'default' ? (models.find((one) => one.isDefault)?.id ?? null) : launchedId(ask.model, models);
+  const entry = runsOn(ask.model ?? (id === null ? 'default' : { id }), id, models);
+  const level = (kind: 'effort' | 'speed', value: string | null): string | null | { error: string } => {
+    const pick = (one: HarnessModel): readonly string[] => (kind === 'effort' ? one.efforts : one.speeds);
+
+    if (value === null) return (kind === 'effort' ? entry?.defaultEffort : entry?.defaultSpeed) ?? null;
+    if (list === null || (entry === undefined ? models.some((one) => pick(one).includes(value)) : pick(entry).includes(value))) return value;
+
+    return { error: `${entry?.label ?? id ?? label} takes no ${kind} ${value}.` };
+  };
+  const target: ModelSwitch = {};
+
+  if (ask.model !== undefined) target.model = { requested: ask.model, id };
+
+  for (const kind of ['effort', 'speed'] as const) {
+    const asked = ask[kind];
+    // A new model that does not take the running effort or speed runs at its own.
+    const kept = asked === undefined && ask.model !== undefined && fields[kind] && running[kind] !== null && entry !== undefined && !(kind === 'effort' ? entry.efforts : entry.speeds).includes(running[kind]!) ? null : asked;
+
+    if (kept === undefined) continue;
+
+    const value = level(kind, kept);
+
+    if (value !== null && typeof value === 'object') return value;
+    target[kind] = value;
+  }
+
+  return Object.keys(target).length === 0 ? { error: 'Nothing to switch.' } : target;
 }
 
 /** The ID a reference launches; null for the harness's default. */

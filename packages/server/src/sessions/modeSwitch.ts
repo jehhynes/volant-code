@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { HarnessKind, HarnessSessionView, SwitchStep } from '@volant/domain/contract/harness';
 import type { Session, SessionMode } from '@volant/domain/model';
 import { REFUSAL } from '@volant/shared/routes/route';
-import { INTERRUPT, SWITCH_MODE } from '@volant/shared/routes/sessionInputRoutes';
-import type { Interrupt, SwitchMode } from '@volant/shared/routes/sessionInputRoutes';
+import { INTERRUPT, SWITCH_MODE, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
+import type { Interrupt, SwitchMode, SwitchModel } from '@volant/shared/routes/sessionInputRoutes';
+import type { SwitchRequest } from '@volant/shared/models';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
@@ -139,6 +140,21 @@ export function interruptRoute(interrupt: (scope: SessionScope) => Promise<strin
       const why = await interrupt(scope);
 
       return why === null ? { status: 200, body: { interrupted: true } } : { status: 409, body: { error: why } };
+    }),
+  );
+}
+/** The page's `switch-model` route: the conversation service's `switchModel` for the page's session. */
+export function switchModelRoute(
+  switchModel: (scope: SessionScope, launch: string | null, to: SwitchRequest | null) => Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }>,
+  ports: RepeatPorts,
+): RouteHandler {
+  const repeats = new Repeats<{ switched: 'confirmed' | 'pending' | 'undone' }>('switch-model', ports);
+
+  return handleSessionRoute(SWITCH_MODEL, (input: SwitchModel, scope: SessionScope) =>
+    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, JSON.stringify(input.to)], async () => {
+      const result = await switchModel(scope, input.launch, input.to);
+
+      return 'error' in result ? { status: 409, body: { error: result.error } } : { status: 200, body: result };
     }),
   );
 }

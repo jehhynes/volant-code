@@ -231,3 +231,23 @@ describe('ModelPicker', () => {
     expect(menu()).toBeNull();
   });
 });
+
+describe("ModelPicker as a running session's chip", () => {
+  it('reads a switch that waits as the model before an arrow, and leads its list with the note the host gives', () => {
+    show({ scope: 'claude', variant: 'chip', inherited: null, before: 'Opus 5.5', note: <span class="waits">Switching from the next turn.</span>, start: { harness: 'claude', model: { id: 'claude-sonnet-5' }, effort: 'high' } });
+    expect(field()).toBe('Opus 5.5 → Sonnet 5 · High');
+    open();
+    expect(host.querySelector('.mp-lead .waits')?.textContent).toBe('Switching from the next turn.');
+  });
+
+  it('shows a read-only session with a lock, and opens to its reason and the model alone, choosing nothing', () => {
+    show({ scope: 'claude', variant: 'chip', inherited: null, readOnly: 'Switch in its console.', warning: 'Refused.', start: { harness: 'claude', model: { id: 'claude-opus-5-5' } } });
+    expect(host.querySelector('.mp-lock')).not.toBeNull();
+    expect(host.querySelector('.mp-warn')?.getAttribute('title')).toBe('Refused.');
+    open();
+    expect(host.querySelector('.mp-body')?.textContent).toContain('Switch in its console.');
+    expect(host.querySelectorAll('.mp-body button')).toHaveLength(0);
+    expect(host.querySelector('.mp-search')).toBeNull();
+    expect(changes).toEqual([]);
+  });
+});

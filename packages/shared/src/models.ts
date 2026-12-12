@@ -183,3 +183,34 @@ export function modelRefOf(value: unknown): ModelRef | undefined {
 export function storedModelRef(ref: ModelRef): string | { follow: string } {
   return ref === 'default' ? 'default' : 'id' in ref ? ref.id : { follow: ref.follow };
 }
+
+/** The fields a running session can switch, each on its own. */
+export interface SwitchFields {
+  model: boolean;
+  effort: boolean;
+  speed: boolean;
+}
+
+/** What a running session's model, effort and speed are: an ID (null for the harness's default), and null for the model's own effort or speed. */
+export interface RunningModel {
+  model: string | null;
+  effort: string | null;
+  speed: string | null;
+}
+
+/** A switch the page asks for in a running session: each absent field unchanged, a null effort or speed the model's own default. */
+export interface SwitchRequest {
+  model?: ModelRef;
+  effort?: string | null;
+  speed?: string | null;
+}
+
+export const switchRequestSchema: Schema<SwitchRequest> = {
+  parse: (value) => {
+    const parsed = objectOf<SwitchRequest>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(levelSchema)), speed: absentOr(nullOr(levelSchema)) }).parse(value);
+
+    if ('error' in parsed) return parsed;
+
+    return { value: Object.fromEntries(Object.entries(parsed.value).filter(([, one]) => one !== undefined)) as SwitchRequest };
+  },
+};

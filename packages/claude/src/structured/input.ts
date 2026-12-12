@@ -1,9 +1,16 @@
 import { HolderError } from '@volant/holder';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
-import type { DeliveryOutcome, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { DeliveryOutcome, ModelSwitch, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import { initializeAnswer } from './stream.js';
+
+/** A control request's error answer as the chip shows it: its explanation and its code, such as "Unable to validate model (check_failed)". */
+const refusal = (answer: Record<string, unknown>): string =>
+  [answer['error'], answer['error_code']].filter((one) => typeof one === 'string' && one !== '').map((one, index) => (index === 0 ? one : `(${String(one)})`)).join(' ') || 'no reason given';
+
+/** A JSON object's fields, or none for anything else. */
+const object = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 import { userLine } from './runner.js';
 import { CONTROL_MS, SETTLE_MS } from './live.js';
 import type { Live, StructuredSessions } from './live.js';
@@ -192,6 +199,61 @@ export class StructuredInput {
 
       return null;
     } finally {
+      reservation.release();
+    }
+  }
+
+  /**
+   * Switches the followed launch's model and effort (M192), holding the session's input like an answer: `set_model` (`"default"` for the
+   * harness's default), whose error answer is a refusal with its code, then `apply_flag_settings` with the effort (null returns it to the
+   * model's default). Each applies from the next turn, also mid-turn. `switched` hears what Claude took, once, even when the effort then
+   * failed; a request past its deadline has an unknown outcome and is never sent again. Throws why not.
+   */
+  async switchModel(session: Session, to: ModelSwitch, guard: ResolveGuard, switched: (applied: ModelSwitch, resolved: string | null) => void): Promise<void> {
+    const reservation = await guard.reserve();
+
+    if ('refused' in reservation) {
+      throw new Error(reservation.refused);
+    }
+
+    const applied: ModelSwitch = {};
+    let resolved: string | null = null;
+
+    try {
+      const why = guard.check();
+      const current = this.ports.session(session.id) ?? session;
+      const live = why === null ? this.#live(current) : null;
+
+      if (why !== null || live === null) {
+        throw new Error(why ?? NOT_FOLLOWED);
+      }
+
+      if (to.model !== undefined) {
+        const answer = object((await this.ports.sessions.control(live, { subtype: 'set_model', model: to.model.id ?? 'default' }))['response']);
+
+        if (answer['subtype'] !== 'success') {
+          throw new Error(`Claude refused ${to.model.id ?? 'its default model'}: ${refusal(answer)}`);
+        }
+
+        applied.model = to.model;
+        resolved = typeof object(answer['response'])['model'] === 'string' ? (object(answer['response'])['model'] as string) : null;
+      }
+
+      if (to.effort !== undefined) {
+        const recheck = guard.check();
+
+        if (recheck !== null) throw new Error(recheck);
+
+        const answer = object((await this.ports.sessions.control(live, { subtype: 'apply_flag_settings', settings: { effortLevel: to.effort } }))['response']);
+
+        if (answer['subtype'] !== 'success') {
+          throw new Error(`Claude refused effort ${to.effort ?? 'default'}: ${refusal(answer)}`);
+        }
+
+        applied.effort = to.effort;
+      }
+    } finally {
+      if (Object.keys(applied).length > 0) switched(applied, resolved);
       reservation.release();
     }
   }

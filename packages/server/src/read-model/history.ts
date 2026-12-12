@@ -809,6 +809,10 @@ const FIELD_NAMES: Record<PlainField, string> = {
   branch: 'Branch',
   linkedBy: 'Linked by',
   mentioned: 'Named in the ticket',
+  requested: 'Model asked for',
+  launched: 'Model ID',
+  effort: 'Effort',
+  speed: 'Speed',
 };
 
 /** The words for the coded values of fields that have them. */

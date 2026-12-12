@@ -57,6 +57,14 @@ describe('the session event', () => {
     expect(hello !== null && 'value' in hello ? (hello.value as { sessions?: unknown[] }).sessions : hello).toEqual([{ ...beforeModes, modes: none }]);
   });
 
+  it("takes a session's model for the chip, a switch that waits included, and refuses a malformed one", () => {
+    const model = { model: 'gpt-6.2-sol', effort: 'high', speed: null, requested: { follow: 'gpt-sol' }, switches: { model: true, effort: true, speed: true }, readOnly: null, pending: { effort: null, speed: 'priority' } };
+
+    expect(decoded({ ...older, model })).toEqual({ value: { type: 'session', session: { ...older, model } } });
+    expect(decoded({ ...older, model: { ...model, requested: 'opus' } })).toMatchObject({ error: expect.stringMatching(/^session: session: model: requested/) as string });
+    expect(decoded({ ...older, model: { ...model, switches: { model: true } } })).toMatchObject({ error: expect.stringMatching(/^session: session: model: switches/) as string });
+  });
+
   it('refuses a session whose permission card, modes or other field the page reads is malformed', () => {
     const malformed: Array<[string, unknown]> = [
       ['permissions: [0] decisions: [0] kind', { ...older, permissions: [{ ...card, decisions: [{ id: 'd1', kind: 'allow-session', label: 'Allow' }] }] }],

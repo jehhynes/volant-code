@@ -16,7 +16,7 @@ import type { HistoryFact } from '@volant/domain/transitions/facts';
 import { HOLDER_STOPPED, LIMIT_TIMED_OUT, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE } from '@volant/domain/transitions/observation';
 import type { FlowView, ObservationEvent } from '@volant/domain/transitions/observation';
 import { isStartEvent } from '@volant/domain/transitions/sessionStart';
-import { applyDoneChecked, applyLimitsDue, applyModeSwitch, applyObservation, applyStart, applyStop, applyStopResult } from '../transitions/observationStore.js';
+import { applyDoneChecked, applyLimitsDue, applyModeSwitch, applyModelSwitched, applyObservation, applyStart, applyStop, applyStopResult } from '../transitions/observationStore.js';
 import type { ObservationContext } from '../transitions/observationStore.js';
 import { SESSION_ENDED_MESSAGE, SESSION_ENDED_WITHOUT_APPROVAL, TURN_ENDED_WITHOUT_APPROVAL } from '../transitions/statusStore.js';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
@@ -286,6 +286,9 @@ class Flow {
         this.fact = result.fact;
         return;
       }
+      case 'model-switched':
+        this.fact = applyModelSwitched(store, writes, event).fact;
+        return;
       case 'report': {
         const session = store.sessions.session(event.sessionId);
         if (session === null) throw new Refusal(`Unknown session ${event.sessionId}.`);

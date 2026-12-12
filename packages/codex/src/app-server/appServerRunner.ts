@@ -57,6 +57,13 @@ export interface AppServerRunnerDeps {
   now(): number;
 }
 
+/** A switch of a thread's model, effort or service tier that a `turn/start` carries; a null tier is the standard one (M193). */
+export interface TurnOverrides {
+  model?: string;
+  effort?: string;
+  serviceTier?: string | null;
+}
+
 /** A plan usage window as `account/rateLimits/updated` gives it: length in minutes, the limit when not the default, share used and reset time. */
 export interface UsageWindow {
   minutes: number | null;
@@ -428,9 +435,29 @@ export class AppServerRunner implements SessionRunner {
     return turns;
   }
 
-  async send(threadId: string, clientId: string, text: string, attachments: Json[] = [], cwd?: string, check?: () => string | null): Promise<void> {
+  /**
+   * Starts a turn with the message, or adds it to the running one. `overrides`, a switch of the thread's model, effort or service tier, apply
+   * from this turn on (M193); the thread's baseline for settings changed outside Volant Code moves to them before the request, since Codex
+   * reports the new settings before it answers, and back when the request is refused or not sent.
+   */
+  async send(threadId: string, clientId: string, text: string, attachments: Json[] = [], cwd?: string, check?: () => string | null, overrides?: TurnOverrides): Promise<void> {
     const session = this.deps.sessionByNative?.(threadId) ?? this.deps.sessions().find(s => s.nativeSessionId === threadId);
-    await this.deps.appServer.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments] }, check);
+    const before = this.#started.get(threadId);
+    const base = overrides === undefined ? null : (before ?? (session === undefined || session === null ? null : this.startSettings(session)));
+
+    if (overrides !== undefined && base !== null) {
+      this.#started.set(threadId, { ...base, ...(overrides.model === undefined ? {} : { model: overrides.model }), ...(overrides.effort === undefined ? {} : { effort: overrides.effort }) });
+    }
+
+    try {
+      await this.deps.appServer.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments], ...overrides }, check);
+    } catch (error) {
+      if (base !== null && error instanceof AppServerError && (error.refused || error.notSent)) {
+        if (before === undefined) this.#started.delete(threadId);
+        else this.#started.set(threadId, before);
+      }
+      throw error;
+    }
   }
 
   async observe(sessions: Session[]): Promise<Awaited<ReturnType<SessionRunner['observe']>>> {

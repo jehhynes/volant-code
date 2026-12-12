@@ -3,6 +3,7 @@ import type { DeliveryEvidence } from '../conversation/delivery.js';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { ContextView, NativeRequest, HarnessContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { ModelRef, RunningModel, SwitchFields } from '@volant/shared/models';
 import type { LogLevel } from './log.js';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
 
@@ -237,6 +238,36 @@ export interface ConversationAdapter {
   prompts?: TerminalPrompts;
   /** The tool calls its sessions' agents wait on the operator to allow, for a harness whose sessions ask for permission. */
   permissions?: PermissionRequests;
+  /** Switches a running session's model, effort or speed, for a harness whose sessions switch in some mode. */
+  models?: ModelSwitching;
+}
+
+/** A switch a harness is sent for a running session: each absent field unchanged, a null effort or speed the model's own default. */
+export interface ModelSwitch {
+  /** What the operator chose, and the ID it launches: null for the harness's default. */
+  model?: { requested: ModelRef; id: string | null };
+  effort?: string | null;
+  speed?: string | null;
+}
+
+/** A harness's switch of a running session's model, effort and speed within the session, from its next turn. */
+export interface ModelSwitching {
+  /** The fields the session can switch now, or why it can switch none, as a terminal mode that switches only by its own command. */
+  switches(session: Session): SwitchFields | { readOnly: string };
+  /**
+   * What the harness last reported the session runs with, where that report is authoritative; null fields where it says nothing, for the server
+   * to take from the session's record.
+   */
+  running(session: Session): RunningModel | null;
+  /** For a harness that keeps a switch for the session's next message: the switch it has not sent yet, or null. */
+  pending?(session: Session): ModelSwitch | null;
+  /**
+   * Asks for a switch, holding the session's input like an answer (`guard.reserve`) where it writes to the session: applied at once and
+   * `confirmed`, or kept for the session's next message, `pending`; throws why not. Each confirmed switch goes to `ConversationPorts.modelSwitched`.
+   */
+  switch(session: Session, to: ModelSwitch, guard: ResolveGuard): Promise<'confirmed' | 'pending'>;
+  /** Drops the pending switch, with `pending`; false when there was none; throws why not, as while its message is on its way. */
+  undo?(session: Session): boolean;
 }
 
 /** A harness's permission requests and answers (design §4.2), for a harness whose sessions ask the operator to allow tool calls. */
@@ -292,6 +323,11 @@ export interface ConversationPorts {
    * conversation, its answers reopen and its text goes back to the composers showing the session, as for a message not sent.
    */
   undelivered(messageId: string, error: string): void;
+  /**
+   * The harness took a switch of the session's model, effort or speed under `launchId`, from its next turn; `resolved` is the model ID it
+   * answered, where it answers one. The server records it on the session.
+   */
+  modelSwitched(sessionId: string, launchId: string | null, to: ModelSwitch, resolved: string | null): void;
   log(line: string, level?: LogLevel): void;
 }
 

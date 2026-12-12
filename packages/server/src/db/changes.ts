@@ -9,7 +9,7 @@ export interface ChangeOwner {
 }
 
 /** A field History words as `field: before → after`, as it did each field it had no words for. */
-export type PlainField = 'ref' | 'number' | 'repo' | 'url' | 'repoRoot' | 'source' | 'sourceKey' | 'adhocKey' | 'model' | 'harness' | 'titleOrigin' | 'lastHarnessName' | 'name' | 'icon' | 'letter' | 'color' | 'reports' | 'focus' | 'branch' | 'linkedBy' | 'mentioned';
+export type PlainField = 'ref' | 'number' | 'repo' | 'url' | 'repoRoot' | 'source' | 'sourceKey' | 'adhocKey' | 'model' | 'harness' | 'titleOrigin' | 'lastHarnessName' | 'name' | 'icon' | 'letter' | 'color' | 'reports' | 'focus' | 'branch' | 'linkedBy' | 'mentioned' | 'requested' | 'launched' | 'effort' | 'speed';
 
 /**
  * What an event changed that History shows, recorded by the store's write that made it. A field's change says its value before and
@@ -149,7 +149,7 @@ export function sessionChanges(before: Session, after: Session, ticketId: number
       detail: before.outcomeDetail === after.outcomeDetail ? null : after.outcomeDetail,
     }),
     ...when(before.released !== after.released, { ...owner, type: 'released', released: after.released }),
-    ...plain('session', owner, before, after, ['reports']),
+    ...plain('session', owner, before, after, ['reports', 'requested', 'launched', 'effort', 'speed']),
   ];
 }
 

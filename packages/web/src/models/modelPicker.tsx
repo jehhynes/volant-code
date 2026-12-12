@@ -38,6 +38,14 @@ export interface ModelPickerProps {
   readonly recent?: { readonly choices: RecentChoices; readonly environment: string };
   /** Opens Settings › Harnesses and models; left out where the page cannot, as inside Settings. */
   readonly manage?: (() => void) | undefined;
+  /** The closed field's text before the value, as a running session's model before a switch that waits ("Opus 5.5"), drawn with an arrow. */
+  readonly before?: string | undefined;
+  /** The open list's first line, as a switch that waits or a refusal, with its actions. */
+  readonly note?: ComponentChildren;
+  /** Why nothing can be chosen, as a session that switches no model here: the closed field shows a lock, and the list only this and the value. */
+  readonly readOnly?: string | undefined;
+  /** A problem the closed field marks, with its text as the mark's title, such as a refused switch. */
+  readonly warning?: string | undefined;
   onChange(next: ModelPreference): void;
 }
 
@@ -68,16 +76,20 @@ function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
   // An inherited harness default already reads as its label, as "Codex's default".
   const from = isEmpty(value) && inherited !== null && inherited.label !== text.model ? `${inherited.label}: ` : '';
 
+  const warning = props.warning ?? text.note;
+
   return (
     <>
       <HarnessMark harness={shown.harness} mark={text.harness?.mark} class="harness mp-mark" />
       <span class={`mp-closed-text${from === '' ? '' : ' inherited'}`}>
+        {props.before === undefined ? null : <span class="mp-before">{props.before} → </span>}
         {from}
         {text.model}
         {text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
         {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
       </span>
-      {text.note === null ? null : <span class="codicon codicon-warning mp-warn" title={text.note} aria-label={text.note}></span>}
+      {warning === null ? null : <span class="codicon codicon-warning mp-warn" title={warning} aria-label={warning}></span>}
+      {props.readOnly === undefined ? null : <span class="codicon codicon-lock mp-lock" title={props.readOnly} aria-hidden="true"></span>}
       <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
     </>
   );
@@ -224,8 +236,26 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
   const named = (id: string) => offered.find((one) => one.id === id)?.mark.label ?? id;
   const unlisted = value.model !== undefined && shown.harness !== undefined && (chosen === undefined ? value.model !== 'default' : !chosen.shown && !all) ? choiceText(shown, harnesses) : null;
 
+  if (props.readOnly !== undefined) {
+    const text = choiceText(shown, harnesses);
+
+    return (
+      <div class="mp-body">
+        <p class="mp-note">
+          <span class="codicon codicon-info" aria-hidden="true"></span> {props.readOnly}
+        </p>
+        <div class="mp-row" role="menuitemradio" aria-checked="true" aria-disabled="true">
+          <span class="mp-tick"><span class="codicon codicon-check" aria-hidden="true"></span></span>
+          <span class="mp-name">{text.model}</span>
+          {text.levels === '' ? null : <span class="mp-sub">{text.levels}</span>}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div class="mp-body" onKeyDown={(event) => event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.closest('.mp-search') !== null && event.preventDefault()}>
+      {props.note === undefined || props.note === null ? null : <div class="mp-note mp-lead">{props.note}</div>}
       <label class="mp-search">
         <span class="codicon codicon-search" aria-hidden="true"></span>
         <input type="search" value={query} placeholder={scope === undefined ? 'Search models and harnesses' : `Search ${named(scope)} models`} aria-label="Search models" autocomplete="off" spellcheck={false} onInput={(event) => setQuery(event.currentTarget.value)} />
