@@ -734,6 +734,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         now,
         log,
       }),
+      { operations: store.operations, actor: (key) => scopes.signInOf(key), now },
     ),
     ...pagePromptRoutes(
       new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => conversation.prompts(session), input, now, log }),

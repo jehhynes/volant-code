@@ -8,7 +8,11 @@ import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes'
 import type { SessionScope } from '../../access/pageScopes.js';
 import { PermissionAnswers } from '../permissions.js';
 import { settled, setupSend, useTempDir } from './conversationFixtures.js';
-import { sendVia } from './sessionRouteCalls.js';
+import { permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
+import { migrated } from '../../test/migrated.js';
+import { OUTCOME_UNKNOWN } from '../../routes/repeats.js';
+import { OPERATION_REUSED } from '../../routes/operations.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { busyWith } from '../../test/helpers.js';
 
 const session = { id: 's1', workItemId: 1, launchId: 'L', state: 'waiting' } as Session;
@@ -81,6 +85,8 @@ function setup(kind: 'written' | 'keys', options: { stall?: number; typedAfter?:
 }
 
 const ok = { status: 200, body: { answered: true } };
+/** Pages that show session s1 of work item 1, as the router's scope check sees them. */
+const pageScopes = { isPage: (key: string) => key.startsWith('page-'), scope: (key: string) => ({ kind: 'page', key, folder: null, title: '', scopeGen: 1, workItemId: 1, cwd: null, sessionId: 's1' }) as unknown as PageScope };
 const stalled = { status: 409, body: { error: "Volant Code's answer stopped partway; finish it in the Console." } };
 
 describe('PermissionAnswers', () => {
@@ -93,13 +99,38 @@ describe('PermissionAnswers', () => {
     expect(PERMISSION_ANSWER.response.parse(ok.body)).toEqual({ value: ok.body });
   });
 
-  it('answers a retried click with the first answer while that one still runs, and never asks the provider twice', async () => {
+  it('answers a repeated opId with the first answer, also after a reconnect or a restart, and never asks the provider twice', async () => {
+    const store = migrated.open();
+    const ports = { operations: store.operations, actor: (key: string) => (key.startsWith('page-') ? 'phone' : null), now: () => 1 };
     const t = setup('keys');
-    const [first, again] = [t.answers.answer(t.scope, input()), t.answers.answered('page-1', 'op-1')];
+    const answers = scopedBy({ answer: t.answers.answer.bind(t.answers) }, pageScopes);
+    const body = { pageKey: 'page-1', ...input() };
+    const [first, again] = [permissionAnswerVia(answers, ports, body), permissionAnswerVia(answers, ports, body)];
 
-    expect(again).toBeDefined();
     expect(await again).toEqual(await first);
+    expect(await first).toEqual(ok);
+    // The same sign-in on a page opened again after a lost answer gets that answer.
+    expect(await permissionAnswerVia(answers, ports, { ...body, pageKey: 'page-2' })).toEqual(ok);
+    // After a restart, from the stored claim.
+    expect(await permissionAnswerVia(scopedBy({ answer: t.answers.answer.bind(t.answers) }, pageScopes), ports, body)).toEqual(ok);
     expect(t.answer).toHaveBeenCalledTimes(1);
+    // The same opId with another answer is refused, not answered with the first.
+    expect(await permissionAnswerVia(answers, ports, { ...body, decision: 'other' })).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
+    store.close();
+  });
+
+  it('refuses a repeat of an answer a restart left unsettled, since it may have been written', async () => {
+    const store = migrated.open();
+    const ports = { operations: store.operations, actor: () => 'phone', now: () => 1 };
+    const body = { pageKey: 'page-1', ...input() };
+    const hanging = scopedBy({ answer: () => new Promise<never>(() => {}) }, pageScopes);
+    const restarted = scopedBy({ answer: vi.fn() }, pageScopes);
+
+    void permissionAnswerVia(hanging, ports, body);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(await permissionAnswerVia(restarted, ports, body)).toEqual({ status: 409, body: { error: OUTCOME_UNKNOWN } });
+    expect(restarted.answer).not.toHaveBeenCalled();
+    store.close();
   });
 
   it("refuses an answer for another launch or an ended session, and passes on the provider's refusal", async () => {

@@ -2,7 +2,7 @@
 // route handlers and the router's scope check, and each 200 answer of the real service held to its route's declared response (`declared`).
 import type { Route } from '@volant/shared/routes/route';
 import { SEEN } from '@volant/shared/routes/selectionRoutes';
-import { ANSWER, CONSOLE_INPUT, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, CONSOLE_INPUT, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import { SEND, CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@volant/shared/routes/sessionRoutes';
@@ -17,6 +17,9 @@ import type { PageConsole } from '../../sessions/console.js';
 import { consoleRoute } from '../../sessions/console.js';
 import type { PagePrompts } from '../../sessions/terminalPrompts.js';
 import { pagePromptRoutes } from '../../sessions/terminalPrompts.js';
+import type { PermissionAnswers } from '../permissions.js';
+import { permissionAnswerRoutes } from '../permissions.js';
+import type { RepeatPorts } from '../../routes/repeats.js';
 
 /** The service's route methods, each by the route it answers. */
 const ROUTES = {
@@ -75,3 +78,11 @@ export const consoleInputVia = (console: PageConsole, body: Record<string, unkno
 /** A seen command, with an `opId` of its own unless the body names one, as the page sends. */
 export const seenVia = (one: ConversationService, body: Record<string, unknown>) => routed(conversationRoutes(one), SEEN, one, { opId: 'seen', ...body });
 export const historyVia = (one: ConversationService, body: Record<string, unknown>) => routed(conversationRoutes(one), CONVERSATION_HISTORY, one, body);
+/** The permission-answer routes of each answers target, made once as the server makes them, so its repeats are one server's. */
+const PERMISSION_ROUTES = new WeakMap<object, RouteHandler[]>();
+export const permissionAnswerVia = (answers: Pick<PermissionAnswers, 'answer'>, ports: RepeatPorts, body: Record<string, unknown>) => {
+  const routes = PERMISSION_ROUTES.get(answers) ?? permissionAnswerRoutes(answers, ports);
+
+  PERMISSION_ROUTES.set(answers, routes);
+  return routed(routes, PERMISSION_ANSWER, answers, body);
+};

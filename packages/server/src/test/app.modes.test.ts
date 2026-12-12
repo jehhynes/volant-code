@@ -8,7 +8,7 @@ import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import { ANSWER, INTERRUPT, SWITCH_MODE } from '@volant/shared/routes/sessionInputRoutes';
 import { operationKey } from '../routes/operations.js';
-import { OUTCOME_UNKNOWN } from '../sessions/modeSwitch.js';
+import { OUTCOME_UNKNOWN } from '../routes/repeats.js';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';

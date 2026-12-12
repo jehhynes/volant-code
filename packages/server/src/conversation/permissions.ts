@@ -8,6 +8,8 @@ import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
+import { Repeats } from '../routes/repeats.js';
+import type { RepeatPorts } from '../routes/repeats.js';
 
 /** How long a staged answer waits, reading only, for the screen to show a step took. */
 export const STEP_TOOK_MS = 1_000;
@@ -38,43 +40,11 @@ export interface PermissionAnswersDeps {
  * the request's dialog and no key was typed in a terminal, never again after a step did not take.
  */
 export class PermissionAnswers {
-  /** Each answer, kept from when it starts, by page key and `opId`, so a retried answer is never sent twice. */
-  readonly #answers = new Map<string, Promise<Reply>>();
-  /** The answers still running, which are never dropped from `#answers` to make room. */
-  readonly #running = new Set<string>();
-
   constructor(private readonly deps: PermissionAnswersDeps) {}
 
-  /** A repeated answer's first result, by its page key and `opId`. */
-  answered(key: string, opId: string): Promise<Reply> | undefined {
-    return this.#answers.get(`${key} ${opId}`);
-  }
-
-  /** Keeps the router's refusal of an answer's scope as the result of its page key's `opId`. */
-  remember(key: string, opId: string, reply: Reply): Reply {
-    void this.#keep(key, opId, Promise.resolve(reply));
-    return reply;
-  }
-
-  /** `permission-answer` (`PERMISSION_ANSWER`). */
+  /** `permission-answer` (`PERMISSION_ANSWER`); its route answers a repeated `opId` from its durable claim, so it never runs twice. */
   answer(scope: SessionScope, input: PermissionAnswer): Promise<Reply> {
-    return this.#keep(scope.key, input.opId, this.#answer(scope, input));
-  }
-
-  #keep(key: string, opId: string, answer: Promise<Reply>): Promise<Reply> {
-    const id = `${key} ${opId}`;
-
-    this.#answers.set(id, answer);
-    this.#running.add(id);
-    void answer.finally(() => {
-      this.#running.delete(id);
-
-      for (const old of [...this.#answers.keys()].filter((one) => !this.#running.has(one)).slice(0, -100)) {
-        this.#answers.delete(old);
-      }
-    });
-
-    return answer;
+    return this.#answer(scope, input);
   }
 
   async #answer(scope: SessionScope, { launch, requestId, decision, reason }: PermissionAnswer): Promise<Reply> {
@@ -232,12 +202,17 @@ export class PermissionAnswers {
   }
 }
 
-/** The `permission-answer` route, for the page's current session only: an earlier session's view shows no permission card. */
-export function permissionAnswerRoutes(answers: PermissionAnswers): RouteHandler[] {
+/**
+ * The `permission-answer` route, for the page's current session only: an earlier session's view shows no permission card. A repeat of an
+ * `opId` from the same sign-in gets the first answer, after a reconnect or a server restart too, and is refused for other input or when a restart
+ * left the first one's outcome unknown, so an answer is never sent twice.
+ */
+export function permissionAnswerRoutes(answers: Pick<PermissionAnswers, 'answer'>, ports: RepeatPorts): RouteHandler[] {
+  const repeats = new Repeats<{ answered: true }>('permission-answer', ports);
+
   return [
-    handleSessionRoute(PERMISSION_ANSWER, async (input, scope) => answers.answer(scope, input), {
-      before: ({ opId }, { key }) => answers.answered(key, opId),
-      refused: (why, { key }, { opId }) => answers.remember(key, opId, why),
-    }),
+    handleSessionRoute(PERMISSION_ANSWER, (input, scope) =>
+      repeats.run(scope.key, input.opId, [input.sessionId, input.launch, input.requestId, input.decision, input.reason ?? null], () => answers.answer(scope, input)),
+    ),
   ];
 }
