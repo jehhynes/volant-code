@@ -173,7 +173,7 @@ describe('the page on a phone', () => {
       expect(touch?.[1], bar).not.toContain('display');
       expect(touch?.[2], bar).toContain('font-size: 20px; line-height: 1;');
     }
-    const desktop = css.indexOf('.header button.icon { justify-content: center; min-width: 26px; height: 26px; }');
+    const desktop = css.indexOf('.header button.icon { justify-content: center; min-width: 24px; height: 24px; }');
 
     expect(desktop).toBeGreaterThanOrEqual(0);
     expect(desktop).toBeLessThan(css.indexOf('  .header :is(button.icon, a.icon, button.actions) {'));

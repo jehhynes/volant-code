@@ -35,11 +35,13 @@
   &.empty { align-items: center; justify-content: center; }
 }
 .wt-tabs { display: flex; flex: none; align-items: stretch; height: var(--vc-target, var(--vc-bar-height)); border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); }
-/* At the strip's end, Open in VS Code and Go to this work item, when one used it, as compact icon buttons; on a phone they are in More
-   there (tabs.css), and the strip starts with the way back to the list. */
+/* At the strip's end, Open in VS Code and Go to this work item, when one used it, as icon buttons, 24 px with a mouse and 44 px on touch as
+   the other bars' are; on a phone they are in More there (tabs.css), and the strip starts with the way back to the list. */
 .wt-actions { display: flex; flex: none; align-items: center; gap: var(--vc-gap-inline); margin-left: auto; padding: 0 calc(var(--vc-space) * 2); }
-.wt-icon-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+.wt-icon-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
+  & > .codicon { font-size: var(--vc-icon-large); }
+  @media (hover: none), (pointer: coarse) { & > .codicon { font-size: var(--vc-icon-bar); } }
 }
 /* Back starts 6 px in, where a Settings page's Back starts. */
 .wt-back { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); margin-left: calc(var(--vc-space) * 1.5); border: none; border-right: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); cursor: pointer; }
