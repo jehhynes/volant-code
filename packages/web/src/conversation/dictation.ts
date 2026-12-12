@@ -194,6 +194,19 @@ export class MicGroup {
   }
 }
 
+/**
+ * A result's words, trimmed, after the words `given` of the recognition's last final result where it starts with them, ignoring case. A
+ * workaround for Chrome on Android: Android's recognizer can flag each growing hypothesis final, and Blink appends each as a new final result
+ * holding the phrase so far, so joining the final results' words, as the W3C Web Speech API's model allows, repeats the phrase (research M194).
+ * A new phrase after a pause starts afresh; a phrase said again as its own result, as "go" then "go home", loses the repeated words.
+ */
+function afterGiven(given: string, text: string): string {
+  const words = text.trim();
+  const repeats = given !== '' && words.toLowerCase().startsWith(given.toLowerCase()) && (words.length === given.length || /\s/.test(words[given.length]!));
+
+  return repeats ? words.slice(given.length).trim() : words;
+}
+
 /** How long a recognition stopped by the mic button has to end before its live words are added and it is ended. */
 export const STOP_WAIT_MS = 3_000;
 
@@ -342,6 +355,8 @@ export class Dictation {
     const current = (): boolean => this.#recognition === recognition;
     // Whether the mic shows this recognition yet: the browser starts it before its subscribers hear of it, since one may end it.
     let shown = !first;
+    /** The words of this recognition's last final result, which a later result that repeats them adds to rather than repeats. */
+    let given = '';
     /** The browser listens: the mic says so, unless it was stopped meanwhile. */
     const listening = (): void => {
       if (this.deps.state() === 'starting' || !shown) {
@@ -382,8 +397,9 @@ export class Dictation {
       clearTimeout(this.#noResultTimer);
       this.#lastResultAt = this.#now();
 
-      // Only the results from `resultIndex` on are new or changed, so only they can be newly final; the words that may still change are those
-      // of every result not final, as one before `resultIndex` can still be.
+      // Chrome's documented method: only the results from `resultIndex` on are new or changed, so only they can be newly final; the words that
+      // may still change are those of every result not final, as one before `resultIndex` can still be. Each final result's words are added
+      // without those of the one before (afterGiven).
       for (let i = 0; i < event.results.length; i++) {
         const result = event.results[i]!;
         const text = result[0].transcript;
@@ -391,16 +407,22 @@ export class Dictation {
         if (!result.isFinal) {
           interim += text;
         } else if (i >= event.resultIndex && text.trim() !== '') {
+          const words = afterGiven(given, text);
+
           this.#finals++;
           final = true;
-          this.deps.final(text.trim());
+          given = text.trim();
+
+          if (words !== '') {
+            this.deps.final(words);
+          }
         }
       }
 
       // A result means the browser listens, even where it sent no start event.
       listening();
 
-      this.#live = interim.trim();
+      this.#live = afterGiven(given, interim);
       this.deps.interim(this.#live);
 
       // Final words with none after them are a pause, where a new recognition can take over without cutting a phrase in two.

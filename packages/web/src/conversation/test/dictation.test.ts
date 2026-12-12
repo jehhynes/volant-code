@@ -232,6 +232,60 @@ describe('dictation with the browser speech recognition', () => {
     expect(two.failed).toHaveBeenCalledWith('Dictation did not start: already started');
   });
 
+  describe('the words of recorded result sequences', () => {
+    /** Runs a recognition through events, each its `resultIndex` and every result so far; gives the final words added and the live words. */
+    const replay = (...events: Array<[resultIndex: number, ...results: Array<[text: string, final: boolean]>]>) => {
+      const one = deps();
+      const dictation = new Dictation(FakeRecognition, one);
+
+      dictation.start();
+      for (const [resultIndex, ...results] of events) FakeRecognition.last!.heardFrom(resultIndex, ...results);
+
+      return { finals: one.final.mock.calls.map(([words]) => words), live: one.interim.mock.lastCall?.[0] };
+    };
+
+    it("gives Chrome on Android's phrase once, though it sends each update as a new final result holding the whole phrase so far", () => {
+      const updates = ['this', 'this is', 'this is an', 'this is an example', 'this is an example of dictation on Android', 'this is an example of dictation on Android'];
+      const events = updates.map((_, i) => [i, ...updates.slice(0, i + 1).map((text) => [text, true] as [string, boolean])] as [number, ...Array<[string, boolean]>]);
+      const { finals, live } = replay(...events);
+
+      expect(finals.join(' ')).toBe('this is an example of dictation on Android');
+      expect(live).toBe('');
+    });
+
+    it('gives both sentences once each when Chrome on Android starts a new phrase after a pause, and live words without the final ones', () => {
+      const { finals, live } = replay(
+        [0, ['first sentence', true]],
+        [1, ['first sentence', true], ['first sentence here', true]],
+        [2, ['first sentence', true], ['first sentence here', true], ['and then', true]],
+        [3, ['first sentence', true], ['first sentence here', true], ['and then', true], ['And then a second', false]],
+      );
+
+      expect(finals.join(' ')).toBe('first sentence here and then');
+      expect(live).toBe('a second');
+    });
+
+    it("keeps desktop Chrome's words: a result's updates while it may change, then final, then the next result", () => {
+      const { finals, live } = replay(
+        [0, ['fix', false]],
+        [0, ['fix the', false]],
+        [0, ['fix the login', true]],
+        [1, ['fix the login', true], [' page', false]],
+        [1, ['fix the login', true], [' page now', true]],
+        [2, ['fix the login', true], [' page now', true], [' fixed', false]],
+      );
+
+      expect(finals).toEqual(['fix the login', 'page now']);
+      expect(live).toBe('fixed');
+    });
+
+    it('keeps a result that starts with the last final words mid-word whole', () => {
+      const { finals } = replay([0, ['go', true]], [1, ['go', true], ['going home', true]]);
+
+      expect(finals).toEqual(['go', 'going home']);
+    });
+  });
+
   it('adds words that may still change when the browser ends or fails before they are final, and drops them on an abort', () => {
     const one = deps();
     const dictation = new Dictation(FakeRecognition, one);
