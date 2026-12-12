@@ -584,7 +584,7 @@ describe('readModel', () => {
         },
       );
     const view = readModel(shown, NOW, W, LINK_KINDS, WORK_ACTIONS);
-    const page = { groups: pageList(view, shown), header: pageHeader(view, []), notices: view.notices, info: view.info, held: view.held ?? null, cards: view.cards };
+    const page = { groups: pageList(view, shown), header: pageHeader(view, [], null), notices: view.notices, info: view.info, held: view.held ?? null, cards: view.cards };
 
     await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot('./fixtures/page-list.json');
   });

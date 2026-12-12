@@ -337,6 +337,35 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ pageKey: 'page-1', opId: 'o', value: {}, version: 'stale' })).toMatchObject({ status: 409 });
   });
 
+  it("names this environment's ID and its project in the page stream's hello", async () => {
+    writeSettings({ sessions: { installHooks: false }, projects: { 'acme-storefront': { name: 'ACME Storefront' } } });
+    const app = await start();
+    let hello: { environment?: string; header?: { project?: unknown } } | null = null;
+    const http = await listenHttp({
+      identity: { server: 'volant', protocol: 1, version: 't', pid: 1 },
+      onShutdown: () => {},
+      routes: app.routes,
+      page: app.page!,
+      conversation: (one, write) => app.conversation!(one, write),
+      windowClosed: (one) => app.windowClosed!(one),
+    });
+
+    closers.push(() => http.close());
+
+    const link = new URL(JSON.parse((await call(http.port, 'POST', '/page/link', http.token))!.body as string).url);
+    const signIn = await fetch(`http://127.0.0.1:${http.port}${link.pathname}${link.search}`, { redirect: 'manual' });
+    const cookie = String(signIn.headers.get('set-cookie')).split(';')[0]!;
+    const stream = await openStream(http.port, '/v1/conversation/events?page=1', { Cookie: cookie }, (event, data) => {
+      if (event === 'hello') hello = JSON.parse(data) as typeof hello;
+    });
+
+    closers.push(() => stream?.close());
+    await until(() => hello);
+    expect(hello!.environment).toBe(app.store.environment.get()?.id);
+    expect(hello!.environment).toMatch(/^[0-9a-f-]{36}$/);
+    expect(hello!.header?.project).toEqual({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: null });
+  });
+
   it("answers the page's Settings routes over HTTP with the server's own handlers, for the page that owns its key", async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();

@@ -12,7 +12,7 @@ export interface Protocol {
 }
 
 /** This build's protocol, the page's and the server's alike. */
-export const PROTOCOL: Protocol = { version: 1, oldest: 1, capabilities: [] };
+export const PROTOCOL: Protocol = { version: 2, oldest: 2, capabilities: [] };
 
 const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSchema, oldest: integerSchema, capabilities: arrayOf(stringSchema) });
 

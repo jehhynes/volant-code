@@ -6,7 +6,8 @@ import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { Provider } from '@volant/domain/model';
 import type { LinkState, LinkView } from '@volant/domain/contract/linkKind';
-import type { PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageProject, PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, turnOf } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
@@ -28,7 +29,7 @@ import { noticesOf } from './notices.js';
 import type { InfoNotice, Notice, PageNotice } from './notices.js';
 import { windowOf } from '../access/workspaces.js';
 import type { RowTarget } from './rowTarget.js';
-import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, externalRef, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
+import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, externalRef, rowOrder, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
 import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
 import { SESSION_ENDED_MESSAGE } from '../transitions/statusStore.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
@@ -139,6 +140,8 @@ export interface PageRow {
   history: { ticketId: number; key: string } | null;
   /** The provider of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent on a row with no session. */
   provider?: { id: string; live: boolean };
+  /** The numbers its group orders it by, lowest first, so a page merges a group across environments (`rowOrder`). */
+  order: number[];
 }
 
 /** A group of the page's list, with its codicon glyph. */
@@ -180,10 +183,12 @@ export interface PageHeader {
   autoStart: boolean;
   /** The registered providers, in display order, whose marks the conversation picker draws. */
   providers: ProviderDescriptor[];
+  /** The environment's project, null when its settings name none. */
+  project: PageProject | null;
 }
 
 /** What the server's pages and the extension read of the list, built whole from one snapshot on each change. */
-export interface ReadModel extends Omit<PageHeader, 'notices'> {
+export interface ReadModel extends Omit<PageHeader, 'notices' | 'project'> {
   groups: PageListGroup[];
   /**
    * The bell's notices: settings, playbook, hook and source errors, what an unconfigured Volant Code
@@ -248,8 +253,15 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 }
 
 /** The page's list header, from the read model, so the header and the list agree; the New session form asks `page-folders` for its folders. */
-export function pageHeader(model: Omit<PageHeader, 'notices'>, notices: PageNotice[]): PageHeader {
-  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers };
+export function pageHeader(model: Omit<PageHeader, 'notices' | 'project'>, notices: PageNotice[], project: PageProject | null): PageHeader {
+  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers, project };
+}
+
+/** The environment's project as the page names it: the first the settings name (Settings › Projects creates one), null with none. */
+export function pageProject(projects: Readonly<Record<string, ProjectSettings>>): PageProject | null {
+  const [entry] = Object.entries(projects);
+
+  return entry === undefined ? null : { key: entry[0], name: entry[1].name, managedBy: entry[1].managedBy?.id ?? null };
 }
 
 /** The row listed for `target`, or null when no group lists it. */
@@ -329,6 +341,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     questions: 0,
     history: { ticketId: entry.ticket.id, key: ticketKey(entry.ticket, snapshot.repoKeys.labels) },
     ...(latest === undefined ? {} : { provider: { id: latest.provider, live: latest.state !== 'ended' && latest.state !== 'failed' } }),
+    order: rowOrder(entry, group),
   };
 }
 

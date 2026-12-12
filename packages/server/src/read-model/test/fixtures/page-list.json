@@ -211,7 +211,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1791010800000
+          ]
         },
         {
           "workItemId": 7,
@@ -422,7 +425,10 @@
           "provider": {
             "id": "claude",
             "live": false
-          }
+          },
+          "order": [
+            1791018000000
+          ]
         },
         {
           "workItemId": 10,
@@ -626,7 +632,10 @@
           "provider": {
             "id": "claude",
             "live": false
-          }
+          },
+          "order": [
+            1791028800000
+          ]
         }
       ]
     },
@@ -801,7 +810,10 @@
           "history": {
             "ticketId": 14,
             "key": "gh 114"
-          }
+          },
+          "order": [
+            1791028200000
+          ]
         },
         {
           "workItemId": 8,
@@ -1008,7 +1020,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1791028800000
+          ]
         },
         {
           "workItemId": 15,
@@ -1215,7 +1230,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1791028800000
+          ]
         }
       ]
     },
@@ -1414,7 +1432,11 @@
           "history": {
             "ticketId": 9,
             "key": "gh 109"
-          }
+          },
+          "order": [
+            2,
+            1791028800000
+          ]
         },
         {
           "workItemId": null,
@@ -1493,7 +1515,11 @@
           "history": {
             "ticketId": 4,
             "key": "gh 104"
-          }
+          },
+          "order": [
+            2,
+            9007199254740991
+          ]
         }
       ]
     },
@@ -1636,7 +1662,10 @@
           "history": {
             "ticketId": 11,
             "key": "gh 111"
-          }
+          },
+          "order": [
+            -1791028740000
+          ]
         },
         {
           "workItemId": 12,
@@ -1771,7 +1800,10 @@
           "history": {
             "ticketId": 12,
             "key": "gh 112"
-          }
+          },
+          "order": [
+            -1788436800000
+          ]
         }
       ]
     }
@@ -1832,7 +1864,8 @@
         "label": "Codex",
         "icon": "M0 0h24v24H0z"
       }
-    ]
+    ],
+    "project": null
   },
   "notices": [
     {

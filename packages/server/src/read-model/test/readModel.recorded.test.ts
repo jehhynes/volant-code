@@ -199,7 +199,7 @@ describe('the read model of a stored list', () => {
     const found = new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, read, 'badge', T0 - 60 * DAY, WINDOWS);
     const recorded = {
       groups: pageList(model, snapshot, (one) => ({ count: one.id === 1 ? 2 : 0, session: null })),
-      header: pageHeader(model, []),
+      header: pageHeader(model, [], null),
       notices: model.notices,
       info: model.info,
       held: model.held ?? null,

@@ -80,6 +80,11 @@ export interface PageRow {
   history: { ticketId: number; key: string } | null;
   /** The provider of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent with no session. */
   provider?: { id: string; live: boolean };
+  /**
+   * The numbers its group orders it by, compared in turn, lowest first, so a page merges one group's rows from several environments in the
+   * server's order (docs/multi-environment.md § The page and its environments); absent from an older server.
+   */
+  order?: number[];
 }
 
 /**
@@ -149,6 +154,15 @@ export interface PageHeader {
   readonly autoStart: boolean;
   /** The registered providers in display order. */
   readonly providers: readonly ProviderDescriptor[];
+  /** The environment's project (docs/multi-environment.md § Projects): null when its settings name none; absent from an older server. */
+  readonly project?: PageProject | null;
+}
+
+/** An environment's project as its list header names it: its key, its name and the ID of the environment that manages it, null when left out. */
+export interface PageProject {
+  readonly key: string;
+  readonly name: string;
+  readonly managedBy: string | null;
 }
 
 /** A list row, as the page reads it in the list and in a search further back. */
@@ -164,6 +178,7 @@ export const pageRowSchema = viewOf<PageRow>({
   details: arrayOf(viewOf<PageRow['details'][number]>({ text: stringSchema })),
   issue: absentOr(objectOf<PageRowIssue>({ tone: oneOf<IconTone>('muted', 'attention', 'error'), text: stringSchema })),
   search: stringSchema,
+  order: absentOr(arrayOf(numberSchema)),
 });
 
 /** A group of the page's list, with its rows. */
@@ -175,6 +190,7 @@ export const pageHeaderSchema = viewOf<PageHeader>({
   repos: arrayOf(viewOf<PageHeader['repos'][number]>({ name: stringSchema, folder: stringSchema })),
   schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
   autoStart: booleanSchema,
+  project: absentOr(nullOr(viewOf<PageProject>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema) }))),
 });
 
 /** A command's answer once the server did it. */

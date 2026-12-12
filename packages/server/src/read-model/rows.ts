@@ -9,6 +9,7 @@ import { waitsOnLimit } from '@volant/domain/transitions/limit';
 import { knownLinkView } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { timeAt } from '@volant/shared/time';
+import { midnight, weekStart } from '@volant/shared/list/doneBands';
 import type { Group } from '@volant/shared/list/marks';
 import type { Notice, NoticeAction } from './notices.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
@@ -199,35 +200,7 @@ export function queuedTime(clock: Clock | null, until: number | null, now: numbe
   return { text: queueTime(clock.since, until ?? now), title };
 }
 
-/** Local midnight on the Monday that starts the week of `time`. */
-function weekStart(time: number): number {
-  return midnight(time, -((new Date(time).getDay() + 6) % 7));
-}
-
-/** The start of Done's list: local midnight on the Monday two weeks before this week's, so Two weeks ago holds a whole week. */
-export function doneSince(now: number): number {
-  return midnight(weekStart(now), -14);
-}
-
-/** Done's date bands: Today, Yesterday, Earlier this week, Last week and Two weeks ago, with weeks starting on Monday. */
-export function doneBand(doneAt: number, now: number): string {
-  const today = midnight(now);
-  const week = weekStart(now);
-
-  if (doneAt >= today) {
-    return 'Today';
-  }
-
-  if (doneAt >= midnight(now, -1)) {
-    return 'Yesterday';
-  }
-
-  if (doneAt >= week) {
-    return 'Earlier this week';
-  }
-
-  return doneAt >= midnight(week, -7) ? 'Last week' : 'Two weeks ago';
-}
+export { doneBand, doneSince } from '@volant/shared/list/doneBands';
 
 /** When a Done row was done, in local time: 24-hour `HH:mm` today, else `m/d`. */
 export function doneStamp(doneAt: number, now: number): string {
@@ -548,6 +521,34 @@ export function unstartedOrder(items: WorkItemView[], pool: PoolView[]): (WorkIt
   });
 }
 
+/** A time or rank the order lacks, sorting last, as JSON has no `Infinity`. */
+const LAST = Number.MAX_SAFE_INTEGER;
+
+/**
+ * The numbers a row's group orders it by (`listGroups`), lowest first, so a page merges a group's rows from several environments: Blocked on
+ * you and In progress by when the wait or run began, Ready for review by when it became ready, Not started by importance rank then the source's
+ * sort time, Done newest first; Snoozed keeps each environment's order.
+ */
+export function rowOrder(entry: WorkItemView | PoolView, group: RowGroup): number[] {
+  if (group === 'unstarted') {
+    return [rankOf(entry.triage) ?? 2, entry.ticket.sortAt ?? ('createdAt' in entry ? entry.createdAt : LAST)];
+  }
+
+  if (!('status' in entry) || group === 'snoozed') {
+    return [];
+  }
+
+  switch (group) {
+    case 'blocked':
+    case 'progress':
+      return [clockOf(entry).since];
+    case 'review':
+      return [entry.readyAt ?? LAST];
+    case 'done':
+      return [-(entry.doneAt ?? entry.createdAt)];
+  }
+}
+
 /** A snoozed ticket shows as one row: its pool entry, else its open work item, else its latest one. */
 function snoozedRows(items: WorkItemView[]): WorkItemView[] {
   const rows = new Map<number, WorkItemView>();
@@ -609,12 +610,6 @@ export function listGroups(snapshot: Snapshot): Record<RowGroup, (WorkItemView |
   };
 }
 
-/** Local midnight `days` days after the day of `time`. */
-function midnight(time: number, days = 0): number {
-  const date = new Date(time);
-
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime();
-}
 
 /**
  * The settings, playbook, hook and source errors as the bell's notices: none can be dismissed, since each clears once fixed.

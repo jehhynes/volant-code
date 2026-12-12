@@ -164,7 +164,10 @@
           "history": {
             "ticketId": 8,
             "key": "gh 108"
-          }
+          },
+          "order": [
+            1795096800000
+          ]
         },
         {
           "workItemId": 9,
@@ -324,7 +327,10 @@
           "history": {
             "ticketId": 7,
             "key": "gh 107"
-          }
+          },
+          "order": [
+            1795100400000
+          ]
         }
       ]
     },
@@ -498,7 +504,10 @@
           "history": {
             "ticketId": 2,
             "key": "gh 104"
-          }
+          },
+          "order": [
+            1795100400000
+          ]
         },
         {
           "workItemId": 3,
@@ -709,7 +718,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1795107000000
+          ]
         }
       ]
     },
@@ -950,7 +962,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1795104000000
+          ]
         },
         {
           "workItemId": 8,
@@ -1158,7 +1173,10 @@
           "provider": {
             "id": "claude",
             "live": false
-          }
+          },
+          "order": [
+            1795104000000
+          ]
         }
       ]
     },
@@ -1235,7 +1253,11 @@
           "history": {
             "ticketId": 13,
             "key": "gh 121"
-          }
+          },
+          "order": [
+            2,
+            1794934800000
+          ]
         },
         {
           "workItemId": 13,
@@ -1413,7 +1435,11 @@
           "history": {
             "ticketId": 11,
             "key": "adhoc 1"
-          }
+          },
+          "order": [
+            2,
+            1795021200000
+          ]
         },
         {
           "workItemId": 12,
@@ -1584,7 +1610,11 @@
           "history": {
             "ticketId": 10,
             "key": "gh 110"
-          }
+          },
+          "order": [
+            2,
+            1795021200000
+          ]
         },
         {
           "workItemId": 4,
@@ -1744,7 +1774,11 @@
           "history": {
             "ticketId": 4,
             "key": "gh 106"
-          }
+          },
+          "order": [
+            2,
+            1795021200000
+          ]
         },
         {
           "workItemId": 7,
@@ -1933,7 +1967,11 @@
           "history": {
             "ticketId": 5,
             "key": "gh 102"
-          }
+          },
+          "order": [
+            2,
+            1795104000000
+          ]
         },
         {
           "workItemId": null,
@@ -2040,7 +2078,11 @@
           "history": {
             "ticketId": 12,
             "key": "gh 120"
-          }
+          },
+          "order": [
+            4,
+            1794848400000
+          ]
         }
       ]
     },
@@ -2215,7 +2257,8 @@
           "history": {
             "ticketId": 9,
             "key": "gh 109"
-          }
+          },
+          "order": []
         },
         {
           "workItemId": null,
@@ -2286,7 +2329,8 @@
           "history": {
             "ticketId": 14,
             "key": "gh 122"
-          }
+          },
+          "order": []
         }
       ]
     },
@@ -2435,7 +2479,10 @@
           "provider": {
             "id": "claude",
             "live": false
-          }
+          },
+          "order": [
+            -1795100400000
+          ]
         }
       ]
     }
@@ -2479,7 +2526,8 @@
         "label": "Codex",
         "icon": "M0 0h24v24H0z"
       }
-    ]
+    ],
+    "project": null
   },
   "notices": [
     {
@@ -2821,7 +2869,10 @@
         "provider": {
           "id": "claude",
           "live": false
-        }
+        },
+        "order": [
+          -1793379600000
+        ]
       },
       {
         "workItemId": 14,
@@ -2996,7 +3047,10 @@
         "provider": {
           "id": "claude",
           "live": false
-        }
+        },
+        "order": [
+          -1791651600000
+        ]
       }
     ],
     "more": false

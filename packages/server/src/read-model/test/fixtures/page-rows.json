@@ -159,7 +159,10 @@
         "history": {
           "ticketId": 29,
           "key": "gh 129"
-        }
+        },
+        "order": [
+          1791018000000
+        ]
       },
       {
         "workItemId": 30,
@@ -315,7 +318,10 @@
         "history": {
           "ticketId": 30,
           "key": "gh 130"
-        }
+        },
+        "order": [
+          1791021600000
+        ]
       },
       {
         "workItemId": 31,
@@ -471,7 +477,10 @@
         "history": {
           "ticketId": 31,
           "key": "gh 131"
-        }
+        },
+        "order": [
+          1791025200000
+        ]
       },
       {
         "workItemId": 23,
@@ -640,7 +649,10 @@
         "history": {
           "ticketId": 23,
           "key": "gh 123"
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       }
     ]
   },
@@ -815,7 +827,10 @@
         "history": {
           "ticketId": 25,
           "key": "gh 125"
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       },
       {
         "workItemId": 32,
@@ -1022,7 +1037,10 @@
         "provider": {
           "id": "claude",
           "live": true
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       },
       {
         "workItemId": 34,
@@ -1230,7 +1248,10 @@
         "provider": {
           "id": "claude",
           "live": false
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       },
       {
         "workItemId": 35,
@@ -1392,7 +1413,10 @@
         "history": {
           "ticketId": 35,
           "key": "schedule cleanup"
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       }
     ]
   },
@@ -1607,7 +1631,10 @@
         "provider": {
           "id": "claude",
           "live": true
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       },
       {
         "workItemId": 33,
@@ -1814,7 +1841,10 @@
         "provider": {
           "id": "claude",
           "live": true
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       },
       {
         "workItemId": 36,
@@ -1991,7 +2021,10 @@
         "provider": {
           "id": "claude",
           "live": true
-        }
+        },
+        "order": [
+          1791028800000
+        ]
       }
     ]
   },
@@ -2188,7 +2221,11 @@
         "history": {
           "ticketId": 21,
           "key": "gh 121"
-        }
+        },
+        "order": [
+          2,
+          1791028800000
+        ]
       },
       {
         "workItemId": 22,
@@ -2362,7 +2399,11 @@
         "history": {
           "ticketId": 22,
           "key": "adhoc 22"
-        }
+        },
+        "order": [
+          2,
+          1791028800000
+        ]
       },
       {
         "workItemId": null,
@@ -2451,7 +2492,11 @@
         "history": {
           "ticketId": 40,
           "key": "gh 140"
-        }
+        },
+        "order": [
+          2,
+          9007199254740991
+        ]
       },
       {
         "workItemId": null,
@@ -2519,7 +2564,11 @@
         "history": {
           "ticketId": 41,
           "key": "gh 141"
-        }
+        },
+        "order": [
+          2,
+          9007199254740991
+        ]
       },
       {
         "workItemId": null,
@@ -2581,7 +2630,11 @@
         "history": {
           "ticketId": 43,
           "key": "gh 143"
-        }
+        },
+        "order": [
+          2,
+          9007199254740991
+        ]
       }
     ]
   },
@@ -2753,7 +2806,8 @@
         "history": {
           "ticketId": 28,
           "key": "gh 128"
-        }
+        },
+        "order": []
       },
       {
         "workItemId": null,
@@ -2845,7 +2899,8 @@
         "history": {
           "ticketId": 42,
           "key": "gh 142"
-        }
+        },
+        "order": []
       }
     ]
   },
@@ -3024,7 +3079,10 @@
         "provider": {
           "id": "claude",
           "live": false
-        }
+        },
+        "order": [
+          -1791028740000
+        ]
       },
       {
         "workItemId": 27,
@@ -3152,7 +3210,10 @@
         "history": {
           "ticketId": 27,
           "key": "gh 127"
-        }
+        },
+        "order": [
+          -1791028680000
+        ]
       }
     ]
   }

@@ -66,6 +66,8 @@ export interface Hello {
   protocol?: number;
   /** The page key, which every command names; only a page's stream has one, with its list. */
   key?: string;
+  /** The environment's ID (docs/multi-environment.md § Environment identity), which names its work items in what the page keeps. */
+  environment?: string;
   groups?: PageGroup[];
   header?: PageHeader;
   scope?: ScopeView | null;
@@ -86,6 +88,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
   payload: objectOf<Hello>({
     protocol: absentOr(numberSchema),
     key: absentOr(stringSchema),
+    environment: absentOr(stringSchema),
     groups: absentOr(arrayOf(pageGroupSchema)),
     header: absentOr(pageHeaderSchema),
     scope: absentOr(nullOr(scopeSchema)),

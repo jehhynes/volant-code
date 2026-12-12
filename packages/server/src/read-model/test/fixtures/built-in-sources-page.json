@@ -222,7 +222,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1791378360000
+          ]
         },
         {
           "workItemId": 6,
@@ -432,7 +435,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1791475440000
+          ]
         },
         {
           "workItemId": 7,
@@ -643,7 +649,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            1791475500000
+          ]
         }
       ]
     },
@@ -829,7 +838,11 @@
           "history": {
             "ticketId": 2,
             "key": "adhoc 1"
-          }
+          },
+          "order": [
+            2,
+            1791378240000
+          ]
         },
         {
           "workItemId": 5,
@@ -993,7 +1006,11 @@
           "history": {
             "ticketId": 4,
             "key": "schedule cleanup"
-          }
+          },
+          "order": [
+            2,
+            1791475320000
+          ]
         },
         {
           "workItemId": 8,
@@ -1171,7 +1188,11 @@
           "history": {
             "ticketId": 7,
             "key": "adhoc 4"
-          }
+          },
+          "order": [
+            2,
+            1791475560000
+          ]
         },
         {
           "workItemId": 9,
@@ -1331,7 +1352,11 @@
           "history": {
             "ticketId": 8,
             "key": "adhoc 5"
-          }
+          },
+          "order": [
+            2,
+            1791475620000
+          ]
         }
       ]
     },
@@ -1494,7 +1519,10 @@
           "provider": {
             "id": "claude",
             "live": true
-          }
+          },
+          "order": [
+            -1791475260000
+          ]
         }
       ]
     }

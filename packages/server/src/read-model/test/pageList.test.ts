@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approvalOf, item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
-import { actionRowOf, pageList, pageHeader, readModel } from '../readModel.js';
+import { actionRowOf, pageList, pageHeader, pageProject, readModel } from '../readModel.js';
 import { runAction } from '../../work-item-actions/workActions.js';
 import type { RowOperatorEvent } from '../rows.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -55,6 +55,72 @@ describe('pageList', () => {
   });
 });
 
+describe('row order', () => {
+  /** Compares two rows' `order` in turn, as a page merging environments does. */
+  const compare = (a: readonly number[], b: readonly number[]): number => {
+    for (let at = 0; at < Math.max(a.length, b.length); at++) {
+      const one = (a[at] ?? 0) - (b[at] ?? 0);
+
+      if (one !== 0) return one;
+    }
+
+    return 0;
+  };
+
+  it("sorts each group's rows in the order the server lists them", () => {
+    const view = snapshot(
+      [
+        item(1, { status: 'awaiting-approval', readyAt: NOW - 1000 }),
+        item(2, { status: 'finished', readyAt: NOW - 3000 }),
+        item(3, { status: 'unstarted', triage: triage({ immediacy: 'URGENT', severity: 'HIGH' }), ticket: { ...item(3).ticket, sortAt: NOW - 10 } }),
+        item(4, { status: 'unstarted', ticket: { ...item(4).ticket, sortAt: NOW - 500 } }),
+        item(5, { status: 'done', doneAt: NOW - 60_000 }),
+        item(6, { status: 'done', doneAt: NOW - 5_000 }),
+        item(7, { status: 'running', runStartedAt: NOW - 9_000, sessions: [session({ id: 's7', workItemId: 7 })] }),
+        item(8, { status: 'running', runStartedAt: NOW - 2_000, sessions: [session({ id: 's8', workItemId: 8 })] }),
+      ],
+      { pool: [pool(9, { ticket: { ...pool(9).ticket, sortAt: NOW - 100 } })] },
+    );
+    const groups = pageList(readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS), view);
+
+    for (const group of groups) {
+      const orders = group.rows.map((row) => row.order);
+
+      expect([...orders].sort(compare), group.key).toEqual(orders);
+    }
+
+    // The values themselves, from the input: a page merges another server's rows by them.
+    const orders = Object.fromEntries(groups.map((group) => [group.key, group.rows.map((row) => [row.workItemId ?? `pool ${row.ticketId}`, row.order])]));
+
+    expect(orders['review']).toEqual([
+      [2, [NOW - 3000]],
+      [1, [NOW - 1000]],
+    ]);
+    expect(orders['done']).toEqual([
+      [6, [-(NOW - 5_000)]],
+      [5, [-(NOW - 60_000)]],
+    ]);
+    // An unrated item counts as rank 2; the urgent one ranks first.
+    expect(orders['unstarted']![0]).toEqual([3, [expect.any(Number), NOW - 10]]);
+    expect(orders['unstarted']!.slice(1)).toEqual([
+      [4, [2, NOW - 500]],
+      ['pool 9', [2, NOW - 100]],
+    ]);
+    // Each group above holds more than one row, so the check compares within each.
+    expect(groups.filter((group) => group.rows.length > 1).map((group) => group.key)).toEqual(['review', 'progress', 'unstarted', 'done']);
+  });
+});
+
+describe('pageProject', () => {
+  it('names the first project with its managing environment, or none', () => {
+    const id = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
+
+    expect(pageProject({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id, address: 'https://desktop.example.ts.net' } } })).toEqual({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: id });
+    expect(pageProject({ 'home-lab': { name: 'Home lab', managedBy: null } })).toEqual({ key: 'home-lab', name: 'Home lab', managedBy: null });
+    expect(pageProject({})).toBeNull();
+  });
+});
+
 describe('pageHeader', () => {
   it("carries the notices it is given and the read model's sources, repo roots, schedules, auto-start and providers", () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
@@ -62,10 +128,12 @@ describe('pageHeader', () => {
     const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
     const projection = readModel(broken, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
 
-    expect(pageHeader(projection, notices)).toEqual({ notices, sources: projection.sources, repos: projection.repos, schedules: projection.schedules, autoStart: false, providers: projection.providers });
+    const project = { key: 'acme-storefront', name: 'ACME Storefront', managedBy: null };
+
+    expect(pageHeader(projection, notices, project)).toEqual({ notices, sources: projection.sources, repos: projection.repos, schedules: projection.schedules, autoStart: false, providers: projection.providers, project });
     // The read model's own notices reach the page only through `Notices`, which stamps and filters them.
     expect(projection.notices.map((one) => one.id)).toContain('settings');
-    expect(pageHeader(projection, [])).toMatchObject({ notices: [] });
+    expect(pageHeader(projection, [], null)).toMatchObject({ notices: [], project: null });
   });
 });
 

@@ -77,7 +77,7 @@ import { folderRootsOf, sameSessionFolder } from './new-session/folders.js';
 import { flowWork, newSessionRoutes } from './new-session/newSession.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
-import { pageHeader, pageList, readModel } from './read-model/readModel.js';
+import { pageHeader, pageList, pageProject, readModel } from './read-model/readModel.js';
 import { keyLabelsOf } from './read-model/rows.js';
 import type { KeyLabels } from './read-model/rows.js';
 import { buildSnapshot } from './read-model/snapshot.js';
@@ -574,7 +574,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   });
   const listStream = new PageListStream(pageEvents, {
     list: listNow,
-    header: () => pageHeader(views().model, notices.header(views().model.notices)),
+    header: () => pageHeader(views().model, notices.header(views().model.notices), pageProject(settings().projects)),
     isPage: (key) => scopes.isPage(key),
   });
   const conversation: ConversationService = new ConversationService({
@@ -623,6 +623,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   }
 
   pageEvents.register(questions);
+  // Each stream's `hello` names this environment, so a page keeps its work items under its ID.
+  pageEvents.register({ hello: () => ({ environment: environment.id }) });
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
   // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
