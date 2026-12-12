@@ -6,6 +6,7 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
+import type { ComputerPlaces } from '../files/places.js';
 import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
 import type { OperationKey, Operations } from '../routes/operations.js';
 import { handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
@@ -20,6 +21,8 @@ export interface NewSessionDeps {
   harnesses(): ReadonlyArray<{ id: string; label: string; switches?: boolean }>;
   /** The folders the form offers first, which bound a paired device's folders. */
   folderRoots(): FolderRoots;
+  /** The places this computer's page offers besides the home folder, such as its drives. */
+  computerPlaces: ComputerPlaces;
   /** Puts a folder new work was created in first among the recent folders. */
   rememberFolder(folder: string): void;
   /** The stored operations of New session, so a repeated one creates nothing more. */
@@ -94,7 +97,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       const roots = deps.folderRoots();
 
       if (path === null || path.trim() === '') {
-        return { status: 200, body: await folderPlaces(roots, !remote) };
+        return { status: 200, body: await folderPlaces(roots, !remote, deps.computerPlaces) };
       }
 
       const listed = await listFolder(path, remote ? rootList(roots) : null);

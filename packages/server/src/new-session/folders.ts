@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { sessionFolderKey, isSessionFolder } from '@volant/domain/conversation/conversation';
 import { SKIPPED } from '../files/filePicker.js';
-import { computerPlaces } from '../files/pathRules.js';
+import type { ComputerPlaces } from '../files/places.js';
 import { under } from '../files/realPath.js';
 import { folderRefusal } from '../sessions/sessionStarts.js';
 import { isFolder } from '../git/worktrees.js';
@@ -104,9 +104,9 @@ export function rootList(roots: FolderRoots): string[] {
 
 /**
  * The form's starting places: the listed repositories whose folders exist, then the recent folders and worktrees that are still folders, each
- * once in its first group, and on this computer's page (`local`) the home folder and the drives.
+ * once in its first group, and on this computer's page (`local`) the home folder and `places`, such as the drives.
  */
-export async function folderPlaces(roots: FolderRoots, local: boolean, platform?: NodeJS.Platform): Promise<FolderPlaces> {
+export async function folderPlaces(roots: FolderRoots, local: boolean, places: ComputerPlaces): Promise<FolderPlaces> {
   const seen = new Set<string>();
   const group = (folders: readonly string[]): string[] =>
     folders.filter((folder) => {
@@ -123,7 +123,7 @@ export async function folderPlaces(roots: FolderRoots, local: boolean, platform?
   const recent = group(roots.recent);
   const worktrees = group(roots.worktrees);
 
-  return { recent, repos, worktrees, computer: local ? [homedir(), ...(await computerPlaces(platform))] : [] };
+  return { recent, repos, worktrees, computer: local ? [homedir(), ...(await places())] : [] };
 }
 
 /**

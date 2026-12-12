@@ -75,6 +75,7 @@ import { Handoffs } from './handoff/handoff.js';
 import { handoffRoutes } from './handoff/handoffRoutes.js';
 import { folderRootsOf, sameSessionFolder } from './new-session/folders.js';
 import { flowWork, newSessionRoutes } from './new-session/newSession.js';
+import { computerPlaces } from './files/places.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
 import { pageHeader, pageList, pageProject, readModel } from './read-model/readModel.js';
@@ -681,6 +682,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...newSessionRoutes({
       harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
       folderRoots: () => folderRootsOf(store.pageState.recentFolders(), views().snapshot),
+      computerPlaces: computerPlaces(),
       rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameSessionFolder),
       operations: store.operations,
       actor: (key) => scopes.signInOf(key),

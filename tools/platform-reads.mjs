@@ -25,6 +25,7 @@ export const RULE_TABLES = [
   'packages/server/src/alerts/systemAlerts.ts',
   'packages/server/src/environment/identity.ts',
   'packages/server/src/files/pathRules.ts',
+  'packages/server/src/files/places.ts',
   'packages/server/src/install/autostart/systems.ts',
   'packages/server/src/launch.ts',
   'packages/server/src/lifecycle/processLock.ts',

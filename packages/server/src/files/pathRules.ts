@@ -1,4 +1,3 @@
-import { stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { caseKey, foldsPathCase } from '@volant/domain/git/pathCase';
 import { pathKey } from '@volant/domain/git/repo';
@@ -80,20 +79,4 @@ export function pathSeparators(platform: NodeJS.Platform = process.platform): Re
  */
 export function sharedTempOwner(platform: NodeJS.Platform = process.platform, uid: number | undefined = process.getuid?.()): number | undefined {
   return platform === 'win32' ? undefined : uid;
-}
-
-/** The places New session offers for this computer besides the home folder: the drives that answer, C: to Z:, on Windows; the file system's root elsewhere, and on macOS /Volumes, which holds each mounted volume. */
-export async function computerPlaces(platform: NodeJS.Platform = process.platform): Promise<string[]> {
-  if (platform === 'darwin') {
-    return ['/', ...((await stat('/Volumes').then((info) => info.isDirectory(), () => false)) ? ['/Volumes'] : [])];
-  }
-
-  if (platform !== 'win32') {
-    return ['/'];
-  }
-
-  const letters = [...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `${letter}:\\`);
-  const found = await Promise.all(letters.map((drive) => stat(drive).then((info) => info.isDirectory(), () => false)));
-
-  return letters.filter((_, index) => found[index]);
 }

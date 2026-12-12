@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -25,12 +25,12 @@ afterEach(() => {
 });
 
 describe('folderPlaces', () => {
-  it("offers the home folder and the root off Windows, and on macOS /Volumes where it is, as Windows offers its drives", async () => {
+  it("offers the home folder and the computer's places on this computer's page, and neither on a paired device's", async () => {
     const roots = { recent: [], repos: [], worktrees: [] };
+    const places = async () => ['/', '/Volumes'];
 
-    expect((await folderPlaces(roots, true, 'linux')).computer).toEqual([homedir(), '/']);
-    expect((await folderPlaces(roots, true, 'darwin')).computer).toEqual([homedir(), '/', ...(existsSync('/Volumes') ? ['/Volumes'] : [])]);
-    expect((await folderPlaces(roots, false, 'darwin')).computer).toEqual([]);
+    expect((await folderPlaces(roots, true, places)).computer).toEqual([homedir(), '/', '/Volumes']);
+    expect((await folderPlaces(roots, false, places)).computer).toEqual([]);
   });
 });
 
@@ -46,6 +46,7 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
   const routes = newSessionRoutes({
     harnesses: () => HARNESSES,
     folderRoots: () => roots,
+    computerPlaces: async () => ['/'],
     rememberFolder: (folder) => remembered.push(folder),
     operations: store.operations,
     // Page keys k1 and k2 are one sign-in's, as a page reconnected under a new key is; no open page holds `gone`.
@@ -191,7 +192,7 @@ describe("the New session form's routes", () => {
     // The starting places: folders that exist, and the home folder and drives on this computer's page only.
     const local = (await answer(FOLDERS.path, {})).body as { repos: Array<{ name: string; folder: string }>; computer: string[] };
     expect(local.repos).toEqual([{ name: 'root', folder: root }]);
-    expect(local.computer[0]).toBe(homedir());
+    expect(local.computer).toEqual([homedir(), '/']);
     expect(((await answer(FOLDERS.path, { path: null }, remote)).body as { computer: string[] }).computer).toEqual([]);
     expect(((await answer(FOLDERS.path, { path: ' ' })).body as { computer: string[] }).computer[0]).toBe(homedir());
 
