@@ -856,7 +856,7 @@ describe('the web page routes', () => {
     const phone = String(paired.headers['set-cookie']).split(';')[0]!;
 
     expect(paired.status).toBe(303);
-    expect(String(paired.headers['set-cookie'])).toMatch(/; HttpOnly; Secure; SameSite=Strict; Path=\//);
+    expect(String(paired.headers['set-cookie'])).toMatch(/; HttpOnly; Secure; SameSite=Lax; Path=\//);
     expect((await send(http.port, 'GET', `${again.pathname}${again.search}`, ts)).status).toBe(403);
 
     const list = await send(http.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone });
@@ -989,7 +989,7 @@ describe('the web page routes', () => {
       'content-type': 'application/zip',
       'content-length': String(local.body.length),
       'cache-control': 'no-store',
-      'set-cookie': [`${localCookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`],
+      'set-cookie': [`${localCookie}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`],
     });
     expect([...unzip(local.body).keys()]).toEqual(['Volant Code.lnk']);
     expect(unzip(local.body).get('Volant Code.lnk')!.toString('utf16le')).toContain(encodeURIComponent(url.origin));
@@ -997,7 +997,7 @@ describe('the web page routes', () => {
     const repeated = await download({ Cookie: localCookie }, path + '&browser=edge');
     expect(repeated.status).toBe(400);
     expect(repeated.headers['content-type']).toBe('application/json');
-    expect(repeated.headers['set-cookie']).toEqual([`${localCookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
+    expect(repeated.headers['set-cookie']).toEqual([`${localCookie}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
     expect(JSON.parse(repeated.body.toString())).toEqual({ error: 'Invalid shortcut options. Choose a supported browser, a profile directory and a supported installation location.', code: REFUSAL.invalidInput });
     expect(repeated.headers['cache-control']).toBeUndefined();
     const unknownBrowser = await download({ Cookie: localCookie }, '/page/volant-shortcut.zip?browser=cmd');
@@ -1013,7 +1013,7 @@ describe('the web page routes', () => {
     const paired = String((await send(http.port, 'GET', `${link.pathname}${link.search}`, ts)).headers['set-cookie']).split(';')[0]!;
     expect((await download(ts)).status).toBe(401); expect((await download({ ...ts, Cookie: localCookie })).status).toBe(401);
     const remote = await download({ ...ts, Cookie: paired }); expect(remote.status).toBe(200);
-    expect(remote.headers['set-cookie']).toEqual([`${paired}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
+    expect(remote.headers['set-cookie']).toEqual([`${paired}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
     const remoteLink = unzip(remote.body).get('Volant Code.lnk')!;
     expect(remoteLink.toString('utf16le')).toContain('https%3A%2F%2Fpc.tail.ts.net');
     expect(remoteLink.toString('utf16le')).not.toContain('127.0.0.1');
@@ -1194,7 +1194,7 @@ describe('the web page routes', () => {
     }
   });
 
-  it('exchanges a one-time link for an HttpOnly, SameSite=Strict cookie and serves the page only with it, under its own CSP', async () => {
+  it('exchanges a one-time link for an HttpOnly, SameSite=Lax cookie and serves the page only with it, under its own CSP', async () => {
     const { url, posted } = await serve();
 
     expect(url.host).toBe(`127.0.0.1:${http.port}`);
@@ -1205,7 +1205,7 @@ describe('the web page routes', () => {
 
     expect(exchange.status).toBe(303);
     expect(exchange.headers['location']).toBe('/page/');
-    expect(String(exchange.headers['set-cookie'])).toMatch(/HttpOnly; SameSite=Strict; Path=\//);
+    expect(String(exchange.headers['set-cookie'])).toMatch(/HttpOnly; SameSite=Lax; Path=\//);
     expect((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).status).toBe(403);
     expect((await send(http.port, 'GET', '/page/', {})).status).toBe(401);
     expect((await send(http.port, 'GET', '/page/', { Cookie: 'vc_page=forged' })).status).toBe(401);
@@ -1220,6 +1220,22 @@ describe('the web page routes', () => {
     expect((await send(http.port, 'GET', '/page/', { Cookie: cookie, Host: `evil.example:${http.port}` })).status).toBe(403);
     expect(JSON.parse((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).body)).toEqual({ groups: [LISTED] });
     expect((await send(http.port, 'GET', '/v1/page/list', {})).status).toBe(401);
+
+    // A navigation from another site, as an installed app's launch on Android, opens the page with its cookie, and nothing else.
+    const fromOtherSite = { Cookie: cookie, 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate' };
+
+    expect((await send(http.port, 'GET', '/page/', fromOtherSite)).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/page/list', fromOtherSite)).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/conversation/events?page=1', fromOtherSite)).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { ...fromOtherSite, 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200);
+
+    // A link opened from another site signs in without ending the sign-in the browser holds.
+    const link = new URL((JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
+    const second = await send(http.port, 'GET', `${link.pathname}${link.search}`, fromOtherSite);
+
+    expect(second.status).toBe(303);
+    expect(String(second.headers['set-cookie']).split(';')[0]).not.toBe(cookie);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).status).toBe(200);
   });
 
   it("gives a page stream a page key that dies with it, and takes a page's commands only from its origin, for its key and the commands a page may send", async () => {

@@ -9,6 +9,7 @@ import { runInNewContext } from 'node:vm';
 import { Store } from '../../db/store.js';
 import { PAGE_CSP, pageCsp, tailnetPage } from '../pageAccess.js';
 import { cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT } from '../pageAccess.js';
+import { PAGE_ASSETS } from '@volant/web';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
@@ -29,6 +30,49 @@ describe('the signed-out and pairing pages', () => {
       expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
       expect(html).toContain('<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}');
     }
+  });
+
+  it('say why only in an app on an iOS home screen, which keeps its own sign-in, that it must pair', () => {
+    const note = '<p class="app">Home screen apps keep their own sign-in, so pair this app once.</p>';
+
+    expect(pairHtml(false)).toContain(note);
+    expect(pairHtml(false)).toContain('.app{display:none}@media (display-mode:standalone){@supports (-webkit-touch-callout:none){.app{display:block}}}');
+    expect(SIGNED_OUT_HTML).not.toContain(note);
+  });
+});
+
+describe("the page's cookie and the installed app", () => {
+  /** A Set-Cookie value's attributes by name, lower-cased, with `true` for a flag. */
+  const attributes = (cookie: string): Map<string, string | true> =>
+    new Map(cookie.split(';').slice(1).map((part) => part.trim().split('=')).map(([name, value]) => [name!.toLowerCase(), value ?? true] as const));
+
+  it('goes with a top-level navigation from another site, kept across browser sessions, and covers the installed app\'s start URL and scope', () => {
+    const page = 'https://pc.tail.ts.net';
+    const manifestUrl = `${page}/page/manifest.webmanifest`;
+    const manifest = JSON.parse(PAGE_ASSETS['manifest.webmanifest']!.body) as { id: string; start_url: string; scope: string };
+
+    for (const secure of [false, true]) {
+      const own = attributes(pageCookie('ab', secure));
+
+      // Lax, not Strict: a top-level GET from another site carries it, and a cross-site fetch or POST does not.
+      expect(own.get('samesite')).toBe('Lax');
+      expect(own.get('httponly')).toBe(true);
+      expect(own.has('secure')).toBe(secure);
+      expect(own.has('partitioned')).toBe(false);
+      // Kept across browser sessions, as an app started on its own needs.
+      expect(own.get('max-age')).toBe(String(PAGE_SESSION_MS / 1000));
+
+      // The app starts, and stays, on the page's origin, under the cookie's path.
+      for (const url of [manifest.start_url, manifest.scope, manifest.id]) {
+        const resolved = new URL(url, manifestUrl);
+
+        expect(resolved.origin).toBe(page);
+        expect(resolved.pathname.startsWith(own.get('path') as string)).toBe(true);
+      }
+    }
+
+    // Another environment's page's cookie goes only with that page's own requests.
+    expect(attributes(pageCookie('ab', true, 'https://laptop.tail.ts.net')).get('samesite')).toBe('Strict');
   });
 });
 
@@ -170,7 +214,7 @@ describe('PageAccess', () => {
     expect(cookies.every((cookie) => access.allows(`vc_page=${cookie}`))).toBe(true);
     expect(access.revokeAll()).toBe(PAGE_SESSIONS_KEPT);
     expect(cookies.some((cookie) => access.allows(`vc_page=${cookie}`))).toBe(false);
-    expect(pageCookie('ab')).toBe(`vc_page=ab; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
+    expect(pageCookie('ab')).toBe(`vc_page=ab; HttpOnly; SameSite=Lax; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
   });
 
   it('takes a full name once for a sign-in without one and keeps it', () => {
@@ -333,7 +377,7 @@ describe('remote access', () => {
     expect(access.exchange(new URL(pairing.url).searchParams.get('t')!, undefined, at, 'x')).toBeNull();
     // A new code after that works.
     expect(access.exchangeCode(access.pair('pc.tail.ts.net').code, undefined, at, 'x')).toMatch(/^[0-9a-f]{64}$/);
-    expect(pageCookie('ab', true)).toBe(`vc_page=ab; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
+    expect(pageCookie('ab', true)).toBe(`vc_page=ab; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
   });
 
   it('names the system and browser from a reduced user agent', () => {

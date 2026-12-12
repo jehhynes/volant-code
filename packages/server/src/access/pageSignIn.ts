@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PAGE_PAIR_PAGE, PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { failed, json, readJson } from '../routes/jsonReplies.js';
-import { deviceLabel, PAGE_CSP, pageCookie, PAIR_CSP, pairHtml, SIGNED_OUT_HTML, tailnetPage } from './pageAccess.js';
+import { deviceLabel, PAGE_CSP, pageCookie, pageCookieHeader, PAIR_CSP, pairHtml, SIGNED_OUT_HTML, tailnetPage } from './pageAccess.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from './pageAccess.js';
 
 /**
@@ -12,7 +12,9 @@ import type { PageAccess, PageOrigin, RemoteAccess } from './pageAccess.js';
  */
 export function signInPage(request: IncomingMessage, response: ServerResponse, url: URL, origin: PageOrigin, access: PageAccess, endSignIn: (signIn: string | null) => void): void {
   const remote = origin.host !== null;
-  const previous = access.sessionOf(request.headers.cookie);
+  // A link opened from another site signs in without ending the sign-in the browser holds.
+  const held = pageCookieHeader(request.headers, request.method, url.pathname);
+  const previous = access.sessionOf(held);
   const code = remote ? url.searchParams.get('code') : null;
   const label = deviceLabel(request.headers['user-agent']);
 
@@ -22,7 +24,7 @@ export function signInPage(request: IncomingMessage, response: ServerResponse, u
     return;
   }
 
-  const cookie = code !== null ? access.exchangeCode(code, request.headers.cookie, origin, label) : access.exchange(url.searchParams.get('t') ?? '', request.headers.cookie, origin, label);
+  const cookie = code !== null ? access.exchangeCode(code, held, origin, label) : access.exchange(url.searchParams.get('t') ?? '', held, origin, label);
 
   if (cookie === null && remote) {
     response.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': PAIR_CSP });

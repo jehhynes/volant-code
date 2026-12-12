@@ -17,7 +17,7 @@ import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
 import { NO_ARTIFACT } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
 import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@volant/shared/routes/controlRoutes';
-import { deviceLabel, fromThisMachine, pageCookie, pageOrigin, publicPageFile, tailnetPage } from '../access/pageAccess.js';
+import { deviceLabel, fromThisMachine, pageCookie, pageCookieHeader, pageOrigin, publicPageFile, tailnetPage } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
 import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
@@ -372,7 +372,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     // A read without `Origin` that names a page key, as a picture on another environment's page, uses the sign-in that opened the key's stream.
     const named = url.searchParams.get('pageKey');
     const keyOwner = asked === undefined && named !== null && page.isPage(named) ? streams.signInOf(named) : null;
-    const caller = page.access.signIn(request.headers.cookie, origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']), otherPage, keyOwner);
+    const caller = page.access.signIn(pageCookieHeader(request.headers, request.method, path), origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']), otherPage, keyOwner);
     const signedIn = caller !== null;
     // Local-only authority: this environment's own page, on this computer, at 127.0.0.1 or at its tailnet name through tailscale serve.
     const local = caller !== null && caller.pageOrigin === null && (!remote || fromThisMachine(request.headers, remoteOf()));

@@ -38,10 +38,21 @@ export function pageCookieName(pageOrigin: string | null): string {
 
 /**
  * The Set-Cookie value that signs a browser in with a cookie value, for this environment's own page or another's at `pageOrigin`; `Secure` for
- * a device that reaches the page through a remote host, which is always HTTPS.
+ * a device that reaches the page through a remote host, which is always HTTPS. The own page's cookie is `SameSite=Lax`, so a navigation from
+ * another site carries it, as Chrome on Android is reported to make an installed app's launch; the server takes it from such a navigation
+ * only for the page itself, and refuses a `POST` from another origin by its `Origin`. Another page's cookie goes only with that page's own
+ * requests, so it stays `Strict`.
  */
 export function pageCookie(value: string, secure = false, pageOrigin: string | null = null): string {
-  return `${pageCookieName(pageOrigin)}=${value}; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`;
+  return `${pageCookieName(pageOrigin)}=${value}; HttpOnly;${secure ? ' Secure;' : ''} SameSite=${pageOrigin === null ? 'Lax' : 'Strict'}; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`;
+}
+
+/**
+ * The Cookie header a request's sign-in is read from: none for a request a navigation from another site makes (`Sec-Fetch-Site: cross-site`),
+ * as `SameSite=Strict` would send, except `GET /page/`, the installed app's launch, which the `Lax` cookie is for.
+ */
+export function pageCookieHeader(headers: IncomingHttpHeaders, method: string | undefined, path: string): string | undefined {
+  return headers['sec-fetch-site'] === 'cross-site' && !(method === 'GET' && path === '/page/') ? undefined : headers.cookie;
 }
 
 /** The sign-in a request uses: its stored key, its cookie's value, and the other environment's page it serves, null for this one's. */
@@ -432,10 +443,11 @@ export const PAIR_CSP = `default-src 'none'; style-src 'unsafe-inline'; script-s
 
 /**
  * What a remote host answers a device that is not signed in: a form that sends a pairing code to `/page`, and
- * after a wrong or expired one, says so.
+ * after a wrong or expired one, says so. In an app added to an iOS home screen, which keeps cookies apart from Safari's (`-webkit-touch-callout`
+ * is iOS's alone), it says why the app asks to pair again.
  */
 export function pairHtml(wrong: boolean): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Volant Code</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:16px system-ui,sans-serif}main{max-width:24rem;padding:24px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{line-height:1.4}.wrong{color:#f48771}input,button{font:inherit;font-size:20px;padding:10px 12px;border-radius:4px;box-sizing:border-box;width:100%;margin-top:8px}input{background:#121314;color:#bfbfbf;border:1px solid #333536;text-transform:uppercase;letter-spacing:2px}button{background:#2f5eea;color:#ffffff;border:0}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}.wrong{color:#ad0707}input{background:#ffffff;color:#202020;border-color:#d8d8d8}}</style></head><body><main><h1>Pair this device</h1><p>On the computer that runs Volant Code, open the web page, choose More Actions, then Pair a device, and scan its code, or type the code it shows here.</p>${wrong ? '<p class="wrong" role="alert">That code is wrong or has expired. Get a new one from Pair a device.</p>' : ''}<form method="get" action="/page"><input name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="Pairing code" required><button type="submit">Pair</button></form></main><script>${PAIR_SCRIPT}</script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#191a1b" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#fafafd" media="(prefers-color-scheme: light)"><title>Volant Code</title><style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#191a1b;color:#bfbfbf;font:16px system-ui,sans-serif}main{max-width:24rem;padding:24px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{line-height:1.4}.wrong{color:#f48771}input,button{font:inherit;font-size:20px;padding:10px 12px;border-radius:4px;box-sizing:border-box;width:100%;margin-top:8px}input{background:#121314;color:#bfbfbf;border:1px solid #333536;text-transform:uppercase;letter-spacing:2px}button{background:#2f5eea;color:#ffffff;border:0}.app{display:none}@media (display-mode:standalone){@supports (-webkit-touch-callout:none){.app{display:block}}}@media (prefers-color-scheme:light){body{background:#fafafd;color:#202020}.wrong{color:#ad0707}input{background:#ffffff;color:#202020;border-color:#d8d8d8}}</style></head><body><main><h1>Pair this device</h1><p>On the computer that runs Volant Code, open the web page, choose More Actions, then Pair a device, and scan its code, or type the code it shows here.</p><p class="app">Home screen apps keep their own sign-in, so pair this app once.</p>${wrong ? '<p class="wrong" role="alert">That code is wrong or has expired. Get a new one from Pair a device.</p>' : ''}<form method="get" action="/page"><input name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" placeholder="ABCD-EFGH" aria-label="Pairing code" required><button type="submit">Pair</button></form></main><script>${PAIR_SCRIPT}</script></body></html>`;
 }
 
 /** The names of a Cookie header's cookies. */
