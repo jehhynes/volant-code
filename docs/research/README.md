@@ -14,6 +14,8 @@ Dated experiments, source inspections, and live acceptance runs for the external
 | [web-page.md](web-page.md) | Web page rendering, xterm.js, `@pierre/diffs`, iOS WebKit, offline/SW, and CSP |
 | [github.md](github.md) | GitHub GraphQL queries, reviews, dependencies, stacked PRs, and git reflogs |
 | [zoho.md](zoho.md) | Zoho Desk API reads, pools, scope history, and custom-field search |
+| [antigravity.md](antigravity.md) | Antigravity CLI (`agy`) ACP, print mode, held sessions, hooks, transcripts, and modes |
+| [external-apps.md](external-apps.md) | Source inspections of other apps that manage Claude Code, Codex, and Antigravity sessions |
 | [windows-and-linux.md](windows-and-linux.md) | Node.js `node:sqlite`, Git Bash, Linux/Wayland, and VS Code workspace files |
 | [acceptance-runs.md](acceptance-runs.md) | Recorded live acceptance runs and version matrices |
 | [archive.md](archive.md) | Retired or superseded features kept for historical reference |
@@ -24,6 +26,7 @@ Re-verify version-fragile assumptions when upgrading external dependencies:
 
 - **Claude Code CLI:** Code Mode detection, gateway skip, hooks, permission countdowns, usage/rate limits, and terminal/transcript parsing ([claude-code.md](claude-code.md), [claude-code-terminal.md](claude-code-terminal.md)).
 - **Codex CLI:** App-server protocol, thread resume, model list, and terminal attach ([codex.md](codex.md)).
+- **Antigravity CLI:** ACP session load, held-session screens and keys, hook events and decisions, `injectSteps` delivery, and transcript format ([antigravity.md](antigravity.md)).
 - **`node-pty` / `@xterm/xterm`:** Private API hooks, mouse reporting replay, and Windows ConPTY exit handling ([terminal-holder.md](terminal-holder.md), [web-page.md](web-page.md)).
 - **Chrome / Edge / Firefox / GitHub DOM:** DNR header rules, cookie behavior, AppUserModelID shortcuts, and GitHub issue/board selectors ([browser-extension.md](browser-extension.md)).
 - **iOS WebKit / `@pierre/diffs` / Node.js:** Viewport/keyboard behavior, diff CSP, and `node:sqlite` ([web-page.md](web-page.md), [windows-and-linux.md](windows-and-linux.md)).
