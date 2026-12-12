@@ -93,7 +93,7 @@ function rig(local = true, environments: (own: Environment) => Environment[] = (
     }
   };
 
-  return { link, links, streams, opened, asked, credentials, advance, atHello, changes: () => changes, end: () => ended.abort() };
+  return { link, links, streams, opened, asked, credentials, advance, atHello, changes: () => changes, end: () => ended.abort(), timers: () => timers.length };
 }
 
 describe('the connection slice', () => {
@@ -172,6 +172,19 @@ describe('the connection slice', () => {
     expect(await tries(() => window.dispatchEvent(new Event('online')))).toBe(0);
     expect(duringEvent).toBe(0);
     link.close();
+  });
+
+  it('leaves the window and the document once closed, as when its environment is removed, while the page goes on', () => {
+    const { link, timers } = rig();
+
+    link.start();
+    link.close();
+
+    const before = timers();
+
+    for (const type of ['online', 'focus', 'pageshow']) window.dispatchEvent(new Event(type));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(timers()).toBe(before);
   });
 
   it("keeps each environment's connection apart: its own stream, state, page key and listeners, and its sign-in check at its own address", async () => {

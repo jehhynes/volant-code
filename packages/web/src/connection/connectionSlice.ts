@@ -70,12 +70,16 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
     // watchdog: in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the
     // stream a wake may close.
     const wake = (): void => void deps.setTimeout(() => connection.wake(), 0);
+    // The listeners go with the connection when it is closed, as when its environment is removed, or with the page.
+    const listening = new AbortController();
+
+    deps.signal.addEventListener('abort', () => listening.abort(), { once: true, signal: listening.signal });
 
     for (const type of ['online', 'focus', 'pageshow'] as const) {
-      window.addEventListener(type, wake, { signal: deps.signal });
+      window.addEventListener(type, wake, { signal: listening.signal });
     }
 
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake(), { signal: deps.signal });
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake(), { signal: listening.signal });
 
     return {
       /** The environment this connection reaches. */
@@ -113,7 +117,10 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       whenLive: (ms: number): Promise<boolean> => connection.whenLive(ms),
       /** Reloads the page, for Update ready's Reload and the More menu's on an installed app. */
       reload: (): void => deps.reload(),
-      close: (): void => connection.close(),
+      close: (): void => {
+        listening.abort();
+        connection.close();
+      },
     };
   };
 
