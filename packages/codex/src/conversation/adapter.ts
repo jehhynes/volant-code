@@ -148,7 +148,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #rolloutWait = new Map<string, number>();
   #buffered = new Map<string, Json[]>();
   #uncertainChecks = new Map<string, number>();
-  #toolItems = new Map<string, Json>();
+  /**
+   * Each file change item running, by `<session ID>:<item ID>`, with the connection and turn it came on, for an approval's card to show its
+   * diffs; released when the item or its turn completes, the connection is lost or the session ends. A card keeps the text it already shows.
+   */
+  #fileChanges = new Map<string, { sessionId: string; launch: string | null; connection: string; turnId: string; item: Json }>();
   /** Each thread's context size from its latest `thread/tokenUsage/updated`, by session; unknown until the first after the server started. */
   #contexts = new Map<string, ContextView>();
   /** Each thread's latest request's tokens by kind, from the same notification, by session. */
@@ -350,9 +354,12 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
     if (event['method'] === 'item/started' && object(params['item'])['type'] === 'fileChange') {
       const item = object(params['item']);
-      this.#toolItems.set(`${session.id}:${String(item['id'])}`, item);
+      this.#fileChanges.set(`${session.id}:${String(item['id'])}`, { sessionId: session.id, launch: session.launchId ?? null, connection: this.deps.appServer.connection, turnId: String(params['turnId']), item });
     }
     if (event['method'] === 'turn/completed') {
+      const turnId = String(object(params['turn'])['id']);
+
+      for (const [key, change] of this.#fileChanges) if (change.sessionId === session.id && change.turnId === turnId) this.#fileChanges.delete(key);
       this.#uncertainChecks.delete(session.id);
       this.#interrupts.get(`${String(params['threadId'])} ${String(object(params['turn'])['id'])}`)?.();
       const stop = this.#stopping.get(session.id);
@@ -365,7 +372,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
     if (event['method'] === 'item/completed') {
       const item = object(params['item']);
-      if (this.#followed.get(session.id) !== this.#revision(session)) this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
+      this.#fileChanges.delete(`${session.id}:${String(item['id'])}`);
+      // Only the messages and replies `#item` writes wait for the history, not a file change's diffs.
+      if (this.#followed.get(session.id) !== this.#revision(session)) {
+        if (item['type'] === 'userMessage' || item['type'] === 'agentMessage') this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
+      }
       else this.#item(session, item, this.deps.now());
     }
     if (event['method'] === 'serverRequest/resolved') {
@@ -402,7 +413,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
     const decisions = [...entries].flatMap(([decision, entry]) => { const offered = approvalDecision(method, entry); return offered === null ? [] : [{ id: decision, ...offered }]; });
     const command = method === COMMAND;
     const actions = Array.isArray(params['commandActions']) ? params['commandActions'].map(object).flatMap(action => (typeof action['command'] === 'string' ? [action['command']] : [])) : [];
-    const file = this.#toolItems.get(`${session.id}:${String(params['itemId'])}`);
+    const started = this.#fileChanges.get(`${session.id}:${String(params['itemId'])}`);
+    // Only the item this launch started in the approval's turn on this connection, never an earlier launch's of the same ID.
+    const file = started !== undefined && started.connection === connection && started.launch === (session.launchId ?? null) && started.turnId === String(params['turnId']) ? started.item : undefined;
     const changes = Array.isArray(file?.['changes']) ? file['changes'].map(object) : [];
     const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value : null);
     const card: PermissionRequest = {
@@ -477,11 +490,18 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
 
     this.#resolvedEarly.clear();
+    // The new connection starts each file change again with its approval.
+    this.#fileChanges.clear();
     if (!this.#closed) this.deps.viewChanged();
   }
 
   /** Ends the approvals of a launch that no longer runs: one whose session ended or runs another launch now. */
   #sweep(active: readonly Session[]): void {
+    for (const [key, change] of this.#fileChanges) {
+      const session = active.find(one => one.id === change.sessionId) ?? this.deps.store.sessions.session(change.sessionId);
+
+      if (session === null || session.state === 'ended' || (session.launchId ?? null) !== change.launch) this.#fileChanges.delete(key);
+    }
     for (const approval of [...this.#approvals.values()]) {
       const session = active.find(one => one.id === approval.sessionId) ?? this.deps.store.sessions.session(approval.sessionId);
 

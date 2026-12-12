@@ -241,6 +241,58 @@ describe("Codex's conversation adapter", () => {
     expect(c.appServer.respond).toHaveBeenCalledWith(2, { decision: 'acceptForSession' });
   });
 
+  it("keeps a file change's diffs only while its item runs: released when the item or its turn completes, the connection is lost or the session ends", async () => {
+    const started = approvals.fileChangeStarted['params'] as Json;
+    const itemId = String((started['item'] as Json)['id']);
+    const turnId = String(started['turnId']);
+    /** The file change approval's card on a fresh connection's request ID, which shows the item's diffs while the adapter keeps them. */
+    const card = (c: ReturnType<typeof setup>, id: number, session = thread()) => {
+      c.emit({ ...approvals.fileChange, id });
+      return c.permissions.open(session).find((one) => one.id === `${c.appServer.connection}:${id}`);
+    };
+    const shown = { summary: 'D:\\git\\widgets\\c4.txt', detail: 'D:\\git\\widgets\\c4.txt\nhi\n' };
+    const unknown = { summary: 'files', detail: null };
+
+    // A file change with no approval, completed in an earlier turn, then one whose turn completed without its item's own completion.
+    const items = setup();
+
+    items.emit(approvals.fileChangeStarted);
+    items.emit({ method: 'item/completed', params: { threadId: 'thread-1', turnId, item: { id: itemId, type: 'fileChange', status: 'completed' } } });
+    expect(card(items, 10)).toMatchObject(unknown);
+    items.emit(approvals.fileChangeStarted);
+    expect(card(items, 11)).toMatchObject(shown);
+    items.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'another-turn', status: 'completed' } } });
+    expect(card(items, 12)).toMatchObject(shown);
+    items.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: turnId, status: 'completed' } } });
+    expect(card(items, 13)).toMatchObject(unknown);
+
+    // A lost connection: the new connection starts the item again.
+    const lost = setup();
+
+    lost.emit(approvals.fileChangeStarted);
+    lost.reconnect('c2');
+    expect(card(lost, 2)).toMatchObject(unknown);
+
+    // The session ended, seen at the next poll.
+    const ended = setup();
+
+    ended.emit(approvals.fileChangeStarted);
+    ended.stored.set('s1', thread({ state: 'ended' }));
+    await ended.adapter.poll([]);
+    ended.stored.set('s1', thread());
+    expect(card(ended, 2)).toMatchObject(unknown);
+
+    // The session ended and resumed under another launch between polls: the poll that first sees the new launch releases the old one's.
+    const resumed = setup();
+
+    resumed.emit(approvals.fileChangeStarted);
+    resumed.stored.set('s1', thread({ launchId: 'launch-2' }));
+    // Its approval before that poll does not show the earlier launch's diff either.
+    expect(card(resumed, 3, thread({ launchId: 'launch-2' }))).toMatchObject(unknown);
+    await resumed.adapter.poll([thread({ launchId: 'launch-2' })]);
+    expect(card(resumed, 2, thread({ launchId: 'launch-2' }))).toMatchObject(unknown);
+  });
+
   it("ends an approval another client answered, one resolved before it arrived at once with no card, and refuses a page of an older build's answer", async () => {
     const c = setup();
 
