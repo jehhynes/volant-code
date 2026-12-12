@@ -12,8 +12,17 @@ const markdown = new MarkdownIt({ html: false, linkify: true, breaks: false });
 
 // As markdown-it 14 did: a link without a scheme (`www.example.com`, `example.com/a`), and a web address with a user name, are links.
 const LINKIFY = { fuzzyLink: true, urlAuth: true };
+/**
+ * The top-level domains a link without a scheme or `www.` may end in. linkify-it's default takes every two-letter domain, which made file
+ * names such as `README.md`, `main.rs` or `run.sh` links to websites; these leave out the country domains that are also file extensions.
+ */
+const FUZZY_TLDS = [
+  ...['com', 'org', 'net', 'edu', 'gov', 'info', 'biz', 'pro', 'name', 'app', 'dev', 'page', 'site', 'blog', 'cloud', 'tech', 'xyz', 'shop'],
+  ...['io', 'ai', 'co', 'me', 'tv', 'us', 'uk', 'eu', 'de', 'fr', 'nl', 'be', 'ch', 'at', 'se', 'no', 'fi', 'dk', 'ie', 'es', 'it', 'ca', 'au', 'nz', 'jp', 'in', 'br', 'gg', 'ly', 'fm', 'cc', 'to'],
+];
 
 markdown.linkify.set(LINKIFY);
+markdown.linkify.tlds(FUZZY_TLDS, false);
 
 /** Which link targets open in the browser: web pages; a path or a `file:` URI opens in the page's file tab, and any other scheme shows as text. */
 export function webLink(url: string): boolean {
@@ -717,6 +726,7 @@ const cardMarkdown = new MarkdownIt('zero', { html: false, linkify: true, breaks
 
 cardMarkdown.validateLink = markdown.validateLink;
 cardMarkdown.linkify.set(LINKIFY);
+cardMarkdown.linkify.tlds(FUZZY_TLDS, false);
 
 /** A card's context or description as markup, its links as `renderMarkdown` draws them. */
 export function renderCardText(text: string): Markup {
