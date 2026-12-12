@@ -28,7 +28,7 @@ export interface CodexConversationDeps {
   sink(session: Session): ConversationSink;
   now(): number;
   log(line: string, level?: LogLevel): void;
-  requestsChanged(): void;
+  viewChanged(): void;
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
 }
 
@@ -153,7 +153,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
         if (notMaterialized(error)) {
           this.#errors.delete(session.id);
           this.#retryAt.set(session.id, this.deps.now() + 5_000);
-          if (!this.#closed) this.deps.requestsChanged();
+          if (!this.#closed) this.deps.viewChanged();
           continue;
         }
         const message = `Codex conversation unavailable: ${String(error)}`;
@@ -161,7 +161,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
         this.#errors.set(session.id, message);
       }
       this.#retryAt.set(session.id, this.deps.now() + 5_000);
-      if (!this.#closed) this.deps.requestsChanged();
+      if (!this.#closed) this.deps.viewChanged();
     }
   }
 
@@ -255,7 +255,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
     if (event['method'] === 'serverRequest/resolved') {
       for (const [id, request] of this.#requests) if (request.sessionId === session.id && request.nativeId === params['requestId']) this.#requests.delete(id);
-      this.deps.requestsChanged();
+      this.deps.viewChanged();
     }
     if (event['id'] !== undefined && typeof event['method'] === 'string' && (typeof event['id'] === 'string' || typeof event['id'] === 'number')) {
       const id = `${this.deps.appServer.generation}:${event['id']}`;
@@ -268,7 +268,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const diffs = Array.isArray(file?.['changes']) ? file['changes'].map(object).map(change => `${String(change['path'] ?? '')}\n${String(change['diff'] ?? '')}`).join('\n\n') : '';
       const title = [String(params['command'] ?? params['reason'] ?? (question ? 'Codex has a question' : 'Codex needs permission')), diffs, params['additionalPermissions'] === undefined ? '' : JSON.stringify(params['additionalPermissions']), params['networkApprovalContext'] === undefined ? '' : JSON.stringify(params['networkApprovalContext'])].filter(Boolean).join('\n\n');
       this.#requests.set(id, { sessionId: session.id, generation: this.deps.appServer.generation, nativeId: event['id'], method, params, view: { shape: 'request', id, kind: question ? 'question' : permission && available.length > 0 ? 'permission' : 'unsupported', title, questions, decisions: available.map(decision => ({ id: decision, label: DECISIONS[decision] ?? decision })) } });
-      this.deps.requestsChanged();
+      this.deps.viewChanged();
     }
   }
 

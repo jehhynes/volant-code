@@ -10,7 +10,7 @@ import { heldRecord } from '../../sessions/record.js';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { ClaudeRunner } from '../dispatch.js';
 import { StructuredInput } from '../input.js';
-import { MISSED, StructuredSessions } from '../live.js';
+import { LIVE_TEXT_MS, MISSED, StructuredSessions } from '../live.js';
 import type { StreamListener } from '../live.js';
 import { nativeRequest } from '../requests.js';
 import { recorded } from './fixtures.js';
@@ -41,6 +41,7 @@ function setup(name: string, patch: Partial<Session> = {}) {
   const timers: Array<{ run: () => void; ms: number; live: boolean }> = [];
   const heard: Array<[string, ...unknown[]]> = [];
   let ids = 0;
+  let clock = 1_000;
   const sessions = new StructuredSessions({
     holder: async () => ({ holder: holder.access() }),
     session: () => stored,
@@ -50,7 +51,7 @@ function setup(name: string, patch: Partial<Session> = {}) {
     },
     ending: () => false,
     transcriptLimit: () => null,
-    now: () => 1_000,
+    now: () => clock,
     newId: () => `req-${++ids}`,
     setTimer: (run, ms) => {
       const timer = { run, ms, live: true };
@@ -66,6 +67,9 @@ function setup(name: string, patch: Partial<Session> = {}) {
     requests: () => heard.push(['requests']),
     note: (...args) => heard.push(['note', ...args]),
     leftCodeMode: (...args) => heard.push(['left', ...args]),
+    text: (...args) => heard.push(['text', ...args]),
+    activity: (...args) => heard.push(['activity', ...args]),
+    finished: (...args) => heard.push(['finished', ...args]),
   };
 
   sessions.listen(listener);
@@ -85,7 +89,12 @@ function setup(name: string, patch: Partial<Session> = {}) {
     return outcome as DeliveryOutcome | null;
   };
 
-  return { holder, sessions, input, events, heard, fire, send, stored: () => stored, setStored: (next: Partial<Session>) => (stored = { ...stored, ...next }) };
+  const advance = (ms: number) => {
+    clock += ms;
+    fire(ms);
+  };
+
+  return { holder, sessions, input, events, heard, fire, advance, send, stored: () => stored, setStored: (next: Partial<Session>) => (stored = { ...stored, ...next }) };
 }
 
 /** The `uuid` the recorded run's `index`-th written message had. */
@@ -344,5 +353,89 @@ describe('a structured leg reattached after a server restart (G-R, D1)', () => {
       expect(reattached.reader.busy()).toBeNull();
       expect(again.sessions.quiet('s1')).toBe(true);
     }
+  });
+});
+
+describe('the live text of a structured leg', () => {
+  const texts = (heard: Array<[string, ...unknown[]]>) => heard.filter((one) => one[0] === 'text').map(([, , messageId, blocks]) => [messageId, (blocks as string[]).join('\n\n')]);
+
+  it('publishes a reply text at once, then at most every 250 ms, the newest text when the time is up', async () => {
+    const { holder, sessions, send, heard, advance } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    // The recorded turn's three deltas and its result arrive at once.
+    await send(`m-${recordedUuid('multiturn', 0)}`);
+
+    expect(texts(heard)).toEqual([['msg_011ChurTiivpWWFaZXH6aF3z', 'Hello there']]);
+    advance(LIVE_TEXT_MS);
+    expect(texts(heard)).toEqual([
+      ['msg_011ChurTiivpWWFaZXH6aF3z', 'Hello there'],
+      ['msg_011ChurTiivpWWFaZXH6aF3z', 'Hello there, friend.'],
+    ]);
+    expect(heard.find((one) => one[0] === 'text')?.[4]).toBe(recordedUuid('multiturn', 0));
+  });
+
+  it('publishes nothing while a reattach replays the kept lines, then each message newest text once', async () => {
+    const { holder, sessions, send, heard, advance } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('multiturn', 0)}`);
+    advance(LIVE_TEXT_MS);
+    // A server restart: a new follower reads the kept lines again.
+    holder.disconnect();
+    sessions.drop('s1');
+    heard.length = 0;
+    await sessions.follow('s1', 'L1', holder.access(), false);
+
+    expect(texts(heard)).toEqual([['msg_011ChurTiivpWWFaZXH6aF3z', 'Hello there, friend.']]);
+  });
+
+  it('reads no line twice when the tail of the same launch opens again, so a text never doubles', async () => {
+    const { holder, sessions, send, heard, advance } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('multiturn', 0)}`);
+    advance(LIVE_TEXT_MS);
+    // The tail closed without the session being dropped, and opens again from the floor.
+    holder.disconnect();
+    heard.length = 0;
+    await sessions.follow('s1', 'L1', holder.access(), false);
+    advance(LIVE_TEXT_MS);
+
+    expect(texts(heard)).toEqual([]);
+  });
+
+  it('drops a text that waits when the launch is no longer followed', async () => {
+    const { holder, sessions, send, heard, advance } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('multiturn', 0)}`);
+    sessions.drop('s1');
+    advance(LIVE_TEXT_MS);
+
+    expect(texts(heard)).toEqual([['msg_011ChurTiivpWWFaZXH6aF3z', 'Hello there']]);
+  });
+
+  it('tells of the running tool as it changes, only for the launch followed now', async () => {
+    const { holder, sessions, send, heard } = setup('multiturn');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+    const shown: Array<string | null> = [];
+
+    sessions.listen({ ...{ accepted() {}, dropped() {}, requests() {}, note() {}, leftCodeMode() {}, text() {}, finished() {} }, activity: () => shown.push(sessions.activity('s1', 'L1')) });
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('multiturn', 0)}`);
+    await send(`m-${recordedUuid('multiturn', 1)}`);
+
+    expect(shown).toEqual(['Read', 'Read: C:\\work\\repo\\notes.txt', null]);
+    expect(sessions.activity('s1', 'L2')).toBeNull();
   });
 });

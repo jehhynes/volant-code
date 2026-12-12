@@ -490,7 +490,8 @@ export function askerOf(header: PageHeader | null, session: SessionView | null):
 }
 
 /**
- * The row at the end of the timeline while the session is in a turn: "Starting…" or "Thinking…" with the spinner while it works on a reply;
+ * The row at the end of the timeline while the session is in a turn: "Starting…" or "Thinking…" with the spinner while it works on a reply, or
+ * what its provider reads it does, such as "Bash: npm test";
  * while it waits on the operator in the terminal, "Waiting for your answer", "Waiting for permission" or "Waiting in the terminal" with a still
  * icon in the warning colour, and `who` asks there. A request the page answers draws its own card instead.
  */
@@ -520,7 +521,7 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
   return (
     <li class="working" key="turn">
       <span class={`codicon codicon-loading${session.state === 'waiting' ? '' : ' codicon-modifier-spin'}`} aria-hidden="true"></span>
-      <span>{session.state === 'starting' ? 'Starting' : 'Thinking'}…</span>
+      {session.state === 'running' && session.activity !== undefined ? <span class="working-label working-activity">{session.activity}</span> : <span>{session.state === 'starting' ? 'Starting' : 'Thinking'}…</span>}
       {session.state === 'running' && session.modes.active.includes('structured') ? <InterruptButton session={session} /> : null}
     </li>
   );

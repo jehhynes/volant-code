@@ -66,7 +66,7 @@ function setup(sessions: Session[] = [thread()]) {
     sink,
     now: () => now,
     log: (line) => logs.push(line),
-    requestsChanged: () => changed++,
+    viewChanged: () => changed++,
     providerTitle: (_workItemId, title) => titles.push(title),
   });
   const message = (id: string, patch: Partial<ConversationMessage> = {}): ConversationMessage => {

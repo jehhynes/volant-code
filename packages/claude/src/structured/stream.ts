@@ -34,6 +34,28 @@ export interface ToolRequest {
   unknown?: string;
 }
 
+/** A tool call of the main agent that runs: its name, the input JSON read so far, and its input once known. */
+interface RunningTool {
+  name: string;
+  json: string;
+  input: Json | null;
+}
+
+/** The input fields that say what a running tool does, in the order they are looked for. */
+const TOOL_INPUTS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'skill'];
+const PATH_INPUTS = new Set(['file_path', 'notebook_path', 'path']);
+/** The most characters of a running tool's input the activity shows. */
+export const ACTIVITY_INPUT_CHARS = 80;
+
+/** What a running tool does, as the turn row shows it (§7): `Bash: npm test`, a long path by its end. */
+export function toolActivity(name: string, input: Json | null): string {
+  const key = TOOL_INPUTS.find((one) => typeof input?.[one] === 'string' && (input[one] as string).trim() !== '');
+  const value = key === undefined ? '' : (input![key] as string).trim().split(/\r?\n/)[0]!.trim();
+  const short = value.length <= ACTIVITY_INPUT_CHARS ? value : PATH_INPUTS.has(key!) ? `…${value.slice(-(ACTIVITY_INPUT_CHARS - 1))}` : `${value.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`;
+
+  return short === '' ? name : `${name}: ${short}`;
+}
+
 /** Tools whose request is a question to the operator, not a permission prompt, as the hook markers read them. */
 const WAITING_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
 
@@ -52,7 +74,16 @@ export type StreamChange =
   | { type: 'result'; interrupted: boolean; limit: boolean; failure: string | null; marker: string | null }
   | { type: 'left-code-mode'; text: string }
   /** A user line the CLI wrote to its transcript, by UUID. */
-  | { type: 'replayed'; uuid: string };
+  | { type: 'replayed'; uuid: string }
+  /**
+   * The text Claude has written so far of an API message: each text block's, in order. `command`: the command its turn runs for, null in a turn
+   * no command started. Only for a message whose every text block was read from its start.
+   */
+  | { type: 'text'; messageId: string; blocks: string[]; command: string | null }
+  /** A text block of an API message ended with this text. */
+  | { type: 'block'; messageId: string; text: string }
+  /** The running tool changed (`activity`). */
+  | { type: 'activity' };
 
 /** An interrupt Volant Code sent and the evidence of its settlement (D3). */
 interface Interrupt {
@@ -141,6 +172,14 @@ export class StreamReader {
   readonly #taken = new Set<string>();
   /** The UUID of the interrupt marker line since the last `result`. */
   #marker: string | null = null;
+  /**
+   * The main agent's text of each API message of the turn, by message ID and block index; `whole` while every block was read from its start, so
+   * a replay that starts inside a message, or a gap, never shows a reply cut short.
+   */
+  readonly #texts = new Map<string, { blocks: Map<number, string>; whole: boolean }>();
+  /** The main agent's running tool calls by `tool_use_id`, oldest first, and the tool call of each block that is being written. */
+  readonly #tools = new Map<string, RunningTool>();
+  readonly #toolBlocks = new Map<string, string>();
 
   /** Reads one line of the launch's stdout; returns what changed. */
   line(seq: number, raw: string): StreamChange[] {
@@ -205,8 +244,12 @@ export class StreamReader {
         this.#marker = interruptMarker(line) ?? this.#marker;
         this.#user(line, changes);
         break;
+      case 'stream_event':
+        this.#streamEvent(line, changes);
+        break;
       case 'assistant':
         this.#begin();
+        this.#toolCalls(line, changes);
 
         if (text(line['error']) === 'rate_limit') {
           this.#limit = true;
@@ -236,9 +279,17 @@ export class StreamReader {
    * A lost stretch of lines (`gap`), or a reattach after the server went away: what the CLI did meanwhile is known only from a fresh `initialize`
    * and a later `result`, so no quiet point counts before both (§5.1 step 6, G-R).
    */
-  gap(): void {
+  gap(lost = true): void {
     this.needsEvidence = true;
     this.#evidence = 'none';
+
+    // Lines were lost from the texts and the tool calls read so far: the texts wait for their transcript copies, and the running tool is no
+    // longer known. A reattach that reads on after the last line read loses none.
+    if (lost) {
+      for (const text of this.#texts.values()) text.whole = false;
+      this.#toolBlocks.clear();
+      this.#tools.clear();
+    }
   }
 
   /**
@@ -444,6 +495,12 @@ export class StreamReader {
 
     const settledNow = toolResults(line);
 
+    if (settledNow.length > 0 && line['parent_tool_use_id'] == null) {
+      this.#untrack(changes, () => {
+        for (const id of settledNow) this.#tools.delete(id);
+      });
+    }
+
     if (settledNow.length > 0) {
       let any = false;
 
@@ -524,6 +581,129 @@ export class StreamReader {
 
     changes.push({ type: 'result', interrupted, limit, failure, marker: this.#marker });
     this.#marker = null;
+    this.#texts.clear();
+    this.#toolBlocks.clear();
+    this.#untrack(changes, () => this.#tools.clear());
+  }
+
+  /** What the running turn does now: its newest running tool call, or null. */
+  activity(): string | null {
+    const tool = [...this.#tools.values()].at(-1);
+
+    return tool === undefined ? null : toolActivity(tool.name, tool.input);
+  }
+
+  /** Changes the running tools and reports `activity` when what the turn row shows changed. */
+  #untrack(changes: StreamChange[], change: () => void): void {
+    const before = this.activity();
+
+    change();
+
+    if (this.activity() !== before) {
+      changes.push({ type: 'activity' });
+    }
+  }
+
+  /** A partial message event of the main agent (`--include-partial-messages`): text deltas and tool calls; a subagent's events are not this session's replies. */
+  #streamEvent(line: Json, changes: StreamChange[]): void {
+    const event = object(line['event']);
+    const messageId = text(line['api_message_id']) ?? text(object(event['message'])['id']);
+    const index = typeof event['index'] === 'number' ? event['index'] : null;
+
+    if (line['parent_tool_use_id'] != null || messageId === null) {
+      return;
+    }
+
+    const block = `${messageId}:${String(index)}`;
+
+    switch (event['type']) {
+      case 'message_start':
+        // Only a message read from its start shows its text: a replay that starts at a later block would show that block as the whole reply.
+        this.#texts.set(messageId, { blocks: new Map<number, string>(), whole: true });
+        break;
+      case 'content_block_start': {
+        const content = object(event['content_block']);
+
+        if (content['type'] === 'tool_use' && typeof content['id'] === 'string') {
+          const id = content['id'];
+
+          this.#toolBlocks.set(block, id);
+          this.#untrack(changes, () => this.#tools.set(id, { name: text(content['name']) ?? 'a tool', json: '', input: null }));
+        } else if (content['type'] === 'text' && index !== null) {
+          const message = this.#texts.get(messageId) ?? { blocks: new Map<number, string>(), whole: false };
+
+          this.#texts.set(messageId, message);
+          message.blocks.set(index, typeof content['text'] === 'string' ? content['text'] : '');
+        }
+
+        break;
+      }
+      case 'content_block_delta': {
+        const delta = object(event['delta']);
+
+        if (delta['type'] === 'text_delta' && typeof delta['text'] === 'string' && index !== null) {
+          const message = this.#texts.get(messageId) ?? { blocks: new Map<number, string>(), whole: false };
+
+          this.#texts.set(messageId, message);
+          // A block whose start was not read is missing its beginning.
+          message.whole &&= message.blocks.has(index);
+          message.blocks.set(index, (message.blocks.get(index) ?? '') + delta['text']);
+
+          if (message.whole) {
+            changes.push({ type: 'text', messageId, blocks: [...message.blocks.keys()].sort((a, b) => a - b).map((one) => message.blocks.get(one)!), command: this.#running });
+          }
+        } else if (delta['type'] === 'input_json_delta' && typeof delta['partial_json'] === 'string') {
+          const tool = this.#tools.get(this.#toolBlocks.get(block) ?? '');
+
+          if (tool !== undefined) tool.json += delta['partial_json'];
+        }
+
+        break;
+      }
+      case 'content_block_stop': {
+        const id = this.#toolBlocks.get(block);
+        const tool = id === undefined ? undefined : this.#tools.get(id);
+
+        this.#toolBlocks.delete(block);
+
+        // A finished text block, which Claude Code's terminal draws as it stands, whatever the page was last shown.
+        const finished = index === null ? undefined : this.#texts.get(messageId);
+
+        if (finished?.whole === true && finished.blocks.has(index!)) {
+          changes.push({ type: 'block', messageId, text: finished.blocks.get(index!)! });
+        }
+
+        if (tool !== undefined && tool.input === null) {
+          this.#untrack(changes, () => {
+            try {
+              tool.input = object(JSON.parse(tool.json));
+            } catch {
+              tool.input = {};
+            }
+          });
+        }
+
+        break;
+      }
+    }
+  }
+
+  /** The tool calls an `assistant` line of the main agent finished, with their whole input. */
+  #toolCalls(line: Json, changes: StreamChange[]): void {
+    const content = object(line['message'])['content'];
+
+    if (line['parent_tool_use_id'] != null || !Array.isArray(content)) {
+      return;
+    }
+
+    for (const part of content.map(object)) {
+      if (part['type'] === 'tool_use' && typeof part['id'] === 'string') {
+        const id = part['id'];
+        const known = this.#tools.get(id);
+
+        this.#untrack(changes, () => this.#tools.set(id, { name: text(part['name']) ?? known?.name ?? 'a tool', json: known?.json ?? '', input: object(part['input']) }));
+      }
+    }
   }
 
   /** A turn begins: on `started`, `status requesting`, the first `assistant`, or a request, since a task's end starts a turn with no command (D4). */

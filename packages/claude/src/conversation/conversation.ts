@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { ConversationMessage, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ConversationChange, ConversationStore, SessionLog, Via } from '@volant/domain/contract/conversation';
+import type { ConversationChange, ConversationStore, ReplyBlock, SessionLog, Via } from '@volant/domain/contract/conversation';
 import { parseReply, stripAside } from '@volant/shared/conversation/replyTags';
 import { stripMessageTags } from '@volant/shared/conversation/messageTags';
 import { ScreenHold } from './screenHold.js';
@@ -95,6 +95,17 @@ const CHAIN_STEPS = 100_000;
 /** The message a line's chain reaches, null for none, and how many lines lie between. */
 type Reach = { message: string | null; steps: number };
 
+/**
+ * The stream's text blocks of an API message after the last one its transcript lines hold, whole or, as a block the throttle has not caught up on
+ * yet, its start; all of them when no line holds one, as when the only line is one of thinking.
+ */
+export function liveBlocks(confirmed: readonly ReplyBlock[], blocks: readonly string[]): string[] {
+  const held = (block: string): boolean => confirmed.some((line) => line.text.trim().startsWith(block.trim()));
+  const last = blocks.reduce((found, block, index) => (block.trim() !== '' && held(block) ? index : found), -1);
+
+  return blocks.slice(last + 1);
+}
+
 /** Where the session's transcript is now: its file, or null while it has none. */
 export interface TranscriptState {
   path: string | null;
@@ -130,7 +141,8 @@ export class SessionConversation {
   ) {
     this.#log = deps.sessionLog;
     this.#hold = new ScreenHold(
-      (text, at, _aside, via, replaces) => this.#log.publish({ text, at, via, replaces, answers: this.#answers ?? this.#lastMessage, transcriptUuid: this.#transcriptUuid }),
+      (text, at, _aside, via, replaces) =>
+        this.#log.publish({ text, at, via, replaces, answers: this.#answers ?? this.#lastMessage, transcriptUuid: this.#transcriptUuid, ...(via === 'transcript' && this.#apiMessage !== undefined ? { apiMessage: this.#apiMessage } : {}) }),
       deps.hold,
     );
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
@@ -313,7 +325,7 @@ export class SessionConversation {
     this.#parents.clear();
 
     if (previous !== null) {
-      for (const id of this.#placeAfter.values()) this.deps.store.updateReply(id, { transcriptUuid: null });
+      for (const id of this.#placeAfter.values()) this.deps.store.updateReply(id, { transcriptUuid: null, source: 'transcript' });
       this.#placeAfter.clear();
     }
     this.#messageLines.clear();
@@ -396,6 +408,54 @@ export class SessionConversation {
   /** Messages the structured stream accepted, which wait for their transcript line however long the CLI keeps them queued. */
   readonly #accepted = new Set<string>();
 
+  /**
+   * The text a structured leg's stream shows Claude has written so far of the API message `messageId`, each text block's (§7): a provisional
+   * reply, the stream copy, published first and then in place, which the transcript copy of the same message replaces. Once the transcript has
+   * a block of it, the stream shows only the blocks after those, so a reply never shrinks back to the blocks read so far. `command`: the command
+   * the turn runs for, whose message the reply answers.
+   */
+  stream(messageId: string, blocks: string[], command: string | null): void {
+    this.#live.set(messageId, { blocks, command });
+
+    const joined = this.deps.store.replyOfApiMessage(this.sessionId, messageId);
+    const shown = joined === null ? null : this.deps.store.reply(joined.replyId);
+
+    // A reply withdrawn, gone, or a screen copy, which the stream does not show.
+    if (joined !== null && (shown === null || shown.withdrawn || shown.source === 'screen')) {
+      return;
+    }
+
+    const confirmed = joined?.blocks ?? [];
+    const after = liveBlocks(confirmed, blocks);
+
+    // The transcript has every block the stream shows.
+    if (shown?.source === 'transcript' && after.length === 0) {
+      this.#live.delete(messageId);
+      return;
+    }
+
+    const text = [...confirmed.map((block) => block.text), ...after].join('\n\n');
+
+    if (text.trim() === '' || this.#shown.get(messageId) === text) {
+      return;
+    }
+
+    const asked = command === null ? null : this.deps.store.message(`m-${command}`);
+    const answers = asked !== null && asked.sessionId === this.sessionId ? asked.id : this.#lastMessage;
+
+    this.#log.publish({ text, at: shown?.at ?? this.deps.now(), via: 'stream', replaces: shown?.id, answers: shown?.answers ?? answers, transcriptUuid: null, ...(joined === null ? { apiMessage: { id: messageId, blocks: [] } } : {}) });
+    this.#shown.set(messageId, text);
+  }
+
+  /** A text block a structured leg finished: the terminal's screen reader, after a switch, does not publish it again when Claude Code redraws it. */
+  finished(text: string): void {
+    this.#reader.saw(stripAside(text).text);
+  }
+
+  /** Each API message's newest text blocks from the stream, and the text its stream copy last showed, until the transcript has them all. */
+  readonly #live = new Map<string, { blocks: string[]; command: string | null }>();
+  readonly #shown = new Map<string, string>();
+
   tick(busy: boolean): void {
     for (const handle of this.#reader.unconfirmed(this.#lastAssistantAt, busy)) {
       const id = this.#hold.withdraw(handle);
@@ -425,6 +485,10 @@ export class SessionConversation {
         this.#log.withdraw(id);
       }
     }
+
+    // A stream copy whose transcript copy has not come stays: it is what Claude wrote, and its transcript line still replaces it (§7).
+    this.#live.clear();
+    this.#shown.clear();
 
     // A message sent while the session was busy that Claude never received.
     for (const message of this.deps.store.provisionalMessages(this.sessionId)) {
@@ -572,7 +636,7 @@ export class SessionConversation {
 
     // Moved before its line is forgotten, so a stop between the two places it again rather than leaving it unplaced.
     this.deps.store.placeLast(id);
-    this.deps.store.updateReply(id, { transcriptUuid: null });
+    this.deps.store.updateReply(id, { transcriptUuid: null, source: 'transcript' });
     this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(id)! });
   }
   readonly #messageLines = new Map<string, string>();
@@ -771,7 +835,21 @@ export class SessionConversation {
     // The store keeps which reply each API message became, so a server restart between two of its lines still joins them.
     const joined = entry.messageId === null ? null : this.deps.store.replyOfApiMessage(this.sessionId, entry.messageId);
 
-    if (joined !== null && entry.messageId !== null) {
+    const streamed = joined === null ? null : this.deps.store.reply(joined.replyId);
+
+    if (joined !== null && entry.messageId !== null && streamed?.source === 'stream') {
+      // The first transcript line of a reply its structured stream showed: it replaces the stream copy in place and takes its transcript place,
+      // as a transcript copy does a screen copy's.
+      const copy = handle === undefined ? null : this.#hold.withdraw(handle);
+
+      if (copy !== null) {
+        this.#log.withdraw(copy);
+      }
+
+      const blocks = [{ uuid: entry.uuid, text: entry.text }];
+
+      this.#log.publish({ text: entry.text, at: entry.at, via: 'transcript', replaces: joined.replyId, answers: this.#answers ?? this.#lastMessage, transcriptUuid: entry.uuid, apiMessage: { id: entry.messageId, blocks }, ...this.#liveAfter(entry.messageId, blocks) });
+    } else if (joined !== null && entry.messageId !== null) {
       // Another text block of the same API message joins its reply, which keeps the place, UUID and answer of its first line; a screen copy of
       // this block is not a reply of its own. A block read before, as when a shorter copy of the transcript is read again, is not added twice.
       const copy = handle === undefined ? null : this.#hold.withdraw(handle);
@@ -786,7 +864,6 @@ export class SessionConversation {
       const first = this.deps.store.reply(joined.replyId);
 
       this.#transcriptUuid = null;
-      this.deps.store.setApiMessage(joined.replyId, entry.messageId, blocks);
       this.#log.publish({
         text: blocks.map((block) => block.text).join('\n\n'),
         at: first?.at ?? entry.at,
@@ -795,15 +872,41 @@ export class SessionConversation {
         answers: first?.answers ?? this.#answers ?? this.#lastMessage,
         transcriptUuid: null,
         move: false,
+        apiMessage: { id: entry.messageId, blocks },
+        ...this.#liveAfter(entry.messageId, blocks),
       });
     } else {
-      const id = this.#hold.transcript(handle, entry.text, entry.at, aside);
+      // Stored with the reply's own write, so a stream copy replayed after a stop finds it.
+      this.#apiMessage = entry.messageId === null ? undefined : { id: entry.messageId, blocks: [{ uuid: entry.uuid, text: entry.text }] };
 
-      if (entry.messageId !== null) {
-        this.deps.store.setApiMessage(id, entry.messageId, [{ uuid: entry.uuid, text: entry.text }]);
+      try {
+        this.#hold.transcript(handle, entry.text, entry.at, aside);
+      } finally {
+        this.#apiMessage = undefined;
       }
     }
 
     this.#transcriptUuid = null;
+  }
+
+  /** The API message of the transcript copy published next, stored with it; undefined for none. */
+  #apiMessage: { id: string; blocks: ReplyBlock[] } | undefined;
+
+  /**
+   * The stream's text after the blocks the transcript has of an API message, which the transcript copy shows with its own in the same publish, so
+   * the reply never shrinks back to those blocks; nothing when the stream shows no more.
+   */
+  #liveAfter(messageId: string, confirmed: readonly ReplyBlock[]): { live?: string } {
+    const live = this.#live.get(messageId);
+    const after = live === undefined ? [] : liveBlocks(confirmed, live.blocks);
+
+    if (after.length === 0) {
+      this.#live.delete(messageId);
+      this.#shown.delete(messageId);
+      return {};
+    }
+
+    this.#shown.set(messageId, [...confirmed.map((block) => block.text), ...after].join('\n\n'));
+    return { live: after.join('\n\n') };
   }
 }

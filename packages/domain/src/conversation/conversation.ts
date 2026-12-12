@@ -65,8 +65,8 @@ export interface ConversationReply {
   answers: string | null;
   /** The reply's text, without its tags. */
   opening: string;
-  /** The screen copy, until the transcript copy replaces it in place. */
-  source: 'transcript' | 'screen';
+  /** The screen copy, or a structured leg's stream copy, until the transcript copy replaces it in place. */
+  source: 'transcript' | 'screen' | 'stream';
   /** The reply this one rewrites (`[rewrite]`). */
   replaces: string | null;
   /** The reply that rewrote this one. */
@@ -96,7 +96,7 @@ export function countsUnread(reply: Pick<ConversationReply, 'kind' | 'opening' |
  * again when its transcript line is read, so the transcript's order is the order its lines were read in. A withdrawn item, which no view shows,
  * counts as in the transcript, so it never holds back the items after it.
  */
-export function inTranscript(item: ({ type: 'message'; provisional: boolean } | { type: 'reply'; source: 'transcript' | 'screen' }) & { withdrawn: boolean }): boolean {
+export function inTranscript(item: ({ type: 'message'; provisional: boolean } | { type: 'reply'; source: ConversationReply['source'] }) & { withdrawn: boolean }): boolean {
   return item.withdrawn || (item.type === 'message' ? !item.provisional : item.source === 'transcript');
 }
 

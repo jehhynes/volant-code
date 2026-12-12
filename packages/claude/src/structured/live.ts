@@ -13,6 +13,8 @@ export const CONTROL_MS = 10_000;
 export const SETTLE_MS = 30_000;
 /** How long the floor waits before it is acked, so a burst of lines acks once. */
 const ACK_MS = 1_000;
+/** How often a reply's stream copy is published at most while Claude writes it (§7). */
+export const LIVE_TEXT_MS = 250;
 /** Why requests whose fate the reattach could not learn are shown without answer buttons (§5.1 step 5). */
 export const MISSED = 'Volant Code may have missed a question from Claude.';
 /** Why a request read from the kept lines cannot be answered yet: the reattach `initialize` has not said whether it is still pending. */
@@ -27,6 +29,15 @@ export interface StreamListener {
   note(sessionId: string, text: string, after: string | null): void;
   /** Claude reported that the session left Code Mode, with its words. */
   leftCodeMode(sessionId: string, text: string): void;
+  /**
+   * The text Claude has written so far of the API message `messageId`, each text block's, at most every `LIVE_TEXT_MS` for the launch; `command`:
+   * the command its turn runs for.
+   */
+  text(sessionId: string, messageId: string, blocks: string[], command: string | null): void;
+  /** What the session's running turn does changed (`activity`). */
+  activity(sessionId: string): void;
+  /** A text block of the API message `messageId` ended with `text`, at once, whatever the page was last shown. */
+  finished(sessionId: string, messageId: string, text: string): void;
 }
 
 export interface StructuredPorts {
@@ -69,6 +80,12 @@ export class Live {
   ackTimer: { cancel(): void } | null = null;
   /** Commands the CLI accepted, which a sender waits for. */
   readonly acceptance = new Map<string, Array<(consumed: boolean | null) => void>>();
+  /** Each API message's newest text not published yet, when a text was last published, and the timer that publishes what waits. */
+  readonly texts = new Map<string, { blocks: string[]; command: string | null }>();
+  textAt: number | null = null;
+  textTimer: { cancel(): void } | null = null;
+  /** Notes that follow texts waiting for the throttle, sent after them. */
+  readonly notes: Array<{ text: string; after: string | null }> = [];
 
   constructor(
     readonly sessionId: string,
@@ -123,8 +140,9 @@ export class StructuredSessions {
 
     // A reattach cannot know what the CLI did while nobody followed it: no quiet point counts until its `initialize` and a later `result`, and no
     // replayed request takes an answer until that `initialize` says it is still pending (G-R).
+    // Its lines are read on after the last one read, so a launch followed before loses none of its texts or tool calls.
     if (!fresh) {
-      live.reader.gap();
+      live.reader.gap(false);
       live.uncertain = CHECKING;
     }
 
@@ -187,7 +205,17 @@ export class StructuredSessions {
 
     this.#lives.delete(sessionId);
     live.ackTimer?.cancel();
+    live.textTimer?.cancel();
+    live.textTimer = null;
+    live.texts.clear();
     live.tail?.close();
+
+    // A note that waited for a text is still said.
+    for (const note of live.notes.splice(0)) for (const listener of this.#listeners) listener.note(sessionId, note.text, note.after);
+
+    // Its running tool is no longer known.
+    if (live.replayed && live.reader.activity() !== null && !this.#closed) for (const listener of this.#listeners) listener.activity(sessionId);
+
     live.tail = null;
 
     for (const waiting of live.controls.values()) waiting.reject(new Error('The session is no longer followed.'));
@@ -329,6 +357,13 @@ export class StructuredSessions {
     this.#publish(live);
   }
 
+  /** What the running turn of the session's launch `launch` does now, such as the tool it runs; null when not known. */
+  activity(sessionId: string, launch: string | null): string | null {
+    const live = this.#lives.get(sessionId);
+
+    return live === undefined || live.launch !== launch || !live.replayed ? null : live.reader.activity();
+  }
+
   /** The session's open requests and why they cannot be answered, if so. */
   requests(sessionId: string, launch: string | null): { open: ToolRequest[]; uncertain: string | null } {
     const live = this.#lives.get(sessionId);
@@ -337,7 +372,8 @@ export class StructuredSessions {
   }
 
   #line(live: Live, seq: number, line: string): void {
-    if (this.#lives.get(live.sessionId) !== live) {
+    // A tail opened again for the same launch replays from the floor: lines already read are not read twice.
+    if (this.#lives.get(live.sessionId) !== live || seq <= live.reader.last) {
       return;
     }
 
@@ -376,22 +412,74 @@ export class StructuredSessions {
         break;
       }
       case 'result':
-        if (change.interrupted) {
+        // The note follows the interrupted reply's text, which may still wait for the throttle.
+        if (change.interrupted && live.textTimer !== null) {
+          live.notes.push({ text: 'Interrupted.', after: change.marker });
+        } else if (change.interrupted) {
           for (const listener of this.#listeners) listener.note(live.sessionId, 'Interrupted.', change.marker);
         }
 
+        break;
+      case 'block':
+        for (const listener of this.#listeners) listener.finished(live.sessionId, change.messageId, change.text);
         break;
       case 'left-code-mode':
         for (const listener of this.#listeners) listener.leftCodeMode(live.sessionId, change.text);
         break;
       case 'replayed':
         break;
+      case 'text':
+        live.texts.set(change.messageId, { blocks: change.blocks, command: change.command });
+
+        if (live.replayed && (live.textAt === null || this.ports.now() - live.textAt >= LIVE_TEXT_MS)) {
+          this.#publishTexts(live);
+        } else if (live.replayed && live.textTimer === null) {
+          live.textTimer = this.#timer(() => {
+            live.textTimer = null;
+            this.#publishTexts(live);
+          }, LIVE_TEXT_MS - (this.ports.now() - live.textAt!));
+        }
+
+        break;
+      case 'activity':
+        if (live.replayed) for (const listener of this.#listeners) listener.activity(live.sessionId);
+        break;
+    }
+  }
+
+  /** Publishes the newest text of each API message that waits, unless the launch is no longer followed. */
+  #publishTexts(live: Live): void {
+    live.textTimer?.cancel();
+    live.textTimer = null;
+
+    if (this.#lives.get(live.sessionId) !== live) {
+      return;
+    }
+
+    const texts = [...live.texts];
+    const notes = live.notes.splice(0);
+
+    live.texts.clear();
+
+    if (texts.length > 0) {
+      live.textAt = this.ports.now();
+    }
+
+    for (const [messageId, { blocks, command }] of texts) {
+      for (const listener of this.#listeners) listener.text(live.sessionId, messageId, blocks, command);
+    }
+
+    for (const note of notes) {
+      for (const listener of this.#listeners) listener.note(live.sessionId, note.text, note.after);
     }
   }
 
   /** The replay is read. A reattach asks `initialize` for the pending requests and the turn state (D1); only its failure leaves requests uncertain. */
   #replayed(live: Live, fresh: boolean): void {
     live.replayed = true;
+    // What the replay showed: each message's newest text once, and the running tool.
+    this.#publishTexts(live);
+    for (const listener of this.#listeners) listener.activity(live.sessionId);
 
     if (fresh) {
       this.#publish(live);

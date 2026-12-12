@@ -53,4 +53,10 @@ describe("a structured session's timeline", () => {
     option(second.host, 'plum').click();
     expect(vi.mocked(second.actions.requestValue).mock.calls.at(-1)).toEqual(['L1:r2:q0', 'apple', true]);
   });
+
+  it('shows what the running turn does in place of Thinking, and Thinking without it', () => {
+    expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).toContain('Bash: npm test');
+    expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).not.toContain('Thinking');
+    expect(drawn(session({ state: 'running', modes: STRUCTURED })).host.querySelector('.working')?.textContent).toContain('Thinking…');
+  });
 });

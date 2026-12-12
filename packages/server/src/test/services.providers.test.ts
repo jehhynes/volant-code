@@ -223,7 +223,7 @@ describe('Codex app-server resume', () => {
     const titles: Array<[number, string]> = [];
     const unexpected = () => { throw new Error('Unexpected call'); };
 
-    h.services.providers.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), requestsChanged: () => {}, undelivered: unexpected, log: () => {} });
+    h.services.providers.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), viewChanged: () => {}, undelivered: unexpected, log: () => {} });
     for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'Named in Codex' } });
 
     expect(h.store.sessions.sessionByNativeId(thread.nativeSessionId!)!.id).toBe('claude-1');
@@ -396,7 +396,7 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
       now: () => T0,
       newId: () => 'n',
       log: () => {},
-      adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sessionByNativeId: (id) => h.store.sessions.sessionByNativeId(id, 'codex'), sink, now: () => T0, log: () => {}, requestsChanged: () => service.sessionsChanged() })]]),
+      adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sessionByNativeId: (id) => h.store.sessions.sessionByNativeId(id, 'codex'), sink, now: () => T0, log: () => {}, viewChanged: () => service.sessionsChanged() })]]),
     });
     h.services.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });

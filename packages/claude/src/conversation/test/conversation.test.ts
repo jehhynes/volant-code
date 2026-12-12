@@ -1462,3 +1462,98 @@ describe('a typed message no transcript line confirms', () => {
     expect(store.message('m-open')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED });
   });
 });
+
+describe('a structured stream copy', () => {
+  /** An assistant line of the API message `messageId`, as Claude Code writes one per content block. */
+  const block = (uuid: string, at: number, messageId: string, text: string): string =>
+    JSON.stringify({ type: 'assistant', uuid, timestamp: iso(at), message: { id: messageId, role: 'assistant', model: 'claude', content: [{ type: 'text', text }] } });
+  /** What each publish shows: its text and the stream's text after it. */
+  const texts = (calls: readonly LogCall[]) => calls.flatMap((call) => ('publish' in call ? [`${call.publish.via}: ${[call.publish.text, call.publish.live ?? ''].filter(Boolean).join('\n\n')}`] : []));
+
+  it('never shrinks a reply of two text blocks while the transcript reads the first and the stream writes the second', () => {
+    const { conversation, path, append, items, log } = setup();
+
+    conversation.stream('m1', ['First part.', 'Second'], null);
+    append(block('b1', T0, 'm1', 'First part.'));
+    conversation.readTranscript(fileOf(path));
+
+    // The transcript copy takes the reply's place; the stream's block after it stays shown.
+    expect(items()).toMatchObject([{ type: 'reply', source: 'transcript', transcriptUuid: 'b1', opening: 'First part.\n\nSecond' }]);
+    conversation.stream('m1', ['First part.', 'Second part.'], null);
+    expect(items()).toMatchObject([{ source: 'transcript', opening: 'First part.\n\nSecond part.' }]);
+
+    append(block('b2', T0 + 10, 'm1', 'Second part.'));
+    conversation.readTranscript(fileOf(path));
+    // The stream's last text is the transcript's, so nothing more is published for it.
+    conversation.stream('m1', ['First part.', 'Second part.'], null);
+    expect(items()).toMatchObject([{ source: 'transcript', transcriptUuid: 'b1', opening: 'First part.\n\nSecond part.' }]);
+    expect(items()).toHaveLength(1);
+    // Every publish shows the whole text so far: the transcript copy of the first block carries the stream's second block with it.
+    expect(texts(log.calls)).toEqual([
+      'stream: First part.\n\nSecond',
+      'transcript: First part.\n\nSecond',
+      'stream: First part.\n\nSecond part.',
+      'transcript: First part.\n\nSecond part.',
+    ]);
+  });
+
+  it('answers the message of the command its turn runs for, and else the latest message', () => {
+    const { conversation, store, items } = setup();
+
+    store.addMessage({ id: 'm-c1', sessionId: 's1', workItemId: 7, at: T0, origin: 'typed', text: 'Go.', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'sent', error: null, opId: null, pastedAt: T0 });
+    conversation.stream('m1', ['On it.'], 'c1');
+    conversation.stream('m2', ['A task ended.'], null);
+
+    expect(items().filter((item) => item.type === 'reply').map((item) => item.type === 'reply' && item.answers)).toEqual(['m-c1', null]);
+  });
+
+  it('is not published again from the terminal screen that redraws it after a switch', () => {
+    const { conversation, items, advance, path, append } = setup();
+
+    conversation.stream('m1', ['The fix'], null);
+    // The block ended; the page's last update of it was still waiting when the switch ended the stream.
+    conversation.finished('The fix is in.');
+    // The terminal leg's screen shows the reply the structured leg wrote before its transcript line is read.
+    conversation.readScreen(screen('● The fix is in.'));
+    advance(2_000);
+    expect(items()).toMatchObject([{ type: 'reply', source: 'stream', opening: 'The fix' }]);
+    expect(items()).toHaveLength(1);
+
+    // A new reply of the terminal leg with the same words is a reply of its own, from its transcript line.
+    append(block('b1', T0, 'm1', 'The fix is in.'), block('b2', T0 + 3_000, 'm2', 'The fix is in.'));
+    conversation.readTranscript(fileOf(path));
+    expect(items().map((item) => item.type === 'reply' && `${item.source}: ${item.opening}`)).toEqual(['transcript: The fix is in.', 'transcript: The fix is in.']);
+  });
+
+  it('publishes nothing for a blank text or a text it already showed', () => {
+    const { conversation, log } = setup();
+
+    conversation.stream('m1', [''], null);
+    conversation.stream('m1', ['Hi.'], null);
+    conversation.stream('m1', ['Hi.'], null);
+
+    expect(log.calls).toHaveLength(1);
+  });
+
+  it('shows the stream text after a line of thinking the transcript holds of the same message', () => {
+    const { conversation, path, append, items } = setup();
+    const thinking = JSON.stringify({ type: 'assistant', uuid: 't1', timestamp: iso(T0), thinkingDisplay: 'updates', message: { id: 'm1', role: 'assistant', model: 'claude', content: [{ type: 'thinking', thinking: 'Checking the notes.' }] } });
+
+    append(thinking);
+    conversation.readTranscript(fileOf(path));
+    conversation.stream('m1', ['The notes say banana.'], null);
+
+    expect(items()).toMatchObject([{ type: 'reply', source: 'transcript', opening: 'Checking the notes.\n\nThe notes say banana.' }]);
+  });
+
+  it('stores a transcript copy with its API message, so a stream copy replayed after a stop updates it rather than adding one', () => {
+    const { conversation, path, append, items, store } = setup();
+
+    append(block('b1', T0, 'm1', 'Done.'));
+    conversation.readTranscript(fileOf(path));
+    expect(store.replyOfApiMessage('s1', 'm1')).toEqual({ replyId: expect.any(String), blocks: [{ uuid: 'b1', text: 'Done.' }] });
+    conversation.stream('m1', ['Done.'], null);
+
+    expect(items()).toHaveLength(1);
+  });
+});

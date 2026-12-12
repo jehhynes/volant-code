@@ -88,6 +88,8 @@ export interface SessionView {
    * or null otherwise.
    */
   background: BackgroundCounts | null;
+  /** While a turn runs: what it does now, such as the tool it runs, as its adapter reads it live; absent when not known. */
+  activity?: string;
   /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
   earlier?: EarlierReply;
   /** The modes it runs in now, the mode it can switch to and why it cannot switch now, from its provider's view. */
@@ -574,7 +576,8 @@ export class ConversationService {
     const requests = runsIn(shown, 'structured') ? adapter?.requests : undefined;
     const prompts = runsIn(shown, 'terminal') && adapter?.prompts !== undefined ? shown.pending : [];
     const interactions = [...(requests?.call(adapter, session) ?? []), ...prompts];
-    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions };
+    const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
+    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions, ...(activity === null ? {} : { activity }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };

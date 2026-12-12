@@ -95,7 +95,7 @@ const REPLY: Columns<ConversationReply> = {
   kind: oneOf<ConversationReply['kind']>({ reply: true, aside: true, note: true }),
   answers: optionalText,
   opening: text,
-  source: oneOf<ConversationReply['source']>({ transcript: true, screen: true }),
+  source: oneOf<ConversationReply['source']>({ transcript: true, screen: true, stream: true }),
   replaces: optionalText,
   rewrittenBy: optionalText,
   withdrawn: flag,
@@ -178,13 +178,13 @@ function given<T extends object>(patch: T): Partial<T> {
  * view shows, counts as read, so it is pruned in turn and never holds the items after it.
  */
 const MESSAGE_PLACE = '(provisional = 1 AND withdrawn = 0)';
-const REPLY_PLACE = "(source = 'screen' AND withdrawn = 0)";
+const REPLY_PLACE = "(source <> 'transcript' AND withdrawn = 0)";
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
 const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND rewrittenBy IS NULL AND kind <> 'note' AND opening <> ''";
 
 /** An item's place, as `MESSAGE_PLACE` and `REPLY_PLACE` compute it. */
 function placeOf(item: ConversationItem): number {
-  return item.withdrawn ? 0 : item.type === 'message' ? (item.provisional ? 1 : 0) : item.source === 'screen' ? 1 : 0;
+  return item.withdrawn ? 0 : item.type === 'message' ? (item.provisional ? 1 : 0) : item.source !== 'transcript' ? 1 : 0;
 }
 
 /**
@@ -397,7 +397,7 @@ export class ConversationQueries implements ConversationStore {
   }
 
   /** Adds a reply to a session's conversation, keeping the newest `CONVERSATION_RETENTION` items; false, storing nothing, for a session no longer stored. */
-  addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>): boolean {
+  addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>, apiMessage?: { id: string; blocks: ReplyBlock[] }): boolean {
     const { id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid } = reply;
     if (this.#get('SELECT 1 FROM sessions WHERE id = :sessionId', { sessionId }) === undefined) {
       return false;
@@ -405,7 +405,10 @@ export class ConversationQueries implements ConversationStore {
 
     this.#statements.insert(
       'replies',
-      writeRow('replies', REPLY, { ord: this.#nextOrd(), id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, primaryResponse: reply.primaryResponse ?? null }),
+      {
+        ...writeRow('replies', REPLY, { ord: this.#nextOrd(), id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, primaryResponse: reply.primaryResponse ?? null }),
+        ...(apiMessage === undefined ? {} : { apiMessageId: apiMessage.id, blocks: BLOCKS.write(apiMessage.blocks) }),
+      },
     );
     this.#changed(sessionId);
     this.#prune(sessionId);

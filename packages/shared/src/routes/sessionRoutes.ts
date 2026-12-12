@@ -46,6 +46,8 @@ export interface SessionView {
    * null otherwise.
    */
   readonly background: Readonly<BackgroundCounts> | null;
+  /** While a turn runs: what it does now, such as `Bash: npm test`, as its provider reads it live; absent when not known. */
+  readonly activity?: string;
   /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
   readonly earlier?: EarlierReply;
   /** The modes the session runs in, from its provider's view. */

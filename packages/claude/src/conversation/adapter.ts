@@ -87,8 +87,8 @@ export interface ClaudeConversationDeps {
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** A message counted as sent that its structured leg dropped before Claude took it. */
   undelivered?(messageId: string, error: string): void;
-  /** The sessions' native requests changed. */
-  requestsChanged?(): void;
+  /** What the page shows of a session from the adapter changed: its native requests or its activity. */
+  viewChanged?(): void;
   /** Structured legs: their streams and what writes to them. */
   structured?: { sessions: StructuredSessions; input: StructuredInput };
   log(line: string, level?: LogLevel): void;
@@ -138,7 +138,10 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         // A message its transcript line shows Claude received keeps that receipt.
         if (message !== null && message.sessionId === sessionId && message.transcriptUuid === null) deps.undelivered?.(message.id, DROPPED);
       },
-      requests: () => deps.requestsChanged?.(),
+      requests: () => deps.viewChanged?.(),
+      activity: () => deps.viewChanged?.(),
+      text: (sessionId, messageId, blocks, command) => this.#withReader(sessionId, (reader) => reader.conversation.stream(messageId, blocks, command)),
+      finished: (sessionId, _messageId, text) => this.#withReader(sessionId, (reader) => reader.conversation.finished(text)),
       note: (sessionId, text, after) => this.#withReader(sessionId, (reader) => reader.conversation.note(text, after)),
       leftCodeMode: (sessionId, text) => this.#withReader(sessionId, (reader) => reader.conversation.note(`This session left Code Mode: ${text}`)),
     });
@@ -157,6 +160,10 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     const { open, uncertain } = structured.sessions.requests(session.id, session.launchId ?? null);
 
     return open.map((request) => nativeRequest(request, request.unknown ?? uncertain));
+  }
+  /** What a structured leg's running turn does now, from the stream of the session's current launch: the tool it runs. */
+  activity(session: Session): string | null {
+    return this.deps.structured === undefined || !isStructured(session) ? null : this.deps.structured.sessions.activity(session.id, session.launchId ?? null);
   }
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
     if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Answer it in the terminal.');

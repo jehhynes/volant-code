@@ -580,7 +580,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       new Map(
         registered.all().map(([id, kind]) => [
           id,
-          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, requestsChanged: () => conversation.sessionsChanged(), undelivered: (id, error) => conversation.undelivered(id, error), log }),
+          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, viewChanged: () => conversation.sessionsChanged(), undelivered: (id, error) => conversation.undelivered(id, error), log }),
         ]),
       ),
     conversations: store.conversations,

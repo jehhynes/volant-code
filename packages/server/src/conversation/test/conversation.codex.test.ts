@@ -41,7 +41,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
   const pageEvents=pageEventsOf(scopes,()=>now);
   const questions=questionsOf({store,pageScopes:scopes,pageEvents,providerView:(session)=>sessionViewOf(BUILT_IN_PROVIDERS,session),tracked:()=>true,now:()=>now});
-  const service=declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
+  const service=declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
   pageEvents.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   pageEvents.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{questions.stop();service.stop();store.close();});
@@ -239,6 +239,18 @@ describe('Codex conversation adapter and shared service',()=>{
     p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000});connected();
     await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
     expect(written).toEqual([]);
+  });
+
+  it("shows what a running turn does from its adapter's live reading, never stored, and nothing once the turn ended",async()=>{
+    const p=setup();await p.service.poll();
+    // An adapter that reads its sessions' running tool, as Claude's does for a structured session.
+    Object.assign(p.adapter(),{activity:()=>'Bash: npm test'});
+    p.store.sessions.updateSession('s1',{state:'running'});
+    const shown=()=>(p.pageEvents.hello(p.key) as {sessions:Array<{activity?:string}>}).sessions[0]!;
+    expect(shown().activity).toBe('Bash: npm test');
+    expect(p.store.sessions.session('s1')?.stateDetail).toBeNull();
+    p.store.sessions.updateSession('s1',{state:'idle'});
+    expect(shown()).not.toHaveProperty('activity');
   });
 
   it('replays native question cards and answers only a pending request in the current window and connection',async()=>{

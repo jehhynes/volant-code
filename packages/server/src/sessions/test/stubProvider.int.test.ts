@@ -267,7 +267,7 @@ describe('a provider Volant Code does not ship, with no built-in provider regist
     // An interaction: Acme asks an approval through its own protocol; the page sees it with Acme's labels and answers it.
     script.requests.set('s1', { shape: 'request', id: 'r1', title: 'Acme asks to delete build/', kind: 'permission', questions: [], decisions: [{ id: 'yes', label: 'Delete' }, { id: 'no', label: 'Keep' }] });
     script.ports!.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'acme-approval' });
-    script.conversation!.requestsChanged();
+    script.conversation!.viewChanged();
     const request = await vi.waitFor(() => {
       const found = shown()?.interactions.find((one) => one.shape === 'request' && one.title === 'Acme asks to delete build/');
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initializeAnswer, StreamReader } from '../stream.js';
+import { ACTIVITY_INPUT_CHARS, initializeAnswer, StreamReader, toolActivity } from '../stream.js';
 import type { StreamChange } from '../stream.js';
 import { recorded, stdout } from './fixtures.js';
 import { PERMISSION_PROMPT } from '../../view.js';
@@ -228,5 +228,165 @@ describe('StreamReader', () => {
     gapped.line(1, lines('u4', 'queued')[0]!);
     gapped.gap();
     expect(dropped(gapped, ['{}', lines('u4', 'cancelled')[0]!])).toEqual([]);
+  });
+});
+
+/** Each API message's text as its `assistant` lines carry it, their text blocks joined as the transcript import joins a message's lines. */
+function assistantTexts(name: string): Map<string, string> {
+  const texts = new Map<string, string[]>();
+
+  for (const one of recorded(name)) {
+    const message = one.e['message'] as { id?: string; content?: Array<{ type: string; text?: string }> } | undefined;
+
+    if (one.dir === 'in' && one.e['type'] === 'assistant' && message?.id !== undefined) {
+      const text = (message.content ?? []).filter((part) => part.type === 'text').map((part) => part.text ?? '');
+
+      if (text.length > 0) texts.set(message.id, [...(texts.get(message.id) ?? []), ...text]);
+    }
+  }
+
+  return new Map([...texts].map(([id, blocks]) => [id, blocks.join('\n\n')]));
+}
+
+/** The last text each message's `text` changes showed. */
+function streamed(changes: readonly StreamChange[]): Map<string, string> {
+  const texts = new Map<string, string>();
+
+  for (const change of changes) if (change.type === 'text') texts.set(change.messageId, change.blocks.join('\n\n'));
+  return texts;
+}
+
+describe('StreamReader live text', () => {
+  it('builds each message text from its deltas, equal to the finished text Claude wrote, an interrupted reply included', () => {
+    for (const name of ['multiturn', 'interrupt']) {
+      expect(streamed(read(name).changes)).toEqual(assistantTexts(name));
+    }
+  });
+
+  it('grows a message text delta by delta and names the command its turn runs for', () => {
+    const { changes } = read('multiturn');
+    const first = changes.filter((change) => change.type === 'text' && change.messageId === 'msg_011ChurTiivpWWFaZXH6aF3z');
+
+    expect(first.map((change) => change.type === 'text' && change.blocks.join(''))).toEqual(['Hello there', 'Hello there,', 'Hello there, friend.']);
+    expect(first.every((change) => change.type === 'text' && change.command === sent('multiturn')[0])).toBe(true);
+  });
+
+  it('shows no text of a message whose start it did not read, nor a subagent text', () => {
+    const lines = stdout('multiturn');
+    const start = lines.find((one) => one.line.includes('"text_delta","text":"Hello there"'))!.seq;
+    const reader = new StreamReader();
+    const changes = lines.filter((one) => one.seq >= start).flatMap((one) => reader.line(one.seq, one.line));
+
+    // The first message's deltas came without its block's start: they would show it cut short.
+    expect(streamed(changes).has('msg_011ChurTiivpWWFaZXH6aF3z')).toBe(false);
+    expect(streamed(changes).get('msg_011ChurTtqtDygSmSHccygto')).toBe('The first word is "banana".');
+
+    const sub = new StreamReader();
+    const subagent = lines.map((one) => ({ ...one, line: one.line.replaceAll('"parent_tool_use_id":null', '"parent_tool_use_id":"toolu_parent"') }));
+
+    expect(subagent.flatMap((one) => sub.line(one.seq, one.line)).filter((change) => change.type === 'text' || change.type === 'activity')).toEqual([]);
+  });
+
+  it('stops showing the text of a message a gap cut, so a lost delta never shows', () => {
+    const lines = stdout('interrupt');
+    const reader = new StreamReader();
+    const before: StreamChange[] = [];
+    const after: StreamChange[] = [];
+    const middle = lines.findIndex((one) => one.line.includes('text_delta')) + 3;
+
+    lines.slice(0, middle).forEach((one) => before.push(...reader.line(one.seq, one.line)));
+    reader.gap();
+    lines.slice(middle + 1).forEach((one) => after.push(...reader.line(one.seq, one.line)));
+
+    const [cut] = [...streamed(before).keys()];
+
+    expect(streamed(before).size).toBe(1);
+    // The message the gap cut waits for its transcript copy; a later message, read from its start, shows.
+    expect(streamed(after).has(cut!)).toBe(false);
+    expect(streamed(after).size).toBeGreaterThan(0);
+  });
+});
+
+describe('StreamReader running tool', () => {
+  it('shows the tool by name from its start, with its input once read, until its result', () => {
+    const lines = stdout('multiturn');
+    const reader = new StreamReader();
+    const seen: Array<string | null> = [];
+
+    for (const { seq, line } of lines) {
+      const changes = reader.line(seq, line);
+
+      if (changes.some((change) => change.type === 'activity')) seen.push(reader.activity());
+    }
+
+    // The recorded Read of notes.txt: its name at its block's start, its input from the assistant line, cleared by its tool result.
+    expect(seen).toEqual(['Read', 'Read: C:\\work\\repo\\notes.txt', null]);
+  });
+
+  it('keeps the newest of overlapping tool calls, and the older one when the newer ends first', () => {
+    const reader = new StreamReader();
+    const event = (seq: number, event: Record<string, unknown>) => reader.line(seq, JSON.stringify({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: 'm1' }));
+    const call = (seq: number, id: string, name: string, input: Record<string, unknown>) =>
+      reader.line(seq, JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm1', content: [{ type: 'tool_use', id, name, input }] } }));
+    const result = (seq: number, id: string) => reader.line(seq, JSON.stringify({ type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: id }] } }));
+
+    event(1, { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 't1', name: 'Bash', input: {} } });
+    event(2, { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"command":"npm te' } });
+    expect(reader.activity()).toBe('Bash');
+    event(3, { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: 'st"}' } });
+    event(4, { type: 'content_block_stop', index: 0 });
+    expect(reader.activity()).toBe('Bash: npm test');
+    call(5, 't2', 'Grep', { pattern: 'TODO' });
+    expect(reader.activity()).toBe('Grep: TODO');
+    result(6, 't2');
+    expect(reader.activity()).toBe('Bash: npm test');
+    result(7, 't1');
+    expect(reader.activity()).toBeNull();
+  });
+
+  it('shows a long command by its start on one line, and a long path by its end', () => {
+    expect(toolActivity('Bash', { command: `npm run verify -- --force ${'x'.repeat(100)}\nsecond line` })).toBe(`Bash: ${`npm run verify -- --force ${'x'.repeat(100)}`.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`);
+    expect(toolActivity('Read', { file_path: `C:/${'d/'.repeat(50)}notes.txt` })).toBe(`Read: …${`C:/${'d/'.repeat(50)}notes.txt`.slice(-(ACTIVITY_INPUT_CHARS - 1))}`);
+    expect(toolActivity('TodoWrite', { todos: [] })).toBe('TodoWrite');
+  });
+
+  it('forgets the running tool at the turn result and after a gap', () => {
+    const reader = new StreamReader();
+
+    reader.line(1, JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'sleep 9' } }] } }));
+    reader.gap();
+    expect(reader.activity()).toBeNull();
+    reader.line(2, JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm2', content: [{ type: 'tool_use', id: 't2', name: 'Bash', input: { command: 'sleep 9' } }] } }));
+    expect(reader.line(3, JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true }))).toContainEqual({ type: 'activity' });
+    expect(reader.activity()).toBeNull();
+  });
+
+  it('shows no text of a message whose replay starts at a later block, so a stored reply never shrinks to that block', () => {
+    const lines = stdout('multiturn');
+    const start = lines.find((one) => one.line.includes('"content_block_start","index":1,"content_block":{"type":"text"'))!.seq;
+    const reader = new StreamReader();
+    const changes = lines.filter((one) => one.seq >= start).flatMap((one) => reader.line(one.seq, one.line));
+
+    expect(streamed(changes).has('msg_011ChurTxRSVoJPT7ViUrcKm')).toBe(false);
+    expect(streamed(changes).get('msg_011ChurU2yHYDivNpkgXSY9t')).toBe('banana');
+  });
+
+  it('keeps a message text and the running tool across a reattach that loses no line', () => {
+    const lines = stdout('multiturn');
+    const reader = new StreamReader();
+    const middle = lines.findIndex((one) => one.line.includes('"text_delta","text":","'));
+
+    lines.slice(0, middle).forEach((one) => reader.line(one.seq, one.line));
+    reader.gap(false);
+
+    const after = lines.slice(middle).flatMap((one) => reader.line(one.seq, one.line));
+
+    expect(streamed(after).get('msg_011ChurTiivpWWFaZXH6aF3z')).toBe('Hello there, friend.');
+  });
+
+  it('tells each finished text block once, with its whole text', () => {
+    const { changes } = read('multiturn');
+
+    expect(changes.filter((change) => change.type === 'block').map((change) => change.type === 'block' && change.text)).toEqual(['Hello there, friend.', 'The first word is "banana".', '1\n2\n3\n4', 'banana']);
   });
 });

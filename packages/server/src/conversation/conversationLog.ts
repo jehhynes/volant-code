@@ -47,8 +47,10 @@ export class ConversationLog implements ConversationSink, SessionLog {
   }
 
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`). */
-  publish({ text, at, via, replaces, answers, transcriptUuid, move = true }: ReplyCopy): string {
+  publish({ text, at, via, replaces, answers, transcriptUuid, move = true, apiMessage, live }: ReplyCopy): string {
     const parsed = parseReply(text);
+    // What the reply shows: the copy and the stream's text after it; its state, artifacts and rewrite come from the copy alone.
+    const shown = live === undefined || live === '' ? parsed : parseReply(`${text}\n\n${live}`);
 
     // A reply that is only a state rewrites nothing: the view shows it on the History tab, not in the timeline.
     parsed.rewrite &&= parsed.opening !== '';
@@ -57,23 +59,29 @@ export class ConversationLog implements ConversationSink, SessionLog {
     if (existing !== null) {
       const patch = {
         at: via === 'transcript' ? at : existing.at,
-        kind: parsed.kind,
-        opening: parsed.opening,
-        primaryResponse: parsed.primaryResponse,
-        source: via,
+        kind: shown.kind,
+        opening: shown.opening,
+        primaryResponse: shown.primaryResponse,
+        // A stream copy of a reply whose transcript copy replaced it shows its later blocks as Claude writes them; the reply keeps its place.
+        source: via === 'stream' && existing.source === 'transcript' ? existing.source : via,
         transcriptUuid: transcriptUuid ?? existing.transcriptUuid,
         // A screen copy answered the latest message when it was seen; its transcript line says which message it answers.
         answers: via === 'transcript' ? answers : existing.answers,
       };
 
-      this.deps.store.updateReply(existing.id, patch);
-      this.state(existing.id, via, parsed.state, patch.at);
-      this.artifacts(existing.id, via, parsed.artifacts);
+      // Its API message and lines are stored, and it takes its transcript line's place, before its line is: a stop between these writes reads the
+      // line again, so the reply is found, placed and updated again rather than left in a copy's place or added twice.
+      if (apiMessage !== undefined) {
+        this.deps.store.setApiMessage(existing.id, apiMessage.id, apiMessage.blocks);
+      }
 
-      // A screen copy takes its transcript line's place once that is read.
       if (via === 'transcript' && move) {
         this.deps.store.placeLast(existing.id);
       }
+
+      this.deps.store.updateReply(existing.id, patch);
+      this.state(existing.id, via, parsed.state, patch.at);
+      this.artifacts(existing.id, via, parsed.artifacts);
 
       // A transcript copy can show a rewrite tag its screen copy had not drawn yet, and, now in its place, rewrites the reply before that place,
       // which may not be the one its screen copy rewrote.
@@ -96,10 +104,10 @@ export class ConversationLog implements ConversationSink, SessionLog {
       sessionId: this.sessionId,
       workItemId: this.workItemId,
       at,
-      kind: parsed.kind,
+      kind: shown.kind,
       answers,
-      opening: parsed.opening,
-      primaryResponse: parsed.primaryResponse,
+      opening: shown.opening,
+      primaryResponse: shown.primaryResponse,
       source: via,
       replaces: null,
       rewrittenBy: null,
@@ -107,7 +115,7 @@ export class ConversationLog implements ConversationSink, SessionLog {
       transcriptUuid,
     };
 
-    if (!this.deps.store.addReply(reply)) {
+    if (!this.deps.store.addReply(reply, apiMessage)) {
       return reply.id;
     }
 
@@ -183,7 +191,7 @@ export class ConversationLog implements ConversationSink, SessionLog {
     }
 
     this.deps.store.updateReply(id, { withdrawn: true, replaces: null });
-    this.deps.log(`session ${this.sessionId}: removed a reply read from the screen, because its transcript did not confirm it`, 'debug');
+    this.deps.log(`session ${this.sessionId}: removed a reply read from the ${reply.source}, because its transcript did not confirm it`, 'debug');
     this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(id)! });
 
     if (reply.replaces !== null) {
@@ -196,7 +204,8 @@ export class ConversationLog implements ConversationSink, SessionLog {
   note(text: string, transcriptUuid: string | null = null): string {
     const id = `r-${this.deps.newId()}`;
 
-    if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid })) {
+    // A note that waits for its line sorts with the items not in the transcript yet, so it never shows above a reply still being written.
+    if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid })) {
       return id;
     }
 

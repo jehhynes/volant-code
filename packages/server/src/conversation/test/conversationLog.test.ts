@@ -189,3 +189,68 @@ describe('ConversationLog native entries', () => {
     store.close();
   });
 });
+
+describe('ConversationLog stream copies', () => {
+  function open() {
+    const store = migrated.open();
+    let id = 0;
+    const changes: ConversationChange[] = [];
+
+    storeOwners(store, [1], { s1: 1 });
+    store.conversations.addMessage({ id: 'm1', sessionId: 's1', workItemId: 1, at: 1, origin: 'typed', text: 'Go.', transcriptUuid: 'u1', provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: null, pastedAt: 1 });
+
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change: ConversationChange) => changes.push(change) });
+    const items = () => store.conversations.conversation('s1', null, 100).items.map((item) => (item.type === 'message' ? `message ${item.id}` : `${item.kind} ${item.source} ${item.source === 'transcript' ? 'placed' : 'provisional'}: ${item.opening}`));
+
+    return { store, log, changes, items };
+  }
+
+  it('stores a stream copy with its API message in one write, waits last until its transcript copy places it, and keeps one reply', () => {
+    const { store, log, items } = open();
+    const id = log.publish({ text: 'Hello', at: 10, via: 'stream', answers: 'm1', transcriptUuid: null, apiMessage: { id: 'msg-1', blocks: [] } });
+
+    expect(store.conversations.replyOfApiMessage('s1', 'msg-1')).toEqual({ replyId: id, blocks: [] });
+    expect(items()).toEqual(['message m1', 'reply stream provisional: Hello']);
+
+    log.publish({ text: 'Hello there.\n[state]\nDone.', at: 20, via: 'transcript', replaces: id, answers: 'm1', transcriptUuid: 'a1' });
+    expect(items()).toEqual(['message m1', 'reply transcript placed: Hello there.']);
+    expect(store.conversations.latestReplies('s1', 10)).toMatchObject([{ id, at: 20, transcriptUuid: 'a1' }]);
+    expect(store.conversations.workItemStates(1).map((state) => state.headline)).toEqual(['Done.']);
+    store.close();
+  });
+
+  it('lets the stream show a later block of a reply the transcript placed, without moving it or storing its state', () => {
+    const { store, log, items } = open();
+    const id = log.publish({ text: 'First.', at: 10, via: 'transcript', answers: 'm1', transcriptUuid: 'a1' });
+
+    log.publish({ text: 'First.\n\nSecond, being written.\n[state]\nHal', at: 30, via: 'stream', replaces: id, answers: null, transcriptUuid: null });
+    expect(items().at(-1)).toBe('reply transcript placed: First.\n\nSecond, being written.');
+    expect(store.conversations.reply(id)).toMatchObject({ at: 10, answers: 'm1', transcriptUuid: 'a1' });
+    expect(store.conversations.workItemStates(1)).toEqual([]);
+    store.close();
+  });
+
+  it('places a note waiting for its transcript line with the items not in the transcript yet', () => {
+    const { store, log, items } = open();
+
+    log.publish({ text: 'Partial', at: 10, via: 'stream', answers: 'm1', transcriptUuid: null, apiMessage: { id: 'msg-1', blocks: [] } });
+    log.note('Interrupted.', 'marker-1');
+    log.note('Plain.');
+    expect(items()).toEqual(['message m1', 'note transcript placed: Plain.', 'reply stream provisional: Partial', 'note stream provisional: Interrupted.']);
+    store.close();
+  });
+
+  it('stores a transcript copy with its API message and lines in its own write, and before the line of a copy it replaces', () => {
+    const { store, log } = open();
+    const first = log.publish({ text: 'Done.', at: 10, via: 'transcript', answers: 'm1', transcriptUuid: 'a1', apiMessage: { id: 'msg-1', blocks: [{ uuid: 'a1', text: 'Done.' }] } });
+
+    expect(store.conversations.replyOfApiMessage('s1', 'msg-1')).toEqual({ replyId: first, blocks: [{ uuid: 'a1', text: 'Done.' }] });
+
+    const streamed = log.publish({ text: 'Hel', at: 20, via: 'stream', answers: 'm1', transcriptUuid: null, apiMessage: { id: 'msg-2', blocks: [] } });
+
+    log.publish({ text: 'Hello.', at: 30, via: 'transcript', replaces: streamed, answers: 'm1', transcriptUuid: 'a2', apiMessage: { id: 'msg-2', blocks: [{ uuid: 'a2', text: 'Hello.' }] }, live: 'More, being written.' });
+    expect(store.conversations.replyOfApiMessage('s1', 'msg-2')).toEqual({ replyId: streamed, blocks: [{ uuid: 'a2', text: 'Hello.' }] });
+    expect(store.conversations.reply(streamed)).toMatchObject({ source: 'transcript', transcriptUuid: 'a2', opening: 'Hello.\n\nMore, being written.' });
+    store.close();
+  });
+});

@@ -26,8 +26,11 @@ export interface ConversationStore {
   /** Whether a transcript entry is already in the session's conversation. */
   hasTranscriptEntry(sessionId: string, uuid: string): boolean;
   reply(id: string): ConversationReply | null;
-  /** Sets the transcript line a reply belongs to; on a note, the line it waits to follow (`SessionConversation.note`). */
-  updateReply(id: string, patch: Pick<ConversationReply, 'transcriptUuid'>): void;
+  /**
+   * Sets the transcript line a reply belongs to; on a note, the line it waits to follow (`SessionConversation.note`), and its `source` once it
+   * follows it.
+   */
+  updateReply(id: string, patch: Partial<Pick<ConversationReply, 'transcriptUuid' | 'source'>>): void;
   /** A session's newest replies, newest first. */
   latestReplies(sessionId: string, limit: number): ConversationReply[];
   /** The reply read from an API message, with the UUIDs and texts of its lines, in order. */
@@ -48,8 +51,8 @@ export type ConversationChange =
   /** A reply's transcript copy names files outside the artifact folder as artifacts; each tag sent once per reply. */
   | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
 
-/** Where a published copy came from. */
-export type Via = 'screen' | 'transcript';
+/** Where a published copy came from: a terminal's screen, a structured leg's stream, or the transcript, which replaces either in place. */
+export type Via = ConversationReply['source'];
 
 /**
  * The server's hold on a session's input: its place in the session's lane, after the operations admitted before it, such as an end or a
@@ -113,6 +116,16 @@ export interface ReplyCopy {
   transcriptUuid: string | null;
   /** Whether a transcript copy that updates a reply moves it to the end; true when left out. */
   move?: boolean;
+  /**
+   * The API message the reply is read from, with its lines read so far: stored with a new reply in one write, and before a later copy's line,
+   * so `replyOfApiMessage` finds every reply a stop left.
+   */
+  apiMessage?: { id: string; blocks: ReplyBlock[] };
+  /**
+   * Text a structured stream shows after this copy's text, which Claude is still writing: the reply shows it, but no state, artifact or rewrite
+   * is read from it.
+   */
+  live?: string;
 }
 
 /**
@@ -124,7 +137,10 @@ export interface SessionLog {
   publish(copy: ReplyCopy): string;
   /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
   withdraw(id: string): void;
-  /** A note of Volant Code's own, such as a change it found in the session's settings; `transcriptUuid` stored with it. Returns its ID. */
+  /**
+   * A note of Volant Code's own, such as a change it found in the session's settings. With `transcriptUuid`, the line it waits to follow, it is
+   * placed with the items not in the transcript yet until that line is read. Returns its ID.
+   */
   note(text: string, transcriptUuid?: string | null): string;
 }
 
@@ -180,6 +196,8 @@ export interface ConversationAdapter {
   cannotSend(session: Session): string | null;
   close(): void;
   requests?(session: Session): NativeRequest[];
+  /** What the session's running turn does now, such as the tool it runs, for a provider that reads it live; null when not known. Not stored. */
+  activity?(session: Session): string | null;
   /** The session's context size as last read, or null while it is not known. */
   context?(session: Session): ContextView | null;
   /** The context meter's details, read when the page asks; the server adds the session's limit. */
@@ -220,8 +238,8 @@ export interface ConversationPorts {
   newId(): string;
   /** Hears a title the provider's CLI gave the session. */
   providerTitle(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
-  /** The session's native requests changed, which the page shows. */
-  requestsChanged(): void;
+  /** What the page shows of a session from its adapter changed: its native requests or its activity. */
+  viewChanged(): void;
   /**
    * A message the provider counted as sent was dropped before its agent took it, as a queued message cancelled by a Stop: it leaves the
    * conversation, its answers reopen and its text goes back to the composers showing the session, as for a message not sent.

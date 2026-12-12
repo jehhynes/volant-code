@@ -64,7 +64,7 @@ export class MemoryConversations implements ConversationStore {
     }
   }
 
-  updateReply(id: string, patch: Pick<ConversationReply, 'transcriptUuid'>): void {
+  updateReply(id: string, patch: Partial<Pick<ConversationReply, 'transcriptUuid' | 'source'>>): void {
     const reply = this.replies.get(id);
 
     if (reply !== undefined) {
@@ -84,9 +84,9 @@ export class MemoryConversations implements ConversationStore {
     return this.replies.get(id) ?? null;
   }
 
-  /** Newest first, a screen copy not withdrawn before the rest, as the server lists them. */
+  /** Newest first, a screen or stream copy not withdrawn before the rest, as the server lists them. */
   latestReplies(sessionId: string, limit: number): ConversationReply[] {
-    const place = (reply: ConversationReply): number => (reply.source === 'screen' && !reply.withdrawn ? 1 : 0);
+    const place = (reply: ConversationReply): number => (reply.source !== 'transcript' && !reply.withdrawn ? 1 : 0);
 
     return this.#sessionReplies(sessionId)
       .sort((a, b) => place(b) - place(a) || b.ord - a.ord)
@@ -121,7 +121,7 @@ export class MemoryConversations implements ConversationStore {
 
   /** A session's messages and replies in the order the server lists them. */
   items(sessionId: string): Item[] {
-    const place = (item: Item): number => (item.withdrawn ? 0 : item.type === 'message' ? (item.provisional ? 1 : 0) : item.source === 'screen' ? 1 : 0);
+    const place = (item: Item): number => (item.withdrawn ? 0 : item.type === 'message' ? (item.provisional ? 1 : 0) : item.source !== 'transcript' ? 1 : 0);
 
     return [...this.#sessionMessages(sessionId).map((message) => ({ type: 'message' as const, ...message })), ...this.#sessionReplies(sessionId).map((reply) => ({ type: 'reply' as const, ...reply }))].sort(
       (a, b) => place(a) - place(b) || a.ord - b.ord,
@@ -156,16 +156,19 @@ export class RecordingLog implements SessionLog {
   publish(copy: ReplyCopy): string {
     const existing = copy.replaces === undefined ? null : this.store.reply(copy.replaces);
     const transcript = copy.via === 'transcript';
+    const shown = copy.live === undefined || copy.live === '' ? copy.text : `${copy.text}\n\n${copy.live}`;
     const id = existing?.id ?? `r-${this.store.replies.size + 1}`;
 
     this.calls.push({ publish: { ...copy, id } });
 
     if (existing === null) {
-      this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: copy.at, kind: 'reply', answers: copy.answers, opening: copy.text, source: copy.via, replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: copy.transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
+      this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: copy.at, kind: 'reply', answers: copy.answers, opening: shown, source: copy.via, replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: copy.transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
+      if (copy.apiMessage !== undefined) this.store.setApiMessage(id, copy.apiMessage.id, copy.apiMessage.blocks);
       return id;
     }
 
-    this.store.replies.set(id, { ...existing, opening: copy.text, source: copy.via, at: transcript ? copy.at : existing.at, answers: transcript ? copy.answers : existing.answers, transcriptUuid: copy.transcriptUuid ?? existing.transcriptUuid });
+    if (copy.apiMessage !== undefined) this.store.setApiMessage(id, copy.apiMessage.id, copy.apiMessage.blocks);
+    this.store.replies.set(id, { ...existing, opening: shown, source: copy.via === 'stream' && existing.source === 'transcript' ? 'transcript' : copy.via, at: transcript ? copy.at : existing.at, answers: transcript ? copy.answers : existing.answers, transcriptUuid: copy.transcriptUuid ?? existing.transcriptUuid });
 
     if (transcript && copy.move !== false) {
       this.store.placeLast(id);
@@ -188,7 +191,7 @@ export class RecordingLog implements SessionLog {
     const id = `r-${this.store.replies.size + 1}`;
 
     this.calls.push({ note: text });
-    this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
+    this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
     return id;
   }
 }
