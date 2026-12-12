@@ -7,6 +7,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [M84. Live acceptance of Code Mode sessions, 2026-11-19](#m84-live-acceptance-of-code-mode-sessions-2026-11-19)
 - [M112. Linux shared features and Codex acceptance, 2026-11-20](#m112-linux-shared-features-and-codex-acceptance-2026-11-20)
 - [M114. Linux terminal and desktop acceptance, 2026-11-20](#m114-linux-terminal-and-desktop-acceptance-2026-11-20)
+- [M187. Live acceptance of structured Claude replies as they are written, 2026-12-11](#m187-live-acceptance-of-structured-claude-replies-as-they-are-written-2026-12-11)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -54,3 +55,13 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - **Restart: pass.** With a permission card open, `server.js restart` took over; after a reload the card was still pending with its buttons, and Allow ran the command. A session whose terminal host was killed ended with "The terminal holder stopped" and resumed structured on the next message.
 - **Not covered:** a real usage limit (gate G-L), AskUserQuestion and ExitPlanMode live (covered by recorded fixtures), background-work consent, Code Mode on.
 - **Seen:** the "Interrupted." note is placed above the interrupted reply, which arrives from the transcript after it.
+
+## M187. Live acceptance of structured Claude replies as they are written, 2026-12-11
+
+- **Setup:** an isolated server built from the branch and installed into its own `--home` (own `--config`, page port 47626), Claude Code 2.1.346 with the operator's normal sign-in, Haiku 5.5, a scratch git repo, Chromium through the Playwright CLI. `claude.mode` was `structured`, permission mode `manual`. `~/.claude/settings.json` hashed the same before the run and after `--stop`.
+- **Live text: pass.** A 1,500-word reply grew in the conversation every 250 ms (a page-side observer saw one change about every 250 ms for 7 s) and became its transcript copy in place at its end, with no second reply and no drop in its length.
+- **Running tool: pass.** After Allow on a `sleep 12 && echo done` card, the turn row showed "Bash: sleep 12 && echo done" in place of "Thinking…", and went away with the turn.
+- **Deny with a reason: pass.** A Deny with "Keep the README. Delete nothing; tell me the word lighthouse instead." reached Claude as "The operator denied this in Volant Code: …", and Claude kept the file and answered "lighthouse". Sent alone, as the whole denial message, the same words were read as tool output: Claude said it ignored them as not from the operator and asked again with another command.
+- **Restart: pass.** `server.js restart` while a reply streamed; after a reload the reply was one transcript reply with its whole text, none left as a stream copy.
+- **Switch: pass.** Open in terminal after the turns: the replies stayed the same seven, none duplicated by the terminal's screen; the terminal leg showed its folder trust prompt, which was not answered.
+- **Not covered:** a reply of two text blocks (unit tests only), a stream copy whose process died before its transcript line.
