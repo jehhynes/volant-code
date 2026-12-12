@@ -122,7 +122,6 @@ function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): Pr
           script.requests.delete(session.id);
           ports.send({ type: 'state-observed', sessionId: session.id, state: 'running', detail: null });
         },
-        pasteText: (text) => text,
       };
     },
   };

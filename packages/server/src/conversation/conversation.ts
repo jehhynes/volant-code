@@ -403,7 +403,7 @@ export class ConversationService {
     const adapter = this.#adapter(session);
 
     if (adapter === undefined) return;
-    const typed = messages.length === 1 || adapter.joinMessages === undefined ? typedText(message, adapter) : adapter.joinMessages(messages.map((one) => typedText(one, adapter)));
+    const typed = adapter.joinMessages === undefined ? typedText(message) : adapter.joinMessages(messages);
     // The settling can clear the input box, so a server restart waits for it until each message has its outcome; one the paused server refuses stays
     // open for the next server.
     void this.deps.activity
@@ -1368,7 +1368,7 @@ export class ConversationService {
       launch,
       answers,
     };
-    const typed = dictated ? `${messageTags(true)}${this.#adapter(session)?.pasteText(text) ?? text}` : text;
+    const typed = typedText(added);
 
     this.deps.conversations.addMessage(added);
     if (pageKey !== null) {
@@ -1786,9 +1786,9 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
   return [...groups.values()].map((group) => [...group].sort((a, b) => a.ord - b.ord));
 }
 
-/** The text a message was typed as, with the tags Volant Code put before it, as its provider's adapter types it. */
-export function typedText(message: ConversationMessage, adapter: Pick<ConversationAdapter, 'pasteText'> | undefined): string {
-  return message.origin === 'voice' ? `${messageTags(true)}${adapter?.pasteText(message.text) ?? message.text}` : message.text;
+/** The text a message is sent as: its words, after the tags Volant Code puts before a dictated message. A provider's terminal escapes it itself. */
+export function typedText(message: Pick<ConversationMessage, 'origin' | 'text'>): string {
+  return `${messageTags(message.origin === 'voice')}${message.text}`;
 }
 
 /** How many not-sent `opId`s the service remembers, for a `send` repeated after its message left the conversation. */

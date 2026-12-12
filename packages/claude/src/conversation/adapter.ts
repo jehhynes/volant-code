@@ -9,7 +9,7 @@ import type { Session, Ticket, WorkItem } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
-import { joinMessages, pasteText, SessionInput, stepsText } from '../terminal/input.js';
+import { joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
 import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
@@ -233,10 +233,11 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return this.deps.structured === undefined || !isStructured(session) ? Promise.resolve('Only a structured session takes Interrupt; press Esc in its console.') : this.deps.structured.input.interrupt(session, guard);
   }
   supports(session: Session): boolean { return isHeld(session); }
-  /** A dictated message's text escaped as the input box takes it, so its first character is never read as a command. */
-  pasteText(text: string): string { return pasteText(text); }
-  /** Claude Code's input box takes messages pasted together as one text. */
-  joinMessages(texts: readonly string[]): string { return joinMessages(texts); }
+  /**
+   * Claude Code's input box takes messages pasted together as one text, each as its terminal types it (`terminalText`); one alone is as its send
+   * passed it, which keeps a slash command's `/`.
+   */
+  joinMessages(messages: readonly ConversationMessage[]): string { return messages.length === 1 ? terminalText(messages[0]!) : joinMessages(messages.map(terminalText)); }
   /** A terminal session's screen as an answer reads it, with the permission dialog it shows. */
   #answerRead(session: Session) {
     return async () => {
@@ -433,7 +434,8 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       return;
     }
     const { steps, ...rest } = guard;
-    void this.#input(session).send(text, done, { ...rest, ...(steps === undefined ? {} : { steps: (typed: InputSteps) => steps({ text: (now) => stepsText(typed, now), sent: (now) => sentLine(typed, now) }) }) });
+    // Only the terminal escapes a dictated message's words; the structured leg above sends them as written.
+    void this.#input(session).send(message.origin === 'voice' ? terminalText(message) : text, done, { ...rest, ...(steps === undefined ? {} : { steps: (typed: InputSteps) => steps({ text: (now) => stepsText(typed, now), sent: (now) => sentLine(typed, now) }) }) });
   }
   resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
     const session = this.deps.store.sessions.session(message.sessionId);

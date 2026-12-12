@@ -86,14 +86,12 @@ function nothing(session: Session, noMessages: string, noConsole: string): Omit<
 
 /**
  * Why a registered provider does not have the members its declared modes need, or null; the server refuses to start on one. Structured mode
- * needs native requests, their answers and interrupt; switching needs `switchMode`; a terminal the server types into needs `pasteText`; switching needs `settings.launch.mode` to name a
+ * needs native requests, their answers and interrupt; switching needs `switchMode`; switching needs `settings.launch.mode` to name a
  * select field of the `SessionMode` values whose default is one of them.
  */
-export function checkModes(kind: Pick<ProviderDeclaration, 'label' | 'modes' | 'settings'> & { switchMode?: unknown }, adapter: Pick<ConversationAdapter, 'requests' | 'answer' | 'pasteText' | 'interrupt'>): string | null {
+export function checkModes(kind: Pick<ProviderDeclaration, 'label' | 'modes' | 'settings'> & { switchMode?: unknown }, adapter: Pick<ConversationAdapter, 'requests' | 'answer' | 'interrupt'>): string | null {
   const { modes, label } = kind;
   const structured = modes.run !== 'only' || modes.mode === 'structured';
-  // A `together` session's terminal is a second client the server never types into.
-  const typed = modes.run === 'switch' || (modes.run === 'only' && modes.mode === 'terminal');
 
   if (structured && (typeof adapter.requests !== 'function' || typeof adapter.answer !== 'function')) {
     return `${label} runs structured sessions, but its conversation adapter has no requests and answer.`;
@@ -101,10 +99,6 @@ export function checkModes(kind: Pick<ProviderDeclaration, 'label' | 'modes' | '
 
   if (structured && typeof adapter.interrupt !== 'function') {
     return `${label} runs structured sessions, but its conversation adapter has no interrupt.`;
-  }
-
-  if (typed && typeof adapter.pasteText !== 'function') {
-    return `${label} runs terminal sessions, but its conversation adapter has no pasteText.`;
   }
 
   if (modes.run !== 'switch') {

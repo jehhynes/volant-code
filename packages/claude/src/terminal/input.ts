@@ -1,6 +1,8 @@
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import { messageTags } from '@volant/shared/conversation/messageTags';
 import type { MessageHold } from '@volant/domain/contract/permission';
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
 /**
@@ -68,6 +70,14 @@ export function pasteText(text: string, command = false): string {
     .trim();
 
   return (command ? /^[!#&]/ : /^[/!#&]/).test(clean) ? `\\${clean}` : clean;
+}
+
+/**
+ * A message's text as the terminal types it: a dictated message's words escaped (`pasteText`) after the tags Volant Code puts before them, so the
+ * transcript shows them as the typed message's reader matches them; any other message as written, which the paste escapes whole.
+ */
+export function terminalText(message: Pick<ConversationMessage, 'origin' | 'text'>): string {
+  return message.origin === 'voice' ? `${messageTags(true)}${pasteText(message.text)}` : message.text;
 }
 
 /**

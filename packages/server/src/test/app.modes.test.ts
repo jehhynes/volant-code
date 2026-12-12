@@ -120,7 +120,6 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
       commands: () => [],
       cannotSend: () => null,
       close: () => void calls.closed.push(`${id} adapter`),
-      pasteText: (text) => text,
       ...adapter,
     }),
   });

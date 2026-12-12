@@ -19,8 +19,8 @@ function provider(modes: ModeSupport, shown: SessionModes): ProviderDeclaration 
 }
 
 /** An adapter with the members named, each a function. */
-const adapter = (...members: Array<'requests' | 'answer' | 'pasteText' | 'interrupt'>): Pick<ConversationAdapter, 'requests' | 'answer' | 'pasteText' | 'interrupt'> =>
-  Object.fromEntries(members.map((member) => [member, () => undefined])) as unknown as Pick<ConversationAdapter, 'requests' | 'answer' | 'pasteText' | 'interrupt'>;
+const adapter = (...members: Array<'requests' | 'answer' | 'interrupt'>): Pick<ConversationAdapter, 'requests' | 'answer' | 'interrupt'> =>
+  Object.fromEntries(members.map((member) => [member, () => undefined])) as unknown as Pick<ConversationAdapter, 'requests' | 'answer' | 'interrupt'>;
 
 describe("a session's modes", () => {
   it('are both for a provider that runs them together, else the one it runs', () => {
@@ -82,29 +82,27 @@ describe("a provider's declared modes", () => {
   it('pass with the members each mode needs', () => {
     expect(checkModes(declared({ run: 'together' }), adapter('requests', 'answer', 'interrupt'))).toBeNull();
     expect(checkModes(declared({ run: 'only', mode: 'structured' }), adapter('requests', 'answer', 'interrupt'))).toBeNull();
-    expect(checkModes(declared({ run: 'only', mode: 'terminal' }), adapter('pasteText'))).toBeNull();
-    expect(checkModes(declared({ run: 'switch' }), adapter('requests', 'answer', 'interrupt', 'pasteText'))).toBeNull();
+    expect(checkModes(declared({ run: 'only', mode: 'terminal' }), adapter())).toBeNull();
+    expect(checkModes(declared({ run: 'switch' }), adapter('requests', 'answer', 'interrupt'))).toBeNull();
   });
 
-  it('refuse structured mode without native requests, their answers and interrupt, and a typed terminal without pasteText', () => {
+  it('refuse structured mode without native requests, their answers and interrupt', () => {
     const structured = 'Kite runs structured sessions, but its conversation adapter has no requests and answer.';
     const interrupt = 'Kite runs structured sessions, but its conversation adapter has no interrupt.';
 
     expect(checkModes(declared({ run: 'together' }), adapter('requests', 'interrupt'))).toBe(structured);
-    expect(checkModes(declared({ run: 'only', mode: 'structured' }), adapter('answer', 'interrupt', 'pasteText'))).toBe(structured);
-    expect(checkModes(declared({ run: 'switch' }), adapter('pasteText', 'interrupt'))).toBe(structured);
+    expect(checkModes(declared({ run: 'only', mode: 'structured' }), adapter('answer', 'interrupt'))).toBe(structured);
+    expect(checkModes(declared({ run: 'switch' }), adapter('interrupt'))).toBe(structured);
     expect(checkModes(declared({ run: 'together' }), adapter('requests', 'answer'))).toBe(interrupt);
-    expect(checkModes(declared({ run: 'switch' }), adapter('requests', 'answer', 'pasteText'))).toBe(interrupt);
-    expect(checkModes(declared({ run: 'only', mode: 'terminal' }), adapter('requests', 'answer'))).toBe('Kite runs terminal sessions, but its conversation adapter has no pasteText.');
-    expect(checkModes(declared({ run: 'switch' }), adapter('requests', 'answer', 'interrupt'))).toBe('Kite runs terminal sessions, but its conversation adapter has no pasteText.');
+    expect(checkModes(declared({ run: 'switch' }), adapter('requests', 'answer'))).toBe(interrupt);
   });
 
   it('refuse switching without switchMode', () => {
-    expect(checkModes(declared({ run: 'switch' }, SETTINGS, false), adapter('requests', 'answer', 'interrupt', 'pasteText'))).toBe('Kite switches modes, but it has no switchMode.');
+    expect(checkModes(declared({ run: 'switch' }, SETTINGS, false), adapter('requests', 'answer', 'interrupt'))).toBe('Kite switches modes, but it has no switchMode.');
   });
 
   it('refuse switching unless launch.mode names a select of the two modes with one as its default', () => {
-    const full = adapter('requests', 'answer', 'interrupt', 'pasteText');
+    const full = adapter('requests', 'answer', 'interrupt');
     const refusal = 'Kite switches modes, but settings.launch.mode does not name a select field of terminal and structured with one of them as its default.';
     const withField = (field: object | null, key: string | null = 'kite.mode'): ProviderSettings => ({ ...SETTINGS, fields: field === null ? [] : [{ ...MODE_FIELD, ...field }], launch: { permissionMode: '', model: '', ...(key === null ? {} : { mode: key }) } });
 

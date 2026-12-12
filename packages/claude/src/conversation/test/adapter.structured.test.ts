@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
-import type { ResolveGuard } from '@volant/domain/contract/conversation';
+import type { DeliveryOutcome, ResolveGuard } from '@volant/domain/contract/conversation';
 import type { Ticket, WorkItem } from '@volant/domain/model';
 import { ClaudeConversationAdapter } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
@@ -11,7 +11,7 @@ import { PERMISSION_PROMPT } from '../../view.js';
 import { PROCESS_ENDED } from '../../structured/live.js';
 import { MAY_COVER } from '../../structured/requests.js';
 import { WITHDRAWN } from '../../structured/stream.js';
-import { recordedUuid, setup, tick } from '../../structured/test/leg.js';
+import { message, recordedUuid, setup, tick } from '../../structured/test/leg.js';
 import { MemoryConversations, RecordingLog, settling } from './fakes.js';
 import { HolderError } from '@volant/holder';
 
@@ -226,5 +226,42 @@ describe("a structured leg's permission requests as permission cards (design §6
     await expect(permissions.answer(stored(), a!.id, { decision: 'allow' }, 'Phone', { ...guard, check: () => 'This session has ended.' })).rejects.toThrow('This session has ended.');
     await expect(permissions.answer(stored(), 'L0:e29d7b10-4c2a-4f3e-9d1b-2a3c4d5e6f70', { decision: 'allow' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
     expect(responses()).toEqual([]);
+  });
+});
+
+describe("Claude's adapter sending a dictated message to a structured leg", () => {
+  it('writes the tagged words as dictated, with none of the terminal escaping', async () => {
+    const leg = setup('multiturn');
+    const conversations = new MemoryConversations();
+    const adapter = new ClaudeConversationAdapter(
+      {
+        store: { sessions: { session: () => leg.stored() }, work: { workItem: () => null, ticket: () => null }, conversations },
+        transcripts: new ClaudeTranscripts(join(dir, 'projects')),
+        claudeConfig: join(dir, '.claude.json'),
+        screen: async () => null,
+        input: { reserve: async () => ({ current: () => true, release: () => {} }), write: async () => { throw new Error('A structured leg is never typed into.'); }, cannotType: () => null },
+        now: () => 1_000,
+        newId: () => 'id',
+        log: () => {},
+        sessionLog: (session) => new RecordingLog(conversations, session.id, session.workItemId),
+        delivery: settling(conversations),
+        structured: { sessions: leg.sessions, input: leg.input },
+      },
+      () => {},
+    );
+    const live = await leg.sessions.follow('s1', 'L1', leg.holder.access(), true);
+
+    void leg.sessions.control(live, { subtype: 'initialize' });
+    await tick();
+
+    const outcomes: DeliveryOutcome[] = [];
+    const spoken = { ...message(`m-${recordedUuid('multiturn', 0)}`), origin: 'voice' as const, text: '/compact\tthe plan' };
+
+    // The server sends the words after the voice tag as dictated (`typedText`).
+    adapter.send(leg.stored(), spoken, '[voice] /compact\tthe plan', (outcome) => outcomes.push(outcome), { ...guard, pasting: () => {} });
+    await vi.waitFor(() => expect(outcomes).toHaveLength(1));
+    expect(leg.holder.writes.filter((line) => line['type'] === 'user').map((line) => (line['message'] as { content: unknown }).content)).toEqual(['[voice] /compact\tthe plan']);
+    adapter.close();
+    leg.sessions.close();
   });
 });

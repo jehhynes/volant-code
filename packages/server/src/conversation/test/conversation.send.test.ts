@@ -355,6 +355,38 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-3')?.delivery).toBe('sent'));
   });
 
+  it("escapes a dictated message's words only where its provider types them into a terminal, never in what a structured peer receives", async () => {
+    const spoken = '/compact\tthe plan';
+    const terminal = setupSend();
+    const mine = terminal.open(2);
+
+    await sendVia(terminal.service, terminal.body(mine.key, { text: spoken, dictated: true }));
+    // The terminal's input box would take a leading `/` as a command and a tab as completion.
+    await settled(() => expect(terminal.held.writes[0]).toBe('\u001b[200~[voice] \\/compact the plan\u001b[201~'));
+    terminal.service.stop();
+
+    const received: string[] = [];
+    const adapter = {
+      poll: async () => undefined,
+      readEnded: () => undefined,
+      send: (_session: StoredSession, _message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void) => {
+        received.push(text);
+        done({ delivery: 'sent' });
+      },
+      commands: () => [],
+      cannotSend: () => null,
+      close: () => undefined,
+    } as unknown as ConversationAdapter;
+    const structured = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]) });
+
+    structured.store.sessions.updateSession('s2', { provider: 'codex', providerRecord: threadRecord(null) });
+    const theirs = structured.open(2);
+
+    await sendVia(structured.service, structured.body(theirs.key, { text: spoken, dictated: true }));
+    await settled(() => expect(received).toEqual(['[voice] /compact\tthe plan']));
+    structured.service.stop();
+  });
+
   it('sends the primary response to windows when a reply is added', async () => {
     const { service, pageEvents, open } = setupSend();
     const mine = open(2);
@@ -683,6 +715,24 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // The box held exactly what was typed, so it was cleared.
     expect(held.writes).toEqual(['\u0015']);
     expect(held.box).toBe('');
+  });
+
+  it('settles a slash command or a dictated message with a leading slash a stopped server left in the box by the text the box holds', async () => {
+    for (const [origin, text, box] of [['typed', '/compact', '/compact'], ['voice', '/compact the plan', '[voice] \\/compact the plan']] as const) {
+      const { store, make, held, scopes, view } = setupSend();
+
+      store.conversations.addMessage({ id: 'm-left', sessionId: 's2', workItemId: 2, at: NOW, origin, text, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-l', pastedAt: NOW, launch: 'launch-1' });
+      held.box = box;
+
+      const { service, pageEvents } = make();
+
+      pageEvents.open(pageOn(scopes, view.view, 2), () => undefined);
+      await settled(() => expect(store.conversations.message('m-left')).toBeNull());
+      service.stop();
+      // Not submitted: the box held exactly what was typed, so it was cleared and the message was not sent.
+      expect(held.writes, origin).toEqual(['\u0015']);
+      expect(held.box, origin).toBe('');
+    }
   });
 
   it('settles messages a stopped server left open once a window shows their session: never typed again, cleared only in their launch, and given back to its composer', async () => {

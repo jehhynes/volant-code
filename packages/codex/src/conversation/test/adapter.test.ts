@@ -108,7 +108,6 @@ describe("Codex's conversation adapter", () => {
     c.appServer.request.mockImplementation(async (method) => (method === 'skills/list' ? { data: [{ skills: [{ name: 'review', description: 'Review the change', path: 'D:/skills/review', enabled: true }, { name: 'off', path: 'D:/skills/off', enabled: false }] }] } : {}));
     expect(c.adapter.supports(thread())).toBe(true);
     expect(c.adapter.supports(thread({ providerRecord: null }))).toBe(false);
-    expect(c.adapter.pasteText('/compact & go')).toBe('/compact & go');
     await c.adapter.poll([thread()]);
     expect(c.adapter.commands(thread())).toEqual([{ name: 'compact', description: 'Compact the conversation' }, { name: 'review', description: 'Review the change' }]);
   });

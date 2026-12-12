@@ -203,6 +203,10 @@ export interface ConversationAdapter {
   pending?(session: Session): boolean;
   /** Reads what `pending` says may be held back. */
   catchUp?(session: Session): Promise<void>;
+  /**
+   * Sends `text`, the message's words with Volant Code's tags before them (`messageTags`), as written: a provider that types into a terminal
+   * escapes it there, from `message`'s origin and `guard.command`.
+   */
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void;
   resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void;
   commands(session: Session): SlashCommand[] | Promise<SlashCommand[]>;
@@ -221,10 +225,11 @@ export interface ConversationAdapter {
    * resolves once the interrupt is settled, with why not, or null. Required of every provider that runs structured sessions (`checkModes`).
    */
   interrupt?(session: Session, guard: ResolveGuard): Promise<string | null>;
-  /** A dictated message's text as the provider types it after the message's tags; the text as written for a provider that does not escape it. */
-  pasteText(text: string): string;
-  /** Messages pasted together into one launch, as the provider types them as one text; without it each message is typed alone. */
-  joinMessages?(texts: readonly string[]): string;
+  /**
+   * The text a message, or messages pasted together into one launch, were typed as, each with its tags (`messageTags`) and in its terminal's
+   * escaping, which the server's recovery of messages a stopped server left open compares; without it each message is typed alone.
+   */
+  joinMessages?(messages: readonly ConversationMessage[]): string;
   /** The prompts its sessions show in their terminal, for a provider whose sessions ask there. */
   prompts?: TerminalPrompts;
   /** The tool calls its sessions' agents wait on the operator to allow, for a provider whose sessions ask for permission. */
