@@ -38,8 +38,6 @@ export interface HarnessState {
   missing?: string;
   /** Its mark, as `HARNESS_LIST`'s descriptors give it; absent from an environment of an earlier build. */
   mark?: { label: string; icon: string; color?: { light: string; dark: string } };
-  /** The session modes it runs: both at once, one of them chosen per session, or only one. Absent from an earlier build. */
-  runs?: 'together' | 'switch' | 'terminal' | 'structured';
   /** Its program's name and the commands that install, update and sign in to it, as the operator runs them. */
   program: { name: string; install: { url: string; command?: string }; update?: string; signIn?: string };
   /** The model provider its own sign-in serves. Absent from an earlier build, and for a harness that declares none. */
@@ -88,7 +86,6 @@ export const harnessStateSchema = objectOf<HarnessState>({
   override: absentOr(booleanSchema),
   missing: absentOr(stringSchema),
   mark: absentOr(objectOf<NonNullable<HarnessState['mark']>>({ label: stringSchema, icon: stringSchema, color: absentOr(objectOf<{ light: string; dark: string }>({ light: stringSchema, dark: stringSchema })) })),
-  runs: absentOr(oneOf('together', 'switch', 'terminal', 'structured')),
   program: objectOf<HarnessState['program']>({
     name: stringSchema,
     install: objectOf<HarnessState['program']['install']>({ url: stringSchema, command: absentOr(stringSchema) }),

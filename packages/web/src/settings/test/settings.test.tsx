@@ -1036,7 +1036,7 @@ describe('Settings on the web page', () => {
     const program = (name: string) => ({ name, install: { url: `https://example.com/${name}`, command: `npm install -g ${name}` }, update: `${name} update`, signIn: `${name} login` });
     const harness = (id: string, patch: Record<string, unknown>) => ({
       id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000,
-      detected: 'ready', signedIn: true, override: false, mark: { label: id, icon: 'M0 0' }, runs: 'together', program: program(id), ...patch,
+      detected: 'ready', signedIn: true, override: false, mark: { label: id, icon: 'M0 0' }, program: program(id), ...patch,
     });
     const card = (id: string) => host.querySelector<HTMLElement>(`[data-key="harness-${id}"]`)!;
     const facts = (id: string) => [...card(id).querySelectorAll('.settings-harness-fact')].map((one) => [one.querySelector('.settings-harness-fact-label')!.textContent, one.querySelector('.settings-harness-fact-value')!.textContent]);
@@ -1050,9 +1050,7 @@ describe('Settings on the web page', () => {
       expect(card('claude').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
       expect(facts('claude')).toEqual([
         ['Program', 'C:/bin/claude.exefound on PATH'],
-        ['Version', '2.0.0needs 2.0.0 or later'],
         ['Sign-in', 'Signed in · Plan'],
-        ['Runs', 'Terminal and structured together'],
       ]);
       // A harness that cannot run shows only how to fix it, not its settings.
       expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Not found');
@@ -1080,7 +1078,7 @@ describe('Settings on the web page', () => {
       await opened();
       await go('harnesses');
 
-      expect(facts('claude')[2]).toEqual(['Sign-in', 'Signed out. Offered with a warning; unattended starts wait.claude loginCopy']);
+      expect(facts('claude')[1]).toEqual(['Sign-in', 'Signed out. Offered with a warning; unattended starts wait.claude loginCopy']);
       expect(facts('codex').slice(0, 2)).toEqual([
         ['Version', '1.0.0 is older than 2.0.0, which Volant Code needs. Not offered for new sessions; running ones continue.'],
         ['Update', 'codex updateCopy'],
@@ -1094,7 +1092,7 @@ describe('Settings on the web page', () => {
       await go('harnesses');
       button('Refresh').click();
       await settle();
-      expect(facts('claude')[2]).toEqual(['Sign-in', 'claude did not say whether it is signed in.']);
+      expect(facts('claude')[1]).toEqual(['Sign-in', 'claude did not say whether it is signed in.']);
     });
 
     it('follows the draft switch: Off shows the head alone before Save, and On shows what detection found though the file says off', async () => {
@@ -1202,11 +1200,10 @@ describe('Settings on the web page', () => {
           ['GPT 6.2', 'Codex default', true],
           ['GPT 6.1', 'older generation', false],
           ['GPT 5.0', '', true],
-          ['Cyber', 'not for coding', false],
-          ['Hid', 'hidden in Codex', false],
         ]]]);
-        expect(card('codex').querySelector<HTMLInputElement>('[data-model="cyber"] input')!.disabled).toBe(true);
-        expect(card('codex').querySelector('.settings-models-head')!.textContent).toBe('Models2 of 5 shown');
+        // A model not for coding, or that the harness hides, never shows, so it has no row.
+        expect(card('codex').querySelector('[data-model="cyber"]')).toBeNull();
+        expect(card('codex').querySelector('.settings-models-head')!.textContent).toBe('Models2 of 3 shown');
 
         // Every generation shows from the draft before Save.
         const generations = field<HTMLSelectElement>('models.generations');

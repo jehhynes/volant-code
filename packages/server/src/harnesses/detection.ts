@@ -193,7 +193,7 @@ export class HarnessDetection {
   /** Each registered harness's state as the route answers it; `local` includes the paths, which a paired device never gets. */
   states(local: boolean): HarnessState[] {
     return this.deps.harnesses().map(([id, declaration]) => {
-      const { program, label, icon, color, modes } = declaration;
+      const { program, label, icon, color } = declaration;
       const result = this.#results.get(id) ?? null;
       const found = result !== null && 'found' in result ? result.found : null;
       const path = found?.path ?? (result !== null && !('found' in result) ? result.path : null) ?? null;
@@ -216,7 +216,6 @@ export class HarnessDetection {
         override: overrides(pathOverride(this.deps.values(id)), program.command),
         ...(result !== null && 'missing' in result ? { missing: result.missing } : {}),
         mark: { label, icon, ...(color === undefined ? {} : { color }) },
-        runs: modes.run === 'only' ? modes.mode : modes.run,
         ...this.#shown(id, declaration, result),
         program: {
           name: program.name,

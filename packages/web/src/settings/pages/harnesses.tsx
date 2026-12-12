@@ -220,8 +220,6 @@ function Fact({ label, children }: { label: string; children: ComponentChildren 
   );
 }
 
-const RUNS: Record<NonNullable<HarnessState['runs']>, string> = { together: 'Terminal and structured together', switch: 'Terminal or structured, chosen per session', terminal: 'Terminal only', structured: 'Structured only' };
-
 /** What detection found of a harness, as the card's rows for its status, with the commands and buttons that fix what keeps it from running. */
 function Facts({ state, id, status, found, on }: { state: EditorState; id: string; status: HarnessStatus; found: HarnessState; on: Handlers }) {
   const name = found.program.name;
@@ -285,10 +283,6 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
       return (
         <>
           {program}
-          <Fact label="Version">
-            {found.version}
-            {found.minVersion === null ? null : <span class="settings-help">needs {found.minVersion} or later</span>}
-          </Fact>
           <Fact label="Sign-in">
             {status === 'signed-out' ? (
               <>
@@ -301,7 +295,6 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
               <span class="settings-help">{name} did not say whether it is signed in.</span>
             )}
           </Fact>
-          {found.runs === undefined ? null : <Fact label="Runs">{RUNS[found.runs]}</Fact>}
         </>
       );
     }
@@ -404,10 +397,10 @@ function generations(state: EditorState): Generations {
 }
 
 /** A model or provider switch: a label, so a press on the drawn switch flips it, with a touch target as the card head's On switch has. */
-function ShownSwitch({ checked, label, disabled = false, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: (checked: boolean) => void }) {
+function ShownSwitch({ checked, label, onChange }: { checked: boolean; label: string; onChange: (checked: boolean) => void }) {
   return (
     <label class="settings-switch settings-harness-switch">
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} aria-label={label} onChange={(event) => onChange((event.currentTarget as HTMLInputElement).checked)} />
+      <input type="checkbox" role="switch" checked={checked} aria-label={label} onChange={(event) => onChange((event.currentTarget as HTMLInputElement).checked)} />
       <span class="settings-switch-track" aria-hidden="true"></span>
     </label>
   );
@@ -422,16 +415,16 @@ function Reset({ title, onClick }: { title: string; onClick: () => void }) {
 }
 
 /**
- * A harness's Models section: its listed models but aliases, as Models shown decides them from the draft's switches, so a change shows before
- * Save; grouped by model provider when the list has more than one. A model not for coding or that the harness hides shows its switch disabled,
- * since no switch shows it. A list whose read failed shows why; Refresh reads it again.
+ * A harness's Models section: the listed models a switch can show (no alias, none not for coding or that the harness hides), as Models shown
+ * decides them from the draft's switches, so a change shows before Save; grouped by model provider when the list has more than one. A list
+ * whose read failed shows why; Refresh reads it again.
  */
 function Models({ state, id, found, on }: { state: EditorState; id: string; found: HarnessState; on: Handlers }) {
   const list = found.models!;
   const name = harnessName(state, id);
   const draft = getAt(state.value ?? {}, `harnesses.${id}`);
   const switches = shownSwitches(isObject(draft) ? draft : {});
-  const rows = modelsShown(list.models, switches, generations(state), found.ownProvider).filter((model) => model.rule !== 'alias');
+  const rows = modelsShown(list.models, switches, generations(state), found.ownProvider).filter((model) => model.rule !== 'alias' && model.rule !== 'not-coding' && model.rule !== 'harness-hidden');
   // What each model shows without its own switch; a model's switch stores only a value that differs, so switching it back removes it.
   const inherited = new Map(modelsShown(list.models, { models: {}, providers: switches.providers }, generations(state), found.ownProvider).map((model) => [model.id, model.shown]));
   const providerLabel = (provider: string | undefined): string => list.providers.find((one) => one.id === provider)?.label ?? provider ?? 'Other';
@@ -445,13 +438,10 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
     : [{ provider: undefined, label: '', models: rows }];
 
   const row = (model: ShownModel) => {
-    const eligible = model.rule !== 'not-coding' && model.rule !== 'harness-hidden';
     const notes = [
       ...(model.isDefault ? [`${name} default`] : []),
       ...(model.rule === 'older' ? ['older generation'] : []),
       ...(model.rule === 'endpoint' ? ['through your endpoint'] : []),
-      ...(model.rule === 'not-coding' ? ['not for coding'] : []),
-      ...(model.rule === 'harness-hidden' ? [`hidden in ${name}`] : []),
       ...(model.rule === 'provider' ? [`${model.shown ? 'shown' : 'hidden'} with ${providerLabel(model.provider)}`] : []),
     ];
 
@@ -464,7 +454,6 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
         <ShownSwitch
           checked={model.shown}
           label={`Show ${model.label}`}
-          disabled={!eligible}
           onChange={(checked) => on.setShown(id, 'models', model.id, checked === inherited.get(model.id) ? null : checked ? 'shown' : 'hidden')}
         />
       </div>

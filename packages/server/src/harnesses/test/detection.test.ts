@@ -384,10 +384,7 @@ describe('HarnessDetection', () => {
     for (const { reason } of local) expect(reason ?? '').not.toContain('/opt/');
     expect(local.find(({ id }) => id === 'acme')).toMatchObject({ status: 'ready', version: '2.0.0', minVersion: '2.0.0', found: 'path', signIn: 'Acme plan', enabled: true, checkedAt: 1_000 });
     expect(local.map(({ detected, detectedReason }) => [detected, detectedReason])).toEqual([['ready', null], ['error', "Beta's command script cannot be run without a shell."]]);
-    expect(local.map(({ mark, runs }) => [mark, runs])).toEqual([
-      [{ label: 'Acme', icon: 'M0 0', color: { light: '#111111', dark: '#eeeeee' } }, 'switch'],
-      [{ label: 'Beta', icon: 'M1 1' }, 'terminal'],
-    ]);
+    expect(local.map(({ mark }) => mark)).toEqual([{ label: 'Acme', icon: 'M0 0', color: { light: '#111111', dark: '#eeeeee' } }, { label: 'Beta', icon: 'M1 1' }]);
   });
 
   it('shows a detection that throws as an error naming no path', async () => {
