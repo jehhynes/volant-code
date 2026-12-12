@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { getAt } from '../fields.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
-import { OUTSIDE_HOST_HELP } from '../pages/display.js';
+import { OUTSIDE_HOST_HELP } from '../pages/embeddedBrowser.js';
 
 /** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centred in any quiet zone. */
 const encodes = (svg: SVGElement, text: string): boolean => {
@@ -101,7 +101,7 @@ describe('Settings on the web page', () => {
 
     expect(named('page-settings-read')).toHaveLength(1);
     expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
     expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules']);
     expect(host.querySelector('.settings-nav-entry.current')?.textContent).toContain('Sessions');
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
@@ -120,7 +120,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('[data-path^="dock."]')).toBeNull();
   });
 
-  it("draws Triage, Alerts and display, Appearance, Devices and Advanced, each with its sections, and settings.json's path only on Advanced", async () => {
+  it("draws Triage, Alerts and display, Embedded browser, Appearance, Devices and Advanced, each with its sections, and settings.json's path only on Advanced", async () => {
     await opened();
 
     const shown = async (page: string) => {
@@ -134,9 +134,11 @@ describe('Settings on the web page', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Embedded browser tabs'] });
+    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
+    expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
+    expect(host.querySelector('.settings-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
     expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Colour scheme', 'Dim', 'Blur', 'Dim', 'Blur'] });
     expect(host.querySelector('.settings-lede')?.textContent).toBe('The colour scheme every device shows, and the background image behind the pages for each scheme.');
     // The scheme comes first, above the Light and Dark blocks, System selected while settings.json leaves it unset.
@@ -173,7 +175,7 @@ describe('Settings on the web page', () => {
       ['display', 'alerts.needsYouSound', false, false],
       ['display', 'web.foldReplyDetails', true, true],
       ['display', 'web.holdToTalk', true, true],
-      ['display', 'web.iframeBrowser', true, true],
+      ['browser', 'web.iframeBrowser', true, true],
       ['devices', 'web.tailscale', true, true],
       ['devices', 'web.allowedHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],
       ['devices', 'web.allowedLogins', 'a@b.c', ['a@b.c']],
@@ -757,7 +759,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
     // The navigation stays, as the server's answer names the file and the config folder.
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
   });
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
@@ -963,9 +965,9 @@ describe('Settings on the web page', () => {
     expect(codeMode.checked).toBe(!was);
   });
 
-  it('shows Browser extension and App shortcut on Alerts and display only when Embedded browser tabs is enabled, adapting copy for remote devices', async () => {
+  it('shows Browser extension and App shortcut on Embedded browser only when Embedded browser tabs is enabled, adapting copy for remote devices', async () => {
     await opened(true);
-    await go('display');
+    await go('browser');
     expect(host.querySelector('[data-key="settings-extension"]')).toBeNull();
     expect(host.querySelector('[data-key="settings-shortcut"]')).toBeNull();
 
@@ -986,7 +988,7 @@ describe('Settings on the web page', () => {
     answers['page-settings-read'] = { status: 200, body: config({ web: { iframeBrowser: true } }) };
     const remote = await opened(false);
 
-    await go('display');
+    await go('browser');
     expect(host.querySelector('[data-key="settings-extension"]')?.textContent).toContain('reaches Volant Code through this page');
     expect(host.querySelector('[data-key="settings-shortcut"]')).not.toBeNull();
     remote.end();
@@ -996,7 +998,7 @@ describe('Settings on the web page', () => {
     const help = () => host.querySelector('[data-path="web.iframeBrowser"] .settings-help')?.textContent;
 
     await opened(true);
-    await go('display');
+    await go('browser');
     expect(help()).not.toContain(OUTSIDE_HOST_HELP);
     field<HTMLInputElement>('web.iframeBrowser').click();
     await settle();
@@ -1018,7 +1020,7 @@ describe('Settings on the web page', () => {
 
     remote.pane.open('devices');
     await settle();
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser']);
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     expect(posts.some((one) => one.name === 'page-devices')).toBe(false);
 

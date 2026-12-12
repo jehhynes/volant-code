@@ -306,7 +306,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       panes: [detailBody, panel],
       moments,
     },
-    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, openExtension: () => settingsPane.open('display'), layout: shownLayout, history: historyTab, rows: () => listView, workTabs: () => workTabs },
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, openExtension: () => settingsPane.open('browser'), layout: shownLayout, history: historyTab, rows: () => listView, workTabs: () => workTabs },
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.

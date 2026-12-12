@@ -4,7 +4,7 @@ import { getAt } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 
 /**
- * Browser extension download and app shortcut form, shown on Alerts and display only when Embedded browser tabs
+ * Browser extension download and app shortcut form, shown on Embedded browser only when Embedded browser tabs
  * (`web.iframeBrowser`) is enabled. Adapts extension copy for remote/paired devices.
  */
 export function BrowserBlock({ state, local }: { state: EditorState; local: boolean }) {

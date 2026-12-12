@@ -49,6 +49,7 @@ describe('Settings in app panes', () => {
       'Schedules',
       'Alerts and display',
       'Appearance',
+      'Embedded browser',
     ]);
     remote.page.close();
 
@@ -80,6 +81,7 @@ describe('Settings in app panes', () => {
       'Schedules',
       'Alerts and display',
       'Appearance',
+      'Embedded browser',
       'Devices',
       'Advanced',
     ]);

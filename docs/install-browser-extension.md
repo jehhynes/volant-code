@@ -3,7 +3,7 @@
 The browser extension shows Volant Code on GitHub project boards, opens a card's work item on the web UI from Open in Volant Code or its pill, and, while Embedded browser tabs is on in the extension's host, keeps the links the web UI opens outside its embedded tabs in a Volant Code tab group, one tab per kind. On the computer that runs Volant Code, load `extensions/chrome/dist` from the repository. On another computer that uses the web UI over Tailscale, install it from the page:
 
 1. Pair the computer's browser with the web UI, if it is not paired yet: on the computer that runs Volant Code, open More Actions › Pair a device…, choose Pair a device… on the Devices page it opens, and open the link or type the code in that browser.
-2. In the paired page, turn on **Embedded browser tabs** under Settings → Alerts and display → Embedded browser, then select Download under Get the browser extension.
+2. In the paired page, turn on **Embedded browser tabs** under Settings → Embedded browser, then select Download under Get the browser extension.
 3. Extract `volant-extension.zip`.
 4. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge and turn on Developer mode.
 5. Select Load unpacked and choose the extracted `volant-extension` folder.
@@ -20,7 +20,7 @@ Load it in the same browser and profile as the paired page: the extension reache
 
 ## Embedded browser tabs
 
-Enable **Embedded browser tabs** (`web.iframeBrowser`, off by default during rollout) under Settings → Alerts and display → Embedded browser, then reload. Load the current `extensions/chrome/dist`, or download a fresh copy from the paired page after updating the server. Use Chrome or Edge 145 or later in the same profile as the signed-in Volant Code page. No separate extension pairing is needed.
+Enable **Embedded browser tabs** (`web.iframeBrowser`, off by default during rollout) under Settings → Embedded browser, then reload. Load the current `extensions/chrome/dist`, or download a fresh copy from the paired page after updating the server. Use Chrome or Edge 145 or later in the same profile as the signed-in Volant Code page. No separate extension pairing is needed.
 
 Embedded tabs work only where Volant Code is opened through the extension's host, as from the app shortcut below or More actions › Open in the extension in the list's header, which an ordinary page offers while the extension is installed in that browser; an ordinary Volant Code page shows no Browser tab and opens links as with the setting off. Ctrl+click a work item's link pill to open the linked site outside and sign in using the same profile, then close and reopen its link tab. The hosted view fills the tab content area without an extra toolbar or hint. Scroll the link strip with a trackpad or Shift+wheel; keyboard focus also reveals clipped tabs. Each link has a closable tab; visited frames keep their navigation, scroll position and forms while another tab shows. Closing a link or selecting another work item disposes its frame. Selecting a work item creates tabs for its ticket URL and every attached HTTP or HTTPS link. A normal link-pill click selects its work item and opens or focuses that tab. Ctrl+click (or Meta+click) opens externally without selecting: in the default browser on this computer, or an outside tab on a paired device.
 
@@ -33,7 +33,7 @@ In a hosted page whose extension stops answering, select Retry in the Browser pa
 On the computer where you want the shortcut:
 
 1. Open the signed-in Volant Code web UI, including its paired HTTPS page on a remote computer.
-2. With **Embedded browser tabs** on, open Settings → Alerts and display → Embedded browser and find the app shortcut form.
+2. With **Embedded browser tabs** on, open Settings → Embedded browser and find the app shortcut form.
 3. Select Chrome or Edge and its profile directory, then Download shortcut. Use the last folder in Profile Path on `chrome://version` or `edge://version`, such as `Default` or `Profile 1`. Choose the profile with the extension and Volant Code sign-in.
 4. Extract `volant-shortcut.zip` and move its `Volant Code.lnk` to your desktop. Then right-click the shortcut, choose Properties, select Unblock on the General tab and choose OK, or run `Unblock-File "$HOME\Desktop\Volant Code.lnk"` in PowerShell. Windows shows a blank page instead of the Volant Code icon on a shortcut it marks as downloaded.
 5. Keep `Volant Code/volant.ico` in your browser's Downloads folder. The extension saves it there and includes its actual location in the shortcut, including a custom Downloads location.

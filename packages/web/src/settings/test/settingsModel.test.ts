@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { getAt, readField, setAt, withCurrent } from '../fields.js';
 import { EMPTY_PLAYBOOK, playbookFields, playbookIssues } from '../pages/playbooks.js';
 import { sourceFields } from '../pages/sources.js';
-import { EditorState, bar, pageView } from '../settingsModel.js';
+import { EditorState, bar, nav, pageView } from '../settingsModel.js';
 import { errorField, errorPages, pageSections, settingsPage, settingsPaths } from '../settingsPage.js';
 import { PROVIDER_SETTINGS } from './providerSettings.js';
 import { SOURCE_FIELDS, config, issue } from './settingsConfig.js';
@@ -196,6 +196,15 @@ describe('the Settings model (settingsModel.ts)', () => {
 
     state.issues = ['web.background.light.dim', 'web.background.light.blur', 'web.background.dark.dim', 'web.background.dark.blur'].map((path) => issue(path, `${path} is out of range.`));
     expect([...errorPages(state).values()]).toEqual(['appearance', 'appearance', 'appearance', 'appearance']);
+  });
+
+  it('places an error on Embedded browser tabs on Embedded browser, and marks that page alone unsaved while it changes', () => {
+    const state = new EditorState(parseConfig(config({})));
+
+    state.issues = [issue('web.iframeBrowser', 'web.iframeBrowser must be true or false.')];
+    expect([...errorPages(state).values()]).toEqual(['browser']);
+    state.setDraft({ web: { iframeBrowser: true } });
+    expect(nav(state).flatMap((category) => category.entries).filter((entry) => entry.dirty).map((entry) => entry.key)).toEqual(['browser']);
   });
 
   it('keeps a draft over a read unless it holds no edit, and marks a draft whose file changed on disk', () => {

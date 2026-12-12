@@ -4,6 +4,7 @@ import { ADVANCED } from './pages/advanced.js';
 import { APPEARANCE } from './pages/appearance.js';
 import { DEVICES } from './pages/devices.js';
 import { DISPLAY } from './pages/display.js';
+import { EMBEDDED_BROWSER } from './pages/embeddedBrowser.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
 import { REPOS } from './pages/repos.js';
 import { SCHEDULES } from './pages/schedules.js';
@@ -22,6 +23,7 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   SCHEDULES,
   DISPLAY,
   APPEARANCE,
+  EMBEDDED_BROWSER,
   DEVICES,
   ADVANCED,
 ];
