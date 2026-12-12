@@ -285,6 +285,9 @@ export interface LimitReading {
   message: string | null;
 }
 
+/** A limit a turn stopped at that its provider read nothing more about: no window and no reset time. */
+export const UNREAD_LIMIT: LimitReading = { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null };
+
 /** A session's limit as the flow keeps it: the reading, when it was found, the launch it was found in, and the resumes tried. */
 export interface SessionLimit extends LimitReading {
   /** When the first limit of this run was found; `at` when this one was. */

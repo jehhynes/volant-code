@@ -43,6 +43,20 @@ function fromWallClock(year: number, month: number, day: number, hour: number, m
 }
 
 /**
+ * The state detail of a Claude turn that failed at a usage or rate limit, as its API error, its hook marker and the structured stream name it.
+ * Claude reads the limit from it, and reports the limit as a reading, so no other package reads this text.
+ */
+export const RATE_LIMITED = 'rate_limit';
+
+/**
+ * Whether a Claude state is a turn that failed at a limit: the stream's detail is the error alone, and a `StopFailure` marker's joins the error and
+ * the reply's text, as `rate_limit: You've hit your 5-hour limit · …`.
+ */
+export function rateLimited(state: { state: string; detail: string | null }): boolean {
+  return state.state === 'failed' && (state.detail === RATE_LIMITED || state.detail?.startsWith(`${RATE_LIMITED}: `) === true);
+}
+
+/**
  * The reset time in Claude Code's limit text, such as `resets 1:20pm (America/New_York)` or `resets Nov 24, 4am (America/New_York)`, as epoch
  * milliseconds: the next such time after `now` less a minute, since the text has no date when the reset is today. Null without one.
  */

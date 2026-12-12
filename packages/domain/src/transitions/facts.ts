@@ -14,6 +14,7 @@ import { reportLine } from '../reports/reports.js';
 import type { ReportFact, ReportTool } from '../reports/reports.js';
 import { observedLine, sessionLine } from './sessionHistory.js';
 export { limitText } from './sessionHistory.js';
+import { storedObserved } from './sessionHistory.js';
 import type { ObservedFact, ObservedSessions, SessionFact, SessionNames } from './sessionHistory.js';
 export type { LimitFact, SessionObservation } from './sessionHistory.js';
 import { triageLine } from './triage.js';
@@ -47,6 +48,11 @@ export type RecordFact =
 
 /** A typed fact the server records with every event it stores, which its area's formatter words for History. */
 export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact | RecordFact;
+
+/** A History fact as read from the store, with what an older build recorded read as this build records it. */
+export function storedFact(fact: HistoryFact): HistoryFact {
+  return fact.type === 'observed' ? storedObserved(fact) : fact;
+}
 
 
 /**

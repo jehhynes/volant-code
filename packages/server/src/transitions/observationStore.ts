@@ -157,7 +157,7 @@ function finishSetup(store: ObservationStore, context: ObservationContext, item:
 
 /** The observed fact of what a read or a state changed, in order; null when it changed no session. */
 function observedFact(from: ObservedFact['from'], limit: LimitReading | null, observations: SessionObservation[]): ObservedFact | null {
-  return observations.length === 0 ? null : { type: 'observed', from, limit: limit === null ? null : limitFact(limit), sessions: observations };
+  return observations.length === 0 ? null : { type: 'observed', from, limit: limit === null ? null : limitFact(limit), readings: true, sessions: observations };
 }
 
 /**
@@ -185,7 +185,7 @@ function applyRoster(store: ObservationStore, context: ObservationContext, event
 
     if (adopted !== null) {
       apply(adopted);
-      listed.set(change.sessionId, { sessionId: change.sessionId, state: change.state, detail: change.detail, ...(change.started === true ? { started: true as const } : {}) });
+      listed.set(change.sessionId, { sessionId: change.sessionId, state: change.state, detail: change.detail, ...(change.started === true ? { started: true as const } : {}), ...(change.limit === undefined ? {} : { limit: change.limit }) });
     }
   }
 

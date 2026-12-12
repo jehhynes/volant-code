@@ -1,3 +1,4 @@
+import { UNREAD_LIMIT } from '@volant/domain/model';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
@@ -87,13 +88,22 @@ describe('a held session at a limit', () => {
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'state-observed', fact: { type: 'observed', from: 'marker', limit: { resetsAt: RESET, cli: true } } });
   });
 
-  it('reads a failed rate_limit turn without a reading as a usage limit with no reset time', () => {
+  it("waits on a limit with no reset time from its provider's reading, and on none from a failed turn's text alone", () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit' });
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: UNREAD_LIMIT });
     expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ kind: 'usage', resetsAt: null, nextAt: T0 + BACKOFF_MS[0]! });
     expect(h.item(1).status).toBe('running');
+    expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ fact: { type: 'observed', limit: { resetsAt: null, cli: false } } });
+
+    const other = new Harness();
+    const plain = heldTask(other);
+
+    // The detail is the provider's text for the operator: another provider's `rate_limit` there is no limit.
+    other.act({ type: 'state-observed', sessionId: plain, state: 'failed', detail: 'rate_limit' });
+    expect(other.store.sessions.session(plain)!.rateLimit).toBeNull();
+    expect(other.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ fact: { type: 'observed', limit: null } });
   });
 
   it('keeps a setup session in setup, never ended at its turn end or by the idle limit, and finishes setup at its next turn end', () => {

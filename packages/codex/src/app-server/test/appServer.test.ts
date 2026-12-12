@@ -204,6 +204,18 @@ describe('Codex app-server runner', () => {
     expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ resetsAt: 9_000_000 }) }] });
   });
 
+  it("takes a failed turn whose error says rate_limit with no limit Codex names as a failure, whether it is heard or listed", async () => {
+    const error = { message: 'rate_limit' };
+    const live = setup(); await live.runner.start(live.action); live.session.state = 'running';
+    live.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { status: 'failed', error } } });
+    expect(live.state).toHaveBeenLastCalledWith('s1', 'failed', 'rate_limit');
+    expect(await live.runner.observe([live.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit' }] });
+
+    const listed = setup((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [{ status: 'failed', error }] } : { thread: { id: 'thread-1', status: { type: 'idle' } } });
+    await listed.runner.start(listed.action); listed.session.state = 'running';
+    expect(await listed.runner.observe([listed.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit' }] });
+  });
+
   it('interrupts only the named thread and unsubscribes, without stopping the daemon', async () => {
     const p = setup((method) => method === 'thread/read' ? { thread: { status: { type: 'active' } } } : method === 'thread/turns/list' ? { data: [{ id: 'turn-1', status: 'inProgress' }, { id: 'old', status: 'completed' }] } : {});
     expect(await p.runner.stop({ sessionId: 's1', shortId: 'thread-1' }, 'operator')).toBeNull();

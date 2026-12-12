@@ -1,3 +1,4 @@
+import { UNREAD_LIMIT } from '@volant/domain/model';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -89,6 +90,36 @@ describe("Claude's signals", () => {
     s.signals.read();
     expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }), launchId: 'launch-1' }]);
     expect(s.ports.readRoster).not.toHaveBeenCalled();
+  });
+
+  it("sends a limit with no reset time for a failed rate_limit turn whose transcript shows none, from a marker and from a read", async () => {
+    const held = session();
+    // A `StopFailure` marker joins the error and the reply's text, as recorded (claude-code.md M100).
+    const joined = "rate_limit: You've hit your 5-hour limit · resets 2:19pm (America/New_York)";
+    const s = signals([held], { held: { 'native-1': marker('failed', joined) } });
+
+    s.transcript(held, [prompt]);
+    s.signals.read();
+    expect(s.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'failed', detail: joined, limit: UNREAD_LIMIT, launchId: 'launch-1' }]);
+
+    const running = session({ state: 'running' });
+    const read = signals([running], {}, { held: async (asked) => ({ sessions: asked.map((one): ObservedSession => ({ sessionId: one.id, state: 'failed', detail: 'rate_limit' })) }) });
+
+    read.transcript(running, [prompt]);
+    expect((await read.signals.observe([running])).sessions).toEqual([{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: UNREAD_LIMIT }]);
+  });
+
+  it("reads the limit a held session's new ID stopped at from that ID's transcript, as after /clear, or a limit with no reset time", async () => {
+    const held = session({ state: 'running' });
+    const moved = (nativeSessionId: string) => async () => ({ sessions: [], identities: [{ sessionId: 's1', nativeSessionId, shortId: nativeSessionId.slice(0, 8), state: 'failed' as const, detail: 'rate_limit' }] });
+    const s = signals([held], {}, { held: moved('native-2') });
+
+    s.transcript({ ...held, nativeSessionId: 'native-2' }, [prompt, usage]);
+    expect((await s.signals.observe([held])).identities).toEqual([expect.objectContaining({ nativeSessionId: 'native-2', limit: expect.objectContaining({ kind: 'usage', resetsAt: RESET, exact: true }) })]);
+
+    const unread = signals([held], {}, { held: moved('native-3') });
+
+    expect((await unread.signals.observe([held])).identities).toEqual([expect.objectContaining({ nativeSessionId: 'native-3', limit: UNREAD_LIMIT })]);
   });
 
   it("asks for no marker of a session Volant Code does not hold, nor of another provider's session", () => {

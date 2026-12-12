@@ -1,3 +1,4 @@
+import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { FlowEvent } from '../../flow/flow.js';
 import type { TicketHistory } from '../../db/store.js';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
@@ -300,7 +301,8 @@ function sessionRun(): Run {
   run.send({ type: 'limit-attempt', sessionId: 's1', error: 'The terminal is gone.' });
   run.send({ type: 'limit-skipped', sessionId: 's1', reason: 'input' });
   run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
-  run.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit' });
+  // A limit Claude read no reset time for.
+  run.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: UNREAD_LIMIT });
   run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
   run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
   run.send({ type: 'limit-found', sessionId: 's1', limit: USAGE });
@@ -658,12 +660,13 @@ describe('History of recorded runs', () => {
       type: 'observed',
       from: 'roster',
       limit: null,
+      readings: true,
       sessions: [
         { sessionId: 's1', workItemId: 1, state: ['running', 'failed'], detail: [null, 'rate_limit'] },
         { sessionId: 's2', workItemId: 2, state: ['running', 'waiting'], detail: [null, PERMISSION_PROMPT] },
       ],
     });
     // A fork records the copy it retired.
-    expect(sessionRun().store.ticketHistory(1)!.events.find((event) => event.type === 'roster')!.fact).toEqual({ type: 'observed', from: 'roster', limit: null, sessions: [{ sessionId: 's1', workItemId: 1, retired: 'abc12345', shortId: 'fff00000' }] });
+    expect(sessionRun().store.ticketHistory(1)!.events.find((event) => event.type === 'roster')!.fact).toEqual({ type: 'observed', from: 'roster', limit: null, readings: true, sessions: [{ sessionId: 's1', workItemId: 1, retired: 'abc12345', shortId: 'fff00000' }] });
   });
 });

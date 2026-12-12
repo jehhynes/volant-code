@@ -292,6 +292,8 @@ export interface IdentityChange {
   detail: string | null;
   /** The state is only the new ID's start, as `ObservedSession.started`. */
   started?: true;
+  /** The limit the new ID's turn ended at, as `ObservedSession.limit`. */
+  limit?: LimitReading;
 }
 
 /** What a provider tells the flow about its sessions (`ProviderPorts.send`). */

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { LimitReading, Session } from '@volant/domain/model';
+import { rateLimited } from '../usage/limit.js';
 import type { LiveState, ProviderEvent } from '@volant/domain/contract/provider';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
@@ -612,7 +614,7 @@ export class StructuredSessions {
       return;
     }
 
-    const limit = state.state === 'failed' && state.detail === 'rate_limit' ? this.ports.transcriptLimit(session) : null;
+    const limit = rateLimited(state) ? (this.ports.transcriptLimit(session) ?? UNREAD_LIMIT) : null;
 
     this.ports.send({ type: 'state-observed', sessionId: live.sessionId, launchId: live.launch, state: state.state, detail: state.detail, ...(limit === null ? {} : { limit: { ...limit, cli: false } }) });
   }

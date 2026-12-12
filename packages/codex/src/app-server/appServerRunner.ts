@@ -428,12 +428,17 @@ export class AppServerRunner implements SessionRunner {
           if (tailLimit !== null) {
             last = { state: 'failed', detail: 'rate_limit' };
             this.#limits.set(session.id, tailLimit);
-          } else if (tail?.['status'] === 'failed' || tail?.['status'] === 'interrupted') last = { state: 'failed', detail: String(object(tail['error'])['message'] ?? 'The turn was interrupted.') };
+          } else {
+            // The listed turn read no limit, so the failure replays as one only from a later turn's reading.
+            this.#limits.delete(session.id);
+            if (tail?.['status'] === 'failed' || tail?.['status'] === 'interrupted') last = { state: 'failed', detail: String(object(tail['error'])['message'] ?? 'The turn was interrupted.') };
+          }
         }
         if (state.state === 'idle' && last?.state === 'failed') state = last;
         this.#states.set(session.id, state);
         this.#stateGeneration.set(session.id, this.deps.appServer.generation);
-        const replayed = state.state === 'failed' && state.detail === 'rate_limit' ? this.#limits.get(session.id) : undefined;
+        // A failed turn replays its limit only from the reading `turnLimit` gave it, live or listed, never from its detail's text.
+        const replayed = state.state === 'failed' ? this.#limits.get(session.id) : undefined;
         // An ended thread that runs again, as after a client outside Volant Code resumed it, is held again under a new launch.
         observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }), ...(session.state === 'ended' ? { launchId: randomUUID() } : {}) });
         } catch (error) {

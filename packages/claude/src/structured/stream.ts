@@ -1,5 +1,6 @@
 import type { LiveState } from '@volant/domain/contract/provider';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
+import { RATE_LIMITED } from '../usage/limit.js';
 import { PERMISSION_PROMPT } from '../view.js';
 
 /**
@@ -597,7 +598,7 @@ export class StreamReader {
 
     this.#inTurn = false;
     // A background agent's open permission request keeps the session waiting after the main turn ends.
-    this.state = limit ? { state: 'failed', detail: 'rate_limit' } : this.open().some((one) => one.toolName !== QUESTION_TOOL) ? this.#waiting() : failure !== null ? { state: 'failed', detail: failure } : this.#ended();
+    this.state = limit ? { state: 'failed', detail: RATE_LIMITED } : this.open().some((one) => one.toolName !== QUESTION_TOOL) ? this.#waiting() : failure !== null ? { state: 'failed', detail: failure } : this.#ended();
     this.#limit = false;
     this.#failure = null;
 

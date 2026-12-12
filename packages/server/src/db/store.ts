@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { number } from './columns.js';
 import type { StoredRow } from './columns.js';
+import { storedFact } from '@volant/domain/transitions/facts';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
 import type { Link, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
 import { ownPrompt } from '@volant/domain/list/group';
@@ -450,7 +451,7 @@ export class Store {
         workItemId: row['workItemId'] as number | null,
         sessionId: row['sessionId'] as string | null,
         refused: row['refused'] as string | null,
-        fact: JSON.parse(row['fact'] as string) as HistoryFact,
+        fact: storedFact(JSON.parse(row['fact'] as string) as HistoryFact),
         changes: [...(changes.get(row['id'] as number)?.values() ?? [])],
       }),
     );

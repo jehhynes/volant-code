@@ -73,9 +73,6 @@ export const HOLDER_STOPPED = 'The terminal holder stopped.';
 export const LIMIT_SKIPPED = 'You typed in the session during its usage-limit wait, so Volant Code did not continue it.';
 export const LIMIT_TIMED_OUT = 'The usage-limit wait timed out: attempts to continue the session did not start a turn.';
 
-/** A turn that failed with `rate_limit` when the provider read nothing more about the limit. */
-const UNREAD_LIMIT: LimitReading = { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null };
-
 /** A step of the work item a session observation settles, which the flow's status writes apply. */
 export type WorkStep =
   | { type: 'status'; patch: StatusPatch; approval?: 'pending' }
@@ -153,7 +150,8 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   }
 
   const reopened = session.outcome === 'opened' ? { outcome: null, outcomeDetail: null } : {};
-  const reading = TURN_ENDED.includes(state) ? (limit ?? (state === 'failed' && detail === 'rate_limit' ? UNREAD_LIMIT : null)) : undefined;
+  // Only the provider's limit reading says a turn stopped at a limit; the state's detail is display text.
+  const reading = TURN_ENDED.includes(state) ? limit : undefined;
   const limited = reading === undefined ? {} : { rateLimit: reading === null ? null : limitFor(reading, session.rateLimit, session.launchId ?? null, now) };
   // A prompt shown before the session started, as after a switch of its mode, is no turn: a turn after it begins as one after a turn end.
   const prompted = records.waitsOn === 'start-prompt';

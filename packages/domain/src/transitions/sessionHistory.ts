@@ -50,13 +50,15 @@ export type SessionObservation =
   | { sessionId: string; workItemId: number; retired: string; shortId: string };
 
 /**
- * The sessions a hook marker or a roster read changed, in the order it changed them. `limit`: the usage limit a marker's turn ended at; a
- * marker's failed `rate_limit` turn with none is a limit with no reset time, as the flow reads it.
+ * The sessions a hook marker or a roster read changed, in the order it changed them. `limit`: the usage limit a marker's turn ended at, from its
+ * provider's limit reading (`storedObserved` reads one that an older build recorded only as a failed `rate_limit` turn).
  */
 export interface ObservedFact {
   type: 'observed';
   from: 'marker' | 'roster';
   limit: LimitFact | null;
+  /** Recorded by a build whose providers report every limit as a reading, so a `null` limit is none; absent on an older build's fact. */
+  readings?: true;
   sessions: SessionObservation[];
 }
 
@@ -165,11 +167,21 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
   }
 
   // A turn that ended at a usage or rate limit waits for its reset, so it is a warning, not a failure.
-  if (fact.from === 'marker' && (fact.limit !== null || (state === 'failed' && said === 'rate_limit'))) {
-    return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(fact.limit ?? {}, sessions.continues(seen.sessionId), now), tone: 'warning', says };
+  if (fact.from === 'marker' && fact.limit !== null) {
+    return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(fact.limit, sessions.continues(seen.sessionId), now), tone: 'warning', says };
   }
 
   const known = STATE_TEXTS[state];
 
   return { category: 'session', icon: known?.icon ?? 'terminal', text: known === undefined ? `${name}: ${state}` : `${name}${known.text}`, detail: said || null, says };
+}
+
+/**
+ * A History fact as stored: a marker's observed fact an older build recorded with no limit for a turn that failed with Claude's `rate_limit`, as
+ * its builds then read a limit from that text, reads as a limit with no reset time, as the provider now reports one.
+ */
+export function storedObserved(fact: ObservedFact): ObservedFact {
+  const limited = fact.readings !== true && fact.from === 'marker' && fact.limit === null && fact.sessions.some((one) => 'state' in one && one.state[1] === 'failed' && one.detail?.[1] === 'rate_limit');
+
+  return limited ? { ...fact, limit: { resetsAt: null, cli: false } } : fact;
 }

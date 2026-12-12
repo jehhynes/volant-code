@@ -2,11 +2,12 @@ import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
 import { observeRunners } from '@volant/domain/providers/runner';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { LimitReading, Session } from '@volant/domain/model';
-import type { ObservedSession, Observations, ProviderEvent, SessionRunner } from '@volant/domain/contract/provider';
+import type { IdentityChange, ObservedSession, Observations, ProviderEvent, SessionRunner } from '@volant/domain/contract/provider';
 import type { RepeatedWarnings } from '@volant/domain/contract/log';
 import { markerPass } from '../hooks/install.js';
-import { readTranscriptLimit } from '../usage/limit.js';
+import { rateLimited, readTranscriptLimit } from '../usage/limit.js';
 import type { ClaudeTranscripts } from '../transcript/file.js';
 import { heldOf, isHeld, isStructured } from './record.js';
 
@@ -92,7 +93,7 @@ export class ClaudeSignals {
       const card = observed?.state === 'idle' && observed.detail === null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
 
       if (observed !== null && !card && session.state !== 'starting' && (observed.state !== session.state || observed.detail !== session.stateDetail)) {
-        const limit = observed.state === 'idle' || (observed.state === 'failed' && observed.detail === 'rate_limit') ? this.#transcriptLimit(session, true) : null;
+        const limit = observed.state === 'idle' ? this.#transcriptLimit(session, true) : rateLimited(observed) ? (this.#transcriptLimit(session, true) ?? UNREAD_LIMIT) : null;
 
         this.ports.send({ type: 'state-observed', sessionId: session.id, ...observed, ...(limit === null ? {} : { limit }), ...launchOf(session) });
       } else if (session.state === 'idle' || session.state === 'failed') {
@@ -128,7 +129,22 @@ export class ClaudeSignals {
       }
     }
 
-    return { ...read, sessions: read.sessions.map((entry) => this.#withLimit(entry)), unobserved: [...read.unobserved, ...(holderRead ? [] : held.map((session) => session.id))], typedAt };
+    return {
+      ...read,
+      sessions: read.sessions.map((entry) => this.#withLimit(entry)),
+      identities: read.identities.map((change) => this.#identityLimit(change)),
+      unobserved: [...read.unobserved, ...(holderRead ? [] : held.map((session) => session.id))], typedAt };
+  }
+
+  /** A held session's new ID whose turn ended at a limit, with the limit the new ID's transcript shows, or none read. */
+  #identityLimit(change: IdentityChange): IdentityChange {
+    const session = this.ports.session(change.sessionId);
+
+    if (!rateLimited(change) || change.limit !== undefined || session === null) {
+      return change;
+    }
+
+    return { ...change, limit: this.#transcriptLimit({ ...session, nativeSessionId: change.nativeSessionId }, true) ?? UNREAD_LIMIT };
   }
 
   /**
@@ -137,13 +153,13 @@ export class ClaudeSignals {
    */
   #withLimit(entry: ObservedSession): ObservedSession {
     const session = this.ports.session(entry.sessionId);
-    const ends = entry.state === 'idle' || (entry.state === 'failed' && entry.detail === 'rate_limit');
+    const ends = entry.state === 'idle' || rateLimited(entry);
 
     if (entry.limit !== undefined || !ends || session === null || (session.state === entry.state && session.stateDetail === entry.detail)) {
       return entry;
     }
 
-    const limit = this.#transcriptLimit(session, true);
+    const limit = rateLimited(entry) ? (this.#transcriptLimit(session, true) ?? UNREAD_LIMIT) : this.#transcriptLimit(session, true);
 
     return limit === null ? entry : { ...entry, limit };
   }

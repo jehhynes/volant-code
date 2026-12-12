@@ -1,3 +1,4 @@
+import { UNREAD_LIMIT } from '@volant/domain/model';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { NEEDS_HOOKS } from '../../../../claude/src/provider.js';
@@ -151,7 +152,7 @@ describe("New session in this work item… in a work item", () => {
 
     // A turn of the replaced session, typed in its terminal, ends at a limit: nothing continues it, so it holds no limit.
     h.act({ type: 'session-started', sessionId: task, nativeSessionId: h.store.sessions.session(task)!.nativeSessionId, shortId: 'task1234' });
-    h.act({ type: 'state-observed', sessionId: task, state: 'failed', detail: 'rate_limit' });
+    h.act({ type: 'state-observed', sessionId: task, state: 'failed', detail: 'rate_limit', limit: UNREAD_LIMIT });
     expect(h.store.sessions.session(task)!.rateLimit ?? null).toBeNull();
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
   });
