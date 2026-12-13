@@ -117,8 +117,9 @@ describe('the hold-to-talk zone in a real browser', () => {
     it(`does not show while the composer shows, and once it is hidden takes a press in a corner square around the 72 px button, on ${name}'s screen`, async () => {
       const page = await open(width, height, mobile);
 
-      // The composer is in the page before it is laid out, which a slower runner shows a frame later.
-      await expect.poll(() => measure(page)).toMatchObject({ zone: null, composer: expect.anything(), wide });
+      // The composer is in the page before it is laid out, and the root gets its `wide` class later still: over a second later on a busy
+      // Windows runner, past expect.poll's default timeout.
+      await expect.poll(() => measure(page), { timeout: 15_000 }).toMatchObject({ zone: null, composer: expect.anything(), wide });
       await hideComposer(page, wide);
 
       const { zone, disc, composer } = await measure(page);
