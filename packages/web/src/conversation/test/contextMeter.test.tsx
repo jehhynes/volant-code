@@ -47,7 +47,7 @@ describe('contextFill and contextLines', () => {
   it('says the size against the window, and why it cannot when the window or the size is unknown', () => {
     expect(contextLines(sonnet(150_000))).toEqual(['150k of 200k tokens of context']);
     expect(contextLines(windowOnly(214_000, 1_000_000))).toEqual(['214k of 1M tokens of context']);
-    expect(contextLines(unknownModel(5_000, 'claude-next-9'))).toEqual(['5k tokens of context; the context window of claude-next-9 is unknown.']);
+    expect(contextLines(unknownModel(5_000, 'claude-next-9'))).toEqual(['5k tokens of context; the context window of Next 9 is unknown.']);
     expect(contextLines(null)).toEqual(["Context size unknown: it shows after the session's next reply."]);
     expect([tokens(950), tokens(1_499), tokens(967_000), tokens(1_000_000), tokens(1_250_000)]).toEqual(['950', '1k', '967k', '1M', '1.3M']);
   });
@@ -126,7 +126,7 @@ describe('ContextMeter', () => {
         'Cache write: 14k',
         'Input: 2k',
         'Output: 4k',
-        'Model: claude-opus-5-5',
+        'Model: Opus 5.5',
         'Effort: medium',
         'Usage limit',
         '5-hour: 79%',

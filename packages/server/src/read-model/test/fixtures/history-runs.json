@@ -85,7 +85,7 @@
               "lines": [
                 "Status: Triaging → Not started"
               ],
-              "detail": "Model: claude-sonnet-5",
+              "detail": "Model: Sonnet 5",
               "shortId": null,
               "links": [],
               "tone": null,
@@ -1963,7 +1963,7 @@
               "lines": [
                 "Status: Triaging → Not started"
               ],
-              "detail": "Model: claude-haiku-5",
+              "detail": "Model: Haiku 5",
               "shortId": null,
               "links": [],
               "tone": null,

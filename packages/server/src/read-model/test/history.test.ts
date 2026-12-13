@@ -176,7 +176,7 @@ describe('History model', () => {
     run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
     run.send({ type: 'start', workItemId: 1, guidance: 'Be brief.', choice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
 
-    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You started it, in codex with gpt-9 · high, with guidance', detail: 'Be brief.' });
+    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You started it, in codex with GPT-9 · high, with guidance', detail: 'Be brief.' });
   });
 
   it('records Change start… on a queued work item with the choices it changed, and refuses it once a session started', () => {
@@ -310,7 +310,7 @@ describe('History model', () => {
     ]);
     expect(item!.entries.map((entry) => entry.category)).toEqual(['ticket', 'triage', 'you', 'session', 'state', 'session', 'session', 'report', 'you']);
     expect(item!.entries[0]!.lines).toEqual(['Triage started']);
-    expect(item!.entries[1]).toMatchObject({ detail: 'Model: claude-sonnet-5', lines: ['Status: Triaging → Not started'] });
+    expect(item!.entries[1]).toMatchObject({ detail: 'Model: Sonnet 5', lines: ['Status: Triaging → Not started'] });
     expect(item!.entries[2]).toMatchObject({ tone: 'accent', lines: ['Status: Not started → Queued', 'Task prompt written', 'Task session starting in D:/git/widgets', 'Status: Queued → Running'] });
     expect(item!.entries[5]).toMatchObject({ detail: 'Which branch?', tone: 'warning', shortId: 'abc12345', stateChange: true, lines: [] });
     expect(item!.entries[7]).toMatchObject({ tone: 'accent', lines: ['Status: Running → Awaiting approval'] });
@@ -521,8 +521,8 @@ describe('History model', () => {
         'Assigned to you again',
         'Task prompt written',
         'Title from: — → the first message',
-        'Model: gpt-6 → the newest gpt',
-        'Model: gpt-6.1 → default',
+        'Model: GPT-6 → the newest gpt',
+        'Model: GPT-6.1 → default',
         'Triage started',
         'Pool triage attached to the work item',
         'Triage chose dev:x',

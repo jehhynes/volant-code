@@ -1,4 +1,5 @@
 import type { HarnessModel, HarnessModels, ModelProvider } from '@volant/shared/models';
+import { modelName } from '@volant/shared/models';
 import type { AppServer } from './app-server/appServer.js';
 
 /** The model providers Codex's list can hold, placed by their IDs' prefixes. */
@@ -77,7 +78,7 @@ export function codexModel(entry: unknown, via: 'sign-in' | 'endpoint' | null): 
   return {
     harness: 'codex',
     id,
-    label: text(model['displayName']) ?? id,
+    label: text(model['displayName']) ?? modelName(id),
     ...(provider === undefined ? {} : { provider: provider.id }),
     ...(placed === null ? {} : placed),
     coding: text(model['modelSpecialty']) === null ? null : false,

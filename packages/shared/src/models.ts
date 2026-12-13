@@ -13,13 +13,30 @@ export interface ModelPreference {
   speed?: string;
 }
 
+const capital = (word: string): string => `${word[0]!.toUpperCase()}${word.slice(1)}`;
+
+/**
+ * A model ID as the page names it where no harness list labels it: `claude-opus-5-5` (with or without a date suffix) as Opus 5.5,
+ * `gpt-5.5-codex` as GPT-5.5 Codex; any other ID as itself.
+ */
+export function modelName(id: string): string {
+  const bare = id.replace(/-\d{8}$/, '');
+  const claude = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(bare);
+
+  if (claude !== null) return `${capital(claude[1]!)} ${[claude[2], claude[3]].filter((part) => part !== undefined).join('.')}`;
+
+  const gpt = /^gpt-(\d[\w.]*)((?:-[a-z]+)*)$/.exec(bare);
+
+  return gpt === null ? id : [`GPT-${gpt[1]}`, ...gpt[2]!.split('-').filter((word) => word !== '').map(capital)].join(' ');
+}
+
 /** A company that makes models, declared by the harness modules that list its models. */
 export interface ModelProvider {
   id: string;
   label: string;
 }
 
-/** A model as one harness offers it. `id` is opaque and the harness's own; shared code never parses it. */
+/** A model as one harness offers it. `id` is opaque and the harness's own; shared code parses it only in `modelName`, for display. */
 export interface HarnessModel {
   harness: string;
   id: string;

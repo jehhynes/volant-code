@@ -59,6 +59,8 @@ describe('codexModel', () => {
     expect(codexModel({ id: 'mystery' }, null)).not.toHaveProperty('provider');
     expect(codexModel({ id: 'mystery' }, null)).not.toHaveProperty('family');
     expect(codexModel({ displayName: 'x' }, null)).toBeNull();
+    // Without a display name, the model is named from its ID.
+    expect(codexModel({ model: 'gpt-6.3-luna' }, null)?.label).toBe('GPT-6.3 Luna');
   });
 
   it('keeps a default effort only when the model lists it', () => {

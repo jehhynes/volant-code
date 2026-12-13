@@ -3,6 +3,7 @@
  * with the numbers in its tooltip and a Compact action in its menu.
  */
 
+import { modelName } from '@volant/shared/models';
 import { timeAt } from '@volant/shared/time';
 import type { ContextDetails, ContextView, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 
@@ -34,7 +35,7 @@ export function contextLines(view: ContextView | null | undefined): string[] {
   }
 
   if (view.window === null) {
-    return [`${tokens(view.used)} tokens of context; the context window of ${view.model ?? 'this model'} is unknown.`];
+    return [`${tokens(view.used)} tokens of context; the context window of ${view.model === null ? 'this model' : modelName(view.model)} is unknown.`];
   }
 
   return [`${tokens(view.used)} of ${tokens(view.window)} tokens of context`];
@@ -114,7 +115,7 @@ function DetailsRows({ details, now }: { details: ContextDetails; now: number })
           {parts.reasoning === null ? null : <Row name="Reasoning, in output" value={tokens(parts.reasoning)} sub />}
         </>
       )}
-      {details.model === null ? null : <Row name="Model" value={details.model} />}
+      {details.model === null ? null : <Row name="Model" value={modelName(details.model)} />}
       {details.effort === null ? null : <Row name="Effort" value={details.effort} />}
       <div class="context-heading">Usage limit</div>
       {limit === null ? null : (

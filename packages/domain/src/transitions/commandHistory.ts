@@ -1,4 +1,5 @@
 import type { ModelPreference } from '@volant/shared/models';
+import { modelName } from '@volant/shared/models';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import type { HistoryLine } from './historyLine.js';
 import { aboutTokens } from '../conversation/handoff.js';
@@ -37,7 +38,7 @@ export function choiceWords(choice: ModelPreference | null | undefined): string 
     return '';
   }
 
-  const model = choice.model === undefined ? null : choice.model === 'default' ? 'its default model' : 'follow' in choice.model ? `the newest ${choice.model.follow}` : choice.model.id;
+  const model = choice.model === undefined ? null : choice.model === 'default' ? 'its default model' : 'follow' in choice.model ? `the newest ${choice.model.follow}` : modelName(choice.model.id);
   const levels = [model, choice.effort ?? null, choice.speed ?? null].filter((one) => one !== null).join(' · ');
   const words = [choice.harness === undefined ? null : `in ${choice.harness}`, levels === '' ? null : `with ${levels}`].filter((one) => one !== null).join(' ');
 
@@ -90,6 +91,6 @@ export function commandLine(fact: CommandFact): HistoryLine {
     case 'session-picked':
       return { ...you, icon: 'history', text: `You replied in session ${fact.session}; it is now the work item's session in place of ${fact.previous}` };
     case 'continued':
-      return { ...you, icon: 'arrow-swap', text: `You continued it on ${fact.harness} (${fact.model}), carrying ${fact.messages} ${fact.messages === 1 ? 'message' : 'messages'} (about ${aboutTokens(fact.tokens)} tokens)` };
+      return { ...you, icon: 'arrow-swap', text: `You continued it on ${fact.harness} (${modelName(fact.model)}), carrying ${fact.messages} ${fact.messages === 1 ? 'message' : 'messages'} (about ${aboutTokens(fact.tokens)} tokens)` };
   }
 }

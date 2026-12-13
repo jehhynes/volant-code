@@ -183,7 +183,7 @@ describe('handoffPrompt', () => {
 
 describe("Continue in another harness…'s History entry", () => {
   it('names the harness and model, and how many messages of about how many tokens it carried', () => {
-    expect(commandLine({ type: 'continued', harness: 'Codex', model: 'gpt-6-luna', messages: 14, tokens: 12_431 })).toEqual({ category: 'you', tone: 'accent', icon: 'arrow-swap', text: 'You continued it on Codex (gpt-6-luna), carrying 14 messages (about 12,400 tokens)' });
+    expect(commandLine({ type: 'continued', harness: 'Codex', model: 'gpt-6-luna', messages: 14, tokens: 12_431 })).toEqual({ category: 'you', tone: 'accent', icon: 'arrow-swap', text: 'You continued it on Codex (GPT-6 Luna), carrying 14 messages (about 12,400 tokens)' });
     expect(commandLine({ type: 'continued', harness: 'Claude', model: 'opus', messages: 1, tokens: 12 }).text).toBe('You continued it on Claude (opus), carrying 1 message (about 12 tokens)');
   });
 });

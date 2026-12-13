@@ -145,4 +145,10 @@ describe('choiceText', () => {
     // A harness whose list has not been read cannot say.
     expect(choiceText({ harness: 'claude', model: { id: 'claude-x' } }, [{ ...claude, list: null }]).note).toBeNull();
   });
+
+  it('names a model no list labels from its ID: one before the list is read, and one its harness does not list', () => {
+    expect(choiceText({ harness: 'claude', model: { id: 'claude-opus-5-5' } }, [{ ...claude, list: null }]).model).toBe('Opus 5.5');
+    expect(text({ harness: 'claude', model: { id: 'claude-opus-5-5-20261101' } }).model).toBe('Opus 5.5');
+    expect(text({ harness: 'codex', model: { id: 'gpt-6.3-luna' } }).model).toBe('GPT-6.3 Luna');
+  });
 });

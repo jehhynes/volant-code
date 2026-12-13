@@ -297,7 +297,7 @@ describe('Store', () => {
     const store = Store.open(path, { project: 'p' });
     const entries = historyView(store.ticketHistory(1)!, 100, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries).map(({ text, lines }) => [text, ...lines]);
     expect(entries).toEqual([
-      ['You continued it on Codex (gpt-6.2), carrying 3 messages (about 1,200 tokens)', 'Harness: claude → codex'],
+      ['You continued it on Codex (GPT-6.2), carrying 3 messages (about 1,200 tokens)', 'Harness: claude → codex'],
       ["The harness's title: — → Fix the badge", "Title from: the harness's title → the name given in the harness", 'Name: — → provider-auto'],
     ]);
     store.close();

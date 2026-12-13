@@ -19,6 +19,7 @@ describe('thread settings', () => {
     expect(settingsDifferences(start, { ...start, model: 'gpt-a' }, 'gpt-a')).toEqual([]);
     expect(settingsDifferences(start, { ...start, model: 'gpt-b' }, 'gpt-a')).toEqual(['model gpt-b (was gpt-a)']);
     expect(settingsDifferences({ ...start, model: 'gpt-a' }, { ...start, model: 'gpt-b' }, null)).toEqual(['model gpt-b (started with gpt-a)']);
+    expect(settingsDifferences({ ...start, model: 'gpt-6.1-sol' }, { ...start, model: 'gpt-6.2-sol' }, null)).toEqual(['model GPT-6.2 Sol (started with GPT-6.1 Sol)']);
     expect(settingsDifferences({ ...start, sandbox: 'workspace-write', network: false }, { ...start, sandbox: 'workspace-write', network: true }, null)).toEqual(['network access on (started off)']);
     expect(settingsDifferences({ ...start, sandbox: 'workspace-write', network: null }, { ...start, sandbox: 'workspace-write', network: true }, null)).toEqual([]);
     expect(settingsDifferences(start, { ...start, approvalsReviewer: 'auto_review', sandbox: 'read-only', mode: 'plan' }, null)).toEqual(['approvals never, reviewed by auto_review (started with never, reviewed by user)', 'sandbox read-only (started with danger-full-access)', 'Plan mode']);

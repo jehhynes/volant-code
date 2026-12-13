@@ -5,7 +5,7 @@ import type { Registry } from '@volant/shared/registry';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { ModelOption } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessModels, ModelPreference, ModelProvider, ShownModel } from '@volant/shared/models';
-import { modelRefOf } from '@volant/shared/models';
+import { modelName, modelRefOf } from '@volant/shared/models';
 import { preference } from '@volant/domain/transitions/sessionStart';
 import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
 import type { Config } from '../settings/config.js';
@@ -113,7 +113,7 @@ export async function installedHarnesses(harnesses: Pick<Registry<HarnessKind>, 
       const known = shown?.find((one) => one.id === model);
 
       if (model !== '' && !choices.some((one) => one.id === model) && known?.rule !== 'harness-hidden' && known?.rule !== 'not-coding') {
-        choices.push({ id: model, label: shown?.find((one) => one.id === model)?.label ?? model });
+        choices.push({ id: model, label: shown?.find((one) => one.id === model)?.label ?? modelName(model) });
       }
     }
 

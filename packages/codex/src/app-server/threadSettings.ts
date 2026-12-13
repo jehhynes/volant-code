@@ -1,3 +1,4 @@
+import { modelName } from '@volant/shared/models';
 import { object } from './appServer.js';
 import type { Json } from './appServer.js';
 import { permissionOptions } from './appServerRunner.js';
@@ -53,14 +54,14 @@ export function answeredSettings(answer: Json): ThreadSettings | null {
 }
 
 /**
- * What differs in a thread's settings from what Volant Code started it with, as phrases such as "model gpt-x (started with gpt-y)" or "Plan
+ * What differs in a thread's settings from what Volant Code started it with, as phrases such as "model GPT-7 (started with GPT-6)" or "Plan
  * mode". With no model set at the start, the model is compared with `seen`, the first one seen for the thread.
  */
 export function settingsDifferences(start: ThreadSettings, now: ThreadSettings, seen: string | null): string[] {
   const model = start.model ?? seen;
   const differences: string[] = [];
 
-  if (model !== null && now.model !== null && now.model !== model) differences.push(`model ${now.model} (${start.model === null ? 'was' : 'started with'} ${model})`);
+  if (model !== null && now.model !== null && now.model !== model) differences.push(`model ${modelName(now.model)} (${start.model === null ? 'was' : 'started with'} ${modelName(model)})`);
   if (now.approvalPolicy !== start.approvalPolicy || now.approvalsReviewer !== start.approvalsReviewer) differences.push(`approvals ${now.approvalPolicy}, reviewed by ${now.approvalsReviewer} (started with ${start.approvalPolicy}, reviewed by ${start.approvalsReviewer})`);
   if (now.sandbox !== start.sandbox) differences.push(`sandbox ${now.sandbox} (started with ${start.sandbox})`);
   else if (now.network !== null && start.network !== null && now.network !== start.network) differences.push(`network access ${now.network ? 'on' : 'off'} (started ${start.network ? 'on' : 'off'})`);

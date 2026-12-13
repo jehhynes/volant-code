@@ -7,6 +7,7 @@ import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import type { Anchor, SourceLink } from '../contract/source.js';
 import { triagePrompt } from '../settings/template.js';
 import type { PlaybookChoice } from '../contract/harness.js';
+import { modelName } from '@volant/shared/models';
 
 /**
  * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted. Each transition takes the records it declares and the event, and returns the changes the caller writes in the event's transaction.
@@ -62,7 +63,7 @@ export function triageLine(fact: TriageFact): HistoryLine {
         category: 'triage',
         icon: 'filter',
         text: `Triage chose ${fact.playbook}${rating === '' ? '' : ` (${rating})`}${stale}`,
-        detail: fact.model ? `Model: ${fact.model}` : null,
+        detail: fact.model ? `Model: ${modelName(fact.model)}` : null,
         // A stale result's headline says why it waits; the row's note is the same text.
         says: fact.stale ? ['playbook', 'error'] : ['playbook'],
       };

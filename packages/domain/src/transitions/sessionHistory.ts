@@ -3,6 +3,7 @@ import { MARK_ICONS } from '@volant/shared/list/marks';
 import type { WaitKind } from '../contract/harness.js';
 import type { LimitReading, SessionMode, SessionState } from '../model.js';
 import { timeAt } from '@volant/shared/time';
+import { modelName } from '@volant/shared/models';
 
 // The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
@@ -95,10 +96,10 @@ export function limitText(limit: Partial<LimitFact>, continues: string | null, n
   return limit.cli === true && continues !== null ? `${reset}; ${continues}` : reset;
 }
 
-/** A model switch's fields as History words them, such as "claude-sonnet-5-5, effort medium". */
+/** A model switch's fields as History words them, such as "Sonnet 5.5, effort medium". */
 function switchedText(fact: Extract<SessionFact, { type: 'model-switched' }>): string {
   const parts = [
-    ...(fact.model === undefined ? [] : [fact.model ?? 'its default model']),
+    ...(fact.model === undefined ? [] : [fact.model === null ? 'its default model' : modelName(fact.model)]),
     ...(fact.effort === undefined ? [] : [`effort ${fact.effort ?? 'default'}`]),
     ...(fact.speed === undefined ? [] : [`speed ${fact.speed ?? 'default'}`]),
   ];

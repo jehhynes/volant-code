@@ -17,6 +17,7 @@ import { reportTools } from '@volant/domain/reports/reports';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import { timeAt } from '@volant/shared/time';
+import { modelName } from '@volant/shared/models';
 import { shownKey } from './rows.js';
 import type { KeyLabels } from './rows.js';
 
@@ -821,9 +822,9 @@ const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>>
   linkedBy: { report: 'a report', convention: 'its branch' },
 };
 
-/** A model reference in words: its ID, or "the newest <family>". */
+/** A model reference in words: its name (`modelName`), or "the newest <family>". */
 function modelWords(ref: Record<string, unknown>): string {
-  return typeof ref['id'] === 'string' ? ref['id'] : typeof ref['follow'] === 'string' ? `the newest ${ref['follow']}` : str(ref);
+  return typeof ref['id'] === 'string' ? modelName(ref['id']) : typeof ref['follow'] === 'string' ? `the newest ${ref['follow']}` : str(ref);
 }
 
 /** A field's change in words, such as `Title from: — → the first message`. */
@@ -833,8 +834,8 @@ function fieldLine(field: PlainField, before: unknown, after: unknown): string {
       return value ? 'yes' : 'no';
     }
 
-    // A model as a reference names its ID or the family it follows; an earlier change holds the ID as text.
-    const text = Array.isArray(value) ? value.join(', ') : typeof value === 'object' && value !== null ? modelWords(value as Record<string, unknown>) : str(value);
+    // A model as a reference names the model or the family it follows; an earlier change holds the ID as text.
+    const text = Array.isArray(value) ? value.join(', ') : typeof value === 'object' && value !== null ? modelWords(value as Record<string, unknown>) : field === 'model' && typeof value === 'string' ? modelName(value) : str(value);
 
     return VALUE_WORDS[field]?.[text] ?? (text || '—');
   };

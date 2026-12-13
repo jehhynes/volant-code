@@ -3,7 +3,7 @@
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { ModelPreference, ModelProvider, ModelRef, ShownModel } from '@volant/shared/models';
-import { STANDARD_SPEED } from '@volant/shared/models';
+import { modelName, STANDARD_SPEED } from '@volant/shared/models';
 
 /** A harness the selector may choose: its mark, status, a warning it is offered with, and its model list with Models shown applied. */
 export interface PickerHarness {
@@ -175,7 +175,7 @@ export function choiceText(value: ModelPreference, harnesses: readonly PickerHar
         : model.label
       : 'follow' in ref
         ? (model?.label ?? `Newest ${capital(ref.follow)}`)
-        : (models.find((one) => one.id === ref.id)?.label ?? ref.id);
+        : (models.find((one) => one.id === ref.id)?.label ?? modelName(ref.id));
   const levels = [value.effort === undefined ? null : effortLabel(value.effort), value.speed === undefined ? null : speedLabel(value.speed, model)].filter((one) => one !== null).join(' · ');
   const note =
     harness?.unavailable !== undefined
