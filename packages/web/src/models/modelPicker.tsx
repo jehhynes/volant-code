@@ -345,7 +345,7 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
             }}
           >
             <input ref={otherBox} value={other} placeholder={`A ${named(shown.harness ?? '')} model ID`} aria-label="Model ID" maxLength={200} autocomplete="off" spellcheck={false} autoFocus onInput={(event) => setOther(event.currentTarget.value)} />
-            <button type="submit" class="dialog-button secondary" disabled={other.trim() === ''}>
+            <button type="submit" class="dialog-button emphasis" disabled={other.trim() === ''}>
               Use
             </button>
           </form>

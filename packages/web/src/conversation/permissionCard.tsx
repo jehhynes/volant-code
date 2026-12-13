@@ -162,7 +162,7 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
                 return (
                   <button
                     type="button"
-                    class={`request-button${decision.kind === 'allow-once' ? ' primary' : ''}${isArmed ? ' armed' : ''}${going ? ' going' : ''}`}
+                    class={`request-button${decision.kind === 'allow-once' ? ' primary' : decision.kind === 'allow-always' ? ' emphasis' : ''}${isArmed ? ' armed' : ''}${going ? ' going' : ''}`}
                     data-decision={decision.id}
                     disabled={sending}
                     {...(isArmed ? { ref: armedButton } : {})}

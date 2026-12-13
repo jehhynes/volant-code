@@ -71,7 +71,7 @@ describe('the marks and buttons that compete', () => {
     expect(css).not.toMatch(/\.reply\.unread \.dot/);
   });
 
-  it('draws the session note button as secondary so the header control is the only primary button', () => {
+  it('draws the session note button as a default button so the header control is the only primary button', () => {
     const rule = /^\.session-resume \{[^}]*\}/m.exec(css)![0];
 
     expect(rule).toContain('background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground);');

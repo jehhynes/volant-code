@@ -50,15 +50,15 @@ describe('the permission card', () => {
     expect([timeLeft(NOW + 102_000, NOW), timeLeft(NOW + 500, NOW), timeLeft(NOW, NOW)]).toEqual(['1:42', '0:01', null]);
   });
 
-  it('draws the call, Allow once first and primary, the Deny with its reason, and the Console for the choices it leaves out', () => {
+  it('draws the call, Allow once first and primary, the lasting grant as emphasis, the Deny with its reason, and the Console for the choices it leaves out', () => {
     const { host } = drawn();
 
     expect(host.querySelector('.permission-asker')?.textContent).toBe("Claude's general-purpose agent asks to use Bash");
     expect(host.querySelector('.permission-countdown')?.textContent).toBe('Ends in 1:42');
     expect(host.querySelector('.permission-summary')?.textContent).toBe('npm test -- --run packages/web');
-    expect([...host.querySelectorAll('.request-actions button')].map((one) => [one.textContent, one.classList.contains('primary')])).toEqual([
-      ['Allow once', true],
-      ['Allow npm test * in this project', false],
+    expect([...host.querySelectorAll('.request-actions button')].map((one) => [one.textContent, ['primary', 'emphasis', 'danger'].filter((name) => one.classList.contains(name))])).toEqual([
+      ['Allow once', ['primary']],
+      ['Allow npm test * in this project', ['emphasis']],
     ]);
     expect(host.querySelector<HTMLInputElement>('.permission-deny input')?.value).toBe('Use pnpm');
     expect(host.querySelector('.permission-more')?.textContent).toBe('More choices in the ConsoleOpen console');

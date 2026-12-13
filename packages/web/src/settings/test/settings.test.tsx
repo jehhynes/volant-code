@@ -752,7 +752,7 @@ describe('Settings on the web page', () => {
     host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();
     expect(host.querySelector('.settings-ask')).not.toBeNull();
-    host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.secondary')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.danger')!.click();
     await settle();
     expect(pane.isOpen()).toBe(false);
     expect(named('page-settings-save')).toHaveLength(0);

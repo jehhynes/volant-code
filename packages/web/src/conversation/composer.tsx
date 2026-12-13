@@ -265,11 +265,11 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
         <span class={`codicon codicon-history state-icon tone-${reply === 'read-only' ? 'muted' : 'attention'}`} aria-hidden="true"></span>
         <span class="session-note-text">{text}</span>
         {reply === 'running' ? (
-          <button type="button" class="session-resume" data-action="stop-earlier" onClick={() => actions.stop(session.id)}>
+          <button type="button" class="session-resume emphasis danger" data-action="stop-earlier" onClick={() => actions.stop(session.id)}>
             Stop session
           </button>
         ) : null}
-        <button type="button" class="session-resume" data-action="select" data-work-item={String(earlierOf)} onClick={() => actions.showCurrent(earlierOf)}>
+        <button type="button" class="session-resume emphasis" data-action="select" data-work-item={String(earlierOf)} onClick={() => actions.showCurrent(earlierOf)}>
           Show current session
         </button>
       </div>
@@ -299,7 +299,7 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
       <span class={`codicon codicon-${icon} state-icon tone-${tone}`} aria-hidden="true"></span>
       <span class="session-note-text">{text}</span>
       {resumable ? (
-        <button type="button" class="session-resume" data-action="resume" disabled={resuming} onClick={actions.resume}>
+        <button type="button" class="session-resume emphasis" data-action="resume" disabled={resuming} onClick={actions.resume}>
           {resuming ? 'Resuming…' : 'Resume'}
         </button>
       ) : null}

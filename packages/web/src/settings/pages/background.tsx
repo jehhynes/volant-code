@@ -95,7 +95,7 @@ export function BackgroundBlock({ state, scheme, background, fields, on }: { sta
             </span>
           )}
           <span class="settings-browser-actions">
-            <label class={`dialog-button secondary background-choose${background.busy ? ' disabled' : ''}`}>
+            <label class={`dialog-button background-choose${background.busy ? ' disabled' : ''}`}>
               Choose image…
               <input
                 type="file"
@@ -113,7 +113,7 @@ export function BackgroundBlock({ state, scheme, background, fields, on }: { sta
                 }}
               />
             </label>
-            <button type="button" class="dialog-button secondary" aria-label={`Remove the ${scheme} background image`} disabled={background.busy || background.image === null} onClick={() => on.removeBackground(scheme)}>
+            <button type="button" class="dialog-button danger" aria-label={`Remove the ${scheme} background image`} disabled={background.busy || background.image === null} onClick={() => on.removeBackground(scheme)}>
               Remove
             </button>
           </span>

@@ -76,7 +76,9 @@
 .reply-fade-text { user-select: none; }
 .fold > summary { cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); }
 .fold .was { color: var(--vc-muted); }
-.earlier-items { display: block; margin: 0 auto var(--vc-gap-stack); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-pill); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); cursor: pointer; min-height: var(--vc-target, auto); }
+.earlier-items { display: block; margin: 0 auto var(--vc-gap-stack); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-pill); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); cursor: pointer; min-height: var(--vc-target, auto);
+  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
+}
 /* Questions carried past retention, at the top of the conversation with no reply above them, set off from the timeline under them. */
 .still-open { box-sizing: border-box; max-width: calc(var(--chat-width, 940px) - 40px); margin: 0 auto var(--vc-gap-section); padding: 0 0 var(--vc-gap-section) var(--vc-indent); border-bottom: 1px solid var(--vc-raised-border); }
 .still-open-title { margin: 0; font-size: var(--vc-em-secondary); font-weight: var(--vc-weight-strong); }

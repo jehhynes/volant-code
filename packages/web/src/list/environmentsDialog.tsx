@@ -112,7 +112,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
       focus="[data-field='environment-address']"
       buttons={
         <>
-          <button type="button" class="dialog-button secondary" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dialog.close}>
+          <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dialog.close}>
             Close
           </button>
           <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={() => void dialog.add()}>
@@ -127,7 +127,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
             <span class="environment-address">{environment.address}{environment.own ? ' (this page)' : ''}</span>
             <span class="dialog-note environment-state">{environmentState(link.view())}</span>
             {environment.own ? null : (
-              <button type="button" class="dialog-button secondary" data-action="environment-remove" onClick={() => dialog.remove(environment.address)}>
+              <button type="button" class="dialog-button danger" data-action="environment-remove" onClick={() => dialog.remove(environment.address)}>
                 Remove
               </button>
             )}

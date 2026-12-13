@@ -78,7 +78,7 @@ export function RestartHolderDialog({ restart, header }: { restart: RestartHolde
       focus=".dialog-button"
       buttons={
         <>
-          <button type="button" class="dialog-button secondary" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dismiss}>
+          <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dismiss}>
             Cancel
           </button>
           <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={busy} onClick={() => void restart.go(confirm.detail)}>

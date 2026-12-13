@@ -61,12 +61,10 @@
 .dialog-choice-label { flex: none; }
 .dialog-choice-detail { flex: 1; min-width: 0; text-align: right; color: var(--vc-muted); font-variant-numeric: tabular-nums; }
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vc-gap-stack); }
-.dialog-button { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x); font: inherit; border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto);
+.dialog-button { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x); font: inherit; border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground);
+  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   &.primary { background: var(--vc-button); color: var(--vc-button-foreground);
     @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
-  }
-  &.secondary { background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground);
-    @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   }
   &:disabled { opacity: 0.5; cursor: default; }
 }

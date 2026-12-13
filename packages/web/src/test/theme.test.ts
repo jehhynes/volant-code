@@ -83,11 +83,11 @@ describe('the theme copy', () => {
 
   it('derives the accent family from --vc-accent, at the cobalt colours it had as literals', () => {
     const { dark, light } = blocks();
-    const family = ['--vc-button', '--vc-button-border', '--vc-badge', '--vc-button-hover', '--vc-link', '--vc-link-hover', '--vc-focus', '--vc-tab-accent', '--vc-progress', '--vc-menu-selection', '--vc-message-blue', '--vc-selected', '--vc-highlight', '--vc-notify', '--vc-active'];
+    const family = ['--vc-button', '--vc-button-emphasis-border', '--vc-badge', '--vc-button-hover', '--vc-link', '--vc-link-hover', '--vc-focus', '--vc-tab-accent', '--vc-progress', '--vc-menu-selection', '--vc-message-blue', '--vc-selected', '--vc-highlight', '--vc-notify', '--vc-active'];
 
     expect(Object.fromEntries(family.map((name) => [name, [light.get(name), dark.get(name)]]))).toEqual({
       '--vc-button': ['#2F5EEA', '#2F5EEA'],
-      '--vc-button-border': ['#2F5EEA', '#2F5EEA'],
+      '--vc-button-emphasis-border': ['#2F5EEA', '#2F5EEA'],
       '--vc-badge': ['#2F5EEA', '#2F5EEA'],
       '--vc-button-hover': ['#2A56DB', '#3566F0'],
       '--vc-link': ['#2F5EEA', '#7AA2FF'],
@@ -132,6 +132,61 @@ describe('the theme copy', () => {
       expect(contrast(colours.get('--vc-selection-foreground')!, colours.get('--vc-selection')!, colours.get('--vc-content')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colours.get('--vc-foreground')!, colours.get('--vc-menu-selection')!, colours.get('--vc-raised')), `menu row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('draws the default button quiet, keeps its label readable in every state, and keeps the emphasis and danger looks', () => {
+    /** A `color-mix(in srgb, #rrggbb N%, transparent)`, the share given as N% or calc(N% * a / b), as #rrggbbaa; another colour as it is. */
+    const flat = (value: string): string => {
+      const mix = /^color-mix\(in srgb, (#[0-9A-Fa-f]{6}) (?:([\d.]+)%|calc\(([\d.]+)% \* ([\d.]+) \/ ([\d.]+)\)), transparent\)$/.exec(value);
+
+      if (mix === null) return value;
+      const share = mix[2] !== undefined ? Number(mix[2]) : (Number(mix[3]) * Number(mix[4])) / Number(mix[5]);
+
+      return `${mix[1]}${Math.round((share / 100) * 255).toString(16).padStart(2, '0')}`;
+    };
+
+    for (const [scheme, colours] of Object.entries(blocks())) {
+      const get = (name: string): string => flat(colours.get(name)!);
+
+      expect(get('--vc-button-secondary'), scheme).toBe('transparent');
+      expect(get('--vc-button-emphasis-border'), scheme).toBe(get('--vc-button'));
+      for (const surface of ['--vc-content', '--vc-chrome', '--vc-raised'].map(get)) {
+        const border = over(get('--vc-button-border'), surface);
+        const [r, g, b] = [1, 3, 5].map((at) => parseInt(border.slice(at, at + 2), 16));
+
+        // Grey: no hue of its own, and visible on the surface without matching a label's weight.
+        expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!), `${scheme} border on ${surface}`).toBeLessThanOrEqual(2);
+        expect(contrast(border, surface), `${scheme} border on ${surface}`).toBeGreaterThan(1.5);
+        for (const [state, fill] of [['rest', surface], ['hover', get('--vc-button-secondary-hover')], ['pressed', get('--vc-selection')]] as const) {
+          expect(contrast(get('--vc-button-secondary-foreground'), fill, surface), `${scheme} label at ${state} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(contrast(get('--vc-error'), get('--vc-error-background'), surface), `${scheme} danger label on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(get('--vc-focus'), surface), `${scheme} focus ring on ${surface}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+
+    // The modifiers set only variables, at no specificity, so each base rule draws them and its own states still win.
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
+
+    for (const modifier of ['.emphasis', '.danger', '.emphasis.danger']) {
+      const rules = [...css.matchAll(/(?:^|\n|\{ )([^{}\n]*)\{([^{}]*)\}/g)].filter((rule) => rule[1]!.includes(`:where(${modifier})`));
+
+      expect(rules.length, modifier).toBeGreaterThan(0);
+      for (const rule of rules) {
+        expect(rule[1]!.trim(), modifier).toMatch(/^(?::where\([^()]*(?:\([^()]*\)[^()]*)*\))+$/);
+        expect(rule[2]!.split(';').filter((one) => one.trim() !== '' && !one.trim().startsWith('--')), modifier).toEqual([]);
+      }
+    }
+    // A danger button turns red when hovered, focused or pressed: its border, its label and, but for focus, its fill.
+    const danger = (state: string) => /\{([^{}]*)\}/.exec(css.slice(css.indexOf(`:where(.danger):where(${state})`)))![1]!;
+
+    expect(css).toMatch(/@media \(hover: hover\) \{\s*:where\(\.danger\):where\(:hover:not\(:disabled\)\)/);
+    for (const state of [':hover:not(:disabled)', ':focus-visible', ':active:not(:disabled)']) {
+      expect(danger(state), state).toContain('--vc-button-border: var(--vc-error);');
+      expect(danger(state), state).toContain('--vc-button-secondary-foreground: var(--vc-error);');
+    }
+    expect(danger(':hover:not(:disabled)')).toContain('--vc-button-secondary-hover: var(--vc-error-background);');
+    expect(danger(':active:not(:disabled)')).toContain('--vc-button-secondary: var(--vc-error-background);');
   });
 
   it('keeps muted text readable on each translucent pane over a bright or a dark background image at the default Dim, in both schemes', () => {

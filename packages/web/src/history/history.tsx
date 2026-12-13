@@ -454,7 +454,7 @@ function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string;
       <div class="hist-state-where">
         <span class="hist-state-count" aria-live="polite">{`${at + 1} of ${states.length}${latest ? ' · latest' : ''}`}</span>
         {latest ? null : (
-          <button type="button" class="dialog-button secondary hist-state-latest" data-action="history-state-latest" onClick={() => actions.step(Infinity)}>
+          <button type="button" class="dialog-button hist-state-latest" data-action="history-state-latest" onClick={() => actions.step(Infinity)}>
             Back to latest
           </button>
         )}
@@ -511,7 +511,7 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
       wide="hist-filters-sheet"
       buttons={
         <>
-          <button type="button" class="dialog-button secondary" disabled={ui.hidden.length === 0} onClick={() => actions.resetChips()}>
+          <button type="button" class="dialog-button" disabled={ui.hidden.length === 0} onClick={() => actions.resetChips()}>
             Reset
           </button>
           <button type="button" class="dialog-button primary" onClick={close}>
@@ -538,11 +538,11 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
       <fieldset class="dialog-field">
         <legend>Groups</legend>
         <div class="dialog-buttons hist-sheet-all">
-          <button type="button" class="dialog-button secondary" data-action="history-all" data-all="open" onClick={() => all(true)}>
+          <button type="button" class="dialog-button" data-action="history-all" data-all="open" onClick={() => all(true)}>
             <span class="codicon codicon-expand-all" aria-hidden="true"></span>
             <span>Expand all</span>
           </button>
-          <button type="button" class="dialog-button secondary" data-action="history-all" data-all="close" onClick={() => all(false)}>
+          <button type="button" class="dialog-button" data-action="history-all" data-all="close" onClick={() => all(false)}>
             <span class="codicon codicon-collapse-all" aria-hidden="true"></span>
             <span>Collapse all</span>
           </button>

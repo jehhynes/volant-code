@@ -83,11 +83,8 @@
 }
 .settings-lede { margin: var(--vc-space) 0 0; color: var(--vc-muted); }
 .settings-buttons { flex: none; display: flex; gap: var(--vc-gap-stack); }
-/* A page's removal: one verb, Remove, in the error colour, after the settings it removes. */
+/* A page's removal: one verb, Remove, a danger button after the settings it removes. */
 .settings-page-end { display: flex; gap: var(--vc-gap-stack); margin-top: calc(var(--vc-space) * 6); }
-.dialog-button.secondary.danger { border-color: currentColor; background: transparent; color: var(--vc-error);
-  @media (hover: hover) { &:hover { background: var(--vc-error-background); } }
-}
 .settings-note { margin: var(--vc-space) 0; color: var(--vc-warning); }
 .settings-detail { margin: var(--vc-space) 0; color: var(--vc-muted); }
 .settings-error, .settings-field-error { margin: var(--vc-space) 0; color: var(--vc-error); }
@@ -298,6 +295,7 @@ textarea.settings-text { resize: vertical;
   & .background-choose { position: relative; display: inline-flex; align-items: center; overflow: hidden;
     & > input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
     &.disabled { opacity: 0.5; }
+    &:has(input:focus-visible) { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   }
   & .settings-range { flex-direction: row; align-items: center; gap: calc(var(--vc-space) * 3); }
   & input[type="range"] { width: 200px; min-height: var(--vc-target, auto); margin: 0; accent-color: var(--vc-button); }

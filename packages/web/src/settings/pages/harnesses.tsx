@@ -183,7 +183,7 @@ function Checked({ state, harness, on }: { state: EditorState; harness?: string;
       </span>
       <button
         type="button"
-        class="dialog-button secondary"
+        class="dialog-button"
         title={harness === undefined ? "Look for every harness's program again" : `Look for ${harnessName(state, harness)} again`}
         disabled={shown.busy}
         onClick={() => on.checkHarnesses(harness)}
@@ -203,7 +203,7 @@ function Command({ command, state, on }: { command: string; state: EditorState; 
   return (
     <span class="settings-harness-command">
       <code>{command}</code>
-      <button type="button" class="dialog-button secondary" title="Copy the command" onClick={() => on.copyCommand(command)}>
+      <button type="button" class="dialog-button" title="Copy the command" onClick={() => on.copyCommand(command)}>
         <span aria-live="polite">{copied?.command === command && copied.ok ? 'Copied' : 'Copy'}</span>
       </button>
       {copied?.command === command && !copied.ok ? <span class="settings-field-error">The browser did not allow the clipboard. Select the command and copy it.</span> : null}

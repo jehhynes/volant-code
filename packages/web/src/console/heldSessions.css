@@ -3,6 +3,9 @@
 .task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-manager-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 3); }
 .task-manager-refresh { flex: none; }
+.task-manager-refresh.icon { min-width: var(--vc-target, var(--vc-control-height-compact)); min-height: var(--vc-target, var(--vc-control-height-compact)); justify-content: center;
+  &:disabled { opacity: 0.5; background: transparent; cursor: default; }
+}
 
 #panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5) calc(calc(var(--vc-space) * 4) + var(--vc-end) + var(--vc-update-space, 0px)); }
 .task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1320px; margin: 0; min-width: 0;

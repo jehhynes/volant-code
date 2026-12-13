@@ -135,7 +135,7 @@ describe('Settings in app panes', () => {
     }
 
     // Clicking Discard closes Settings, restores #detail, and restores focus to the gear icon.
-    await click('.main .settings-bar .dialog-button.secondary');
+    await click('.main .settings-bar .dialog-button.danger');
     await rendered();
     expect(root.classList.contains('settings-open')).toBe(false);
     expect(root.classList.contains('wide')).toBe(true);

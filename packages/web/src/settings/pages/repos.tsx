@@ -118,7 +118,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
                     ))}
                   </datalist>
                 )}
-                <button type="button" class="dialog-button secondary" aria-label={`Remove ${row.name || `repository ${index + 1}`}`} onClick={() => on.button({ command: 'remove-repo', label: 'Remove', argument: String(index) })}>
+                <button type="button" class="dialog-button danger" aria-label={`Remove ${row.name || `repository ${index + 1}`}`} onClick={() => on.button({ command: 'remove-repo', label: 'Remove', argument: String(index) })}>
                   Remove
                 </button>
               </>

@@ -674,7 +674,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     view.ask = { kind: 'delete', name, detail: count === 0 ? removed : `${count} open work ${count === 1 ? 'item uses' : 'items use'} it. ${removed}` };
     draw();
-    host.querySelector<HTMLElement>('.settings-ask .dialog-button.secondary')?.focus();
+    host.querySelector<HTMLElement>('.settings-ask [data-dismiss]')?.focus();
   };
 
   /** The New page's name or kind as typed. */

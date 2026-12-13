@@ -546,7 +546,7 @@ function InterruptButton({ session }: { session: SessionView }): VNode | null {
   const actions = TimelineActionsContext.use();
 
   return session.modes.active.includes('structured') && (session.state === 'running' || session.state === 'waiting') ? (
-    <button type="button" class="request-button secondary interrupt" data-action="interrupt" title="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
+    <button type="button" class="request-button interrupt" data-action="interrupt" title="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
       Interrupt
     </button>
   ) : null;

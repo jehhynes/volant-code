@@ -460,7 +460,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       escape={closeSheet}
       wide="server-log-sheet"
       buttons={<>
-        <button type="button" class="dialog-button secondary" disabled={changed === 0} onClick={reset}>Reset</button>
+        <button type="button" class="dialog-button" disabled={changed === 0} onClick={reset}>Reset</button>
         <button type="button" class="dialog-button primary" onClick={closeSheet}>Done</button>
       </>}
     >
@@ -485,7 +485,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
         <label class="dialog-choice"><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /><span class="dialog-choice-label">Wrap long lines</span></label>
       </div>
       <div class="dialog-buttons server-log-sheet-actions">
-        <button type="button" class="dialog-button secondary" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
+        <button type="button" class="dialog-button" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
       </div>
       {copied === '' ? null : <p class="dialog-note" role="status">{copied}</p>}
     </ModalFrame>
@@ -511,7 +511,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
           ? <div class="server-log-earlier">
             {m.latest.length >= LOG_MAX_LINES
               ? <span class="dialog-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
-              : <button type="button" class="dialog-button secondary" disabled={busy && wantEarlier.current} onClick={() => {
+              : <button type="button" class="dialog-button" disabled={busy && wantEarlier.current} onClick={() => {
                 wantEarlier.current = true;
                 kick.current();
               }}>Load earlier lines</button>}

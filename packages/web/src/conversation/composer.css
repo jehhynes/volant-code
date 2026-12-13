@@ -71,7 +71,7 @@
 .draft-model { display: flex; flex: 0 1 auto; gap: var(--vc-gap-inline); min-width: 0;
   & .dialog-select { width: auto; min-width: 0; max-width: 16em; min-height: var(--vc-target, var(--vc-control-height)); }
 }
-/* A secondary button, so the header's main control stays the page's one primary button. */
+/* A default button (emphasis where the note's action resumes or goes to a session), so the header's main control stays the page's one primary button. */
 .session-resume { flex: none; min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   &:disabled { opacity: 0.6; cursor: default; }

@@ -70,14 +70,14 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
     }
   };
   const cancel = (
-    <button type="button" ref={cancelButton} class="dialog-button secondary" data-action="dialog-cancel" data-dismiss onClick={actions.cancel}>
+    <button type="button" ref={cancelButton} class="dialog-button" data-action="dialog-cancel" data-dismiss onClick={actions.cancel}>
       Cancel
     </button>
   );
   const buttons = (label: string, disabled: boolean, danger = false) => (
     <>
       {form.clear === null ? null : (
-        <button type="button" class="dialog-button secondary dialog-clear" data-action="dialog-clear" disabled={acting} onClick={clear}>
+        <button type="button" class="dialog-button danger dialog-clear" data-action="dialog-clear" disabled={acting} onClick={clear}>
           {form.clear}
         </button>
       )}

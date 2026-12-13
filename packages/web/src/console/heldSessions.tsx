@@ -364,8 +364,8 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
           <div class="task-manager-toolbar">
             <p class="task-manager-subtitle">Sessions Volant Code keeps running in the background. Stop ends a session's process.</p>
             {phone ? null : (
-              <button ref={refresh} type="button" class="dialog-button secondary task-manager-refresh" data-action="list-held-refresh" disabled={state.busy} onClick={() => held.refresh()}>
-                Refresh
+              <button ref={refresh} type="button" class="icon task-manager-refresh" data-action="list-held-refresh" title="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
+                <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
               </button>
             )}
           </div>
@@ -389,7 +389,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
               <h3 class="dialog-title">{stopping.orphan ? `Stop open session ${stopping.session}?` : `Stop the open session of ${stopping.item}?`}</h3>
               <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
               <div class="dialog-buttons">
-                <button ref={cancel} type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
+                <button ref={cancel} type="button" class="dialog-button" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
                   Cancel
                 </button>
                 <button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={state.busy} onClick={() => void held.stop()}>
@@ -464,7 +464,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
                         {row.nativeSessionId}
                       </td>
                       <td class="tm-col-action">
-                        <button type="button" class="dialog-button secondary tm-stop" data-action="list-held-stop" data-id={row.session} disabled={state.busy || row.exited} onClick={() => held.ask(row)}>
+                        <button type="button" class="dialog-button danger tm-stop" data-action="list-held-stop" data-id={row.session} disabled={state.busy || row.exited} onClick={() => held.ask(row)}>
                           Stop
                         </button>
                       </td>

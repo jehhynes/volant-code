@@ -36,7 +36,7 @@ export function FolderBrowser({ browser, places, local, session, dismiss }: { br
       focus=".dialog-foot [data-dismiss]"
       buttons={
         <>
-          <button type="button" class="dialog-button secondary" data-action="list-browse-back" data-dismiss onClick={() => session.closeBrowser()}>
+          <button type="button" class="dialog-button" data-action="list-browse-back" data-dismiss onClick={() => session.closeBrowser()}>
             Back
           </button>
           <button type="button" class="dialog-button primary" data-action="list-browse-use" disabled={browser.path === null || browser.busy} onClick={() => session.useBrowsed()}>

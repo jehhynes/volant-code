@@ -723,6 +723,14 @@ describe('the list header', () => {
     root.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="devices"]')!.click();
     await rendered();
     await flush();
+    // Quiet buttons: a device's Rename is the default, its Sign out danger, and the one Pair a device… emphasis.
+    const look = (one: Element) => ['primary', 'emphasis', 'danger'].filter((name) => one.classList.contains(name));
+
+    expect([...root.querySelectorAll<HTMLButtonElement>('.settings-devices .dialog-button')].map((one) => [one.textContent, look(one)])).toEqual([
+      ['Rename', []],
+      ['Sign out', ['danger']],
+      ['Pair a device…', ['emphasis']],
+    ]);
     [...root.querySelectorAll<HTMLButtonElement>('.settings-devices button')].find((one) => one.textContent === 'Pair a device…')!.click();
     await flush();
     await rendered();

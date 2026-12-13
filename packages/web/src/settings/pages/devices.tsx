@@ -68,7 +68,7 @@ function DeviceNameField({ device, text, on }: { device: DeviceView; text: strin
       <button type="submit" class="dialog-button primary">
         Save
       </button>
-      <button type="button" class="dialog-button secondary" onClick={on.cancelDeviceName}>
+      <button type="button" class="dialog-button" onClick={on.cancelDeviceName}>
         Cancel
       </button>
     </form>
@@ -136,7 +136,7 @@ function PairAddress({ host, copied, copy }: { host: string; copied: boolean | n
     <>
       <div class="pair-address">
         <code class="pair-url">https://{host}/</code>
-        <button type="button" class="dialog-button secondary" title="Copy the address" onClick={copy}>
+        <button type="button" class="dialog-button" title="Copy the address" onClick={copy}>
           <span aria-live="polite">{copied === true ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
@@ -172,7 +172,7 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
       close
       buttons={
         <>
-          <button type="button" class="dialog-button secondary" title="Show a new one-time link and code" disabled={remote.busy} onClick={on.pair}>
+          <button type="button" class="dialog-button emphasis" title="Show a new one-time link and code" disabled={remote.busy} onClick={on.pair}>
             New code
           </button>
           <button type="button" class="dialog-button primary" data-dismiss onClick={on.closePairing}>
@@ -234,18 +234,18 @@ export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers 
               </span>
               <DeviceSwitch device={one} busy={remote.busy} on={on} />
               {remote.naming?.id === one.id ? null : (
-                <button type="button" class="dialog-button secondary device-rename" title="Give this device a name" disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
+                <button type="button" class="dialog-button device-rename" title="Give this device a name" disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
                   Rename
                 </button>
               )}
-              <button type="button" class="dialog-button secondary" title="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
+              <button type="button" class="dialog-button danger" title="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
                 Sign out
               </button>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button secondary device-pair" title="Show a one-time link and code to sign in a device to Volant Code." disabled={remote.busy} onClick={on.pair}>
+      <button type="button" class="dialog-button emphasis device-pair" title="Show a one-time link and code to sign in a device to Volant Code." disabled={remote.busy} onClick={on.pair}>
         Pair a device…
       </button>
       {remote.error === null || remote.pairing !== null ? null : (

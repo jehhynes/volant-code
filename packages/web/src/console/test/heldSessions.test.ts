@@ -94,7 +94,7 @@ describe('heldSessions (Task Manager)', () => {
     // A row's work item link leads with the work item's briefcase; its name stays the work item's.
     expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"] > .codicon')?.className).toBe('codicon codicon-briefcase tm-item-icon');
     expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"]')?.getAttribute('title')).toBe('gh 8 · Fix login');
-    expect([...root.querySelectorAll('tr.held-row [data-action="list-held-stop"]')].map((button) => button.textContent)).toEqual(['Stop', 'Stop', 'Stop']);
+    expect([...root.querySelectorAll('tr.held-row [data-action="list-held-stop"]')].map((button) => [button.textContent, button.classList.contains('danger')])).toEqual([['Stop', true], ['Stop', true], ['Stop', true]]);
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="exited"]')!.disabled).toBe(true);
     // An exited session has nothing to stop: its disabled Stop asks nothing.
     await click('[data-action="list-held-stop"][data-id="exited"]');
@@ -346,6 +346,9 @@ describe('heldSessions (Task Manager)', () => {
     // Outside a phone Refresh stays above the table, not in the header.
     expect(root.querySelector('.task-manager-header [data-action="list-held-refresh"]')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('#tm-panel-sessions .task-manager-toolbar [data-action="list-held-refresh"]'));
+    // An icon button with its name, as the phone header's is.
+    expect(document.activeElement?.classList.contains('icon')).toBe(true);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Refresh');
     await flush();
     // No Back outside a phone either: the icon strip's Task Manager closes it.
     expect(root.querySelector('.task-manager-header > .task-manager-title:first-child')).not.toBeNull();

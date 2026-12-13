@@ -154,6 +154,20 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 @media (hover: hover) { button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); } }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
+/* Button classes (docs/product.md, Design rules): none is the quiet default, a grey outline; primary is the blue fill; emphasis the blue
+   outline; danger turns red on hover, focus or press; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads
+   the variables, so these set only variables, at no specificity. A filled button's border takes its fill's colour. */
+:where(.primary, .qc-primary, .approval-approve, .row-main, .ended .console-reconnect) { --vc-button-border: var(--vc-button); }
+:where(button, label):where(:active:not(:disabled)) { --vc-button-secondary: var(--vc-selection); --vc-button-secondary-hover: var(--vc-selection); }
+:where(.emphasis) { --vc-button-border: var(--vc-button-emphasis-border); }
+:where(.danger):where(:focus-visible) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); }
+@media (hover: hover) {
+  :where(.danger):where(:hover:not(:disabled)) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); --vc-button-secondary-hover: var(--vc-error-background); }
+}
+:where(.danger):where(:active:not(:disabled)) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); --vc-button-secondary: var(--vc-error-background); --vc-button-secondary-hover: var(--vc-error-background); }
+:where(.emphasis.danger) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); --vc-button-secondary-hover: var(--vc-error-background); }
+/* Several bases paint their hover fill without :not(:disabled). */
+:where(:disabled, .disabled) { --vc-button-secondary-hover: var(--vc-button-secondary); }
 /* A toggle that is on, the composer's mic's look: the selected tint and a 1 px ring in the selected colour, an inset shadow, or the control's
    own border where it has one all round, so no toggle changes size. The first rule weighs as its heaviest selector, above each control's own
    hover, focus and press rules, so an on toggle keeps its look while hovered or pressed; the Changes bar's hover and focus rules, as heavy,

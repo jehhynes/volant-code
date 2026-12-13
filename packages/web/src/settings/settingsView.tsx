@@ -174,7 +174,7 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
       </div>
       {shown.buttons ? (
         <div class="settings-bar-buttons">
-          <button type="button" class="dialog-button secondary" title="Drop every unsaved change and close settings" disabled={!shown.canDiscard} onClick={on.discard}>
+          <button type="button" class="dialog-button danger" title="Drop every unsaved change and close settings" disabled={!shown.canDiscard} onClick={on.discard}>
             Discard
           </button>
           <button type="button" class="dialog-button primary" title="Save settings and close (Ctrl+S saves and stays open)" disabled={!shown.canSave} onClick={on.save}>
@@ -402,7 +402,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
         </div>
         <div class="settings-buttons">
           {page.buttons.filter((button) => button.danger !== true).map((button) => (
-            <button type="button" class={`dialog-button ${button.primary === true ? 'primary' : 'secondary'}`} title={button.tip} onClick={() => on.button(button)}>
+            <button type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} title={button.tip} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
@@ -428,7 +428,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
       {page.buttons.some((button) => button.danger === true) ? (
         <div class="settings-page-end">
           {page.buttons.filter((button) => button.danger === true).map((button) => (
-            <button type="button" class="dialog-button secondary danger" title={button.tip} onClick={() => on.button(button)}>
+            <button type="button" class="dialog-button danger" title={button.tip} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
@@ -514,7 +514,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
         role="alertdialog"
         buttons={
           <>
-            <button type="button" class="dialog-button secondary" data-dismiss onClick={() => on.answer('keep')}>
+            <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
               Cancel
             </button>
             <button type="button" class="dialog-button primary danger" onClick={() => on.answer('delete')}>
@@ -538,10 +538,10 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
       role="alertdialog"
       buttons={
         <>
-          <button type="button" class="dialog-button secondary" onClick={() => on.answer('discard')}>
+          <button type="button" class="dialog-button danger" onClick={() => on.answer('discard')}>
             Discard
           </button>
-          <button type="button" class="dialog-button secondary" data-dismiss onClick={() => on.answer('keep')}>
+          <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
             Keep editing
           </button>
           <button type="button" class="dialog-button primary" onClick={() => on.answer('save')}>

@@ -163,7 +163,7 @@ export function InviteCard({ view, safari, act }: { view: InviteView; safari: bo
       </button>
       {view === 'install' ? null : <Steps view={view} safari={safari} />}
       <div class="dialog-buttons install-invite-buttons">
-        <button type="button" class="dialog-button secondary" data-action="install-invite-later" onClick={act.later}>
+        <button type="button" class="dialog-button" data-action="install-invite-later" onClick={act.later}>
           Not now
         </button>
         {view === 'install' ? (

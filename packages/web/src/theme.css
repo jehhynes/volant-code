@@ -65,12 +65,13 @@
   --vc-input-border: light-dark(#D8D8D866, #333536); /* input.border */
   --vc-placeholder: light-dark(#767676, #8C8C8C); /* input.placeholderForeground */
   --vc-button: var(--vc-accent); /* button.background */
-  --vc-button-border: var(--vc-accent); /* button.border */
+  --vc-button-border: color-mix(in srgb, var(--vc-foreground) 30%, transparent); /* button.border: grey, so the default button is quiet */
+  --vc-button-emphasis-border: var(--vc-accent); /* the emphasis button's outline */
   --vc-button-foreground: var(--vc-on-accent); /* button.foreground */
   --vc-button-hover: light-dark(oklch(from var(--vc-accent) calc(l - 0.0294) calc(c * 0.9606) calc(h + 0.02)), oklch(from var(--vc-accent) calc(l + 0.022) calc(c * 0.9857) calc(h - 0.163))); /* button.hoverBackground */
-  --vc-button-secondary: light-dark(#EAEAEA, #00000000); /* button.secondaryBackground */
+  --vc-button-secondary: transparent; /* button.secondaryBackground: an outline alone in both schemes */
   --vc-button-secondary-foreground: light-dark(#202020, #CCCCCC); /* button.secondaryForeground */
-  --vc-button-secondary-hover: light-dark(#F2F3F4, #FFFFFF10); /* button.secondaryHoverBackground */
+  --vc-button-secondary-hover: var(--vc-toolbar-hover); /* button.secondaryHoverBackground; light's #F2F3F4 is 1.1:1 on the content */
   --vc-badge: var(--vc-accent); /* badge.background, activityBarBadge.background */
   --vc-badge-foreground: var(--vc-on-accent); /* badge.foreground, activityBarBadge.foreground */
   --vc-link: light-dark(var(--vc-accent), var(--vc-accent-bright-dark)); /* textLink.foreground */

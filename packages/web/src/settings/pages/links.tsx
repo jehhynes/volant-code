@@ -50,14 +50,14 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                   {one.login === null ? ', a tagged machine' : ` as ${one.login}`} · {one.projects.join(', ')} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>
-              <button type="button" class="dialog-button secondary" title="End this environment's pairing, so its notices are refused" disabled={links.busy} onClick={() => on.revokeEnvironment(one.environment)}>
+              <button type="button" class="dialog-button danger" title="End this environment's pairing, so its notices are refused" disabled={links.busy} onClick={() => on.revokeEnvironment(one.environment)}>
                 Revoke
               </button>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button secondary" title="Show a one-time code another environment pairs with, for the projects this environment manages." disabled={links.busy} onClick={on.pairEnvironment}>
+      <button type="button" class="dialog-button emphasis" title="Show a one-time code another environment pairs with, for the projects this environment manages." disabled={links.busy} onClick={on.pairEnvironment}>
         {code === null ? 'Pair an environment…' : 'New code'}
       </button>
       <ErrorLine error={links.error} />
@@ -85,7 +85,7 @@ export function ProjectLinkBlock({ links, project, on }: { links: LinkState; pro
     ) : (
       <div class="settings-links" data-key="settings-project-link">
         <ErrorLine error={links.error} />
-        <button type="button" class="dialog-button secondary" disabled={links.busy} onClick={on.reloadLinks}>
+        <button type="button" class="dialog-button" disabled={links.busy} onClick={on.reloadLinks}>
           Try again
         </button>
       </div>
@@ -105,7 +105,7 @@ export function ProjectLinkBlock({ links, project, on }: { links: LinkState; pro
       </p>
       {waiting === null ? null : <p class="settings-help">{waiting}</p>}
       {peer.paired ? (
-        <button type="button" class="dialog-button secondary" title="Forget this pairing; pair again with a new code" disabled={links.busy} onClick={() => on.forgetPairing(project)}>
+        <button type="button" class="dialog-button danger" title="Forget this pairing; pair again with a new code" disabled={links.busy} onClick={() => on.forgetPairing(project)}>
           Forget pairing
         </button>
       ) : (
@@ -119,7 +119,7 @@ export function ProjectLinkBlock({ links, project, on }: { links: LinkState; pro
             value={typed}
             onInput={(event) => on.typeLinkCode(project, (event.currentTarget as HTMLInputElement).value)}
           />
-          <button type="button" class="dialog-button" title="Pair with the managing environment by the code from Pair an environment in its Settings › Devices" disabled={links.busy || typed.trim() === ''} onClick={() => on.pairWith(project)}>
+          <button type="button" class="dialog-button emphasis" title="Pair with the managing environment by the code from Pair an environment in its Settings › Devices" disabled={links.busy || typed.trim() === ''} onClick={() => on.pairWith(project)}>
             Pair
           </button>
         </div>

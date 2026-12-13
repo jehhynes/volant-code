@@ -178,9 +178,9 @@ export function consoleFeature(
     };
 
     return h('div', { class: 'console-switch' }, [
-      h('button', { type: 'button', class: 'dialog-button secondary', 'data-action': `switch-${to}`, disabled: state.busy || refusal !== null, title: refusal ?? undefined, onClick: () => void go(false) }, state.busy ? 'Switching…' : label),
+      h('button', { type: 'button', class: 'dialog-button emphasis', 'data-action': `switch-${to}`, disabled: state.busy || refusal !== null, title: refusal ?? undefined, onClick: () => void go(false) }, state.busy ? 'Switching…' : label),
       refusal === null && state.error === null ? null : h('span', { class: 'dialog-note', role: 'status' }, state.error ?? refusal),
-      state.background ? h('button', { type: 'button', class: 'dialog-button secondary', 'data-action': `switch-${to}-ending-work`, disabled: state.busy, onClick: () => void go(true) }, `End background work and ${label.toLowerCase()}`) : null,
+      state.background ? h('button', { type: 'button', class: 'dialog-button emphasis danger', 'data-action': `switch-${to}-ending-work`, disabled: state.busy, onClick: () => void go(true) }, `End background work and ${label.toLowerCase()}`) : null,
     ]);
   };
 

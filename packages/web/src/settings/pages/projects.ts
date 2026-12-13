@@ -80,7 +80,7 @@ export const PROJECTS: SettingsPage = {
 
       const manager = managerNote(state, key);
       const buttons: PageButton[] = [
-        ...(environment !== undefined && manager.stale ? [{ command: 'manage-here', label: 'Use this environment', argument: key, tip: "Name this environment's ID and address as the project's managing environment." }] : []),
+        ...(environment !== undefined && manager.stale ? [{ command: 'manage-here', label: 'Use this environment', argument: key, primary: true, tip: "Name this environment's ID and address as the project's managing environment." }] : []),
         { command: 'remove-project', label: 'Remove project', argument: key, danger: true },
       ];
 
