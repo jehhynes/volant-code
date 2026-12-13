@@ -12,6 +12,8 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import { useAfterDraw } from '../shell/frame.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
+import type { TabSetPart } from '../tabs/tabSets.js';
+import type { Store } from '../shell/store.js';
 import { consoleNote, hasConsole, offersTerminal, STRUCTURED_NOTE } from './consoleState.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
@@ -40,6 +42,12 @@ export interface ConsolePorts {
 /** The Console feature as the page composes it: its tab kind, and its end of a console a pool ticket covered. */
 export interface ConsoleFeature {
   readonly kind: TabKind;
+  /** Whether the session has a console, closed tab or not: Open console shows while it does. */
+  available(): boolean;
+  /** Opens the Console tab, selected, again if it was closed: what Open console does. */
+  open(): void;
+  /** Whether the work item's Console tab is closed, kept for it on this device (`TabSets`). */
+  readonly tabs: TabSetPart;
   /** In the page's tree: a console kept while a pool ticket covered it ends once none covers it and its pane, drawn in the same draw, has not taken it back. */
   Covered(): null;
 }
@@ -62,14 +70,15 @@ interface Screen {
 }
 
 /**
- * Builds the Console feature from its ports, the page key (connection slice), the scope and session shown (session slice), the tab choice, the
+ * Builds the Console feature from its ports, the store, the page key (connection slice), the scope and session shown (session slice), the tab choice, the
  * pool ticket shown (`pool`), and the kind the conversation's pane shows in place of a Console gone while that kind has something to show.
  */
 export function consoleFeature(
   ports: ConsolePorts,
+  store: Store,
   connection: Pick<ConnectionSlice, 'key'>,
   session: Pick<SessionSlice, 'scope' | 'session'>,
-  tabs: Pick<TabCommands, 'choose'>,
+  tabs: Pick<TabCommands, 'choose' | 'closeTab' | 'pick'>,
   pool: { shown(): string | null },
   fallback: TabKind,
 ): ConsoleFeature {
@@ -208,11 +217,56 @@ export function consoleFeature(
     return current.modes.switchTo === 'structured' ? h('div', { class: 'console-with-switch' }, [h(Switch, { key: `${current.id} ${current.launch ?? ''}`, sessionId: current.id, to: 'structured', refusal: current.modes.switchRefusal }), shown]) : shown;
   };
 
-  const shows = (): boolean => hasConsole(session.session()) || offersTerminal(session.session());
-  const kind: TabKind = consoleKind({ shows, Pane, choose: () => tabs.choose(kind), fallback: () => fallback });
+  const available = (): boolean => hasConsole(session.session()) || offersTerminal(session.session());
+  // The session each work item closed its Console tab for: another session shows the tab again.
+  const closedFor = store.own<'consoleClosed', Readonly<Record<number, string>>>('consoleClosed', {});
+  const sessionId = (): string => session.session()?.id ?? '';
+  const closed = (): boolean => {
+    const workItemId = session.scope()?.workItemId;
+
+    return workItemId != null && closedFor.get()[workItemId] === sessionId();
+  };
+  const setClosed = (workItemId: number, key: string | null): void => {
+    const { [workItemId]: _, ...rest } = closedFor.get();
+
+    closedFor.set(key === null ? rest : { ...rest, [workItemId]: key });
+  };
+  const unclose = (): void => {
+    const workItemId = session.scope()?.workItemId;
+
+    if (workItemId != null) setClosed(workItemId, null);
+  };
+  const choose = (): void => {
+    unclose();
+    tabs.choose(kind);
+  };
+  const kind: TabKind = consoleKind({
+    available,
+    closed,
+    Pane,
+    choose,
+    reopen: () => {
+      unclose();
+      tabs.pick(kind, true);
+    },
+    hide: () => {
+      const workItemId = session.scope()?.workItemId;
+
+      if (workItemId != null) setClosed(workItemId, sessionId());
+    },
+    closeTab: (focused) => tabs.closeTab(kind.id, focused),
+    fallback: () => fallback,
+  });
 
   return {
     kind,
+    available,
+    open: choose,
+    tabs: {
+      valid: (set) => set['closed'] === undefined || typeof set['closed'] === 'string',
+      keep: () => (closed() ? { closed: sessionId() } : {}),
+      restore: (set, workItemId) => setClosed(workItemId, typeof set['closed'] === 'string' ? set['closed'] : null),
+    },
     Covered: () => {
       const covered = pool.shown() !== null;
 

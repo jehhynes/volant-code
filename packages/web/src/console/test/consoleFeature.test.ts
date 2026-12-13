@@ -9,6 +9,8 @@ import type { Answer } from '../../connection/request.js';
 import { h } from 'preact';
 import { mount } from '../../shell/island.js';
 import { Panes } from '../../shell/panes.js';
+import { Store } from '../../shell/store.js';
+import type { PaneContext } from '../../tabs/tabs.js';
 import { OTHER, pageKey } from '../../test/pageKeys.js';
 import type { PageKey } from '../../connection/environment.js';
 
@@ -40,7 +42,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
       signal: page.signal,
     };
     const fallback = conversationKind({ choose: () => {} }, () => null);
-    const feature = consoleFeature(ports, { key: () => options.key ?? pageKey('pk') }, { scope: () => now.scope, session: () => now.session }, { choose: () => {} }, { shown: () => now.pool }, fallback);
+    const feature = consoleFeature(ports, new Store(), { key: () => options.key ?? pageKey('pk') }, { scope: () => now.scope, session: () => now.session }, { choose: () => {}, closeTab: () => {}, pick: () => {} }, { shown: () => now.pool }, fallback);
     const pane = (): HTMLElement => document.body.appendChild(document.createElement('div'));
     const tree = document.createElement('div');
     /** Draws the console's `Covered`, then the panes with the Console's pane in `host`, or in none, as the page draws them; `other` shows something else. */
@@ -244,4 +246,45 @@ describe('the Console feature (consoleFeature.ts)', () => {
     expect(two.querySelector('[data-action="switch-structured"]')?.textContent).toBe('Run structured');
     expect(mounts).toHaveLength(1);
   });
+
+  it('closes its tab for the work item and session, lists it in More until reopened, and shows it again for another session, leaving the session running', () => {
+    const { feature, now, posts } = build();
+    const context: PaneContext = { shown: 'console', layout: 'wide', pick: () => {} };
+    const tab = () => feature.kind.tabs(context);
+    const more = () => feature.kind.more?.(context) ?? [];
+
+    expect(tab().map((one) => [one.id, one.closable])).toEqual([['console', true]]);
+    expect(more()).toEqual([]);
+
+    feature.kind.close?.(tab()[0]!);
+    expect(tab()).toEqual([]);
+    expect(more().map((one) => one.tab)).toEqual(['console']);
+    expect(feature.tabs.keep()).toEqual({ closed: 's' });
+    // The session is not ended or written to; the closed tab shows no pane, but the console stays available.
+    expect(posts).toEqual([]);
+    expect(feature.kind.shows()).toBe(false);
+    expect(feature.available()).toBe(true);
+
+    // Opened again, from More's row or an Open console button.
+    feature.open();
+    expect(tab()).toHaveLength(1);
+    expect(more()).toEqual([]);
+    expect(feature.tabs.keep()).toEqual({});
+    expect(feature.kind.shows()).toBe(true);
+
+    // Kept closed for the work item, and put back from what the device kept.
+    feature.kind.close?.(tab()[0]!);
+    feature.tabs.restore({}, 1);
+    expect(tab()).toHaveLength(1);
+    feature.tabs.restore({ closed: 's' }, 1);
+    expect(tab()).toEqual([]);
+    expect(feature.tabs.valid({ closed: 3 })).toBe(false);
+
+    // Another launch of the same session keeps it closed; another session shows the tab again.
+    now.session = session({ launch: 'M' });
+    expect(tab()).toEqual([]);
+    now.session = session({ id: 't' });
+    expect(tab()).toHaveLength(1);
+  });
 });
+

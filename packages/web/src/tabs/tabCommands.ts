@@ -77,11 +77,15 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     session.scope() === null || selection.placeholder() !== null || parts().links.pool.row() !== null || layout.listing() ? null : shown();
   /** The strip host shown. */
   const strip = (): HTMLElement => (layout.wide() ? detailHead : head);
-  /** Shows a fixed tab as the operator's choice, and keeps it in the server. */
-  const pick = (kind: TabKind): void => {
+  /** Gives a kind's tab the focus once drawn. */
+  const focusTab = (kind: TabKind): void => focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
+  /** Shows a fixed tab as the operator's choice, and keeps it in the server; its tab takes the focus with `focus`. */
+  const pick = (kind: TabKind, focus = false): void => {
     choose(kind);
     clearChoices();
     saveTab();
+
+    if (focus) focusTab(kind);
   };
   /** A fixed tab pressed, in the column's strip or the conversation's: its kind opens its own way (`TabKind.select`), else is picked. */
   const pickNamed = (id: string): void => {
@@ -134,7 +138,8 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
    * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
    */
   const closeTab = (id: string, focused = false): void => {
-    const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable);
+    // A kind without `show` (the Console) is never a closed tab's neighbour.
+    const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable && (one.id === id || one.kind.show !== undefined));
     const at = tabs.findIndex((one) => one.id === id);
     const tab = tabs[at];
 
@@ -192,7 +197,7 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
 
       if (menu) {
         clearChoices();
-        focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
+        focusTab(kind);
       }
     },
     /** Runs `change`, which shows a kind's tab as the column's fallback, keeping what chose the tabs as it was. */

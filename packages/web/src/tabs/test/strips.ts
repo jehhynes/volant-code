@@ -60,7 +60,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
     linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {}, open: noop, close: noop }),
     artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
     fileStrip(() => inputs.files, { open: noop, close: noop }),
-    consoleStrip(() => inputs.console),
+    consoleStrip({ available: () => inputs.console, closed: () => false, close: noop, reopen: noop }),
   ];
 }
 

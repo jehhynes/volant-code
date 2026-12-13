@@ -405,6 +405,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       load: () => deps.loadConsole?.() ?? Promise.resolve(null),
       signal,
     },
+    store,
     link,
     session,
     tabs,
@@ -731,7 +732,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // (`TabKind.openAsFallback`), Changes.
   const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
   // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
-  const keptTabs = tabSets({ storage: device, choice, keyOf: shown.keyOf, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
+  const keptTabs = tabSets({ storage: device, choice, keyOf: shown.keyOf, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs, console: consoles.tabs } });
 
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
   const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });
@@ -777,7 +778,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // What the Agent tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
-    { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: () => consoleKind.shows?.() === true, open: () => tabs.choose(consoleKind) }, composer, cards, earlier, documents, dictation: cardMic },
+    { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: consoles.available, open: consoles.open }, composer, cards, earlier, documents, dictation: cardMic },
   );
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
   // The reply fades (replyFades.ts), fitted to the replies the timeline draws.

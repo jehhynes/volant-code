@@ -1,34 +1,7 @@
 // The History kind of tab: open only once asked for (historyFeature.ts), with a close mark.
-import { fixedAttr, MenuRow, UnreadDot } from '../tabs/strip.js';
+import { closableTab, MenuRow } from '../tabs/strip.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';
-
-/**
- * The History tab, with a close mark that closes it as an artifact's does; the unread dot on its icon's corner while the state it shows is
- * unread.
- */
-function HistoryTab({ selected, unread, attr, pick, closeTab }: { selected: boolean; unread: boolean; attr: string; pick: () => void; closeTab: (focused: boolean) => void }) {
-  return (
-    <span class={`tab artifact-tab history-tab${selected ? ' selected' : ''}`} role="presentation">
-      <button class="tab-open" type="button" role="tab" {...{ [attr]: 'history' }} onClick={pick} aria-selected={selected} tabindex={selected ? 0 : -1} title="History" aria-label={unread ? 'History, unread' : 'History'}>
-        <span class="codicon codicon-history" aria-hidden="true"></span>
-        {unread ? <UnreadDot /> : null}
-        <span class="tab-label">History</span>
-      </button>
-      <button
-        class="tab-close"
-        type="button"
-        data-action="close-history"
-        aria-label="Close History"
-        title="Close"
-        tabindex={selected ? 0 : -1}
-        onClick={(event) => closeTab(event.currentTarget.closest('.history-tab')?.contains(document.activeElement) === true)}
-      >
-        <span class="codicon codicon-close" aria-hidden="true"></span>
-      </button>
-    </span>
-  );
-}
 
 /** What the History tab reads: whether it is open, whether the state it shows is unread, whether a work item is open to show it for, and how More's row opens it. */
 export interface HistoryStripInput {
@@ -49,24 +22,11 @@ export function historyStrip(input: HistoryStripInput, closeTab: (focused: boole
         return [];
       }
 
-      const attr = fixedAttr(context.layout);
-      const selected = context.shown === 'history';
-      const unread = input.unread() && !selected;
+      const unread = input.unread() && context.shown !== 'history';
 
-      return [
-        {
-          id: 'history',
-          fit: 2,
-          selected,
-          unread,
-          closable: true,
-          subject: '',
-          tab: () => HistoryTab({ selected, unread, attr, pick: () => context.pick('history'), closeTab }),
-          row: () => <MenuRow attrs={{ [attr]: 'history' }} icon={<span class="codicon codicon-history" />} label="History" unread={unread} onClick={() => context.pick('history')} />,
-        },
-      ];
+      return [closableTab('history', 'History', 'history', context, 2, unread, closeTab)];
     },
-    more: () => (input.open() || !input.available() ? [] : [{ unread: false, tab: 'history', row: () => <MenuRow attrs={{ 'data-action': 'open-history' }} icon={<span class="codicon codicon-history" />} label="History" unread={false} onClick={input.ask} /> }]),
+    more: () => (input.open() || !input.available() ? [] : [{ unread: false, leads: true as const, tab: 'history', row: () => <MenuRow attrs={{ 'data-action': 'open-history' }} icon={<span class="codicon codicon-history" />} label="History" unread={false} onClick={input.ask} /> }]),
   };
 }
 

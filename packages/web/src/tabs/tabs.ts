@@ -45,6 +45,8 @@ export const FIT_REST = Number.POSITIVE_INFINITY;
 export interface MoreRow {
   readonly unread: boolean;
   readonly archived?: boolean;
+  /** Whether More lists it with the tabs the strip has no room for, before the kinds' own rows: a closed tab's row. */
+  readonly leads?: true;
   /** The id of the strip tab it stands for (`TabView.id`): More lists this row in place of that tab when it does not fit. */
   readonly tab?: string;
   row(): VNode;

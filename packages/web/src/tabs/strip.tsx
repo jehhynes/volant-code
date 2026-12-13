@@ -79,6 +79,45 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
 }
 
 /**
+ * A fixed tab with a close mark, as an artifact's, named by its kind's id: closing runs `closeTab` with whether the tab held the focus. It is
+ * closed and listed in More by its kind (`StripKind.more`).
+ */
+export function closableTab(tab: string, label: string, icon: string, context: PaneContext, fit: number, unread: boolean, closeTab: (focused: boolean) => void): TabView {
+  const attr = fixedAttr(context.layout);
+  const selected = context.shown === tab;
+
+  return {
+    id: tab,
+    fit,
+    selected,
+    unread,
+    closable: true,
+    subject: '',
+    tab: () => (
+      <span class={`tab ${tab}-tab${selected ? ' selected' : ''}`} role="presentation">
+        <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} title={label} aria-label={unread ? `${label}, unread` : label}>
+          <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+          {unread ? <UnreadDot /> : null}
+          <span class="tab-label">{label}</span>
+        </button>
+        <button
+          class="tab-close"
+          type="button"
+          data-action={`close-${tab}`}
+          aria-label={`Close ${label}`}
+          title="Close"
+          tabindex={selected ? 0 : -1}
+          onClick={(event) => closeTab(event.currentTarget.closest(`.${tab}-tab`)?.contains(document.activeElement) === true)}
+        >
+          <span class="codicon codicon-close" aria-hidden="true"></span>
+        </button>
+      </span>
+    ),
+    row: () => <MenuRow attrs={{ [attr]: tab }} icon={<span class={`codicon codicon-${icon}`} />} label={label} unread={unread} onClick={() => context.pick(tab)} />,
+  };
+}
+
+/**
  * More's Show more row, which shows or hides the archived rows under it, and how many there are; it is no row to choose, so the menu stays open.
  */
 function ArchivedRow({ count, shown, toggle }: { count: number; shown: boolean; toggle: () => void }) {
@@ -98,11 +137,14 @@ function ArchivedRow({ count, shown, toggle }: { count: number; shown: boolean; 
   );
 }
 
+/** What More lists in its first group: a tab the strip does not show, or a closed tab's row (`MoreRow.leads`). */
+type Listed = Pick<TabView, 'unread' | 'row'>;
+
 /**
  * More's open menu, drawn anew each time it opens, so its archived rows start hidden: the other tabs the strip does not show, then the kinds' rows
  * (`rows`), as the artifacts by latest change, then the Show more row over the archived ones.
  */
-function MoreRows({ others, rows, archived, close }: { others: TabView[]; rows: ReadonlyArray<MoreRow>; archived: ReadonlyArray<MoreRow>; close: () => void }) {
+function MoreRows({ others, rows, archived, close }: { others: ReadonlyArray<Listed>; rows: ReadonlyArray<MoreRow>; archived: ReadonlyArray<MoreRow>; close: () => void }) {
   const [archiveShown, setArchiveShown] = useState(false);
 
   return (
@@ -125,7 +167,7 @@ function MoreRows({ others, rows, archived, close }: { others: TabView[]; rows: 
  * show once it is pressed; a row does what its tab does. The menu closes as a row is chosen, when another tab or another row's tabs show, and
  * with More, so a More shown later starts closed, its archived rows hidden.
  */
-function MoreMenu({ others, rows: given, shown, closeOn }: { others: TabView[]; rows: ReadonlyArray<MoreRow>; shown: ReadonlySet<string>; closeOn: string }) {
+function MoreMenu({ others, rows: given, shown, closeOn }: { others: ReadonlyArray<Listed>; rows: ReadonlyArray<MoreRow>; shown: ReadonlySet<string>; closeOn: string }) {
   const rows = given.filter((one) => one.archived !== true);
   const archived = given.filter((one) => one.archived === true);
   // A row whose tab shows in the strip is counted, and has its dot, there.
@@ -174,10 +216,11 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
       was.focus();
     }
   });
-  const rows = strip.kinds.flatMap((kind) => kind.more?.(context) ?? []);
-  const { shown: fitted, hidden } = fitTabs(tabs, fit, rows.length > 0);
-  const owned = new Set(rows.flatMap((one) => (one.tab === undefined ? [] : [one.tab])));
-  const others = hidden.filter((tab) => !owned.has(tab.id));
+  const all = strip.kinds.flatMap((kind) => kind.more?.(context) ?? []);
+  const rows = all.filter((one) => one.leads !== true);
+  const { shown: fitted, hidden } = fitTabs(tabs, fit, all.length > 0);
+  const owned = new Set(all.flatMap((one) => (one.tab === undefined ? [] : [one.tab])));
+  const others: Listed[] = [...hidden.filter((tab) => !owned.has(tab.id)), ...all.filter((one) => one.leads === true)];
 
   // Each drawn tab names its id (`data-id`), by which the page measures it (`fitting`).
   return (

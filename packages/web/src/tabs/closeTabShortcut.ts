@@ -29,13 +29,21 @@ export interface CloseTabShortcutDeps {
 /**
  * The installed app's window gets Ctrl+W before the browser, which closes the window unless the page takes it. The page takes it before any
  * part, so no part that stops it, as the console typing, lets the window close; the parts never read it as taken. Once no part has stopped it,
- * it closes the selected tab, unless something covers the tabs.
+ * it closes the selected tab, unless something covers the tabs; the Console's typing owns the key, so it closes at once.
  */
 export function closeTabShortcut({ events, platform, standalone, covered, closeShown, signal }: CloseTabShortcutDeps): void {
   const mac = MAC.test(platform);
 
   events.addEventListener('keydown', (event) => {
-    if (closeTabKey(event, mac) && standalone()) event.preventDefault();
+    if (!closeTabKey(event, mac) || !standalone()) return;
+
+    event.preventDefault();
+
+    // The console's typing stops the key before the window's second listener, so the selected Console takes it here.
+    if (event.target instanceof Element && event.target.closest('.console') !== null && !covered()) {
+      event.stopPropagation();
+      closeShown();
+    }
   }, { capture: true, signal });
   events.addEventListener('keydown', (event) => {
     if (!closeTabKey(event, mac) || !standalone() || covered()) return;

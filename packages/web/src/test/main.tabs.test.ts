@@ -413,6 +413,96 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('closes the Console tab with its close mark, lists it in More, opens it again from there, and keeps it closed for the work item on this device', async () => {
+    window.innerWidth = 1920;
+    history.replaceState(null, '', '#w=1');
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const { page, source } = start();
+    const tabs = () => [...root.querySelectorAll('#detail .side-switch > [data-id]')].map((one) => one.getAttribute('data-id'));
+
+    await hello(source, { artifacts: [], groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
+    expect(tabs()).toEqual(['changes', 'files', 'console']);
+    await click('#detail [data-side="console"]');
+    posts.length = 0;
+    await click('#detail [data-action="close-console"]');
+    expect(tabs()).toEqual(['changes', 'files']);
+    expect(root.querySelector('#detail .side-switch .selected')?.getAttribute('data-id') ?? null).not.toBe('console');
+    // The session keeps running: closing sends nothing to the server.
+    expect(posts).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('volant.tabs')!)['w1'].parts['console']).toEqual({ closed: expect.any(String) });
+    await click('#detail [data-action="tab-menu"]');
+    expect([...root.querySelectorAll('#detail .tab-menu .menu-row')].map((one) => one.textContent)).toEqual(['History', 'Console']);
+    await click('#detail .tab-menu [data-action="open-console"]');
+    expect(tabs()).toEqual(['changes', 'files', 'console']);
+    expect(root.querySelector('#detail [data-side="console"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('volant.tabs')!)['w1'].parts['console']).toBeUndefined();
+    page.close();
+  });
+
+  it('keeps a Console closed on a narrow page closed when the page widens, the Ctrl+W of the installed app closing it from the terminal, and More listing the closed tabs before the artifacts', async () => {
+    window.innerWidth = 800;
+    installed = true;
+    history.replaceState(null, '', '#w=1');
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const { page, source } = start();
+
+    await hello(source, { artifacts: [], groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
+    await click('#head [data-tab="console"]');
+    await click('#head [data-action="close-console"]');
+    window.innerWidth = 1920;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    await rendered();
+    expect(root.querySelector('#detail [data-side="console"]')).toBeNull();
+    expect(root.querySelector('#detail .console-pane')).toBeNull();
+    expect(root.querySelector('#detail .side-switch .selected')?.getAttribute('data-id')).not.toBe('console');
+
+    // More lists the closed tabs, History then Console, before the artifacts and their separator, wide and narrow.
+    source.emit('artifact', { artifact: { path: 'chat/new.md', owner: 'chat', kind: 'note', title: 'New', ext: 'md', type: 'markdown', updatedAt: 1 } });
+    await rendered();
+    const menu = () => [...root.querySelectorAll('.tab-menu > *')].map((one) => (one.getAttribute('role') === 'separator' ? '-' : one.getAttribute('data-action') ?? one.getAttribute('data-path')));
+
+    for (const [width, strip] of [[1920, '#detail'], [800, '#head']] as const) {
+      window.innerWidth = width;
+      act(() => void window.dispatchEvent(new Event('resize')));
+      await rendered();
+      await click(`${strip} [data-action="tab-menu"]`);
+      expect(menu()).toEqual(['open-history', 'open-console', '-', 'artifact']);
+      await click(`${strip} [data-action="tab-menu"]`);
+    }
+
+    // Reopened from More, it is the operator's choice, kept, and its tab has the focus.
+    window.innerWidth = 1920;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    await rendered();
+    posts.length = 0;
+    await click('#detail [data-action="tab-menu"]');
+    await click('.tab-menu [data-action="open-console"]');
+    expect(root.querySelector('#detail [data-side="console"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(root.querySelector('#detail [data-side="console"]'));
+    expect(posts.filter((post) => post.url.endsWith('/page-tabs')).map((post) => post.body['tab'])).toEqual(['console']);
+
+    // Ctrl+W with the focus in the terminal, which stops the key, closes the Console.
+    const terminal = document.body.appendChild(document.createElement('div'));
+
+    terminal.className = 'console';
+    terminal.addEventListener('keydown', (event) => event.stopPropagation());
+
+    const event = new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', ctrlKey: true, bubbles: true, cancelable: true });
+
+    act(() => void terminal.dispatchEvent(event));
+    await rendered();
+    terminal.remove();
+    expect(event.defaultPrevented).toBe(true);
+    expect(root.querySelector('#detail [data-side="console"]')).toBeNull();
+    page.close();
+  });
+
   it('opens History from More after Changes and before Console, and replaces it with an artifact tab', async () => {
     window.innerWidth = 1920;
     history.replaceState(null, '', '#w=1');
@@ -527,7 +617,7 @@ describe('the page in use', () => {
       await click('#detail [data-action="tab-menu"]');
       narrow.mockReturnValue({ width: 115 } as DOMRect);
       await click('#detail .tab-menu [data-side="console"]');
-      expect(selected()!.dataset['side']).toBe('console');
+      expect(selected()!.dataset['id']).toBe('console');
       expect(root.querySelector('#detail .tab-menu')).toBeNull();
       answers['/v1/conversation/changes'] = { status: 404, body: { error: 'No changes here.' } };
       await click('#detail [data-action="tab-menu"]');

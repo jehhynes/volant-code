@@ -80,7 +80,7 @@ describe('the tab strips', () => {
     expect(strips[0]!.querySelector('.codicon-robot')).toBeNull();
     // History's unread dot stays in its name once the label is hidden.
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Agent', 'Files', 'History, unread', 'Browser', 'Console']);
-    expect(strips[0]!.querySelector('.changes-tab ~ [data-tab="console"]')).not.toBeNull();
+    expect(strips[0]!.querySelector('.changes-tab ~ .console-tab [data-tab="console"]')).not.toBeNull();
     // History has a close mark, as an artifact's tab.
     expect(strips.map((strip) => strip.querySelector('.history-tab > [data-action="close-history"]')?.getAttribute('aria-label'))).toEqual(['Close History', 'Close History']);
   });

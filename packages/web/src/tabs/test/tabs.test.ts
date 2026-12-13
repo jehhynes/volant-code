@@ -115,8 +115,8 @@ describe('stripTabs', () => {
     }
   });
 
-  it('gives History, links, artifacts and Files a close mark and none to fixed tabs', () => {
-    expect(inputTabs(full, 'narrow').filter(closable).map((tab) => tab.id)).toEqual(ORDER.filter((id) => id !== 'changes' && id !== 'files' && id !== 'console'));
+  it('gives History, links, artifacts, files and Console a close mark and none to Changes and Files', () => {
+    expect(inputTabs(full, 'narrow').filter(closable).map((tab) => tab.id)).toEqual(ORDER.filter((id) => id !== 'changes' && id !== 'files'));
   });
 });
 
@@ -191,8 +191,8 @@ describe('fitTabs', () => {
   // Every tab 100 px, a closable one 120 px, More 60 px.
   const fit = (width: number, measured: Record<string, number> = {}): TabFit => ({ width, more: 60, plain: 100, closable: 120, measured });
   const all = ['conversation', ...ORDER];
-  // 4 plain tabs (Agent, Changes, Files, Console) and 8 closable ones (History, two links, three artifacts, two files).
-  const total = 4 * 100 + 8 * 120;
+  // 3 plain tabs (Agent, Changes, Files) and 9 closable ones (History, two links, three artifacts, two files, Console).
+  const total = 3 * 100 + 9 * 120;
 
   it('shows every tab when unmeasured or when there is room for all', () => {
     expect(ids2(fitTabs(tabs, UNMEASURED))).toEqual([all, []]);
