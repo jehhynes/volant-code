@@ -24,13 +24,14 @@ import type { Registry } from '@volant/shared/registry';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { Activity, tracker } from './activity.js';
 import type { Contributions } from './contributions.js';
-import { pageApp } from './app.js';
+import { newPageAccess, pageApp } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
 import { LinkAccess } from './access/linkAccess.js';
 import { keptWhois, tailscaleWhois } from './access/linkCaller.js';
 import { tailscaleCli } from './access/tailscale.js';
 import { linkCommands } from './link/linkCommands.js';
-import { linkRoutes } from './link/linkRoutes.js';
+import { linkRoutes, shortName } from './link/linkRoutes.js';
+import { LinkDevices } from './link/linkDevices.js';
 import { LinkSender } from './link/linkSender.js';
 import type { LinkPost } from './link/linkSender.js';
 import { environmentIdentity, readMachineId } from './environment/identity.js';
@@ -547,6 +548,18 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     return Object.keys(projects).filter((key) => managesProject(projects, key, environment.id));
   };
   const linkAccess = new LinkAccess(store.link, () => environment.id, now);
+  // The page's sign-ins, which auto pairing's relayed codes and its hourly device check also reach; the router ends their open pages.
+  const pageAccess = newPageAccess({ access: store.access, now, scopes, pageEvents });
+  let endSignIn: (signIn: string) => void = () => {};
+  const linkDevices = new LinkDevices({
+    access: pageAccess,
+    grantFor: (sender) => linkAccess.grantFor(sender),
+    environment: () => environment.id,
+    endSignIn: (signIn) => endSignIn(signIn),
+    log,
+    track: (work) => activity.run('relayed devices are being checked', work),
+    ...(options.linkPost === undefined ? {} : { post: options.linkPost }),
+  });
   const linkSender = new LinkSender({ store: store.link, environment: () => environment.id, projects: () => settings().projects, now, log, changed: () => builder.schedule(), track: (work) => activity.run('notices are being sent', work), ...(options.linkPost === undefined ? {} : { post: options.linkPost }) });
   const link = linkRoutes({
     access: linkAccess,
@@ -560,6 +573,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     claim: (event, done) => flow.send(event, (result) => done(result.notice!)).notice!,
     transaction: (fn) => store.transaction(fn),
     now,
+    pageAccess: () => pageAccess,
+    autoPair: () => settings().web.autoPair,
+    peer: (id) => store.link.peer(environment.id, id),
   });
   // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
   const linkStates = new LinkStates({
@@ -720,8 +736,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   }
 
   pageEvents.register(questions);
-  // Each stream's `hello` names this environment, so a page keeps its work items under its ID, and gives its icon.
-  pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon() }) });
+  // Each stream's `hello` names this environment, so a page keeps its work items under its ID, gives its icon, and lists the environments it
+  // holds a pairing with, which its own page also reaches.
+  pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: one.address })) }) });
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
   // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
@@ -742,6 +759,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   linkStates.start();
   conversation.start();
   linkSender.start();
+  linkDevices.start();
 
   // How a command that starts a session shows it on the page that sent it.
   const pageShows = {
@@ -774,7 +792,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),
-    ...linkCommands({ access: linkAccess, sender: linkSender, remote: () => remote.current(), managed }),
+    ...linkCommands({ access: linkAccess, sender: linkSender, remote: () => remote.current(), managed, signInOf: (key) => scopes.signInOf(key) }),
     ...newSessionRoutes({
       harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
       folderRoots: (project) => {
@@ -900,7 +918,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     routes,
     activity,
-    ...pageApp({ access: store.access, link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+    ...pageApp({
+      access: store.access,
+      pageAccess,
+      relayedBy: (id) => shortName(linkAccess.grantFor(id)?.machine ?? id),
+      attachEndSignIn: (end) => (endSignIn = end),
+      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), now }),
     busy: () => store.sessions.activeSessions().length > 0,
@@ -914,6 +937,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       services.stop();
       linkStates.stop();
       void linkSender.stop();
+      void linkDevices.stop();
       remote.stop();
 
       await closeWhenQuiet({

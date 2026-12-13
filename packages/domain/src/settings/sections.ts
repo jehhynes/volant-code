@@ -118,6 +118,13 @@ export const WEB_FIELDS: readonly Field[] = [
     default: false,
   },
   {
+    key: 'autoPair',
+    label: 'Auto pairing',
+    type: 'boolean',
+    help: 'Give a pairing code to a paired environment that asks for one of its devices, so the device signs in here without typing a code.',
+    default: false,
+  },
+  {
     key: 'messageTimes',
     label: 'Show message times and notes',
     type: 'boolean',

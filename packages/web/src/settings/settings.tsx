@@ -1,6 +1,6 @@
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
-import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, deviceName, PAIR } from '@volant/shared/routes/deviceRoutes';
 import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
@@ -18,7 +18,7 @@ import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS } from './pages/links.js';
-import { LINK_CODE, LINK_FORGET, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CODE, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
 import { managedHere, type ProjectJoin } from './pages/projects.js';
@@ -1190,7 +1190,50 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     },
     forgetPairing: (project) => void links(() => call(deps.post, LINK_FORGET, { project })),
     reloadLinks: () => void links(),
-    signOut: (id) => void devices({ act: () => call(deps.post, DEVICE_REVOKE, { id }), failed: 'The device was not signed out.' }),
+    openPairAt: () => {
+      view.links.pairAt = { address: '', code: '' };
+      draw();
+      focusLater(() => document.querySelector<HTMLInputElement>('.pair-at input'));
+    },
+    typePairAt: (field, text) => {
+      if (view.links.pairAt !== null) {
+        view.links.pairAt = { ...view.links.pairAt, [field]: text };
+        draw();
+      }
+    },
+    pairAt: () => {
+      const typed = view.links.pairAt;
+
+      if (typed === null) return;
+
+      void links(async () => {
+        const paired = await call(deps.post, LINK_PAIR_AT, { address: typed.address.trim(), code: typed.code.trim() });
+
+        if ('value' in paired) {
+          view.links.pairAt = null;
+        }
+
+        return paired;
+      });
+    },
+    cancelPairAt: () => {
+      view.links.pairAt = null;
+      draw();
+    },
+    forgetEnvironment: (environment) => void links(() => call(deps.post, LINK_FORGET_ENVIRONMENT, { environment })),
+    // A relayed device pairs here again through its environment while auto pairing is on, so its sign-out asks first.
+    signOut: (id) => {
+      const device = view.remote.devices?.find((one) => one.id === id);
+
+      if (device?.via != null && state !== null && getAt(state.config.settings.value, 'web.autoPair') === true) {
+        view.ask = { kind: 'sign-out', id, name: deviceName(device), via: device.via };
+        draw();
+        focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
+        return;
+      }
+
+      void devices({ act: () => call(deps.post, DEVICE_REVOKE, { id }), failed: 'The device was not signed out.' });
+    },
     renameDevice: (id) => {
       const device = view.remote.devices?.find((one) => one.id === id);
 
@@ -1272,6 +1315,16 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       }
 
       view.ask = null;
+
+      if (asked?.kind === 'sign-out') {
+        if (choice === 'sign-out') {
+          void devices({ act: () => call(deps.post, DEVICE_REVOKE, { id: asked.id }), failed: 'The device was not signed out.' });
+        } else {
+          draw();
+        }
+
+        return;
+      }
 
       if (asked?.kind === 'delete') {
         const value = state?.value ?? null;

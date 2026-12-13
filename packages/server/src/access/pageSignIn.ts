@@ -80,6 +80,12 @@ export function pairPage(request: IncomingMessage, response: ServerResponse, ori
         return;
       }
 
+      // A relayed code does not replace a sign-in whose device is turned off, as Pair a device's code does.
+      if (access.relayedOff(input.value.code, request.headers.cookie, asked)) {
+        json(response, 403, { error: `This device is turned off on ${origin.host?.split('.')[0] ?? 'that environment'}.`, code: REFUSAL.deviceOff });
+        return;
+      }
+
       // The sign-in this one replaces, whose open pages end with it.
       const previous = access.sessionOf(request.headers.cookie, asked);
       const cookie = access.exchangeCode(input.value.code, request.headers.cookie, origin, deviceLabel(request.headers['user-agent']), asked);

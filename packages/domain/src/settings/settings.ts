@@ -149,6 +149,8 @@ export interface WebSettings {
   allowedLogins: string[];
   /** At server start, adds this machine's Tailscale name to `allowedHosts` and its owner's login to `allowedLogins`, from `tailscale status --json`. */
   tailscale: boolean;
+  /** Gives an environment paired with this one a device pairing code for one of its devices (multi-environment.md § Auto pairing); off by default. */
+  autoPair: boolean;
   /** Every message's line on every page shows its time and its optional marks; off by default. */
   messageTimes: boolean;
   /**

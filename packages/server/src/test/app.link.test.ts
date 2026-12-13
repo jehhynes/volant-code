@@ -1,9 +1,13 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Exec } from '@volant/domain/contract/harness';
-import { LINK_CODE, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CODE, LINK_PAIR_AT, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
+import { DEVICE_ENABLE } from '@volant/shared/routes/deviceRoutes';
+import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
+import { deviceRoutes } from '../access/deviceRoutes.js';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { createServerApp } from '../root.js';
@@ -87,7 +91,7 @@ describe('two environments', () => {
     const laptopId = laptop.store.environment.get()!.id;
 
     expect(laptopId).not.toBe(deskId);
-    expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { grants: [], peers: [{ project: 'acme', manager: deskId, address: 'https://desk.example.ts.net', paired: false, waiting: 0, waitingSince: null, lastError: null }] } });
+    expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { grants: [], peers: [{ project: 'acme', manager: deskId, address: 'https://desk.example.ts.net', paired: false, waiting: 0, waitingSince: null, lastError: null }], paired: [] } });
 
     // A notice queued before the pairing waits for it.
     const requestId = 'r-7';
@@ -195,5 +199,104 @@ describe('two environments', () => {
     const held = await until(() => desk.store.work.workItemsForTicket(ticketId).find((one) => one.status === 'unstarted') ?? null);
 
     expect(held).toMatchObject({ playbook: 'dev:develop', error: expect.stringMatching(/^Would have started automatically; the ticket was last worked in laptop/) });
+  });
+
+  it("relays a pairing code from the desk for a device of the laptop's page, which the page redeems for an ordinary sign-in that keeps where it came from", async () => {
+    // The desk is on Tailscale, so it serves another environment's page, and gives pairing codes to environments paired with it.
+    const tailscale: Exec = async (file, args, options) =>
+      file.endsWith('tailscale') && args.join(' ') === 'status --json'
+        ? { code: 0, stdout: JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'desk.example.ts.net.', UserID: 1, TailscaleIPs: ['100.64.0.1'] }, User: { '1': { LoginName: 'alex@example.com' } } }), stderr: '', missing: false, timedOut: false }
+        : withWhois(file, args, options);
+
+    writeSettings({ sessions: { installHooks: false }, web: { tailscale: true, autoPair: true, allowedLogins: ['alex@example.com'] } });
+
+    const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: tailscale } });
+
+    closers.push(() => desk.close());
+
+    const http = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: desk.routes, page: desk.page!, conversation: desk.conversation!, windowClosed: desk.windowClosed! });
+
+    closers.push(() => http.close());
+    await until(() => desk.page!.remote!().machine ?? null);
+
+    const deskId = desk.store.environment.get()!.id;
+    const laptopHome = tempHome();
+
+    closers.push(() => laptopHome.remove());
+    mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
+    migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sessions: { installHooks: false } }));
+
+    const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli }, linkPost: servePost(() => http.port) });
+
+    closers.push(() => laptop.close());
+
+    const laptopId = laptop.store.environment.get()!.id;
+
+    // The laptop pairs with the desk by its address, outside any project.
+    const code = (await routeOf(desk, LINK_CODE.path)({})) as { status: number; body: { code: string; projects: string[] } };
+
+    expect(code).toMatchObject({ status: 200, body: { projects: [] } });
+    expect(await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code })).toMatchObject({ status: 200, body: { paired: [{ environment: deskId, address: 'https://desk.example.ts.net', projects: [] }] } });
+
+    // A phone signed in to the laptop's page asks the laptop for a code from the desk.
+    const at = { host: 'laptop.example.ts.net', login: 'alex@example.com', origin: 'https://laptop.example.ts.net' } as const;
+    const phone = laptop.page!.access.exchangeCode(laptop.page!.access.pair('laptop.example.ts.net').code, undefined, at, 'Android · Chrome')!;
+    const phoneHash = createHash('sha256').update(phone).digest('hex');
+    const pageKey = laptop.page!.opened(false, true, phoneHash);
+    const relayed = async (): Promise<string> => {
+      const answer = await routeOf(laptop, PAGE_PAIR_CODE.path)({ pageKey, environment: deskId });
+
+      expect(answer).toMatchObject({ status: 200 });
+      return (answer.body as { code: string }).code;
+    };
+
+    // The page redeems it at the desk, as the Environments dialog's Add does.
+    const pairPage = (body: unknown, cookie?: string) =>
+      new Promise<{ status: number; cookie: string; body: { error?: string } }>((resolve, reject) => {
+        const outgoing = request(
+          {
+            host: '127.0.0.1',
+            port: http.port,
+            method: 'POST',
+            path: '/v1/page/pair-page',
+            headers: { Host: 'desk.example.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.7', 'X-Forwarded-Host': 'desk.example.ts.net', 'Tailscale-User-Login': 'alex@example.com', Origin: 'https://laptop.example.ts.net', 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/141.0 Mobile Safari/537.36', ...(cookie === undefined ? {} : { Cookie: cookie }) },
+          },
+          (response) => {
+            let text = '';
+
+            response.setEncoding('utf8');
+            response.on('data', (chunk: string) => (text += chunk));
+            response.on('end', () => resolve({ status: response.statusCode ?? 0, cookie: String(response.headers['set-cookie'] ?? '').split(';')[0]!, body: JSON.parse(text) as { error?: string } }));
+          },
+        );
+
+        outgoing.on('error', reject);
+        outgoing.end(JSON.stringify(body));
+      });
+    const paired = await pairPage({ code: await relayed() });
+
+    expect(paired.status).toBe(200);
+    expect(paired.cookie).toMatch(/^vc_page_[0-9a-f]{16}=[0-9a-f]{64}$/);
+
+    const signIn = createHash('sha256').update(paired.cookie.split('=')[1]!).digest('hex');
+
+    expect(desk.store.access.pageSession(signIn)).toMatchObject({ label: 'Android · Chrome', pageOrigin: 'https://laptop.example.ts.net', via: { environment: laptopId, device: phoneHash.slice(0, 8) }, enabled: true });
+
+    // The desk's Devices names the laptop for it, and its On switch there is read-only.
+    const devices = deviceRoutes({ access: desk.page!.access, signInOf: () => null, endSignIn: () => {}, relayedBy: desk.page!.relayedBy! });
+    const enable = devices.find((one) => one.route.path === DEVICE_ENABLE.path)!;
+
+    expect(await enable.answer({ id: signIn.slice(0, 8), enabled: false }, { key: 'k', remote: false })).toEqual({ status: 409, body: { error: "Turned on or off in laptop's Devices list, checked every hour." } });
+
+    // Turned off, as the laptop's Devices list says at the next check: a relayed code does not replace it, a code from Pair a device does.
+    desk.page!.access.enable(signIn, false);
+
+    const refused = await pairPage({ code: await relayed() }, paired.cookie);
+
+    expect([refused.status, refused.body.error]).toEqual([403, 'This device is turned off on desk.']);
+    expect(desk.store.access.pageSession(signIn)?.enabled).toBe(false);
+    expect((await pairPage({ code: desk.page!.access.pair('desk.example.ts.net').code }, paired.cookie)).status).toBe(200);
+    expect(desk.store.access.pageSession(signIn)).toBeNull();
   });
 });

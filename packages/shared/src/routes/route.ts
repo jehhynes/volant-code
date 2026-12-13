@@ -93,6 +93,8 @@ export const REFUSAL = {
   wrongCode: 'wrong-code',
   /** A link token this environment no longer holds, as after Devices revoked it (401). */
   linkRevoked: 'link-revoked',
+  /** An environment asked for a device pairing code while its `web.autoPair` is off (403). */
+  autoPairOff: 'auto-pair-off',
   /** Another environment whose protocol does not fit this one's (409); the text names the computer to update. */
   incompatible: 'incompatible',
   /** A switch of a session's mode that would end background work the operator has not agreed to end (409); the text names the work. */

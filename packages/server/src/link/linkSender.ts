@@ -1,14 +1,15 @@
 // The sending side of the link between environments (docs/multi-environment.md § The link between servers): this environment pairs with the
 // managing environment of a project it runs, and sends it a notice for each ticket of that project the operator starts here, from a durable
-// queue, again with the same request ID until an answer settles it.
+// queue, again with the same request ID until an answer settles it. It also pairs with an environment by its address, outside any project,
+// and asks an environment it holds a pairing with for a device's pairing code (auto pairing).
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { manages } from '@volant/domain/settings/settings';
 import type { ManagedBy, ProjectSettings } from '@volant/domain/settings/settings';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
-import type { LinkPeerView, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
+import { environmentAddress, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
+import type { LinkPairingView, LinkPeerView, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { proofHolds } from '../access/linkAccess.js';
 import type { LinkPeer, LinkQueries, NoticeFields } from '../db/link.js';
@@ -41,6 +42,13 @@ export const fetchPost: LinkPost = async (url, body) => {
   return { status: response.status, body: parsed };
 };
 
+/** A pairing whose environment proved it holds the secret at `address`, with the protocol it proved with. */
+interface Proven {
+  peer: LinkPeer;
+  address: string;
+  protocol: Protocol;
+}
+
 /** A notice settled without being sent: this environment manages the project now, or no longer runs it. */
 const MOOT = JSON.stringify({ answer: 'moot' });
 
@@ -61,7 +69,7 @@ export interface LinkSenderDeps {
 }
 
 /** Why a call's answer is refused, from its body's `error`, or its status. */
-function errorOf(response: LinkResponse): string {
+export function errorOf(response: LinkResponse): string {
   const body = response.body;
 
   return typeof body === 'object' && body !== null && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : `HTTP ${String(response.status)}`;
@@ -164,7 +172,7 @@ export class LinkSender {
     const self = this.deps.environment();
     const waiting = this.deps.store.waiting(self);
     // Each pairing is asked for its proof once a round at each address, and a token goes only where its own proof held.
-    const proven = new Map<string, Promise<{ peer: LinkPeer; address: string } | { error: string }>>();
+    const proven = new Map<string, Promise<Proven | { error: string }>>();
     let changed = false;
 
     for (const notice of waiting) {
@@ -206,6 +214,13 @@ export class LinkSender {
       }
 
       const { peer, address } = ready;
+      const unfit = noNotices(ready.protocol, hostOf(address));
+
+      if (unfit !== null) {
+        this.deps.store.attempt(notice.requestId, unfit);
+        continue;
+      }
+
       const { requestId, project, source, sourceKey, url, key } = notice;
       let response: LinkResponse;
 
@@ -260,8 +275,11 @@ export class LinkSender {
     }
   }
 
-  /** Asks the managing environment at `address` to prove it holds `peer`'s secret: the pairing, or why not. */
-  async #prove(peer: LinkPeer, address: string): Promise<{ peer: LinkPeer; address: string } | { error: string }> {
+  /**
+   * Asks the environment at `address` to prove it holds `peer`'s secret: the pairing and the protocol it proved with, whose capabilities the
+   * caller checks, or why not.
+   */
+  async #prove(peer: LinkPeer, address: string): Promise<Proven | { error: string }> {
     const nonce = randomBytes(32).toString('hex');
     let response: LinkResponse;
 
@@ -285,17 +303,116 @@ export class LinkSender {
       return { error: `${hostOf(address)} answered the challenge with no proof.` };
     }
 
-    const unfit = noNotices(parsed.value.protocol, hostOf(address));
+    const unfit = incompatible(PROTOCOL, parsed.value.protocol, hostOf(address));
 
     if (unfit !== null) {
       return { error: unfit };
     }
 
     if (!proofHolds(peer.secret, { manager: peer.manager, sender: peer.self, origin: address, nonce, protocol: parsed.value.protocol }, parsed.value.proof)) {
-      return { error: `${hostOf(address)} did not prove it is environment ${peer.manager}, so the notice was not sent.` };
+      return { error: `${hostOf(address)} did not prove it is environment ${peer.manager}, so the token was not sent.` };
     }
 
-    return { peer, address };
+    return { peer, address, protocol: parsed.value.protocol };
+  }
+
+  /**
+   * Asks the environment `environment`, which this one holds a pairing with, for a pairing code for this environment's device `device`, after
+   * it proves the pairing: the code, or why not, with the refusal's code when it gave one.
+   */
+  async pairCode(environment: string, device: string): Promise<{ code: string } | { error: string; refusal?: string }> {
+    const peer = this.deps.store.peer(this.deps.environment(), environment);
+
+    if (peer === null) {
+      return { error: `This environment holds no pairing with environment ${environment}.` };
+    }
+
+    const ready = await this.#prove(peer, peer.address);
+    const machine = hostOf(peer.address).split('.')[0]!;
+
+    if ('error' in ready) {
+      return ready;
+    }
+
+    if (!ready.protocol.capabilities.includes('auto-pair')) {
+      return { error: `${machine} does not give pairing codes to other environments. Update Volant Code on ${machine}.` };
+    }
+
+    let response: LinkResponse;
+
+    try {
+      response = await this.#post(`${peer.address}${LINK_PAIR_CODE.path}`, { token: peer.token, manager: environment, device, protocol: PROTOCOL });
+    } catch (error) {
+      return { error: `${hostOf(peer.address)} could not be reached: ${error instanceof Error ? error.message : String(error)}` };
+    }
+
+    if (response.status !== 200) {
+      const refusal = codeOf(response);
+
+      return refusal === null ? { error: errorOf(response) } : { error: errorOf(response), refusal };
+    }
+
+    const answer = LINK_PAIR_CODE.response.parse(response.body);
+
+    return 'error' in answer ? { error: `${hostOf(peer.address)} answered with no pairing code.` } : { code: answer.value.code };
+  }
+
+  /**
+   * Pairs this environment with the environment at `address`, outside any project, by a link code from that environment's Devices, keeping the
+   * ID it answers. Answers why not, or null.
+   */
+  async pairAt(typed: string, code: string): Promise<string | null> {
+    const self = this.deps.environment();
+    const address = environmentAddress(typed);
+
+    if (address === null) {
+      return `Type the environment's page address, such as https://laptop.example.ts.net.`;
+    }
+
+    let response: LinkResponse;
+
+    try {
+      response = await this.#post(`${address}${LINK_PAIR.path}`, { code, environment: self, protocol: PROTOCOL });
+    } catch (error) {
+      return `${hostOf(address)} could not be reached: ${error instanceof Error ? error.message : String(error)}`;
+    }
+
+    if (response.status !== 200) {
+      return errorOf(response);
+    }
+
+    const paired = LINK_PAIR.response.parse(response.body);
+
+    if ('error' in paired) {
+      return `${hostOf(address)} did not answer as Volant Code.`;
+    }
+
+    const unfit = incompatible(PROTOCOL, paired.value.protocol, hostOf(address));
+
+    if (unfit !== null) {
+      return unfit;
+    }
+
+    this.deps.store.savePeer({ self, manager: paired.value.environment, address, token: paired.value.token, secret: paired.value.secret, projects: paired.value.projects, pairedAt: this.deps.now() });
+    this.deps.log(`link: paired with environment ${paired.value.environment} at ${address}`);
+    this.deps.changed();
+    void this.send();
+    return null;
+  }
+
+  /** Forgets this environment's pairing with the environment `environment`, whatever it was made for; answers why not, or null. */
+  forgetEnvironment(environment: string): string | null {
+    if (!this.deps.store.dropPeer(this.deps.environment(), environment)) {
+      return `This environment holds no pairing with environment ${environment}.`;
+    }
+
+    this.deps.changed();
+    return null;
+  }
+
+  /** The environments this environment holds a pairing with, oldest first. */
+  paired(): LinkPairingView[] {
+    return this.deps.store.peers(this.deps.environment()).map(({ manager, address, projects, pairedAt }) => ({ environment: manager, address, projects, pairedAt }));
   }
 
   /**

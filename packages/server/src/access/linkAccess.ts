@@ -42,6 +42,35 @@ export function proofHolds(secret: string, parts: ProofParts, given: string): bo
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
+/** What a device check's proof covers: the environment asking, the one asked, where it was reached, and the device IDs asked about. */
+export interface DevicesProofParts {
+  /** The environment that gave the pairing and asks, whose relayed sign-ins name the devices. */
+  issuer: string;
+  /** The environment that holds the pairing and is asked. */
+  sender: string;
+  /** The asked environment's origin as reached, `https://<host>`. */
+  origin: string;
+  devices: readonly string[];
+}
+
+/**
+ * The proof that the environment asking about relayed devices holds a pairing's secret: an HMAC of the request's parts under the secret. It has
+ * no nonce or time: repeating the read-only question is harmless.
+ */
+export function devicesProof(secret: string, parts: DevicesProofParts): string {
+  const text = ['volant-link-devices', parts.issuer, parts.sender, parts.origin, ...parts.devices].join('\n');
+
+  return createHmac('sha256', Buffer.from(secret, 'hex')).update(text).digest('hex');
+}
+
+/** Whether `given` is `devicesProof(secret, parts)`, compared in constant time. */
+export function devicesProofHolds(secret: string, parts: DevicesProofParts, given: string): boolean {
+  const expected = Buffer.from(devicesProof(secret, parts), 'hex');
+  const actual = Buffer.from(/^[0-9a-f]{64}$/.test(given) ? given : '', 'hex');
+
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
 /**
  * The managing side of pairing between environments: link codes, which live in memory for `PAIR_MS` and are bound to the host they were given
  * for and the projects this environment managed then, and the grants they are exchanged for, kept in the store. A link code is never a device's
@@ -112,6 +141,11 @@ export class LinkAccess {
     const grant = this.store.grants(this.environment()).find((one) => one.sender === sender) ?? null;
 
     return grant !== null && sameCaller(grant, caller) ? grant : null;
+  }
+
+  /** The grant this environment gave `sender`, wherever it calls from; null for none. */
+  grantFor(sender: string): LinkGrant | null {
+    return this.store.grants(this.environment()).find((one) => one.sender === sender) ?? null;
   }
 
   /** The grant a token holds when the caller is the machine it was given to, counting a use; null otherwise. */

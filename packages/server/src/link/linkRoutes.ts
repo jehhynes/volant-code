@@ -1,18 +1,20 @@
-// The managing side of the link between environments (docs/multi-environment.md § The link between servers): another environment pairs with
-// this one, asks it to prove the pairing's secret, and sends it notices, each a claim from that environment.
+// The answering side of the link between environments (docs/multi-environment.md § The link between servers): another environment pairs with
+// this one, asks it to prove the pairing's secret, sends it notices, each a claim from that environment, and asks it for a device's pairing
+// code; and an environment that gave sign-ins through this one's relay asks it which of those devices are still on.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR } from '@volant/shared/routes/linkRoutes';
-import type { NoticeAnswer, NoticeInput } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_DEVICES, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesInput, LinkPairCodeInput, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
 import type { AssignmentLookup } from '@volant/domain/contract/source';
 import type { Schema } from '@volant/shared/routes/schema';
-import { linkProof } from '../access/linkAccess.js';
+import { devicesProofHolds, linkProof } from '../access/linkAccess.js';
 import type { LinkAccess, LinkCallerIdentity } from '../access/linkAccess.js';
 import { linkCaller } from '../access/linkCaller.js';
 import type { WhoIsReader } from '../access/linkCaller.js';
-import type { RemoteAccess } from '../access/pageAccess.js';
+import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
+import type { LinkPeer } from '../db/link.js';
 import type { EnvironmentClaimEvent } from '../transitions/claimStore.js';
 import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
@@ -45,6 +47,12 @@ export interface LinkRoutesDeps {
   /** Records a notice's answer that no claim applied, in a transaction of its own. */
   transaction(fn: () => void): void;
   now(): number;
+  /** The page's sign-ins, which a relayed pairing code and the device check read. */
+  pageAccess(): Pick<PageAccess, 'pair' | 'devices'>;
+  /** `web.autoPair`: whether a paired environment gets a device pairing code. */
+  autoPair(): boolean;
+  /** This environment's pairing with the environment `environment`, or null. */
+  peer(environment: string): LinkPeer | null;
 }
 
 /** Why two sides' protocols do not work together, naming the computer to update; null when they fit. */
@@ -56,10 +64,14 @@ export function incompatible(mine: Protocol, theirs: Protocol, theirMachine: str
 
 const refusal = (status: number, error: string, code?: string): LinkReply => ({ status, body: code === undefined ? { error } : { error, code } });
 
+/** A machine's short name, the first label of its host, such as `laptop`. */
+export const shortName = (host: string): string => host.split('.')[0] ?? host;
+
 /**
  * The link routes. Each call is admitted by `linkCaller` before its body counts: through `tailscale serve`, from another machine of the
- * tailnet that Tailscale names. Pairing uses up a link code; the challenge answers only the machine a grant was given to; the notice takes the
- * grant's token, and its sender is the grant's, never the message's.
+ * tailnet that Tailscale names. Pairing uses up a link code; the challenge answers only the machine a grant was given to; the notice and the
+ * pairing code take the grant's token, and their sender is the grant's, never the message's; the device check takes the proof of a pairing
+ * this environment holds, from that pairing's machine.
  */
 export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMessage, response: ServerResponse, path: string): void } {
   // A notice being applied, by its operation, so a repeat sent meanwhile shares its answer.
@@ -69,7 +81,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const own = deps.environment();
     const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
 
-    if (input.manager !== own) {
+    if (input.manager !== undefined && input.manager !== own) {
       return refusal(409, `This is environment ${own}, not ${input.manager}. Check the project's managing environment in Settings › Projects.`);
     }
 
@@ -87,7 +99,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
       return refusal(403, 'That code is wrong or has expired. Take a new one from Pair an environment in Settings › Devices on the managing environment.', REFUSAL.wrongCode);
     }
 
-    if (!projects.includes(input.project)) {
+    if (input.project !== undefined && !projects.includes(input.project)) {
       return refusal(403, `That code pairs this machine for ${projects.join(', ') || 'no project'}, not ${input.project}. Take a code that covers ${input.project}.`);
     }
 
@@ -185,9 +197,76 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     return work;
   };
 
+  // A device pairing code for a device of the environment the grant was given to, which keeps it with the sign-in as `via`.
+  const pairCode = (caller: LinkCallerIdentity, input: LinkPairCodeInput): LinkReply => {
+    const own = deps.environment();
+    const grant = deps.access.holder(input.token, caller);
+    const here = shortName(caller.host);
+
+    if (grant === null) {
+      return refusal(401, 'This environment no longer holds that pairing. Pair again.', REFUSAL.linkRevoked);
+    }
+
+    if (input.manager !== own) {
+      return refusal(409, `This is environment ${own}, not ${input.manager}.`);
+    }
+
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine) ?? (input.protocol.capabilities.includes('auto-pair') ? null : `${caller.machine} does not relay pairing codes. Update Volant Code on ${caller.machine}.`);
+
+    if (unfit !== null) {
+      return refusal(409, unfit, REFUSAL.incompatible);
+    }
+
+    if (!deps.autoPair()) {
+      return refusal(403, `Auto pairing is off on ${here}. Add it with a code, or turn it on in Settings › Devices on ${here}.`, REFUSAL.autoPairOff);
+    }
+
+    const { code, expiresAt } = deps.pageAccess().pair(caller.host, { environment: grant.sender, device: input.device });
+
+    return { status: 200, body: { code, expiresAt } };
+  };
+
+  // Whether each device an environment gave sign-ins through this one's relay for is on, off or gone in this environment's Devices.
+  const devices = (caller: LinkCallerIdentity, input: LinkDevicesInput): LinkReply => {
+    const own = deps.environment();
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine) ?? (input.protocol.capabilities.includes('auto-pair') ? null : `${caller.machine} does not ask for relayed devices. Update Volant Code on ${caller.machine}.`);
+
+    if (unfit !== null) {
+      return refusal(409, unfit, REFUSAL.incompatible);
+    }
+
+    const peer = deps.peer(input.environment);
+
+    if (peer === null) {
+      return refusal(401, 'This environment holds no pairing with that environment.', REFUSAL.linkRevoked);
+    }
+
+    if (caller.machine !== new URL(peer.address).hostname) {
+      return refusal(403, `This environment is paired with ${input.environment} at ${peer.address}, not at ${caller.machine}.`);
+    }
+
+    if (!devicesProofHolds(peer.secret, { issuer: input.environment, sender: own, origin: `https://${caller.host}`, devices: input.devices }, input.proof)) {
+      return refusal(403, 'That proof does not hold for this pairing.');
+    }
+
+    const listed = deps.pageAccess().devices();
+
+    return {
+      status: 200,
+      body: {
+        devices: input.devices.map((id) => {
+          const found = listed.filter((one) => one.id === id);
+          const state: RelayedDeviceState = found.length === 0 ? 'gone' : found.some((one) => one.enabled) ? 'on' : 'off';
+
+          return { id, state };
+        }),
+      },
+    };
+  };
+
   return {
     answer(request, response, path) {
-      const route = path === LINK_PAIR.path ? LINK_PAIR : path === LINK_CHALLENGE.path ? LINK_CHALLENGE : path === LINK_NOTICE.path ? LINK_NOTICE : null;
+      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES].find((one) => one.path === path) ?? null;
 
       if (request.method !== 'POST' || route === null) {
         request.resume();
@@ -219,6 +298,18 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
             const input = LINK_CHALLENGE.input.parse(body);
 
             return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : challenge(caller, input.value);
+          }
+
+          if (route === LINK_PAIR_CODE) {
+            const input = LINK_PAIR_CODE.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : pairCode(caller, input.value);
+          }
+
+          if (route === LINK_DEVICES) {
+            const input = LINK_DEVICES.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : devices(caller, input.value);
           }
 
           const input = LINK_NOTICE.input.parse(body);

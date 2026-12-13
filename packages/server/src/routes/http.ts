@@ -85,6 +85,10 @@ export interface PageRoutes {
   browser?: PageBrowser;
   /** The link routes other environments call through `tailscale serve`, answered before the page's sign-in; none without it. */
   link?: { answer(request: IncomingMessage, response: ServerResponse, path: string): void };
+  /** The machine name of the environment whose relay gave a sign-in, which Devices names. */
+  relayedBy?(environment: string): string;
+  /** Takes the router's way to end a sign-in's open pages, for sign-ins ended outside a page route, as by the relayed device check. */
+  attachEndSignIn?(end: (signIn: string) => void): void;
 }
 
 /** Whether the page lets the extension frame it, and the extension's download. */
@@ -145,6 +149,8 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     ...(options.windowClosed === undefined ? {} : { windowClosed: options.windowClosed }),
     now: options.now ?? Date.now,
   });
+
+  page?.attachEndSignIn?.((signIn) => streams.endSignIn(signIn));
 
   let inFlight = 0;
   let held: string | null = null;
@@ -207,7 +213,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         ? { status: 404, body: { error: 'This server has no browser extension to give. Build extensions/chrome, then run npm run install-local.' } }
         : { status: 200, body: null, download };
     }),
-    ...deviceRoutes({ access: page.access, remote: remoteOf, signInOf: (key) => streams.signInOf(key), endSignIn: (signIn) => streams.endSignIn(signIn) }),
+    ...deviceRoutes({ access: page.access, remote: remoteOf, signInOf: (key) => streams.signInOf(key), endSignIn: (signIn) => streams.endSignIn(signIn), ...(page.relayedBy === undefined ? {} : { relayedBy: page.relayedBy }) }),
     // A one-time link to the web page, which `server.js web` hands out, on the page's fixed port once it is known
     // whether the page listens there.
     handleRoute(PAGE_LINK, async () => {

@@ -233,7 +233,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         openEnvironments: header.environmentsDialog.open,
       }),
       // Each added environment that is not live, under the list header (environmentsDialog.tsx).
-      h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open }),
+      h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open, dialog: header.environmentsDialog }),
       // The checked projects' warnings (projectBar.tsx).
       h(ProjectBar, { list: listed })),
       hosts.sideHead,

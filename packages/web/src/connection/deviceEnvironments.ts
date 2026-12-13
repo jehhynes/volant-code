@@ -1,6 +1,9 @@
 // The environments this device added to its page, kept in its own storage by address with the ID each answered when paired: no server holds
 // the list (docs/multi-environment.md § The page and its environments).
 import { PAGE_PAIR_PAGE, PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
+import { environmentAddress } from '@volant/shared/routes/linkRoutes';
+
+export { environmentAddress };
 import { otherEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
 import { timedFetch } from './request.js';
@@ -36,16 +39,6 @@ export function keepEnvironments(storage: EnvironmentStorage, environments: read
   storage.write(ENVIRONMENTS_KEY, JSON.stringify(environments.filter((one) => !one.own && one.id !== null).map(({ address, id }) => ({ address, id }))));
 }
 
-/** An environment's page address as the operator typed it, as an origin: `https://` and a host name with no port, path or query; null otherwise. */
-export function environmentAddress(typed: string): string | null {
-  try {
-    const url = new URL(typed.trim().includes('://') ? typed.trim() : `https://${typed.trim()}`);
-
-    return url.protocol === 'https:' && url.port === '' && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && (url.pathname === '/' || url.pathname === '/page/' || url.pathname === '/page') ? url.origin : null;
-  } catch {
-    return null;
-  }
-}
 
 /** The environment address and pairing code in a pairing link from Pair a device, which carries the code as `c`; null for any other text. */
 export function pairingLink(text: string): { address: string; code: string } | null {

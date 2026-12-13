@@ -15,19 +15,62 @@ import type { Camera } from '../qrScan.js';
 
 const view = (patch: Partial<ConnectionView>): ConnectionView => ({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: false, outdated: null, local: null, ...patch });
 
-/** The page's environments as the dialog reads them: the own one and those added, each live. */
-function environmentsOf() {
-  const list: Environment[] = [OWN];
-  const environments = {
-    all: () => list.map((environment) => ({ environment, link: { view: () => view({}) } })),
-    of: (address: string) => list.find((one) => one.address === address) ?? null,
-    byId: (id: string) => {
-      const found = list.find((one) => one.id === id);
+/** One environment's connection as the dialog reads it, which a test changes. */
+interface FakeLink {
+  view: () => ConnectionView;
+  state: () => ConnectionView['state'];
+  id: () => string | null;
+  capabilities: () => readonly string[];
+  retryNow: ReturnType<typeof vi.fn<() => void>>;
+  shown: ConnectionView;
+  caps: string[];
+}
 
-      return found === undefined ? null : { environment: found };
-    },
-    add: vi.fn((environment: Environment) => void list.push(environment)),
-    remove: vi.fn((address: string) => void list.splice(list.findIndex((one) => one.address === address), 1)),
+const fakeLink = (environment: Environment, patch: Partial<ConnectionView> = {}): FakeLink => {
+  const link: FakeLink = {
+    shown: view(patch),
+    caps: [...PROTOCOL.capabilities],
+    view: () => link.shown,
+    state: () => link.shown.state,
+    id: () => environment.id,
+    capabilities: () => link.caps,
+    retryNow: vi.fn<() => void>(),
+  };
+
+  return link;
+};
+
+/**
+ * The page's environments as the dialog reads them: the own one and those added, each live; `own` is the page's own environment, whose
+ * `PAGE_PAIR_CODE` answers `relayed`.
+ */
+function environmentsOf(own: Environment = OWN, relayed: () => unknown = () => ({ failed: { status: 409, body: { error: 'No.' } } })) {
+  const clients: Array<{ environment: Environment; link: FakeLink }> = [{ environment: own, link: fakeLink(own) }];
+  const listeners = new Set<() => void>();
+  const changed = (): void => listeners.forEach((listener) => listener());
+  const environments = {
+    clients,
+    changed,
+    own: { environment: own, get link() { return clients[0]!.link; }, callRoute: vi.fn(async (_route: unknown, _input: unknown) => relayed()) },
+    all: () => [...clients],
+    of: (address: string) => clients.find((one) => one.environment.address === address) ?? null,
+    byId: (id: string) => clients.find((one) => one.environment.id === id) ?? null,
+    add: vi.fn((environment: Environment) => {
+      const client = { environment, link: fakeLink(environment) };
+
+      clients.push(client);
+      changed();
+      return client;
+    }),
+    remove: vi.fn((address: string) => {
+      const at = clients.findIndex((one) => one.environment.address === address);
+
+      if (at !== -1) {
+        clients.splice(at, 1);
+        changed();
+      }
+    }),
+    subscribe: (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener)),
   };
 
   return environments as typeof environments & PageEnvironments;
@@ -52,11 +95,10 @@ function fakeCamera(present: boolean, refusal: unknown = null) {
   return camera;
 }
 
-function build(answer: { status: number; body: unknown }, camera: Camera = fakeCamera(false)) {
+function build(answer: { status: number; body: unknown }, camera: Camera = fakeCamera(false), environments = environmentsOf()) {
   const store = new Store();
   const kept = new Map<string, string>();
   const storage = { read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => void kept.set(key, value) };
-  const environments = environmentsOf();
   const posted: string[] = [];
   const fetch = (async (url: string) => (posted.push(url), new Response(JSON.stringify(answer.body), { status: answer.status }))) as typeof globalThis.fetch;
   const dialogs = headerDialog(store);
@@ -237,5 +279,153 @@ describe('the Environments dialog', () => {
     expect(open).toHaveBeenCalled();
     render(null, host);
     host.remove();
+  });
+
+  describe('the environments the page\'s own environment lists', () => {
+    const DESKTOP = otherEnvironment('https://desktop.example.ts.net');
+    const own = { ...DESKTOP, own: true };
+    const LAPTOP = 'https://laptop.example.ts.net';
+
+    /** The dialog on the desktop's page, whose own environment relays with `relayed`; the laptop's pairing page answers `answer`. */
+    function listing(relayed: () => unknown, answer: { status: number; body: unknown } = { status: 200, body: { environment: 'id-n', protocol: PROTOCOL } }) {
+      const environments = environmentsOf(own, relayed);
+      const built = build(answer, fakeCamera(false), environments);
+
+      built.dialog.paired([{ id: 'id-n', address: LAPTOP }]);
+      return { ...built, environments, laptop: () => environments.of(LAPTOP) as unknown as { link: FakeLink } };
+    }
+
+    const signedOut = (link: FakeLink, patch: Partial<ConnectionView> = {}) => {
+      link.shown = view({ state: 'signedOut', since: link.shown.since + 1, ...patch });
+    };
+
+    it('reaches each one, keeps none on the device, names the environment it is reached through, and stops reaching one the list drops', () => {
+      const { dialog, environments, kept } = listing(() => ({ value: { code: 'C' } }));
+      const host = document.body.appendChild(document.createElement('div'));
+
+      expect(environments.add).toHaveBeenCalledWith(otherEnvironment(LAPTOP, 'id-n'));
+      render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
+      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-address`)?.textContent).toBe(`${LAPTOP} through desktop`);
+      expect(host.querySelector(`[data-environment="${LAPTOP}"] [data-action="environment-remove"]`)).toBeNull();
+
+      // Listed again, it is not added twice; a device-added environment keeps its place in storage.
+      dialog.paired([{ id: 'id-n', address: LAPTOP }]);
+      expect(environments.add).toHaveBeenCalledTimes(1);
+      dialog.remove('none');
+      expect(JSON.parse(kept.get(ENVIRONMENTS_KEY)!)).toEqual([]);
+
+      dialog.paired([]);
+      expect(environments.remove).toHaveBeenCalledWith(LAPTOP);
+      render(null, host);
+      host.remove();
+    });
+
+    it('is not listed on the 127.0.0.1 page, which reaches no other environment', () => {
+      const environments = environmentsOf();
+      const { dialog } = build({ status: 200, body: {} }, fakeCamera(false), environments);
+
+      dialog.paired([{ id: 'id-n', address: LAPTOP }]);
+      expect(environments.add).not.toHaveBeenCalled();
+    });
+
+    it("asks the page's own environment for a code once per signed-out state, in either order of the pings, and connects again", async () => {
+      const { dialog, environments, laptop, posted } = listing(() => ({ value: { code: 'KX4P-9TQM' } }));
+
+      // The own environment does not name auto-pair yet.
+      environments.own.link.caps = ['notice'];
+      signedOut(laptop().link);
+      environments.changed();
+      expect(environments.own.callRoute).not.toHaveBeenCalled();
+      environments.own.link.caps = [...PROTOCOL.capabilities];
+      environments.changed();
+      expect(environments.own.callRoute).toHaveBeenCalledWith(expect.objectContaining({ path: '/v1/conversation/page-pair-code' }), { environment: 'id-n' });
+      expect(dialog.get().relays[LAPTOP]).toEqual({ asking: true });
+      await vi.waitFor(() => expect(laptop().link.retryNow).toHaveBeenCalled());
+      expect([posted, dialog.get().relays]).toEqual([[`${LAPTOP}/v1/page/pair-page`], {}]);
+
+      // The same signed-out state asks no more; once live, a new one asks again.
+      environments.changed();
+      expect(environments.own.callRoute).toHaveBeenCalledTimes(1);
+      laptop().link.shown = view({});
+      environments.changed();
+      signedOut(laptop().link);
+      environments.changed();
+      expect(environments.own.callRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks nothing for a device turned off, an environment without auto-pair, or one the device added itself', () => {
+      const { environments, laptop } = listing(() => ({ value: { code: 'C' } }));
+
+      signedOut(laptop().link, { deviceOff: true });
+      environments.changed();
+      signedOut(laptop().link);
+      laptop().link.caps = ['notice'];
+      environments.changed();
+      expect(environments.own.callRoute).not.toHaveBeenCalled();
+
+      const added = environmentsOf(own, () => ({ value: { code: 'C' } }));
+
+      build({ status: 200, body: {} }, fakeCamera(false), added);
+      added.add(otherEnvironment(LAPTOP, 'id-n'));
+      signedOut((added.of(LAPTOP) as unknown as { link: FakeLink }).link);
+      added.changed();
+      expect(added.own.callRoute).not.toHaveBeenCalled();
+    });
+
+    it('shows a refusal with Try again, and a list notice only for a refusal other than auto pairing off', async () => {
+      let answer: unknown = { failed: { status: 409, body: { error: 'Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop.', code: 'auto-pair-off' } } };
+      const { dialog, environments, laptop } = listing(() => answer);
+      const host = document.body.appendChild(document.createElement('div'));
+      const draw = () => render(<><EnvironmentsDialogView dialog={dialog} environments={environments} /><EnvironmentNotices environments={environments} open={() => {}} dialog={dialog} /></>, host);
+
+      signedOut(laptop().link);
+      environments.changed();
+      await vi.waitFor(() => expect(dialog.get().relays[LAPTOP]).toMatchObject({ off: true }));
+      draw();
+      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-state`)?.textContent).toBe('Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop. Try again');
+      expect(host.querySelector('.environment-notice')).toBeNull();
+
+      answer = { failed: { status: 409, body: { error: 'laptop.example.ts.net could not be reached.' } } };
+      host.querySelector<HTMLElement>('[data-action="environment-relay-retry"]')!.click();
+      await vi.waitFor(() => expect(dialog.get().relays[LAPTOP]).toMatchObject({ off: false }));
+      draw();
+      expect(host.querySelector('.environment-notice')?.textContent).toBe(`${LAPTOP}: its work items are not shown. laptop.example.ts.net could not be reached.`);
+      render(null, host);
+      host.remove();
+    });
+
+    it('sends no code to an address other than the one listed, and asks again once an environment is unlisted and listed again', async () => {
+      const environments = environmentsOf(own, () => ({ failed: { status: 409, body: { error: 'Auto pairing is off on laptop.', code: 'auto-pair-off' } } }));
+      const { dialog } = build({ status: 200, body: {} }, fakeCamera(false), environments);
+
+      // The device added this environment at another address than the one listed.
+      environments.add(otherEnvironment('https://laptop-old.example.ts.net', 'id-n'));
+      dialog.paired([{ id: 'id-n', address: LAPTOP }]);
+      signedOut((environments.of('https://laptop-old.example.ts.net') as unknown as { link: FakeLink }).link);
+      environments.changed();
+      expect(environments.own.callRoute).not.toHaveBeenCalled();
+
+      const listed = listing(() => ({ failed: { status: 409, body: { error: 'Auto pairing is off on laptop.', code: 'auto-pair-off' } } }));
+
+      signedOut(listed.laptop().link);
+      listed.environments.changed();
+      await vi.waitFor(() => expect(listed.dialog.get().relays[LAPTOP]).toMatchObject({ off: true }));
+      listed.dialog.paired([]);
+      expect(listed.dialog.get().relays).toEqual({});
+      listed.dialog.paired([{ id: 'id-n', address: LAPTOP }]);
+      signedOut(listed.laptop().link);
+      listed.environments.changed();
+      expect(listed.environments.own.callRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it('pairs a listed environment by a typed code with Add, and keeps it nowhere on the device', async () => {
+      const { dialog, laptop, kept, posted } = listing(() => ({ failed: { status: 409, body: { error: 'No.' } } }));
+
+      signedOut(laptop().link);
+      dialog.type('address', LAPTOP);
+      dialog.type('code', 'ABCD-EFGH');
+      await dialog.add();
+      expect([posted.at(-1), laptop().link.retryNow.mock.calls.length, dialog.get().error, kept.get(ENVIRONMENTS_KEY)]).toEqual([`${LAPTOP}/v1/page/pair-page`, 1, null, '[]']);
+    });
   });
 });

@@ -53,6 +53,8 @@ export interface BrowserHistory {
   showList(): void;
   /** The work item shown was deleted: a phone shows the list, as after Back, and neither Forward nor an installed app started again opens it. */
   deleted(workItemId: number, environmentId?: string | null): void;
+  /** The page's own environment listed the environments it is paired with: a first route that named one of them shows now, unless the page moved since. */
+  listed(): void;
   /** In the page's tree: puts the route of what it drew in the address and keeps it on this device, once the work item asked for shows. */
   Route(): null;
 }
@@ -387,6 +389,15 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
    * not open yet, so the work item opens once it is.
    */
   const applyRoute = (route: Route, cause: 'start' | 'popstate'): void => {
+    const named = route.worktrees !== undefined ? (route.worktrees.environment ?? null) : (route.e ?? null);
+
+    // An environment the page's own environment lists is reached only after its first `hello`, which applies the first route then (`listed`).
+    unreached = cause === 'start' && named !== null && owners.environments.byId(named) === null ? route : null;
+
+    if (unreached !== null) {
+      return;
+    }
+
     if (route.worktrees !== undefined) {
       worktrees.show(route.worktrees.path, route.worktrees.environment ?? null);
       return;
@@ -421,6 +432,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   window.addEventListener(
     'popstate',
     (event) => {
+      unreached = null;
+
       const left = backPending;
       const leftToList = toListPending;
       const leftTaskManager = tmBackPending;
@@ -566,6 +579,9 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     },
     { signal },
   );
+  // The first route, while it names an environment the page does not reach yet.
+  let unreached: Route | null = null;
+
   applyRoute(firstRoute, 'start');
   // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it. A menu's being open is its own
   // component's state, in no slice, so the page reads what is drawn over the conversation.
@@ -586,6 +602,14 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     back,
     showList,
     deleted,
+    // Unless the operator opened something meanwhile.
+    listed: (): void => {
+      const pending = unreached;
+
+      if (pending !== null && selection.wanted() === null && !worktrees.isOpen()) {
+        applyRoute(pending, 'start');
+      }
+    },
     Route: () => {
       const hash = routeNow();
 

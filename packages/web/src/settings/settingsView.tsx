@@ -28,7 +28,7 @@ import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
-type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean };
+type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean };
 
 /** What Settings shows besides the editor's state: whether it is open, which half a phone shows, and what the operator opened. */
 export interface View {
@@ -74,7 +74,7 @@ export interface Handlers {
   save(): void;
   saveStay(): void;
   discard(): void;
-  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project'): void;
+  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'sign-out'): void;
   /** The new key typed in Rename key's dialog. */
   renameTyped(text: string): void;
   /** Settings' project picker: Settings edits this project. */
@@ -107,6 +107,14 @@ export interface Handlers {
   forgetPairing(project: string): void;
   /** Lists the links again, after a read that failed. */
   reloadLinks(): void;
+  /** Shows Pair with an environment…'s address and code. */
+  openPairAt(): void;
+  typePairAt(field: 'address' | 'code', text: string): void;
+  /** Pairs with the environment at the address typed, by the code typed. */
+  pairAt(): void;
+  cancelPairAt(): void;
+  /** Forgets this environment's pairing with another, by its ID. */
+  forgetEnvironment(environment: string): void;
   /** Makes a file a colour scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
   removeBackground(scheme: BackgroundScheme): void;
@@ -569,7 +577,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
         {section.heading === '' ? null : <h3 class="settings-section-heading">{section.heading}</h3>}
         <div class="settings-card">
           {rows}
-          {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
+          {section.block === 'devices' ? <DevicesBlock remote={view.remote} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-link' && section.project !== undefined ? <ProjectLinkBlock links={view.links} project={section.project} on={on} /> : null}
           {section.block === 'join' ? <JoinBlock joins={joinable(state)} on={on} /> : null}
@@ -680,6 +688,33 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
             </p>
           )}
         </div>
+      </ModalFrame>
+    );
+  }
+
+  if (ask.kind === 'sign-out') {
+    return (
+      <ModalFrame
+        title={`Sign out ${ask.name}?`}
+        titleId="settings-ask-title"
+        dismiss={() => on.answer('keep')}
+        escape={() => on.answer('keep')}
+        backdrop="settings-ask"
+        role="alertdialog"
+        buttons={
+          <>
+            <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
+              Cancel
+            </button>
+            <button type="button" class="dialog-button primary danger" data-action="sign-out-confirm" onClick={() => on.answer('sign-out')}>
+              Sign out
+            </button>
+          </>
+        }
+      >
+        <p class="dialog-detail">
+          Auto pairing is on, so its next page on {ask.via} pairs it here again. To keep it out, turn it off in {ask.via}'s Devices list.
+        </p>
       </ModalFrame>
     );
   }

@@ -173,7 +173,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
-    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Paired environments', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
+    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Paired environments', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Programs', 'Settings file'], labels: ['Node.js path', 'Install hooks'] });
     // Install hooks shows the file's false over its default true.
@@ -396,10 +396,36 @@ describe('Settings on the web page', () => {
     expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, allowedLogins: ['Alex@Example.com'] } });
   });
 
+  it("shows a relayed device as via the environment it came through, its switch read-only, and asks before signing it out while auto pairing is on", async () => {
+    const now = Date.now();
+    const relayed = { id: '0123abcd', label: 'Android · Chrome', host: 'laptop.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://desktop.tail.ts.net', via: 'desktop', createdAt: now, usedAt: now, current: false, name: null, enabled: false };
+    const switchOf = () => host.querySelector<HTMLInputElement>('[data-key="device-0123abcd"] input[role="switch"]')!;
+
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, web: { autoPair: true } }) };
+    answers['page-devices'] = { status: 200, body: { devices: [relayed] } };
+    await opened();
+    await go('devices');
+    expect([switchOf().checked, switchOf().disabled, switchOf().closest('label')?.title]).toEqual([false, true, "Turned on or off in desktop's Devices list, checked every hour."]);
+    expect(host.querySelector(`#${switchOf().getAttribute('aria-describedby')!}`)?.textContent).toBe("Turned on or off in desktop's Devices list, checked every hour.");
+    expect(texts('.settings-devices .device-detail')[0]).toMatch(/^laptop\.tail\.ts\.net as alex@example\.com · via desktop · turned off · last used /);
+
+    buttonIn('[data-key="device-0123abcd"]', 'Sign out').click();
+    await settle();
+    expect([host.querySelector('#settings-ask-title')?.textContent, host.querySelector('.settings-ask .dialog-detail')?.textContent, named('page-device-revoke')]).toEqual([
+      'Sign out Android · Chrome?',
+      "Auto pairing is on, so its next page on desktop pairs it here again. To keep it out, turn it off in desktop's Devices list.",
+      [],
+    ]);
+    answers['page-device-revoke'] = { status: 200, body: { revoked: 1 } };
+    host.querySelector<HTMLButtonElement>('[data-action="sign-out-confirm"]')!.click();
+    await settle();
+    expect(named('page-device-revoke').map((one) => one.body)).toEqual([{ id: '0123abcd' }]);
+  });
+
   it("names a device, giving it its label again for an empty name, and turns another off and on, the device in use's switch off limits with why", async () => {
     const now = Date.now();
-    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: now, usedAt: now, current: false, name: null, enabled: true };
-    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, via: null, createdAt: now, usedAt: now, current: false, name: null, enabled: true };
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, via: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
     const switchOf = (id: string) => host.querySelector<HTMLInputElement>(`[data-key="device-${id}"] input[role="switch"]`)!;
     const nameField = () => host.querySelector<HTMLInputElement>('.settings-devices .device-name-input');
 
@@ -473,8 +499,8 @@ describe('Settings on the web page', () => {
 
   it('lists the paired devices on Devices once it shows, signs one out, and pairs a device with a QR code and code, showing a refusal', async () => {
     const now = Date.now();
-    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://laptop.tail.ts.net', createdAt: now, usedAt: now, current: false, name: null, enabled: true };
-    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://laptop.tail.ts.net', via: null, createdAt: now, usedAt: now, current: false, name: null, enabled: true };
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, via: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
 
     answers['page-devices'] = { status: 200, body: { devices: [phone, own] } };
     answers['page-pair'] = { status: 409, body: { error: 'Pairing a device needs remote access.' } };
@@ -578,8 +604,8 @@ describe('Settings on the web page', () => {
 
   it('closes the pairing dialog once a device pairs, showing the device with its name field focused, and only lists it when no dialog was open', async () => {
     const now = Date.now();
-    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
-    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: now, usedAt: now, current: false, name: null, enabled: true };
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, via: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
+    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, via: null, createdAt: now, usedAt: now, current: false, name: null, enabled: true };
     const tablet = { ...phone, id: '4567cdef', label: 'iPad · Safari' };
 
     answers['page-devices'] = { status: 200, body: { devices: [own] } };
@@ -621,7 +647,7 @@ describe('Settings on the web page', () => {
     const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', login: 'alex@example.com', projects: ['acme'], createdAt: now, usedAt: now };
 
     answers['page-devices'] = { status: 200, body: { devices: [] } };
-    answers['links'] = { status: 200, body: { grants: [laptop], peers: [] } };
+    answers['links'] = { status: 200, body: { grants: [laptop], peers: [], paired: [] } };
     answers['link-code'] = { status: 409, body: { error: 'This environment manages no project, so no other environment sends it notices.' } };
     await opened();
     await go('devices');
@@ -641,14 +667,39 @@ describe('Settings on the web page', () => {
     buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
     await settle();
     expect(block().querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
-    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Projects › acme and enter this code:");
+    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter https://pc.tail.ts.net and this code, or enter the code in Settings › Projects › acme:");
 
     answers['link-revoke'] = { status: 200, body: { revoked: 1 } };
-    answers['links'] = { status: 200, body: { grants: [], peers: [] } };
+    answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
     buttonIn('[data-key="link-b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b"]', 'Revoke').click();
     await settle();
     expect(named('link-revoke').map((one) => one.body)).toEqual([{ environment: laptop.environment }]);
     expect(block().querySelector('.settings-help')?.textContent).toBe('No other environment is paired with this one.');
+
+    // Pair with an environment… pairs this one with another by its address and code, outside any project, and Forget ends it.
+    const desktop = { environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://desktop.tail.ts.net', projects: [], pairedAt: now };
+
+    buttonIn('[data-key="settings-links"]', 'Pair with an environment…').click();
+    await settle();
+
+    const [address, code] = [...block().querySelectorAll<HTMLInputElement>('.pair-at input')];
+
+    address!.value = 'desktop.tail.ts.net';
+    address!.dispatchEvent(new Event('input', { bubbles: true }));
+    code!.value = 'ABCD-EFGH';
+    code!.dispatchEvent(new Event('input', { bubbles: true }));
+    answers['link-pair-at'] = { status: 200, body: { grants: [], peers: [], paired: [desktop] } };
+    answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [desktop] } };
+    buttonIn('.pair-at', 'Pair').click();
+    await settle();
+    expect(named('link-pair-at').map((one) => one.body)).toEqual([{ address: 'desktop.tail.ts.net', code: 'ABCD-EFGH' }]);
+    expect([block().querySelector('.pair-at'), block().querySelector(`[data-key="paired-${desktop.environment}"] .device-name`)?.textContent]).toEqual([null, 'desktop']);
+
+    answers['link-forget-environment'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
+    answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
+    buttonIn(`[data-key="paired-${desktop.environment}"]`, 'Forget').click();
+    await settle();
+    expect(named('link-forget-environment').map((one) => one.body)).toEqual([{ environment: desktop.environment }]);
   });
 
   it('keeps what was typed in a field while the draft holds its reading, and keeps a key the page has no field for', async () => {
@@ -998,7 +1049,7 @@ describe('Settings on the web page', () => {
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
     answers['page-settings-read'] = { status: 200, body: config(undefined, { settings: { path: 'C:/s.json', version: null, value: undefined, error: 'Unexpected token } in JSON at position 4' } }) };
-    answers['page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, createdAt: Date.now(), usedAt: Date.now(), current: false, name: null, enabled: true }] } };
+    answers['page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', pageOrigin: null, via: null, createdAt: Date.now(), usedAt: Date.now(), current: false, name: null, enabled: true }] } };
     const { pane } = start();
 
     pane.open('devices');

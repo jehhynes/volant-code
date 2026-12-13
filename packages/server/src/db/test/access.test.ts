@@ -8,7 +8,7 @@ import { Store } from '../store.js';
 import { migrated } from './migrated.js';
 
 const ROW = { hash: 'h', createdAt: 100, usedAt: 200, label: 'Mac · Safari', host: null, login: null, pageOrigin: null, name: null, enabled: 1 };
-const SESSION = { ...ROW, enabled: true };
+const SESSION = { ...ROW, enabled: true, via: null };
 
 describe('decodePageSession', () => {
   it('reads a sign-in on this computer and one paired through a remote host', () => {
@@ -29,6 +29,9 @@ describe('decodePageSession', () => {
     expect(() => decodePageSession({ ...ROW, login: undefined })).toThrow("A pageSessions row's login is not text.");
     expect(() => decodePageSession({ ...ROW, name: 3 })).toThrow("A pageSessions row's name is not text.");
     expect(() => decodePageSession({ ...ROW, enabled: true })).toThrow("A pageSessions row's enabled is not a number.");
+    // A relayed sign-in keeps the environment and device it came through, both or neither.
+    expect(decodePageSession({ ...ROW, via: '{"environment":"env-m","device":"abcd1234"}' }).via).toEqual({ environment: 'env-m', device: 'abcd1234' });
+    expect(() => decodePageSession({ ...ROW, via: '{"environment":"env-m"}' })).toThrow(/via/);
   });
 });
 
@@ -49,8 +52,8 @@ describe('AccessQueries', () => {
     access.savePageSession('a', 100);
     access.savePageSession('b', 200, { label: 'Android · Chrome', host: 'pc.example.com', login: 'someone@example.com' });
     expect(access.pageSessions()).toEqual([
-      { hash: 'b', createdAt: 200, usedAt: 200, label: 'Android · Chrome', host: 'pc.example.com', login: 'someone@example.com', pageOrigin: null, name: null, enabled: true },
-      { hash: 'a', createdAt: 100, usedAt: 100, label: '', host: null, login: null, pageOrigin: null, name: null, enabled: true },
+      { hash: 'b', createdAt: 200, usedAt: 200, label: 'Android · Chrome', host: 'pc.example.com', login: 'someone@example.com', pageOrigin: null, via: null, name: null, enabled: true },
+      { hash: 'a', createdAt: 100, usedAt: 100, label: '', host: null, login: null, pageOrigin: null, via: null, name: null, enabled: true },
     ]);
   });
 

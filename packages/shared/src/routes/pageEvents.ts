@@ -61,6 +61,12 @@ const settings = objectOf<PageSettings>({
   background: absentOr(objectOf<PageBackgrounds>({ light: pageBackground, dark: pageBackground })),
 });
 
+/** An environment another one holds a pairing with: its ID and its page address. */
+export interface PairedEnvironment {
+  id: string;
+  address: string;
+}
+
 /** The server's whole state for the stream's window: on each new stream, and again when its scope changes. */
 export interface Hello {
   protocol?: number;
@@ -74,6 +80,8 @@ export interface Hello {
   header?: PageHeader;
   /** The projects the environment runs, which the selector's menu lists; absent from an older server. */
   projects?: ProjectEntry[];
+  /** The environments this one holds a pairing with, which its own page also reaches (multi-environment.md § Auto pairing); absent from an older server. */
+  paired?: PairedEnvironment[];
   scope?: ScopeView | null;
   sessions?: SessionView[];
   items?: ItemView[];
@@ -98,6 +106,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     groups: absentOr(arrayOf(pageGroupSchema)),
     header: absentOr(pageHeaderSchema),
     projects: absentOr(arrayOf(projectEntrySchema)),
+    paired: absentOr(arrayOf(objectOf<PairedEnvironment>({ id: stringSchema, address: stringSchema }))),
     scope: absentOr(nullOr(scopeSchema)),
     sessions: absentOr(arrayOf(sessionSchema)),
     items: absentOr(arrayOf(itemSchema)),

@@ -16,6 +16,12 @@ import type { PageConsole } from './sessions/console.js';
 
 export interface PageAppDeps {
   access: Store['access'];
+  /** The page's sign-ins, when the caller made them (`newPageAccess`); made here without. */
+  pageAccess?: PageAccess;
+  /** The machine name of the environment whose relay gave a sign-in, which Devices names. */
+  relayedBy?(environment: string): string;
+  /** Takes the router's way to end a sign-in's open pages, for sign-ins ended outside a page route. */
+  attachEndSignIn?(end: (signIn: string) => void): void;
   /** The link routes other environments call; none without it. */
   link?: PageRoutes['link'];
   /** This environment's ID. */
@@ -40,6 +46,20 @@ export interface PageAppDeps {
   iframeEnabled(): boolean;
 }
 
+/** The page's sign-ins; only this environment's own pages hear of a new device, since Devices lists it only on this computer. */
+export function newPageAccess(deps: Pick<PageAppDeps, 'access' | 'now' | 'scopes' | 'pageEvents'>): PageAccess {
+  return new PageAccess(deps.access, deps.now, (id) => {
+    for (const key of deps.pageEvents.pages()) {
+      const signIn = deps.scopes.signInOf(key);
+      const session = signIn === null ? null : deps.access.pageSession(signIn);
+
+      if (session !== null && session.pageOrigin === null) {
+        deps.pageEvents.notify(key, DEVICE_PAIRED, { id });
+      }
+    }
+  });
+}
+
 /**
  * The page port: a page's sign-in and its stream's page key, opened and closed with its scope, alert target and
  * notices; its console; the remote devices let in; and the page's own URL once served.
@@ -55,17 +75,9 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
     },
     conversation: (key, write) => deps.pageEvents.open(key, write),
     page: {
-      // Only this environment's own pages hear of a new device; Devices lists it only where it lists devices, on this computer.
-      access: new PageAccess(deps.access, deps.now, (id) => {
-        for (const key of deps.pageEvents.pages()) {
-          const signIn = scopes.signInOf(key);
-          const session = signIn === null ? null : deps.access.pageSession(signIn);
-
-          if (session !== null && session.pageOrigin === null) {
-            deps.pageEvents.notify(key, DEVICE_PAIRED, { id });
-          }
-        }
-      }),
+      access: deps.pageAccess ?? newPageAccess(deps),
+      ...(deps.relayedBy === undefined ? {} : { relayedBy: deps.relayedBy }),
+      ...(deps.attachEndSignIn === undefined ? {} : { attachEndSignIn: deps.attachEndSignIn }),
       ...(deps.environment === undefined ? {} : { environment: deps.environment }),
       ...(deps.icon === undefined ? {} : { icon: deps.icon }),
       remote: () => deps.remote.current(),

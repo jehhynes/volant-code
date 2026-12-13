@@ -138,6 +138,13 @@ export class Connection {
     this.#drop();
     this.#attempts = 0;
     this.#clearRetry();
+
+    // Signed out, as before pairing: it connects again, and a failed attempt waits its turn as any lost connection's does.
+    if (this.#stopped()) {
+      this.#set('connecting');
+      this.#startGrace();
+    }
+
     this.#attempt();
   }
 

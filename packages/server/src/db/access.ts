@@ -1,4 +1,18 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
+import { json, optional } from './columns.js';
+
+/**
+ * Where a sign-in was relayed from (auto pairing): the environment whose page asked for its code, and the device's ID in that environment's
+ * Devices; null for a sign-in paired by hand.
+ */
+export interface Via {
+  environment: string;
+  device: string;
+}
+
+const viaColumn = optional(
+  json((value): value is Via => typeof value === 'object' && value !== null && Object.keys(value).length === 2 && typeof (value as Via).environment === 'string' && typeof (value as Via).device === 'string', 'an environment and a device ID'),
+);
 
 /**
  * The device a web page sign-in belongs to: its name, the remote host and login a paired device came through, null on this computer, and the
@@ -9,6 +23,7 @@ export interface PageDevice {
   host: string | null;
   login: string | null;
   pageOrigin?: string | null;
+  via?: Via | null;
 }
 
 /**
@@ -17,6 +32,7 @@ export interface PageDevice {
  */
 export interface PageSession extends PageDevice {
   pageOrigin: string | null;
+  via: Via | null;
   hash: string;
   createdAt: number;
   usedAt: number;
@@ -24,7 +40,7 @@ export interface PageSession extends PageDevice {
   enabled: boolean;
 }
 
-const COLUMNS = 'hash, createdAt, usedAt, label, host, login, pageOrigin';
+const COLUMNS = 'hash, createdAt, usedAt, label, host, login, pageOrigin, via';
 const READ = `${COLUMNS}, name, enabled`;
 /** The order the device list shows and trimming keeps: the sign-in used last first. */
 const NEWEST = 'usedAt DESC, createdAt DESC';
@@ -59,6 +75,7 @@ export function decodePageSession(row: Record<string, unknown>): PageSession {
     host: optionalText('host'),
     login: optionalText('login'),
     pageOrigin: row['pageOrigin'] === undefined ? null : optionalText('pageOrigin'),
+    via: row['via'] === undefined ? null : viaColumn.read(row['via'], 'pageSessions', 'via'),
     name: optionalText('name'),
     enabled: time('enabled') !== 0,
   };
@@ -79,7 +96,7 @@ export class AccessQueries {
   constructor(db: DatabaseSync) {
     this.#get = db.prepare(`SELECT ${READ} FROM pageSessions WHERE hash = ?`);
     this.#list = db.prepare(`SELECT ${READ} FROM pageSessions ORDER BY ${NEWEST}`);
-    this.#save = db.prepare(`INSERT INTO pageSessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (hash) DO UPDATE SET usedAt = excluded.usedAt`);
+    this.#save = db.prepare(`INSERT INTO pageSessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (hash) DO UPDATE SET usedAt = excluded.usedAt`);
     this.#rename = db.prepare('UPDATE pageSessions SET label = ? WHERE hash = ? AND label = ?');
     this.#name = db.prepare('UPDATE pageSessions SET name = ? WHERE hash = ?');
     this.#enable = db.prepare('UPDATE pageSessions SET enabled = ? WHERE hash = ?');
@@ -102,7 +119,7 @@ export class AccessQueries {
 
   /** Stores a sign-in with its device, or for one already stored only the time it was last used. */
   savePageSession(hash: string, at: number, device: PageDevice = { label: '', host: null, login: null }): void {
-    this.#save.run(hash, at, at, device.label, device.host, device.login, device.pageOrigin ?? null);
+    this.#save.run(hash, at, at, device.label, device.host, device.login, device.pageOrigin ?? null, viaColumn.write(device.via ?? null));
   }
 
   /** Renames a sign-in's device from `from` to `to`; false when it has another name by then, or no sign-in has the hash. */

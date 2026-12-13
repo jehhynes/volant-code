@@ -1,11 +1,22 @@
-// The link between environments (docs/multi-environment.md § The link between servers): the three routes one server calls on a managing
-// environment, through `tailscale serve`, and the page's local-only commands that pair environments, list the links and end them.
+// The link between environments (docs/multi-environment.md § The link between servers): the routes one server calls on another through
+// `tailscale serve`, and the page's local-only commands that pair environments, list the links and end them.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { protocolSchema } from './pageRoutes.js';
 import type { Protocol } from './pageRoutes.js';
-import { arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
 import type { Schema } from './schema.js';
+
+/** An environment's page address as the operator typed it, as an origin: `https://` and a host name with no port, path or query; null otherwise. */
+export function environmentAddress(typed: string): string | null {
+  try {
+    const url = new URL(typed.trim().includes('://') ? typed.trim() : `https://${typed.trim()}`);
+
+    return url.protocol === 'https:' && url.port === '' && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && (url.pathname === '/' || url.pathname === '/page/' || url.pathname === '/page') ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A link route's body: at most this many bytes. */
 export const LINK_BODY_BYTES = 16 * 1024;
@@ -17,14 +28,17 @@ const textOf = (max: number): Schema<string> => ({ parse: (value) => (typeof val
 const id = textOf(100);
 const hex64: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value) ? { value } : { error: 'Expected 64 hex characters.' }) };
 
-/** `POST /v1/link/pair`: another environment exchanges a link code this environment gave out for a token and a secret. */
+/**
+ * `POST /v1/link/pair`: another environment exchanges a link code this environment gave out for a token and a secret. A pairing by address
+ * names no project and no managing environment, and keeps the ID this environment answers.
+ */
 export interface LinkPairInput {
   code: string;
   /** The pairing environment's ID. */
   environment: string;
-  /** The ID of the managing environment it means to pair with, as its settings' `managedBy` names it. */
-  manager: string;
-  project: string;
+  /** The ID of the managing environment it means to pair with, as its settings' `managedBy` names it; absent for a pairing by address. */
+  manager?: string | undefined;
+  project?: string | undefined;
   protocol: Protocol;
 }
 
@@ -39,7 +53,7 @@ export interface LinkPaired {
 export const LINK_PAIR = {
   method: 'POST',
   path: '/v1/link/pair',
-  input: objectOf<LinkPairInput>({ code: textOf(20), environment: id, manager: id, project: textOf(100), protocol: protocolSchema }),
+  input: objectOf<LinkPairInput>({ code: textOf(20), environment: id, manager: absentOr(id), project: absentOr(textOf(100)), protocol: protocolSchema }),
   response: objectOf<LinkPaired>({ environment: stringSchema, protocol: protocolSchema, token: hex64, secret: hex64, projects: arrayOf(stringSchema) }),
   // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
   access: { scope: 'none', localOnly: false },
@@ -117,8 +131,62 @@ export const LINK_NOTICE = {
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<NoticeInput, NoticeAnswer, 'POST'>;
 
+const deviceId: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[0-9a-f]{8}$/.test(value) ? { value } : { error: 'Expected a device ID.' }) };
+
+/**
+ * `POST /v1/link/pair-code`: an environment paired with this one asks for a device pairing code for one of its devices, `device` its ID in
+ * that environment's Devices; answered only while this environment's `web.autoPair` is on.
+ */
+export interface LinkPairCodeInput {
+  token: string;
+  /** This environment's ID, as the caller's pairing names it. */
+  manager: string;
+  device: string;
+  protocol: Protocol;
+}
+
+export const LINK_PAIR_CODE = {
+  method: 'POST',
+  path: '/v1/link/pair-code',
+  input: objectOf<LinkPairCodeInput>({ token: hex64, manager: id, device: deviceId, protocol: protocolSchema }),
+  response: objectOf<{ code: string; expiresAt: number }>({ code: stringSchema, expiresAt: numberSchema }),
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_TIMEOUT_MS,
+} satisfies Route<LinkPairCodeInput, { code: string; expiresAt: number }, 'POST'>;
+
+/**
+ * `POST /v1/link/devices`: an environment that gave sign-ins through this one's relay asks whether each of those devices is still on here.
+ * `proof` is `devicesProof` under the pairing's secret.
+ */
+export interface LinkDevicesInput {
+  /** The asking environment's ID. */
+  environment: string;
+  /** Device IDs in this environment's Devices. */
+  devices: string[];
+  proof: string;
+  protocol: Protocol;
+}
+
+/** A device's state in Devices: turned on, turned off, or no sign-in has its ID. */
+export type RelayedDeviceState = 'on' | 'off' | 'gone';
+
+export interface LinkDevicesAnswer {
+  devices: { id: string; state: RelayedDeviceState }[];
+}
+
+export const LINK_DEVICES = {
+  method: 'POST',
+  path: '/v1/link/devices',
+  input: objectOf<LinkDevicesInput>({ environment: id, devices: arrayOf(deviceId), proof: hex64, protocol: protocolSchema }),
+  response: objectOf<LinkDevicesAnswer>({ devices: arrayOf(objectOf<{ id: string; state: RelayedDeviceState }>({ id: deviceId, state: oneOf('on', 'off', 'gone') })) }),
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, and the proof the pairing.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_TIMEOUT_MS,
+} satisfies Route<LinkDevicesInput, LinkDevicesAnswer, 'POST'>;
+
 /** The paths of the link routes, which the page port answers before a page's sign-in. */
-export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path];
+export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path];
 
 /** A link code for another environment: the code, the host it pairs through, the projects it covers and when it stops working. */
 export interface LinkCode {
@@ -152,14 +220,23 @@ export interface LinkPeerView {
   lastError: string | null;
 }
 
+/** An environment this environment holds a pairing with, for a project's notices or by address: its ID, address and projects. */
+export interface LinkPairingView {
+  environment: string;
+  address: string;
+  projects: string[];
+  pairedAt: number;
+}
+
 export interface LinksView {
   grants: LinkGrantView[];
   peers: LinkPeerView[];
+  paired: LinkPairingView[];
 }
 
 const nothing: Schema<Record<string, never>> = { parse: () => ({ value: {} }) };
 
-/** A new link code for the projects this environment manages; 409 while remote access is off or it manages none. */
+/** A new link code, covering the projects this environment manages, none or more; 409 while remote access is off. */
 export const LINK_CODE: Route<Record<string, never>, LinkCode> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}link-code`,
@@ -177,6 +254,7 @@ export const LINKS: Route<Record<string, never>, LinksView> = {
   response: objectOf<LinksView>({
     grants: arrayOf(objectOf<LinkGrantView>({ environment: stringSchema, machine: stringSchema, login: nullOr(stringSchema), projects: arrayOf(stringSchema), createdAt: numberSchema, usedAt: numberSchema })),
     peers: arrayOf(objectOf<LinkPeerView>({ project: stringSchema, manager: stringSchema, address: nullOr(stringSchema), paired: booleanSchema, waiting: numberSchema, waitingSince: nullOr(numberSchema), lastError: nullOr(stringSchema) })),
+    paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, address: stringSchema, projects: arrayOf(stringSchema), pairedAt: numberSchema })),
   }),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
@@ -207,6 +285,26 @@ export const LINK_FORGET: Route<{ project: string }, LinksView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}link-forget`,
   input: expecting('Expected {pageKey, project}.', objectOf<{ project: string }>({ project: textOf(100) })),
+  response: LINKS.response,
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** Pairs this environment with the environment at `address`, outside any project, by a link code from that environment's Devices. */
+export const LINK_PAIR_AT: Route<{ address: string; code: string }, LinksView> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}link-pair-at`,
+  input: expecting('Expected {pageKey, address, code}.', objectOf<{ address: string; code: string }>({ address: textOf(300), code: textOf(20) })),
+  response: LINKS.response,
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: 2 * COMMAND_MS,
+};
+
+/** Forgets this environment's pairing with the environment `environment`, whatever it was made for. */
+export const LINK_FORGET_ENVIRONMENT: Route<{ environment: string }, LinksView> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}link-forget-environment`,
+  input: expecting('Expected {pageKey, environment}.', objectOf<{ environment: string }>({ environment: id })),
   response: LINKS.response,
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,

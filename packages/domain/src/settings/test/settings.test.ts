@@ -92,7 +92,7 @@ describe('parseSettings', () => {
         schedules: {},
         projects: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
       },
       warnings: [],
     });
@@ -149,7 +149,7 @@ describe('parseSettings', () => {
         projects: PROJECT_SETTINGS,
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       },
       warnings: [],
     });

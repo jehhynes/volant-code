@@ -1,5 +1,5 @@
 import qrcode from 'qrcode-generator';
-import { DEVICE_NAME_CHARS, deviceName } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_NAME_CHARS, deviceName, relayedSwitch } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { WEB_FIELDS } from '@volant/domain/settings/sections';
 import { timeAt } from '@volant/shared/time';
@@ -13,7 +13,7 @@ function devicesFields(): Section[] {
   return [
     { heading: 'Paired devices', block: 'devices', fields: [] },
     { heading: 'Paired environments', block: 'links', fields: [] },
-    { heading: 'Remote access', fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale')] },
+    { heading: 'Remote access', fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale'), declaredAt(WEB_FIELDS, 'web', 'autoPair')] },
     { heading: 'Advanced', advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'allowedHosts'), declaredAt(WEB_FIELDS, 'web', 'allowedLogins')] },
   ];
 }
@@ -75,19 +75,26 @@ function DeviceNameField({ device, text, on }: { device: DeviceView; text: strin
   );
 }
 
-/** A device's On switch: off limits, with why, for the device in use. */
-function DeviceSwitch({ device, busy, on }: { device: DeviceView; busy: boolean; on: Handlers }) {
+/** Why a device turned off here is also turned off where it paired through this environment. */
+const RELAYS = 'Turns it off here, and within an hour on the environments it paired with through this one.';
+
+/**
+ * A device's On switch: off limits, with why, for the device in use and for a device relayed through another environment, whose Devices list
+ * turns it on or off. `relays` while this environment holds a pairing another environment may have relayed this device's sign-in through.
+ */
+function DeviceSwitch({ device, busy, relays, on }: { device: DeviceView; busy: boolean; relays: boolean; on: Handlers }) {
   const name = deviceName(device);
+  const title = device.current ? OWN_DEVICE : device.via !== null ? relayedSwitch(device.via) : `${name} is ${device.enabled ? 'on' : 'off'}${relays ? `. ${RELAYS}` : ''}`;
 
   return (
-    <label class="settings-switch settings-harness-switch" title={device.current ? OWN_DEVICE : device.enabled ? `${name} is on` : `${name} is off`}>
+    <label class="settings-switch settings-harness-switch" title={title}>
       <input
         type="checkbox"
         role="switch"
         checked={device.enabled}
-        disabled={busy || device.current}
+        disabled={busy || device.current || device.via !== null}
         aria-label={`${name} on`}
-        aria-describedby={device.current ? `device-${device.id}-own` : undefined}
+        aria-describedby={device.current || device.via !== null ? `device-${device.id}-own` : undefined}
         onChange={(event) => on.enableDevice(device.id, (event.currentTarget as HTMLInputElement).checked)}
       />
       <span class="settings-switch-track" aria-hidden="true"></span>
@@ -201,7 +208,7 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
  * The Devices page's paired devices: each with its name and Rename, where it signs in from, when it was last used, its On switch and Sign
  * out; then Pair a device…, whose dialog shows a new link's QR code and code.
  */
-export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {
+export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteView; relays?: boolean; on: Handlers }) {
   return (
     <div class="settings-devices" data-key="settings-devices">
       {remote.devices === null ? (
@@ -224,15 +231,15 @@ export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers 
                 <span class="device-detail">
                   {one.name === null || one.label === '' ? '' : `${one.label} · `}
                   {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`}
-                  {one.pageOrigin === null ? '' : ` · for the page at ${one.pageOrigin}`} · {one.enabled ? '' : 'turned off · '}last used {timeAt(one.usedAt, Date.now())}
+                  {one.via !== null ? ` · via ${one.via}` : one.pageOrigin === null ? '' : ` · for the page at ${one.pageOrigin}`} · {one.enabled ? '' : 'turned off · '}last used {timeAt(one.usedAt, Date.now())}
                 </span>
-                {one.current ? (
+                {one.current || one.via !== null ? (
                   <span class="device-own" id={`device-${one.id}-own`}>
-                    {OWN_DEVICE}
+                    {one.current ? OWN_DEVICE : relayedSwitch(one.via!)}
                   </span>
                 ) : null}
               </span>
-              <DeviceSwitch device={one} busy={remote.busy} on={on} />
+              <DeviceSwitch device={one} busy={remote.busy} relays={relays} on={on} />
               {remote.naming?.id === one.id ? null : (
                 <button type="button" class="dialog-button device-rename" title="Give this device a name" disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
                   Rename

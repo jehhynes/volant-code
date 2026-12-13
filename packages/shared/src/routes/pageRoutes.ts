@@ -13,7 +13,7 @@ export interface Protocol {
 }
 
 /** This build's protocol, the page's and the server's alike. */
-export const PROTOCOL: Protocol = { version: 3, oldest: 3, capabilities: ['notice', 'start-elsewhere', 'start-choice', 'projects'] };
+export const PROTOCOL: Protocol = { version: 3, oldest: 3, capabilities: ['notice', 'start-elsewhere', 'start-choice', 'projects', 'auto-pair'] };
 
 export const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSchema, oldest: integerSchema, capabilities: arrayOf(stringSchema) });
 
@@ -79,6 +79,19 @@ export const PAGE_PAIR_PAGE = {
   access: { scope: 'none', localOnly: false },
   timeoutMs: 10_000,
 } satisfies Route<{ code: string }, PagePaired, 'POST'>;
+
+/**
+ * Asks the page's own environment for a pairing code from the environment `environment`, which it holds a pairing with, for this page's device
+ * (multi-environment.md § Auto pairing); the page redeems it with `PAGE_PAIR_PAGE`.
+ */
+export const PAGE_PAIR_CODE: Route<{ environment: string }, { code: string }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-pair-code`,
+  input: expecting('Expected {pageKey, environment}.', objectOf<{ environment: string }>({ environment: stringSchema })),
+  response: objectOf<{ code: string }>({ code: stringSchema }),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
+  timeoutMs: 30_000,
+};
 
 /** Sets the icon every device shows for this environment. */
 export const ENVIRONMENT_ICON: Route<{ icon: EnvironmentIcon }, { done: true }> = {

@@ -243,7 +243,7 @@ describe('Settings › Projects', () => {
   it('pairs a project managed elsewhere by a code from its managing environment, shows its waiting notices, and forgets the pairing', async () => {
     const peer = { project: 'acme-storefront', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 2, waitingSince: null, lastError: null };
 
-    links['links'] = { status: 200, body: { grants: [], peers: [peer] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [peer], paired: [] } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
     await projectPage('acme-storefront');
 
@@ -268,8 +268,8 @@ describe('Settings › Projects', () => {
     expect(block().querySelector('.settings-error')?.textContent).toBe('That code is wrong or has expired.');
     expect(block().querySelector<HTMLInputElement>('input')?.value).toBe('abcd-efgh');
 
-    links['link-pair'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }] } };
-    links['links'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }] } };
+    links['link-pair'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }], paired: [] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }], paired: [] } };
     press('Pair');
     await vi.advanceTimersByTimeAsync(0);
     expect([...block().querySelectorAll('.settings-help')].map((one) => one.textContent)).toEqual([`Paired with environment ${OTHER.id} at ${OTHER.address}, which is told of the work started here.`]);
@@ -277,8 +277,8 @@ describe('Settings › Projects', () => {
     // Pairing changes nothing in settings.json.
     expect(host.querySelector('.settings-bar')).toBeNull();
 
-    links['link-forget'] = { status: 200, body: { grants: [], peers: [peer] } };
-    links['links'] = { status: 200, body: { grants: [], peers: [peer] } };
+    links['link-forget'] = { status: 200, body: { grants: [], peers: [peer], paired: [] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [peer], paired: [] } };
     press('Forget pairing');
     await vi.advanceTimersByTimeAsync(0);
     expect(posts.filter((one) => one.name === 'link-forget').map((one) => one.body)).toEqual([{ project: 'acme-storefront' }]);
@@ -300,7 +300,7 @@ describe('Settings › Projects', () => {
     const block = () => host.querySelector('[data-key="settings-project-link"]')!;
 
     expect(block().querySelector('.settings-error')?.textContent).toBe('The store is busy.');
-    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme-storefront', manager: OTHER.id, address: OTHER.address, paired: true, waiting: 0, waitingSince: null, lastError: null }] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme-storefront', manager: OTHER.id, address: OTHER.address, paired: true, waiting: 0, waitingSince: null, lastError: null }], paired: [] } };
     press('Try again');
     await vi.advanceTimersByTimeAsync(0);
     expect(block().querySelector('.settings-help')?.textContent).toMatch(/^Paired with environment/);

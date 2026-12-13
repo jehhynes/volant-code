@@ -297,6 +297,20 @@ describe('the page connection', () => {
     expect([out.connection.state, out.connection.deviceOff]).toEqual(['signedOut', false]);
   });
 
+  it('connects again from signed out on Retry, as after pairing, and a failed first ping waits its turn rather than stopping', async () => {
+    const out = rig([{ build: 'b1', signedIn: false }, 'down', { build: 'b1', signedIn: true }]);
+
+    out.connection.start();
+    out.last().emit('error');
+    await out.advance(BACKOFF_MS[0]!);
+    expect(out.connection.state).toBe('signedOut');
+    out.connection.retryNow();
+    expect(out.connection.state).toBe('connecting');
+    await out.advance(BACKOFF_MS[0]!);
+    out.last().emit('hello');
+    expect([out.connection.state, out.asked]).toEqual(['live', ['/page/ping', '/page/ping', '/page/ping']]);
+  });
+
   it('ignores a malformed ping and reconnects without offering its build as an update', async () => {
     const { connection, streams, last, advance } = rig([{ build: 'b2' }, { build: 'b1', signedIn: true }]);
 

@@ -2,6 +2,7 @@
 // announced as the `event` moment, once every slice it changes is written and a `hello`'s work item has its kept tabs and its route's tab back.
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@volant/shared/routes/pageEvents';
+import type { PairedEnvironment } from '@volant/shared/routes/pageEvents';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Environment } from '../connection/environment.js';
@@ -60,6 +61,8 @@ export interface StreamOwners {
   readonly choice: Pick<TabChoice, 'giveWay'>;
   /** Shows the tab the route waiting names for the work item shown (workItemTabs.ts). */
   routeTab(): void;
+  /** The environments the page's own environment lists as paired with it, from its `hello` (environmentsDialog.tsx). */
+  paired?(paired: readonly PairedEnvironment[]): void;
 }
 
 /**
@@ -142,6 +145,11 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning.
       if (type === 'settings-reloaded') {
         void settings.reload();
+      }
+
+      // The environments it holds a pairing with, which the page reaches too.
+      if (data.type === 'hello') {
+        owners.paired?.(data.paired ?? []);
       }
 
       // A device paired: Devices closes its pairing dialog and shows the device.

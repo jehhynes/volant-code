@@ -1,10 +1,15 @@
 // The Environments dialog (docs/multi-environment.md § The web UI): the environments this page reaches, each with its state, adding one by its
 // address and a pairing code from it, typed or read from its Pair a device's QR code, and removing one. It sits outside Settings, so a paired
-// device reaches it.
+// device reaches it. It also reaches the environments the page's own environment lists as paired with it, and asks that environment for a
+// pairing code from one it is not signed in to (multi-environment.md § Auto pairing).
+import type { PairedEnvironment } from '@volant/shared/routes/pageEvents';
+import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
+import { REFUSAL } from '@volant/shared/routes/route';
 import type { ConnectionView } from '../connection/connectionView.js';
-import { environmentAddress, keepEnvironments, pairEnvironment, pairingLink } from '../connection/deviceEnvironments.js';
+import { environmentAddress, keepEnvironments, keptEnvironments, pairEnvironment, pairingLink } from '../connection/deviceEnvironments.js';
 import type { EnvironmentStorage } from '../connection/deviceEnvironments.js';
-import type { PageEnvironments } from '../connection/environments.js';
+import { environmentName, otherEnvironment } from '../connection/environment.js';
+import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
@@ -23,15 +28,22 @@ interface EnvironmentsForm {
   readonly scanning: boolean;
   /** Whether the address and code came from a QR code just read. */
   readonly scanned: boolean;
+  /** The environments the page's own environment lists as paired with it, from its last `hello`. */
+  readonly listed: readonly PairedEnvironment[];
+  /** Each listed environment's pairing through the page's own environment, by address, while it runs or once it failed. */
+  readonly relays: Readonly<Record<string, Relay>>;
 }
 
-const EMPTY: EnvironmentsForm = { address: '', code: '', busy: false, error: null, camera: false, scanning: false, scanned: false };
+/** A pairing through the page's own environment: asking for its code, or why it failed, `off` when the environment has auto pairing off. */
+export type Relay = { readonly asking: true } | { readonly error: string; readonly off: boolean };
+
+const EMPTY: EnvironmentsForm = { address: '', code: '', busy: false, error: null, camera: false, scanning: false, scanned: false, listed: [], relays: {} };
 
 /** Why a QR code read is not taken. */
 export const NOT_PAIRING = 'This QR code is not a pairing code from Volant Code. Scan the one in Pair a device.';
 
-/** What an environment's connection says to the operator, with what fixes it. */
-export function environmentState(view: ConnectionView): string {
+/** What an environment's connection says to the operator, with what fixes it; `listed` for one the page's own environment lists, which is not removed here. */
+export function environmentState(view: ConnectionView, listed = false): string {
   switch (view.state) {
     case 'live':
       return 'Connected';
@@ -41,7 +53,7 @@ export function environmentState(view: ConnectionView): string {
     case 'offline':
       return 'Not reachable: check that the computer is on and Volant Code runs there.';
     case 'signedOut':
-      return view.deviceOff === true ? 'Turned off: turn this device on in Settings › Devices on that computer.' : 'Not signed in: remove it and add it again with a new code.';
+      return view.deviceOff === true ? 'Turned off: turn this device on in Settings › Devices on that computer.' : listed ? 'Not signed in: add it with a new code.' : 'Not signed in: remove it and add it again with a new code.';
     case 'incompatible':
       return view.outdated === 'page' ? 'Runs a newer Volant Code: update Volant Code on this computer.' : 'Runs an older Volant Code: update Volant Code on that computer.';
     case 'otherEnvironment':
@@ -49,10 +61,102 @@ export function environmentState(view: ConnectionView): string {
   }
 }
 
-/** Adds the `environmentsDialog` slice: the add form's address, code and pairing, and its scan. */
-export function environmentsDialog(store: Store, deps: { environments: PageEnvironments; storage: EnvironmentStorage; requests: RequestDeps; dialogs: HeaderDialog; camera: Camera; removed?: (address: string) => void }) {
+/** What the dialog needs of the page's environments. */
+type Environments = Pick<PageEnvironments, 'all' | 'of' | 'byId' | 'add' | 'remove' | 'own' | 'subscribe'>;
+
+/**
+ * Adds the `environmentsDialog` slice: the add form's address, code and pairing, and its scan; and the environments the page's own environment
+ * lists, with each pairing through it.
+ */
+export function environmentsDialog(store: Store, deps: { environments: Environments; storage: EnvironmentStorage; requests: RequestDeps; dialogs: HeaderDialog; camera: Camera; removed?: (address: string) => void }) {
   const slice = store.own<'environmentsDialog', EnvironmentsForm>('environmentsDialog', EMPTY);
-  const keep = (): void => keepEnvironments(deps.storage, deps.environments.all().map((one) => one.environment));
+  const own = deps.environments.own;
+  /** The addresses this device keeps, which it added itself. */
+  const kept = (): Set<string> => new Set(keptEnvironments(deps.storage).map((one) => one.address));
+  const idOf = (client: Pick<EnvironmentClient, 'environment' | 'link'>): string | null => client.link.id() ?? client.environment.id;
+  /** Whether the page's own environment lists this one. */
+  const listed = (client: Pick<EnvironmentClient, 'environment' | 'link'>): boolean => !client.environment.own && slice.get().listed.some((one) => one.id === idOf(client) || one.address === client.environment.address);
+  /** Whether the page's own environment lists this environment at this address, the one it proves, so a relayed code may go there. */
+  const relayable = (client: Pick<EnvironmentClient, 'environment' | 'link'>): boolean => slice.get().listed.some((one) => one.id === idOf(client) && one.address === client.environment.address);
+  // A listed environment is never kept on the device; one the device added stays kept while it is also listed.
+  const keep = (): void => {
+    const added = kept();
+
+    keepEnvironments(deps.storage, deps.environments.all().filter((one) => !listed(one) || added.has(one.environment.address)).map((one) => one.environment));
+  };
+  const setRelay = (address: string, relay: Relay | null): void => {
+    const { [address]: _dropped, ...others } = slice.get().relays;
+
+    slice.set({ ...slice.get(), relays: relay === null ? others : { ...others, [address]: relay } });
+  };
+  // The listed environments asked for a code in their current signed-out state, by address; one live again may be asked again.
+  const asked = new Set<string>();
+
+  /** Asks the page's own environment for a code from `client`'s environment and pairs this page with it, then reaches it again. */
+  const relay = async (client: EnvironmentClient): Promise<void> => {
+    const address = client.environment.address;
+    const id = idOf(client);
+
+    if (id === null) {
+      return;
+    }
+
+    setRelay(address, { asking: true });
+
+    const answer = await own.callRoute(PAGE_PAIR_CODE, { environment: id });
+
+    // Unlisted or moved meanwhile: its answer is dropped.
+    if (!relayable(client) || deps.environments.of(address) !== client) {
+      setRelay(address, null);
+      return;
+    }
+
+    if ('failed' in answer) {
+      const said = answer.failed.body['error'];
+
+      setRelay(address, { error: typeof said === 'string' ? said : `${environmentName(own.environment)} did not answer.`, off: answer.failed.body['code'] === REFUSAL.autoPairOff });
+      return;
+    }
+
+    const paired = await pairEnvironment(deps.requests, address, answer.value.code);
+
+    if (deps.environments.of(address) !== client) {
+      return;
+    }
+
+    if ('error' in paired) {
+      setRelay(address, { error: paired.error, off: false });
+      return;
+    }
+
+    setRelay(address, null);
+    client.link.retryNow();
+  };
+
+  /** Asks once per signed-out state for each listed environment that is signed out, not turned off, while both it and the page's own name `auto-pair`. */
+  const consider = (): void => {
+    for (const client of deps.environments.all()) {
+      const address = client.environment.address;
+      const view = client.link.view();
+
+      if (view.state === 'live') {
+        asked.delete(address);
+      }
+
+      if (!relayable(client) || view.state !== 'signedOut' || view.deviceOff === true || asked.has(address)) {
+        continue;
+      }
+
+      if (own.link.state() !== 'live' || !own.link.capabilities().includes('auto-pair') || !client.link.capabilities().includes('auto-pair')) {
+        continue;
+      }
+
+      asked.add(address);
+      void relay(client);
+    }
+  };
+
+  deps.environments.subscribe(consider);
 
   /** Pairs with the environment at the address in the form by its code, and reaches it from now on. */
   const add = async (): Promise<void> => {
@@ -68,7 +172,10 @@ export function environmentsDialog(store: Store, deps: { environments: PageEnvir
       return;
     }
 
-    if (deps.environments.of(address) !== null) {
+    const reached = deps.environments.of(address);
+
+    // An environment the page reaches but is not signed in to pairs again and connects again.
+    if (reached !== null && reached.link.state() !== 'signedOut') {
       slice.set({ ...slice.get(), error: `This page already reaches ${address}.` });
       return;
     }
@@ -82,6 +189,14 @@ export function environmentsDialog(store: Store, deps: { environments: PageEnvir
       return;
     }
 
+    if (reached !== null) {
+      setRelay(address, null);
+      reached.link.retryNow();
+      keep();
+      slice.set({ ...slice.get(), address: '', code: '', busy: false, error: null, scanned: false });
+      return;
+    }
+
     // One environment shows once: one that answers at a second address, or the page's own, is not added again.
     const known = paired.environment.id === null ? null : deps.environments.byId(paired.environment.id);
 
@@ -92,16 +207,69 @@ export function environmentsDialog(store: Store, deps: { environments: PageEnvir
 
     deps.environments.add(paired.environment);
     keep();
-    slice.set({ ...EMPTY, camera: slice.get().camera });
+    slice.set({ ...slice.get(), address: '', code: '', busy: false, error: null, scanning: false, scanned: false });
   };
 
   return {
     get: slice.get,
     subscribe: slice.subscribe,
     camera: deps.camera,
+    /** Whether the page's own environment lists the environment, which the page then reaches without the device keeping it. */
+    listed,
+    /** The page's own environment's name, which a listed environment is reached through. */
+    through: (): string => environmentName(own.environment),
+    /**
+     * The environments the page's own environment lists, from its `hello`: each not reached yet is reached, and one only listed that the list
+     * dropped is no longer reached. The `127.0.0.1` page reaches no other environment.
+     */
+    paired: (paired: readonly PairedEnvironment[]): void => {
+      if (!own.environment.address.startsWith('https://')) {
+        return;
+      }
+
+      const before = slice.get().listed;
+      const now = paired.filter((one) => environmentAddress(one.address) === one.address && one.id !== own.link.id());
+      const added = kept();
+
+      slice.set({ ...slice.get(), listed: now });
+
+      for (const one of now) {
+        if ((deps.environments.byId(one.id) ?? deps.environments.of(one.address)) === null) {
+          deps.environments.add(otherEnvironment(one.address, one.id));
+        }
+      }
+
+      for (const one of before) {
+        const client = now.some((still) => still.id === one.id) ? null : (deps.environments.byId(one.id) ?? deps.environments.of(one.address));
+
+        if (client === null || client.environment.own) {
+          continue;
+        }
+
+        // Unlisted, it is asked again once listed again; one the device added stays, as before it was listed.
+        asked.delete(client.environment.address);
+        setRelay(client.environment.address, null);
+
+        if (!added.has(client.environment.address)) {
+          deps.environments.remove(client.environment.address);
+          deps.removed?.(client.environment.address);
+        }
+      }
+
+      consider();
+    },
+    /** Asks the page's own environment for a listed environment's code again, after a refusal. */
+    retryRelay: (address: string): void => {
+      const client = deps.environments.of(address);
+
+      if (client !== null && relayable(client) && !('asking' in (slice.get().relays[address] ?? {}))) {
+        asked.add(address);
+        void relay(client);
+      }
+    },
     /** Opens the dialog with an empty form, and shows Scan QR code… once the page finds a camera. */
     open: (): void => {
-      slice.set(EMPTY);
+      slice.set({ ...EMPTY, listed: slice.get().listed, relays: slice.get().relays });
       deps.dialogs.open('environments');
       void deps.camera.present().then((camera) => {
         if (camera) {
@@ -177,17 +345,38 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
       ) : (
         <>
           <ul class="environment-list">
-            {environments.all().map(({ environment, link }) => (
-              <li class="environment" data-environment={environment.address} key={environment.address}>
-                <span class="environment-address">{environment.address}{environment.own ? ' (this page)' : ''}</span>
-                <span class="dialog-note environment-state">{environmentState(link.view())}</span>
-                {environment.own ? null : (
-                  <button type="button" class="dialog-button danger" data-action="environment-remove" onClick={() => dialog.remove(environment.address)}>
-                    Remove
-                  </button>
-                )}
-              </li>
-            ))}
+            {environments.all().map((client) => {
+              const { environment, link } = client;
+              const listed = dialog.listed(client);
+              const relay = dialog.get().relays[environment.address];
+              const through = dialog.through();
+
+              return (
+                <li class="environment" data-environment={environment.address} key={environment.address}>
+                  <span class="environment-address" title={listed ? `Reached through ${through}. To stop reaching it, forget the pairing in Settings › Devices on ${through}.` : undefined}>
+                    {environment.address}
+                    {environment.own ? ' (this page)' : listed ? ` through ${through}` : ''}
+                  </span>
+                  {relay !== undefined && 'asking' in relay ? (
+                    <span class="dialog-note environment-state">Pairing through {through}…</span>
+                  ) : relay !== undefined ? (
+                    <span class="dialog-note environment-state environment-relay-error">
+                      {relay.error}{' '}
+                      <button type="button" class="dialog-button" data-action="environment-relay-retry" onClick={() => dialog.retryRelay(environment.address)}>
+                        Try again
+                      </button>
+                    </span>
+                  ) : (
+                    <span class="dialog-note environment-state">{environmentState(link.view(), listed)}</span>
+                  )}
+                  {environment.own || listed ? null : (
+                    <button type="button" class="dialog-button danger" data-action="environment-remove" onClick={() => dialog.remove(environment.address)}>
+                      Remove
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           <p class="dialog-detail">
             {camera ? "To add an environment, open Pair a device on that computer's own page, then scan its QR code, or give its address and code here." : "To add an environment, take a code from Pair a device on that computer's own page, then give its address and the code here."}
@@ -218,20 +407,33 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
   );
 }
 
-/** The list's notice for each added environment that is not live: its address, that its work items are hidden, what is wrong and what fixes it; none while all are. */
-export function EnvironmentNotices({ environments, open }: { environments: Pick<PageEnvironments, 'all'>; open(): void }) {
-  const failing = environments.all().filter(({ environment, link }) => !environment.own && !['live', 'connecting', 'reconnecting'].includes(link.view().state));
+/**
+ * The list's notice for each added environment that is not live: its address, that its work items are hidden, what is wrong and what fixes it;
+ * none while all are. A listed environment being paired through the page's own environment shows none, nor one whose auto pairing is off, which
+ * the dialog alone says; one whose pairing failed otherwise says why.
+ */
+export function EnvironmentNotices({ environments, open, dialog }: { environments: Pick<PageEnvironments, 'all'>; open(): void; dialog?: Pick<EnvironmentsDialog, 'get' | 'listed'> }) {
+  const relays = dialog?.get().relays ?? {};
+  const failing = environments.all().filter(({ environment, link }) => {
+    const relay = relays[environment.address];
+
+    return !environment.own && !['live', 'connecting', 'reconnecting'].includes(link.view().state) && (relay === undefined || (!('asking' in relay) && !relay.off));
+  });
 
   return failing.length === 0 ? null : (
     <ul class="environment-notices" aria-label="Environments">
-      {failing.map(({ environment, link }) => (
-        <li class="environment-notice" data-environment={environment.address} key={environment.address}>
-          <button type="button" class="link" data-action="environment-notice" onClick={open}>
-            {environment.address}
-          </button>
-          : its work items are not shown. {environmentState(link.view())}
-        </li>
-      ))}
+      {failing.map((client) => {
+        const relay = relays[client.environment.address];
+
+        return (
+          <li class="environment-notice" data-environment={client.environment.address} key={client.environment.address}>
+            <button type="button" class="link" data-action="environment-notice" onClick={open}>
+              {client.environment.address}
+            </button>
+            : its work items are not shown. {relay !== undefined && 'error' in relay ? relay.error : environmentState(client.link.view(), dialog?.listed(client as EnvironmentClient) ?? false)}
+          </li>
+        );
+      })}
     </ul>
   );
 }

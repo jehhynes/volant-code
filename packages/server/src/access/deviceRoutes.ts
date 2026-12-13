@@ -1,4 +1,4 @@
-import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR, relayedSwitch } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
@@ -18,13 +18,15 @@ export interface DeviceRoutesDeps {
   signInOf(key: string): string | null;
   /** Ends the open page streams of one sign-in, by its stored key, or of every sign-in. */
   endSignIn(signIn?: string): void;
+  /** The machine name, such as `desktop`, of the paired environment with this ID, whose relay gave a sign-in; its ID when it has no grant. */
+  relayedBy?(environment: string): string;
 }
 
 /**
  * The page's and `server.js web`'s routes that pair a device, list the signed-in devices and sign them out, and the page's that name a device and
  * turn it off or on; signing a device out or turning it off ends its open pages.
  */
-export function deviceRoutes({ access, remote, signInOf, endSignIn }: DeviceRoutesDeps): RouteHandler[] {
+export function deviceRoutes({ access, remote, signInOf, endSignIn, relayedBy = (environment) => environment }: DeviceRoutesDeps): RouteHandler[] {
   /** A pairing link for the first remote host, or why not while remote access is off. */
   const pairing = (): RouteReply<Pairing> => {
     const allowed = remote?.() ?? { hosts: [], logins: [] };
@@ -35,7 +37,7 @@ export function deviceRoutes({ access, remote, signInOf, endSignIn }: DeviceRout
   /** The remembered sign-ins, with `current` on the caller's own, by its stored key, or on none for null. */
   const devices = (current: string | null): RouteReply<{ devices: DeviceView[] }> => ({
     status: 200,
-    body: { devices: access.devices().map((one) => ({ ...one, current: current !== null && deviceId(current) === one.id })) },
+    body: { devices: access.devices().map(({ via, ...one }) => ({ ...one, via: via === null ? null : relayedBy(via.environment), current: current !== null && deviceId(current) === one.id })) },
   });
   /** Signs one device out by its ID and ends its open pages. */
   const revokeDevice = (id: string): RouteReply<{ revoked: number }> => {
@@ -65,6 +67,13 @@ export function deviceRoutes({ access, remote, signInOf, endSignIn }: DeviceRout
 
       if (hash === null) {
         return missing(id);
+      }
+
+      const via = access.devices().find((one) => one.id === deviceId(hash))?.via ?? null;
+
+      // A relayed device follows the Devices list of the environment that relayed it.
+      if (via !== null) {
+        return { status: 409, body: { error: relayedSwitch(relayedBy(via.environment)) } };
       }
 
       if (!enabled && hash === signInOf(key)) {

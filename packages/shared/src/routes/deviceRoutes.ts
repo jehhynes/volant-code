@@ -19,6 +19,9 @@ export const DEVICE_NAME_CHARS = 60;
 /** Why a device turned off in Devices may not use the page. */
 export const DEVICE_OFF = 'This device is turned off in Settings › Devices on the computer that runs Volant Code.';
 
+/** Why a relayed device's On switch is read-only here: `machine` is the environment whose relay gave its sign-in. */
+export const relayedSwitch = (machine: string): string => `Turned on or off in ${machine}'s Devices list, checked every hour.`;
+
 /** A device's name as lists show it: the operator's, else its label, else Unknown device. */
 export function deviceName(device: { name: string | null; label: string }): string {
   return device.name ?? (device.label === '' ? 'Unknown device' : device.label);
@@ -40,6 +43,11 @@ export interface DeviceView {
   login: string | null;
   /** The origin of another environment's page this sign-in serves; null for this environment's own page. */
   pageOrigin: string | null;
+  /**
+   * The machine name of the environment whose relay gave this sign-in, such as `desktop`, whose Devices list turns it on or off; null for a
+   * device paired by hand.
+   */
+  via: string | null;
   createdAt: number;
   usedAt: number;
   current: boolean;
@@ -65,7 +73,7 @@ export const DEVICES: Route<Record<string, never>, { devices: DeviceView[] }> = 
   input: nothing,
   response: objectOf<{ devices: DeviceView[] }>({
     devices: arrayOf(
-      objectOf<DeviceView>({ id: stringSchema, label: stringSchema, name: nullOr(stringSchema), enabled: booleanSchema, host: nullOr(stringSchema), login: nullOr(stringSchema), pageOrigin: nullOr(stringSchema), createdAt: numberSchema, usedAt: numberSchema, current: booleanSchema }),
+      objectOf<DeviceView>({ id: stringSchema, label: stringSchema, name: nullOr(stringSchema), enabled: booleanSchema, host: nullOr(stringSchema), login: nullOr(stringSchema), pageOrigin: nullOr(stringSchema), via: nullOr(stringSchema), createdAt: numberSchema, usedAt: numberSchema, current: booleanSchema }),
     ),
   }),
   access: { localOnly: true, scope: 'page', project: 'machine' },

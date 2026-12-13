@@ -190,6 +190,8 @@ export const MIGRATIONS: readonly string[] = [
   'ALTER TABLE environment ADD COLUMN icon TEXT;',
   // 132: the project each ticket belongs to; `Store.open` stamps the tickets already stored with the key the startup preflight gives.
   "ALTER TABLE tickets ADD COLUMN project TEXT NOT NULL DEFAULT '';",
+  // 133: the environment and its device ID a sign-in was relayed through (auto pairing), as JSON, null for one paired by hand.
+  'ALTER TABLE pageSessions ADD COLUMN via TEXT;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -314,7 +316,8 @@ export const SCHEMA = `
     login TEXT,
     pageOrigin TEXT,
     name TEXT,
-    enabled INTEGER NOT NULL DEFAULT 1
+    enabled INTEGER NOT NULL DEFAULT 1,
+    via TEXT
   );
 
   CREATE TABLE pagePrefs (

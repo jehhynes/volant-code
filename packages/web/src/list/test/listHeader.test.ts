@@ -706,13 +706,13 @@ describe('the list header', () => {
   it("closes Devices' pairing dialog on the server's device-paired event and shows the device with its name field focused", async () => {
     const { page, source } = start();
     const now = Date.now();
-    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
+    const own = { id: '89abcdef', label: 'Windows · Edge', host: null, login: null, pageOrigin: null, via: null, createdAt: now, usedAt: now, current: true, name: null, enabled: true };
     const phone = { ...own, id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', current: false };
 
     answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
     answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: {}, error: null }, harnesses: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };
     answers['/page-devices'] = { status: 200, body: { devices: [own] } };
-    answers['/links'] = { status: 200, body: { grants: [], peers: [] } };
+    answers['/links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
     answers['/page-pair'] = { status: 200, body: { url: 'https://pc.tail.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
     await hello(source);
     await click('[data-action="icon-strip-settings"]');

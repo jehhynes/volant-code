@@ -13,11 +13,13 @@ export interface LinkState {
   code: LinkCode | null;
   /** The code typed on each project's page, by project. */
   typed: Record<string, string>;
+  /** Pair with an environment…'s address and code as typed, while its form shows; null while it does not. */
+  pairAt: { address: string; code: string } | null;
   busy: boolean;
   error: string | null;
 }
 
-export const NO_LINKS = (): LinkState => ({ view: null, code: null, typed: {}, busy: false, error: null });
+export const NO_LINKS = (): LinkState => ({ view: null, code: null, typed: {}, pairAt: null, busy: false, error: null });
 
 function ErrorLine({ error }: { error: string | null }) {
   return error === null ? null : (
@@ -27,11 +29,16 @@ function ErrorLine({ error }: { error: string | null }) {
   );
 }
 
-/** Devices' paired environments: each with its machine, its projects and when it last sent a notice, and Revoke; then Pair an environment…. */
+/**
+ * Devices' paired environments: each with its machine, its projects and when it last used its pairing, and Revoke; then Pair an environment….
+ * Then the environments this one is paired with, each with Forget, and Pair with an environment…, by address and code.
+ */
 export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
   const code = links.code;
   const minutes = code === null ? 0 : Math.max(0, Math.ceil((code.expiresAt - Date.now()) / 60_000));
   const grants = links.view?.grants ?? null;
+  const paired = links.view?.paired ?? null;
+  const pairAt = links.pairAt;
 
   return (
     <div class="settings-links" data-key="settings-links">
@@ -47,7 +54,8 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                 <span class="device-name">{one.machine}</span>
                 <span class="device-detail">
                   Environment {one.environment}
-                  {one.login === null ? ', a tagged machine' : ` as ${one.login}`} · {one.projects.join(', ')} · last used {timeAt(one.usedAt, Date.now())}
+                  {one.login === null ? ', a tagged machine' : ` as ${one.login}`}
+                  {one.projects.length === 0 ? '' : ` · ${one.projects.join(', ')}`} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>
               <button type="button" class="dialog-button danger" title="End this environment's pairing, so its notices are refused" disabled={links.busy} onClick={() => on.revokeEnvironment(one.environment)}>
@@ -60,16 +68,54 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
       <button type="button" class="dialog-button emphasis" title="Show a one-time code another environment pairs with, for the projects this environment manages." disabled={links.busy} onClick={on.pairEnvironment}>
         {code === null ? 'Pair an environment…' : 'New code'}
       </button>
-      <ErrorLine error={links.error} />
       {code === null ? null : (
         <div class="pair" data-key="link-code">
           <p class="settings-help">
-            On the other environment's own computer, open Settings › Projects › {code.projects.join(', ')} and enter this code:
+            On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter https://{code.host} and this code
+            {code.projects.length === 0 ? '' : `, or enter the code in Settings › Projects › ${code.projects.join(', ')}`}:
           </p>
           <p class="pair-code">{code.code}</p>
           <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
         </div>
       )}
+      <h4 class="settings-subheading">This environment is paired with</h4>
+      {paired === null ? null : paired.length === 0 ? (
+        <p class="settings-help">No other environment.</p>
+      ) : (
+        <ul class="device-list">
+          {paired.map((one) => (
+            <li class="device" data-key={`paired-${one.environment}`}>
+              <span class="device-text">
+                <span class="device-name">{new URL(one.address).hostname.split('.')[0]}</span>
+                <span class="device-detail">
+                  {one.address} · environment {one.environment}
+                  {one.projects.length === 0 ? '' : ` · ${one.projects.join(', ')}`} · paired {timeAt(one.pairedAt, Date.now())}
+                </span>
+              </span>
+              <button type="button" class="dialog-button danger" title="Forget this pairing: this environment no longer relays pairing codes from it or sends it notices" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
+                Forget
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pairAt === null ? (
+        <button type="button" class="dialog-button emphasis" data-action="pair-at" title="Pair with another environment by its address and a code from Pair an environment… in its Settings › Devices" disabled={links.busy} onClick={on.openPairAt}>
+          Pair with an environment…
+        </button>
+      ) : (
+        <div class="pair-at" data-key="pair-at">
+          <input class="settings-text" aria-label="Address of the other environment" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={pairAt.address} onInput={(event) => on.typePairAt('address', (event.currentTarget as HTMLInputElement).value)} />
+          <input class="settings-text" aria-label="Code from the other environment" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={pairAt.code} onInput={(event) => on.typePairAt('code', (event.currentTarget as HTMLInputElement).value)} />
+          <button type="button" class="dialog-button" disabled={links.busy} onClick={on.cancelPairAt}>
+            Cancel
+          </button>
+          <button type="button" class="dialog-button emphasis" disabled={links.busy || pairAt.address.trim() === '' || pairAt.code.trim() === ''} onClick={on.pairAt}>
+            Pair
+          </button>
+        </div>
+      )}
+      <ErrorLine error={links.error} />
     </div>
   );
 }

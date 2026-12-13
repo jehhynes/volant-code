@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { AccessQueries, PageDevice } from '../db/access.js';
+import type { AccessQueries, PageDevice, Via } from '../db/access.js';
 import type { IncomingHttpHeaders } from 'node:http';
 import { PAGE_SCRIPT_HASHES } from '@volant/web';
 import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
@@ -182,6 +182,7 @@ export function knownDevice(label: string): boolean {
 export interface PageDeviceView extends PageDevice {
   id: string;
   pageOrigin: string | null;
+  via: Via | null;
   createdAt: number;
   usedAt: number;
   name: string | null;
@@ -208,8 +209,8 @@ function hashOf(cookie: string): string {
  * for `PAGE_SESSION_MS` or is revoked, and it works only from where it was made: this computer, or the remote host and login it was paired through.
  */
 export class PageAccess {
-  // Each token's expiry and, for a pairing token, its remote host and code.
-  readonly #tokens = new Map<string, { until: number; host: string | null; code: string | null }>();
+  // Each token's expiry and, for a pairing token, its remote host, its code and, for one relayed, where from.
+  readonly #tokens = new Map<string, { until: number; host: string | null; code: string | null; via: Via | null }>();
   readonly #codes = new Map<string, string>();
   #wrongCodes = 0;
 
@@ -244,12 +245,15 @@ export class PageAccess {
 
     const token = randomBytes(32).toString('hex');
 
-    this.#tokens.set(token, { until: this.now() + PAGE_LINK_MS, host: null, code: null });
+    this.#tokens.set(token, { until: this.now() + PAGE_LINK_MS, host: null, code: null, via: null });
     return token;
   }
 
-  /** A new pairing link for a device on `host`, a remote host: a one-time token and its code, good for `PAIR_MS`; using either uses up both. */
-  pair(host: string): PagePairing {
+  /**
+   * A new pairing link for a device on `host`, a remote host: a one-time token and its code, good for `PAIR_MS`; using either uses up both. A
+   * code relayed to another environment's page carries `via`, which the sign-in keeps.
+   */
+  pair(host: string, via: Via | null = null): PagePairing {
     this.#prune();
 
     const token = randomBytes(32).toString('hex');
@@ -263,7 +267,7 @@ export class PageAccess {
 
     const shown = `${code.slice(0, 4)}-${code.slice(4)}`;
 
-    this.#tokens.set(token, { until, host, code });
+    this.#tokens.set(token, { until, host, code, via });
     this.#codes.set(code, token);
     // `c` carries the code for another environment's page that scans the QR code; signing in by the link reads only `t`.
     return { url: `https://${host}/page?t=${token}&c=${shown}`, code: shown, host, expiresAt: until };
@@ -271,14 +275,15 @@ export class PageAccess {
 
   /**
    * A new cookie value for a token not used yet and not expired, given out for where the request came from, which it uses up; null otherwise.
-   * The sign-in the request's Cookie header already holds is forgotten, so signing in again leaves no old cookie valid.
+   * The sign-in the request's Cookie header already holds is forgotten, so signing in again leaves no old cookie valid. A relayed code signs in
+   * only another environment's page, the one it was relayed for.
    */
   exchange(token: string, header?: string, origin: PageOrigin = LOCAL_ORIGIN, label = '', pageOrigin: string | null = null): string | null {
     const entry = this.#tokens.get(token);
 
     this.#drop(token);
 
-    if (entry === undefined || entry.until < this.now() || entry.host !== origin.host) {
+    if (entry === undefined || entry.until < this.now() || entry.host !== origin.host || (entry.via !== null && pageOrigin === null)) {
       return null;
     }
 
@@ -290,7 +295,7 @@ export class PageAccess {
 
     const cookie = randomBytes(32).toString('hex');
 
-    this.sessions.savePageSession(hashOf(cookie), this.now(), { label, host: origin.host, login: origin.login, pageOrigin });
+    this.sessions.savePageSession(hashOf(cookie), this.now(), { label, host: origin.host, login: origin.login, pageOrigin, via: entry.via });
     this.sessions.trimPageSessions(this.now() - PAGE_SESSION_MS, PAGE_SESSIONS_KEPT);
 
     if (entry.host !== null) {
@@ -320,6 +325,18 @@ export class PageAccess {
     }
 
     return this.exchange(token, header, origin, label, pageOrigin);
+  }
+
+  /**
+   * Whether `code` is a relayed code while the Cookie header holds a sign-in for the page at `pageOrigin` whose device is turned off: such a code
+   * does not replace it, so a device turned off cannot undo it through a relay. Uses nothing up.
+   */
+  relayedOff(code: string, header: string | undefined, pageOrigin: string): boolean {
+    const token = this.#codes.get(code.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    const held = cookieValue(header, pageCookieName(pageOrigin));
+    const session = held === null ? null : this.sessions.pageSession(hashOf(held));
+
+    return token !== undefined && this.#tokens.get(token)?.via != null && session !== null && !session.enabled;
   }
 
   /**
@@ -408,7 +425,44 @@ export class PageAccess {
 
   /** The remembered sign-ins, the one used last first, each with its ID, the first 8 characters of its hash. */
   devices(): PageDeviceView[] {
-    return this.sessions.pageSessions().map(({ hash, label, host, login, pageOrigin, createdAt, usedAt, name, enabled }) => ({ id: deviceId(hash), label, host, login, pageOrigin, createdAt, usedAt, name, enabled }));
+    return this.sessions.pageSessions().map(({ hash, label, host, login, pageOrigin, via, createdAt, usedAt, name, enabled }) => ({ id: deviceId(hash), label, host, login, pageOrigin, via, createdAt, usedAt, name, enabled }));
+  }
+
+  /** The environments and device IDs the relayed sign-ins came through, each once. */
+  vias(): Via[] {
+    const seen = new Map<string, Via>();
+
+    for (const { via } of this.sessions.pageSessions()) {
+      if (via !== null) {
+        seen.set(`${via.environment}\n${via.device}`, via);
+      }
+    }
+
+    return [...seen.values()];
+  }
+
+  /**
+   * Follows the relaying environment's Devices list for the sign-ins relayed through it for one device: `on` turns them on, `off` turns them
+   * off and `gone` forgets them. Answers the stored keys of those turned off or forgotten, whose open pages end.
+   */
+  applyVia(via: Via, state: 'on' | 'off' | 'gone'): string[] {
+    const matching = this.sessions.pageSessions().filter((one) => one.via?.environment === via.environment && one.via.device === via.device);
+    const ended: string[] = [];
+
+    for (const one of matching) {
+      if (state === 'gone') {
+        this.sessions.deletePageSessions(one.hash);
+        ended.push(one.hash);
+      } else if (one.enabled !== (state === 'on')) {
+        this.sessions.setPageSessionEnabled(one.hash, state === 'on');
+
+        if (state === 'off') {
+          ended.push(one.hash);
+        }
+      }
+    }
+
+    return ended;
   }
 
   /** The stored key of the one sign-in with this ID, or null when none or several have it. */
