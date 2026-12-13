@@ -346,7 +346,7 @@ describe('remote access', () => {
     const token = new URL(pairing.url).searchParams.get('t')!;
 
     expect(pairing).toMatchObject({ host: 'pc.tail.ts.net', expiresAt: 1_000 + PAIR_MS });
-    expect(pairing.url).toBe(`https://pc.tail.ts.net/page?t=${token}`);
+    expect(pairing.url).toBe(`https://pc.tail.ts.net/page?t=${token}&c=${pairing.code}`);
     expect(pairing.code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
     // Tried on this computer, a pairing token is refused and used up.
     expect(access.exchange(token, undefined, local, 'x')).toBeNull();

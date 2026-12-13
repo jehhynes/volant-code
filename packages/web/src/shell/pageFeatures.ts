@@ -13,6 +13,7 @@ import { projectJoins } from '../settings/pages/projects.js';
 import type { Environment } from '../connection/environment.js';
 import { keptEnvironments } from '../connection/deviceEnvironments.js';
 import { environmentsDialog } from '../list/environmentsDialog.js';
+import { browserCamera } from '../list/qrScan.js';
 import { upload } from '../connection/call.js';
 import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
 import { consoleFeature } from '../console/consoleFeature.js';
@@ -659,6 +660,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     storage: device,
     requests: timers,
     dialogs: headerDialogs,
+    camera: browserCamera,
     // Its work item open leaves the page showing none, its address with it.
     removed: (address) => {
       if (selection.wantedEnvironment() === address) {

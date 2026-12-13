@@ -969,7 +969,7 @@ describe('the web page routes', () => {
     expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: localCookie })).status).toBe(200);
     expect((await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` }, { id: phoneId })).status).toBe(404);
     expect(JSON.parse((await send(http.port, 'POST', '/page/revoke', { Authorization: `Bearer ${http.token}` }, { id: devices.devices[0]!.id })).body)).toEqual({ revoked: 1 });
-    expect(JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body)).toMatchObject({ host: 'pc.tail.ts.net', url: expect.stringMatching(/^https:\/\/pc\.tail\.ts\.net\/page\?t=[0-9a-f]{64}$/) });
+    expect(JSON.parse((await send(http.port, 'POST', '/page/pair', { Authorization: `Bearer ${http.token}` })).body)).toMatchObject({ host: 'pc.tail.ts.net', url: expect.stringMatching(/^https:\/\/pc\.tail\.ts\.net\/page\?t=[0-9a-f]{64}&c=[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/) });
     expect((await send(http.port, 'POST', '/page/pair', {})).status).toBe(401);
     stream.destroy();
   });

@@ -47,6 +47,19 @@ export function environmentAddress(typed: string): string | null {
   }
 }
 
+/** The environment address and pairing code in a pairing link from Pair a device, which carries the code as `c`; null for any other text. */
+export function pairingLink(text: string): { address: string; code: string } | null {
+  try {
+    const url = new URL(text);
+    const address = url.protocol === 'https:' ? environmentAddress(url.origin) : null;
+    const code = url.searchParams.get('c')?.trim() ?? '';
+
+    return address === null || code === '' ? null : { address, code };
+  } catch {
+    return null;
+  }
+}
+
 /** How long pairing may take. */
 const PAIR_MS = PAGE_PAIR_PAGE.timeoutMs;
 

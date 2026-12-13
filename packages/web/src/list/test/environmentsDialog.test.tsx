@@ -1,5 +1,6 @@
 import { render } from 'preact';
-import { describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { ENVIRONMENTS_KEY } from '../../connection/deviceEnvironments.js';
 import { otherEnvironment } from '../../connection/environment.js';
@@ -9,7 +10,8 @@ import type { PageEnvironments } from '../../connection/environments.js';
 import { Store } from '../../shell/store.js';
 import { OWN } from '../../test/pageKeys.js';
 import { headerDialog } from '../headerDialog.js';
-import { EnvironmentNotices, environmentsDialog, EnvironmentsDialogView, environmentState } from '../environmentsDialog.js';
+import { EnvironmentNotices, environmentsDialog, EnvironmentsDialogView, environmentState, NOT_PAIRING } from '../environmentsDialog.js';
+import type { Camera } from '../qrScan.js';
 
 const view = (patch: Partial<ConnectionView>): ConnectionView => ({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: false, outdated: null, local: null, ...patch });
 
@@ -31,7 +33,26 @@ function environmentsOf() {
   return environments as typeof environments & PageEnvironments;
 }
 
-function build(answer: { status: number; body: unknown }) {
+/** A camera that the page finds or not, and whose picture shows whatever QR code the test reads, or fails to start with `refusal`. */
+function fakeCamera(present: boolean, refusal: unknown = null) {
+  const camera: { present: () => Promise<boolean>; stop: ReturnType<typeof vi.fn<() => void>>; read: (text: string) => void; start: ReturnType<typeof vi.fn<Camera['start']>> } = {
+    present: vi.fn(async () => present),
+    stop: vi.fn<() => void>(),
+    read: (text: string): void => void text,
+    start: vi.fn<Camera['start']>(async (_video, read) => {
+      if (refusal !== null) {
+        throw refusal;
+      }
+
+      camera.read = read;
+      return camera.stop;
+    }),
+  };
+
+  return camera;
+}
+
+function build(answer: { status: number; body: unknown }, camera: Camera = fakeCamera(false)) {
   const store = new Store();
   const kept = new Map<string, string>();
   const storage = { read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => void kept.set(key, value) };
@@ -39,7 +60,7 @@ function build(answer: { status: number; body: unknown }) {
   const posted: string[] = [];
   const fetch = (async (url: string) => (posted.push(url), new Response(JSON.stringify(answer.body), { status: answer.status }))) as typeof globalThis.fetch;
   const dialogs = headerDialog(store);
-  const dialog = environmentsDialog(store, { environments, storage, requests: { fetch, setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>) }, dialogs });
+  const dialog = environmentsDialog(store, { environments, storage, requests: { fetch, setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>) }, dialogs, camera });
 
   return { dialog, dialogs, environments, kept, posted };
 }
@@ -90,6 +111,107 @@ describe('the Environments dialog', () => {
     expect(host.querySelector('[data-action="environment-remove"]')).toBeNull();
     render(null, host);
     host.remove();
+  });
+
+  describe('Scan QR code…', () => {
+    const LINK = `https://laptop.example.ts.net/page?t=${'a'.repeat(64)}&c=KX4P-9TQM`;
+
+    /** The dialog drawn in a page, drawn again by `draw` after each step. */
+    async function shown(answer: { status: number; body: unknown }, camera: ReturnType<typeof fakeCamera>) {
+      const built = build(answer, camera);
+      const host = document.body.appendChild(document.createElement('div'));
+      const draw = (): void => void act(() => render(<EnvironmentsDialogView dialog={built.dialog} environments={built.environments} />, host));
+      // The camera starts once its promise settles, after the press.
+      const press = async (selector: string): Promise<void> => {
+        act(() => host.querySelector<HTMLElement>(selector)!.click());
+        await act(() => new Promise((settled) => setTimeout(settled, 0)));
+        draw();
+      };
+
+      built.dialog.open();
+      await vi.waitFor(() => expect(camera.present).toHaveBeenCalled());
+      await Promise.resolve();
+      draw();
+      onTestFinished(() => {
+        render(null, host);
+        host.remove();
+      });
+      return { ...built, host, draw, press, buttons: () => [...host.querySelectorAll('.dialog-foot button')].map((one) => one.textContent) };
+    }
+
+    it('shows only where the page finds a camera, under the help line', async () => {
+      const { host } = await shown({ status: 200, body: {} }, fakeCamera(false));
+
+      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.dialog-detail')?.textContent]).toEqual([null, "To add an environment, take a code from Pair a device on that computer's own page, then give its address and the code here."]);
+
+      const found = await shown({ status: 200, body: {} }, fakeCamera(true));
+      const scan = found.host.querySelector('[data-action="environment-scan"]')!;
+
+      expect([scan.textContent, scan.previousElementSibling?.textContent]).toEqual(['Scan QR code…', "To add an environment, open Pair a device on that computer's own page, then scan its QR code, or give its address and code here."]);
+    });
+
+    it('shows the camera in place of the form until Cancel, Escape or the backdrop, each of which stops it', async () => {
+      const camera = fakeCamera(true);
+      const { host, dialogs, draw, press, buttons } = await shown({ status: 200, body: {} }, camera);
+
+      await press('[data-action="environment-scan"]');
+      expect(camera.start).toHaveBeenCalledWith(host.querySelector('.scan-view video'), expect.any(Function));
+      expect([host.querySelector('.scan-help')?.textContent, host.querySelector('[data-field="environment-address"]'), buttons()]).toEqual(['Point the camera at the QR code in Pair a device on the other computer.', null, ['Cancel']]);
+      await press('[data-action="environment-scan-cancel"]');
+      expect([camera.stop.mock.calls.length, host.querySelector('.scan-view'), buttons()]).toEqual([1, null, ['Close', 'Add']]);
+
+      await press('[data-action="environment-scan"]');
+      act(() => void host.querySelector('.scan-view')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      draw();
+      expect([camera.stop.mock.calls.length, host.querySelector('.scan-view'), dialogs.shown()]).toEqual([2, null, 'environments']);
+
+      await press('[data-action="environment-scan"]');
+      await press('.dialog-backdrop');
+      expect([camera.stop.mock.calls.length, host.querySelector('.scan-view'), dialogs.shown()]).toEqual([3, null, 'environments']);
+
+      // The dialog closing while scanning stops it too.
+      await press('[data-action="environment-scan"]');
+      act(() => render(null, host));
+      expect(camera.stop).toHaveBeenCalledTimes(4);
+    });
+
+    it('adds the environment a pairing QR code names at once, and refuses any other code', async () => {
+      const camera = fakeCamera(true);
+      const { host, environments, posted, draw, press } = await shown({ status: 200, body: { environment: 'id-1', protocol: PROTOCOL } }, camera);
+      const field = (name: string) => host.querySelector<HTMLInputElement>(`[data-field="environment-${name}"]`)!;
+
+      await press('[data-action="environment-scan"]');
+      act(() => camera.read('https://example.com/menu'));
+      draw();
+      expect([camera.stop.mock.calls.length, host.querySelector('[role="alert"]')?.textContent, posted]).toEqual([1, NOT_PAIRING, []]);
+
+      await press('[data-action="environment-scan"]');
+      act(() => camera.read(LINK));
+      draw();
+      // The camera stops, the fields fill, and pairing starts as after Add.
+      expect([camera.stop.mock.calls.length, field('address').value, field('code').value, field('address').disabled, host.querySelector('[role="status"]')?.textContent]).toEqual([2, 'https://laptop.example.ts.net', 'KX4P-9TQM', true, 'Read the QR code. Adding https://laptop.example.ts.net…']);
+      await vi.waitFor(() => expect(environments.add).toHaveBeenCalledWith(otherEnvironment('https://laptop.example.ts.net', 'id-1')));
+      draw();
+      expect([posted, field('address').value, field('code').value, host.querySelector('[role="status"]'), host.querySelector('[data-action="environment-scan"]') !== null]).toEqual([['https://laptop.example.ts.net/v1/page/pair-page'], '', '', null, true]);
+    });
+
+    it('keeps the fields read with why pairing failed, and says why the camera did not start', async () => {
+      const camera = fakeCamera(true);
+      const failing = await shown({ status: 403, body: { error: 'That code is wrong or has expired.' } }, camera);
+
+      await failing.press('[data-action="environment-scan"]');
+      act(() => camera.read(LINK));
+      await vi.waitFor(() => expect(failing.dialog.get().busy).toBe(false));
+      failing.draw();
+      expect([failing.host.querySelector<HTMLInputElement>('[data-field="environment-code"]')!.value, failing.host.querySelector('[role="alert"]')?.textContent, failing.buttons()]).toEqual(['KX4P-9TQM', 'That code is wrong or has expired.', ['Close', 'Add']]);
+
+      const refused = await shown({ status: 200, body: {} }, fakeCamera(true, new DOMException('Permission denied', 'NotAllowedError')));
+
+      await refused.press('[data-action="environment-scan"]');
+      await vi.waitFor(() => expect(refused.dialog.get().scanning).toBe(false));
+      refused.draw();
+      expect([refused.host.querySelector('.scan-view'), refused.host.querySelector('[role="alert"]')?.textContent]).toEqual([null, "The browser did not allow the camera. Allow it in this site's settings and scan again, or type the address and code."]);
+    });
   });
 
   it('names what fixes each state, and which computer to update', () => {

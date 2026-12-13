@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
-import { ENVIRONMENTS_KEY, environmentAddress, keepEnvironments, keptEnvironments, pairEnvironment } from '../deviceEnvironments.js';
+import { ENVIRONMENTS_KEY, environmentAddress, keepEnvironments, keptEnvironments, pairEnvironment, pairingLink } from '../deviceEnvironments.js';
 import { otherEnvironment, ownEnvironment } from '../environment.js';
 
 const timers = { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
@@ -14,6 +14,20 @@ describe("the device's environments (deviceEnvironments.ts)", () => {
   it('reads an address the operator types as an HTTPS origin, and refuses anything else', () => {
     expect(['laptop.example.ts.net', 'https://laptop.example.ts.net/', ' https://laptop.example.ts.net/page/ '].map(environmentAddress)).toEqual(Array(3).fill('https://laptop.example.ts.net'));
     expect(['http://laptop.example.ts.net', 'https://laptop.example.ts.net:8443', 'https://laptop.example.ts.net/other', 'https://a@laptop.example.ts.net', 'https://laptop.example.ts.net/?x=1', ''].map(environmentAddress)).toEqual(Array(6).fill(null));
+  });
+
+  it("reads a pairing link's environment address and code, and nothing from another link", () => {
+    expect(pairingLink(`https://laptop.example.ts.net/page?t=${'a'.repeat(64)}&c=ABCD-EFGH`)).toEqual({ address: 'https://laptop.example.ts.net', code: 'ABCD-EFGH' });
+    expect(
+      [
+        `https://laptop.example.ts.net/page?t=${'a'.repeat(64)}`,
+        'http://laptop.example.ts.net/page?c=ABCD-EFGH',
+        'https://laptop.example.ts.net:8443/page?c=ABCD-EFGH',
+        'https://laptop.example.ts.net/page?c=%20',
+        'otpauth://totp/acme?c=ABCD-EFGH',
+        'ABCD-EFGH',
+      ].map(pairingLink),
+    ).toEqual(Array(6).fill(null));
   });
 
   it('keeps the environments added, by address and paired ID, never the page\'s own, and reads none from another form', () => {

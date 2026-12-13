@@ -261,9 +261,12 @@ export class PageAccess {
 
     const until = this.now() + PAIR_MS;
 
+    const shown = `${code.slice(0, 4)}-${code.slice(4)}`;
+
     this.#tokens.set(token, { until, host, code });
     this.#codes.set(code, token);
-    return { url: `https://${host}/page?t=${token}`, code: `${code.slice(0, 4)}-${code.slice(4)}`, host, expiresAt: until };
+    // `c` carries the code for another environment's page that scans the QR code; signing in by the link reads only `t`.
+    return { url: `https://${host}/page?t=${token}&c=${shown}`, code: shown, host, expiresAt: until };
   }
 
   /**
