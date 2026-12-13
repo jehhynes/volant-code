@@ -727,7 +727,7 @@ describe('Services', () => {
       expect(existsSync(join(dir, 'first.json'))).toBe(false);
 
       // Refresh sources replaces the poll timers and must keep the prune timer.
-      expect(services.sources.pollNow()).toBeNull();
+      expect(services.sources.pollNow(['p'])).toBeNull();
       stale('second');
       await vi.advanceTimersByTimeAsync(1_000);
       expect(existsSync(join(dir, 'second.json'))).toBe(false);

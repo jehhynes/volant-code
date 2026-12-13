@@ -60,8 +60,8 @@ export class SourcesService {
   private readonly ownersLogged = new Set<string>();
   /** The read in flight per source; reads run one at a time, so their results apply in order. */
   private readonly reads = new Map<string, Promise<void>>();
-  /** One poll timer per source while started; `restartPolls` replaces them. */
-  private timers: NodeJS.Timeout[] = [];
+  /** One poll timer per source while started, by its name; `restartPolls` replaces them. */
+  private readonly timers = new Map<string, NodeJS.Timeout>();
   private started = false;
   /** Set by `stop`, so a queued read does not read a source after the store closes. */
   private stopped = false;
@@ -81,9 +81,11 @@ export class SourcesService {
     this.started = false;
     this.stopped = true;
 
-    for (const timer of this.timers.splice(0)) {
+    for (const timer of this.timers.values()) {
       clearInterval(timer);
     }
+
+    this.timers.clear();
   }
 
   /** Builds the sources again from the settings in force and restarts their polls. */
@@ -104,15 +106,22 @@ export class SourcesService {
     return null;
   }
 
-  /** Polls every source that is on now and restarts its poll interval, for More Actions' Refresh sources; returns why it could not, or null. */
-  pollNow(): string | null {
-    if (this.sources.size === 0) {
-      const errors = Object.entries(this.errors).map(([name, error]) => `${name}: ${error}`);
+  /**
+   * Check sources now: polls each source that is on now, of `projects` and managed here, and restarts its poll interval; returns why it could not,
+   * or null.
+   */
+  pollNow(projects: readonly string[]): string | null {
+    const sources = this.deps.config().settings.sources;
+    const polled = (name: string): boolean => this.manages(name) && projects.includes(sources[name]?.project ?? '');
+    const names = [...this.sources.keys()].filter(polled);
+
+    if (names.length === 0) {
+      const errors = Object.entries(this.errors).filter(([name]) => polled(name)).map(([name, error]) => `${name}: ${error}`);
 
       return errors.length > 0 ? errors.join(' ') : 'No source is on. Turn one on in the list header.';
     }
 
-    this.restartPolls();
+    this.restartPolls(names);
     return null;
   }
 
@@ -436,19 +445,23 @@ export class SourcesService {
     }
   }
 
-  private restartPolls(): void {
+  /** Restarts the poll timer of each source `names` lists, and polls it now; with none named, every source's, dropping the timers of those now off. */
+  private restartPolls(names?: readonly string[]): void {
     if (!this.started) {
       return;
     }
 
-    for (const timer of this.timers.splice(0)) {
-      clearInterval(timer);
+    for (const [name, timer] of this.timers) {
+      if (names === undefined || names.includes(name)) {
+        clearInterval(timer);
+        this.timers.delete(name);
+      }
     }
 
-    for (const name of this.sources.keys()) {
+    for (const name of names ?? this.sources.keys()) {
       const seconds = this.deps.config().settings.sources[name]!.pollIntervalSeconds;
 
-      this.timers.push(setInterval(() => this.pollScheduled(name), seconds * 1000));
+      this.timers.set(name, setInterval(() => this.pollScheduled(name), seconds * 1000));
       this.pollScheduled(name);
     }
   }

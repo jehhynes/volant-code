@@ -265,7 +265,7 @@ export const AUTO_START_SET: Route<{ enabled: boolean; project?: string }, { don
   access: { localOnly: false, scope: 'page', project: { inProject: 'project' } },
   timeoutMs: COMMAND_MS,
 };
-
+/** Polls each source that is on now, of the page's projects and managed here; 409 with the server's refusal, such as no source on. */
 /** Polls each source that is on now; 409 with the server's refusal, such as no source on. */
 export const SOURCES_POLL: Route<Record<string, never>, { done: true }> = {
   method: 'POST',
