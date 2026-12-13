@@ -1,5 +1,6 @@
 // The page's list of work items.
 import type { ComponentChildren, VNode } from 'preact';
+import { MachineIcon } from '../connection/machineIcon.js';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { bandOpen, rowKey, titleTooltip } from './listState.js';
@@ -250,9 +251,16 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
     );
   /** The environment that runs the row, named while the list holds more than one environment's rows. */
   const environment = (row as ListRow).environmentName;
+  const runsIn =
+    environment === undefined ? null : (
+      <span class="row-environment" title={`Runs in ${environment}`}>
+        <MachineIcon icon={(row as ListRow).environmentIcon ?? 'vm'} />
+        <span class="row-environment-name">{environment}</span>
+      </span>
+    );
   // Its project's tile, unless Show project badge is off on this device.
   const project = showProjectBadges ? (row as ListRow).shownProject : undefined;
-  const hasLine2 = project !== undefined || repo !== null || ref !== null || playbook !== null || links !== null || end !== null;
+  const hasLine2 = project !== undefined || repo !== null || runsIn !== null || ref !== null || playbook !== null || links !== null || end !== null;
   const details = row.details.map((detail, index) => [
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} title={detail.title ?? undefined}>{detail.text}</span>,
@@ -346,16 +354,16 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
               <span class="row-line">
                 {project === undefined ? null : <ProjectTile project={project} size="row" title={project.name} />}
                 {repo}
+                {runsIn}
                 {ref}
                 {links}
                 {playbook}
                 {end}
               </span>
             )}
-            {mark === null && details.length === 0 && row.harness === undefined && environment === undefined ? null : (
+            {mark === null && details.length === 0 && row.harness === undefined ? null : (
               <span class="row-line row-details">
                 {mark}
-                {environment === undefined ? null : <span class="row-environment" title={`Runs in ${environment}`}>{environment}</span>}
                 {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}
                 <HarnessMark harness={row.harness?.id} mark={harnesses.find((one) => one.id === row.harness?.id)} class={`harness row-harness${row.harness?.live === false ? ' idle' : ''}`} />
               </span>

@@ -428,7 +428,7 @@ describe('a page that reaches two environments', () => {
     await hellos(own, laptop);
     act(() => laptop.emit('hello', { key: 'k', icon: 'laptop' }));
     await rendered();
-    expect([...root.querySelectorAll('#list .row .row-environment')].map((one) => one.textContent)).toEqual(['laptop', 'This computer']);
+    expect([...root.querySelectorAll('#list .row .row-environment')].map((one) => one.querySelector('.row-environment-name')?.textContent)).toEqual(['laptop', 'This computer']);
     expect(root.querySelector('[data-action="project-switch"]')).toBeNull();
 
     await click('.icon-strip [data-action="icon-strip-task-manager"]');

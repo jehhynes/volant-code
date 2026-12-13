@@ -1,3 +1,4 @@
+import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { createContext } from 'preact';
 import type { StartChoice } from './startTargets.js';
@@ -23,6 +24,8 @@ export type ListRow = Readonly<PageRow> & {
   readonly environmentId?: string;
   /** The name of the environment that runs it, while the list holds more than one environment's rows. */
   readonly environmentName?: string;
+  /** That environment's icon, beside its name. */
+  readonly environmentIcon?: EnvironmentIcon;
   /** Its project, whose tile starts its second line while several projects are checked. */
   readonly shownProject?: ProjectLook;
   /** Where the managing environment's row may start its ticket, when another environment may (startTargets.ts). */
