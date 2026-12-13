@@ -109,8 +109,18 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
 
 describe('Start in another environment (multi-environment.md § Starting a ticket in another environment)', () => {
   const looked = (key: string, extra: Partial<ReturnType<typeof issue>> = {}) => ({ ...issue(key), number: key, keyed: true, blockers: [], ...extra });
-  const start = (h: Rig, extra: { playbook?: string | null; shown?: string | null; guidance?: string | null; ticket?: ReturnType<typeof looked>; choice?: ModelPreference } = {}) =>
-    h.send({ type: 'start-ticket', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null, ...(extra.choice === undefined ? {} : { choice: extra.choice }) });
+  const start = (h: Rig, extra: { playbook?: string | null; shown?: string | null; guidance?: string | null; ticket?: ReturnType<typeof looked>; choice?: ModelPreference; mode?: 'structured' | 'terminal' } = {}) =>
+    h.send({ type: 'start-ticket', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null, ...(extra.choice === undefined ? {} : { choice: extra.choice }), ...(extra.mode === undefined ? {} : { mode: extra.mode }) });
+
+  it("keeps the start's mode on the work item it makes, as its task session's start reads it, and on one it takes over", () => {
+    const h = rig(HERE);
+
+    start(h, { mode: 'structured' });
+    expect(h.store.work.workItem(1)).toMatchObject({ status: 'triaging', mode: 'structured' });
+    // Started again while it triages, with no mode: the harness's setting, not the earlier start's.
+    expect(start(h).refused).toBeNull();
+    expect(h.store.work.workItem(1)).toMatchObject({ mode: null });
+  });
 
   it('without a playbook, triages and then starts in one press, keeping the guidance', () => {
     const h = rig(HERE);

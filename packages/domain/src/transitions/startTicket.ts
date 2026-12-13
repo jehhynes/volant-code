@@ -1,4 +1,5 @@
 import type { ModelPreference } from '@volant/shared/models';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import type { PolledTicket } from '../contract/source.js';
 import type { Session, Ticket, Triage, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
@@ -14,7 +15,7 @@ import { textOf } from './workItemCommands.js';
  * managing environment's row showed, whose namespace a chosen `playbook` must share; without `playbook` triage chooses one, and its success
  * carries out the Start.
  */
-export type StartTicketEvent = { type: 'start-ticket'; source: string; ticket: PolledTicket; playbook: string | null; shown: string | null; guidance: string | null; choice?: ModelPreference | null };
+export type StartTicketEvent = { type: 'start-ticket'; source: string; ticket: PolledTicket; playbook: string | null; shown: string | null; guidance: string | null; choice?: ModelPreference | null; mode?: SessionMode | null };
 
 export const ALREADY_HERE = 'The ticket already has work in this environment.';
 
@@ -62,6 +63,8 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
   const guidance = textOf(event.guidance);
   const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;
   const fact: AssignmentFact = { type: 'started-here', playbook: chosen, guidance, ...(choice === null ? {} : { choice }) };
+  // The mode Runs as chose for this start, which the task session's start reads and clears; none runs the harness's setting.
+  const mode = event.mode == null ? {} : { mode: event.mode };
   const existing = open[0];
 
   if (existing !== undefined) {
@@ -71,13 +74,13 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
     return {
       changes: {
         ticket,
-        item: playbook === null ? { id: existing.id, patch: { guidance, startChoice: choice, startRequested: true, status: 'triaging', error: null, unassignedAt: null }, queue: false } : { id: existing.id, patch: { guidance, startChoice: choice, playbook, startRequested: false, unassignedAt: null }, queue: true },
+        item: playbook === null ? { id: existing.id, patch: { guidance, startChoice: choice, mode: event.mode ?? null, startRequested: true, status: 'triaging', error: null, unassignedAt: null }, queue: false } : { id: existing.id, patch: { guidance, startChoice: choice, mode: event.mode ?? null, playbook, startRequested: false, unassignedAt: null }, queue: true },
       },
       fact,
     };
   }
 
-  const base = { taskPrompt: null, warning: null, error: null, unassignedAt: null, createdAt: now, statusAt: now, readyAt: null, runStartedAt: now, arrivedAt: null, doneAt: null, doneReason: null, guidance, ...(choice === null ? {} : { startChoice: choice }) } as const;
+  const base = { taskPrompt: null, warning: null, error: null, unassignedAt: null, createdAt: now, statusAt: now, readyAt: null, runStartedAt: now, arrivedAt: null, doneAt: null, doneReason: null, guidance, ...(choice === null ? {} : { startChoice: choice }), ...mode } as const;
   const item: Omit<NewWorkItem, 'ticketId'> = chosen === null ? { ...base, playbook: null, status: 'triaging', queuedAt: null, startRequested: true } : { ...base, playbook: chosen, status: 'queued', queuedAt: now };
 
   return { changes: { ticket, item: { insert: item } }, fact };

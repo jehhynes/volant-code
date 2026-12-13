@@ -7,6 +7,7 @@ import { UNSNOOZED } from './domain.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { PolledTicket } from '../contract/source.js';
 import type { ModelPreference } from '@volant/shared/models';
+import type { SessionMode } from '@volant/shared/sessionMode';
 
 /**
  * Assignment and the pool: what a source's poll changes, and the operator's pick of a pool ticket. Each
@@ -26,7 +27,7 @@ export interface AssignmentRead {
  */
 export type PollEvent = { type: 'poll'; source: string; tickets: PolledTicket[]; assignments?: AssignmentRead[]; lookup?: true };
 /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice; `choice`, the harness and model of that session. */
-export type PickEvent = { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null; choice?: ModelPreference | null };
+export type PickEvent = { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null };
 /** Triage again for a pool ticket whose triage failed or chose wrongly. */
 export type RetriagePoolEvent = { type: 'retriage-pool'; ticketId: number };
 /** A worktree the server found by the source's branch convention for one of its tickets. */
@@ -287,7 +288,7 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
 
   return {
     changes: {
-      insert: newWorkItem(ticket.id, now, { playbook: chosen ?? triaged, status: 'queued', guidance, queuedAt: now, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { startChoice: event.choice }) }),
+      insert: newWorkItem(ticket.id, now, { playbook: chosen ?? triaged, status: 'queued', guidance, queuedAt: now, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { startChoice: event.choice }), ...(event.mode == null ? {} : { mode: event.mode }) }),
       triages: records.triages.map((triage) => triage.id),
     },
     fact: { type: 'picked', playbook: chosen, guidance, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { choice: event.choice }) },

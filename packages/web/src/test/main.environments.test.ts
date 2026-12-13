@@ -287,7 +287,8 @@ describe('a page that reaches two environments', () => {
         harnesses: codex ? [claude, { id: 'codex', label: 'Codex', icon: 'codex' }] : [claude],
         models: {},
         modelChoices: {},
-        modes: {},
+        // The laptop's Claude switches modes.
+        modes: codex ? {} : { claude: { default: 'terminal' } },
         lists: { claude: { providers: [], models: [shown('opus-9', 'claude', 'Opus 9')] }, ...(codex ? { codex: { providers: [], models: [shown('gpt-9', 'codex', 'GPT 9')] } } : {}) },
         defaults: {},
         ...(codex ? {} : { unavailable: { codex: 'Codex was not found.' } }),
@@ -327,13 +328,16 @@ describe('a page that reaches two environments', () => {
       await rendered();
       expect([root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('#composer .send')?.disabled]).toEqual(['Not on laptop: Codex was not found.', true]);
 
-      // One it runs goes with the start.
+      // One it runs goes with the start, with the mode Runs as chose from the laptop's list.
       await click('#composer [data-action="model-picker"]');
       await click('.mp-row[data-model="opus-9"]');
+      await click('#composer [data-action="model-picker"]');
+      await click('.mp-runs-as [data-value="structured"]');
+      await click('#composer [data-action="model-picker"]');
       expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
       await click('#composer .send');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
-      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' } } });
+      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' } }, mode: 'structured' });
       page.close();
     });
 

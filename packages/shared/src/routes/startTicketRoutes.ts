@@ -5,6 +5,8 @@ import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import { absentOr, expecting, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo } from './schema.js';
 import { modelPreferenceSchema } from '../models.js';
 import type { ModelPreference } from '../models.js';
+import { sessionModeSchema } from '../sessionMode.js';
+import type { SessionMode } from '../sessionMode.js';
 import { MAX_INPUT_CHARS } from './workItemActionRoutes.js';
 
 export type StartTicket = {
@@ -23,6 +25,8 @@ export type StartTicket = {
   guidance: string | null;
   /** The harness and model chosen for this start (absent fields inherited); sent only to an environment that names `start-choice`. */
   model?: ModelPreference | null;
+  /** The mode Runs as chose for this start; an environment on an earlier build drops it and runs its harness's setting. */
+  mode?: SessionMode | null;
 };
 
 export interface TicketStarted {
@@ -38,7 +42,7 @@ export const START_TICKET: Route<StartTicket, TicketStarted> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}start-ticket`,
   input: expecting(
-    'Expected {opId, project, source, kind, sourceKey, url, shown, playbook, guidance, model?}.',
+    'Expected {opId, project, source, kind, sourceKey, url, shown, playbook, guidance, model?, mode?}.',
     objectOf<StartTicket>({
       opId: opIdSchema,
       project: stringSchema,
@@ -50,6 +54,7 @@ export const START_TICKET: Route<StartTicket, TicketStarted> = {
       playbook: nullOr(stringSchema),
       guidance: nullOr(textUpTo(MAX_INPUT_CHARS)),
       model: absentOr(nullOr(modelPreferenceSchema)),
+      mode: absentOr(nullOr(sessionModeSchema)),
     }),
   ),
   response: objectOf<TicketStarted>({ workItemId: numberSchema }),

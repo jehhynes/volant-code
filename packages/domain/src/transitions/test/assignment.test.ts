@@ -257,6 +257,9 @@ describe('pick', () => {
 
     expect(pick(pool(), { type: 'pick', ticketId: 4, choice }, NOW)).toMatchObject({ changes: { insert: { startChoice: choice } } });
     expect(pick(pool(), { type: 'pick', ticketId: 4, choice: {} }, NOW)).not.toHaveProperty('changes.insert.startChoice');
+    // Runs as's mode, which the task session's start reads; none keeps the harness's setting.
+    expect(pick(pool(), { type: 'pick', ticketId: 4, mode: 'structured' }, NOW)).toMatchObject({ changes: { insert: { mode: 'structured' } } });
+    expect(pick(pool(), { type: 'pick', ticketId: 4 }, NOW)).not.toHaveProperty('changes.insert.mode');
   });
 
   it('refuses an unknown ticket, one not in the pool, one with a work item, and one without a triage result, in that order', () => {

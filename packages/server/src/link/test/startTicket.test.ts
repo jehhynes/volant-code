@@ -56,7 +56,7 @@ describe('start-ticket on an environment that does not manage the project', () =
     const r = setup();
 
     expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(r.events).toEqual([{ type: 'start-ticket', source: 'github', ticket: ASSIGNED.ticket, playbook: null, shown: 'dev:develop', guidance: null, choice: null }]);
+    expect(r.events).toEqual([{ type: 'start-ticket', source: 'github', ticket: ASSIGNED.ticket, playbook: null, shown: 'dev:develop', guidance: null, choice: null, mode: null }]);
     expect(r.notices).toEqual([{ project: 'acme', source: 'github', sourceKey: '4', url: INPUT.url, key: 'I4:a1' }]);
     expect(r.sends()).toBe(1);
 
@@ -79,6 +79,20 @@ describe('start-ticket on an environment that does not manage the project', () =
 
     expect(await chose.answer({ opId: 'op-2', model })).toEqual({ status: 200, body: { workItemId: 9 } });
     expect(chose.events).toEqual([expect.objectContaining({ type: 'start-ticket', choice: model })]);
+  });
+
+  it('passes a mode on, and keys a start without one as before', async () => {
+    const r = setup();
+
+    expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
+    // No mode and a null one are the same request; another mode is not.
+    expect(await r.answer({ mode: null })).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(await r.answer({ mode: 'structured' })).toMatchObject({ status: 409 });
+
+    const chose = setup();
+
+    expect(await chose.answer({ opId: 'op-2', mode: 'structured' })).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(chose.events).toEqual([expect.objectContaining({ type: 'start-ticket', mode: 'structured' })]);
   });
 
   it('refuses a project managed here or left without managedBy, another source kind, and a ticket not assigned, keyless, missing or owned by another source', async () => {
