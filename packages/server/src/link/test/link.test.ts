@@ -728,6 +728,16 @@ describe('auto pairing', () => {
       expect(await ask([on, off, '00000000'])).toEqual({ status: 200, body: { devices: [{ id: on, state: 'on' }, { id: off, state: 'off' }, { id: '00000000', state: 'gone' }] } });
     });
 
+    it('answers gone for a sign-in past its 30 days unused that is not yet trimmed, and counts no use', async () => {
+      const before = manager.pageAccess.devices();
+
+      manager.h.now += 30 * 86_400_000;
+      expect(await ask([on, off])).toMatchObject({ body: { devices: [{ id: on, state: 'on' }, { id: off, state: 'off' }] } });
+      manager.h.now += 1;
+      expect(await ask([on, off])).toMatchObject({ body: { devices: [{ id: on, state: 'gone' }, { id: off, state: 'gone' }] } });
+      expect(manager.pageAccess.devices()).toEqual(before);
+    });
+
     it("is refused with no pairing, from a machine other than the pairing's, with a wrong proof, and without auto-pair", async () => {
       expect(await ask([on], { environment: '11111111-2222-4333-8444-555555555555' })).toMatchObject({ status: 401 });
       expect(await ask([on], {}, '100.64.0.3')).toMatchObject({ status: 403, body: { error: expect.stringMatching(/not at phone\.example\.ts\.net/) } });

@@ -48,7 +48,7 @@ export interface LinkRoutesDeps {
   transaction(fn: () => void): void;
   now(): number;
   /** The page's sign-ins, which a relayed pairing code and the device check read. */
-  pageAccess(): Pick<PageAccess, 'pair' | 'devices'>;
+  pageAccess(): Pick<PageAccess, 'pair' | 'liveDevices'>;
   /** `web.autoPair`: whether a paired environment gets a device pairing code. */
   autoPair(): boolean;
   /** This environment's pairing with the environment `environment`, or null. */
@@ -249,7 +249,8 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
       return refusal(403, 'That proof does not hold for this pairing.');
     }
 
-    const listed = deps.pageAccess().devices();
+    // An expired sign-in no cookie can use is gone, though not yet trimmed.
+    const listed = deps.pageAccess().liveDevices();
 
     return {
       status: 200,

@@ -428,6 +428,13 @@ export class PageAccess {
     return this.sessions.pageSessions().map(({ hash, label, host, login, pageOrigin, via, createdAt, usedAt, name, enabled }) => ({ id: deviceId(hash), label, host, login, pageOrigin, via, createdAt, usedAt, name, enabled }));
   }
 
+  /** The sign-ins a cookie could still use, within the lifetime `#valid` checks, as `devices` lists them; reading them counts as no use. */
+  liveDevices(): PageDeviceView[] {
+    const now = this.now();
+
+    return this.devices().filter((one) => now - one.usedAt <= PAGE_SESSION_MS);
+  }
+
   /** The environments and device IDs the relayed sign-ins came through, each once. */
   vias(): Via[] {
     const seen = new Map<string, Via>();
