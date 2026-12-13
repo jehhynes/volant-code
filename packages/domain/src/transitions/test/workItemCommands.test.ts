@@ -62,11 +62,16 @@ describe('Change start…', () => {
 
   it('writes every choice as sent, and names only the changed ones for History', () => {
     expect(changeStart(records, { ...CHANGE, playbook: 'dev:review', choice: { harness: 'claude', effort: 'high' }, mode: 'terminal' })).toEqual({
-      changes: { patch: { playbook: 'dev:review', guidance: 'Be brief.', startChoice: { harness: 'claude', effort: 'high' }, mode: 'terminal' }, changed: { playbook: 'dev:review', choice: { harness: 'claude', effort: 'high' }, mode: 'terminal' } },
+      changes: { patch: { playbook: 'dev:review', guidance: 'Be brief.', startChoice: { harness: 'claude', effort: 'high' }, mode: 'terminal', startPrompt: null }, changed: { playbook: 'dev:review', choice: { harness: 'claude', effort: 'high' }, mode: 'terminal' } },
     });
     // Blank guidance and an empty model choice clear them.
     expect(changeStart(records, { ...CHANGE, guidance: '  ', choice: {} })).toEqual({ changes: { patch: { playbook: 'dev:develop', guidance: null, startChoice: null, mode: null }, changed: { choice: null, guidance: null } } });
     expect(changeStart(records, CHANGE)).toMatchObject({ changes: { changed: null } });
+  });
+
+  it("discards Start's edited prompt with another playbook, and keeps it for a change of model alone", () => {
+    expect(changeStart(records, { ...CHANGE, playbook: 'dev:review' })).toHaveProperty('changes.patch.startPrompt', null);
+    expect(changeStart(records, { ...CHANGE, choice: { harness: 'claude' } })).not.toHaveProperty('changes.patch.startPrompt');
   });
 
   it('refuses once the work item left the queue or had a session, and a playbook it cannot run', () => {

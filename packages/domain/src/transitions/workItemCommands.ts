@@ -143,7 +143,7 @@ export const START_CHANGE_LATE = 'It started before your change; its session run
 
 /** What Change start… writes, and the choices it changed for History, each left out when it stayed; null for nothing changed. */
 export interface ChangeStartChanges {
-  patch: Pick<NewWorkItem, 'playbook' | 'guidance' | 'startChoice' | 'mode'>;
+  patch: Pick<NewWorkItem, 'playbook' | 'guidance' | 'startChoice' | 'mode'> & Partial<Pick<NewWorkItem, 'startPrompt'>>;
   changed: { playbook?: string | null; guidance?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null } | null;
 }
 
@@ -151,7 +151,8 @@ const same = (one: unknown, other: unknown): boolean => JSON.stringify(one ?? nu
 
 /**
  * Change start…: a queued work item that never had a session takes the playbook, guidance, model choice and mode its start runs with, staying
- * where it is in the queue. Refused once it left the queue or had a session, so a session that started meanwhile runs as it was.
+ * where it is in the queue. Another playbook discards Start's edited prompt, so the new playbook's template runs. Refused once it left the queue
+ * or had a session, so a session that started meanwhile runs as it was.
  */
 export function changeStart({ item, ticket, playbooks, sessions }: ChangeStartRecords, event: Extract<WorkItemCommandEvent, { type: 'change-start' }>): Outcome<ChangeStartChanges> {
   if (item === null || ticket === null) {
@@ -168,7 +169,14 @@ export function changeStart({ item, ticket, playbooks, sessions }: ChangeStartRe
     return { refused };
   }
 
-  const patch = { playbook: event.playbook ?? item.playbook, guidance: textOf(event.guidance), startChoice: event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice, mode: event.mode ?? null };
+  const playbook = event.playbook ?? item.playbook;
+  const patch = {
+    playbook,
+    guidance: textOf(event.guidance),
+    startChoice: event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice,
+    mode: event.mode ?? null,
+    ...(playbook === item.playbook ? {} : { startPrompt: null }),
+  };
   const changed = {
     ...(patch.playbook === item.playbook ? {} : { playbook: patch.playbook }),
     ...(same(patch.startChoice, item.startChoice) ? {} : { choice: patch.startChoice }),

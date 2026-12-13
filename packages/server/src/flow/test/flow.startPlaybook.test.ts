@@ -138,3 +138,17 @@ describe('a playbook settings moved to another project', () => {
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Playbook dev:question has moved to another project. Move it back in Settings and Retry, or mark the work item done.' });
   });
 });
+
+describe("Change start… and Start's edited prompt", () => {
+  it("runs the new playbook's template after a playbook change, and the edited prompt after a model change alone", () => {
+    for (const [playbook, choice, prompt] of [['dev:other', null, /^\/route-ticket 1/], ['dev:question', { effort: 'high' }, /^Edited\./]] as const) {
+      const h = new Rig({ settings: settings({ sessions: { concurrency: 0 } }), playbooks: playbooks(undefined, OTHER) });
+      unstarted(h);
+      h.act({ type: 'start', workItemId: 1, prompt: 'Edited.' });
+      h.act({ type: 'change-start', workItemId: 1, playbook, guidance: null, choice, mode: null });
+
+      h.settings = settings({ sessions: { concurrency: 1 } });
+      expect(h.act({ type: 'tick' })).toMatchObject([{ type: 'start-session', prompt: expect.stringMatching(prompt) }]);
+    }
+  });
+});
