@@ -315,6 +315,8 @@ export type EnvironmentsDialog = ReturnType<typeof environmentsDialog>;
 
 export function EnvironmentsDialogView({ dialog, environments }: { dialog: EnvironmentsDialog; environments: PageEnvironments }) {
   const { address, code, busy, error, camera, scanning, scanned } = dialog.get();
+  // The 127.0.0.1 page reaches no other environment: no environment's cookie reaches its origin.
+  const loopback = !environments.own.environment.address.startsWith('https://');
   // While scanning, Escape and the backdrop go back to the form.
   const dismiss = scanning ? dialog.cancelScan : dialog.close;
 
@@ -322,7 +324,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
     <Frame
       title="Environments"
       dismiss={dismiss}
-      focus={scanning ? "[data-action='environment-scan-cancel']" : "[data-field='environment-address']"}
+      focus={scanning ? "[data-action='environment-scan-cancel']" : loopback ? "[data-action='list-dialog-cancel']" : "[data-field='environment-address']"}
       buttons={
         scanning ? (
           <button type="button" class="dialog-button" data-action="environment-scan-cancel" data-dismiss onClick={dialog.cancelScan}>
@@ -333,9 +335,11 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
             <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dialog.close}>
               Close
             </button>
-            <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={() => void dialog.add()}>
-              Add
-            </button>
+            {loopback ? null : (
+              <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={() => void dialog.add()}>
+                Add
+              </button>
+            )}
           </>
         )
       }
@@ -378,29 +382,35 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
               );
             })}
           </ul>
-          <p class="dialog-detail">
-            {camera ? "To add an environment, open Pair a device on that computer's own page, then scan its QR code, or give its address and code here." : "To add an environment, take a code from Pair a device on that computer's own page, then give its address and the code here."}
-          </p>
-          {camera ? (
-            <button type="button" class="dialog-button emphasis scan-button" data-action="environment-scan" disabled={busy} onClick={dialog.scan}>
-              <ScanIcon />
-              Scan QR code…
-            </button>
-          ) : null}
-          <label class="dialog-field">
-            <span class="dialog-label">Address</span>
-            <input class="dialog-select" data-field="environment-address" type="url" placeholder="https://laptop.example.ts.net" value={address} disabled={busy} onInput={(event) => dialog.type('address', event.currentTarget.value)} />
-          </label>
-          <label class="dialog-field">
-            <span class="dialog-label">Pairing code</span>
-            <input class="dialog-select" data-field="environment-code" autocomplete="one-time-code" placeholder="ABCD-EFGH" value={code} disabled={busy} onInput={(event) => dialog.type('code', event.currentTarget.value)} />
-          </label>
-          {busy && scanned ? (
-            <p class="dialog-note scan-read" role="status">
-              Read the QR code. Adding {address}…
-            </p>
-          ) : null}
-          {error === null ? null : <p class="dialog-error" role="alert">{error}</p>}
+          {loopback ? (
+            <p class="dialog-detail">This page, at {environments.own.environment.address}, reaches only this computer's environment. To add another, open this computer's page at its tailnet name, as other devices do, and add it there.</p>
+          ) : (
+            <>
+              <p class="dialog-detail">
+                {camera ? "To add an environment, open Pair a device on that computer's own page, then scan its QR code, or give its address and code here." : "To add an environment, take a code from Pair a device on that computer's own page, then give its address and the code here."}
+              </p>
+              {camera ? (
+                <button type="button" class="dialog-button emphasis scan-button" data-action="environment-scan" disabled={busy} onClick={dialog.scan}>
+                  <ScanIcon />
+                  Scan QR code…
+                </button>
+              ) : null}
+              <label class="dialog-field">
+                <span class="dialog-label">Address</span>
+                <input class="dialog-select" data-field="environment-address" type="url" placeholder="https://laptop.example.ts.net" value={address} disabled={busy} onInput={(event) => dialog.type('address', event.currentTarget.value)} />
+              </label>
+              <label class="dialog-field">
+                <span class="dialog-label">Pairing code</span>
+                <input class="dialog-select" data-field="environment-code" autocomplete="one-time-code" placeholder="ABCD-EFGH" value={code} disabled={busy} onInput={(event) => dialog.type('code', event.currentTarget.value)} />
+              </label>
+              {busy && scanned ? (
+                <p class="dialog-note scan-read" role="status">
+                  Read the QR code. Adding {address}…
+                </p>
+              ) : null}
+              {error === null ? null : <p class="dialog-error" role="alert">{error}</p>}
+            </>
+          )}
         </>
       )}
     </Frame>

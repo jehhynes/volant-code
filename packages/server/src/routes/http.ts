@@ -16,7 +16,7 @@ import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
 import { NO_ARTIFACT } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
 import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@volant/shared/routes/controlRoutes';
-import { deviceLabel, fromThisMachine, pageCookie, pageCookieHeader, pageOrigin, publicPageFile, tailnetPage } from '../access/pageAccess.js';
+import { deviceLabel, fromThisMachine, pageCookie, pageCookieHeader, pageOrigin, publicPageFile, tailnetOrigin, tailnetPage } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
 import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
@@ -130,6 +130,8 @@ const CONTROL_CONTEXT: RouteContext = { key: '', remote: false };
 const HEARTBEAT_MS = 15_000;
 /** How long the page's fixed port is tried again while taken. */
 const PAGE_PORT_WAIT_MS = 3_000;
+/** The answer to a preflight of another environment's page in this tailnet. */
+const CORS_PREFLIGHT = { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, If-None-Match', 'Access-Control-Max-Age': '600' };
 /** Why a read or a command is refused once remote access no longer allows the device it came from. */
 const DEVICE_GONE: RefusalBody = { error: 'Remote access no longer allows this device.', code: REFUSAL.device };
 
@@ -288,6 +290,20 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
     if ('refused' in origin) {
       logUpload?.('403', 'unknown', 0);
+
+      // A page in this tailnet reads why it is refused, which its fetch otherwise reports as no answer; the preflight grants nothing.
+      if (tailnetOrigin(request.headers.origin, remoteOf())) {
+        response.setHeader('Vary', 'Origin');
+        response.setHeader('Access-Control-Allow-Origin', request.headers.origin);
+        response.setHeader('Access-Control-Allow-Credentials', 'true');
+
+        if (request.method === 'OPTIONS') {
+          response.writeHead(204, CORS_PREFLIGHT);
+          response.end();
+          return true;
+        }
+      }
+
       json(response, 403, { error: origin.refused, code: REFUSAL.address });
       return true;
     }
@@ -322,7 +338,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
     if (request.method === 'OPTIONS') {
       if (otherPage !== undefined) {
-        response.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, If-None-Match', 'Access-Control-Max-Age': '600' });
+        response.writeHead(204, CORS_PREFLIGHT);
         response.end();
       } else {
         json(response, 403, { error: 'Only a page in this tailnet may ask.', code: REFUSAL.origin });

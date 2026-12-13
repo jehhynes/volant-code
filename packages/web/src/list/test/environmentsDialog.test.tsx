@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { ENVIRONMENTS_KEY } from '../../connection/deviceEnvironments.js';
-import { otherEnvironment } from '../../connection/environment.js';
+import { otherEnvironment, ownEnvironment } from '../../connection/environment.js';
 import type { Environment } from '../../connection/environment.js';
 import type { ConnectionView } from '../../connection/connectionView.js';
 import type { PageEnvironments } from '../../connection/environments.js';
@@ -95,6 +95,9 @@ function fakeCamera(present: boolean, refusal: unknown = null) {
   return camera;
 }
 
+/** The page at this computer's tailnet name, which adds environments; the 127.0.0.1 page does not. */
+const TAILNET_OWN = ownEnvironment({ origin: 'https://pc.example.ts.net', hostname: 'pc.example.ts.net' });
+
 function build(answer: { status: number; body: unknown }, camera: Camera = fakeCamera(false), environments = environmentsOf()) {
   const store = new Store();
   const kept = new Map<string, string>();
@@ -147,10 +150,24 @@ describe('the Environments dialog', () => {
     expect(dialog.get().error).toBe("Type the environment's page address, such as https://laptop.example.ts.net.");
     dialog.type('address', 'laptop.example.ts.net');
     await dialog.add();
-    render(<EnvironmentsDialogView dialog={dialog} environments={environmentsOf()} />, host);
+    render(<EnvironmentsDialogView dialog={dialog} environments={environmentsOf(TAILNET_OWN)} />, host);
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('That code is wrong or has expired.');
-    expect(host.querySelector(`[data-environment="${OWN.address}"]`)?.textContent).toContain('(this page)Connected');
+    expect(host.querySelector(`[data-environment="${TAILNET_OWN.address}"]`)?.textContent).toContain('(this page)Connected');
     expect(host.querySelector('[data-action="environment-remove"]')).toBeNull();
+    render(null, host);
+    host.remove();
+  });
+
+  it('says the 127.0.0.1 page adds no environment, in place of the form', () => {
+    const { dialog } = build({ status: 200, body: {} });
+    const host = document.body.appendChild(document.createElement('div'));
+
+    render(<EnvironmentsDialogView dialog={dialog} environments={environmentsOf()} />, host);
+    expect([
+      host.querySelector('.dialog-detail')?.textContent,
+      host.querySelector('[data-field="environment-address"]'),
+      host.querySelector('[data-action="environment-add"]'),
+    ]).toEqual([`This page, at ${OWN.address}, reaches only this computer's environment. To add another, open this computer's page at its tailnet name, as other devices do, and add it there.`, null, null]);
     render(null, host);
     host.remove();
   });
@@ -160,7 +177,7 @@ describe('the Environments dialog', () => {
 
     /** The dialog drawn in a page, drawn again by `draw` after each step. */
     async function shown(answer: { status: number; body: unknown }, camera: ReturnType<typeof fakeCamera>) {
-      const built = build(answer, camera);
+      const built = build(answer, camera, environmentsOf(TAILNET_OWN));
       const host = document.body.appendChild(document.createElement('div'));
       const draw = (): void => void act(() => render(<EnvironmentsDialogView dialog={built.dialog} environments={built.environments} />, host));
       // The camera starts once its promise settles, after the press.

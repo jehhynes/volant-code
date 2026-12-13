@@ -834,6 +834,25 @@ describe('the web page routes', () => {
     expect(await ping({ Cookie: ownCookie })).toEqual([true, false, undefined, 'Origin']);
   });
 
+  it('answers a page in the tailnet why it refuses its device, with CORS, so its fetch does not fail blind', async () => {
+    await serve();
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'], machine: { host: 'pc.tail.ts.net', addresses: ['100.64.0.1'] } };
+
+    // A tagged device, which carries no Tailscale login.
+    const tagged = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.3', 'X-Forwarded-Host': 'pc.tail.ts.net' };
+    const laptop = 'https://laptop.tail.ts.net';
+    const preflight = await send(http.port, 'OPTIONS', '/v1/page/pair-page', { ...tagged, Origin: laptop, 'Access-Control-Request-Method': 'POST' });
+    const refused = await send(http.port, 'POST', '/v1/page/pair-page', { ...tagged, Origin: laptop, 'Content-Type': 'application/json' }, { code: 'AAAA-AAAA' });
+
+    expect([preflight.status, preflight.headers['access-control-allow-origin'], preflight.headers['access-control-allow-credentials']]).toEqual([204, laptop, 'true']);
+    expect([refused.status, JSON.parse(refused.body), refused.headers['access-control-allow-origin'], refused.headers['vary']]).toEqual([403, { error: 'This Tailscale login may not use the page. Set Allowed logins in Settings › Devices.', code: REFUSAL.address }, laptop, 'Origin']);
+
+    // Another origin learns nothing and gets no preflight.
+    const elsewhere = await send(http.port, 'OPTIONS', '/v1/page/pair-page', { ...tagged, Origin: 'https://evil.example.com', 'Access-Control-Request-Method': 'POST' });
+
+    expect([elsewhere.status, elsewhere.headers['access-control-allow-origin']]).toEqual([403, undefined]);
+  });
+
   it('pairs a device only from this computer, by link or code once, with a Secure cookie bound to its host and login, and lists and revokes devices', async () => {
     const { url, posted } = await serve();
     const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;

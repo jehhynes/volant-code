@@ -68,13 +68,13 @@ export interface PageSignIn {
  * and one machine name in the domain of this machine's Tailscale name, such as `https://laptop.example.ts.net` for `desktop.example.ts.net`.
  */
 export function tailnetPage(asked: string | undefined, origin: PageOrigin, remote: RemoteAccess): asked is string {
+  return origin.host !== null && asked !== origin.origin && tailnetOrigin(asked, remote);
+}
+
+/** Whether `asked` is `https://`, no port, and one machine name in the domain of this machine's Tailscale name. */
+export function tailnetOrigin(asked: string | undefined, remote: RemoteAccess): asked is string {
   const domain = tailnetDomain(remote);
-
-  if (asked === undefined || origin.host === null || asked === origin.origin || domain === null) {
-    return false;
-  }
-
-  const match = /^https:\/\/[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.(.+)$/.exec(asked);
+  const match = asked === undefined || domain === null ? null : /^https:\/\/[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.(.+)$/.exec(asked);
 
   return match !== null && match[2] === domain;
 }
