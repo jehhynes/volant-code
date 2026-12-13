@@ -373,8 +373,13 @@ describe('a page that reaches two environments', () => {
       expect([send().textContent, send().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual(['Start', true, expect.stringContaining('laptop cannot take this ticket now: It is snoozed. Choose another environment.')]);
       await click('#composer [data-action="row-action"], .row-main');
       expect(posts.filter((one) => one.url.endsWith('/row-action') || one.url.endsWith('/start-ticket'))).toEqual([]);
+      const lists = () => posts.filter((one) => one.url.endsWith('/harnesses') && !one.url.startsWith(LAPTOP)).length;
+      const before = lists();
+
       await click('#note [data-action="start-environment-reset"]');
       expect([send().textContent, send().disabled]).toEqual(['Start', false]);
+      // Back here, the draft reads this environment's harnesses again for its model chip.
+      expect(lists()).toBe(before + 1);
       page.close();
     });
 

@@ -22,12 +22,15 @@ describe("a not-started work item's start draft", () => {
   let modes: Record<string, unknown>;
   /** What the start draft answers beside its playbooks, as a queued work item's pending choices. */
   let pending: Record<string, unknown>;
+  /** The scope generation whose start draft reads are refused as stale, as after a reconnect's new select; null for none. */
+  let staleGen: number | null;
 
   beforeEach(() => {
     posts = [];
     rowAnswers = null;
     modes = {};
     pending = {};
+    staleGen = null;
     root = document.createElement('div');
     document.body.replaceChildren(root);
     localStorage.clear();
@@ -53,7 +56,9 @@ describe("a not-started work item's start draft", () => {
         : url.endsWith('/handoff-preview')
           ? { status: 200, body: { messages: 2, tokens: 40, targets: [{ id: 'codex gpt-9', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-9', modelLabel: 'GPT-9', readTokens: 40, fits: true, text: 'About 40 tokens of messages; fits Codex.' }], chosen: 'codex gpt-9' } }
         : url.endsWith('/start-draft')
-          ? { status: 200, body: { ...draftOf((body['playbook'] as string | null) ?? null), ...pending } }
+          ? body['scopeGen'] === staleGen
+            ? { status: 409, body: { error: 'The page changed; try again.' } }
+            : { status: 200, body: { ...draftOf((body['playbook'] as string | null) ?? null), ...pending } }
           : url.endsWith('/harnesses')
             ? { status: 200, body: { ...HARNESSES, modes } }
             : { status: 200, body: serverAnswer(url, init) };
@@ -107,6 +112,32 @@ describe("a not-started work item's start draft", () => {
 
     await enter();
     expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start' }]);
+    page.close();
+  });
+
+  it('reads the harness list and the prompt again on a reconnect, so a change in Settings shows', async () => {
+    const { page, source } = start();
+    const reads = (path: string) => posts.filter((one) => one.url.endsWith(path)).map((one) => one.body['pageKey'] ?? null);
+
+    await open(source);
+    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Build #1.');
+    const lists = reads('/harnesses').length;
+    const drafts = reads('/start-draft');
+
+    // The new stream keeps the work item shown until its select is taken, under a new scope generation; a read at the earlier one is refused.
+    pending = { prompt: 'Build #1 anew.' };
+    staleGen = scope.scopeGen;
+    source.emit('hello', { key: 'pk2', groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start' })])], scope: null });
+    await flush();
+    const renewed = { ...scope, key: 'pk2', scopeGen: scope.scopeGen + 1 };
+    source.emit('scope', { scope: renewed });
+    source.emit('hello', { key: 'pk2', groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start' })])], scope: renewed, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await flush();
+
+    expect(reads('/harnesses').length).toBeGreaterThan(lists);
+    expect(posts.filter((one) => one.url.endsWith('/start-draft') && one.body['pageKey'] === 'pk2').at(-1)?.body['scopeGen']).toBe(renewed.scopeGen);
+    expect(reads('/start-draft').slice(0, drafts.length)).toEqual(drafts);
+    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Build #1 anew.');
     page.close();
   });
 

@@ -70,12 +70,15 @@ export interface StartDraftState {
   readonly shown: { readonly item: string; readonly workItemId: number } | null;
   /** The chips of each work item whose draft changed them in this page. */
   readonly choices: ReadonlyMap<string, Choices>;
-  /** The start draft read for a work item and the playbook asked, its answer or why not; null before the first read. */
-  readonly read: { readonly item: string; readonly playbook: string | null; readonly answer: Readonly<StartDraft> | null; readonly error: string | null } | null;
+  /** The start draft read for a work item and the playbook asked on a page key, its answer or why not; null before the first read. */
+  readonly read: { readonly item: string; readonly playbook: string | null; readonly key: string | null; readonly answer: Readonly<StartDraft> | null; readonly error: string | null } | null;
   /** The last answer for a work item, whose playbooks and Run as do not depend on the playbook asked. */
   readonly known: { readonly item: string; readonly answer: Readonly<StartDraft> } | null;
-  /** The harness lists read for each environment, by the page key for the shown work item's own and by ID for another: the answer, or why none came; neither while it is read. */
-  readonly lists: ReadonlyMap<string, { readonly answer: Listed | null; readonly error: string | null }>;
+  /**
+   * The harness lists of the environment the shown draft's start goes to, by `listKey`, read on a page key: the answer, or why none came; neither
+   * while it is read. Read again on each draft open and reconnect.
+   */
+  readonly list: { readonly key: string; readonly pageKey: string | null; readonly answer: Listed | null; readonly error: string | null } | null;
   /** The box holds an edited prompt in place of the guidance, with the guidance to put back; null while it holds the guidance. */
   readonly edited: { readonly guidance: string } | null;
   /** Whether the prompt strip is expanded. */
@@ -120,7 +123,7 @@ export interface StartDraftOwners {
 /** Adds the `startDraft` slice to the store and the `start` kind to the composer's drafts. */
 export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute'>, owners: StartDraftOwners, drafts: KindDrafts) {
   const { session, connection, row: selected, starts, recent, environment, keyOf, harnessListAt, rowByKey, picked, fill } = owners;
-  const slice = store.own<'startDraft', StartDraftState>('startDraft', { shown: null, choices: new Map(), read: null, known: null, lists: new Map(), edited: null, open: false, blank: true });
+  const slice = store.own<'startDraft', StartDraftState>('startDraft', { shown: null, choices: new Map(), read: null, known: null, list: null, edited: null, open: false, blank: true });
   const set = (change: Partial<StartDraftState>): void => slice.set({ ...slice.get(), ...change });
   /** The work items started from this page whose rows still offer Start, as before the list has their new status. */
   const started = new Set<string>();
@@ -186,24 +189,27 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return known !== null && known.item === item ? known.answer : null;
   };
-  /** Reads the start draft of the shown work item for its chosen playbook, unless that read is the last one. */
-  const ask = (): void => {
+  /** Reads the start draft of the shown work item for its chosen playbook, unless that read is the last one on this page key; `fresh` reads it anyway. */
+  const ask = (fresh = false): void => {
     const shown = slice.get().shown;
     const scope = session.scope();
 
     if (shown === null || poolOf(shown.item) !== null || scope?.workItemId !== shown.workItemId || !connection.connected()) return;
 
     const playbook = choicesOf(shown.item).playbook;
+    const key = connection.key()?.value ?? null;
     const read = slice.get().read;
 
-    if (read !== null && read.item === shown.item && read.playbook === playbook && read.error === null) return;
+    if (!fresh && read !== null && read.item === shown.item && read.playbook === playbook && read.key === key && read.error === null) return;
 
-    set({ read: { item: shown.item, playbook, answer: null, error: null } });
+    const asked = { item: shown.item, playbook, key, answer: null, error: null };
+
+    set({ read: asked });
     void server.callRoute(START_DRAFT, { scopeGen: scope.scopeGen, playbook }).then((answer) => {
       const now = slice.get().read;
 
-      // An answer for another work item or playbook than the one asked last is dropped.
-      if (now === null || now.item !== shown.item || now.playbook !== playbook) return;
+      // An answer to a read other than the one asked last is dropped.
+      if (now !== asked) return;
 
       set({
         read: { ...now, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The prompt could not be read.') },
@@ -228,42 +234,49 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     set({ choices });
     if ((answer.guidance ?? '') !== '') fill(answer.guidance!);
   };
-  /** Reads the harness lists of the environment a start of the shown work item goes to, once per environment while the page lives, or again after a failure (Retry). */
-  const askLists = (retry = false): void => {
+  /**
+   * Reads the harness lists of the environment a start of the shown work item goes to, unless they were read for it on this page key; `fresh`, on
+   * a draft's open and Retry, reads them anyway.
+   */
+  const askLists = (fresh = false): void => {
     const shown = slice.get().shown;
 
     if (shown === null) return;
 
     const row = rowOf(shown.item);
     const key = listKey(shown.item, row);
-    const known = slice.get().lists.get(key);
+    const pageKey = connection.key()?.value ?? null;
+    const now = slice.get().list;
 
-    if ((known !== undefined && !(retry && known.error !== null)) || !takesModel(shown.item, row)) return;
+    if ((!fresh && now !== null && now.key === key && now.pageKey === pageKey) || !takesModel(shown.item, row)) return;
 
     const place = placeOf(shown.item, row);
     const remote = place !== null && !place.managing;
     const asked = poolOf(shown.item) !== null ? (row === null ? null : poolClient(row).callRoute(HARNESS_LIST, {})) : remote ? (harnessListAt?.(place.id) ?? null) : connection.connected() ? server.callRoute(HARNESS_LIST, {}) : null;
 
     if (asked === null) {
-      if (remote) setList(key, { answer: null, error: `${place.name} is not connected` });
+      if (remote) set({ list: { key, pageKey, answer: null, error: `${place.name} is not connected` } });
       return;
     }
 
-    const lists = new Map(slice.get().lists);
-
-    lists.delete(key);
-    set({ lists });
     // Marks the read as out, so a second call while it is waits.
-    setList(key, { answer: null, error: null });
+    const reading = { key, pageKey, answer: null, error: null };
+    const failed = `${remote ? place.name : 'This environment'} did not list its harnesses`;
+    // An answer to a read other than the one asked last is dropped.
+    const settle = (answer: Listed | null): void => {
+      if (slice.get().list === reading) set({ list: { key, pageKey, answer, error: answer === null ? failed : null } });
+    };
+
+    set({ list: reading });
     void asked.then(
-      (answer) => setList(key, 'value' in answer ? { answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, modes: answer.value.modes, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} }, error: null } : { answer: null, error: `${remote ? place.name : 'This environment'} did not list its harnesses` }),
-      () => setList(key, { answer: null, error: `${remote ? place.name : 'This environment'} did not list its harnesses` }),
+      (answer) => settle('value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, modes: answer.value.modes, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} } : null),
+      () => settle(null),
     );
   };
-  const setList = (key: string, entry: { answer: Listed | null; error: string | null }): void => set({ lists: new Map(slice.get().lists).set(key, entry) });
-  /** The harness lists of the environment a start of `item` goes to; null while they are read or none came. */
-  const listedFor = (item: string, row: ListRow | null): Listed | null => slice.get().lists.get(listKey(item, row))?.answer ?? null;
-  const listError = (item: string, row: ListRow | null): string | null => slice.get().lists.get(listKey(item, row))?.error ?? null;
+  /** The harness lists of the environment a start of `item` goes to, and why none came; null while they are read, or read for another. */
+  const listOf = (item: string, row: ListRow | null) => ((list) => (list !== null && list.key === listKey(item, row) ? list : null))(slice.get().list);
+  const listedFor = (item: string, row: ListRow | null): Listed | null => listOf(item, row)?.answer ?? null;
+  const listError = (item: string, row: ListRow | null): string | null => listOf(item, row)?.error ?? null;
   const pickerHarnesses = (lists: Listed | null): PickerHarness[] => (lists?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, list: lists?.lists[mark.id] ?? null }));
   /** The playbook a start of `item` runs, by name; null for an ad-hoc work item or one another environment's triage chooses. */
   const playbookOf = (item: string, row: ListRow | null): string | null => {
@@ -484,8 +497,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       const workItemId = rowOf(shown.target.item)?.workItemId ?? session.scope()?.workItemId ?? -1;
 
       set({ shown: { item: shown.target.item, workItemId }, edited: fields['edited'] === true ? { guidance: typeof fields['guidance'] === 'string' ? fields['guidance'] : '' } : null, open: false, blank: (kept?.text ?? rowOf(shown.target.item)?.adhocPrompt ?? '').trim() === '' });
-      ask();
-      askLists();
+      // Settings may have changed a harness or the playbook's template since the last open.
+      ask(true);
+      askLists(true);
     },
     fields: () => {
       const edited = slice.get().edited;
@@ -534,8 +548,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       set({ shown: { item: shown.target.item, workItemId: rowOf(shown.target.item)?.workItemId ?? -1 }, edited: null, open: false, blank: (kept?.text ?? '').trim() === '' });
       // Change start… reads the work item's pending choices afresh: one read before, as its start draft's, holds those before its start.
       if (kind === 'change-start') set({ read: null, known: null });
-      ask();
-      askLists();
+      ask(true);
+      askLists(true);
     },
     fields: () => null,
     closed: () => {
@@ -711,7 +725,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
             <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${spins ? 'muted' : 'attention'}`} aria-hidden="true"></span>
             <span class="session-note-text">{note}</span>
             {shown.phase === 'editing' && row !== null && gone(item, row) !== null ? (
-              <button type="button" class="session-resume" data-action="start-environment-reset" onClick={() => choose(item, { environment: null })}>
+              <button type="button" class="session-resume" data-action="start-environment-reset" onClick={() => {
+                choose(item, { environment: null });
+                askLists();
+              }}>
                 Reset
               </button>
             ) : null}
