@@ -30,6 +30,7 @@ import type { ConversationHistoryRequest, MessageHold, Send as SendInput, CONVER
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
 import type { RequestAnswer, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
+import type { ArtifactFile } from '../routes/fileReplies.js';
 import type { Artifact } from './artifacts.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { switchTarget } from '@volant/domain/harnesses/models';
@@ -46,15 +47,6 @@ import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
-
-/** An artifact's file as the route serves it, open, as `fd` with its `size`, which the stream closes. */
-export interface ArtifactServed {
-  path: string;
-  mime: string;
-  sandboxed: boolean;
-  fd?: number;
-  size?: number;
-}
 
 /** What a conversation poll is, as a restart onto a new build or a stopping server names it while it waits. */
 const CONVERSATION_READ = 'conversations are being read';
@@ -863,7 +855,7 @@ export class ConversationService {
    * `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to
    * be the file found, so a file swapped for a link after the check is not served; the caller streams from `fd` and the stream closes it.
    */
-  artifactFile(scope: WorkItemScope, name: string): ArtifactServed | null {
+  artifactFile(scope: WorkItemScope, name: string): ArtifactFile | null {
     const named = ARTIFACT_NAME.exec(name);
     const entry = named === null ? null : (this.#artifacts.get(scope.workItemId)?.entry(Number(named[1])) ?? null);
     const real = entry === null ? null : artifactFile(entry, named![2]!);

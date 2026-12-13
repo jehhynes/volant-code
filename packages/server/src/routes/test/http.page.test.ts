@@ -4,7 +4,7 @@ import { pageAsset } from '../../install/pageAssets.js';
 import { gzipSync } from 'node:zlib';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, openSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -42,7 +42,8 @@ import type { Route } from '@volant/shared/routes/route';
 import { BOARD_TICKETS, IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
 import { handleExtensionRoute } from '../extension.js';
 import { declared } from './declared.js';
-import { artifactFile } from '../../files/artifactFiles.js';
+import { artifactMime } from '../../files/artifactFiles.js';
+import { openFileSync } from '../../files/openFile.js';
 import { PAIR_SCRIPT, PageAccess, pageCookie, PAGE_SESSION_MS } from '../../access/pageAccess.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, openLocalFile } from '../../files/localFiles.js';
 import { localFileRoutes } from '../../files/localFileRoutes.js';
@@ -273,6 +274,12 @@ describe('the web page routes', () => {
         }),
         handleArtifact(ARTIFACT, (name, { key }) => {
           const external = join(folder, 'report.md');
+          // A file opened by its real path and checked as the one found, as the server's service hands it over.
+          const opened = (path: string) => {
+            const file = openFileSync(path);
+
+            return file === null ? null : { path, ...artifactMime(path), fd: file.fd, size: Number(file.info.size) };
+          };
 
           reads.push({ artifact: name, key });
 
@@ -282,18 +289,18 @@ describe('the web page routes', () => {
             return { path: external, mime: 'text/markdown; charset=utf-8', sandboxed: false, fd: openSync(external, 'r'), size: name === '@1/empty.md' ? 0 : 8 };
           }
 
-          // A file checked, then its folder swapped for a junction out of the artifact folder before the route opens it.
+          // A file checked, then its folder swapped for a junction out of the artifact folder before it is opened.
           if (key === 'page-1' && name === 'chat/swapped.html') {
-            const checked = artifactFile(folder, 'chat/page.html');
+            const checked = realpathSync.native(join(folder, 'chat', 'page.html'));
 
             mkdirSync(join(dir, 'outside'), { recursive: true });
             writeFileSync(join(dir, 'outside', 'page.html'), 'secret');
             renameSync(join(folder, 'chat'), join(folder, 'chat-old'));
             symlinkSync(join(dir, 'outside'), join(folder, 'chat'), 'junction');
-            return checked;
+            return opened(checked);
           }
 
-          return key === 'page-1' ? artifactFile(folder, name) : null;
+          return key === 'page-1' && ['chat/page.html', 'chat/page/my shot #1.png', 'chat/page/icons.ttf'].includes(name) ? opened(realpathSync.native(join(folder, name))) : null;
         }),
         // A file the composer attaches, answered with the path the server wrote it to.
         handleUpload(UPLOAD, async (input, bytes, { key }, { remote }) => {

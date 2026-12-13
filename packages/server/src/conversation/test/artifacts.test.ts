@@ -164,6 +164,22 @@ describe('AnnouncedArtifacts', () => {
     }
   });
 
+  it("reads a used file whose name has spaces, # or other letters, and no stream, backslash, trailing dot or space, empty or dot segment, or Windows device", () => {
+    const real = realpathSync.native(root);
+    const entry = entryOf({ id: 1, path: join(real, 'report.html') });
+
+    mkdirSync(join(real, 'report'), { recursive: true });
+    writeFileSync(entry.path, '');
+    writeFileSync(join(real, 'report', 'my shot #1 (é).png'), 'png');
+    writeFileSync(join(real, 'report', 'a.png'), 'png');
+
+    expect(artifactFile(entry, 'report/my shot #1 (é).png')).toBe(join(real, 'report', 'my shot #1 (é).png'));
+
+    for (const name of ['report/a.png:x', 'report\\a.png', 'report\\..\\..\\w1/notes.md', 'report/a.png.', 'report/a.png ', 'report/NUL.png', 'report/con', 'report/COM1.txt', './report/a.png', 'report/./a.png', 'report//a.png', 'report/\x01a.png']) {
+      expect(artifactFile(entry, name), name).toBeNull();
+    }
+  });
+
   it('ignores a named file rewritten with the same bytes and a new time, and reads one with different bytes', async () => {
     const real = realpathSync.native(root);
     const file = join(real, 'notes.md');

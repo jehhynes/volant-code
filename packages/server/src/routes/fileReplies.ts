@@ -6,8 +6,6 @@ import type { FileHandle } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
 import type { FileRoute } from '@volant/shared/routes/route';
-import { openFileSync } from '../files/openFile.js';
-import type { OpenedFd } from '../files/openFile.js';
 import { ARTIFACT_CSP } from '../files/artifactFiles.js';
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { pageCsp } from '../access/pageAccess.js';
@@ -19,20 +17,15 @@ import { NO_ARTIFACT } from './commandResult.js';
 export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
 
 /**
- * An artifact's file, or a file an artifact uses, as the server found it: its real path, its media type and whether it goes out under the sandbox,
- * and with `fd` the file opened, to be read no further than its checked `size`; without, the router opens `path` while it still names that file.
+ * An artifact's file, or a file an artifact uses, as the server found it: its real path, its media type, whether it goes out under the sandbox,
+ * and `fd`, the file opened and checked as the one found, to be read no further than its checked `size`; the router's stream closes it.
  */
 export interface ArtifactFile {
   path: string;
   mime: string;
   sandboxed: boolean;
-  fd?: number;
-  size?: number;
-}
-
-/** An opened file's descriptor and size, as a route streams it. */
-function openedSize(opened: OpenedFd | null): { fd: number; size: number } | null {
-  return opened === null ? null : { fd: opened.fd, size: Number(opened.info.size) };
+  fd: number;
+  size: number;
 }
 
 /**
@@ -83,8 +76,8 @@ export interface ArtifactRequest {
 
 /**
  * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox with a
- * `connect-src` of its page key's files; `NO_ARTIFACT` for none. An external artifact's file comes open, checked as the file listed; a folder's
- * is opened here only while its checked real path still names it. Either is read from that handle, at most its checked size.
+ * `connect-src` of its page key's files; `NO_ARTIFACT` for none. The file comes open, checked as the file listed, and is read from that handle, at most its
+ * checked size.
  *
  * A sandboxed page has the opaque origin `null`, and the browser fetches its fonts and its scripts' `fetch()` in CORS mode, so they need
  * `Access-Control-Allow-Origin: null`. It goes only to a request whose `Origin` is `null`, never with credentials, which this route does not
@@ -92,9 +85,7 @@ export interface ArtifactRequest {
  * route sends it, so a sandboxed page reads no other answer of the server, and its `connect-src` reaches no other address.
  */
 export function sendArtifact(response: ServerResponse, file: ArtifactFile | null, asked: ArtifactRequest): void {
-  const opened = file === null ? null : file.fd !== undefined ? { fd: file.fd, size: file.size! } : openedSize(openFileSync(file.path));
-
-  if (file === null || opened === null) {
+  if (file === null) {
     response.writeHead(NO_ARTIFACT.status, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify(NO_ARTIFACT.body));
     return;
@@ -108,13 +99,13 @@ export function sendArtifact(response: ServerResponse, file: ArtifactFile | null
     ...(asked.origin === 'null' ? { 'Access-Control-Allow-Origin': 'null' } : {}),
   });
 
-  if (!(opened.size > 0)) {
-    closeSync(opened.fd);
+  if (!(file.size > 0)) {
+    closeSync(file.fd);
     response.end();
     return;
   }
 
-  pipeline(createReadStream('', { fd: opened.fd, start: 0, end: opened.size - 1 }), response, () => {});
+  pipeline(createReadStream('', { fd: file.fd, start: 0, end: file.size - 1 }), response, () => {});
 }
 
 /** A file of the web page itself, as `PageRoutes.asset` finds it. */

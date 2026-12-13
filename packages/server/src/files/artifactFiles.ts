@@ -1,14 +1,4 @@
-import { statSync } from 'node:fs';
-import { ARTIFACT_SEGMENT, artifactType } from '../conversation/artifacts.js';
-import { realInsideSync } from './realPath.js';
-
-
-/** An artifact's file, or a file an artifact uses: `<owner>/<file>` or deeper, each segment an `ARTIFACT_SEGMENT`. */
-const artifactFileName = (name: string): boolean => {
-  const parts = name.split('/');
-
-  return parts.length > 1 && parts.every((part) => ARTIFACT_SEGMENT.test(part));
-};
+import { artifactType } from '../conversation/artifacts.js';
 
 const MIME: Record<string, string> = {
   md: 'text/markdown; charset=utf-8',
@@ -49,21 +39,6 @@ const MIME: Record<string, string> = {
  * The artifact route adds a `connect-src` for its own page key's files, so a page's scripts can read them.
  */
 export const ARTIFACT_CSP = "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; form-action 'none'; base-uri 'none'";
-
-/** A file in an artifact folder: its real path, its media type, and whether it is served in the sandbox; null for a name or file outside it. */
-export function artifactFile(dir: string, name: string): { path: string; mime: string; sandboxed: boolean } | null {
-  if (!artifactFileName(name)) {
-    return null;
-  }
-
-  const real = realInsideSync(dir, name);
-
-  try {
-    return real !== null && statSync(real).isFile() ? { path: real, ...artifactMime(name) } : null;
-  } catch {
-    return null;
-  }
-}
 
 /** An artifact file's media type by its name, and whether it is served in the sandbox: an HTML page, an SVG, or a type with no known media type. */
 export function artifactMime(name: string): { mime: string; sandboxed: boolean } {
