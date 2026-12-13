@@ -15,7 +15,7 @@ import { Menu } from '../shell/menu.js';
 import { samePath } from '@volant/domain/git/repo';
 import type { NewSessionApi, NewSessionForm } from './newSession.js';
 import { MachineIcon } from '../connection/machineIcon.js';
-import { ProjectTile } from './projectSelector.js';
+import { ProjectTile } from './projectsMenu.js';
 
 /** How a first message runs: an interactive session now, a task when there is room, or a task that waits for Start. */
 export type RunAs = 'now' | 'queue' | 'wait';

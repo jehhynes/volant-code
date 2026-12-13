@@ -49,9 +49,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .auto-start-track { box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
   & .auto-start-knob.codicon { left: 10px; background: var(--vc-status-warning); color: var(--vc-content); }
 }
-/* The search box and its range under the title row while the search is open. */
-.search-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
-.search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input);
+/* The filter's row under the title row while it is open: the box on its own line, then the range and the Projects button. */
+.search-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
+.search-field { display: flex; flex: 1 0 100%; align-items: center; box-sizing: border-box; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
 }
 .search-box { flex: 1; min-width: 0; box-sizing: border-box; height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-field-padding-x-compact); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body);
@@ -73,9 +73,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .list-header.sources-folded > :is(.header-sources, .header-separator) { position: absolute; top: 0; right: 0; visibility: hidden; pointer-events: none; }
 :where(html:not(.phone)) .more-menu:not(.folded) .more-source { display: none; }
 /* The bell: only while an action notice is there, with the unread dot on the icon's top-right corner, inside the button's own box, so the button
-   alone takes presses. */
-.notice-bell { position: relative;
-  & > .unread-dot { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 1.5px var(--vc-bar-background);
+   alone takes presses; the filter's amber dot sits where the bell's does. */
+:is(.notice-bell, .search-toggle) { position: relative;
+  & > :is(.unread-dot, .project-waiting) { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 1.5px var(--vc-bar-background);
     @media (hover: none), (pointer: coarse) { top: 9px; right: 9px; }
   }
 }
@@ -417,14 +417,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The checked projects' warnings, under the list header. */
 .project-bar { display: flex; flex-direction: column; gap: var(--vc-space); padding: 0 var(--vc-space) var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .project-notice { margin: 0; }
-/* The project selector, the list header's title: it takes the room the header's controls leave and ends its name in an ellipsis. */
-.list-header > .project-selector-anchor { display: flex; flex: 0 1 auto; min-width: 0; }
-.project-selector { max-width: 100%; font-weight: var(--vc-weight-strong); }
-.project-selector-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-:where(html.phone) .project-selector { height: var(--vc-control-height); }
-/* A project's initials on a colour hashed from its key (projectSelector.tsx). */
+/* A project's initials on a colour hashed from its key (projectsMenu.tsx). */
 .project-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--vc-tile-foreground); font-weight: var(--vc-weight-strong); line-height: 1; letter-spacing: -0.02em; }
-.project-tile-title { width: 16px; height: 16px; border-radius: var(--vc-roundness); font-size: calc(var(--vc-font-size) * 8 / 13); }
 .project-tile-menu { width: 20px; height: 20px; border-radius: calc(var(--vc-roundness) * 1.25); font-size: calc(var(--vc-font-size) * 9 / 13); }
 /* The amber dot: an unselected project has work waiting on the operator. */
 .project-waiting { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-attention-badge); }
@@ -435,8 +429,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .project-row > .project-check { flex: none; width: auto; padding: 0; }
 .project-row > .project-check[aria-disabled="true"] { cursor: default; opacity: 0.6; }
 .project-row > .project-only { flex: 1 1 auto; min-width: 0; }
-/* The checked projects past the face's tiles, as "+N". */
-.project-more { flex: none; font-size: var(--vc-text-caption); color: var(--vc-muted); }
 /* A row's project, at the start of its second line while several projects are checked. */
 .project-tile-row { width: 14px; height: 14px; border-radius: var(--vc-roundness); font-size: calc(var(--vc-font-size) * 7 / 13); }
 /* An added environment that is not live, under the list header. */

@@ -1,7 +1,6 @@
-// The project selector, the list header's title on every layout (docs/multi-environment.md § The web UI): the checked projects' tiles, with
-// the name of one or the count of several, the amber dot while an unchecked project the page reaches has work waiting on the operator, and a
-// menu of the projects, where a click on a box checks or unchecks that project and a click on a name shows it alone, with Project settings… and
-// Add project….
+// The search row's Projects button (docs/multi-environment.md § The web UI): "All projects" or "N of M projects", the amber dot while an
+// unchecked project the page reaches has work waiting on the operator, and a menu of the projects (on a phone, a sheet), where a click on a box
+// checks or unchecks that project and a click on a name shows it alone; the projects' tiles and colours.
 import { useState } from 'preact/hooks';
 import type { VNode } from 'preact';
 import { TILE_COLORS } from '@volant/shared/list/workLook';
@@ -30,7 +29,7 @@ export function projectInitials(name: string): string {
 }
 
 /** A project's tile: its initials on its colour. */
-export function ProjectTile({ project, size, title }: { project: Pick<ProjectChoice, 'key' | 'name'>; size: 'title' | 'menu' | 'row'; title?: string }): VNode {
+export function ProjectTile({ project, size, title }: { project: Pick<ProjectChoice, 'key' | 'name'>; size: 'menu' | 'row'; title?: string }): VNode {
   return (
     <span class={`project-tile project-tile-${size} tile-${projectColor(project.key)}`} aria-hidden={title === undefined ? 'true' : undefined} title={title}>
       {projectInitials(project.name)}
@@ -38,7 +37,7 @@ export function ProjectTile({ project, size, title }: { project: Pick<ProjectCho
   );
 }
 
-export interface ProjectSelectorProps {
+export interface ProjectsMenuProps {
   /** The projects the page reaches, the page's own first. */
   choices: readonly ProjectChoice[];
   /** The checked projects' keys, in the menu's order. */
@@ -47,39 +46,35 @@ export interface ProjectSelectorProps {
   toggle(key: string): void;
   /** Checks one project alone. */
   only(key: string): void;
-  /** Opens Settings at the project Settings edits; left out where Settings does not edit a checked project, on another machine or a paired device. */
-  settings?: () => void;
-  /** Opens Settings at New project; left out on a paired device. */
-  add?: () => void;
 }
 
-/** How many checked projects' tiles the face draws before "+N". */
-const FACE_TILES = 3;
+/** Whether a project the page reaches is unchecked, and whether such a project has work waiting on the operator. */
+export function projectsHidden({ choices, checked }: Pick<ProjectsMenuProps, 'choices' | 'checked'>): { hidden: boolean; waiting: boolean } {
+  const hidden = choices.filter((one) => !checked.includes(one.key));
 
-/** The selector; nothing before an environment names a project. */
-export function ProjectSelector({ choices, checked, toggle, only, settings, add }: ProjectSelectorProps): VNode | null {
+  return { hidden: hidden.length > 0, waiting: hidden.some((one) => one.waiting) };
+}
+
+/** The Projects button and its menu; nothing with fewer than two projects. */
+export function ProjectsMenu({ choices, checked, toggle, only }: ProjectsMenuProps): VNode | null {
   const [sheet, setSheet] = useState(false);
   const shown = choices.filter((one) => checked.includes(one.key));
-  const current = shown[0];
 
-  if (current === undefined) {
+  if (choices.length < 2) {
     return null;
   }
 
-  const several = shown.length > 1;
-  const label = several ? `${shown.length} projects` : current.name;
-  const waiting = choices.some((one) => one.waiting && !checked.includes(one.key));
-  const title = `${several ? `Projects: ${shown.map((one) => one.name).join(', ')}` : `Project: ${current.name}`}${waiting ? '\nAnother project has work waiting on you' : ''}`;
+  const label = shown.length === choices.length ? 'All projects' : `${shown.length} of ${choices.length} projects`;
+  const { waiting } = projectsHidden({ choices, checked });
+  const title = `Choose which projects to show${waiting ? '\nA hidden project has work waiting on you' : ''}`;
   const face = (opened: boolean) => [
-    ...shown.slice(0, FACE_TILES).map((one) => <ProjectTile project={one} size="title" />),
-    shown.length > FACE_TILES ? <span class="project-more">{`+${shown.length - FACE_TILES}`}</span> : null,
-    <span class="bar-dropdown-label project-selector-name">{label}</span>,
-    waiting ? <span class="project-waiting" aria-label="Another project has work waiting on you"></span> : null,
+    <span>{label}</span>,
+    waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null,
     <span class={`codicon codicon-chevron-${opened ? 'up' : 'down'}`} aria-hidden="true"></span>,
   ];
   // A phone's sheet carries its own title, so only the menu heads its rows.
   const rows = (close: () => void, headed: boolean) => [
-    headed ? <div class="menu-heading">{choices.length > 1 ? 'Projects' : 'Project'}</div> : null,
+    headed ? <div class="menu-heading">Projects</div> : null,
     ...choices.map((one) => {
       const on = checked.includes(one.key);
       const last = on && shown.length === 1;
@@ -121,51 +116,16 @@ export function ProjectSelector({ choices, checked, toggle, only, settings, add 
         </div>
       );
     }),
-    settings === undefined && add === undefined ? null : <div class="menu-separator" role="separator"></div>,
-    settings === undefined ? null : (
-      <button
-        type="button"
-        class="menu-row"
-        role="menuitem"
-        data-action="project-settings"
-        onClick={() => {
-          close();
-          settings();
-        }}
-      >
-        <span class="menu-gutter" aria-hidden="true">
-          <span class="codicon codicon-settings-gear"></span>
-        </span>
-        <span class="title">Project settings…</span>
-      </button>
-    ),
-    add === undefined ? null : (
-      <button
-        type="button"
-        class="menu-row"
-        role="menuitem"
-        data-action="project-add"
-        onClick={() => {
-          close();
-          add();
-        }}
-      >
-        <span class="menu-gutter" aria-hidden="true">
-          <span class="codicon codicon-add"></span>
-        </span>
-        <span class="title">Add project…</span>
-      </button>
-    ),
   ];
 
   if (isPhone()) {
     return (
       <>
-        <button type="button" class="bar-dropdown project-selector" data-action="project-select" aria-haspopup="dialog" aria-expanded={sheet} title={title} aria-label={`Projects: ${label}`} onClick={() => setSheet(true)}>
-          {face(false)}
+        <button type="button" class="search-range" data-action="project-select" aria-haspopup="dialog" aria-expanded={sheet} title={title} aria-label={`Projects: ${label}`} onClick={() => setSheet(true)}>
+          {face(sheet)}
         </button>
         {sheet ? (
-          <ModalFrame title={choices.length > 1 ? 'Projects' : 'Project'} titleId="project-select-title" dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
+          <ModalFrame title="Projects" titleId="project-select-title" dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
             <div class="start-choice-menu project-menu" role="menu" aria-label="Projects">
               {rows(() => setSheet(false), false)}
             </div>
@@ -178,9 +138,9 @@ export function ProjectSelector({ choices, checked, toggle, only, settings, add 
   return (
     <Menu
       as="span"
-      class="menu-anchor project-selector-anchor"
+      class="menu-anchor"
       button={(opened, open) => (
-        <button type="button" class={`bar-dropdown project-selector${opened ? ' open' : ''}`} data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
+        <button type="button" class="search-range" data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
           {face(opened)}
         </button>
       )}

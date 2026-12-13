@@ -1,5 +1,5 @@
-// The list's header: its title row of source icons, the auto-start switch, the bell, Search, New session, More actions and the
-// pin, which never wraps (headerFit.ts), and the search row under it, with their menus (menu.tsx), each holding whether it is open; the search,
+// The list's header: its title row of source icons, the auto-start switch, the bell, the filter, New session, More actions and the
+// pin, which never wraps (headerFit.ts), and the filter's row under it, with their menus (menu.tsx), each holding whether it is open; the search,
 // the dialogs and the sources are the server's and the slices'.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -17,8 +17,8 @@ import type { AutoStartState, BellNotice, ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
 import { useHeaderFit } from './headerFit.js';
 import { NoticeBell } from './noticeBell.js';
-import { ProjectSelector } from './projectSelector.js';
-import type { ProjectSelectorProps } from './projectSelector.js';
+import { ProjectsMenu, projectsHidden } from './projectsMenu.js';
+import type { ProjectsMenuProps } from './projectsMenu.js';
 import { Menu } from '../shell/menu.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
@@ -253,8 +253,8 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
 }
 
 export interface ListHeaderProps {
-  /** The project selector, the header's title. */
-  project: ProjectSelectorProps;
+  /** The filter row's Projects button. */
+  projectsMenu: ProjectsMenuProps;
   /** The servers' latest list headers and lists; the search takes a key of a listed row at once. */
   list: Pick<ListSlice, 'get' | 'notices' | 'checked' | 'autoStart' | 'nameOf'>;
   /** The connection's dot beside the title, and whether the page is this computer's, which offers Restart and resume. */
@@ -293,11 +293,11 @@ export interface ListHeaderProps {
 
 /**
  * The header: one title row, the title taking what is left and ending in an ellipsis, then the source icons and the auto-start switch at the
- * left, and the bell, Search, New session, More actions and the pin at the right; and the box and the searched range under it while the search
- * is open. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
+ * left, and the bell, the filter, New session, More actions and the pin at the right; and the filter's row under it while it is open: the box,
+ * then the searched range and the Projects button. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ project, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
+export function ListHeader({ projectsMenu, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
@@ -309,6 +309,7 @@ export function ListHeader({ project, list, connection, now, pinned, togglePin, 
   const openSettings = (page?: string): void => settings.open(page);
   const sources = header?.sources ?? [];
   const searched = search.get();
+  const hidden = projectsHidden(projectsMenu);
   /** Runs a server command; its refusal shows in the toast. */
   const command = async (run: () => Promise<{ failed: { body: Record<string, unknown> } } | { value: unknown }>, failed: string): Promise<boolean> => {
     refused(null);
@@ -376,7 +377,7 @@ export function ListHeader({ project, list, connection, now, pinned, togglePin, 
       held.open();
     } else if (action.kind === 'poll') poll(postAt(address));
   };
-  /** Shows or hides the box, which takes the focus as it shows; hiding it clears the search and gives the focus back to Search. */
+  /** Shows or hides the filter's row, whose box takes the focus as it shows; hiding it clears the search, not the projects, and gives the focus back to the filter. */
   const setSearch = (open: boolean): void => {
     search.setOpen(open);
     focusNext.current = open ? box : toggleButton;
@@ -401,16 +402,10 @@ export function ListHeader({ project, list, connection, now, pinned, togglePin, 
       {/* The bar alone in its box, so its sticky position has no room to move (shell.css). */}
       <div class="bar-frame">
         <div ref={row} class={`list-header${fit.folded ? ' sources-folded' : ''}${fit.narrowed === null ? '' : ' narrowed'}`}>
-          {/* The header's title on every layout; nothing before an environment names a project. */}
-          <ProjectSelector {...project} />
-          {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app; the project selector names it there once a project is known. */}
+          {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
           <span class="list-title">
-            {project.choices.some((one) => project.checked.includes(one.key)) ? null : (
-              <>
-                <img class="list-title-icon" src="icons/icon-32.png" srcset="icons/icon-72.png 2x, icons/icon-96.png 3x" alt="" width="28" height="28" />
-                <span class="list-title-text">Volant Code</span>
-              </>
-            )}
+            <img class="list-title-icon" src="icons/icon-32.png" srcset="icons/icon-72.png 2x, icons/icon-96.png 3x" alt="" width="28" height="28" />
+            <span class="list-title-text">Volant Code</span>
             <ConnectionDot dot={connection.dot()} />
           </span>
           {/* Folded, stand-ins out of sight keep the icons' width measured; their menus close as the buttons go. */}
@@ -423,8 +418,20 @@ export function ListHeader({ project, list, connection, now, pinned, togglePin, 
           {header === null ? null : <AutoStartSwitch state={list.autoStart() ?? (header.autoStart ? 'on' : 'off')} set={setAutoStart} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell notices={list.notices()} now={now} act={act} dismiss={dismiss} />
-          <button ref={toggleButton} type="button" class="icon search-toggle" data-action="list-search" aria-pressed={searched.open} title="Search" aria-label="Search" onClick={() => setSearch(!search.get().open)}>
-            <span class="codicon codicon-search" aria-hidden="true"></span>
+          {/* Pressed while its row is open or a filter applies, so a filtered list never looks whole; the amber dot as the bell's, while a hidden project has work waiting. */}
+          <button
+            ref={toggleButton}
+            type="button"
+            class="icon search-toggle"
+            data-action="list-search"
+            aria-pressed={searched.open || searched.query !== '' || hidden.hidden}
+            aria-expanded={searched.open}
+            title={`Filter${hidden.waiting ? '\nA hidden project has work waiting on you' : ''}`}
+            aria-label="Filter"
+            onClick={() => setSearch(!search.get().open)}
+          >
+            <span class="codicon codicon-filter" aria-hidden="true"></span>
+            {hidden.waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null}
           </button>
           <button type="button" class="icon" data-action="list-new-session" title="New session" aria-label="New session" onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
@@ -470,7 +477,7 @@ export function ListHeader({ project, list, connection, now, pinned, togglePin, 
           )}
         </div>
       </div>
-      {/* The box and the searched range under the title row while the search is open. */}
+      {/* The filter's row under the title row while it is open: the box, then the searched range and the Projects button. */}
       {searched.open ? (
         <div class="search-row" onKeyDown={keyDown}>
           <div class="search-field">
@@ -532,6 +539,7 @@ export function ListHeader({ project, list, connection, now, pinned, togglePin, 
               </ul>
             )}
           </Menu>
+          <ProjectsMenu {...projectsMenu} />
         </div>
       ) : null}
     </>

@@ -1,5 +1,5 @@
 // The list's notices about each checked project (docs/multi-environment.md § The web UI): when two environments name different managing
-// environments, one leaves it out, or its manager is not reached. The project selector is the list header's title (projectSelector.tsx).
+// environments, one leaves it out, or its manager is not reached. The search row's Projects button checks which projects show (projectsMenu.tsx).
 import type { VNode } from 'preact';
 import type { ListSlice } from './listSlice.js';
 

@@ -635,6 +635,7 @@ describe('a page that reaches two environments', () => {
 
       // Leave the draft for a row, show ACME alone, and come back.
       await click('#list .row[data-row="item:1"]');
+      await click('[data-action="list-search"]');
       await click('[data-action="project-select"]');
       await click('.project-menu .project-row[data-value="acme"] [data-action="project-only"]');
       await click('[data-action="list-new-session"]');
@@ -674,23 +675,30 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("checks both environments' projects on a new device, with their tiles on the rows, and shows one alone by its name, with Project settings only for this computer's", async () => {
+  it("checks both environments' projects on a new device, with their tiles on the rows, from the filter row's Projects menu, and keeps them hidden once the row closes", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop, { own: 'acme', laptop: 'home' });
 
-    const selector = () => root.querySelector<HTMLButtonElement>('[data-action="project-select"]')!;
+    const filter = () => root.querySelector<HTMLButtonElement>('[data-action="list-search"]')!;
+    const selector = () => root.querySelector<HTMLButtonElement>('.search-row [data-action="project-select"]');
     const boxes = () => [...document.querySelectorAll<HTMLButtonElement>('.project-menu [data-action="project-check"]')];
     const names = () => [...document.querySelectorAll<HTMLButtonElement>('.project-menu [data-action="project-only"]')];
     const rows = () => [...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'));
 
-    expect(selector().getAttribute('aria-label')).toBe('Projects: 2 projects');
+    // The phone's title names the app with projects too.
+    expect(root.querySelector('.list-header > .list-title')?.textContent).toBe('Volant Code');
+    expect(filter().getAttribute('aria-pressed')).toBe('false');
+    expect(selector()).toBeNull();
     expect(rows()).toEqual(['item:env-b/1', 'item:1']);
     expect([...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => tile.getAttribute('title'))).toEqual(['Home lab', 'ACME']);
-    await click('[data-action="project-select"]');
+    await click('[data-action="list-search"]');
+    expect(selector()?.getAttribute('aria-label')).toBe('Projects: All projects');
+    await click('.search-row [data-action="project-select"]');
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
     expect(names().map((one) => one.textContent)).toEqual(['ACACME', 'HLHome lab']);
-    expect(document.querySelector('.project-menu [data-action="project-settings"]')).not.toBeNull();
+    // Only the projects: Settings holds Project and New project….
+    expect([...document.querySelectorAll('.project-menu > :not(.project-row, .menu-heading)')]).toEqual([]);
 
     // A box unchecks its project and leaves the menu open; the last checked project's box is disabled.
     act(() => boxes()[0]!.click());
@@ -699,23 +707,29 @@ describe('a page that reaches two environments', () => {
       ['false', 'false'],
       ['true', 'true'],
     ]);
-    expect(selector().getAttribute('aria-label')).toBe('Projects: Home lab');
+    expect(selector()?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
     expect(rows()).toEqual(['item:env-b/1']);
     expect(root.querySelector('#list .row .project-tile-row')).toBeNull();
-    // Settings edit this computer's settings.json, which does not hold the laptop's project.
-    expect(document.querySelector('.project-menu [data-action="project-settings"]')).toBeNull();
     expect(JSON.parse(localStorage.getItem('volant.projects')!)).toEqual(['home']);
 
+    // Closing the row keeps the project hidden, and the filter pressed.
+    await click('[data-action="list-search"]');
+    expect(root.querySelector('.search-row')).toBeNull();
+    expect(rows()).toEqual(['item:env-b/1']);
+    expect([filter().getAttribute('aria-pressed'), filter().getAttribute('aria-expanded')]).toEqual(['true', 'false']);
+
     // A name shows its project alone, and closes the menu.
+    await click('[data-action="list-search"]');
+    await click('.search-row [data-action="project-select"]');
     act(() => names()[0]!.click());
     await rendered();
     expect(names()).toEqual([]);
-    expect(selector().getAttribute('aria-label')).toBe('Projects: ACME');
+    expect(selector()?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
     expect(rows()).toEqual(['item:1']);
     page.close();
   });
 
-  it("binds each environment that lists its projects to the checked ones, sent whole, with Add project… in the menu and the amber dot of an unchecked project", async () => {
+  it("binds each environment that lists its projects to the checked ones, sent whole, with the amber dot of an unchecked project on the filter and in the menu", async () => {
     localStorage.setItem('volant.projects', JSON.stringify(['acme', 'gone']));
 
     const { page, own, laptop } = await start();
@@ -734,15 +748,19 @@ describe('a page that reaches two environments', () => {
 
     // The saved set goes whole, a key no machine reports included; the laptop, of an earlier build, takes no bind.
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']]]));
+    expect(root.querySelector('[data-action="list-search"] .project-waiting')).not.toBeNull();
+    await click('[data-action="list-search"]');
+    expect(root.querySelector('[data-action="project-select"]')?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
     expect(root.querySelector('[data-action="project-select"] .project-waiting')).not.toBeNull();
     await click('[data-action="project-select"]');
     expect(document.querySelector('.project-menu .project-row[data-value="contoso"] .project-waiting')).not.toBeNull();
-    expect(document.querySelector('.project-menu [data-action="project-add"]')?.textContent).toBe('Add project…');
 
     act(() => document.querySelector<HTMLButtonElement>('.project-menu .project-row[data-value="contoso"] [data-action="project-check"]')!.click());
     await rendered();
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']], ['k', ['acme', 'gone', 'contoso']]]));
     expect(JSON.parse(localStorage.getItem('volant.projects')!)).toEqual(['acme', 'gone', 'contoso']);
+    expect(root.querySelector('[data-action="list-search"] .project-waiting')).toBeNull();
+    expect(root.querySelector('[data-action="project-select"]')?.textContent).toBe('All projects');
 
     // A reconnect opens a new page key, which is bound again.
     act(() => own.emit('hello', { key: 'k2', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme' })])], header: header('acme'), projects: catalog, scope: null }));

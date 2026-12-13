@@ -310,9 +310,14 @@ describe('the list header', () => {
 
     await searchHello(source);
     expect(titles()).toEqual([['progress', ['Fix the inbox', 'Quotes']], ['done', []]]);
+    const filter = root.querySelector<HTMLButtonElement>('.search-toggle')!;
+
+    expect([filter.getAttribute('aria-label'), filter.getAttribute('aria-pressed'), filter.querySelector('.codicon-filter') !== null]).toEqual(['Filter', 'false', true]);
     await click('.search-toggle');
     expect(document.activeElement).toBe(root.querySelector('.search-box'));
-    expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    // With one project the row has no Projects button.
+    expect([...root.querySelectorAll('.search-range')].map((one) => one.textContent)).toEqual(['Last 2 weeks']);
     await input('in');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     await rendered();
@@ -345,6 +350,8 @@ describe('the list header', () => {
     await rendered();
     expect(root.querySelector('.search-box')).toBeNull();
     expect(titles()).toHaveLength(2);
+    expect(filter.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(filter);
     page.close();
   });
 

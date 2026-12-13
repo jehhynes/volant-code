@@ -11,7 +11,7 @@ import { HarnessMark } from '../shell/harnessIcons.js';
 import { WindowRows } from './windowRows.js';
 import { GroupHead } from './groupHead.js';
 import { WorkTile } from './workIcon.js';
-import { ProjectTile } from './projectSelector.js';
+import { ProjectTile } from './projectsMenu.js';
 import { pinnedEntries, pinnedNeedsYou, unpinnedRows } from './iconStrip.js';
 import { kept } from '../shell/island.js';
 import { handlersContext } from '../shell/handlersContext.js';

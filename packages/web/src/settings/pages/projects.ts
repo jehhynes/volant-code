@@ -56,7 +56,7 @@ export const joinable = (state: Pick<EditorState, 'catalog' | 'projectKeys'>): P
 /** What a joined project's page asks for: the project's sources, which Join does not copy. */
 export const JOINED_SOURCES = "Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.";
 
-const LEDE = "A project groups the sources, repositories, playbooks and schedules whose work shows together. Each of them names its project. Check several projects in the list's selector to show their work together; Settings then edits the project its picker shows.";
+const LEDE = "A project groups the sources, repositories, playbooks and schedules whose work shows together. Each of them names its project. Check several projects in the list's filter to show their work together; Settings then edits the project its picker shows.";
 
 function projectFields(state: EditorState, key: string): Section[] {
   const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
@@ -112,8 +112,12 @@ export const PROJECTS: SettingsPage = {
   category: 'Work',
   key: 'projects',
   holds: (page) => page === 'new-project' || named(page, 'project:') !== null,
-  // A project's page opens from the list's title (Project settings…); the navigation offers New project only while settings name none.
-  entry: (state) => (state.projectKeys.length === 0 ? group(state, 'projects', 'Projects', [add(state, 'New project', 'new-project')], undefined, 'projects') : null),
+  // Project, first under Work, opens the page of the project the picker names, whose menu ends in New project…, and is current on any
+  // project's page, as one just created or joined that the list does not show yet; with no project, the navigation offers New project.
+  entry: (state) =>
+    state.projectKeys.length === 0 ? group(state, 'projects', 'Projects', [add(state, 'New project', 'new-project')], undefined, 'projects')
+    : state.project === null ? null
+    : item(state, named(state.page, 'project:') === null ? `project:${state.project}` : state.page, 'Project'),
   ...entryPages('projects', (state) => state.projectKeys, projectFields),
   view: (state, page) => {
     const key = named(page, 'project:');

@@ -67,7 +67,7 @@ describe('Settings › Projects', () => {
   };
   /** The Settings pane `open` opened last. */
   let shown: ReturnType<typeof settings> | null = null;
-  /** Shows a project's page, as the list title's Project settings… does. */
+  /** Shows a project's page. */
   const projectPage = async (key: string) => {
     shown!.open(`project:${key}`);
     await vi.advanceTimersByTimeAsync(0);
@@ -106,8 +106,10 @@ describe('Settings › Projects', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Project settings');
     expect(texts('.settings-detail')).toEqual(['Key: acme-storefront. Rename key changes it on this machine only.', 'This environment: 6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f, https://pc.example.ts.net.']);
     expect(texts('.settings-note')).toEqual(['Managed by this environment.']);
-    // A project's page opens from the list's title; the navigation no longer lists projects, or offers New project once one exists.
+    // Once a project exists, Work starts with its Project entry, and New project moves to the picker's menu.
+    expect(texts('.settings-nav-entry .settings-nav-label')[0]).toBe('Project');
     expect(texts('.settings-nav-entry .settings-nav-label')).not.toContain('Projects');
+    expect(host.querySelector('.settings-nav-entry.current .settings-nav-label')?.textContent).toBe('Project');
     expect(buttons()).not.toContain('Use this environment');
     // Rename key waits for the unsaved project to be saved; Remove project is not offered yet.
     expect(host.querySelector<HTMLButtonElement>('[data-command="rename-project"]')?.disabled).toBe(true);
@@ -420,18 +422,42 @@ describe('Settings › Projects', () => {
       return texts('.settings-nav-entry .settings-nav-label').map((one) => one!.split(' ')[0]);
     };
 
-    it('is drawn only while the list shows several projects that the settings name', async () => {
+    it('offers the projects the list shows that the settings name, then New project…, which opens New project, even with one', async () => {
       await open(two, HERE, true, [], { shownProjects: () => ['contoso'] });
-      expect(picker()).toBeNull();
+      expect(picker()?.getAttribute('aria-label')).toBe('Project: Contoso');
       // Only Contoso's entries are listed and edited.
       expect(labels()).toContain('desk');
       expect(labels()).not.toContain('board');
+      picker()!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(texts('.project-menu .menu-row')).toEqual(['COContoso', 'New project…']);
+      document.querySelector<HTMLButtonElement>('.project-menu [data-action="settings-new-project"]')!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('New project');
+      // A project created while the list shows another: Project is current on its page.
+      const box = host.querySelector<HTMLInputElement>('#settings-new-name')!;
+
+      box.value = 'demo-app';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      press('Create');
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+      expect(texts('.settings-detail')[0]).toBe('Key: demo-app. Rename key changes it on this machine only.');
+      expect(host.querySelector('.settings-nav-entry.current .settings-nav-label')?.textContent).toBe('Project');
 
       await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop', 'demo-app'] });
-      expect(picker()?.getAttribute('aria-label')).toBe('Project: Contoso');
       picker()!.click();
       await vi.advanceTimersByTimeAsync(0);
       expect([...document.querySelectorAll('.project-menu [data-value]')].map((one) => one.getAttribute('data-value'))).toEqual(['contoso', 'acme-shop']);
+    });
+
+    it('is drawn on a paired device only while the list shows several projects, with no New project…', async () => {
+      await open({}, HERE, false, [], { shownProjects: () => ['contoso'] });
+      expect(picker()).toBeNull();
+
+      await open({}, HERE, false, [], { shownProjects: () => ['contoso', 'acme-shop'] });
+      picker()!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([...document.querySelectorAll('.project-menu .menu-row')].map((one) => one.getAttribute('data-value'))).toEqual(['contoso', 'acme-shop']);
     });
 
     it("lists the picked project's entries and offers only its playbooks and repositories in a source's selects", async () => {
@@ -469,15 +495,18 @@ describe('Settings › Projects', () => {
       expect([...host.querySelectorAll('.settings-row.repo[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['repos[0]', 'repos[2]']);
     });
 
-    it("opens Project settings… at the picked project's page, and a project's page picks it", async () => {
+    it("opens the picked project's page from Work's Project entry, which follows a pick, and a project's page picks it", async () => {
       await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop'] });
       await pick('acme-shop');
-      shown!.open('project');
+      entry('Project').click();
       await vi.advanceTimersByTimeAsync(0);
       expect(texts('.settings-detail')[0]).toBe('Key: acme-shop. Rename key changes it on this machine only.');
+      await pick('contoso');
+      expect(texts('.settings-detail')[0]).toBe('Key: contoso. Rename key changes it on this machine only.');
+      expect(host.querySelector('.settings-nav-entry.current .settings-nav-label')?.textContent).toBe('Project');
 
-      await projectPage('contoso');
-      expect(picker()?.getAttribute('aria-label')).toBe('Project: Contoso');
+      await projectPage('acme-shop');
+      expect(picker()?.getAttribute('aria-label')).toBe('Project: ACME Shop');
     });
   });
 });

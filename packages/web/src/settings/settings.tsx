@@ -991,13 +991,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
-    // `project` is the project the picker shows; opening another project's page picks it.
-    const asked = page === 'project' ? (state.project === null ? 'new-project' : `project:${state.project}`) : page;
-    const key = named(asked, 'project:');
+    // Opening a project's page picks that project.
+    const key = named(page, 'project:');
 
     if (key !== null && state.projectChoices.includes(key)) state.picked = key;
 
-    const target = pageOf(state, asked) !== null ? asked : SESSIONS_PAGE;
+    const target = pageOf(state, page) !== null ? page : SESSIONS_PAGE;
 
     state.page = target;
     view.drill = 'page';

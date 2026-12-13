@@ -22,7 +22,7 @@ import { environmentName } from '../connection/environment.js';
 import type { Machine } from '../connection/machineIcon.js';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { Table } from './pages/playbooks.js';
-import { ProjectTile } from '../list/projectSelector.js';
+import { ProjectTile } from '../list/projectsMenu.js';
 import { Menu } from '../shell/menu.js';
 import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
@@ -334,13 +334,13 @@ function projectName(state: EditorState, key: string): string {
 
 /**
  * The project picker at the top of the navigation: the project Settings edits, with its tile, its name and a chevron, opening a menu of the
- * projects it offers. Nothing while it offers one.
+ * projects it offers and, on this computer, New project…. On a paired device, nothing while it offers one.
  */
 function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNode | null {
   const choices = state.projectChoices;
   const picked = state.project;
 
-  if (choices.length < 2 || picked === null) {
+  if (picked === null || (choices.length < 2 && !state.local)) {
     return null;
   }
 
@@ -378,6 +378,26 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
                 <span class="title">{projectName(state, key)}</span>
               </button>
             ))}
+            {state.local
+              ? [
+                  <div class="menu-separator" role="separator"></div>,
+                  <button
+                    type="button"
+                    class="menu-row"
+                    role="menuitem"
+                    data-action="settings-new-project"
+                    onClick={() => {
+                      close(true);
+                      on.navigate('new-project');
+                    }}
+                  >
+                    <span class="menu-gutter" aria-hidden="true">
+                      <span class="codicon codicon-add"></span>
+                    </span>
+                    <span class="title">New project…</span>
+                  </button>,
+                ]
+              : null}
           </div>
         )}
       </Menu>

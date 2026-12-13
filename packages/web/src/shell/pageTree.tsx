@@ -8,7 +8,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { credentialsOf, environmentUrl } from '../connection/environment.js';
 import { EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import { ProjectBar } from '../list/projectBar.js';
-import type { ProjectSelectorProps } from '../list/projectSelector.js';
+import type { ProjectsMenuProps } from '../list/projectsMenu.js';
 import type { DialogEnvironment } from '../connection/dialogEnvironment.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
 import { renderTaskManagerHeader, TaskManagerPane } from '../console/heldSessions.js';
@@ -94,7 +94,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'environmentsOf' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf'>;
   readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -186,31 +186,20 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
   const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
-  /**
-   * The project selector: Project settings… on this computer's page while its own environment runs a checked project, opening the one Settings
-   * edits; Add project… on this computer's page.
-   */
-  const projectSelector = (): ProjectSelectorProps => {
-    const own = header.environments.own;
-    const checked = listed.checked();
-    const ownRuns = checked.some((key) => listed.environmentsOf(key).includes(own.environment.address));
-
-    return {
-      // An environment whose settings name no project stands for one of its own (`projectOf`): alone, the title stays the app's name; beside
-      // others it is listed, so the operator can switch to and from it.
-      choices: listed.projects().length > 1 ? listed.projects() : listed.projects().filter((one) => !one.key.startsWith('@')),
-      checked,
-      toggle: header.toggleProject,
-      only: header.onlyProject,
-      ...(own.link.local() && ownRuns ? { settings: () => header.settings.open('project') } : {}),
-      ...(own.link.local() ? { add: () => header.settings.open('new-project') } : {}),
-    };
-  };
+  /** The search row's Projects button. */
+  const projectsMenu = (): ProjectsMenuProps => ({
+    // An environment whose settings name no project stands for one of its own (`projectOf`), listed beside others so the operator can
+    // switch to and from it; alone, the menu is not drawn.
+    choices: listed.projects(),
+    checked: listed.checked(),
+    toggle: header.toggleProject,
+    only: header.onlyProject,
+  });
   /** The list's header and its dialogs for the server's latest header and list. */
   const listHeaderTree = (): ComponentChild[] => [
     createPortal(
       h(Fragment, null, h(ListHeader, {
-        project: projectSelector(),
+        projectsMenu: projectsMenu(),
         list: listed,
         connection: header.headerLink(),
         now: ports.now(),
