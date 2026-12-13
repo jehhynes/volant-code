@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { scope } from '../../test/pageFixtures.js';
 import { pageLayout } from '../pageLayout.js';
@@ -10,10 +10,11 @@ import { pageKey } from '../../test/pageKeys.js';
 
 /**
  * The commands over the real selection and layout slices: `shown` is the scope the page shows, `phone` and `wide` its layout, `wanted` the work
- * item asked for before (1 unless given), `list` the operator's choice of the list over it, and `flushing` the comments still waiting. `done`
+ * item asked for before (1 unless given), `list` the operator's choice of the list over it, `flushing` the comments still waiting, and `asks`
+ * whether the composer asks before a choice discards its draft's message, with the choices it holds meanwhile. `done`
  * records what the parts did, with the work item the selection asked for when the page kept its places and tabs and when it drew.
  */
-const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: boolean; list?: boolean; wanted?: number | null; flushing?: Promise<unknown> | null } = {}) => {
+const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: boolean; list?: boolean; wanted?: number | null; flushing?: Promise<unknown> | null; asks?: { on: boolean; held: Array<() => void> } } = {}) => {
   const store = new Store();
   const sent: Target[] = [];
   const shown = options.shown === undefined ? scope : options.shown;
@@ -61,7 +62,8 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
           drawer: { close: () => void done.push('closeDrawer') },
         },
         links: { selected: (workItemId) => void done.push(`selected ${workItemId}`), pool: { end: () => void done.push('endPool') } },
-        composer: { leave: () => void done.push('leave') },
+        // With `asks`, the composer asks before the choice discards its draft's message, keeping the choice to make again.
+        composer: { leave: () => void done.push('leave'), mayLeave: (go) => (options.asks?.on === true ? (options.asks.held.push(go), false) : true) },
         interactions: { leave: () => options.flushing ?? null },
         cardMic: { finish: () => undefined },
         cards: { drop: () => void done.push('drop') },
@@ -144,6 +146,23 @@ describe('the selection commands', () => {
     expect(waited.selection.wanted()).toBe(3);
     expect(waited.entries).toEqual([{ how: 'replace', state: null, url: '#w=3' }]);
     expect(waited.done.filter((one) => one.startsWith('selected'))).toEqual(['selected 3']);
+  });
+
+  it("wait while the composer asks whether to discard its draft's message, and make the choice once it is discarded", async () => {
+    const asks = { on: true, held: [] as Array<() => void> };
+    const asked = setup({ asks });
+
+    await asked.commands.select(2);
+    await asked.commands.openSession(1, 's0');
+    // A row's control waiting for the choice is dropped.
+    expect([asked.selection.wanted(), asked.sent, asked.done]).toEqual([1, [], ['take']]);
+    expect(asks.held).toHaveLength(2);
+
+    // Discard leaves the draft and makes the choice again, which goes now that nothing is asked.
+    asks.on = false;
+    asks.held[0]!();
+    await vi.waitFor(() => expect(asked.selection.wanted()).toBe(2));
+    expect(asked.done).toContain('leave');
   });
 
   it('show a session of the shown work item under its head, keeping its tabs and places', async () => {

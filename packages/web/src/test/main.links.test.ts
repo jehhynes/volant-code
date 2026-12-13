@@ -476,9 +476,29 @@ describe('the page in use', () => {
     await rendered();
     expect(input.value).toBe('');
 
-    // Another selection leaves it, starting nothing.
+    // Choosing the session shown in the dropdown leaves it at once while its box is empty.
+    await click('[data-action="picker"]');
+    await click('.conversation-menu [data-action="select"]');
+    await flush();
+    expect(root.querySelector('.composer[data-draft-kind="new-session"]')).toBeNull();
+    expect(input.value).toBe('The work item draft');
+
+    // Another work item chosen while it holds a message asks first; Keep stays in the draft, and Discard leaves it, starting nothing, and
+    // opens that work item.
+    await click('[data-action="picker"]');
+    await click('[data-action="new-conversation"]');
+    await flush();
     await typed('Never sent');
     await click('#list [data-work-item="2"]');
+    expect(root.querySelector('[role="alertdialog"]')!.textContent).toContain("Discard the new session's first message?");
+    await click('[data-action="leave-keep"]');
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(root.querySelector('.composer[data-draft-kind="new-session"]')).not.toBeNull();
+    expect(input.value).toBe('Never sent');
+    await click('#list [data-work-item="2"]');
+    await click('[data-action="leave-discard"]');
+    await flush();
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
     expect(root.querySelector('.composer[data-draft-kind="new-session"]')).toBeNull();
     expect(draftPosts()).toEqual([]);
     await click('#list [data-work-item="1"]');

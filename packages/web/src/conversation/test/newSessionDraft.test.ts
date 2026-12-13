@@ -144,6 +144,7 @@ describe('New session in this work item…', () => {
     ];
     const server = { callRoute: async () => ONE_HARNESS, callRetrying: async (_route: unknown, body: () => Record<string, unknown>) => (bodies.push(body()), answers.shift() ?? { value: { workItemId: 1, sessionId: 's2' } }) };
     const { drafts, choices, open } = draftOver(server);
+    const controls = { cancel: () => {}, focus: () => {}, text: () => '', setText: () => {} };
 
     open();
     await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
@@ -154,6 +155,8 @@ describe('New session in this work item…', () => {
     expect(drafts.get()).toMatchObject({ phase: 'editing', error: 'A session of this work item is in a turn.' });
     expect(page.current()?.text).toBe('A session of this work item is in a turn.');
     expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', sent: false });
+    // An editable draft has no Cancel: choosing a session leaves it.
+    expect(drafts.spec()!.cancel(drafts.get()!, controls)).toBeNull();
 
     // No answer: read-only, kept as sent; its text and its choices stay as sent.
     expect(await drafts.send('Why did it fail?')).toBe(false);
@@ -164,6 +167,7 @@ describe('New session in this work item…', () => {
     expect(await drafts.send('Edited after')).toBe(false);
     expect(choices.get()?.mode).toBe('');
     expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', sent: true });
+    expect(drafts.spec()!.cancel(drafts.get()!, controls)).toMatchObject({ disabled: false });
 
     // Nothing is sent again by itself; Cancel drops it.
     // A refused send's next is a new operation, since the server answers a repeated opId with its first answer.

@@ -23,7 +23,7 @@ import type { Toast } from './toast.js';
 export interface SelectingParts {
   list: Pick<List, 'focusRow' | 'waitsForFocus' | 'closeRowMenus' | 'cancelDialog'> & { drawer: Pick<List['drawer'], 'close'> };
   links: Pick<Links, 'selected'> & { pool: Pick<Links['pool'], 'end'> };
-  composer: Pick<ComposerFeature, 'leave'>;
+  composer: Pick<ComposerFeature, 'leave' | 'mayLeave'>;
   interactions: Pick<Interactions, 'leave'>;
   /** The question cards' mic, whose words go into its card's comment before the page leaves the conversation. */
   cardMic: Pick<CardDictation, 'finish'>;
@@ -76,7 +76,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
     return flushing === null || flushing.then(() => selection.latest(mine));
   };
 
-  return {
+  const commands = {
     /**
      * Opens a work item. `sessionId` names an earlier session of it to show read-only; null shows its current session. `behind` selects it for a
      * row menu's control that acts in place: a phone's list and a drawer stay shown, and a refusal shows in the toast. `environment` is the
@@ -87,6 +87,14 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       // The work item shown is this one, in this environment.
       const same = session.scope()?.workItemId === workItemId && at === selection.wantedEnvironment();
       const hash = workHash(workItemId, routeId(at));
+
+      // A message in New session in this work item…'s draft is discarded only once the operator says so, which chooses again. A row's control
+      // waiting for this choice is dropped meanwhile, so a later opening of its work item never runs it unasked.
+      if (!parts().composer.mayLeave(() => void commands.select(workItemId, sessionId, behind, environment))) {
+        rowControl.take();
+        return;
+      }
+
       const left = leaveComments();
 
       if (left !== true && !(await left)) {
@@ -157,6 +165,10 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
      * one, through the same requests as `select`, keeping the tab, the artifact and the places shown.
      */
     async openSession(workItemId: number, sessionId: string | null): Promise<void> {
+      if (!parts().composer.mayLeave(() => void commands.openSession(workItemId, sessionId))) {
+        return;
+      }
+
       const left = leaveComments();
 
       if (left !== true && !(await left)) {
@@ -177,6 +189,8 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       selection.ask();
     },
   };
+
+  return commands;
 }
 
 export type SelectCommands = ReturnType<typeof selectCommands>;

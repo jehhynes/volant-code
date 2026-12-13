@@ -1,7 +1,8 @@
 // New session in this work item…: a draft of the `new-session` kind (kindDrafts.ts) in the shown work item, whose composer types the new
-// session's first message, with the Harness and model chip (selector B) in the composer, its Runs as line where the harness's modes switch, and
-// Cancel in the row above it; nothing starts until that message is sent. The text and model choice are kept over a reload, the mode only for
-// this start. The `newDraft` slice holds its choices; only this module writes it.
+// session's first message, with the Harness and model chip (selector B) in the composer and its Runs as line where the harness's modes switch;
+// nothing starts until that message is sent. Choosing a session in the header's dropdown, the one shown too, or another work item leaves it.
+// The text and model choice are kept over a reload, the mode only for this start. The `newDraft` slice holds its choices; only this module
+// writes it.
 import type { ComponentProps } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
@@ -99,8 +100,8 @@ export function newSessionDraft(
 
       return draft === null ? null : chip(draft, shown.phase !== 'editing');
     },
-    // Cancel waits only while the send is on its way.
-    cancel: (shown, controls) => ({ disabled: shown.phase === 'sending', press: controls.cancel }),
+    // Choosing a session leaves the draft; one sent with no answer stays kept over that choice and shows again, so only Cancel drops it.
+    cancel: (shown, controls) => (shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
     dictates: false,
     // Its first message is its prompt, so an empty box sends nothing, however asked.
     ready: (_shown, text) => text.trim() !== '' && slice.get()?.listed != null && harnessOf(slice.get()!) !== '',

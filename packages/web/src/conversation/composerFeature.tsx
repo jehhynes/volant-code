@@ -11,6 +11,7 @@ import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { ModalFrame } from '../dialogs/modalFrame.js';
 import { mount } from '../shell/island.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -141,6 +142,8 @@ export function composerFeature(
   { session, connection, selection, layout, tabs, cards, parts, keyOf = String, starting, cover }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
+  /** The choice of another work item or session waiting for the operator to discard the draft's message (`mayLeave`); null with none. */
+  const asking = store.own<'leaveAsk', (() => void) | null>('leaveAsk', null);
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
   const shown = (): string | null => slice.get().workItemId;
   const text = (): string => slice.get().text;
@@ -1159,6 +1162,19 @@ export function composerFeature(
   });
   followShown();
 
+  /** The page chose another work item or session: a draft of a kind that goes then, as New session in this work item…'s, goes unsent, and the list closes. */
+  const leave = (): void => {
+    if (other()?.dropsOnLeave === true) {
+      endPress('draft-leave');
+    }
+
+    if (kinds.leave()) {
+      restoreBox();
+    }
+
+    list.close();
+  };
+
   /** Shows the composer with the work item shown, on its Agent tab, its box focused. */
   const showComposer = (): void => {
     // The maximized column covers the conversation, which shows again.
@@ -1313,17 +1329,54 @@ export function composerFeature(
         return true;
       },
     },
-    /** The page chose another work item or session: a draft of a kind that goes then, as New session in this work item…'s, goes unsent, and the list closes. */
-    leave(): void {
-      if (other()?.dropsOnLeave === true) {
-        endPress('draft-leave');
-      }
+    leave,
+    /**
+     * Whether the page can choose another work item or session now: not while New session in this work item…'s draft, which goes then, holds a
+     * message, which the operator is asked to discard first; Discard drops it and runs `go`, the choice again.
+     */
+    mayLeave(go: () => void): boolean {
+      if (other()?.kind !== 'new-session' || kinds.frozen() || text().trim() === '') return true;
 
-      if (kinds.leave()) {
-        restoreBox();
-      }
+      asking.set(go);
+      return false;
+    },
+    /** The question `mayLeave` asks, in the page's dialog host. */
+    LeaveAsk: (): VNode | null => {
+      const go = asking.get();
 
-      list.close();
+      if (go === null) return null;
+
+      const keep = (): void => asking.set(null);
+
+      return (
+        <ModalFrame
+          title="Discard the new session's first message?"
+          titleId="leave-ask-title"
+          dismiss={keep}
+          escape={keep}
+          role="alertdialog"
+          focus=".dialog-foot [data-dismiss]"
+          buttons={
+            <>
+              <button type="button" class="dialog-button" data-action="leave-keep" data-dismiss onClick={keep}>
+                Keep
+              </button>
+              <button
+                type="button"
+                class="dialog-button primary danger"
+                data-action="leave-discard"
+                onClick={() => {
+                  asking.set(null);
+                  leave();
+                  go();
+                }}
+              >
+                Discard
+              </button>
+            </>
+          }
+        />
+      );
     },
   };
 }

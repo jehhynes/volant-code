@@ -103,7 +103,7 @@ export interface PageTreeOwners {
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
-  readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
+  readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
@@ -517,7 +517,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),
       // Before the panes, so a pane that focuses what it drew has the last word.
       h(focus.Take, null),
-      createPortal(h(list.Form, null), hosts.dialog),
+      // A row's form, or the question before a choice discards New session in this work item…'s message.
+      createPortal(h(Fragment, null, h(list.Form, null), h(composer.LeaveAsk, null)), hosts.dialog),
       ...regions(),
       h(consoles.Covered, null),
       h(workTabs.Keep, null),

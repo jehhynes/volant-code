@@ -151,7 +151,12 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       parts: () => ({ links: { pool: { row: () => null } } }),
     },
   );
-  const drawNote = (): void => mount(note, composer.draftNote());
+  // The page's dialog host, where the question before a choice discards a draft's message shows.
+  const dialog = document.createElement('div');
+  const drawNote = (): void => {
+    mount(note, composer.draftNote());
+    mount(dialog, composer.LeaveAsk());
+  };
 
   // The page's tree draws the note again on any slice's change, a kind's own choices included.
   store.changes([]).subscribe(drawNote);
@@ -202,6 +207,15 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
     choose: (): void => {
       chosen += 1;
       composer.leave();
+    },
+    dialog,
+    /** The operator chooses a session in the header's dropdown, as the selection's commands do: asked first while the draft holds a message. */
+    pickSession(): void {
+      const pick = (): void => {
+        if (composer.mayLeave(pick)) composer.leave();
+      };
+
+      pick();
     },
     send: () => host.querySelector<HTMLButtonElement>('button.send')!,
     mic: () => host.querySelector<HTMLButtonElement>('button.mic'),
@@ -1070,25 +1084,29 @@ describe('New session in this work item…', () => {
   const harnesses = (defaultHarness: string) => ({ value: { defaultHarness, harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } });
 
   it('opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent', async () => {
-    const { box: input, type: typed, note, host, composer, calls, pending, error, send, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('codex') } });
+    const { box: input, type: typed, note, host, dialog, composer, calls, pending, error, send, pickSession, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('codex') } });
     const draftPosts = () => calls.filter((one) => one.route === 'page-session');
     const row = () => host.querySelector('.draft-choices');
+    const drafting = (): boolean => composer.drafts.drafting(String(scope.workItemId), 'new-session');
 
     typed('The work item draft');
     composer.newSession();
     await flush();
 
     // An empty draft in the same work item, its composer focused, its harness the shown conversation's; nothing is made. With nothing to warn
-    // of, no note shows, and the row above the composer holds Cancel alone, the model chip being in the composer.
-    expect([note.textContent, row()!.textContent]).toEqual(['', 'Cancel']);
+    // of, no note shows, and no row shows above the composer, the model chip being in the composer.
+    expect(note.textContent).toBe('');
+    expect(row()).toBeNull();
+    expect(drafting()).toBe(true);
     expect(host.querySelector('.composer-controls [data-action="model-picker"]')).not.toBeNull();
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
     expect(draftPosts()).toEqual([]);
 
-    // Cancel leaves it, starting nothing, with the work item's own draft back.
-    host.querySelector<HTMLElement>('[data-action="draft-cancel"]')!.click();
-    expect(row()).toBeNull();
+    // Choosing a session in the dropdown, the one shown too, leaves it with an empty box at once, starting nothing, with the work item's own draft back.
+    pickSession();
+    expect(dialog.textContent).toBe('');
+    expect(drafting()).toBe(false);
     expect(input.value).toBe('The work item draft');
     expect(draftPosts()).toEqual([]);
 
@@ -1097,7 +1115,7 @@ describe('New session in this work item…', () => {
     await flush();
     typed('Never sent');
     composer.leave();
-    expect(row()).toBeNull();
+    expect(drafting()).toBe(false);
     expect(draftPosts()).toEqual([]);
 
     // A refused send keeps the draft and its text, with why.
@@ -1112,7 +1130,8 @@ describe('New session in this work item…', () => {
     pending.shift()!.fail(409, 'A session of this work item is in a turn.');
     await flush();
     expect(error()).toBe('A session of this work item is in a turn.');
-    expect(row()).not.toBeNull();
+    expect(drafting()).toBe(true);
+    expect(row()).toBeNull();
     expect(input.value).toBe('Why did it fail?');
 
     // Sent again, as a new operation, since the server answers a refused opId with its refusal: the server starts the session with the
@@ -1124,9 +1143,46 @@ describe('New session in this work item…', () => {
     await flush();
     expect(draftPosts()).toHaveLength(2);
     expect(draftPosts().at(-1)!.body['opId']).not.toBe(refused);
-    expect(row()).toBeNull();
     expect(composer.drafts.drafting(String(scope.workItemId))).toBe(false);
     expect(input.value).toBe('The work item draft');
+    close();
+  });
+
+  it('asks before a session chosen discards a typed first message: Keep keeps the draft, Discard leaves it and makes the choice', async () => {
+    const { type, box, dialog, composer, calls, pickSession, close } = start({ session: session({ harness: 'claude' }) }, { answers: { [LIST]: harnesses('claude') } });
+    const drafting = (): boolean => composer.drafts.drafting(String(scope.workItemId), 'new-session');
+    const go = vi.fn();
+
+    type('The work item draft');
+    composer.newSession();
+    await flush();
+    type('A first message');
+
+    // The choice waits for the question; Keep keeps the draft and its message, and makes no choice.
+    expect(composer.mayLeave(go)).toBe(false);
+    expect(dialog.querySelector('[role="alertdialog"]')!.textContent).toContain("Discard the new session's first message?");
+    dialog.querySelector<HTMLElement>('[data-action="leave-keep"]')!.click();
+    expect(dialog.textContent).toBe('');
+    expect(go).not.toHaveBeenCalled();
+    expect(drafting()).toBe(true);
+    expect(box.value).toBe('A first message');
+
+    // Discard drops the draft, puts the work item's own draft back, and makes the choice, which goes on now that nothing is asked.
+    pickSession();
+    dialog.querySelector<HTMLElement>('[data-action="leave-discard"]')!.click();
+    expect(dialog.textContent).toBe('');
+    expect(drafting()).toBe(false);
+    expect(box.value).toBe('The work item draft');
+    expect(composer.mayLeave(go)).toBe(true);
+    expect(calls.filter((one) => one.route === 'page-session')).toEqual([]);
+
+    // A box of only spaces leaves at once.
+    composer.newSession();
+    await flush();
+    type('   ');
+    pickSession();
+    expect(dialog.textContent).toBe('');
+    expect(drafting()).toBe(false);
     close();
   });
 
@@ -1161,7 +1217,7 @@ describe('New session in this work item…', () => {
     close();
   });
 
-  it("keeps New session in this work item…'s draft over a reload, with its text, until it is cancelled", async () => {
+  it("keeps New session in this work item…'s draft over a reload, with its text, until it is discarded", async () => {
     const answers = { [LIST]: harnesses('claude') };
     const first = start({}, { answers });
 
@@ -1175,15 +1231,16 @@ describe('New session in this work item…', () => {
     await flush();
     expect(second.composer.drafts.drafting(String(scope.workItemId))).toBe(true);
     expect(second.box.value).toBe('Start over');
-    second.host.querySelector<HTMLElement>('[data-action="draft-cancel"]')!.click();
-    expect(second.host.querySelector('.draft-choices')).toBeNull();
+    second.pickSession();
+    second.dialog.querySelector<HTMLElement>('[data-action="leave-discard"]')!.click();
+    expect(second.composer.drafts.drafting(String(scope.workItemId))).toBe(false);
     second.close();
 
-    // Cancelled, it is gone after a reload too.
+    // Discarded, it is gone after a reload too.
     const third = start({}, { answers });
 
     await flush();
-    expect(third.host.querySelector('.draft-choices')).toBeNull();
+    expect(third.composer.drafts.drafting(String(scope.workItemId))).toBe(false);
     expect(third.box.value).toBe('');
     third.close();
   });
@@ -1227,8 +1284,8 @@ describe('drafts of other kinds in the composer', () => {
     close();
   });
 
-  it('keeps a reply refused while a draft shows for the reply, not the draft, and Cancel brings it back', async () => {
-    const { box, type, key, pending, host, composer, close } = start({ session: session({ harness: 'claude' }) }, { answers });
+  it('keeps a reply refused while a draft shows for the reply, not the draft, and leaving the draft brings it back', async () => {
+    const { box, type, key, pending, dialog, composer, pickSession, close } = start({ session: session({ harness: 'claude' }) }, { answers });
 
     type('first words');
     key('Enter');
@@ -1242,7 +1299,8 @@ describe('drafts of other kinds in the composer', () => {
     composer.notSent(message('m1', 9, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: 'first words' }), 'The session ended.', false);
     expect(box.value).toBe('Run the tests first');
 
-    host.querySelector<HTMLButtonElement>('[data-action="draft-cancel"]')!.click();
+    pickSession();
+    dialog.querySelector<HTMLElement>('[data-action="leave-discard"]')!.click();
     await flush();
     expect(box.value).toBe('Still typing\n\nfirst words');
     close();
