@@ -339,7 +339,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       tabs,
       cards,
       parts: () => ({ links }),
-      keyOf: (workItemId) => shown.keyOf(workItemId),
+      keyOf: shown.keyOf,
       starting: { row: () => listed.row(), subscribe: listed.subscribe, starts, environment: () => link.id() ?? link.environment.address, harnessListAt: (id) => environments.byId(id)?.callRoute(HARNESS_LIST, {}) ?? null },
     },
   );
@@ -676,7 +676,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       post,
       newOp,
       storage: device,
-      keyOf: (workItemId) => shown.keyOf(workItemId),
+      keyOf: shown.keyOf,
       signal,
       pollMs: filePollMs,
       ...(deps.artifactsKept === undefined ? {} : { archiveKeep: deps.artifactsKept }),
@@ -718,7 +718,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         keyOf: (row) => {
           const id = row.environment == null ? own.link.id() : (environments.of(row.environment)?.link.id() ?? null);
 
-          return row.workItemId === null ? null : id === null ? String(row.workItemId) : itemKey(id, row.workItemId);
+          return row.workItemId === null ? null : itemKey(id, row.workItemId);
         },
       },
       session,
@@ -731,7 +731,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // (`TabKind.openAsFallback`), Changes.
   const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
   // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
-  const keptTabs = tabSets({ storage: device, choice, keyOf: (workItemId) => shown.keyOf(workItemId), parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
+  const keptTabs = tabSets({ storage: device, choice, keyOf: shown.keyOf, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
 
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
   const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });

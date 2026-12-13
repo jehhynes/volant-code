@@ -62,11 +62,7 @@ export function shownClient(environments: Pick<PageEnvironments, 'own' | 'of' | 
       return current().environment;
     },
     current,
-    keyOf: (id) => {
-      const environmentId = current().link.id();
-
-      return environmentId === null ? String(id) : itemKey(environmentId, id);
-    },
+    keyOf: (id) => itemKey(current().link.id(), id),
     link,
     post: (...args) => current().post(...args),
     newOp: () => current().newOp(),

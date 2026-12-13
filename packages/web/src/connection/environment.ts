@@ -49,10 +49,10 @@ export function streamInit(environment: Environment): EventSourceInit | undefine
 
 /**
  * A work item's or session's key in what outlives the page (device storage, a notification's tag): the ID of the environment that holds it, as
- * its `hello` names it, with the work item's or session's own (multi-environment.md § Environment identity).
+ * its `hello` names it, with the work item's or session's own (multi-environment.md § Environment identity); the bare ID until `hello` names it.
  */
-export function itemKey(environmentId: string, id: number | string): string {
-  return `${environmentId}/${id}`;
+export function itemKey(environmentId: string | null, id: number | string): string {
+  return environmentId === null ? String(id) : `${environmentId}/${id}`;
 }
 
 /** The environment's name as the page shows it: its address's machine name, or "This computer" for a page on a loopback address. */
