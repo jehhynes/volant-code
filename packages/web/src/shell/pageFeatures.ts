@@ -700,7 +700,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       listDialog,
       signal,
       callRoute,
-      callRetrying,
       newOp,
       // A row's own controls go to the environment that holds it.
       clientOf: (address) => (address === null ? own : (environments.of(address) ?? own)),
@@ -715,6 +714,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       // A row's start draft is kept by the key of the environment that holds it, as its composer keeps it.
       starting: {
         draft: composer.start,
+        continueIn: () => composer.continueIn(),
         keyOf: (row) => {
           const id = row.environment == null ? own.link.id() : (environments.of(row.environment)?.link.id() ?? null);
 

@@ -255,4 +255,17 @@ describe("ModelPicker as a running session's chip", () => {
     expect(host.querySelector('.mp-search')).toBeNull();
     expect(changes).toEqual([]);
   });
+
+  it('ends its list, read-only too, with the row the host gives, which closes the list and runs', () => {
+    const run = vi.fn();
+
+    show({ scope: 'claude', variant: 'chip', inherited: null, readOnly: 'Switch in its console.', last: { label: 'Continue in another harness…', icon: 'arrow-swap', run }, start: { harness: 'claude', model: { id: 'claude-opus-5-5' } } });
+    open();
+    click('[data-action="mp-last"]');
+    expect([run.mock.calls.length, menu()]).toEqual([1, null]);
+
+    show({ scope: 'claude', variant: 'chip', inherited: null, last: { label: 'Continue in another harness…', icon: 'arrow-swap', run }, start: { harness: 'claude', model: { id: 'claude-opus-5-5' } } });
+    open();
+    expect(host.querySelector('[data-action="mp-last"]')?.textContent?.trim()).toBe('Continue in another harness…');
+  });
 });

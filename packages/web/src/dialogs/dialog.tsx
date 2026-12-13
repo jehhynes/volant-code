@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { GrowingText } from './grow.js';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
-import { chosenTarget, firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
+import { firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
 import { TILE_COLORS, defaultLetter, isTileColor } from '@volant/shared/list/workLook';
 import { IconPicker } from '../list/workIcon.js';
 import type { FormDialog } from './dialogModel.js';
@@ -123,9 +123,6 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
     );
   }
 
-  if (field.kind === 'handoff') {
-    return handoffField(dialog, field, index, actions);
-  }
 
   if (field.kind === 'text') {
     const box = <GrowingText class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} rows={field.text === null ? 3 : 6} aria-label={field.label ?? dialog.form.question} value={value} onInput={(event) => actions.enter(index, event.currentTarget.value)} />;
@@ -230,43 +227,6 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
         {open.map(row)}
       </div>
     </fieldset>
-  );
-}
-
-/**
- * Continue in another harness…'s target: each model under its harness, and under them the conversation's size against the chosen model's
- * context window, in the error colour when it does not fit; while the server reads the conversation, or when it could not, what happened.
- */
-function handoffField(dialog: FormDialog, field: Extract<PageForm['fields'][number], { kind: 'handoff' }>, index: number, actions: DialogActions): VNode {
-  const state = dialog.handoff ?? 'loading';
-  const targets = state !== 'loading' && 'targets' in state ? state.targets : [];
-  const chosen = chosenTarget(dialog);
-  const harnesses = [...new Map(targets.map((one) => [one.harness, one.harnessLabel])).entries()];
-  const size = state === 'loading' ? 'Reading the conversation…' : 'error' in state ? state.error : chosen === null ? 'No other harness is installed.' : chosen.text;
-  const fails = state !== 'loading' && ('error' in state || chosen?.fits !== true);
-
-  return (
-    <div class="dialog-field">
-      <label class="dialog-field handoff-target">
-        <span class="dialog-label">{field.label}</span>
-        <select class="dialog-select" data-field={String(index)} disabled={targets.length === 0} onInput={(event) => actions.enter(index, event.currentTarget.value)}>
-          {harnesses.map(([harness, label]) => (
-            <optgroup label={label}>
-              {targets
-                .filter((one) => one.harness === harness)
-                .map((one) => (
-                  <option value={one.id} selected={one.id === dialog.values[index]}>
-                    {one.modelLabel}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <p class={`dialog-note handoff-size${fails ? ' fails' : ''}`} role="status">
-        {size}
-      </p>
-    </div>
   );
 }
 

@@ -1073,7 +1073,7 @@ describe('New session in this work item…', () => {
     expect(note.querySelector('.draft-note')!.textContent).toContain('It starts when you send the first message.');
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
-    expect([...note.querySelectorAll('.draft-note .harness-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
+    expect(note.querySelector('.draft-note .harness-option')).toBeNull();
     expect(draftPosts()).toEqual([]);
 
     // Cancel leaves it, starting nothing, with the work item's own draft back.
@@ -1093,11 +1093,11 @@ describe('New session in this work item…', () => {
     // A refused send keeps the draft and its text, with why.
     composer.newSession();
     await flush();
-    click('.draft-note .harness-option[data-harness="codex"]');
     typed('Why did it fail?');
     send().click();
     await flush();
-    expect(draftPosts().at(-1)?.body).toMatchObject({ scopeGen: 3, harness: 'codex', text: 'Why did it fail?' });
+    // The shown session's harness, inherited.
+    expect(draftPosts().at(-1)?.body).toMatchObject({ scopeGen: 3, harness: 'claude', text: 'Why did it fail?' });
     expect(draftPosts().at(-1)?.body).not.toHaveProperty('workItemId');
     pending.shift()!.fail(409, 'A session of this work item is in a turn.');
     await flush();
@@ -1120,113 +1120,15 @@ describe('New session in this work item…', () => {
     close();
   });
 
-  it("offers the New session form's Model list in the draft, kept over a reload, back to Default on a harness switch, and sends the model chosen", async () => {
-    const listed = { value: { defaultHarness: 'claude', harnesses: HARNESSES, models: { claude: 'opus', codex: '' }, modelChoices: { claude: [{ id: 'sonnet', label: 'Sonnet' }], codex: [{ id: 'gpt-5.5', label: 'GPT-5.5' }] }, modes: { claude: null, codex: null } } };
-    const first = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: listed } });
-    const select = () => first.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
-    const options = () => [...select().options].map((one) => one.textContent);
-    const choose = (value: string) => {
-      select().value = value;
-      select().dispatchEvent(new Event('change'));
-    };
-
-    first.composer.newSession();
-    await flush();
-    expect(options()).toEqual(['Default (opus)', 'Sonnet', 'Other…']);
-    expect(select().value).toBe('');
-
-    // Other… shows a box for the name; Send waits for one.
-    choose(':other');
-    first.type('Why did it fail?');
-    expect(first.send().disabled).toBe(true);
-
-    const name = first.note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!;
-
-    name.value = 'claude-next';
-    name.dispatchEvent(new Event('input'));
-    expect(first.send().disabled).toBe(false);
-    first.close();
-
-    // A reload brings the draft back with its model.
-    const again = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: listed } });
-    const reselect = () => again.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
-
-    await flush();
-    expect(again.composer.drafts.drafting(String(scope.workItemId))).toBe(true);
-    expect(reselect().value).toBe(':other');
-    expect(again.note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!.value).toBe('claude-next');
-
-    // Another harness's models differ, so the model goes back to Default.
-    again.note.querySelector<HTMLElement>('.draft-note .harness-option[data-harness="codex"]')!.click();
-    await flush();
-    expect(reselect().value).toBe('');
-    expect([...reselect().options].map((one) => one.textContent)).toEqual(["Default (Codex's default)", 'GPT-5.5', 'Other…']);
-    expect(again.note.querySelector('.draft-note input[data-field="otherModel"]')).toBeNull();
-
-    reselect().value = 'gpt-5.5';
-    reselect().dispatchEvent(new Event('change'));
-    again.send().click();
-    await flush();
-    expect(again.calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ harness: 'codex', model: 'gpt-5.5', text: 'Why did it fail?' });
-    again.close();
-  });
-
-  it("shows a kept model its harness no longer lists under Other…, so the list shows what is sent", async () => {
-    keepKindDraft({ item: String(scope.workItemId), kind: 'new-session' }, { text: 'Hello', dictated: false, opId: 'kept', fields: { harness: 'claude', model: 'retired-model', otherModel: '', mode: '' }, sent: false });
-    keepOpenKind(String(scope.workItemId), 'new-session');
-
-    const { note, close } = start({ session: session({ harness: 'claude' }) }, { answers: { [LIST]: harnesses('claude') } });
-
-    await flush();
-    expect(note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!.value).toBe(':other');
-    expect(note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!.value).toBe('retired-model');
-    close();
-  });
-
-  it("sends a model chosen in the draft that is its family's newest in the harness's list as modelRef { follow } beside its ID", async () => {
-    const model = (id: string, family: string) => ({ harness: 'claude', id, label: id, family, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
-    const listed = {
-      value: {
-        defaultHarness: 'claude', harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [{ id: 'claude-sonnet-5', label: 'Sonnet 5' }, { id: 'claude-sonnet-4', label: 'Sonnet 4' }], codex: [] }, modes: { claude: null, codex: null },
-        lists: { claude: { providers: [], models: [model('claude-sonnet-5', 'sonnet'), model('claude-sonnet-4', 'sonnet')] } },
-      },
-    };
-    const draft = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: listed } });
-    const choose = (value: string) => {
-      const select = draft.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
-
-      select.value = value;
-      select.dispatchEvent(new Event('change'));
-    };
-
-    draft.composer.newSession();
-    await flush();
-    choose('claude-sonnet-5');
-    draft.type('Hello');
-    draft.send().click();
-    await flush();
-    expect(draft.calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ harness: 'claude', model: 'claude-sonnet-5', modelRef: { follow: 'sonnet' } });
-    draft.close();
-  });
-
-  it("sends Default as no model", async () => {
-    const { composer, type, send, calls, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('claude') } });
+  it("presets New session in this work item…'s harness to the session shown, an earlier one included, not to the work item's current one", async () => {
+    const { type, send, calls, composer, close } = start({ session: session({ harness: 'codex' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('claude') } });
 
     composer.newSession();
     await flush();
     type('Hello');
     send().click();
     await flush();
-    expect(calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ harness: 'claude', model: null });
-    close();
-  });
-
-  it("presets New session in this work item…'s harness to the session shown, an earlier one included, not to the work item's current one", async () => {
-    const { note, composer, close } = start({ session: session({ harness: 'codex' }) }, { answers: { [LIST]: harnesses('claude') } });
-
-    composer.newSession();
-    await flush();
-    expect(note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
+    expect(calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ harness: 'codex', text: 'Hello' });
     close();
   });
 
@@ -1249,13 +1151,12 @@ describe('New session in this work item…', () => {
     close();
   });
 
-  it("keeps New session in this work item…'s draft over a reload, with its harness and text, until it is cancelled", async () => {
+  it("keeps New session in this work item…'s draft over a reload, with its text, until it is cancelled", async () => {
     const answers = { [LIST]: harnesses('claude') };
     const first = start({}, { answers });
 
     first.composer.newSession();
     await flush();
-    first.note.querySelector<HTMLElement>('.draft-note .harness-option[data-harness="codex"]')!.click();
     first.type('Start over');
     first.close();
 
@@ -1264,7 +1165,6 @@ describe('New session in this work item…', () => {
     await flush();
     expect(second.composer.drafts.drafting(String(scope.workItemId))).toBe(true);
     expect(second.box.value).toBe('Start over');
-    expect(second.note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
     second.note.querySelector<HTMLElement>('.draft-note .session-resume')!.click();
     expect(second.note.querySelector('.draft-note')).toBeNull();
     second.close();

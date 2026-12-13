@@ -214,12 +214,23 @@ describe('Continue in another harness…', () => {
     await h.activity.settled();
   });
 
+  it('counts the note in the part the new session reads first', async () => {
+    const { h, answer } = await handoffWorld();
+    const read = async (body: Record<string, unknown>) => ((await answer(HANDOFF_PREVIEW, body)).body as HandoffPreview).targets[0]!.readTokens!;
+    const without = await read({});
+
+    // 400 characters are about 100 tokens.
+    expect(await read({ note: 'x'.repeat(400) })).toBe(without + 100);
+    expect(await read({ note: '   ' })).toBe(without);
+    await h.activity.settled();
+  });
+
   it("refuses a model whose size it does not know, one not offered and the session's own harness, stopping and writing nothing", async () => {
     const { h, first, folder, claudeRunner, answer } = await handoffWorld();
 
     expect(await answer(HANDOFF, { opId: 'u', harness: 'codex', model: 'gpt-unknown' })).toEqual({ status: 409, body: { error: expect.stringContaining('Volant Code does not know how much Unknown takes.') } });
-    expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a harness and model the dialog offers.' } });
-    expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a harness and model the dialog offers.' } });
+    expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a harness and model Continue offers.' } });
+    expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a harness and model Continue offers.' } });
     expect(claudeRunner.stops).toEqual([]);
     expect(h.store.sessions.sessionsFor(1).map((one) => [one.id, one.state])).toEqual([[first.id, 'idle']]);
     expect(existsSync(join(folder, '.wip'))).toBe(false);

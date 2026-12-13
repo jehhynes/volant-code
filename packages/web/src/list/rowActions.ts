@@ -3,13 +3,10 @@
 import type { PageAction, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { Route as Declared } from '@volant/shared/routes/route';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND } from '@volant/shared/routes/workItemActionRoutes';
-import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
-import { ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
-import { SEND_RETRY_MS } from '../conversation/messageSends.js';
-import { chosenTarget, formDialog, withHandoff } from '../dialogs/dialogModel.js';
+import { formDialog } from '../dialogs/dialogModel.js';
 import type { FormDialog } from '../dialogs/dialogModel.js';
 import type { Store } from '../shell/store.js';
 import type { Toast } from '../shell/toast.js';
@@ -24,12 +21,11 @@ export interface RowAction {
 }
 
 /**
- * What the controls call on the server: a declared route with the page key, one tried again on a transient failure, a new operation ID, and the
+ * What the controls call on the server: a declared route with the page key, a new operation ID, and the
  * clock for a snooze's days.
  */
 export interface RowActionPorts {
   callRoute<I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>>;
-  callRetrying<I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>>;
   newOp(): string;
   now(): number;
   /** The commands of the environment at `address` (null for the page's own), which a row's own controls go to; the shown one's when left out. */
@@ -73,41 +69,6 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
     slice.set({ dialog: null, acting: false });
     showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);
   };
-  /**
-   * Asks where the open dialog's conversation may continue and how big it is; the answer fills the dialog it was asked for, unless that dialog
-   * closed or another opened since.
-   */
-  const askHandoff = async (asked: FormDialog): Promise<void> => {
-    const answer = await ports.callRoute(HANDOFF_PREVIEW, { scopeGen: session.scope()?.scopeGen ?? -1 });
-
-    entered((dialog) => (dialog.row !== asked.row || dialog.action !== asked.action || dialog.handoff !== 'loading' ? dialog : withHandoff(dialog, 'value' in answer ? answer.value : { error: String(answer.failed.body['error'] ?? `The conversation could not be read (status ${answer.failed.status}).`) })));
-  };
-  /**
-   * Continue in another harness…: sends the chosen target and the note to `handoff` under one operation ID, again while the server waits for the
-   * session's stop, then closes the dialog, or keeps it open with why not.
-   */
-  const continueOn = async (dialog: FormDialog, sent: RowControl): Promise<void> => {
-    const target = chosenTarget(dialog);
-    const opId = ports.newOp();
-
-    if (target === null) {
-      return;
-    }
-
-    slice.set({ ...slice.get(), acting: true });
-
-    const answer = await ports.callRetrying(HANDOFF, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId, harness: target.harness, model: target.model, note: sent.text?.trim() || null }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
-
-    if ('failed' in answer) {
-      slice.set({ ...slice.get(), acting: false });
-      showError(String(answer.failed.body['error'] ?? `${dialog.action.label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`));
-      return;
-    }
-
-    slice.set({ dialog: null, acting: false });
-    showError(null);
-  };
-
   return {
     // ---- Selectors ----
     dialog: (): FormDialog | null => slice.get().dialog,
@@ -130,13 +91,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
       if (action.form === null) {
         void run(key, action, {});
       } else {
-        const dialog = formDialog(key, action, action.form, ports.now());
-
-        slice.set({ ...slice.get(), dialog });
-
-        if (dialog.handoff !== undefined) {
-          void askHandoff(dialog);
-        }
+        slice.set({ ...slice.get(), dialog: formDialog(key, action, action.form, ports.now()) });
       }
     },
     /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
@@ -160,7 +115,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
       const { dialog, acting } = slice.get();
 
       if (dialog !== null && !acting) {
-        void (dialog.handoff === undefined ? run(dialog.row, dialog.action, sent) : continueOn(dialog, sent));
+        void run(dialog.row, dialog.action, sent);
       }
     },
     /** Closes the dialog. */

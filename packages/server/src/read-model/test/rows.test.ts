@@ -138,7 +138,7 @@ describe('the built-in work item actions', () => {
 
     expect(offers(held).map((offer) => [offer.id, sends(rowOf(held), offer.id, { text: 'Note' })])).toEqual([
       ['stop', { type: 'stop', workItemId: 7 }],
-      ['continue', 'Continue in another harness… runs from its dialog.'],
+      ['continue', 'Continue in another harness… runs from the composer. Reload the page to use it.'],
       ['mark-done', { type: 'mark-done', workItemId: 7 }],
       ['snooze', { type: 'snooze', ticketId: 7, until: null }],
       ['customize', { type: 'customize', workItemId: 7, name: 'Note' }],

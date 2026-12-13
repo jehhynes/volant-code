@@ -24,11 +24,9 @@ import type { Inherited } from '../models/modelPicker.js';
 import { choiceText } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { RecentChoices } from '../models/recentChoices.js';
-import { useState } from 'preact/hooks';
-import { ModalFrame } from '../dialogs/modalFrame.js';
-import { isPhone } from '../shell/layout.js';
-import { Menu } from '../shell/menu.js';
 import type { Store } from '../shell/store.js';
+import { ChoiceChip } from './choiceChip.js';
+import type { ChipValue } from './choiceChip.js';
 import type { ComposerServer } from './composerServer.js';
 import { keptDraft } from './drafts.js';
 import type { KeptDraft } from './drafts.js';
@@ -70,14 +68,6 @@ export interface StartDraftState {
   readonly open: boolean;
   /** Whether the box is blank, which the note above it says for a prompt. */
   readonly blank: boolean;
-}
-
-/** One value of a start draft's chip: what it sets, its label, its note, and why it cannot be chosen, if it cannot. */
-interface ChipValue {
-  readonly value: string | null;
-  readonly label: string;
-  readonly note: string | null;
-  readonly disabled?: string;
 }
 
 /** Why a start in an environment that takes no model choice waits while one is set. */
@@ -408,84 +398,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
   drafts.register(spec);
 
-  /**
-   * A chip of the start draft that chooses one of `values`: a menu of radio rows, a sheet on a phone, whose chips scroll sideways and would clip a
-   * menu. A row with `disabled` shows its reason and cannot be chosen. With `fixed`, the chip is not pressable and its tooltip says why.
-   */
-  function ChoiceChip(props: { name: string; icon: string; action: string; values: readonly ChipValue[]; chosen: string | null; frozen: boolean; fixed?: string; onChoose(value: string | null): void }) {
-    const { name, icon, action, values, chosen, frozen, fixed, onChoose } = props;
-    const shownLabel = values.find((one) => one.value === chosen)?.label ?? chosen ?? '';
-    const [sheet, setSheet] = useState(false);
-    const rows = (close: () => void) =>
-      values.map((one) => (
-        <button
-          type="button"
-          class="menu-row"
-          role="menuitemradio"
-          aria-checked={one.value === chosen}
-          data-value={one.value ?? ''}
-          disabled={one.disabled !== undefined}
-          title={one.disabled}
-          onClick={() => {
-            close();
-            onChoose(one.value);
-          }}
-        >
-          <span class="menu-gutter" aria-hidden="true">{one.value === chosen ? <span class="codicon codicon-check"></span> : null}</span>
-          <span class="title">{one.label}</span>
-          {one.note === null && one.disabled === undefined ? null : <span class="menu-note">{one.disabled ?? one.note}</span>}
-        </button>
-      ));
-
-    if (fixed !== undefined) {
-      return (
-        <span class="bar-dropdown start-chip fixed" role="img" aria-label={`${name}: ${shownLabel}`} data-action={action} title={fixed}>
-          <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-          <span class="start-chip-text">{shownLabel}</span>
-        </span>
-      );
-    }
-
-    if (isPhone()) {
-      return (
-        <>
-          <button type="button" class="bar-dropdown start-chip" aria-label={name} aria-haspopup="dialog" aria-expanded={sheet} disabled={frozen} data-action={action} title={`${name}: ${shownLabel}`} onClick={() => setSheet(true)}>
-            <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-            <span class="start-chip-text">{shownLabel}</span>
-            <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-          </button>
-          {sheet ? (
-            <ModalFrame title={name} titleId={`${action}-title`} dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
-              <div class="start-choice-menu" role="menu" aria-label={name}>
-                {rows(() => setSheet(false))}
-              </div>
-            </ModalFrame>
-          ) : null}
-        </>
-      );
-    }
-
-    return (
-      <Menu
-        as="span"
-        class="menu-anchor start-choice"
-        button={(open, toggle) => (
-          <button type="button" class={`bar-dropdown start-chip${open ? ' open' : ''}`} aria-label={name} aria-haspopup="menu" aria-expanded={open} disabled={frozen} data-action={action} title={`${name}: ${shownLabel}`} onClick={(event) => toggle(event)}>
-            <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-            <span class="start-chip-text">{shownLabel}</span>
-            <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
-          </button>
-        )}
-      >
-        {(close) => (
-          <div class="menu glass start-choice-menu" role="menu" aria-label={name}>
-            {rows(() => close(true))}
-          </div>
-        )}
-      </Menu>
-    );
-  }
-
   /** The Playbook chip: the playbooks the start may run, the one it runs checked; another environment's triage first where it chooses. */
   function PlaybookChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
     const machine = elsewhere(item, row);
@@ -639,17 +551,17 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
               </button>
             ) : null}
             {shown.phase === 'editing' && row !== null && gone(item, row) !== null ? (
-              <button type="button" class="session-resume primary" data-action="start-environment-reset" onClick={() => choose(item, { environment: null })}>
+              <button type="button" class="session-resume" data-action="start-environment-reset" onClick={() => choose(item, { environment: null })}>
                 Reset
               </button>
             ) : null}
             {shown.phase === 'editing' && failed !== null ? (
-              <button type="button" class="session-resume primary" data-action="start-lists-retry" onClick={() => askLists(true)}>
+              <button type="button" class="session-resume" data-action="start-lists-retry" onClick={() => askLists(true)}>
                 Retry
               </button>
             ) : null}
             {shown.phase === 'editing' && machine !== null && note === MODEL_REFUSED(machine) ? (
-              <button type="button" class="session-resume primary" data-action="start-model-reset" onClick={() => choose(item, { model: {} })}>
+              <button type="button" class="session-resume" data-action="start-model-reset" onClick={() => choose(item, { model: {} })}>
                 Reset
               </button>
             ) : null}

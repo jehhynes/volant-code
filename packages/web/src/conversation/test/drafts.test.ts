@@ -99,7 +99,7 @@ describe('composer drafts kept on the device', () => {
   });
 
   it('reads a malformed draft, or one of a kind this page does not know, as none', () => {
-    localStorage.setItem(COMPOSER_DRAFTS, JSON.stringify({ 7: { open: 'continue', drafts: { continue: { text: 'Later kind', opId: 'op' } } }, 8: { open: 'new-session', drafts: { 'new-session': { text: 3, opId: 'op' } } }, 9: { drafts: { 'new-session': { text: 'Kept', opId: 'op-2', fields: [1] } } } }));
+    localStorage.setItem(COMPOSER_DRAFTS, JSON.stringify({ 7: { open: 'change-start', drafts: { 'change-start': { text: 'Later kind', opId: 'op' } } }, 8: { open: 'new-session', drafts: { 'new-session': { text: 3, opId: 'op' } } }, 9: { drafts: { 'new-session': { text: 'Kept', opId: 'op-2', fields: [1] } } } }));
 
     expect(openKind('7')).toBeUndefined();
     expect(keptDraft({ item: '8', kind: 'new-session' })).toBeUndefined();

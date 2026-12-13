@@ -39,9 +39,14 @@ interface Conversation {
 }
 
 /** A target with the window its model takes, before it is worded. */
-type Sized = Omit<HandoffTarget, 'fits' | 'text'> & { window: number | null };
+type Sized = Omit<HandoffTarget, 'fits' | 'text' | 'readTokens'> & { window: number | null };
 
 const NOTHING = 'The work item has no session to continue from.';
+
+/** The operator's note in tokens, which the new session reads first with the file. */
+const noteTokens = (note: string | null): number => (note === null || note.trim() === '' ? 0 : tokensOf(note.trim()));
+/** The file's part read first for a window, less what the note takes of it. */
+const budgetFor = (window: number, note: number): number => Math.max(0, readBudget(window) - note);
 const CHANGED = "The work item's sessions changed while Volant Code read them. Open Continue in another harness… again.";
 
 /** The sessions and the copies of each, as a key that changes when a session starts or a `/clear` or `/resume` makes a new copy. */
@@ -114,25 +119,29 @@ export class Handoffs {
     return targets.map(({ kind: _kind, ...one }, index) => ({ ...one, window: windows[index]! }));
   }
 
-  /** What Continue in another harness… would carry from the work item and where it fits; the first target that fits is chosen. */
-  async preview(workItemId: number): Promise<HandoffPreview | { refused: string }> {
+  /**
+   * What Continue in another harness… would carry from the work item and where it fits, with `note` counted in the part the new session reads
+   * first; the first target that fits is chosen.
+   */
+  async preview(workItemId: number, note: string | null = null): Promise<HandoffPreview | { refused: string }> {
     const conversation = await this.#conversation(workItemId);
 
     if ('refused' in conversation) {
       return conversation;
     }
 
+    const extra = noteTokens(note);
     // Targets whose windows take the same budget share a file.
     const files = new Map<number, HandoffFile>();
     const fileFor = (window: number | null) => {
-      const budget = window === null ? null : readBudget(window);
+      const budget = window === null ? null : budgetFor(window, extra);
 
       return budget === null ? null : (files.get(budget) ?? files.set(budget, handoffFile(conversation.carried, budget)).get(budget)!);
     };
     const targets = (await this.#targets(conversation.latest)).map(({ window, ...one }): HandoffTarget => {
-      const readTokens = fileFor(window)?.readTokens ?? conversation.tokens;
+      const readTokens = (fileFor(window)?.readTokens ?? conversation.tokens) + extra;
 
-      return { ...one, fits: fits(readTokens, window), text: fitText(conversation.tokens, readTokens, one.harnessLabel, one.modelLabel, window) };
+      return { ...one, readTokens, fits: fits(readTokens, window), text: fitText(conversation.tokens, readTokens, one.harnessLabel, one.modelLabel, window, extra) };
     });
 
     return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null };
@@ -153,13 +162,15 @@ export class Handoffs {
     const target = (await this.#targets(conversation.latest)).find((one) => one.harness === harness && one.model === model);
 
     if (target === undefined) {
-      return { refused: 'Choose a harness and model the dialog offers.' };
+      return { refused: 'Choose a harness and model Continue offers.' };
     }
 
-    const file = target.window === null ? null : handoffFile(conversation.carried, readBudget(target.window));
+    // The note is read first too, so it takes from the file's part read first and counts in the final fit check.
+    const extra = noteTokens(note);
+    const file = target.window === null ? null : handoffFile(conversation.carried, budgetFor(target.window, extra));
 
-    if (file === null || !fits(file.readTokens, target.window)) {
-      return { refused: fitText(conversation.tokens, file?.readTokens ?? conversation.tokens, target.harnessLabel, target.modelLabel, target.window) };
+    if (file === null || !fits(file.readTokens + extra, target.window)) {
+      return { refused: fitText(conversation.tokens, (file?.readTokens ?? conversation.tokens) + extra, target.harnessLabel, target.modelLabel, target.window, extra) };
     }
 
     // In the artifact folder when the operator set one, else in a folder of the session's own that ignores itself in git, so no repository

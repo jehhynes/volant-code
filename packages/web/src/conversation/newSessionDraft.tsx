@@ -1,12 +1,16 @@
 // New session in this work item…: a draft of the `new-session` kind (kindDrafts.ts) in the shown work item, whose composer types the new
-// session's first message, in a harness chosen from those installed and a model of its own, kept over a reload; nothing starts until that
-// message is sent. The `newDraft` slice holds its choices; only this module writes it, and its note above the composer draws them.
-import { ITEM_SESSION_STOP_MS, PAGE_SESSION, HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
+// session's first message, with the Harness and model chip (selector B) and a Mode select, kept over a reload; nothing starts until that
+// message is sent. The `newDraft` slice holds its choices; only this module writes it.
+import type { ComponentProps } from 'preact';
+import type { ModelPreference } from '@volant/shared/models';
+import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { transient } from '../connection/request.js';
-import { chosenModel, harnessChoice, modelReady, NO_HARNESS, OTHER_MODEL, withMode } from '../list/newSession.js';
+import { harnessChoice, NO_HARNESS, withMode } from '../list/newSession.js';
 import { chosenMode } from '../list/modeSelect.js';
-import { sentModel } from '../list/modelSelect.js';
+import { ModelPicker } from '../models/modelPicker.js';
+import type { PickerHarness } from '../models/pickerRows.js';
+import type { RecentChoices } from '../models/recentChoices.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -18,23 +22,14 @@ import { SEND_RETRY_MS } from './messageSends.js';
 import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** A draft's harnesses and models while the server lists them. */
-const LOADING = { installed: null, models: {}, choices: {}, modes: {}, warnings: {}, lists: {} } as const;
-
-/** The choices kept with a draft; undefined for a draft kept with none. */
-const choicesOf = (kept: KeptDraft | undefined): Pick<NewDraft, 'harness' | 'model' | 'otherModel' | 'mode'> | undefined => {
+/** The choices kept with a draft: its model choice and mode. */
+const choicesOf = (kept: KeptDraft | undefined): Pick<NewDraft, 'choice' | 'mode'> => {
   const fields = kept?.fields ?? {};
+  const mode = fields['mode'] === 'terminal' || fields['mode'] === 'structured' ? fields['mode'] : '';
+  const choice = fields['choice'];
 
-  return typeof fields['harness'] !== 'string'
-    ? undefined
-    : {
-        harness: fields['harness'],
-        model: typeof fields['model'] === 'string' ? fields['model'] : '',
-        otherModel: typeof fields['otherModel'] === 'string' ? fields['otherModel'] : '',
-        mode: fields['mode'] === 'terminal' || fields['mode'] === 'structured' ? fields['mode'] : '',
-      };
+  return { choice: choice !== null && typeof choice === 'object' && !Array.isArray(choice) ? (choice as ModelPreference) : {}, mode };
 };
-
 
 /**
  * Adds the `newDraft` slice to the store and New session in this work item…'s kind to the composer's drafts; it reads the work item and session
@@ -47,6 +42,7 @@ export function newSessionDraft(
   selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>,
   drafts: KindDrafts,
   keyOf: (workItemId: number) => string = String,
+  recent: { readonly choices: RecentChoices; readonly environment: () => string } | null = null,
 ) {
   const slice = store.own<'newDraft', NewDraft | null>('newDraft', null);
   const update = (change: Partial<NewDraft>): void => {
@@ -68,19 +64,7 @@ export function newSessionDraft(
       drafts.keepFields();
     }
   };
-  /** Shows `note`, then the warning of the harness the draft takes, such as a Signed out one's, in one toast. */
-  const warn = (note: string | null = null): void => {
-    const draft = slice.get();
-    const message = [note, draft === null ? undefined : draft.warnings[draft.harness]].filter((one) => one != null).join(' ');
-
-    if (message !== '') {
-      showToast(message);
-    }
-  };
-  /**
-   * Asks which harnesses are installed for the draft, with their models, keeping its harness when installed, else taking the server's default
-   * with Default; a kept choice the harness no longer lists shows under Other…. A draft that waits for an answer keeps the choices it sent.
-   */
+  /** Reads the harnesses the server offers, with their models, defaults and modes. */
   const askHarnesses = async (): Promise<void> => {
     const draft = made;
     const answer = await server.callRoute(HARNESS_LIST, {});
@@ -89,39 +73,16 @@ export function newSessionDraft(
       return;
     }
 
-    const installed = 'value' in answer ? answer.value.harnesses : [];
-    const preferred = 'value' in answer ? answer.value.defaultHarness : '';
-    const listed = { installed, models: 'value' in answer ? answer.value.models : {}, choices: 'value' in answer ? answer.value.modelChoices : {}, modes: 'value' in answer ? answer.value.modes : {}, warnings: 'value' in answer ? (answer.value.warnings ?? {}) : {}, lists: 'value' in answer ? (answer.value.lists ?? {}) : {} };
-    const has = (id: string) => installed.some((one) => one.id === id);
-    const { harness, model } = slice.get()!;
-
-    // Why the draft does not start in the harness it asked for, shown with the warning of the one it takes.
-    let note: string | null = null;
-
-    update(listed);
-
-    if (installed.length === 0) {
-      showToast(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_HARNESS : 'The server did not answer.')));
-    } else if (!has(harness)) {
-      // The shown session's harness, which the draft starts at, or with none the default, is not offered: say why, and which one the draft takes.
-      const choice = harnessChoice(harness === '' ? preferred : harness, preferred, installed, 'value' in answer ? (answer.value.statuses ?? {}) : {}, 'value' in answer ? (answer.value.unavailable ?? {}) : {});
-
-      choose({ harness: choice.harness, model: '', otherModel: '' });
-      note = choice.note;
-    } else if (model !== '' && model !== OTHER_MODEL && !(listed.choices[harness] ?? []).some((one) => one.id === model)) {
-      choose({ model: OTHER_MODEL, otherModel: model });
+    if (!('value' in answer)) {
+      update({ listed: { harnesses: [], base: '', baseNote: null, lists: {}, defaults: {}, modes: {}, warnings: {}, error: String(answer.failed.body['error'] ?? 'The server did not list its harnesses.') } });
+      return;
     }
 
-    warn(note);
-  };
-  /** The harness switch: the draft starts in that harness, whose models differ, so the model goes back to Default. */
-  const harness = (id: string): void => {
-    const draft = slice.get();
+    const { value } = answer;
+    const preset = slice.get()!.preset;
+    const base = harnessChoice(preset === '' ? value.defaultHarness : preset, value.defaultHarness, value.harnesses, value.statuses ?? {}, value.unavailable ?? {});
 
-    if (draft !== null && !drafts.frozen() && id !== draft.harness) {
-      choose({ harness: id, model: '', otherModel: '', mode: '' });
-      warn();
-    }
+    update({ listed: { harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, modes: value.modes, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
   };
 
   const spec: DraftKindSpec = {
@@ -132,25 +93,16 @@ export function newSessionDraft(
     note: (shown, controls) => {
       const draft = slice.get();
 
-      return draft === null ? null : (
-        <DraftNote
-          draft={draft}
-          phase={shown.phase}
-          harness={(id) => {
-            harness(id);
-            controls.focus();
-          }}
-          model={(model) => choose({ model })}
-          otherModel={(otherModel) => choose({ otherModel })}
-          mode={(mode) => choose({ mode })}
-          cancel={controls.cancel}
-        />
-      );
+      return draft === null ? null : <DraftNote draft={draft} phase={shown.phase} harness={harnessOf(draft)} mode={(mode) => choose({ mode })} cancel={controls.cancel} />;
     },
-    chips: () => null,
+    chips: (shown) => {
+      const draft = slice.get();
+
+      return draft === null ? null : <ModelPicker {...chip(draft, shown.phase !== 'editing')} />;
+    },
     dictates: false,
     // Its first message is its prompt, so an empty box sends nothing, however asked.
-    ready: (_shown, text) => text.trim() !== '' && slice.get() !== null && modelReady(slice.get()!.model, slice.get()!.otherModel),
+    ready: (_shown, text) => text.trim() !== '' && slice.get()?.listed != null && harnessOf(slice.get()!) !== '',
     /**
      * Sends `text` as the draft's first message: the server starts a new session of the work item with it as its prompt and shows that session,
      * its earlier ones staying in the dropdown. The opId stays across retries, so the server starts one session however often it arrives.
@@ -158,6 +110,8 @@ export function newSessionDraft(
     async send(shown: ShownDraft, text: string): Promise<DraftOutcome> {
       const draft = slice.get()!;
       const item = shown.target.item;
+      const harness = harnessOf(draft);
+      const { model, effort, speed } = draft.choice;
       // The operator's choices of a work item or session so far; one made while it is sent stands.
       const chosenBefore = selection.choice();
 
@@ -166,7 +120,17 @@ export function newSessionDraft(
       // go on for that wait too.
       const answer = await server.callRetrying(
         PAGE_SESSION,
-        () => ({ scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1, opId: shown.opId, harness: draft.harness, ...sentModel(chosenModel(draft.model, draft.otherModel), draft.model, draft.lists?.[draft.harness]?.models), ...withMode(chosenMode(draft.mode, draft.modes[draft.harness])), text }),
+        () =>
+          ({
+            scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1,
+            opId: shown.opId,
+            harness,
+            ...(model === undefined || model === 'default' ? {} : { modelRef: model, model: 'id' in model ? model.id : null }),
+            ...(effort === undefined ? {} : { effort }),
+            ...(speed === undefined ? {} : { speed }),
+            ...withMode(chosenMode(draft.mode, draft.listed?.modes[harness])),
+            text,
+          }),
         ITEM_SESSION_STOP_MS + SEND_RETRY_MS,
       );
 
@@ -190,34 +154,59 @@ export function newSessionDraft(
     },
     dropsOnLeave: true,
     opened(shown, kept) {
-      // A new draft starts in the harness of the session shown, current or earlier; with none, the server's default once the installed
-      // harnesses are known.
+      // A new draft inherits the harness of the session shown, current or earlier; with none, the server's default once it lists its harnesses.
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
-      slice.set({ workItemId: shown.target.item, harness: preset, ...LOADING, model: '', otherModel: '', mode: '', ...choicesOf(kept) });
+      slice.set({ workItemId: shown.target.item, preset, listed: null, ...choicesOf(kept) });
       void askHarnesses();
     },
     fields: () => {
       const draft = slice.get();
 
-      return draft === null ? null : { harness: draft.harness, model: draft.model, otherModel: draft.otherModel, mode: draft.mode };
+      return draft === null ? null : { choice: draft.choice as Record<string, unknown>, mode: draft.mode };
     },
     closed: () => slice.set(null),
   };
+
+  /** The harness the draft's session starts in: the chosen one, else the one it inherits; '' before the list. */
+  function harnessOf(draft: NewDraft): string {
+    return draft.choice.harness ?? draft.listed?.base ?? '';
+  }
+
+  /** The Harness and model chip: selector B across the offered harnesses, inheriting the shown session's harness with its own defaults. */
+  function chip(draft: NewDraft, frozen: boolean): ComponentProps<typeof ModelPicker> {
+    const listed = draft.listed;
+    const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, list: listed?.lists[mark.id] ?? null }));
+    const base = listed?.base ?? '';
+    const label = listed?.harnesses.find((one) => one.id === base)?.label ?? 'The harness';
+    const inherited = base === '' ? null : { label: `${label}'s default`, choice: { ...(listed?.defaults[base] ?? {}), harness: base } };
+
+    return {
+      harnesses,
+      value: draft.choice,
+      inherited,
+      defaults: listed?.defaults ?? {},
+      variant: 'chip',
+      speeds: true,
+      disabled: frozen || listed === null,
+      ...(recent === null ? {} : { recent: { choices: recent.choices, environment: recent.environment() } }),
+      onChange: (choice) => {
+        // Another harness, whose modes differ, starts at its own mode; a pick within the harness keeps the mode chosen.
+        choose({ choice, ...((choice.harness ?? base) !== harnessOf(draft) ? { mode: '' as const } : {}) });
+      },
+    };
+  }
 
   drafts.register(spec);
 
   return {
     get: (): NewDraft | null => slice.get(),
     subscribe: slice.subscribe,
-    harness,
-    /** The Model list: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
-    model: (model: string): void => choose({ model }),
+    /** The model chip's choice, as the chip sets it. */
+    choose: (choice: ModelPreference): void => choose({ choice }),
     /** The Mode select: the mode the draft's session starts in. */
     mode: (mode: SessionMode): void => choose({ mode }),
-    /** The model name typed under Other…. */
-    otherModel: (otherModel: string): void => choose({ otherModel }),
   };
 }
 

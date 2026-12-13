@@ -170,18 +170,6 @@ function continues(item: WorkItemView): boolean {
   return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.harnessLabels).some((id) => id !== item.latestHarness && item.harnessStatuses[id] === 'ready') && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
 }
 
-/** Continue in another harness…'s form: the harness and model, which the page fills from `handoff-preview`, and a note for the new session. */
-const CONTINUE_FORM: ActionForm = form({
-  question: 'Continue in another harness',
-  detail: "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the harness you choose that reads the file first. Tool calls, tool results and attached files are left out.",
-  action: 'Continue',
-  fields: [
-    { kind: 'handoff', key: 'choice', sets: 'target', label: 'Continue on' },
-    { kind: 'text', key: 'text', sets: 'note', text: null, label: 'Note for the new session (optional)' },
-  ],
-});
-
-/** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows. */
 const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Snooze until' }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
@@ -278,16 +266,17 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       return ports.send({ type: 'retry', workItemId: item.id, ...(harness === undefined ? {} : { harness }) });
     },
   }),
-  // Continues the work item's conversation in another harness, as when its own is at a usage limit: the page's dialog sizes the conversation
-  // against each harness and model (`handoff-preview`) and sends the form to `handoff`, which stops the session and starts the new one.
+  // Continues the work item's conversation in another harness, as when its own is at a usage limit: the page opens the composer's Continue
+  // draft, which sizes the conversation against each harness and model (`handoff-preview`) and sends to `handoff`, which stops the session
+  // and starts the new one.
   workAction<null>('continue', {
     offer: (row) => {
       const item = itemOf(row);
 
-      return item === null || !continues(item) ? null : { label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work', main: false, form: CONTINUE_FORM };
+      return item === null || !continues(item) ? null : { label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work', main: false };
     },
     input: () => ({ value: null }),
-    run: () => 'Continue in another harness… runs from its dialog.',
+    run: () => 'Continue in another harness… runs from the composer. Reload the page to use it.',
   }),
   // A pool ticket's triage again, after a failed triage.
   flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),

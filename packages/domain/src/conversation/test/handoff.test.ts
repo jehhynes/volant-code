@@ -157,6 +157,9 @@ describe('the size against a context window', () => {
     expect(fitText(412_000, 31_000, 'Codex', 'GPT-6 Luna', 258_400)).toBe("About 412,000 tokens of messages; the new session reads about 31,000 first, the user's messages ahead of the assistant's and the tool calls, and the rest when it needs them.");
     expect(fitText(412_000, 31_000, 'Codex', 'GPT-6 Luna', 40_000)).toBe("About 412,000 tokens of messages; Codex's 40,000 takes at most 28,000, keeping 30% for the new session's work.");
     expect(fitText(12_400, 12_400, 'Codex', 'GPT-6 Luna', null)).toBe('About 12,400 tokens of messages; Volant Code does not know how much GPT-6 Luna takes.');
+    // The note counts in the part read first, not in the conversation's size.
+    expect(fitText(12_400, 12_900, 'Codex', 'GPT-6 Luna', 258_400, 500)).toBe("About 12,400 tokens of messages, with about 500 of your note; fits Codex's 258,400.");
+    expect(fitText(12_400, 28_400, 'Codex', 'GPT-6 Luna', 40_000, 16_000)).toBe("About 12,400 tokens of messages, with about 16,000 of your note; Codex's 40,000 takes at most 28,000, keeping 30% for the new session's work.");
   });
 });
 

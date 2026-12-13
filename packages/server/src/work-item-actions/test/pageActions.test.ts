@@ -242,15 +242,15 @@ describe('pageActions', () => {
     expect(ids(item(1, { status: 'failed', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry-in');
     expect(ids(item(1, { status: 'blocked', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry');
   });
-  it('offers Continue in another harness… once a session of the work item has started, with the dialog that sizes it, and runs it only from that dialog', () => {
+  it('offers Continue in another harness… once a session of the work item has started, with no form, since the composer runs it', () => {
     const started = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'task', state: 'idle', nativeSessionId: 'n1', ...patch });
     const ids = (one: ReturnType<typeof item>) => rowOf(one).actions.map((action) => action.id);
     const finished = item(1, { status: 'finished', sessions: [started()] });
     const offer = rowOf(finished).actions.find((one) => one.id === 'continue');
 
     expect(offer).toMatchObject({ label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' });
-    expect(offer!.form).toMatchObject({ question: 'Continue in another harness', action: 'Continue', danger: false, fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note for the new session (optional)' }] });
-    expect(sendsOn(finished, 'continue', { until: null })).toEqual({ refused: 'Continue in another harness… runs from its dialog.' });
+    expect(offer!.form).toBeNull();
+    expect(sendsOn(finished, 'continue', { until: null })).toEqual({ refused: 'Continue in another harness… runs from the composer. Reload the page to use it.' });
 
     for (const status of ['running', 'awaiting-approval', 'blocked', 'failed', 'done'] as const) {
       expect(ids(item(1, { status, sessions: [started()] }))).toContain('continue');

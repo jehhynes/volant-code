@@ -38,6 +38,8 @@ export interface ModelPickerProps {
   readonly recent?: { readonly choices: RecentChoices; readonly environment: string };
   /** Opens Settings › Harnesses and models; left out where the page cannot, as inside Settings. */
   readonly manage?: (() => void) | undefined;
+  /** The list's last row, such as the in-conversation chip's Continue in another harness…, which closes the list and runs; shown read-only too. */
+  readonly last?: { readonly label: string; readonly icon: string; run(): void } | undefined;
   /** The closed field's text before the value, as a running session's model before a switch that waits ("Opus 5.5"), drawn with an arrow. */
   readonly before?: string | undefined;
   /** The open list's first line, as a switch that waits or a refusal, with its actions. */
@@ -203,7 +205,13 @@ function Strip({ props, model, models, onChange }: { props: ModelPickerProps; mo
 
 /** The list: search, Recent, the inherited row, each harness's default, the models, and the footer. */
 function PickerBody({ props, close }: { props: ModelPickerProps; close: () => void }) {
-  const { harnesses, value, inherited, scope, manage } = props;
+  const { harnesses, value, inherited, scope, manage, last } = props;
+  const lastRow =
+    last === undefined ? null : (
+      <button type="button" class="mp-link mp-manage" data-action="mp-last" onClick={() => { close(); last.run(); }}>
+        <span class={`codicon codicon-${last.icon}`} aria-hidden="true"></span> {last.label}
+      </button>
+    );
   const recent = props.recent;
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
@@ -251,6 +259,7 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
           <span class="mp-name">{text.model}</span>
           {text.levels === '' ? null : <span class="mp-sub">{text.levels}</span>}
         </div>
+        {lastRow}
       </div>
     );
   }
@@ -358,6 +367,7 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
             <span class="codicon codicon-gear" aria-hidden="true"></span> Manage harnesses and models…
           </button>
         )}
+        {lastRow}
       </div>
     </div>
   );

@@ -16,9 +16,9 @@ export const COMPOSER_DRAFTS = 'volant.composerDrafts';
  * The kinds of composer draft: a work item's reply, New session in this work item… and a not-started work item's start. A kind added later is
  * kept by its owner and its name beside these (`KeptOwner`), so the kept drafts need no change.
  */
-export type DraftKind = 'reply' | 'new-session' | 'start';
+export type DraftKind = 'reply' | 'new-session' | 'start' | 'continue';
 /** What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`). */
-export type DraftTarget = { readonly item: string; readonly kind: 'new-session' | 'start' };
+export type DraftTarget = { readonly item: string; readonly kind: 'new-session' | 'start' | 'continue' };
 
 /** A composer draft of a kind other than the reply, as kept. */
 export interface KeptDraft {
@@ -40,7 +40,7 @@ export interface KeptOwner {
   drafts: Partial<Record<DraftKind, KeptDraft>>;
 }
 
-const KINDS: readonly DraftKind[] = ['new-session', 'start'];
+const KINDS: readonly DraftKind[] = ['new-session', 'start', 'continue'];
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** A kept draft read back; undefined for a malformed one. */

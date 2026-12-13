@@ -44,6 +44,8 @@ describe("a not-started work item's start draft", () => {
         ? rowAnswers === null
           ? { status: 200, body: { done: true } }
           : await new Promise<{ status: number; body: unknown }>((resolve) => rowAnswers!.push(resolve))
+        : url.endsWith('/handoff-preview')
+          ? { status: 200, body: { messages: 2, tokens: 40, targets: [{ id: 'codex gpt-9', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-9', modelLabel: 'GPT-9', readTokens: 40, fits: true, text: 'About 40 tokens of messages; fits Codex.' }], chosen: 'codex gpt-9' } }
         : url.endsWith('/start-draft')
           ? { status: 200, body: draftOf((body['playbook'] as string | null) ?? null) }
           : url.endsWith('/harnesses')
@@ -210,6 +212,26 @@ describe("a not-started work item's start draft", () => {
     expect([...root.querySelectorAll('.actions-menu .menu-row .title')].map((one) => one.textContent).slice(0, 2)).toEqual(['Start', 'Start with options…']);
     await click('.actions-menu [data-id="start"]');
     expect(starts()).toEqual([expect.objectContaining({ id: 'start', text: 'Mind the cache.' })]);
+    page.close();
+  });
+
+  it("opens Continue in another harness… from the row menu as a composer draft that sizes the conversation, and Cancel returns to the reply", async () => {
+    const { page, source } = start();
+    const CONTINUE = { id: 'continue', label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' as const, form: null };
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions: [CONTINUE] })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await flush();
+    await type('My reply');
+    await click('.conversation-head .actions, [data-action="actions"]');
+    await click('.actions-menu [data-id="continue"]');
+    await vi.waitFor(() => expect(root.querySelector('#note .continue-fit')?.textContent).toBe(' About 40 tokens of messages; fits Codex.'));
+    expect([box().value, button().textContent, root.querySelector('#composer [data-action="continue-target"]')?.textContent]).toEqual(['', 'Continue', expect.stringContaining('Codex · GPT-9')]);
+    expect(posts.filter((one) => one.url.endsWith('/row-action'))).toEqual([]);
+    // The reply it replaced is no note: the preview was asked with none, and the empty draft can go.
+    expect(posts.filter((one) => one.url.endsWith('/handoff-preview')).map((one) => one.body['note'])).toEqual([undefined]);
+    expect(button().disabled).toBe(false);
+    await click('#note .continue-note .session-resume');
+    expect([root.querySelector('#note .continue-note'), box().value]).toEqual([null, 'My reply']);
     page.close();
   });
 });

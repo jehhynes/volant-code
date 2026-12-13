@@ -75,7 +75,7 @@ describe('New session in this work item…', () => {
     const { drafts, choices, open } = draftOver({ callRoute: async () => ONE_HARNESS, callRetrying: () => new Promise((resolve) => (answer = resolve)) });
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     const sent = drafts.send('First message');
 
     // While the first draft's send waits, Cancel does nothing; the page moves away and back, and the operator opens another draft and types in it.
@@ -83,7 +83,7 @@ describe('New session in this work item…', () => {
     drafts.leave();
     open();
     drafts.keep('Second message');
-    await vi.waitFor(() => expect(keptDraft(TARGET)).toMatchObject({ text: 'Second message', opId: 'op2', fields: { harness: 'claude' }, sent: false }));
+    await vi.waitFor(() => expect(keptDraft(TARGET)).toMatchObject({ text: 'Second message', opId: 'op2', fields: { choice: {} }, sent: false }));
     answer({ value: { workItemId: 1, sessionId: 's2' } });
     expect(await sent).toBe(false);
 
@@ -108,12 +108,12 @@ describe('New session in this work item…', () => {
     });
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.modes).toEqual({ claude: { default: 'terminal' } }));
+    await vi.waitFor(() => expect(choices.get()?.listed?.modes).toEqual({ claude: { default: 'terminal' } }));
     await drafts.send('Hello');
     expect(bodies[0]).not.toHaveProperty('mode');
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     drafts.keep('Hello');
     choices.mode('structured');
     // Kept over a reload with the draft.
@@ -127,7 +127,7 @@ describe('New session in this work item…', () => {
     const { drafts, choices, open } = draftOver({ callRoute: async () => ONE_HARNESS, callRetrying: send });
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
 
     expect(drafts.ready('  ')).toBe(false);
     expect(await drafts.send('  ')).toBe(false);
@@ -146,7 +146,7 @@ describe('New session in this work item…', () => {
     const { drafts, choices, open } = draftOver(server);
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     drafts.keep('Why did it fail?');
 
     // Refused: editable again, with why.
@@ -181,7 +181,7 @@ describe('New session in this work item…', () => {
     const { drafts, choices, open } = draftOver(server);
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     await drafts.send('Hello');
 
     const again = draftOver(server);
@@ -189,10 +189,10 @@ describe('New session in this work item…', () => {
     const cancel = vi.fn(() => again.drafts.cancel());
 
     expect(again.drafts.follow('1', () => '')).toBe('Hello');
-    await vi.waitFor(() => expect(again.choices.get()?.installed).not.toBeNull());
+    await vi.waitFor(() => expect(again.choices.get()?.listed).not.toBeNull());
     mount(note, again.drafts.spec()!.note(again.drafts.get()!, { cancel, focus: () => {}, text: () => '', setText: () => {} }));
     expect(note.textContent).toContain('The server did not answer, so the session may have started.');
-    expect([...note.querySelectorAll<HTMLButtonElement>('.harness-option')].map((one) => one.disabled)).toEqual([true, true]);
+    expect(note.querySelector<HTMLSelectElement>('.mode-select')).toBeNull();
     note.querySelector<HTMLButtonElement>('.session-resume')!.click();
     expect(cancel).toHaveBeenCalled();
     expect(keptDraft(TARGET)).toBeUndefined();
@@ -203,7 +203,7 @@ describe('New session in this work item…', () => {
     const { drafts, choices, open } = draftOver({ callRoute: async () => ONE_HARNESS, callRetrying: () => new Promise(() => {}) });
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     void drafts.send('Hello');
 
     const again = draftOver({ callRoute: async () => ONE_HARNESS, callRetrying: () => new Promise(() => {}) });
@@ -213,42 +213,67 @@ describe('New session in this work item…', () => {
     expect(again.drafts.frozen()).toBe(true);
   });
 
-  it("starts in the default when the shown session's harness is not offered and no harness is Ready, saying why and which harness it takes", async () => {
-    const page = pageToast();
-    const { choices, open } = harnessDraft('codex', 'claude', 'checking');
+  /** The draft's note as drawn. */
+  const noteOf = (draft: ReturnType<typeof draftOver>): string => {
+    const note = document.createElement('div');
 
-    open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
+    mount(note, draft.drafts.spec()!.note(draft.drafts.get()!, { cancel: () => {}, focus: () => {}, text: () => '', setText: () => {} }));
+    return note.textContent ?? '';
+  };
 
-    expect(choices.get()?.harness).toBe('claude');
+  it("inherits the default when the shown session's harness is not offered and no harness is Ready, saying why and which harness it takes", async () => {
+    const draft = harnessDraft('codex', 'claude', 'checking');
+
+    draft.open();
+    await vi.waitFor(() => expect(draft.choices.get()?.listed).not.toBeNull());
+    expect(draft.choices.get()?.listed?.base).toBe('claude');
     // The note, with the warning of the harness taken.
-    expect(page.current()?.text).toBe('Codex is not installed. Using Claude instead. Claude is signed out. Sign in with claude auth login.');
+    expect(noteOf(draft)).toContain('Codex is not installed. Using Claude instead. Claude is signed out. Sign in with claude auth login.');
   });
 
-  it('starts in the first Ready harness when neither the shown nor the default harness is offered, naming the reason and the harness taken', async () => {
-    const page = pageToast();
-    const { choices, open } = harnessDraft('codex', 'codex');
+  it('inherits the first Ready harness when neither the shown nor the default harness is offered, naming the reason and the harness taken', async () => {
+    const draft = harnessDraft('codex', 'codex');
 
-    open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
-
-    expect(choices.get()?.harness).toBe('beta');
-    expect(page.current()?.text).toBe('Codex is not installed. Using Beta instead.');
+    draft.open();
+    await vi.waitFor(() => expect(draft.choices.get()?.listed).not.toBeNull());
+    expect(draft.choices.get()?.listed?.base).toBe('beta');
+    expect(noteOf(draft)).toContain('Codex is not installed. Using Beta instead.');
   });
 
-  it('shows the warning of a signed-out harness the operator switches the draft to', async () => {
-    const page = pageToast();
-    const { choices, open } = harnessDraft('beta', 'beta');
+  it('shows the warning of a signed-out harness chosen in the chip, and sends the chip\'s choice', async () => {
+    const draft = harnessDraft('beta', 'beta');
+
+    draft.open();
+    await vi.waitFor(() => expect(draft.choices.get()?.listed).not.toBeNull());
+    expect(noteOf(draft)).not.toContain('signed out');
+
+    draft.choices.choose({ harness: 'claude', model: { follow: 'opus' }, effort: 'high' });
+    expect(noteOf(draft)).toContain('Claude is signed out. Sign in with claude auth login.');
+    expect(keptDraft(TARGET)?.fields).toMatchObject({ choice: { harness: 'claude', model: { follow: 'opus' }, effort: 'high' } });
+  });
+
+  it('sends the chosen harness, model as modelRef and effort', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const server = { callRoute: async () => ONE_HARNESS, callRetrying: async (_route: unknown, body: () => Record<string, unknown>) => (bodies.push(body()), { value: { workItemId: 1, sessionId: 's2' } }) };
+    const { drafts, choices, open } = draftOver(server);
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
-    expect(page.current()).toBeNull();
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
+    choices.choose({ harness: 'claude', model: { id: 'opus-9' }, effort: 'high' });
+    await drafts.send('Hello');
+    expect(bodies[0]).toMatchObject({ harness: 'claude', model: 'opus-9', modelRef: { id: 'opus-9' }, effort: 'high', text: 'Hello' });
+  });
 
-    choices.harness('claude');
-    expect(page.current()?.text).toBe('Claude is signed out. Sign in with claude auth login.');
+  it('keeps the Mode chosen when the chip picks a model in the harness the draft inherits, and resets it for another harness', async () => {
+    const { drafts, choices, open } = draftOver({ callRoute: async () => ({ value: { ...ONE_HARNESS.value, harnesses: [...ONE_HARNESS.value.harnesses, { id: 'beta', label: 'Beta', icon: 'beta' }], modes: { claude: { default: 'terminal' }, beta: null } } }), callRetrying: async () => ({ value: {} }) }, 'claude');
+    const pick = (choice: Record<string, unknown>) => (drafts.spec()!.chips(drafts.get()!, { cancel: () => {}, focus: () => {}, text: () => '', setText: () => {} }) as unknown as { props: { onChange(next: unknown): void } }).props.onChange(choice);
 
-    page.clear();
-    choices.harness('beta');
-    expect(page.current()).toBeNull();
+    open();
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
+    choices.mode('structured');
+    pick({ harness: 'claude', model: { id: 'opus-9' } });
+    expect(choices.get()?.mode).toBe('structured');
+    pick({ harness: 'beta' });
+    expect(choices.get()?.mode).toBe('');
   });
 });

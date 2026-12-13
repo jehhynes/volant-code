@@ -28,8 +28,8 @@ export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
   const operation = (actor: string, opId: string, workItemId: number, harness: string, model: string, note: string | null) => operationKey(actor, 'handoff', opId, [workItemId, harness, model, note]);
 
   return [
-    handleWorkItemRoute(HANDOFF_PREVIEW, async (_input, { workItemId }) => {
-      const preview = await deps.handoffs.preview(workItemId);
+    handleWorkItemRoute(HANDOFF_PREVIEW, async ({ note }, { workItemId }) => {
+      const preview = await deps.handoffs.preview(workItemId, note?.trim() || null);
 
       return 'refused' in preview ? { status: 409, body: { error: preview.refused } } : { status: 200, body: preview };
     }),

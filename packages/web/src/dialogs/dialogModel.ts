@@ -1,15 +1,11 @@
 import type { PageAction, PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
-import type { HandoffPreview, HandoffTarget } from '@volant/shared/routes/handoffRoutes';
 import { snoozeChoices } from '@volant/shared/list/snooze';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
 
-/** What a Continue in another harness… form knows of its targets: asked for, the server's answer, or why it did not answer. */
-export type HandoffState = 'loading' | HandoffPreview | { readonly error: string };
-
 /**
  * A dialog: a control's form, with what is entered in each field (a text, the chosen value, a wake field's choice: a day's index or `date`
- * for the picked `day`, the chosen handoff target's ID, an icon's or a colour's name or a tile's letter or '' for none, or `true` or `false` for a check box) and
- * the days a wake field offers; `handoff`, for a form with a handoff field, its targets.
+ * for the picked `day`, an icon's or a colour's name or a tile's letter or '' for none, or `true` or `false` for a check box) and the days a
+ * wake field offers.
  */
 export type FormDialog = {
   readonly row: string;
@@ -18,13 +14,7 @@ export type FormDialog = {
   readonly values: readonly string[];
   readonly day: string;
   readonly days: readonly Readonly<SnoozeChoice>[];
-  readonly handoff?: HandoffState;
 };
-
-/** Whether the form chooses where to continue the conversation, which the page asks `handoff-preview` for and sends with `handoff`. */
-export function hasHandoff(form: PageForm): boolean {
-  return form.fields.some((field) => field.kind === 'handoff');
-}
 
 /** A field's value as its form gives it (`FormDialog`). */
 function givenValue(field: PageForm['fields'][number]): string {
@@ -42,8 +32,6 @@ function givenValue(field: PageForm['fields'][number]): string {
       return field.value ?? '';
     case 'check':
       return String(field.value);
-    case 'handoff':
-      return '';
   }
 }
 
@@ -57,30 +45,11 @@ function setsLook(form: PageForm): boolean {
   return form.fields.some((field) => field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color' || field.kind === 'check');
 }
 
-/**
- * The dialog for `action`'s form on the row `row` at `now`: each field as the form gives it, each wake time on its first day, and a handoff
- * field with no target until its preview answers.
- */
+/** The dialog for `action`'s form on the row `row` at `now`: each field as the form gives it, and each wake time on its first day. */
 export function formDialog(row: string, action: PageAction, form: PageForm, now: number): FormDialog {
   const values = form.fields.map(givenValue);
 
-  return { row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'wake') ? snoozeChoices(new Date(now)) : [], ...(hasHandoff(form) ? { handoff: 'loading' as const } : {}) };
-}
-
-/** The dialog with its handoff preview's answer: the target the server chose first, or why it did not answer. */
-export function withHandoff(dialog: FormDialog, state: HandoffPreview | { error: string }): FormDialog {
-  const index = dialog.form.fields.findIndex((field) => field.kind === 'handoff');
-  const chosen = 'targets' in state ? (state.chosen ?? '') : '';
-
-  return { ...dialog, handoff: state, values: dialog.values.map((value, at) => (at === index ? chosen : value)) };
-}
-
-/** The handoff target the dialog's field holds; null while its preview is asked for, failed, or holds none. */
-export function chosenTarget(dialog: FormDialog): HandoffTarget | null {
-  const index = dialog.form.fields.findIndex((field) => field.kind === 'handoff');
-  const state = dialog.handoff;
-
-  return index < 0 || state === undefined || state === 'loading' || !('targets' in state) ? null : (state.targets.find((one) => one.id === dialog.values[index]) ?? null);
+  return { row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'wake') ? snoozeChoices(new Date(now)) : [] };
 }
 
 /** Whether the form has a main text box, which its question names and Ctrl+Enter sends: one of several lines or of one line. */
@@ -121,15 +90,11 @@ export function snoozeDateUntil(date: string, choices: readonly SnoozeChoice[]):
 }
 
 /**
- * Whether a form can go ahead: one without fields at once, one with a handoff field once its chosen target fits, one that sets a look once a
+ * Whether a form can go ahead: one without fields at once, one that sets a look once a
  * field changed, else once a field is given: a text not blank, a changed choice, or a wake time.
  */
 export function formReady(dialog: FormDialog): boolean {
   const { fields } = dialog.form;
-
-  if (hasHandoff(dialog.form)) {
-    return chosenTarget(dialog)?.fits === true;
-  }
 
   if (setsLook(dialog.form)) {
     return fields.some((field, index) => changed(field, dialog.values[index]!));
@@ -144,7 +109,7 @@ export function formReady(dialog: FormDialog): boolean {
 }
 
 /**
- * What a form sends, each field by its key: a trimmed text, a changed choice, a wake time, the chosen handoff target, an icon, a letter or a
+ * What a form sends, each field by its key: a trimmed text, a changed choice, a wake time, an icon, a letter or a
  * colour or null for none, and a check box, only those changed in a form that sets a look; null when a picked date is missing or before the
  * first day it can wake on.
  */
@@ -173,8 +138,6 @@ export function formSent(dialog: FormDialog): RowControl | null {
       if (value !== field.value) {
         sent[field.key] = value;
       }
-    } else if (field.kind === 'handoff') {
-      sent[field.key] = value;
     } else if (field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color') {
       sent[field.key] = value === '' ? null : value;
     } else if (field.kind === 'check') {

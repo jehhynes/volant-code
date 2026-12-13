@@ -265,11 +265,12 @@ export function fits(tokens: number, window: number | null): boolean {
 }
 
 /**
- * What the dialog says of the file's size against a target, `harness` its label and `model` the model's, `readTokens` the part the new
- * session reads first: whether that fits and, when not, how much does; and, for a long conversation, what it reads first.
+ * What Continue says of the file's size against a target, `harness` its label and `model` the model's, `readTokens` the part the new
+ * session reads first, `note` the operator's note's share of it: whether that fits and, when not, how much does; and, for a long
+ * conversation, what it reads first.
  */
-export function fitText(tokens: number, readTokens: number, harness: string, model: string, window: number | null): string {
-  const size = `About ${aboutTokens(tokens)} tokens of messages`;
+export function fitText(tokens: number, readTokens: number, harness: string, model: string, window: number | null, note = 0): string {
+  const size = `About ${aboutTokens(tokens)} tokens of messages${note === 0 ? '' : `, with about ${aboutTokens(note)} of your note`}`;
 
   if (window === null) {
     return `${size}; Volant Code does not know how much ${model} takes.`;
@@ -279,7 +280,7 @@ export function fitText(tokens: number, readTokens: number, harness: string, mod
     return `${size}; ${harness}'s ${count(window)} takes at most ${count(roomIn(window))}, keeping ${HANDOFF_MARGIN * 100}% for the new session's work.`;
   }
 
-  return readTokens >= tokens ? `${size}; fits ${harness}'s ${count(window)}.` : `${size}; the new session reads about ${aboutTokens(readTokens)} first, the user's messages ahead of the assistant's and the tool calls, and the rest when it needs them.`;
+  return readTokens - note >= tokens ? `${size}; fits ${harness}'s ${count(window)}.` : `${size}; the new session reads about ${aboutTokens(readTokens)} first, the user's messages ahead of the assistant's and the tool calls, and the rest when it needs them.`;
 }
 
 /**

@@ -308,35 +308,24 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
 }
 
 /**
- * The note above the composer while New session in this work item…'s draft shows: that nothing has started yet, the New session form's harness
- * switch while more than one harness is installed, its Model list once the harnesses are listed, its Mode select for a harness whose modes switch, and Cancel, which goes back to the current
- * session and starts nothing.
+ * The note above the composer while New session in this work item…'s draft shows: that nothing has started yet, the warning of the harness it
+ * starts in (such as a Signed out one's) or why none is offered, its Mode select for a harness whose modes switch, and Cancel, which goes back to
+ * the current session and starts nothing.
  */
-export function DraftNote({ draft, phase, harness, model, otherModel, mode, cancel }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness(id: string): void; model(model: string): void; otherModel(name: string): void; mode(mode: SessionMode): void; cancel(): void }) {
-  const installed = draft.installed ?? [];
+export function DraftNote({ draft, phase, harness, mode, cancel }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string; mode(mode: SessionMode): void; cancel(): void }) {
   // Its choices are the ones sent once it is sent; Cancel waits only while the send is on its way.
   const sending = phase !== 'editing';
+  const listed = draft.listed;
+  const problem = listed?.error ?? ([draft.choice.harness === undefined ? listed?.baseNote : null, listed?.warnings[harness]].filter((one) => one != null).join(' ') || null);
 
   return (
     <div class="session-note draft-note" role="status">
       <span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>
-      <span class="session-note-text">{phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'The server did not answer, so the session may have started. Cancel drops this draft.' : 'New session. It starts when you send the first message.'}</span>
-      {installed.length > 1 ? (
-        <div class="harness-switch" role="group" aria-label="Harness">
-          {installed.map((one) => (
-            <button type="button" class="harness-option" data-harness={one.id} aria-pressed={one.id === draft.harness} disabled={sending} onClick={() => harness(one.id)}>
-              <HarnessMark harness={one.id} mark={one} class="harness-option-mark" />
-              <span>{one.label}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {installed.length > 0 ? (
-        <span class="draft-model">
-          <ModelSelect shown={draft} disabled={sending} setModel={model} setOtherModel={otherModel} />
-          <ModeSelect offered={draft.modes[draft.harness]} mode={draft.mode} disabled={sending} setMode={mode} />
-        </span>
-      ) : null}
+      <span class="session-note-text">
+        <span class="session-note-sentence">{phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'The server did not answer, so the session may have started. Cancel drops this draft.' : 'New session. It starts when you send the first message.'}</span>
+        {problem === null || phase !== 'editing' ? null : <span class="draft-warning"> {problem}</span>}
+      </span>
+      <ModeSelect offered={draft.listed?.modes[harness]} mode={draft.mode} disabled={sending} setMode={mode} />
       <button type="button" class="session-resume" disabled={phase === 'sending'} onClick={cancel}>
         Cancel
       </button>

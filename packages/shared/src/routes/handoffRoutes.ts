@@ -12,13 +12,15 @@ export interface HandoffTarget {
   readonly harnessLabel: string;
   readonly model: string;
   readonly modelLabel: string;
+  /** The part the new session reads first, in tokens, the note counted; absent from an earlier build, which does not count the note. */
+  readonly readTokens?: number;
   /** Whether the part of the conversation the new session reads first fits the model's context window with the margin kept for its work. */
   readonly fits: boolean;
   /** The size against the window, as the dialog shows it. */
   readonly text: string;
 }
 
-/** The conversation's size, and each target, grouped by harness in registration order; `chosen` is the target chosen at first, null with none. */
+/** The conversation's size (the whole file), and each target, grouped by harness in registration order; `chosen` is the target chosen at first, null with none. */
 export interface HandoffPreview {
   readonly messages: number;
   readonly tokens: number;
@@ -26,17 +28,17 @@ export interface HandoffPreview {
   readonly chosen: string | null;
 }
 
-const target = objectOf<HandoffTarget>({ id: stringSchema, harness: stringSchema, harnessLabel: stringSchema, model: stringSchema, modelLabel: stringSchema, fits: booleanSchema, text: stringSchema });
+const target = objectOf<HandoffTarget>({ id: stringSchema, harness: stringSchema, harnessLabel: stringSchema, model: stringSchema, modelLabel: stringSchema, readTokens: absentOr(integerSchema), fits: booleanSchema, text: stringSchema });
 
 /**
- * What Continue in another harness… would carry from the work item the page shows, and where it fits: each installed harness but its latest
+ * What Continue in another harness… would carry from the work item the page shows, `note` counted in the part read first, and where it fits: each installed harness but its latest
  * session's, with each of its models. 403 with no selection, 409 for a stale `scopeGen` and with why it cannot continue, such as a transcript
  * that cannot be read.
  */
-export const HANDOFF_PREVIEW: Route<{ scopeGen: number }, HandoffPreview> = {
+export const HANDOFF_PREVIEW: Route<{ scopeGen: number; note?: string | null }, HandoffPreview> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}handoff-preview`,
-  input: expecting('Expected {pageKey, scopeGen}.', objectOf<{ scopeGen: number }>({ scopeGen: numberSchema })),
+  input: expecting('Expected {pageKey, scopeGen, note?}.', objectOf<{ scopeGen: number; note?: string | null }>({ scopeGen: numberSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))) })),
   response: objectOf<HandoffPreview>({ messages: integerSchema, tokens: integerSchema, targets: arrayOf(target), chosen: nullOr(stringSchema) }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
