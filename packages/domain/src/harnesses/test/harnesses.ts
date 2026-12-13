@@ -66,7 +66,6 @@ export const STUB_HARNESSES: HarnessDeclarations = [
           { key: 'fast', label: 'Fast', type: 'boolean', default: false, advanced: true },
           { key: 'model', label: 'Model', type: 'text', default: '' },
         ],
-        older: { path: 'acmePath', mode: 'acme.mode', fast: 'acme.fast', model: 'acme.model' },
         permissionModes: ['careful', 'bold'],
         launch: { permissionMode: 'mode', model: 'model' },
       },
@@ -81,7 +80,7 @@ export const STUB_HARNESSES: HarnessDeclarations = [
       ownsModel: (model) => model.startsWith('beta-'),
       view: stubView,
       modes: { run: 'only', mode: 'terminal' },
-      settings: { fields: [{ key: 'mode', label: 'Mode', type: 'select', default: 'careful', options: ['careful'] }], older: { mode: 'betaMode' }, permissionModes: ['careful'], launch: { permissionMode: 'mode', model: 'model' } },
+      settings: { fields: [{ key: 'mode', label: 'Mode', type: 'select', default: 'careful', options: ['careful'] }], permissionModes: ['careful'], launch: { permissionMode: 'mode', model: 'model' } },
     },
   ],
 ];

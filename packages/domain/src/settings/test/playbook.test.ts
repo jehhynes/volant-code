@@ -203,18 +203,8 @@ describe('parsePlaybook with registered harnesses', () => {
 });
 
 describe("a playbook's older provider key", () => {
-  it('is read as its harness where harness is not set, named in its errors, and ignored with a warning where it is', () => {
-    const parse = (entry: Record<string, unknown>) => parsePlaybook('dev:x', { description: 'x', template: 'body', ...entry }, STUB_HARNESSES);
-
-    expect(parse({ provider: 'beta' })).toMatchObject({ playbook: { harness: 'beta' } });
-    expect(parse({ provider: 'beta' })).not.toHaveProperty('warnings');
-    expect(parse({ provider: 'gemini' })).toEqual({ error: 'provider must be one of acme, beta.', key: 'provider' });
-    expect(parse({ provider: 3 })).toEqual({ error: 'provider must be a string.', key: 'provider' });
-    expect(parse({ harness: 'acme', provider: 'beta' })).toEqual({
-      playbook: expect.objectContaining({ harness: 'acme' }),
-      warnings: [{ path: 'playbooks.dev:x.provider', message: 'playbooks.dev:x.provider is ignored because playbooks.dev:x.harness is set; remove it.', scope: 'warning' }],
-    });
-    expect(parse({ kind: 'triage', provider: 'beta' })).toMatchObject({ warnings: [{ path: 'playbooks.dev:x.provider', message: 'playbooks.dev:x.provider is ignored on a triage playbook and can be removed.' }] });
+  it('is refused as an unknown key', () => {
+    expect(parsePlaybook('dev:x', { description: 'x', template: 'body', provider: 'beta' }, STUB_HARNESSES)).toEqual({ error: 'Unknown keys: provider.' });
   });
 });
 

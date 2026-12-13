@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { samePath } from '@volant/domain/git/repo';
 import { BUILT_IN_SOURCES } from '@volant/domain/sources/builtInSources';
 import { parsePlaybook, parsePlaybooks } from '@volant/domain/settings/playbook';
-import { parseSettings, withCurrentKeys } from '@volant/domain/settings/settings';
+import { parseSettings } from '@volant/domain/settings/settings';
 import { TEMPLATE_VARIABLES, templateError, TRIAGE_VARIABLES } from '@volant/domain/settings/template';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
@@ -308,8 +308,8 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/** Reads settings.json for the settings editor, valid or not, with older keys under their current names, so a save writes those. */
-export function readSettingsFile(configDir: string, harnesses: HarnessDeclarations): SettingsFile {
+/** Reads settings.json for the settings editor, valid or not. */
+export function readSettingsFile(configDir: string): SettingsFile {
   const path = settingsPath(configDir);
   const text = readText(path);
   const file: SettingsFile = { path, version: fileVersion(text), value: {}, error: null };
@@ -319,7 +319,7 @@ export function readSettingsFile(configDir: string, harnesses: HarnessDeclaratio
   }
 
   try {
-    return { ...file, value: withCurrentKeys(JSON.parse(text), harnesses) as Json };
+    return { ...file, value: JSON.parse(text) as Json };
   } catch (error) {
     return { ...file, value: null, error: `settings.json is not valid JSON: ${(error as Error).message}` };
   }

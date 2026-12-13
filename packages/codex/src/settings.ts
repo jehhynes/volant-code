@@ -14,7 +14,7 @@ export function isCodexPermissionMode(mode: string): mode is CodexPermissionMode
 /** Codex's sessions default to its sandbox; gh and git work there only with the operator's own Codex and git settings. */
 const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.';
 
-/** Codex's settings in settings.json's `harnesses.codex` object; `older` names their keys in `sessions` before each harness had its own object. */
+/** Codex's settings in settings.json's `harnesses.codex` object. */
 export const CODEX_SETTINGS: HarnessSettings = {
   fields: [
     ...programFields('Codex'),
@@ -23,7 +23,6 @@ export const CODEX_SETTINGS: HarnessSettings = {
     { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
   ],
   permissionModes: CODEX_PERMISSION_MODES,
-  older: { path: 'codexPath', model: 'codex.model', permissionMode: 'codex.permissionMode' },
   launch: { permissionMode: 'permissionMode', model: 'model' },
 };
 

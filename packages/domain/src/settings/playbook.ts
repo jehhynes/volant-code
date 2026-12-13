@@ -62,9 +62,7 @@ export interface PlaybookError {
 export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { error: string; key?: string };
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
-/** `harness`'s key before harnesses were named so, read when `harness` is not set. */
-export const OLDER_HARNESS_KEY = 'provider';
-const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', OLDER_HARNESS_KEY, 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus'];
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus'];
 const KEYS = ['description', 'kind', 'rates', 'template', ...TASK_KEYS];
 
 type Json = Record<string, unknown>;
@@ -93,8 +91,7 @@ function list(entry: Json, key: string): string[] | { error: string; key: string
 
 /**
  * Parses one entry under `playbooks` in settings.json. `name` is its key, `<namespace>:<name>`. `harnesses` are those it may name;
- * `defaultHarness` is `models.default.harness`, the harness of a playbook that names none, whose permission mode must suit it. A playbook's
- * older `provider` key is read as `harness` where that is not set.
+ * `defaultHarness` is `models.default.harness`, the harness of a playbook that names none, whose permission mode must suit it.
  */
 export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDeclarations, defaultHarness: Harness = harnesses[0]?.[0] ?? ''): PlaybookResult {
   if (!isPlaybookName(name)) {
@@ -111,8 +108,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     return { error: `Unknown keys: ${unknown.join(', ')}.` };
   }
 
-  const harnessKey = Object.hasOwn(value, 'harness') || !Object.hasOwn(value, OLDER_HARNESS_KEY) ? 'harness' : OLDER_HARNESS_KEY;
-  const strings = Object.fromEntries(['description', 'kind', harnessKey, 'permissionMode', 'focus', 'template', 'effort', 'speed'].map((key) => [key, text(value, key)]));
+  const strings = Object.fromEntries(['description', 'kind', 'harness', 'permissionMode', 'focus', 'template', 'effort', 'speed'].map((key) => [key, text(value, key)]));
   const model = value['model'] === undefined || value['model'] === null || value['model'] === '' ? undefined : modelRefOf(value['model']);
 
   if (value['model'] !== undefined && value['model'] !== null && value['model'] !== '' && (model === undefined || (typeof value['model'] === 'string' && value['model'].length > 200))) {
@@ -129,7 +125,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
 
   const description = strings['description'] as string | null;
   const kind = (strings['kind'] as string | null) ?? 'task';
-  const harness = strings[harnessKey] as string | null;
+  const harness = strings['harness'] as string | null;
   const permissionMode = strings['permissionMode'] as string | null;
   const focus = strings['focus'] as string | null;
   const template = (strings['template'] as string | null) ?? '';
@@ -155,7 +151,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   const ids = harnesses.map(([id]) => id);
 
   if (harness !== null && !ids.includes(harness)) {
-    return { error: `${harnessKey} must be one of ${ids.join(', ')}.`, key: harnessKey };
+    return { error: `harness must be one of ${ids.join(', ')}.`, key: 'harness' };
   }
 
   const modes = [...new Set(harnesses.flatMap(([, declared]) => declared.settings.permissionModes))];
@@ -221,8 +217,6 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     return { playbook: { name, description, kind, rates, template }, ...(warnings.length > 0 ? { warnings } : {}) };
   }
 
-  const ignored = harnessKey === 'harness' && Object.hasOwn(value, OLDER_HARNESS_KEY) ? [olderKeyIgnored(name)] : [];
-
   return {
     playbook: {
       name,
@@ -241,14 +235,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
       focus: focus as FocusPage | null,
       template,
     },
-    ...(ignored.length > 0 ? { warnings: ignored } : {}),
   };
-}
-
-function olderKeyIgnored(name: string): Issue {
-  const path = `playbooks.${name}.${OLDER_HARNESS_KEY}`;
-
-  return { path, message: `${path} is ignored because playbooks.${name}.harness is set; remove it.`, scope: 'warning' };
 }
 
 /** Whether `name` is a valid `<namespace>:<name>` playbook name. */

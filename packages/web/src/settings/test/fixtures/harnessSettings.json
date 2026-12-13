@@ -102,13 +102,6 @@
       "dontAsk",
       "plan"
     ],
-    "older": {
-      "model": "model",
-      "permissionMode": "permissionMode",
-      "mode": "claude.mode",
-      "path": "claudePath",
-      "codeMode": "codeMode"
-    },
     "launch": {
       "permissionMode": "permissionMode",
       "model": "model",
@@ -196,11 +189,6 @@
       "dontAsk",
       "bypassPermissions"
     ],
-    "older": {
-      "path": "codexPath",
-      "model": "codex.model",
-      "permissionMode": "codex.permissionMode"
-    },
     "launch": {
       "permissionMode": "permissionMode",
       "model": "model"

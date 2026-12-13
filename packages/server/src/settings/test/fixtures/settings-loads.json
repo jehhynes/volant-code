@@ -93,24 +93,32 @@
     "name": "every session setting",
     "value": {
       "sessions": {
-        "provider": "codex",
         "concurrency": 10,
-        "permissionMode": "acceptEdits",
-        "model": "opus",
-        "claudePath": "/opt/claude/bin/claude",
-        "codexPath": "/opt/codex/bin/codex",
         "nodePath": "C:\\nodejs\\node.exe",
-        "codex": {
-          "permissionMode": "plan",
-          "model": "gpt-6"
-        },
-        "installHooks": false,
-        "codeMode": true
+        "installHooks": false
       },
       "triage": {
         "model": "claude-sonnet-5",
         "concurrency": 1,
         "timeoutSeconds": 60
+      },
+      "models": {
+        "default": {
+          "harness": "codex"
+        }
+      },
+      "harnesses": {
+        "claude": {
+          "model": "opus",
+          "permissionMode": "acceptEdits",
+          "codeMode": true,
+          "path": "/opt/claude/bin/claude"
+        },
+        "codex": {
+          "path": "/opt/codex/bin/codex",
+          "permissionMode": "plan",
+          "model": "gpt-6"
+        }
       }
     },
     "load": {
@@ -203,8 +211,11 @@
   {
     "name": "claude modes",
     "value": {
-      "sessions": {
-        "permissionMode": "manual"
+      "sessions": {},
+      "harnesses": {
+        "claude": {
+          "permissionMode": "manual"
+        }
       }
     },
     "load": {
@@ -297,8 +308,13 @@
   {
     "name": "codex modes",
     "value": {
-      "sessions": {
-        "provider": "codex",
+      "sessions": {},
+      "models": {
+        "default": {
+          "harness": "codex"
+        }
+      },
+      "harnesses": {
         "codex": {
           "permissionMode": "bypassPermissions"
         }
@@ -395,22 +411,30 @@
     "name": "every invalid session value",
     "value": {
       "sessions": {
-        "provider": "gemini",
         "concurrency": 11,
         "dailyLimit": 20,
-        "permissionMode": "yolo",
-        "model": 3,
-        "claudePath": 7,
-        "codexPath": "",
         "nodePath": "",
+        "installHooks": "yes",
+        "other": true
+      },
+      "models": {
+        "default": {
+          "harness": "gemini"
+        }
+      },
+      "harnesses": {
+        "claude": {
+          "model": 3,
+          "permissionMode": "yolo",
+          "codeMode": "on",
+          "path": 7
+        },
         "codex": {
+          "path": "",
           "permissionMode": "manual",
           "model": 1,
           "sandbox": "x"
-        },
-        "installHooks": "yes",
-        "codeMode": "on",
-        "other": true
+        }
       }
     },
     "load": {
@@ -493,7 +517,7 @@
           }
         }
       },
-      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a model ID, \"default\", or {\"follow\": family}. sessions.claudePath must be a string. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
+      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. harnesses.codex.sandbox is not a setting. models.default.harness must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}. harnesses.claude.path must be a string. sessions.nodePath must be a path. harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}. sessions.installHooks must be true or false. harnesses.claude.codeMode must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -501,24 +525,27 @@
     "check": [
       "sessions.dailyLimit is not a setting.",
       "sessions.other is not a setting.",
-      "sessions.codex.sandbox is not a setting.",
-      "sessions.provider must be one of claude, codex.",
+      "harnesses.codex.sandbox is not a setting.",
+      "models.default.harness must be one of claude, codex.",
       "sessions.concurrency must be a whole number from 1 to 10.",
-      "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
-      "sessions.model must be a model ID, \"default\", or {\"follow\": family}.",
-      "sessions.claudePath must be a string.",
+      "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+      "harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "harnesses.claude.path must be a string.",
       "sessions.nodePath must be a path.",
-      "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-      "sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
       "sessions.installHooks must be true or false.",
-      "sessions.codeMode must be true or false."
+      "harnesses.claude.codeMode must be true or false."
     ]
   },
   {
     "name": "unknown provider",
     "value": {
-      "sessions": {
-        "provider": "acme"
+      "sessions": {},
+      "models": {
+        "default": {
+          "harness": "acme"
+        }
       }
     },
     "load": {
@@ -601,19 +628,20 @@
           }
         }
       },
-      "settingsError": "sessions.provider must be one of claude, codex.",
+      "settingsError": "models.default.harness must be one of claude, codex.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.provider must be one of claude, codex."
+      "models.default.harness must be one of claude, codex."
     ]
   },
   {
     "name": "codex not an object",
     "value": {
-      "sessions": {
+      "sessions": {},
+      "harnesses": {
         "codex": "on"
       }
     },
@@ -697,19 +725,20 @@
           }
         }
       },
-      "settingsError": "sessions.codex must be an object.",
+      "settingsError": "harnesses.codex must be an object.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.codex must be an object."
+      "harnesses.codex must be an object."
     ]
   },
   {
     "name": "codex mode Claude only",
     "value": {
-      "sessions": {
+      "sessions": {},
+      "harnesses": {
         "codex": {
           "permissionMode": "acceptEdits"
         }
@@ -795,21 +824,26 @@
           }
         }
       },
-      "settingsError": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "settingsError": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+      "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
     ]
   },
   {
     "name": "empty program paths",
     "value": {
-      "sessions": {
-        "claudePath": "",
-        "codexPath": ""
+      "sessions": {},
+      "harnesses": {
+        "claude": {
+          "path": ""
+        },
+        "codex": {
+          "path": ""
+        }
       }
     },
     "load": {
@@ -902,8 +936,11 @@
   {
     "name": "code mode not a flag",
     "value": {
-      "sessions": {
-        "codeMode": "yes"
+      "sessions": {},
+      "harnesses": {
+        "claude": {
+          "codeMode": "yes"
+        }
       }
     },
     "load": {
@@ -986,20 +1023,23 @@
           }
         }
       },
-      "settingsError": "sessions.codeMode must be true or false.",
+      "settingsError": "harnesses.claude.codeMode must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.codeMode must be true or false."
+      "harnesses.claude.codeMode must be true or false."
     ]
   },
   {
     "name": "model not text",
     "value": {
-      "sessions": {
-        "model": 5,
+      "sessions": {},
+      "harnesses": {
+        "claude": {
+          "model": 5
+        },
         "codex": {
           "model": false
         }
@@ -1085,20 +1125,21 @@
           }
         }
       },
-      "settingsError": "sessions.model must be a model ID, \"default\", or {\"follow\": family}. sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "settingsError": "harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}. harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.model must be a model ID, \"default\", or {\"follow\": family}.",
-      "sessions.codex.model must be a model ID, \"default\", or {\"follow\": family}."
+      "harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}."
     ]
   },
   {
     "name": "unknown codex key",
     "value": {
-      "sessions": {
+      "sessions": {},
+      "harnesses": {
         "codex": {
           "sandbox": "workspace-write"
         }
@@ -1184,13 +1225,13 @@
           }
         }
       },
-      "settingsError": "sessions.codex.sandbox is not a setting.",
+      "settingsError": "harnesses.codex.sandbox is not a setting.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.codex.sandbox is not a setting."
+      "harnesses.codex.sandbox is not a setting."
     ]
   },
   {
@@ -1200,9 +1241,9 @@
         "dev:claude-plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "provider": "claude",
           "permissionMode": "plan",
-          "model": "opus"
+          "model": "opus",
+          "harness": "claude"
         },
         "dev:claude-manual": {
           "description": "Develop it",
@@ -1212,26 +1253,26 @@
         "dev:codex-auto": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "provider": "codex",
           "permissionMode": "auto",
-          "model": "gpt-6"
+          "model": "gpt-6",
+          "harness": "codex"
         },
         "dev:codex-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "provider": "codex",
-          "permissionMode": "manual"
+          "permissionMode": "manual",
+          "harness": "codex"
         },
         "dev:codex-accept": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "provider": "codex",
-          "permissionMode": "acceptEdits"
+          "permissionMode": "acceptEdits",
+          "harness": "codex"
         },
         "dev:unknown-provider": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "provider": "gemini"
+          "harness": "gemini"
         },
         "dev:unknown-mode": {
           "description": "Develop it",
@@ -1241,14 +1282,14 @@
         "dev:provider-number": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "provider": 3
+          "harness": 3
         },
         "dev:triage-codex-manual": {
           "description": "Triage",
           "kind": "triage",
-          "provider": "codex",
           "permissionMode": "manual",
-          "template": "Choose"
+          "template": "Choose",
+          "harness": "codex"
         },
         "dev:no-provider": {
           "description": "Develop it",
@@ -1338,7 +1379,7 @@
       },
       "settingsError": null,
       "settingsWarnings": [
-        "playbooks.dev:triage-codex-manual.provider is ignored on a triage playbook and can be removed.",
+        "playbooks.dev:triage-codex-manual.harness is ignored on a triage playbook and can be removed.",
         "playbooks.dev:triage-codex-manual.permissionMode is ignored on a triage playbook and can be removed."
       ],
       "playbooks": [
@@ -1433,7 +1474,7 @@
         },
         {
           "name": "dev:provider-number",
-          "error": "provider must be a string."
+          "error": "harness must be a string."
         },
         {
           "name": "dev:unknown-mode",
@@ -1441,24 +1482,22 @@
         },
         {
           "name": "dev:unknown-provider",
-          "error": "provider must be one of claude, codex."
+          "error": "harness must be one of claude, codex."
         }
       ]
     },
     "check": [
       "playbooks.dev:codex-manual: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
       "playbooks.dev:codex-accept: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-      "playbooks.dev:unknown-provider: provider must be one of claude, codex.",
+      "playbooks.dev:unknown-provider: harness must be one of claude, codex.",
       "playbooks.dev:unknown-mode: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
-      "playbooks.dev:provider-number: provider must be a string."
+      "playbooks.dev:provider-number: harness must be a string."
     ]
   },
   {
     "name": "playbooks under codex by default",
     "value": {
-      "sessions": {
-        "provider": "codex"
-      },
+      "sessions": {},
       "playbooks": {
         "dev:manual": {
           "description": "Develop it",
@@ -1473,14 +1512,19 @@
         "dev:claude-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "provider": "claude",
-          "permissionMode": "manual"
+          "permissionMode": "manual",
+          "harness": "claude"
         },
         "dev:triage-manual": {
           "description": "Triage",
           "kind": "triage",
           "permissionMode": "manual",
           "template": "Choose"
+        }
+      },
+      "models": {
+        "default": {
+          "harness": "codex"
         }
       }
     },
@@ -1625,14 +1669,17 @@
   {
     "name": "invalid sessions with playbooks",
     "value": {
-      "sessions": {
-        "provider": "gemini"
-      },
+      "sessions": {},
       "playbooks": {
         "dev:plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
           "permissionMode": "plan"
+        }
+      },
+      "models": {
+        "default": {
+          "harness": "gemini"
         }
       }
     },
@@ -1716,13 +1763,13 @@
           }
         }
       },
-      "settingsError": "sessions.provider must be one of claude, codex.",
+      "settingsError": "models.default.harness must be one of claude, codex.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "sessions.provider must be one of claude, codex."
+      "models.default.harness must be one of claude, codex."
     ]
   }
 ]

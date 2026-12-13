@@ -7,7 +7,7 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 /** Claude Code's `--permission-mode` choices. */
 export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] as const;
 
-/** Claude's settings in settings.json's `harnesses.claude` object; `older` names their keys in `sessions` before each harness had its own object. */
+/** Claude's settings in settings.json's `harnesses.claude` object. */
 export const CLAUDE_SETTINGS: HarnessSettings = {
   fields: [
     { key: 'model', label: 'Default model', type: 'model', default: '', hint: "Claude's default", companions: MODEL_COMPANIONS },
@@ -26,7 +26,6 @@ export const CLAUDE_SETTINGS: HarnessSettings = {
     },
   ],
   permissionModes: PERMISSION_MODES,
-  older: { model: 'model', permissionMode: 'permissionMode', mode: 'claude.mode', path: 'claudePath', codeMode: 'codeMode' },
   launch: { permissionMode: 'permissionMode', model: 'model', mode: 'mode' },
 };
 

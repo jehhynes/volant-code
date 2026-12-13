@@ -51,7 +51,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return OLDER_SHAPE_REPLY;
       }
 
-      const file = readSettingsFile(configDir, harnesses);
+      const file = readSettingsFile(configDir);
       const settings = context.remote && isPlainObject(file.value) ? { ...file, value: projectRemote(file.value, remoteAllow) } : file;
 
       return {
@@ -85,7 +85,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           return LOCAL_ONLY_REPLY;
         }
 
-        const onDisk = readSettingsFile(configDir, harnesses).value;
+        const onDisk = readSettingsFile(configDir).value;
         const merged = isPlainObject(settings) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, settings, remoteAllow) : settings;
         // Remote checks never load plugin modules from the submitted draft; only already-stored local plugins resolve.
         const draft = await plugins.resolve(pluginPaths(onDisk, harnesses) ?? []);
@@ -96,7 +96,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
       const draft = await plugins.resolve(pluginPaths(settings, harnesses) ?? []);
       const bases = await repoBaseIssues(settings, harnesses, git);
 
-      return { status: 200, body: { issues: [...checkIssues(settings, harnesses, enabled(), recorded(), draft, readSettingsFile(configDir, harnesses).value ?? null), ...bases] } };
+      return { status: 200, body: { issues: [...checkIssues(settings, harnesses, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null), ...bases] } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read, shape }, context): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       if (shape !== SETTINGS_SHAPE) {
@@ -114,7 +114,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           return LOCAL_ONLY_REPLY;
         }
 
-        const onDisk = readSettingsFile(configDir, harnesses).value;
+        const onDisk = readSettingsFile(configDir).value;
         const merged = isPlainObject(value) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, value, remoteAllow) : value;
         const draft = await plugins.resolve(pluginPaths(onDisk, harnesses) ?? []);
         const result = saveSettings(configDir, merged, version, harnesses, enabled(), recorded(), draft);
@@ -144,7 +144,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
  */
 export function autoStartSetter({ configDir, harnesses, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (on: boolean) => Promise<string | null> {
   return async (on) => {
-    const file = readSettingsFile(configDir, harnesses);
+    const file = readSettingsFile(configDir);
 
     if (file.error !== null) {
       return file.error;

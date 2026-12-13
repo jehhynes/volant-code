@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSettings as parseIssues, withCurrentKeys } from '../settings.js';
+import { parseSettings as parseIssues } from '../settings.js';
 import type { HarnessDeclarations } from '../../contract/harness.js';
 import { HARNESSES, STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 
@@ -46,47 +46,10 @@ describe('parseSettings', () => {
     expect(parseSettings('{"models":{"default":{"harness":"acme"}}}', [])).toEqual({ errors: ['models.default.harness must be one of .'] });
   });
 
-  it("reads a harness's older keys in sessions where its own are not set, and warns when both are", () => {
-    const older = { sessions: { provider: 'beta', acmePath: '/opt/acme', acme: { mode: 'bold', model: 'acme-1' }, betaMode: 'careful' } };
-    const result = parseIssues(JSON.stringify(older), STUB_HARNESSES);
-
-    expect(result).toMatchObject({ settings: { models: { default: { harness: 'beta' } }, harnesses: { acme: { path: '/opt/acme', mode: 'bold', fast: false, model: 'acme-1' }, beta: { mode: 'careful' } } }, warnings: [] });
-
-    const both = parseIssues(JSON.stringify({ ...older, models: { default: { harness: 'acme' } }, harnesses: { acme: { mode: 'careful' } } }), STUB_HARNESSES);
-
-    expect(both).toMatchObject({ settings: { models: { default: { harness: 'acme' } }, harnesses: { acme: { path: '/opt/acme', mode: 'careful', model: 'acme-1' } } } });
-    expect('warnings' in both ? both.warnings : []).toEqual([
-      { path: 'sessions.provider', message: 'sessions.provider is ignored because models.default.harness is set; remove it.', scope: 'warning' },
-      { path: 'sessions.acme.mode', message: 'sessions.acme.mode is ignored because harnesses.acme.mode is set; remove it.', scope: 'warning' },
-    ]);
-    // An older key is checked where it is, and an older nested section's unknown key is still refused.
-    expect(parseSettings(JSON.stringify({ sessions: { acmePath: '', acme: { speed: 1 } } }), STUB_HARNESSES)).toEqual({ errors: ['sessions.acme.speed is not a setting.', 'sessions.acmePath must be a path.'] });
-  });
-
-  it('moves the older keys to the current ones for Settings, keeping a current key that is set, and the result reads the same', () => {
-    const older = {
-      sessions: { provider: 'beta', concurrency: 3, acmePath: '/opt/acme', acme: { mode: 'bold', model: 'acme-1' }, betaMode: 'careful' },
-      harnesses: { acme: { model: 'acme-2' } },
-      playbooks: { 'dev:a': { description: 'A', provider: 'acme', template: 'x' }, 'dev:b': { description: 'B', provider: 'acme', harness: 'beta', template: 'x' } },
-      web: { remoteHosts: ['pc.tailnet.ts.net'] },
-    };
-    const current = withCurrentKeys(older, STUB_HARNESSES);
-
-    expect(current).toEqual({
-      sessions: { concurrency: 3 },
-      models: { default: { harness: 'beta' } },
-      harnesses: { acme: { model: 'acme-2', path: '/opt/acme', mode: 'bold' }, beta: { mode: 'careful' } },
-      playbooks: { 'dev:a': { description: 'A', harness: 'acme', template: 'x' }, 'dev:b': { description: 'B', harness: 'beta', template: 'x' } },
-      web: { allowedHosts: ['pc.tailnet.ts.net'] },
+  it('refuses the keys harness settings had in sessions before each harness had its own object', () => {
+    expect(parseSettings(JSON.stringify({ sessions: { provider: 'beta', acmePath: '/opt/acme', acme: { mode: 'bold' } } }), STUB_HARNESSES)).toEqual({
+      errors: ['sessions.provider is not a setting.', 'sessions.acmePath is not a setting.', 'sessions.acme is not a setting.'],
     });
-
-    const before = parseIssues(JSON.stringify(older), STUB_HARNESSES);
-    const after = parseIssues(JSON.stringify(current), STUB_HARNESSES);
-
-    expect('settings' in after && after.settings).toEqual('settings' in before && before.settings);
-    expect('warnings' in after && after.warnings).toEqual([]);
-    // A value of the wrong shape is left for the parse to report.
-    expect(withCurrentKeys({ sessions: { acmePath: 'x' }, harnesses: 'none' }, STUB_HARNESSES)).toEqual({ sessions: { acmePath: 'x' }, harnesses: 'none' });
   });
 
   it("reads a model setting as an ID, the harness's default or a followed family, and triage's harness, model and effort", () => {
@@ -272,13 +235,8 @@ describe('parseSettings', () => {
     expect(parseSettings('{"web":{"tailscale":"yes"}}', HARNESSES)).toEqual({ errors: ['web.tailscale must be true or false.'] });
   });
 
-  it('reads web.remoteHosts and web.remoteLogins as their current names, and gives a warning at the older key when both names are set', () => {
-    expect(parseIssues('{"web":{"remoteHosts":["PC.tail.ts.net"],"remoteLogins":["A@example.com"]}}', HARNESSES)).toMatchObject({ settings: { web: { allowedHosts: ['pc.tail.ts.net'], allowedLogins: ['a@example.com'] } }, warnings: [] });
-    expect(parseIssues('{"web":{"allowedLogins":["b@example.com"],"remoteLogins":["a@example.com"]}}', HARNESSES)).toMatchObject({
-      settings: { web: { allowedLogins: ['b@example.com'] } },
-      warnings: [{ path: 'web.remoteLogins', message: 'web.remoteLogins is ignored because web.allowedLogins is set; remove it.', scope: 'warning' }],
-    });
-    expect(parseSettings('{"web":{"remoteLogins":["a b"]}}', HARNESSES)).toEqual({ errors: ['web.allowedLogins must be a list of logins without spaces.'] });
+  it('refuses web.remoteHosts and web.remoteLogins, the older names of web.allowedHosts and web.allowedLogins', () => {
+    expect(parseSettings('{"web":{"remoteHosts":["pc.tail.ts.net"],"remoteLogins":["a@example.com"]}}', HARNESSES)).toEqual({ errors: ['web.remoteHosts is not a setting.', 'web.remoteLogins is not a setting.'] });
   });
 
   it('refuses a needs-you sound that is not true or false, and the voice section, whose settings moved to alerts and web', () => {
@@ -396,7 +354,8 @@ describe('parseSettings', () => {
     const result = parseSettings(
       JSON.stringify({
         extra: 1,
-        sessions: { provider: 'gemini', concurrency: 11, dailyLimit: 20, permissionMode: 'yolo', model: 3, claudePath: 7, codexPath: '', nodePath: '', codex: { permissionMode: 'manual', model: 1, sandbox: 'x' }, installHooks: 'yes', autoStart: 'off', codeMode: 'on', other: true },
+        sessions: { concurrency: 11, dailyLimit: 20, nodePath: '', installHooks: 'yes', autoStart: 'off', other: true },
+        harnesses: { claude: { permissionMode: 'yolo', model: 3, path: 7, codeMode: 'on' }, codex: { permissionMode: 'manual', model: 1, sandbox: 'x' } },
         triage: { concurrency: 0, timeoutSeconds: 1.5 },
         sources: { github: { enabled: 'true', pollIntervalSeconds: 5 }, zoho: 'on' },
       }), HARNESSES
@@ -407,19 +366,18 @@ describe('parseSettings', () => {
         'settings.extra is not a setting.',
         'sessions.dailyLimit is not a setting.',
         'sessions.other is not a setting.',
-        'sessions.codex.sandbox is not a setting.',
         'sessions.concurrency must be a whole number from 1 to 10.',
         'sessions.nodePath must be a path.',
         'sessions.installHooks must be true or false.',
         'sessions.autoStart must be true or false.',
-        // The default harness, then each harness's settings in the order it declares them, follow the shared ones.
-        'sessions.provider must be one of claude, codex.',
-        'sessions.model must be a model ID, "default", or {"follow": family}.',
-        'sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
-        'sessions.claudePath must be a string.',
-        'sessions.codeMode must be true or false.',
-        'sessions.codex.model must be a model ID, "default", or {"follow": family}.',
-        'sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
+        // Each harness's settings, in the order it declares them, follow the shared ones.
+        'harnesses.claude.model must be a model ID, "default", or {"follow": family}.',
+        'harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
+        'harnesses.claude.path must be a string.',
+        'harnesses.claude.codeMode must be true or false.',
+        'harnesses.codex.sandbox is not a setting.',
+        'harnesses.codex.model must be a model ID, "default", or {"follow": family}.',
+        'harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
         'triage.concurrency must be a whole number of at least 1.',
         'triage.timeoutSeconds must be a whole number of at least 1.',
         "sources.github.enabled is not a setting; turn a source on and off in the list's header.",
@@ -463,7 +421,7 @@ describe('parseSettings', () => {
 
   it('rejects a section that is not an object', () => {
     expect(parseSettings('{"sessions":[]}', HARNESSES)).toEqual({ errors: ['sessions must be an object.'] });
-    expect(parseSettings('{"sessions":{"codex":"on"}}', HARNESSES)).toEqual({ errors: ['sessions.codex must be an object.'] });
+    expect(parseSettings('{"harnesses":{"codex":"on"}}', HARNESSES)).toEqual({ errors: ['harnesses.codex must be an object.'] });
     expect(parseSettings('{"playbooks":[]}', HARNESSES)).toEqual({ errors: ['playbooks must be an object.'] });
   });
 
@@ -566,12 +524,12 @@ describe('parseSettings', () => {
 
 describe('parseSettings issues', () => {
   it('gives each error the settings path it concerns, with the file as its scope', () => {
-    const result = parseIssues(JSON.stringify({ extra: 1, web: [], triage: { concurrency: 0 }, sessions: { codex: { sandbox: 'x' } }, sources: { Bad: {}, gh: { repoRoot: 'D:/{owner}', enabled: true } }, schedules: { s: { every: 'week' } } }), HARNESSES);
+    const result = parseIssues(JSON.stringify({ extra: 1, web: [], triage: { concurrency: 0 }, harnesses: { codex: { sandbox: 'x' } }, sources: { Bad: {}, gh: { repoRoot: 'D:/{owner}', enabled: true } }, schedules: { s: { every: 'week' } } }), HARNESSES);
 
     expect(result).toEqual({
       errors: [
         { path: 'extra', message: 'settings.extra is not a setting.', scope: 'file' },
-        { path: 'sessions.codex.sandbox', message: 'sessions.codex.sandbox is not a setting.', scope: 'file' },
+        { path: 'harnesses.codex.sandbox', message: 'harnesses.codex.sandbox is not a setting.', scope: 'file' },
         { path: 'triage.concurrency', message: 'triage.concurrency must be a whole number of at least 1.', scope: 'file' },
         { path: 'sources.Bad', message: "sources.Bad: a source's name must be lowercase letters, digits and hyphens.", scope: 'file' },
         { path: 'sources.gh.enabled', message: "sources.gh.enabled is not a setting; turn a source on and off in the list's header.", scope: 'file' },

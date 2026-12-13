@@ -107,22 +107,18 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
   });
 
   it("refuses a page of an earlier build, which reads and writes settings.json's earlier shape, until it reloads, and writes nothing", async () => {
-    const { configDir, read, check, save } = setup({ sessions: { provider: 'codex', concurrency: 2 } });
+    const { configDir, read, check, save } = setup({ models: { default: { harness: 'codex' } }, sessions: { concurrency: 2 } });
     const before = readFileSync(join(configDir, 'settings.json'), 'utf8');
     const refused = { status: 409, body: { error: OLDER_SETTINGS_SHAPE } };
 
     expect(await read.answer({ shape: undefined }, { key: 'p1', remote: false })).toEqual(refused);
     expect(await check.answer({ settings: {}, shape: 1 }, { key: 'p1', remote: false })).toEqual(refused);
-    expect(await save.answer({ value: { sessions: { provider: 'claude' } }, version: null, shape: undefined }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } });
+    expect(await save.answer({ value: { models: { default: { harness: 'claude' } } }, version: null, shape: undefined }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } });
     expect(readFileSync(join(configDir, 'settings.json'), 'utf8')).toBe(before);
   });
 
-  it("reads older harness keys in their current place, and keeps a harness's local-only path and Code Mode through a paired device's model edit", async () => {
-    const { configDir, read, save } = setup({ sessions: { provider: 'codex', claudePath: '/opt/claude', codeMode: true, model: 'opus', codex: { model: 'gpt-6' } } });
-    const local = (await read.answer({}, { key: 'p1', remote: false })).body as { settings: { value: unknown } };
-
-    expect(local.settings.value).toEqual({ sessions: {}, models: { default: { harness: 'codex' } }, harnesses: { claude: { path: '/opt/claude', codeMode: true, model: 'opus' }, codex: { model: 'gpt-6' } } });
-
+  it("keeps a harness's local-only path and Code Mode through a paired device's model edit", async () => {
+    const { configDir, read, save } = setup({ models: { default: { harness: 'codex' } }, harnesses: { claude: { path: '/opt/claude', codeMode: true, model: 'opus' }, codex: { model: 'gpt-6' } } });
     const remote = (await read.answer({}, { key: 'p2', remote: true })).body as { settings: { value: unknown; version: string } };
 
     expect(remote.settings.value).toEqual({ models: { default: { harness: 'codex' } }, harnesses: { claude: { model: 'opus' }, codex: { model: 'gpt-6' } } });
@@ -187,15 +183,5 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(value).toEqual({ schedules: {} });
     expect(body.repos).toEqual([{ name: 'app', folder: 'D:/git/app' }]);
     expect(await save.answer({ value: { repos: [] }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
-  });
-
-  it('hides web.remoteLogins from a remote read and writes it as web.allowedLogins on a remote save', async () => {
-    const { configDir, read, save } = setup({ web: { remoteLogins: ['a@example.com'], iframeBrowser: false } });
-    const remoteRead = await read.answer({}, { key: 'p2', remote: true });
-    const { value, version } = (remoteRead.body as { settings: { value: unknown; version: string } }).settings;
-
-    expect(value).toEqual({ web: { iframeBrowser: false } });
-    expect(await save.answer({ value: { web: { iframeBrowser: true } }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 200, body: { saved: true } });
-    expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({ web: { allowedLogins: ['a@example.com'], iframeBrowser: true } });
   });
 });

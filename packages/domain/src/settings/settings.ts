@@ -6,7 +6,6 @@ import { formatKeyCombo, keyComboRefusal, parseKeyCombo } from '@volant/shared/s
 import type { HarnessDeclarations, HarnessValues } from '../contract/harness.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
-import { OLDER_HARNESS_KEY } from './playbook.js';
 import { validBaseName } from '../git/baseName.js';
 import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
@@ -209,117 +208,6 @@ export function invalidExplorerFolder(folder: string): boolean {
 
 /** A valid file's settings with its `warning` issues, or why the file is rejected, each a `file` issue. */
 export type SettingsResult = { settings: Settings; warnings: Issue[] } | { errors: Issue[] };
-
-/** `web` keys under their older names, each with its current name. */
-export const RENAMED_WEB_KEYS: Readonly<Record<string, string>> = { remoteHosts: 'allowedHosts', remoteLogins: 'allowedLogins' };
-
-/** `web` with each older key under its current name, in its place; when both names are set, the current one wins. */
-function currentWebKeys(web: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(web).flatMap(([key, value]) => {
-    const current = RENAMED_WEB_KEYS[key];
-
-    return current === undefined ? [[key, value]] : Object.hasOwn(web, current) ? [] : [[current, value]];
-  }));
-}
-
-/** The default harness's key in `sessions` before `models.default.harness`. */
-const OLDER_DEFAULT_HARNESS = 'provider';
-
-/** The value at `key` of `section`, where a key with a dot names a nested object's key. */
-function olderValue(section: Json, key: string): unknown {
-  const dot = key.indexOf('.');
-  const parent = dot === -1 ? undefined : section[key.slice(0, dot)];
-
-  return dot === -1 ? section[key] : isObject(parent) ? parent[key.slice(dot + 1)] : undefined;
-}
-
-/** `sessions` without the older key `key`, and without its nested object once that is empty. */
-function withoutOlder(section: Json, key: string): Json {
-  const dot = key.indexOf('.');
-
-  if (dot === -1) {
-    const { [key]: _gone, ...rest } = section;
-    return rest;
-  }
-
-  const parentKey = key.slice(0, dot);
-  const { [key.slice(dot + 1)]: _gone, ...parent } = section[parentKey] as Json;
-  const { [parentKey]: _old, ...rest } = section;
-
-  return Object.keys(parent).length === 0 ? rest : { ...rest, [parentKey]: parent };
-}
-
-/**
- * `sessions.provider` and each harness's older keys in `sessions` moved to `models.default.harness` and `harnesses.<id>`, where a current key
- * that is set wins; a value of the wrong shape is left for the parser to report.
- */
-function currentHarnessKeys(value: Json, harnesses: HarnessDeclarations): Json {
-  if (!isObject(value['sessions'])) {
-    return value;
-  }
-
-  let sessions = value['sessions'];
-  let next: Json = value;
-
-  if (Object.hasOwn(sessions, OLDER_DEFAULT_HARNESS) && (next['models'] === undefined || isObject(next['models']))) {
-    const models = (next['models'] ?? {}) as Json;
-    const own = models['default'];
-
-    if (own === undefined || isObject(own)) {
-      const defaults = (own ?? {}) as Json;
-
-      next = { ...next, models: { ...models, default: Object.hasOwn(defaults, 'harness') ? defaults : { ...defaults, harness: sessions[OLDER_DEFAULT_HARNESS] } } };
-      sessions = withoutOlder(sessions, OLDER_DEFAULT_HARNESS);
-    }
-  }
-
-  for (const [id, { settings }] of harnesses) {
-    const all = next['harnesses'];
-    const own = isObject(all) ? all[id] : undefined;
-
-    if ((all !== undefined && !isObject(all)) || (own !== undefined && !isObject(own))) {
-      continue;
-    }
-
-    for (const [key, older] of Object.entries(settings.older ?? {})) {
-      const found = olderValue(sessions, older);
-
-      if (found === undefined || (older.includes('.') && !isObject(sessions[older.slice(0, older.indexOf('.'))]))) {
-        continue;
-      }
-
-      const current = (isObject(next['harnesses']) ? (next['harnesses'][id] ?? {}) : {}) as Json;
-
-      next = { ...next, harnesses: { ...(next['harnesses'] as Json | undefined), [id]: Object.hasOwn(current, key) ? current : { ...current, [key]: found } } };
-      sessions = withoutOlder(sessions, older);
-    }
-  }
-
-  return { ...next, sessions };
-}
-
-/** A playbook entry with its older `provider` key under `harness`, unless `harness` is set. */
-function currentPlaybookKeys(entry: unknown): unknown {
-  if (!isObject(entry) || !Object.hasOwn(entry, OLDER_HARNESS_KEY)) {
-    return entry;
-  }
-
-  const { [OLDER_HARNESS_KEY]: older, ...rest } = entry;
-
-  return Object.hasOwn(rest, 'harness') ? rest : { ...rest, harness: older };
-}
-
-/** A settings.json value with each older key under its current name, so a save from Settings writes the current names. */
-export function withCurrentKeys(value: unknown, harnesses: HarnessDeclarations): unknown {
-  if (!isObject(value)) {
-    return value;
-  }
-
-  const web = isObject(value['web']) ? { ...value, web: currentWebKeys(value['web']) } : value;
-  const moved = currentHarnessKeys(web, harnesses);
-
-  return isObject(moved['playbooks']) ? { ...moved, playbooks: Object.fromEntries(Object.entries(moved['playbooks']).map(([name, entry]) => [name, currentPlaybookKeys(entry)])) } : moved;
-}
 
 type Json = Record<string, unknown>;
 
@@ -612,9 +500,9 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   read.section(root, 'playbooks', 'playbooks');
 
   const sessionsIn = read.section(root, 'sessions', 'sessions');
-  const sessions = parseSessions(read, sessionsIn, harnesses);
-  const models = parseModels(read, read.section(root, 'models', 'models'), sessionsIn, harnesses);
-  const harnessSettings = parseHarnesses(read, read.section(root, 'harnesses', 'harnesses'), sessionsIn, harnesses);
+  const sessions = parseSessions(read, sessionsIn);
+  const models = parseModels(read, read.section(root, 'models', 'models'), harnesses);
+  const harnessSettings = parseHarnesses(read, read.section(root, 'harnesses', 'harnesses'), harnesses);
   const triageIn = read.section(root, 'triage', 'triage');
   const triage = readFields(read, triageIn, 'triage', TRIAGE_FIELDS, {
     harness: () => (triageIn['harness'] === undefined || triageIn['harness'] === '' ? '' : read.choice(triageIn, 'harness', 'triage', harnesses.map(([id]) => id), '')),
@@ -758,23 +646,9 @@ function readFields(read: Reader, section: Json, path: string, fields: readonly 
 
 const declared = (fields: readonly Field[], key: string): Field => fields.find((field) => field.key === key)!;
 
-/** The older keys in `sessions` that harnesses' fields were read from, as `[parent, key]` with an empty parent for a top-level key. */
-function olderKeys(harnesses: HarnessDeclarations): [string, string][] {
-  return harnesses.flatMap(([, { settings }]) =>
-    Object.values(settings.older ?? {}).map((older): [string, string] => (older.includes('.') ? [older.slice(0, older.indexOf('.')), older.slice(older.indexOf('.') + 1)] : ['', older])),
-  );
-}
-
-/** The `sessions` object: the settings every harness shares, besides the older keys that `models` and `harnesses` read. */
-function parseSessions(read: Reader, sessionsIn: Json, harnesses: HarnessDeclarations): SessionSettings {
-  const older = olderKeys(harnesses);
-  const parents = [...new Set(older.flatMap(([parent]) => (parent === '' ? [] : [parent])))];
-
-  read.unknown(sessionsIn, [...SESSIONS_FIELDS.map((field) => field.key), OLDER_DEFAULT_HARNESS, ...older.map(([parent, key]) => (parent === '' ? key : parent))], 'sessions');
-
-  for (const parent of parents) {
-    read.unknown(read.section(sessionsIn, parent, `sessions.${parent}`), older.filter(([one]) => one === parent).map(([, key]) => key), `sessions.${parent}`);
-  }
+/** The `sessions` object: the settings every harness shares. */
+function parseSessions(read: Reader, sessionsIn: Json): SessionSettings {
+  read.unknown(sessionsIn, SESSIONS_FIELDS.map((field) => field.key), 'sessions');
 
   return {
     concurrency: fieldValue(read, sessionsIn, 'concurrency', 'sessions', declared(SESSIONS_FIELDS, 'concurrency')),
@@ -785,8 +659,8 @@ function parseSessions(read: Reader, sessionsIn: Json, harnesses: HarnessDeclara
   } as SessionSettings;
 }
 
-/** `models`: the default harness, else the older `sessions.provider`, else the first registered. */
-function parseModels(read: Reader, modelsIn: Json, sessionsIn: Json, harnesses: HarnessDeclarations): ModelSettings {
+/** `models`: the default harness, else the first registered. */
+function parseModels(read: Reader, modelsIn: Json, harnesses: HarnessDeclarations): ModelSettings {
   const ids = harnesses.map(([id]) => id);
 
   read.unknown(modelsIn, ['default', 'generations'], 'models');
@@ -795,23 +669,14 @@ function parseModels(read: Reader, modelsIn: Json, sessionsIn: Json, harnesses: 
 
   read.unknown(defaults, ['harness'], 'models.default');
 
-  if (Object.hasOwn(defaults, 'harness') && Object.hasOwn(sessionsIn, OLDER_DEFAULT_HARNESS)) {
-    read.warn(`sessions.${OLDER_DEFAULT_HARNESS}`, `sessions.${OLDER_DEFAULT_HARNESS} is ignored because models.default.harness is set; remove it.`);
-  }
-
-  const [section, path] = Object.hasOwn(defaults, 'harness') || !Object.hasOwn(sessionsIn, OLDER_DEFAULT_HARNESS) ? [defaults, 'models.default'] : [sessionsIn, 'sessions'];
-  const key = section === defaults ? 'harness' : OLDER_DEFAULT_HARNESS;
   // No registered harness leaves the harness empty, unless the file names one.
-  const harness = ids.length === 0 && section[key] === undefined ? '' : read.choice(section, key, path, ids, ids[0] ?? '');
+  const harness = ids.length === 0 && defaults['harness'] === undefined ? '' : read.choice(defaults, 'harness', 'models.default', ids, ids[0] ?? '');
 
   return { default: { harness }, generations: read.choice(modelsIn, 'generations', 'models', GENERATIONS, 'newest') as Generations };
 }
 
-/**
- * `harnesses`: each registered harness's object, read through its own declaration. A field that is not set there is read from its older key in
- * `sessions`, and one set in both places takes the current key, with a warning.
- */
-function parseHarnesses(read: Reader, harnessesIn: Json, sessionsIn: Json, harnesses: HarnessDeclarations): Record<string, HarnessValues> {
+/** `harnesses`: each registered harness's object, read through its own declaration. */
+function parseHarnesses(read: Reader, harnessesIn: Json, harnesses: HarnessDeclarations): Record<string, HarnessValues> {
   read.unknown(harnessesIn, harnesses.map(([id]) => id), 'harnesses');
 
   return Object.fromEntries(
@@ -821,28 +686,7 @@ function parseHarnesses(read: Reader, harnessesIn: Json, sessionsIn: Json, harne
 
       read.unknown(own, settings.fields.map((field) => field.key), path);
 
-      return [
-        id,
-        Object.fromEntries(
-          settings.fields.map((field) => {
-            const older = settings.older?.[field.key];
-            const dot = older?.indexOf('.') ?? -1;
-            const olderSection = older === undefined ? undefined : dot === -1 ? sessionsIn : sessionsIn[older.slice(0, dot)];
-            const olderKey = older === undefined ? '' : older.slice(dot + 1);
-            const hasOlder = isObject(olderSection) && Object.hasOwn(olderSection, olderKey);
-
-            if (Object.hasOwn(own, field.key) || !hasOlder) {
-              if (hasOlder) {
-                read.warn(`sessions.${older!}`, `sessions.${older!} is ignored because ${path}.${field.key} is set; remove it.`);
-              }
-
-              return [field.key, fieldValue(read, own, field.key, path, field)];
-            }
-
-            return [field.key, fieldValue(read, olderSection, olderKey, dot === -1 ? 'sessions' : `sessions.${older!.slice(0, dot)}`, field)];
-          }),
-        ),
-      ];
+      return [id, Object.fromEntries(settings.fields.map((field) => [field.key, fieldValue(read, own, field.key, path, field)]))];
     }),
   );
 }
@@ -989,16 +833,9 @@ function parseAlerts(read: Reader, alertsIn: Json): AlertSettings {
   return readFields(read, alertsIn, 'alerts', ALERTS_FIELDS) as unknown as AlertSettings;
 }
 
-/** `web`, where an older key loads as its current one, which wins when both are set. */
+/** `web`. */
 function parseWeb(read: Reader, webIn: Json): WebSettings {
-  for (const [older, current] of Object.entries(RENAMED_WEB_KEYS)) {
-    if (Object.hasOwn(webIn, older) && Object.hasOwn(webIn, current)) {
-      read.warn(`web.${older}`, `web.${older} is ignored because web.${current} is set; remove it.`);
-    }
-  }
-
-  const all = currentWebKeys(webIn);
-  const { appearance: _appearance, background: _background, ...web } = all;
+  const { appearance: _appearance, background: _background, ...web } = webIn;
   const fields = readFields(
     read,
     web,
@@ -1010,13 +847,13 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
     },
   );
 
-  const backgroundIn = read.section(all, 'background', 'web.background');
+  const backgroundIn = read.section(webIn, 'background', 'web.background');
 
   read.unknown(backgroundIn, BACKGROUND_SCHEMES, 'web.background');
 
   const background = Object.fromEntries(BACKGROUND_SCHEMES.map((scheme) => [scheme, readFields(read, read.section(backgroundIn, scheme, `web.background.${scheme}`), `web.background.${scheme}`, BACKGROUND_FIELDS)]));
 
-  const appearance = readFields(read, read.section(all, 'appearance', 'web.appearance'), 'web.appearance', APPEARANCE_FIELDS);
+  const appearance = readFields(read, read.section(webIn, 'appearance', 'web.appearance'), 'web.appearance', APPEARANCE_FIELDS);
 
   return { ...fields, appearance, background } as unknown as WebSettings;
 }

@@ -202,11 +202,6 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
 export interface HarnessSettings {
   /** Its settings in its own object of settings.json, `harnesses.<id>`, keyed from there, checked by their type when the file loads. */
   fields: readonly Field[];
-  /**
-   * Each field's key in settings.json's `sessions` object before harnesses had their own objects, by its current key, with a dot for a key of
-   * a nested object (`claude.mode`). Such a key is read where the current one is not set, and moved to it when Settings edits the file.
-   */
-  older?: Readonly<Record<string, string>>;
   /** The permission modes its sessions can run in, which a playbook run in it may name. */
   permissionModes: readonly string[];
   /**

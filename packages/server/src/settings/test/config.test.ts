@@ -216,46 +216,16 @@ describe('sourceIssues', () => {
 
 describe('readSettingsFile', () => {
   it('gives an empty object and no version without a settings file', () => {
-    expect(readSettingsFile(configDir(), BUILT_IN_HARNESSES)).toEqual({ path: settingsFile(), version: null, value: {}, error: null });
+    expect(readSettingsFile(configDir())).toEqual({ path: settingsFile(), version: null, value: {}, error: null });
   });
 
   it('reports settings that are not JSON', () => {
     write(settingsFile(), '{ nope');
 
-    const file = readSettingsFile(configDir(), BUILT_IN_HARNESSES);
+    const file = readSettingsFile(configDir());
 
     expect(file).toMatchObject({ value: null, version: fileVersion('{ nope') });
     expect(file.error).toMatch(/^settings\.json is not valid JSON: /);
-  });
-
-  it('gives web.remoteHosts and web.remoteLogins under their current names, in their place, so a save writes those, and drops one whose current name is also set', () => {
-    write(settingsFile(), JSON.stringify({ web: { port: 0, remoteHosts: ['pc.tail.ts.net'], remoteLogins: ['a@example.com'], tailscale: true } }));
-    const read = readSettingsFile(configDir(), BUILT_IN_HARNESSES).value as { web: Record<string, unknown> };
-
-    expect(Object.entries(read.web)).toEqual([['port', 0], ['allowedHosts', ['pc.tail.ts.net']], ['allowedLogins', ['a@example.com']], ['tailscale', true]]);
-
-    write(settingsFile(), JSON.stringify({ web: { remoteHosts: ['old.tail.ts.net'], allowedHosts: ['new.tail.ts.net'] } }));
-    expect(readSettingsFile(configDir(), BUILT_IN_HARNESSES).value).toEqual({ web: { allowedHosts: ['new.tail.ts.net'] } });
-  });
-});
-
-describe('older settings keys', () => {
-  it('loads web.remoteHosts and web.remoteLogins as web.allowedHosts and web.allowedLogins, and warns when both names are set, the current one winning', () => {
-    write(settingsFile(), JSON.stringify({ web: { remoteHosts: ['pc.tail.ts.net'], remoteLogins: ['a@example.com'] } }));
-    const older = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
-
-    expect(older).toMatchObject({ settingsError: null, settingsWarnings: [], settings: { web: { allowedHosts: ['pc.tail.ts.net'], allowedLogins: ['a@example.com'] } } });
-
-    write(settingsFile(), JSON.stringify({ web: { remoteHosts: ['old.tail.ts.net'], allowedHosts: ['new.tail.ts.net'], remoteLogins: ['a@example.com'] } }));
-    const both = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
-
-    expect(both).toMatchObject({ settingsError: null, settings: { web: { allowedHosts: ['new.tail.ts.net'], allowedLogins: ['a@example.com'] } } });
-    expect(both.settingsWarnings).toEqual(['web.remoteHosts is ignored because web.allowedHosts is set; remove it.']);
-  });
-
-  it('names the current key in an older key’s error, and saves with both names set, since the warning does not refuse a save', () => {
-    expect(checkSettings({ web: { remoteHosts: ['https://pc'] } }, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS)).toEqual(['web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.']);
-    expect(saveSettings(configDir(), { web: { remoteHosts: ['old.tail.ts.net'], allowedHosts: ['new.tail.ts.net'] } }, null, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS).errors).toEqual([]);
   });
 });
 
@@ -407,12 +377,12 @@ describe('loadConfig between sources', () => {
 
 describe('saveSettings', () => {
   it('writes formatted JSON over the version it was read at, and creates a missing file', () => {
-    expect(saveSettings(configDir(), { sessions: { concurrency: 1 } }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir(), BUILT_IN_HARNESSES).version });
+    expect(saveSettings(configDir(), { sessions: { concurrency: 1 } }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{\n  "sessions": {\n    "concurrency": 1\n  }\n}\n');
 
-    const version = readSettingsFile(configDir(), BUILT_IN_HARNESSES).version;
+    const version = readSettingsFile(configDir()).version;
 
-    expect(saveSettings(configDir(), { sources: { github: GITHUB } }, version, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir(), BUILT_IN_HARNESSES).version });
+    expect(saveSettings(configDir(), { sources: { github: GITHUB } }, version, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
     expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ sources: { github: GITHUB } });
   });
 
@@ -433,7 +403,7 @@ describe('saveSettings', () => {
       version: null,
     });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
-    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': TASK } }, fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir(), BUILT_IN_HARNESSES).version });
+    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': TASK } }, fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
     expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ playbooks: { 'dev:develop': TASK } });
   });
 });
