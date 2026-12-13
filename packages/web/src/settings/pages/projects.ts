@@ -75,23 +75,23 @@ function copiedNotes(environment: EnvironmentInfo | undefined): string[] {
   return environment?.copiedFrom == null ? [] : [`This Volant Code folder was copied from environment ${environment.copiedFrom} on another computer, so it has its own ID.`];
 }
 
-/** Which environment `managedBy` names, and whether Use this environment would change it: a missing entry, another ID or another address. */
-function managerNote(state: EditorState, key: string): { note: string; stale: boolean } {
+/** Which environment `managedBy` names, and whether Use this environment would change it: a missing entry, another ID or another address. Taking over a joined project (another ID) is a quiet button, not the page's main action. */
+function managerNote(state: EditorState, key: string): { note: string; stale: boolean; joined: boolean } {
   const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
   const environment = state.config.environment;
 
   if (!isObject(by)) {
-    return { note: 'No managing environment is named, so this environment manages the project.', stale: true };
+    return { note: 'No managing environment is named, so this environment manages the project.', stale: true, joined: false };
   }
 
   const id = typeof by['id'] === 'string' ? by['id'] : '';
   const address = typeof by['address'] === 'string' ? by['address'] : null;
 
   if (id === environment?.id) {
-    return { note: 'Managed by this environment.', stale: environment.address !== null && address !== environment.address };
+    return { note: 'Managed by this environment.', stale: environment.address !== null && address !== environment.address, joined: false };
   }
 
-  return { note: `Managed by ${address === null ? `environment ${id}` : `${environmentName({ address })} (environment ${id})`}. ${JOINED_SOURCES}`, stale: true };
+  return { note: `Managed by ${address === null ? `environment ${id}` : `${environmentName({ address })} (environment ${id})`}. ${JOINED_SOURCES}`, stale: true, joined: true };
 }
 
 function sourcesNote(state: EditorState): string {
@@ -118,7 +118,7 @@ export const PROJECTS: SettingsPage = {
 
       const manager = managerNote(state, key);
       const buttons: PageButton[] = [
-        ...(environment !== undefined && manager.stale ? [{ command: 'manage-here', label: 'Use this environment', argument: key, primary: true, tip: "Name this environment's ID and address as the project's managing environment." }] : []),
+        ...(environment !== undefined && manager.stale ? [{ command: 'manage-here', label: 'Use this environment', argument: key, primary: !manager.joined, tip: "Name this environment's ID and address as the project's managing environment." }] : []),
         {
           command: 'rename-project',
           label: 'Rename key…',

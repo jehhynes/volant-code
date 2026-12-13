@@ -181,6 +181,8 @@ describe('Settings › Projects', () => {
     // The key is the page's own, not a field.
     expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name']);
 
+    // Taking over a joined project is a quiet button.
+    expect(host.querySelector('[data-command="manage-here"]')?.classList.contains('primary')).toBe(false);
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id } } });
@@ -193,6 +195,7 @@ describe('Settings › Projects', () => {
     await projectPage('acme-storefront');
 
     expect(texts('.settings-note')[0]).toBe('No managing environment is named, so this environment manages the project.');
+    expect(host.querySelector('[data-command="manage-here"]')?.classList.contains('primary')).toBe(true);
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id, address: HERE.address } } });
