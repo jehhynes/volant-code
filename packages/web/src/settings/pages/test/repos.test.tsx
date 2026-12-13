@@ -79,11 +79,15 @@ describe('Settings › Repositories', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  it('comes after Projects under Work and lists each repository with its name and folder to edit, add and remove', async () => {
+  it("comes after General, here New project, in the project's section and lists each repository with its name and folder to edit, add and remove", async () => {
     await open();
 
-    expect(texts('.settings-nav-entry .settings-nav-label').slice(0, 2)).toEqual(['Projects', 'Repositories']);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Repositories');
+    expect(texts('.settings-nav-entry .settings-nav-label').slice(0, 2)).toEqual(['+ New project', 'Repositories']);
+    // Each column's label heads it, with its help behind an icon, which each input of the column names.
+    expect(texts('.settings-row.repo.heading .settings-label-line > span[aria-hidden]')).toEqual(['Name', 'Folder', 'Base']);
+    expect(inputs()[1]!.getAttribute('aria-describedby')).toBe('settings-field-repos-folder-help');
+    expect(document.getElementById('settings-field-repos-folder-help')?.textContent).toBe("The repository's main checkout, as an absolute path.");
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
     expect(inputs().map((box) => box.value)).toEqual(['acme/app', 'D:/git/app', '', 'notes', 'D:/notes', '']);
 
     type(inputs()[4]!, 'E:/notes');
@@ -131,7 +135,9 @@ describe('Settings › Repositories', () => {
     await open({ local: false, value: { schedules: file.schedules } });
 
     expect(inputs()).toEqual([]);
-    expect(texts('.settings-row.repo:not(.heading) > span')).toEqual(['acme/app', 'D:/git/app', 'origin default', 'notes', 'D:/notes', 'origin default']);
+    expect(texts('.settings-row.repo:not(.heading) .repo-cell > span:last-child')).toEqual(['acme/app', 'D:/git/app', 'origin default', 'notes', 'D:/notes', 'origin default']);
+    // Each value carries its label, which a phone shows where the head row is hidden.
+    expect(texts('.settings-row.repo:not(.heading) .repo-cell-label').slice(0, 3)).toEqual(['Name', 'Folder', 'Base']);
     expect(texts('.settings-note')).toEqual([]);
     expect(texts('.settings-buttons button')).toEqual([]);
   });

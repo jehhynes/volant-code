@@ -192,7 +192,7 @@ export function writeAtomic(path: string, text: string): void {
   renameSync(`${path}.tmp`, path);
 }
 
-const changed = (file: string) => `${file} changed on disk after the editor read it. Discard your changes and open Settings again to load it.`;
+const changed = (file: string) => `${file} changed on disk after the editor read it. Discard your changes to load it.`;
 
 /** The messages of {@link checkErrors}. */
 export function checkSettings(value: unknown, harnesses: HarnessDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): string[] {

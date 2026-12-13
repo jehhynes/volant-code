@@ -513,6 +513,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       catalog: () => projectJoins(environments, (address) => listed.headerOf(address), (address) => listed.catalogOf(address)),
       shownProjects: () => listed.checked(),
       listedProject: (key) => listed.lookOf(key),
+      // Settings edit the page's own environment, which its title names while the page reaches two or more.
+      environmentLabel: () => (environments.all().length >= 2 ? environmentName(own.environment) : null),
       root,
       local: own.link.local,
       focusAfterDraw: focus.after,

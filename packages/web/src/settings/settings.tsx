@@ -16,16 +16,15 @@ import type { Store } from '../shell/store.js';
 import { type Field, getAt, isObject, readField, setAt, withoutEmptyHarnesses } from './fields.js';
 import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
-import { copyAddress, NO_REMOTE } from './pages/devices.js';
+import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS } from './pages/links.js';
 import { LINK_CODE, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
 import { managedHere, type ProjectJoin } from './pages/projects.js';
 import type { ProjectLook } from '../list/listState.js';
-import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
-import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
+import { createEntry, EditorState, generalPage, nav, pageForProject, typeNewName } from './settingsModel.js';
 import { type NamePart, named, navEntry, navPathTo, pageOf, type PageButton, pageSections } from './settingsPage.js';
 import { type Handlers, navOpen, renderSettings, renderSettingsAsk, renderSettingsMainBody, renderSettingsMainHead, renderSettingsSideHead, renderSettingsSideNav, type View } from './settingsView.js';
 
@@ -72,6 +71,8 @@ export interface SettingsDeps {
   shownProjects?(): readonly string[];
   /** A project the list shows, as its tile draws it. */
   listedProject?(key: string): ProjectLook;
+  /** The name of the page's own environment while the page reaches two or more, which Settings' title names; null with one. */
+  environmentLabel?(): string | null;
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -199,7 +200,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (action.pair === true) {
       remote.pairing = first !== null && 'value' in first && typeof first.value === 'object' && first.value !== null && 'url' in first.value ? (first.value as Pairing) : null;
-      remote.copied = null;
     }
 
     // The device just paired: its row stands out, and its name field takes the focus, which scrolls it into view.
@@ -479,6 +479,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       state.catalog = () => deps.catalog?.() ?? [];
       state.shownProjects = () => deps.shownProjects?.() ?? [];
       state.listedProject = (key) => deps.listedProject?.(key) ?? null;
+      state.environmentLabel = () => deps.environmentLabel?.() ?? null;
+      // Settings opens on the project's General page.
+      state.page = generalPage(state);
     } else {
       state.refresh(config);
     }
@@ -626,10 +629,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     edited();
   };
 
-  /** Changes the draft from a page's button or an Add entry, and opens `page`. */
+  /** Changes the draft from a page's button or an Add entry, and opens `page`, picking the project of a project's page, as one just created. */
   const change = (next: JsonObject, page: string): void => {
     state!.setDraft(next);
     state!.page = page;
+    state!.picked = named(page, 'project:') ?? state!.picked;
     view.drill = 'page';
     view.collapsed.clear();
 
@@ -642,7 +646,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     // On a phone the navigation, such as New <kind> source that made the change, is hidden now, so the page's title takes the focus.
     if (isPhone()) {
-      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-title h2'));
+      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-heading'));
     }
   };
 
@@ -694,6 +698,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     host.querySelector<HTMLElement>('.settings-ask [data-dismiss]')?.focus();
   };
 
+  const NOT_SAVED = 'Your changes were not saved, so nothing else was done; the bar says why.';
+
   /** Rename key: the server renames the project's tickets and settings.json together; the dialog shows a refusal and stays open. */
   const renameKey = async (from: string, to: string): Promise<void> => {
     const current = state;
@@ -704,6 +710,19 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     view.ask = { ...view.ask, busy: true };
     draw();
+
+    // Unsaved changes are saved first, as the dialog says, since the server renames the file it holds.
+    if (current.dirty && !(await save())) {
+      if (view.ask?.kind === 'rename') {
+        view.ask = { ...view.ask, busy: false, error: NOT_SAVED };
+        draw();
+      }
+
+      return;
+    }
+
+    // Cancel while the save ran renames nothing.
+    if (view.ask?.kind !== 'rename') return;
 
     const answer = await call(deps.post, SETTINGS_PROJECT_RENAME, { from, to, version: current.config.settings.version, configDir: current.config.configDir, shape: SETTINGS_SHAPE });
 
@@ -721,6 +740,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     view.ask = null;
     current.page = `project:${to}`;
+    current.picked = to;
     await load();
   };
 
@@ -735,6 +755,22 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     view.ask = { ...view.ask, busy: true };
     draw();
 
+    if (current.dirty && !(await save())) {
+      if (view.ask?.kind === 'remove-project') {
+        view.ask = { ...view.ask, busy: false, error: NOT_SAVED };
+        draw();
+      }
+
+      return;
+    }
+
+    // Cancel while the save ran removes nothing.
+    if (view.ask?.kind !== 'remove-project') return;
+
+    // The next project's General page shows once it is removed, else the one before it's, else New project.
+    const choices = current.projectChoices;
+    const at = choices.indexOf(key);
+    const next = choices[at + 1] ?? choices[at - 1] ?? null;
     const answer = await call(deps.post, SETTINGS_PROJECT_REMOVE, { key, version: current.config.settings.version, configDir: current.config.configDir, shape: SETTINGS_SHAPE });
 
     if (view.ask?.kind !== 'remove-project') {
@@ -750,7 +786,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
 
     view.ask = null;
-    current.page = SESSIONS_PAGE;
+    current.picked = next;
+    current.page = next === null ? 'new-project' : `project:${next}`;
     await load();
   };
 
@@ -779,7 +816,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         break;
       case 'remove-schedule':
         // Its work items stay, and Discard restores it.
-        change(setAt(value, `schedules.${pressed.argument!}`, undefined), SESSIONS_PAGE);
+        change(setAt(value, `schedules.${pressed.argument!}`, undefined), generalPage(state!));
         break;
       case 'join-project': {
         const join = state?.catalog().find((one) => one.key === pressed.argument);
@@ -793,7 +830,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         break;
       }
       case 'rename-project':
-        view.ask = { kind: 'rename', from: pressed.argument!, to: '', error: null, busy: false };
+        view.ask = { kind: 'rename', from: pressed.argument!, to: '', error: null, busy: false, saves: state!.dirty };
         draw();
         focusLater(() => host.querySelector<HTMLInputElement>('[data-action="rename-project-key"]'));
         break;
@@ -801,7 +838,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         const key = pressed.argument!;
         const name = getAt(value, `projects.${key}.name`);
 
-        view.ask = { kind: 'remove-project', key, name: typeof name === 'string' && name !== '' ? name : key, error: null, busy: false };
+        view.ask = { kind: 'remove-project', key, name: typeof name === 'string' && name !== '' ? name : key, error: null, busy: false, saves: state!.dirty };
         draw();
         focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
         break;
@@ -813,7 +850,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         break;
       case 'remove-source':
         // Its work items stay, and Discard restores it.
-        change(setAt(value, `sources.${pressed.argument!}`, undefined), SESSIONS_PAGE);
+        change(setAt(value, `sources.${pressed.argument!}`, undefined), generalPage(state!));
         break;
       case 'add-repo':
         change(withRepos(value, [...repoEntries(value), state!.inProject({ name: '', folder: '' })]), 'repos');
@@ -929,6 +966,22 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   };
 
+  /** Discard: drops every unsaved change and reads settings.json again, keeping the page, or the project's General page where the change made it. */
+  const discard = (): void => {
+    if (state === null) return;
+
+    cancelCheck();
+    state.dropDraft();
+    state.barErrors = [];
+
+    if (!state.holds(state.page)) {
+      state.page = generalPage(state);
+    }
+
+    redraw();
+    void load();
+  };
+
   const closeNow = (): void => {
     const after = pendingAfterClose;
 
@@ -1002,7 +1055,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (key !== null && state.projectChoices.includes(key)) state.picked = key;
 
-    const target = pageOf(state, page) !== null ? page : SESSIONS_PAGE;
+    const target = pageOf(state, page) !== null ? page : generalPage(state);
 
     state.page = target;
     view.drill = 'page';
@@ -1019,7 +1072,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     // On a phone the navigation, which had the focus, is hidden now, so the page's title takes it.
     if (isPhone()) {
-      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-title h2'));
+      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-heading'));
     }
   };
 
@@ -1101,28 +1154,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     button,
     addSource,
     editName,
-    save: async () => {
-      // A change made while the save ran stays open as unsaved.
-      if ((await save()) && view.open) {
-        closeNow();
-      }
-    },
-    saveStay: () => void save(),
-    discard: closeNow,
+    // Save keeps the page; Settings closes only by leaving it.
+    save: () => void save(),
+    discard,
     editCell,
     editRepo,
     setBackground: (scheme, file) => void changeBackground(scheme, () => deps.background?.set(scheme, file) ?? Promise.resolve(null)),
     checkHarnesses: (harness) => void harnessStatus('all', harness),
-    copyCommand: (command) => {
-      const current = state;
-
-      void (navigator.clipboard?.writeText(command).then(() => true, () => false) ?? Promise.resolve(false)).then((ok) => {
-        if (state !== current || current === null) return;
-
-        current.harnessStatus.copied = { command, ok };
-        draw();
-      });
-    },
     // Model IDs hold dots, so the whole map is one value at its path.
     editPlaybookChoice: (choice) => {
       const current = state;
@@ -1170,7 +1208,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     pair: () => void devices({ pair: true }),
     closePairing: () => {
       view.remote.pairing = null;
-      view.remote.copied = null;
       draw();
       focusLater(() => document.querySelector<HTMLButtonElement>('.settings-devices .device-pair'));
     },
@@ -1180,8 +1217,23 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.links.typed = { ...view.links.typed, [project]: text };
       draw();
     },
-    pairWith: (project) => {
+    pairWith: async (project) => {
       const code = (view.links.typed[project] ?? '').trim();
+
+      // The pairing names the saved managing environment, so unsaved changes are saved first, as the row says.
+      if (state?.dirty === true) {
+        view.links.busy = true;
+        draw();
+
+        const saved = await save();
+
+        view.links.busy = false;
+
+        if (!saved) {
+          draw();
+          return;
+        }
+      }
 
       void links(async () => {
         const paired = await call(deps.post, LINK_PAIR_WITH, { project, code });
@@ -1275,30 +1327,30 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       }
     },
     enableDevice: (id, enabled) => void devices({ act: () => call(deps.post, DEVICE_ENABLE, { id, enabled }), failed: enabled ? 'The device was not turned on.' : 'The device was not turned off.' }),
-    copyAddress: () => {
-      const remote = view.remote;
-      const pairing = remote.pairing;
-
-      if (pairing !== null) {
-        void copyAddress(pairing.host).then((copied) => {
-          if (view.remote === remote && remote.pairing === pairing) {
-            remote.copied = copied;
-            draw();
-          }
-        });
-      }
-    },
     pickProject: (key) => {
       if (state === null || state.project === key) return;
+
+      const before = state.page;
+
       state.picked = key;
+      // The pick never moves elsewhere: the same page, for the new project where it has one, or its nearest (pageForProject).
+      state.page = pageForProject(state, before);
 
-      const page = state.page;
-      const entry = named(page, 'source:') ?? named(page, 'schedule:') ?? named(page, 'playbook:');
+      // On a phone the list shown stays, as far as the new project has it; a page shown keeps Back to its list.
+      if (isPhone()) {
+        const categories = nav(state);
 
-      // A project's page follows the pick; an entry of the project no longer edited gives way to Sessions.
-      if (named(page, 'project:') !== null) navigate(`project:${key}`);
-      else if (entry !== null && !(named(page, 'source:') !== null ? state.sourceNames : named(page, 'schedule:') !== null ? state.scheduleNames : state.playbookNames).includes(entry)) navigate(SESSIONS_PAGE);
-      else redraw();
+        const gone = view.navPath.findIndex((group) => navEntry(categories, group) === null);
+
+        view.navPath = view.drill === 'page' ? navPathTo(categories, state.page) : gone === -1 ? view.navPath : view.navPath.slice(0, gone);
+      }
+
+      if (state.page === before) {
+        draw();
+      } else {
+        redraw();
+        queryRoot.querySelector<HTMLElement>('.settings-page')?.scrollTo?.({ top: 0 });
+      }
     },
     renameTyped: (text) => {
       if (view.ask?.kind === 'rename') {
@@ -1336,11 +1388,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
         if (choice === 'delete' && state !== null && value !== null && state.hasPlaybook(asked.name)) {
           state.setDraft(withPlaybook(value, asked.name, undefined));
-          state.page = SESSIONS_PAGE;
+          state.page = generalPage(state);
           view.typing.clear();
           edited();
           // The page's title takes the focus from the closed question's button.
-          focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-title h2'));
+          focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-heading'));
         } else {
           draw();
           focusLater(() => queryRoot.querySelector<HTMLButtonElement>('.settings-page-end button'));
@@ -1460,7 +1512,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const watching = view.remote.pairing !== null;
 
       view.remote.pairing = null;
-      view.remote.copied = null;
       void devices(watching ? { paired: id } : {});
     },
     SideHead: () => renderSettingsSideHead(state, view, handlers),

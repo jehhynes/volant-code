@@ -5,6 +5,7 @@ import { WEB_FIELDS } from '@volant/domain/settings/sections';
 import { timeAt } from '@volant/shared/time';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
+import { CopyValue } from '../../dialogs/copyValue.js';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
 import type { Handlers } from '../settingsView.js';
 
@@ -12,20 +13,18 @@ import type { Handlers } from '../settingsView.js';
 function devicesFields(): Section[] {
   return [
     { heading: 'Paired devices', block: 'devices', fields: [] },
-    { heading: 'Paired environments', block: 'links', fields: [] },
+    { heading: 'Environments that reach this one', block: 'links', fields: [] },
     { heading: 'Remote access', fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale'), declaredAt(WEB_FIELDS, 'web', 'autoPair')] },
     { heading: 'Advanced', advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'allowedHosts'), declaredAt(WEB_FIELDS, 'web', 'allowedLogins')] },
   ];
 }
 
-export const DEVICES = fixedPage('App', 'devices', 'Devices', 'Phones and other computers that open this page through your tailnet.', devicesFields);
+export const DEVICES = fixedPage('App', 'devices', 'Devices', 'Phones, computers and other environments that reach this one through your tailnet. Changes to the devices and environments apply at once; Remote access waits for Save.', devicesFields);
 
 /** The paired devices as the server last listed them, or null before Devices asked; the pairing link shown, or null; and a refusal. */
 export interface RemoteView {
   devices: DeviceView[] | null;
   pairing: Pairing | null;
-  /** Whether Copy put the pairing address on the clipboard; null before it was chosen for this link. */
-  copied: boolean | null;
   busy: boolean;
   error: string | null;
   /** The device whose name field shows, with the name typed; null while none does. */
@@ -34,7 +33,7 @@ export interface RemoteView {
   highlight: string | null;
 }
 
-export const NO_REMOTE = (): RemoteView => ({ devices: null, pairing: null, copied: null, busy: false, error: null, naming: null, highlight: null });
+export const NO_REMOTE = (): RemoteView => ({ devices: null, pairing: null, busy: false, error: null, naming: null, highlight: null });
 
 /** Why the device in use has its switch off limits. */
 const OWN_DEVICE = 'The device you are using cannot turn itself off.';
@@ -129,33 +128,6 @@ function QrCode({ text }: { text: string }) {
   );
 }
 
-/** Puts the pairing address on the clipboard; false when the browser refuses. */
-export function copyAddress(host: string): Promise<boolean> {
-  return navigator.clipboard?.writeText(`https://${host}/`).then(() => true, () => false) ?? Promise.resolve(false);
-}
-
-/**
- * The address a device opens to type the pairing code, on its own line, whole where it fits and broken anywhere where it does not, with Copy,
- * which says Copied, or why it could not copy.
- */
-function PairAddress({ host, copied, copy }: { host: string; copied: boolean | null; copy: () => void }) {
-  return (
-    <>
-      <div class="pair-address">
-        <code class="pair-url">https://{host}/</code>
-        <button type="button" class="dialog-button" title="Copy the address" onClick={copy}>
-          <span aria-live="polite">{copied === true ? 'Copied' : 'Copy'}</span>
-        </button>
-      </div>
-      {copied === false ? (
-        <p class="dialog-error" role="alert">
-          The browser did not allow the clipboard. Select the address and copy it.
-        </p>
-      ) : null}
-    </>
-  );
-}
-
 /**
  * Pair a device…'s dialog: a new link's QR code, its address with Copy, its code and how long both work, with New code and Close. It closes by
  * itself once a device pairs.
@@ -191,7 +163,9 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
       <div class="pair" data-key="pair">
         <QrCode text={pairing.url} />
         <p class="settings-help">Scan this with the device's camera, or open this address on it and type the code below:</p>
-        <PairAddress host={pairing.host} copied={remote.copied} copy={on.copyAddress} />
+        <span class="pair-address">
+          <CopyValue value={`https://${pairing.host}/`} label="the address" />
+        </span>
         <p class="pair-code">{pairing.code}</p>
         <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
         {remote.error === null ? null : (
@@ -233,8 +207,9 @@ export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteVie
                   {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`}
                   {one.via !== null ? ` · via ${one.via}` : one.pageOrigin === null ? '' : ` · for the page at ${one.pageOrigin}`} · {one.enabled ? '' : 'turned off · '}last used {timeAt(one.usedAt, Date.now())}
                 </span>
+                {/* Why its switch is off limits, which its tooltip shows too, read with the switch. */}
                 {one.current || one.via !== null ? (
-                  <span class="device-own" id={`device-${one.id}-own`}>
+                  <span class="settings-hidden-text" id={`device-${one.id}-own`}>
                     {one.current ? OWN_DEVICE : relayedSwitch(one.via!)}
                   </span>
                 ) : null}

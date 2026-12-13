@@ -90,7 +90,7 @@ describe('Settings schedules', () => {
   it('lists the schedules in file order under Schedules with New schedule, after the playbooks', async () => {
     await open();
 
-    expect(texts('.settings-nav-heading')[0]).toBe('Work');
+    expect(texts('.settings-nav-heading')[0]).toBe('Project');
     expect(texts('.settings-nav-category:first-child .settings-nav-list > .settings-nav-entry .settings-nav-label').slice(-2)).toEqual(['Playbooks', 'Schedules']);
     host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="schedules"]')!.click();
     await vi.advanceTimersByTimeAsync(0);
@@ -149,13 +149,13 @@ describe('Settings schedules', () => {
     name('nightly');
     press('Create');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('nightly');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('nightly');
     expect(checked().schedules['nightly']).toEqual({});
     expect(entry('nightly').querySelector('.settings-dirty')).not.toBeNull();
 
     press('Remove schedule');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
     expect('nightly' in checked().schedules).toBe(false);
     expect(host.querySelector('.settings-bar')).toBeNull();
   });

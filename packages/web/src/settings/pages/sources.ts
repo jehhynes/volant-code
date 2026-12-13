@@ -74,7 +74,7 @@ function newSourceError(state: EditorState): string | null {
 }
 
 export const SOURCES: SettingsPage = {
-  category: 'Work',
+  category: 'Project',
   key: 'sources',
   holds: (page) => page === 'new-source' || named(page, 'source:') !== null,
   entry: (state) => {

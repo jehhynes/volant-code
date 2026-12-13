@@ -21,6 +21,15 @@ const LEDE = 'The repositories sessions run in, each with its main checkout and 
 
 const BASE_HELP = "A branch as git names it, such as origin/develop or upstream/main. Empty uses the remote's default branch: origin/HEAD, else origin/main, else origin/master. Nothing is fetched.";
 
+const [NAME, FOLDER, BASE] = REPO_FIELDS;
+
+/** Each column: its field, its help, and the help's ID, which each input of the column names. */
+const COLUMNS = [
+  { key: 'name', field: NAME!, help: NAME!.help as string, id: 'settings-field-repos-name-help' },
+  { key: 'folder', field: FOLDER!, help: FOLDER!.help as string, id: 'settings-field-repos-folder-help' },
+  { key: 'base', field: BASE!, help: BASE_HELP, id: 'settings-field-repos-base-help' },
+] as const;
+
 /**
  * The repositories of the project Settings edits, each with its place in `repos`; on a paired device, which reads no `repos`, the file's as the
  * server gave them.
@@ -53,7 +62,7 @@ export function repoOptions(state: EditorState, current: Json | undefined): Fiel
 }
 
 export const REPOS: SettingsPage = {
-  category: 'Work',
+  category: 'Project',
   key: 'repos',
   owns: ['repos'],
   holds: (page) => page === 'repos',
@@ -73,12 +82,10 @@ export const REPOS: SettingsPage = {
     ),
 };
 
-const [NAME, FOLDER, BASE] = REPO_FIELDS;
-const BASE_HELP_ID = 'settings-field-repos-base-help';
-
 /**
- * The list: a row of Name, Folder and Base for each repository, with Remove, the errors of that entry and a warning for a base this clone lacks;
- * Base suggests the repository's remote branches. Read-only on a paired device.
+ * The list: a row of Name, Folder and Base for each repository, with Remove repository, the errors of that entry and a warning for a base this
+ * clone lacks; Base suggests the repository's remote branches. Each column's label and help head it; on a phone, where each repository's
+ * inputs stack, each input carries its label. Read-only on a paired device.
  */
 export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) {
   const rows = repoRows(state);
@@ -98,14 +105,14 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
   return (
     <>
       <div class="settings-row repo with-base heading">
-        <span class="settings-help" aria-hidden="true">{NAME!.label}</span>
-        <span class="settings-help" aria-hidden="true">{FOLDER!.label}</span>
-        <span class="settings-help settings-label-line">
-          <span aria-hidden="true">{BASE!.label}</span>
-          <HelpTip id={BASE_HELP_ID} label={BASE!.label}>
-            {BASE_HELP}
-          </HelpTip>
-        </span>
+        {COLUMNS.map((column) => (
+          <span class="settings-label settings-label-line">
+            <span aria-hidden="true">{column.field.label}</span>
+            <HelpTip id={column.id} label={column.field.label}>
+              {column.help}
+            </HelpTip>
+          </span>
+        ))}
       </div>
       {rows.map((row) => {
         const index = row.index;
@@ -117,9 +124,24 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
           <div class="settings-row repo with-base" data-path={`repos[${index}]`}>
             {state.local ? (
               <>
-                <input type="text" class="settings-text" aria-label={`${NAME!.label} of repository ${index + 1}`} title={NAME!.help} placeholder={NAME!.hint} value={row.name} onInput={(event) => on.editRepo(index, 'name', (event.currentTarget as HTMLInputElement).value)} />
-                <input type="text" class="settings-text" aria-label={`${FOLDER!.label} of repository ${index + 1}`} title={FOLDER!.help} placeholder={FOLDER!.hint} value={row.folder} onInput={(event) => on.editRepo(index, 'folder', (event.currentTarget as HTMLInputElement).value)} />
-                <input type="text" class="settings-text" aria-label={`${BASE!.label} of repository ${index + 1}`} title={BASE!.help} placeholder={BASE!.hint} value={row.base} aria-describedby={BASE_HELP_ID} spellcheck={false} list={suggested.length === 0 ? undefined : `repo-branches-${index}`} onInput={(event) => on.editRepo(index, 'base', (event.currentTarget as HTMLInputElement).value)} />
+                {COLUMNS.map((column) => (
+                  <label class="repo-cell">
+                    <span class="repo-cell-label" aria-hidden="true">
+                      {column.field.label}
+                    </span>
+                    <input
+                      type="text"
+                      class="settings-text"
+                      aria-label={`${column.field.label} of repository ${index + 1}`}
+                      aria-describedby={column.id}
+                      placeholder={column.field.hint}
+                      value={row[column.key]}
+                      spellcheck={false}
+                      list={column.key !== 'base' || suggested.length === 0 ? undefined : `repo-branches-${index}`}
+                      onInput={(event) => on.editRepo(index, column.key, (event.currentTarget as HTMLInputElement).value)}
+                    />
+                  </label>
+                ))}
                 {suggested.length === 0 ? null : (
                   <datalist id={`repo-branches-${index}`}>
                     {suggested.map((name) => (
@@ -127,15 +149,18 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
                     ))}
                   </datalist>
                 )}
-                <button type="button" class="dialog-button danger" aria-label={`Remove ${row.name || `repository ${index + 1}`}`} onClick={() => on.button({ command: 'remove-repo', label: 'Remove', argument: String(index) })}>
-                  Remove
+                <button type="button" class="dialog-button danger" aria-label={`Remove ${row.name || `repository ${index + 1}`}`} onClick={() => on.button({ command: 'remove-repo', label: 'Remove repository', argument: String(index) })}>
+                  Remove repository
                 </button>
               </>
             ) : (
               <>
-                <span class="settings-label">{row.name}</span>
-                <span class="settings-help settings-file">{row.folder}</span>
-                <span class="settings-help">{row.base === '' ? 'origin default' : row.base}</span>
+                {COLUMNS.map((column) => (
+                  <span class="repo-cell">
+                    <span class="repo-cell-label">{column.field.label}</span>
+                    <span class={column.key === 'name' ? 'settings-label' : `settings-help${column.key === 'folder' ? ' settings-file' : ''}`}>{column.key === 'base' && row.base === '' ? 'origin default' : row[column.key]}</span>
+                  </span>
+                ))}
               </>
             )}
             {own.length === 0 ? null : (

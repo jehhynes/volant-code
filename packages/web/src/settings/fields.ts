@@ -37,18 +37,19 @@ export interface Field {
 /**
  * A page section; an `advanced` one starts collapsed, showing its fields' labels beside its heading. A `block` section
  * holds what Settings draws besides fields: the paired devices, or where settings.json and the config folder are; a `background` block draws
- * the background image of its `scheme`.
+ * the background image of its `scheme`. `errorPaths` are settings a block shows the errors of, such as a project's `managedBy`.
  */
 export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  block?: 'devices' | 'links' | 'project-link' | 'join' | 'environment' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head';
+  block?: 'devices' | 'links' | 'project-identity' | 'join' | 'environment' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head';
   scheme?: BackgroundScheme;
   /** A `harness` block's harness. */
   harness?: string;
-  /** A `project-link` block's project. */
+  /** A `project-identity` block's project. */
   project?: string;
+  errorPaths?: readonly string[];
 }
 
 export const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);

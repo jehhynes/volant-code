@@ -74,10 +74,11 @@ describe('Settings on the web page', () => {
   const settle = async (ms = 0) => {
     await vi.advanceTimersByTimeAsync(ms);
   };
-  const opened = async (local = true) => {
+  /** Opens Settings on `page`, Sessions unless given, as most of these tests edit its settings; null opens it where it opens by itself. */
+  const opened = async (local = true, page: string | null = 'sessions') => {
     const started = start(local);
 
-    started.pane.open();
+    started.pane.open(page ?? undefined);
     await settle();
     return started;
   };
@@ -121,23 +122,27 @@ describe('Settings on the web page', () => {
     await settle();
   };
 
-  it('reads settings.json and opens on Sessions: the categories, its sections in order with a line under the title, and no bar', async () => {
-    await opened();
+  it('reads settings.json and opens on Sessions while it names no project: the sections, the fields in order, the title once in the bar with what the page is for behind an icon, and no bar', async () => {
+    start().pane.open();
+    await settle();
 
     expect(named('page-settings-read')).toHaveLength(1);
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Projects', 'Repositories', 'Sessions', 'Harnesses and models', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
-    expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Projects', 'Sources', 'Playbooks', 'Schedules']);
+    // With no project there is no picker; the project's section offers New project, then its pages.
+    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Harnesses and models', 'Triage', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules']);
     expect(host.querySelector('.settings-nav-entry.current')?.textContent).toContain('Sessions');
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
-    expect(host.querySelector('.settings-lede')?.textContent).toBe('How playbook and ad-hoc sessions run. Each harness’s own settings are in Harnesses and models.');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.settings-main-head .settings-title')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.settings-main-head .settings-crumb')).toBeNull();
+    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('How playbook and ad-hoc sessions run.');
     expect(headings()).toEqual([]);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Session concurrency', 'Auto-start', 'Artifact folder']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Session concurrency', 'Default auto-start', 'Artifact folder']);
     // A clean file has nothing to say, so the bar and its Save and Discard do not show.
     expect(host.querySelector('.settings-bar')).toBeNull();
     expect(button('Save')).toBeUndefined();
     // An empty field says what applies: a default as Default, a description of it as itself; a select shows its default choice.
-    expect(field<HTMLInputElement>('sessions.concurrency').placeholder).toBe('Default: 2');
+    expect(field<HTMLInputElement>('sessions.concurrency').placeholder).toBe('2');
     await go('harnesses');
     expect(picker('harnesses.claude.model')!.textContent).toBe("Claude's default");
     expect(picker('models.default.harness')!.textContent).toBe("Claude's default in Claude");
@@ -153,10 +158,10 @@ describe('Settings on the web page', () => {
 
     const shown = async (page: string) => {
       await go(page);
-      return { title: host.querySelector('.settings-page-title h2')?.textContent, headings: headings(), labels: texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)') };
+      return { title: host.querySelector('.settings-page-heading')?.textContent, headings: headings(), labels: texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)') };
     };
 
-    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Classifier', 'Advanced'], labels: ['Harness and model', 'Triage concurrency'] });
+    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Advanced'], labels: ['Harness and model', 'Triage concurrency'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Triage timeout');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
@@ -166,24 +171,25 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
-    expect(host.querySelector('.settings-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
+    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
     expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Colour scheme', 'Dim', 'Blur', 'Dim', 'Blur'] });
-    expect(host.querySelector('.settings-lede')?.textContent).toBe('The colour scheme every device shows, and the background image behind the pages for each scheme.');
+    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The colour scheme every device shows, and the background image behind the pages for each scheme.');
     // The scheme comes first, above the Light and Dark blocks, System selected while settings.json leaves it unset.
     expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
-    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Paired environments', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
+    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Environments that reach this one', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
-    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Programs', 'Settings file'], labels: ['Node.js path', 'Install hooks'] });
+    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Settings file'], labels: ['Node.js path', 'Install hooks'] });
     // Install hooks shows the file's false over its default true.
     expect(field<HTMLInputElement>('sessions.installHooks').checked).toBe(false);
     // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
-    expect(texts('[data-key="settings-file"] .settings-file')).toEqual(['C:/home/.volant/settings.json']);
-    expect(texts('[data-key="settings-config-folder"] .settings-help')).toEqual(['C:/home/.volant', 'Change it with server.js config set configDir <folder>; Settings then reads the new folder.']);
+    expect(texts('[data-key="settings-file"] .settings-value-text')).toEqual(['C:/home/.volant/settings.json']);
+    expect(texts('[data-key="settings-config-folder"] .settings-value-text')).toEqual(['C:/home/.volant']);
+    expect(texts('[data-key="settings-config-folder"] .settings-help-popover')).toEqual(['Change it with server.js config set configDir <folder>; Settings then reads the new folder.']);
     expect(host.querySelector('.settings-note')).toBeNull();
     await go('sessions');
-    expect(host.querySelector('.settings-file')).toBeNull();
+    expect(host.querySelector('[data-key="settings-file"]')).toBeNull();
   });
 
   it('keeps each moved setting on its settings.json key: an edit on its new page drafts the same key, and marks that page alone', async () => {
@@ -436,7 +442,8 @@ describe('Settings on the web page', () => {
     // The device in use cannot turn itself off, and says why.
     expect([switchOf('89abcdef').checked, switchOf('89abcdef').disabled]).toEqual([true, true]);
     expect(host.querySelector(`#${switchOf('89abcdef').getAttribute('aria-describedby')!}`)?.textContent).toBe('The device you are using cannot turn itself off.');
-    expect(host.querySelector('[data-key="device-0123abcd"] .device-own')).toBeNull();
+    // Why shows in the switch's tooltip and is read with it, not as a visible line.
+    expect(host.querySelector(`#${switchOf('89abcdef').getAttribute('aria-describedby')!}`)?.classList.contains('settings-hidden-text')).toBe(true);
 
     // Rename shows the name field, with the label to fall back on; Esc drops what was typed.
     buttonIn('[data-key="device-0123abcd"]', 'Rename').click();
@@ -548,7 +555,7 @@ describe('Settings on the web page', () => {
     // The QR code holds the pairing link, sign-in token included.
     expect(encodes(dialog()!.querySelector<SVGElement>('.pair-qr')!, url)).toBe(true);
     expect(dialog()!.querySelector('.pair-code')?.textContent).toBe('ABCD-EFGH');
-    expect(dialog()!.querySelector('.pair-address .pair-url')?.textContent).toBe('https://pc.tail.ts.net/');
+    expect(dialog()!.querySelector('.pair-address .copy-value-text')?.textContent).toBe('https://pc.tail.ts.net/');
     expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
     expect(texts('.dialog .pair .settings-help')[1]).toBe('It works once, for 5 more minutes.');
     // What is behind the dialog takes no focus or clicks.
@@ -564,7 +571,7 @@ describe('Settings on the web page', () => {
     buttonIn('.dialog .pair-address', 'Copied').click();
     await settle();
     Reflect.deleteProperty(navigator, 'clipboard');
-    expect(dialog()!.querySelector('.pair .dialog-error')?.textContent).toBe('The browser did not allow the clipboard. Select the address and copy it.');
+    expect(dialog()!.querySelector('.pair .copy-value-error')?.textContent).toBe('The browser did not allow the clipboard. Select the text and copy it.');
     expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
     // New code gives another link in the same dialog.
     answers['page-pair'] = { status: 200, body: { url, code: 'JKLM-NPQR', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
@@ -655,9 +662,11 @@ describe('Settings on the web page', () => {
     const block = () => host.querySelector('[data-key="settings-links"]')!;
 
     expect(named('links')).toHaveLength(1);
-    expect(block().closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Paired environments');
+    expect(block().closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Environments that reach this one');
     expect([...block().querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['laptop.tail.ts.net']);
-    expect(block().querySelector('.device-detail')?.textContent).toMatch(/^Environment b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b as alex@example.com · acme · last used /);
+    // The machine heads the row, so its environment's ID is the row's tooltip.
+    expect(block().querySelector('.device-detail')?.textContent).toMatch(/^As alex@example.com · acme · last used /);
+    expect(block().querySelector('[data-key="link-b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b"]')?.getAttribute('title')).toBe('Environment b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b');
 
     buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
     await settle();
@@ -667,7 +676,7 @@ describe('Settings on the web page', () => {
     buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
     await settle();
     expect(block().querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
-    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter https://pc.tail.ts.net and this code, or enter the code in Settings › Projects › acme:");
+    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter https://pc.tail.ts.net and this code, or enter the code on the General page of acme in its Settings:");
 
     answers['link-revoke'] = { status: 200, body: { revoked: 1 } };
     answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
@@ -718,7 +727,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-bar')).toBeNull();
   });
 
-  it('saves the whole draft at the version it started from, reads the file again and closes; Ctrl+S saves and stays open', async () => {
+  it('saves the whole draft at the version it started from and reads the file again, staying on the page, from Save and from Ctrl+S', async () => {
     const { pane, closed } = await opened();
 
     answers['page-settings-save'] = (body) => {
@@ -741,28 +750,30 @@ describe('Settings on the web page', () => {
     button('Save').click();
     await settle();
     expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } }, alerts: { surface: 'system' } }, version: 'v2' });
-    expect(pane.isOpen()).toBe(false);
-    expect(host.innerHTML).toBe('');
-    expect(closed).toHaveBeenCalledTimes(1);
+    // Save keeps the page; Settings closes only by leaving it.
+    expect(pane.isOpen()).toBe(true);
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Alerts and display');
+    expect(host.querySelector('.settings-status')?.textContent).toBe('Saved');
+    expect(closed).not.toHaveBeenCalled();
   });
 
   it('shows a refused save in the bar and keeps the draft, and says why Save is off when the file changed on disk', async () => {
     const { pane } = await opened();
 
-    answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'] } };
+    answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } };
     await go('triage');
     await typeModel('triage.model', 'haiku');
     button('Save').click();
     await settle();
     expect(pane.isOpen()).toBe(true);
-    expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.']);
+    expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after the editor read it. Discard your changes to load it.']);
     expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false }, triage: { harness: 'claude', model: 'haiku' } });
 
     // The page reads the file again when it comes back into view; another version under the draft turns Save off.
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: true } }, { settings: { path: 'p', version: 'v9', value: { sessions: { installHooks: true } }, error: null } }) };
     await pane.reload();
     await settle();
-    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
+    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
     expect(button('Save').disabled).toBe(true);
     expect(button('Discard').disabled).toBe(false);
   });
@@ -782,10 +793,10 @@ describe('Settings on the web page', () => {
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: true } }, { settings: { path: 'p', version: 'v7', value: { sessions: { installHooks: true } }, error: null } }) };
     await pane.reload();
     expect(named('page-settings-read')).toHaveLength(reads);
-    release({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'] } });
+    release({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } });
     await settle();
     expect(named('page-settings-read')).toHaveLength(reads + 1);
-    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
+    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
     expect(button('Save').disabled).toBe(true);
   });
 
@@ -810,20 +821,18 @@ describe('Settings on the web page', () => {
     expect(named('page-settings-save')).toHaveLength(0);
 
     // Opened again, the file shows without the dropped draft; with no changes, Close closes at once.
-    pane.open();
+    pane.open('sessions');
     await settle();
     expect(field<HTMLInputElement>('sessions.artifactsFolder').value).toBe('');
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
     expect(pane.isOpen()).toBe(false);
   });
 
-  it.each([
-    ['Save in the close question', () => {
+  it('stays open with an edit made while Save in the close question closes it', async () => {
+    const saveAndClose = () => {
       host.querySelector<HTMLButtonElement>('.settings-close')!.click();
       host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
-    }],
-    ['Save in the bar', () => buttonIn('.settings-bar', 'Save').click()],
-  ])('stays open with an edit made while Save closes it, from %s', async (_, saveAndClose) => {
+    };
     const { pane, closed } = await opened();
     let release: (answer: Answer) => void = () => {};
 
@@ -894,7 +903,7 @@ describe('Settings on the web page', () => {
   ])('stays open with the refusal and sends no second save when the save already running is refused, %s', async (_, readDue) => {
     const { pane, closed } = await opened();
     let release: (answer: Answer) => void = () => {};
-    const refusal = 'settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.';
+    const refusal = 'settings.json changed on disk after the editor read it. Discard your changes to load it.';
 
     answers['page-settings-save'] = () => new Promise<Answer>((resolve) => (release = resolve)) as never;
     type('sessions.artifactsFolder', 'opus');
@@ -929,7 +938,7 @@ describe('Settings on the web page', () => {
     await pane.reload();
     await settle();
     expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false, artifactsFolder: 'opus' } });
-    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
+    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
     expect(button('Save').disabled).toBe(true);
     expect(button('Discard').disabled).toBe(false);
     host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
@@ -952,7 +961,7 @@ describe('Settings on the web page', () => {
     await settle(CHECK_DELAY_MS);
     expect(pane.state()?.config.configDir).toBe('D:/other');
     expect(named('page-settings-save')).toEqual([]);
-    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
+    expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
   });
 
   it('stays open when the config folder changed after Save wrote the draft and before Settings read the file again', async () => {
@@ -1002,14 +1011,27 @@ describe('Settings on the web page', () => {
     expect(pane.isOpen()).toBe(false);
   });
 
-  it('Discard drops every unsaved change and closes', async () => {
+  it("Discard drops every unsaved change and reads the file again, keeping the page, or showing General for a page the change made", async () => {
+    answers['page-settings-read'] = { status: 200, body: config({ projects: { acme: { name: 'ACME' } }, sessions: { installHooks: false } }) };
     const { pane } = await opened();
 
     type('sessions.artifactsFolder', 'opus');
     button('Discard').click();
     await settle();
-    expect(pane.isOpen()).toBe(false);
+    expect(pane.isOpen()).toBe(true);
     expect(named('page-settings-save')).toHaveLength(0);
+    expect(named('page-settings-read')).toHaveLength(2);
+    expect([host.querySelector('.settings-page-heading')?.textContent, field<HTMLInputElement>('sessions.artifactsFolder').value, host.querySelector('.settings-bar')]).toEqual(['Sessions', '', null]);
+
+    // A source the draft added has no page once dropped.
+    await go('sources');
+    host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="add-source:github"]')!.click();
+    await settle();
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('GitHub');
+    button('Discard').click();
+    await settle();
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
+    expect(host.querySelector('.settings-nav-entry[data-key="source:github"]')).toBeNull();
   });
 
   it('shows an error that names no field at the top of every page, opens Advanced for a new error there, and says when settings.json cannot be read', async () => {
@@ -1044,7 +1066,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
     // The navigation stays, as the server's answer names the file and the config folder.
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Projects', 'Repositories', 'Sessions', 'Harnesses and models', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Harnesses and models', 'Triage', 'Alerts and display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
   });
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
@@ -1054,7 +1076,7 @@ describe('Settings on the web page', () => {
 
     pane.open('devices');
     await settle();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Devices');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Devices');
     expect(named('page-devices')).toHaveLength(1);
     expect(texts('.settings-devices .device-name')).toEqual(['Android · Chrome']);
     expect([...host.querySelectorAll('[data-key="device-0123abcd"] button')].map((one) => one.textContent)).toEqual(['Rename', 'Sign out']);
@@ -1130,15 +1152,17 @@ describe('Settings on the web page', () => {
       await opened();
       await go('harnesses');
 
-      expect(facts('claude')[1]).toEqual(['Sign-in', 'Signed out. Offered with a warning; unattended starts wait.claude loginCopy']);
+      expect(facts('claude')[1]).toEqual(['Sign-in', 'Signed out.claude loginCopy']);
       expect(facts('codex').slice(0, 2)).toEqual([
-        ['Version', '1.0.0 is older than 2.0.0, which Volant Code needs. Not offered for new sessions; running ones continue.'],
+        ['Version', '1.0.0 is older than 2.0.0, which Volant Code needs.'],
         ['Update', 'codex updateCopy'],
       ]);
-      expect(host.querySelector('[data-key="harness-default-warning"]')?.textContent).toBe('Codex 1.0.0 is older than 2.0.0. New sessions fall back to another harness. Open its settings');
+      // What each status means for starts is its label's tooltip.
+      expect([card('claude'), card('codex')].map((one) => one.querySelector('.settings-harness-status')?.getAttribute('title'))).toEqual(['Offered with a warning; unattended starts wait.', 'Not offered for new sessions; running ones continue.']);
+      expect(host.querySelector('[data-key="harness-default-warning"]')?.textContent).toBe('Codex 1.0.0 is older than 2.0.0. Open its settings');
       buttonIn('[data-key="harness-default-warning"]', 'Open its settings').click();
       await settle();
-      expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Codex');
+      expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Codex');
 
       answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', { signIn: null, signedIn: null }), harness('codex', {})] } };
       await go('harnesses');
@@ -1164,7 +1188,7 @@ describe('Settings on the web page', () => {
       await settle();
       expect(card('claude').querySelector('.settings-harness-status')?.textContent).toBe('Off');
       expect(card('claude').querySelector('[data-path="harnesses.claude.model"]')).toBeNull();
-      expect(card('claude').textContent).toContain('Not offered anywhere; its settings are kept.');
+      expect(card('claude').querySelector('.settings-harness-status')?.getAttribute('title')).toBe('Not offered anywhere; its settings are kept.');
     });
 
     it('shows a harness a save changed as Checking until a newer result comes, and drops an older read', async () => {
@@ -1532,12 +1556,12 @@ describe('Settings on the web page', () => {
       expect(host.querySelector('[data-path="harnesses.claude.model"]')).toBeNull();
       host.querySelector<HTMLButtonElement>('[data-key="harness-codex"] .settings-harness-open')!.click();
       await settle();
-      expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Codex');
+      expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Codex');
       expect(picker('harnesses.codex.model')).not.toBeNull();
       expect(pane.canBack()).toBe(true);
       pane.back();
       await settle();
-      expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Harnesses and models');
+      expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Harnesses and models');
     });
   });
 
@@ -1549,7 +1573,7 @@ describe('Settings on the web page', () => {
       vi.unstubAllGlobals();
     });
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } }) };
-    await opened();
+    await opened(true, null);
 
     const settingsBox = host.querySelector('.settings')!;
     const back = () => host.querySelector<HTMLButtonElement>('.settings-back')!.click();
@@ -1562,7 +1586,7 @@ describe('Settings on the web page', () => {
     expect(settingsBox.getAttribute('data-depth')).toBe('0');
     await go('sessions');
     expect(settingsBox.getAttribute('data-drill')).toBe('page');
-    expect(document.activeElement).toBe(host.querySelector('.settings-page-title h2'));
+    expect(document.activeElement).toBe(host.querySelector('.settings-page-heading'));
     back();
     await settle();
     expect(settingsBox.getAttribute('data-drill')).toBe('nav');
@@ -1578,7 +1602,7 @@ describe('Settings on the web page', () => {
     expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['All dev playbooks', 'x']);
     await go('playbook:dev:x');
     expect(settingsBox.getAttribute('data-drill')).toBe('page');
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:x');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:x');
 
     // Back goes up one level at a time: the namespace's list, Playbooks' list, then the categories with the focus on Playbooks.
     back();
@@ -1592,23 +1616,24 @@ describe('Settings on the web page', () => {
     back();
     await settle();
     expect(settingsBox.getAttribute('data-depth')).toBe('0');
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
+    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
     expect(document.activeElement?.getAttribute('data-key')).toBe('playbooks');
 
     // An Add entry's new page takes the focus from the hidden navigation.
     await go('sources');
     await go('add-source:github');
-    expect(document.activeElement).toBe(host.querySelector('.settings-page-title h2'));
+    expect(document.activeElement).toBe(host.querySelector('.settings-page-heading'));
     expect(document.activeElement?.textContent).toBe('GitHub');
 
-    // Removing it opens Sessions, from which Back goes to the categories, not the Sources list it was reached from.
+    // Removing it opens the project's General page, Sessions while the settings name no project, from which Back goes to the categories, not
+    // the Sources list it was reached from.
     button('Remove source').click();
     await settle();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
     back();
     await settle();
     expect(settingsBox.getAttribute('data-depth')).toBe('0');
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
+    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
   });
 
   it("shows a field's help in a popover from an info icon beside its label, read with its control, and no icon where it has none", async () => {
@@ -1642,7 +1667,7 @@ describe('Settings on the web page', () => {
     // A press outside closes it.
     icon.click();
     await settle();
-    await press(host.querySelector('.settings-page-title h2')!, 'pointerdown');
+    await press(host.querySelector('.settings-page-heading')!, 'pointerdown');
     expect(help.hidden).toBe(true);
 
     // Escape closes it and not Settings.
@@ -1652,7 +1677,7 @@ describe('Settings on the web page', () => {
     icon.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await settle();
     expect(help.hidden).toBe(true);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
 
     // A mouse over the icon shows it and leaving hides it; a touch does not count as hovering.
     const pointer = (type: string, pointerType: string) => Object.assign(new Event(type, { bubbles: false }), { pointerType });
@@ -1677,12 +1702,13 @@ describe('Settings on the web page', () => {
     await settle();
     expect(help.hidden).toBe(true);
 
-    await go('triage');
-    host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
+    // A source's Triage playbook has no help, so no icon.
+    await go('sources');
+    host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="add-source:github"]')!.click();
     await settle();
-    expect(host.querySelector('[data-path="triage.concurrency"] .settings-help')).toBeNull();
-    expect(host.querySelector('[data-path="triage.concurrency"] .settings-help-button')).toBeNull();
-    expect(field<HTMLInputElement>('triage.concurrency').hasAttribute('aria-describedby')).toBe(false);
+    expect(host.querySelector('[data-path="sources.github.triagePlaybook"] .settings-help')).toBeNull();
+    expect(host.querySelector('[data-path="sources.github.triagePlaybook"] .settings-help-button')).toBeNull();
+    expect(field<HTMLSelectElement>('sources.github.triagePlaybook').hasAttribute('aria-describedby')).toBe(false);
     // An on/off setting is a switch on its row's right, and the whole row is its label, so a press anywhere on the row flips it.
     await go('harnesses');
     const codeMode = field<HTMLInputElement>('harnesses.claude.codeMode');
@@ -1757,18 +1783,18 @@ describe('Settings on the web page', () => {
     expect(help()).not.toContain(OUTSIDE_HOST_HELP);
   });
 
-  it('hides Devices and Advanced on linked devices and redirects attempts to open them', async () => {
+  it("hides General, Devices and Advanced on linked devices and sends attempts to open them to the project's first page", async () => {
     const remote = start(false);
 
     remote.pane.open('devices');
     await settle();
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sessions', 'Harnesses and models', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Appearance', 'Embedded browser']);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Harnesses and models', 'Triage', 'Alerts and display', 'Appearance', 'Embedded browser']);
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
     expect(posts.some((one) => one.name === 'page-devices')).toBe(false);
 
     remote.pane.open('advanced');
     await settle();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
     remote.end();
   });
   it("shows a block for each colour scheme, whose Choose image… and Remove act at once on its own image, and whose Dim and Blur Save writes under its scheme, with no warning below the defaults", async () => {

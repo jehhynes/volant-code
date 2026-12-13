@@ -33,7 +33,7 @@ function scheduleFields(state: EditorState, name: string): Section[] {
 }
 
 export const SCHEDULES: SettingsPage = {
-  category: 'Work',
+  category: 'Project',
   key: 'schedules',
   holds: (page) => page === 'new-schedule' || named(page, 'schedule:') !== null,
   entry: (state) => group(state, 'schedules', 'Schedules', [...state.scheduleNames.map((name) => item(state, `schedule:${name}`, name)), add(state, 'New schedule', 'new-schedule')], undefined, 'schedules'),

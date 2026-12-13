@@ -28,7 +28,7 @@ export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label:
 export const MODELS_FIELDS: readonly Field[] = [
   {
     key: 'generations',
-    label: 'Generations, for every harness',
+    label: 'Generations',
     type: 'select',
     default: 'newest',
     options: ['newest', 'every'],
@@ -42,9 +42,9 @@ export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
   {
     key: 'autoStart',
-    label: 'Auto-start',
+    label: 'Default auto-start',
     type: 'boolean',
-    help: "Work from triage or a schedule starts by itself when its playbook says so. When off, it waits in Not started for Start. The default for a project that sets none; the switch in the list header sets the project's own.",
+    help: "Auto-start for a project that sets none of its own on its General page or with the list header's switch. On by default.",
     default: true,
   },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
@@ -53,7 +53,7 @@ export const SESSIONS_FIELDS: readonly Field[] = [
     key: 'artifactsFolder',
     label: 'Artifact folder',
     type: 'text',
-    help: 'Where a session writes an artifact nobody gave a place, such as .wip/artifacts: relative to its working folder, or absolute; each work item writes in w<ID> under it, which ignores itself in git. An artifact lists only once a reply names it.',
+    help: 'Where a session writes an artifact nobody gave a place, such as .wip/artifacts, each work item in w<ID> under it. Empty by default, for none.',
     default: '',
   },
 ];
@@ -70,7 +70,7 @@ export const TRIAGE_FIELDS: readonly Field[] = [
     companions: { harness: 'harness', effort: 'effort' },
   },
   { key: 'effort', label: 'Effort', type: 'text', default: '', hint: "The model's default" },
-  { key: 'concurrency', label: 'Triage concurrency', type: 'integer', default: 2, min: 1 },
+  { key: 'concurrency', label: 'Triage concurrency', type: 'integer', help: 'At least 1. A triage waits while this many run.', default: 2, min: 1 },
   { key: 'timeoutSeconds', label: 'Triage timeout', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
 ];
 
@@ -89,12 +89,13 @@ export const ALERTS_FIELDS: readonly Field[] = [
 
 /** `web`; `allowedHosts` and `allowedLogins` also hold only host names and logins. */
 export const WEB_FIELDS: readonly Field[] = [
+  // Set only in settings.json: Settings shows no field for it.
   { key: 'port', label: 'Web UI port', type: 'integer', help: 'The port the web UI is served on, read at server start; 0 serves it only on the local control port.', default: 47616, min: 0, max: 65535 },
   {
     key: 'iframeBrowser',
     label: 'Embedded browser tabs',
     type: 'boolean',
-    help: 'Open links in tabs inside the page, in Chrome or Edge 145 or later with the browser extension below. Reload the page after a change.',
+    help: 'Open links in tabs inside the page, in Chrome or Edge 145 or later with the browser extension. Reload the page after a change.',
     default: false,
   },
   {
@@ -135,14 +136,14 @@ export const WEB_FIELDS: readonly Field[] = [
     key: 'holdToTalk',
     label: 'Hold to talk (experimental)',
     type: 'boolean',
-    help: "On a touch screen, a round mic button in the bottom right corner of the screen while the message box is hidden, as on another tab. Hold it and speak, release to send what you said to the open work item's session; slide away from it to cancel. While the message box shows, use its own mic.",
+    help: 'On a touch screen, a round mic in the bottom right corner while the message box is hidden: hold it and speak, release to send. Off by default.',
     default: false,
   },
   {
     key: 'holdToTalkKey',
     label: 'Hold to talk key',
     type: 'key',
-    help: "Hold this key and speak, release to send. While the message box shows, your words go into it and release sends the box; otherwise they show on a line in the bottom right corner and go alone to the open work item's session. Esc cancels; a quick press turns dictation on or off. It does nothing while you type in another field, in a menu or dialog, or in the console. Click the field and press the keys to change it. On some Windows keyboard layouts Ctrl+Space switches the input language; choose another key if it does.",
+    help: 'Hold it and speak, release to send; a quick press turns dictation on or off. Click the field and press the keys to change it. Ctrl+Space by default.',
     default: DEFAULT_HOLD_KEY,
   },
 ];
@@ -191,7 +192,7 @@ export const SOURCE_FIELDS: readonly Field[] = [
     key: 'explorerFolders',
     label: 'Ignored folders to show',
     type: 'list',
-    help: "One per line, relative to the worktree, such as out/reports: folders git ignores that the Changes tab's Explore still shows, muted. .wip always shows, and so does a folder a session named an artifact in; .git and node_modules never do.",
+    help: "One per line, relative to the worktree, such as out/reports: folders git ignores whose files the Files tab still lists, muted. .wip always shows, and so does a folder a session named an artifact in; .git and node_modules never do.",
   },
 ];
 
@@ -206,7 +207,7 @@ export const SCHEDULE_FIELDS: readonly Field[] = [
     key: 'every',
     label: 'Runs',
     type: 'select',
-    help: "Only by hand runs it only when you run it from New session's More options.",
+    help: "Only by hand runs it only when you choose Run <name> now in New session's Run as chip.",
     options: SCHEDULE_PERIODS,
     optionLabels: { '': 'Only by hand', day: 'Every day', week: 'Every week', month: 'Every month' },
   },

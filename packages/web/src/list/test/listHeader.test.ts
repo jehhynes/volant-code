@@ -704,7 +704,7 @@ describe('the list header', () => {
     await flush();
     await flush();
     expect(concurrency().value).toBe('5');
-    expect(root.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
+    expect(root.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
     expect(root.querySelector<HTMLButtonElement>('.settings-bar .dialog-button.primary')!.disabled).toBe(true);
 
     page.close();

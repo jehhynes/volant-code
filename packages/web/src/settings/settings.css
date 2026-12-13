@@ -4,13 +4,14 @@
 .pair { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .pair-qr { width: 220px; height: 220px; margin-bottom: calc(var(--vc-space) * 3); }
 .pair-address { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--vc-gap-stack); max-width: 100%; margin: 0 0 calc(var(--vc-space) * 3); }
-.pair-url { min-width: 0; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); overflow-wrap: anywhere; text-align: start; user-select: all; font-family: var(--vc-code-font, monospace); background: var(--vc-code-block); }
 .pair-code { margin: 0 0 var(--vc-gap-stack); font: var(--vc-weight-strong) var(--vc-text-display) var(--vc-code-font, monospace); letter-spacing: 2px; user-select: all; }
 .device-list { list-style: none; margin: 0 0 calc(var(--vc-space) * 3); padding: 0; }
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-stack); padding: calc(var(--vc-space) * 1.5) 0; border-top: 1px solid var(--vc-raised-border, transparent); }
 /* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
 .device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
-.device-detail, .device-own { color: var(--vc-muted); overflow-wrap: break-word; }
+.device-detail { color: var(--vc-muted); overflow-wrap: break-word; }
+/* Text kept for screen readers and the focus alone, such as a page's heading, which the bar shows, or why a switch is off limits. */
+.settings-hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A device that just paired stands out for a moment. */
 .device.paired { animation: device-paired 2.4s ease-out; }
 @keyframes device-paired { from { background: color-mix(in srgb, var(--vc-focus) 22%, transparent); } to { background: transparent; } }
@@ -53,14 +54,28 @@
 }
 .settings-back { display: none !important; }
 .settings-body { flex: 1; min-height: 0; display: flex; }
-/* The project picker follows the sidebar's title, which keeps its width while the project's name shortens. */
-.settings-head > .settings-title:has(+ .settings-project-anchor) { flex: 1 0 auto; }
-.settings-head > .settings-project-anchor { flex: 0 1 auto; }
+/* The environment Settings edits, beside its title while the page reaches two or more. */
+.settings-title-environment { font-weight: normal; color: var(--vc-muted); }
+/* A project's page names the project before the page: its tile and name, then a chevron; on a phone its tile alone. The page's title follows,
+   then the info icon of what the page is for. */
+.settings-crumb { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; color: var(--vc-muted); font-size: var(--vc-text-title);
+  & > .codicon { flex: none; font-size: var(--vc-icon); }
+}
+.settings-crumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-main-head > .settings-title { flex: 0 1 auto; }
+.settings-main-head > .settings-help-tip { flex: none; margin-right: auto; }
+:where(html.phone) .settings-crumb > :is(.settings-crumb-name, .codicon) { display: none; }
 .settings-nav { flex: none; width: 220px; padding: calc(var(--vc-space) * 2); border-right: 1px solid var(--vc-border); background: var(--vc-chrome); }
 /* The navigation's categories, each a muted heading over its entries; a group nests its entries under it with a guide line, and counts its pages
    while it is closed, carrying their unsaved and error marks. */
 .settings-nav-category + .settings-nav-category { margin-top: calc(var(--vc-space) * 3.5); }
 .settings-nav-heading { margin: var(--vc-space) 0 var(--vc-space) calc(var(--vc-space) * 2); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-bold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--vc-muted); }
+/* The project section is headed by its project picker, the chip's text aligned with the entries' labels; on a paired device with one project,
+   by the project's tile and name. */
+.settings-nav-project { display: flex; margin: 0 0 var(--vc-space);
+  & .quiet-chip { max-width: 100%; font-weight: var(--vc-weight-strong); }
+}
+.settings-nav-project-name { display: flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; margin: 0 0 var(--vc-space); padding: 0 calc(var(--vc-space) * 2); font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); }
 .settings-nav-children { margin-left: calc(var(--vc-space) * 4); padding-left: calc(var(--vc-space) * 1.5); border-left: 1px solid var(--vc-border); }
 .settings-nav-twisty { flex: none; margin-left: calc(-1 * var(--vc-space)); color: var(--vc-muted); }
 .settings-nav-count { flex: none; font-size: var(--vc-text-caption); color: var(--vc-muted); }
@@ -78,18 +93,14 @@
   &:has(> .settings-page-inner > .settings-bar) { padding-bottom: 0; scroll-padding-bottom: var(--settings-bar-height, 68px); }
 }
 .settings-page-inner { max-width: 820px; margin: 0; }
-.settings-page-head { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2); margin-bottom: var(--vc-space); }
-.settings-page-title { flex: 1; min-width: 0;
-  & h2 { margin: 0; font-size: var(--vc-text-page-title); font-weight: var(--vc-weight-strong); overflow-wrap: anywhere;
-    &:focus { outline: none; }
-  }
-}
-.settings-lede { margin: var(--vc-space) 0 0; color: var(--vc-muted); }
-.settings-buttons { flex: none; display: flex; gap: var(--vc-gap-stack); }
+/* The page's title shows in the bar alone (operator decision 2026-12-13); its heading stays for the focus and screen readers. */
+.settings-page-heading { margin: 0; }
+/* The page's head: its list's actions, such as Create or Add repository, before its fields, wrapping on a narrow page. */
+.settings-buttons { display: flex; flex-wrap: wrap; gap: var(--vc-gap-stack); margin-bottom: calc(var(--vc-space) * 3); }
+.settings-page-heading + .settings-section, .settings-buttons + .settings-section { margin-top: 0; }
 /* A page's removal: one verb, Remove, a danger button after the settings it removes. */
 .settings-page-end { display: flex; gap: var(--vc-gap-stack); margin-top: calc(var(--vc-space) * 6); }
 .settings-note { margin: var(--vc-space) 0; color: var(--vc-warning); }
-.settings-detail { margin: var(--vc-space) 0; color: var(--vc-muted); }
 .settings-error, .settings-field-error { margin: var(--vc-space) 0; color: var(--vc-error); }
 .settings-field-error { display: block; margin: 0; }
 .settings-message { margin: calc(var(--vc-space) * 2) 0; }
@@ -120,14 +131,39 @@
   }
 }
 .settings-row-errors { grid-column: 1 / -1; }
-/* New project's Join rows: a project's name over its key and managing machine; and This environment's name beside its icon menu. */
+/* New project's Join rows: a project's name over its key and managing environment; and This environment's name beside its icon menu, the name
+   wrapping where it is long. */
 .join-row-text { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); min-width: 0; }
-.settings-input.environment-row-value { flex-direction: row; align-items: center; gap: calc(var(--vc-space) * 2); }
-/* Repositories: a row per entry, its name and folder side by side with Remove; on a phone each takes its own line. */
+.settings-input.environment-row-value { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-space) calc(var(--vc-space) * 2); }
+.environment-row-name { min-width: 0; overflow-wrap: anywhere; }
+/* The icon menu's button takes a settings select's look, its options carrying icons. */
+.settings-select.environment-icon { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); width: auto; min-width: 140px; cursor: pointer;
+  & > .environment-icon-label { flex: 1; text-align: start; }
+}
+/* A value's row (ValueRow in fieldRows.tsx): its label, then the value and its actions at the row's end, wrapping where they do not fit; a key,
+   an ID or a path in the code font, broken anywhere. */
+.settings-row.value-row { grid-template-columns: auto minmax(0, 1fr); }
+.settings-input.settings-value { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-space) calc(var(--vc-space) * 2); text-align: end; }
+.settings-value-text { min-width: 0; overflow-wrap: break-word;
+  &.mono { overflow-wrap: anywhere; font-family: var(--vc-code-font, monospace); font-size: var(--vc-text-secondary); }
+  &.warning { color: var(--vc-warning); }
+}
+/* A project's Pairing row: the code from the managing environment, then Pair. */
+.pair-code-entry { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline);
+  & .settings-text { width: 14ch; }
+}
+/* Repositories: a row per entry, its name, folder and base side by side with Remove repository, under a head of each column's label and help; on
+   a phone each input takes its own line, its label over it, and the head goes. */
 .settings-row.repo { grid-template-columns: minmax(8em, 1fr) minmax(12em, 2fr) auto;
   & .settings-text { width: 100%; }
   &.heading { padding-bottom: 0; }
 }
+.repo-cell { display: block; min-width: 0; }
+.repo-cell-label { display: none; }
+:where(html.phone) .settings-row.repo.heading { display: none; }
+:where(html.phone) .repo-cell { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); }
+:where(html.phone) .repo-cell-label { display: block; font-size: var(--vc-text-body); }
+:where(html.phone) .settings-row.repo .dialog-button.danger { justify-self: start; }
 .settings-row.repo.with-base { grid-template-columns: minmax(7em, 1fr) minmax(11em, 1.6fr) minmax(9em, 1fr) auto; }
 /* A base this clone lacks: a warning under its row, which never refuses a save. */
 .settings-row.repo .field-warning { grid-column: 1 / -1; display: flex; gap: calc(var(--vc-space) * 1.5); align-items: center; color: var(--vc-warning); font-size: var(--vc-text-secondary); }
@@ -176,8 +212,8 @@
   &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--vc-muted); transition: transform 0.12s; }
 }
 .settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control);
-  /* A number field fits "Default: " and its value; its unit follows it. */
-  &.numeric { width: calc(13ch + 14px); }
+  /* A number field fits a value of a few digits, its default the placeholder; its unit follows it. */
+  &.numeric { width: calc(8ch + var(--vc-field-padding-x) * 2); }
   /* A key field takes key presses, not typing, so it shows no caret. */
   &.settings-key { cursor: pointer; caret-color: transparent; }
 }
@@ -272,19 +308,15 @@ textarea.settings-text { resize: vertical;
 :where(html.phone) .settings-nav-entry { min-height: 44px;
   &[aria-expanded="true"] > :is(.settings-nav-count, .settings-group-mark) { display: inline; }
 }
-/* On a phone a switch or a number stays on its label's row, and a select, a text field or colour swatches go under it at the row's width. */
-:where(html.phone) .settings-row.text, :where(html.phone) .settings-row.select, :where(html.phone) .settings-row.color { grid-template-columns: minmax(0, 1fr); }
-:where(html.phone) .settings-row.color .settings-input { align-items: flex-start; }
-:where(html.phone) .settings-row.text .settings-input, :where(html.phone) .settings-row.select .settings-input { align-items: stretch; }
-:where(html.phone) .settings-row.text .settings-text, :where(html.phone) .settings-select { width: 100%; }
+/* On a phone a switch, a number, a tile's letter or a value stays on its label's row; a select, a text or key field, a Harness and model picker,
+   colour swatches and This environment go under it at the row's width. */
+:where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model, .settings-row.color, .settings-row.environment-row) { grid-template-columns: minmax(0, 1fr); }
+:where(html.phone) :is(.settings-row.color, .settings-row.environment-row) .settings-input { align-items: flex-start; justify-content: flex-start; }
+:where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model) .settings-input { align-items: stretch; }
+:where(html.phone) :is(.settings-row.text, .settings-row.key) .settings-text, :where(html.phone) .settings-select:not(.environment-icon) { width: 100%; }
 /* On a phone a new playbook's namespace and name share the row, the name taking the room the namespace leaves. */
 :where(html.phone) .settings-name .settings-text.settings-namespace { width: 40%; }
 :where(html.phone) .settings-name .settings-text:not(.settings-namespace) { flex: 1; min-width: 0; }
-/* On a phone the bar names the page, so its heading stays only for the focus and screen readers, and its description leads the page. */
-:where(html.phone) .settings-page-title {
-  & h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  & .settings-lede { margin-top: 0; }
-}
 :where(html.phone) .settings-page { padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 3) calc(var(--vc-space) * 6); }
 /* The phone's bar is one 52 px row above .bottom-bar (which holds the bottom safe-area inset). */
 :where(html.phone) .settings-bar { min-height: 52px; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3); }
@@ -334,7 +366,7 @@ button.settings-harness-head { width: 100%; min-height: 44px; border: 0; border-
 .settings-harness-name { font-weight: var(--vc-weight-strong); }
 .settings-harness-status { font-size: var(--vc-text-secondary); color: var(--vc-muted);
   &.ready { color: var(--vc-success); }
-  &.signed-out, &.outdated, &.checking { color: var(--vc-warning); }
+  &.signed-out, &.outdated { color: var(--vc-warning); }
   &.not-found, &.error { color: var(--vc-error); }
 }
 .settings-harness-version { font-size: var(--vc-text-secondary); color: var(--vc-muted); font-variant-numeric: tabular-nums; }
@@ -342,17 +374,14 @@ button.settings-harness-head { width: 100%; min-height: 44px; border: 0; border-
 .settings-harness-head-space { flex: 1; }
 .settings-harness-facts { display: grid; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); }
 .settings-harness-fact { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: calc(var(--vc-space) * 3); align-items: baseline;
-  @media (max-width: 480px) { grid-template-columns: minmax(0, 1fr); gap: var(--vc-space); }
 }
+:where(html.phone) .settings-harness-fact { grid-template-columns: minmax(0, 1fr); gap: var(--vc-space); }
 .settings-harness-fact-label { color: var(--vc-muted); font-size: var(--vc-text-secondary); }
 .settings-harness-fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2); min-width: 0;
   & .settings-help { display: inline; }
 }
 .settings-harness-path { overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); }
 .settings-harness-warning { color: var(--vc-warning); }
-.settings-harness-command { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2);
-  & code { font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); overflow-wrap: anywhere; }
-}
 .settings-harness-checked { display: flex; justify-content: space-between; }
 .settings-harness-warning-line { padding: 0 var(--vc-card-padding-x) calc(var(--vc-space) * 2); }
 .settings-link { padding: 0; border: 0; background: none; color: var(--vc-link); font: inherit; text-decoration: underline; cursor: pointer;

@@ -50,12 +50,12 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('settings-open')).toBe(true);
     expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
       'Repositories',
-      'Sessions',
-      'Harnesses and models',
-      'Triage',
       'Sources',
       'Playbooks',
       'Schedules',
+      'Sessions',
+      'Harnesses and models',
+      'Triage',
       'Alerts and display',
       'Appearance',
       'Embedded browser',
@@ -80,23 +80,23 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('off-conversation')).toBe(true);
     expect(gear().getAttribute('aria-pressed')).toBe('true');
     expect(gear().classList.contains('active')).toBe(true);
-    expect([...root.querySelectorAll('.side .settings-nav-heading')].map((one) => one.textContent)).toEqual(['Work', 'App']);
+    expect([...root.querySelectorAll('.side .settings-nav-heading')].map((one) => one.textContent)).toEqual(['Project', 'All projects', 'App']);
     expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
-      'Projects',
+      '+ New project',
       'Repositories',
-      'Sessions',
-      'Harnesses and models',
-      'Triage',
       'Sources',
       'Playbooks',
       'Schedules',
+      'Sessions',
+      'Harnesses and models',
+      'Triage',
       'Alerts and display',
       'Appearance',
       'Embedded browser',
       'Devices',
       'Advanced',
     ]);
-    expect(root.querySelector('.main .settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(root.querySelector('.main .settings-page-heading')?.textContent).toBe('Sessions');
     // No Back to the work items in either head: the icon strip leads back.
     expect(root.querySelector('.settings-main-head > .settings-title')).not.toBeNull();
     expect(root.querySelector('.settings-main-head .settings-close')).toBeNull();
@@ -134,8 +134,12 @@ describe('Settings in app panes', () => {
       offsetHeight.mockRestore();
     }
 
-    // Clicking Discard closes Settings, restores #detail, and restores focus to the gear icon.
+    // Discard drops the edit and keeps Settings open; the gear closes it, restores #detail, and restores focus to the gear icon.
     await click('.main .settings-bar .dialog-button.danger');
+    await rendered();
+    expect(root.classList.contains('settings-open')).toBe(true);
+    expect(root.querySelector('.main .settings-bar')).toBeNull();
+    await click('[data-action="icon-strip-settings"]');
     await rendered();
     expect(root.classList.contains('settings-open')).toBe(false);
     expect(root.classList.contains('wide')).toBe(true);
@@ -272,7 +276,7 @@ describe('Settings in app panes', () => {
       await click('.side .settings-nav-entry[data-key="sessions"]');
       await rendered();
       expect(root.classList.contains('listing')).toBe(false);
-      expect(root.querySelector('.main .settings-page-title h2')?.textContent).toBe('Sessions');
+      expect(root.querySelector('.main .settings-page-heading')?.textContent).toBe('Sessions');
 
       // Browser Back (popstate) drills back up to the Settings nav list without closing Settings.
       await act(() => {

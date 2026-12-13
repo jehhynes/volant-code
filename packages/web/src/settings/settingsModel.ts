@@ -11,22 +11,22 @@ import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, rea
 import { PROJECTS, type ProjectJoin } from './pages/projects.js';
 import { REPOS } from './pages/repos.js';
 import { SCHEDULES } from './pages/schedules.js';
-import { SESSIONS, SESSIONS_PAGE } from './pages/sessions.js';
+import { SESSIONS } from './pages/sessions.js';
 import { SOURCES } from './pages/sources.js';
 import { TRIAGE } from './pages/triage.js';
-import { type NamePart, type NavCategory, type PageView, type SettingsPage, pageOf } from './settingsPage.js';
+import { type Category, type NamePart, type NavCategory, type PageView, type SettingsPage, named, pageOf } from './settingsPage.js';
 import type { ProjectLook } from '../list/listState.js';
 
 /** The settings pages, in the navigation's order. */
 const SETTINGS_PAGES: readonly SettingsPage[] = [
   PROJECTS,
   REPOS,
-  SESSIONS,
-  HARNESSES,
-  TRIAGE,
   SOURCES,
   PLAYBOOKS,
   SCHEDULES,
+  SESSIONS,
+  HARNESSES,
+  TRIAGE,
   DISPLAY,
   APPEARANCE,
   EMBEDDED_BROWSER,
@@ -40,7 +40,8 @@ const LOCAL_ONLY_PAGES: ReadonlySet<string> = new Set(['projects', 'devices', 'a
 export class EditorState {
   readonly local: boolean;
   readonly pages: readonly SettingsPage[];
-  page = SESSIONS_PAGE;
+  /** The page shown; Settings opens on the project's General page (`generalPage`) once the settings are read. */
+  page = 'sessions';
   /** The unsaved settings.json, or null when there are no unsaved changes. */
   draft: JsonObject | null = null;
   /** The file version the draft started from, null for a missing file. */
@@ -92,6 +93,9 @@ export class EditorState {
   /** The projects the list shows, in the selector's order. */
   shownProjects: () => readonly string[] = () => [];
 
+  /** The name of the environment the page serves while the page reaches two or more, which Settings' title names; null with one. */
+  environmentLabel: () => string | null = () => null;
+
   /** A project the list shows, as its tile draws it, for a page whose settings name no projects, as a paired device's. */
   listedProject: (key: string) => ProjectLook | null = () => null;
 
@@ -99,27 +103,35 @@ export class EditorState {
   picked: string | null = null;
 
   /**
-   * The projects Settings' picker offers: on this computer, those the list shows that the settings being edited name, else every one they name;
-   * on a paired device, those the list shows.
+   * The projects Settings' picker offers: on this computer, every one the settings being edited name, whatever the list's filter shows; on a
+   * paired device, which reads no `projects`, those the list shows.
    */
   get projectChoices(): string[] {
-    const shown = this.shownProjects();
-
-    if (!this.local) {
-      return [...shown];
-    }
-
-    const keys = this.projectKeys;
-    const both = shown.filter((key) => keys.includes(key));
-
-    return both.length > 0 ? both : keys;
+    return this.local ? this.projectKeys : [...this.shownProjects()];
   }
 
-  /** The one project Settings edits: the picked one while it is offered, else the first offered; null with none. */
+  /** The one project Settings edits: the picked one while it is offered, else the first the list shows, else the first offered; null with none. */
   get project(): string | null {
     const choices = this.projectChoices;
 
-    return this.picked !== null && choices.includes(this.picked) ? this.picked : (choices[0] ?? null);
+    return this.picked !== null && choices.includes(this.picked) ? this.picked : (this.shownProjects().find((key) => choices.includes(key)) ?? choices[0] ?? null);
+  }
+
+  /** Whether `page` exists in the settings being edited: an entry's page while its entry does, and any page of no entry. */
+  holds(page: string): boolean {
+    const entries: Array<[string, () => readonly string[]]> = [
+      ['project:', () => this.projectKeys],
+      ['source:', () => this.sourceNames],
+      ['schedule:', () => this.scheduleNames],
+      ['playbook:', () => this.playbookNames],
+      ['namespace:', () => this.namespaces],
+    ];
+
+    return entries.every(([prefix, names]) => {
+      const name = named(page, prefix);
+
+      return name === null || names().includes(name);
+    });
   }
 
   /** Whether an entry belongs to the project Settings edits; one that names no project, or any entry with no project edited, does. */
@@ -298,9 +310,37 @@ export function typeNewName(state: EditorState, part: NamePart, text: string): v
   pageOf(state, state.page)?.name?.(state, part, text);
 }
 
-/** The navigation, in the order a ticket takes: its source, its playbook, the schedules that start playbooks; then the app's own pages. */
+/** The navigation: the pages of the project the picker chooses, then the pages for every project, then the app's own pages. */
 export function nav(state: EditorState): NavCategory[] {
-  return (['Work', 'App'] as const).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).flatMap((entry) => entry.entry(state) ?? []) }));
+  return (['Project', 'All projects', 'App'] as const satisfies readonly Category[]).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).flatMap((entry) => entry.entry(state) ?? []) }));
+}
+
+/**
+ * The project's General page, which Settings opens on and shows after an entry is removed; Repositories on a paired device, which has none, and
+ * Sessions while the settings name no project, as when settings.json cannot be read.
+ */
+export function generalPage(state: EditorState): string {
+  const project = state.project;
+
+  return !state.local ? 'repos' : project !== null ? `project:${project}` : 'sessions';
+}
+
+/**
+ * The page for the project just picked in place of `page`, so a pick never moves elsewhere: General or Repositories stay, a source, playbook or
+ * schedule gives way to the new project's first of that list, or its New page with none, and a page of no project stays.
+ */
+export function pageForProject(state: EditorState, page: string): string {
+  const project = state.project;
+
+  if (named(page, 'project:') !== null && project !== null) return `project:${project}`;
+
+  const first = (names: readonly string[], prefix: string, empty: string): string => (named(page, prefix) !== null && !names.includes(named(page, prefix)!) ? (names[0] === undefined ? empty : `${prefix}${names[0]}`) : page);
+
+  if (named(page, 'source:') !== null) return first(state.sourceNames, 'source:', 'new-source');
+  if (named(page, 'schedule:') !== null) return first(state.scheduleNames, 'schedule:', 'new-schedule');
+  if (named(page, 'playbook:') !== null || named(page, 'namespace:') !== null) return state.holds(page) ? page : (state.playbookNames[0] === undefined ? 'new-playbook' : `playbook:${state.playbookNames[0]}`);
+
+  return page;
 }
 
 /**
@@ -325,7 +365,7 @@ export function bar(state: EditorState): BarView {
     : state.value === null
       ? 'settings.json cannot be read'
       : [...(state.dirty ? ['Unsaved changes'] : state.saved ? ['Saved'] : []), ...(count === 0 ? [] : [count === 1 ? '1 error' : `${count} errors`])].join(' · ');
-  const warning = state.changedOnDisk ? 'settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.' : null;
+  const warning = state.changedOnDisk ? 'settings.json changed on disk, so your changes cannot be saved. Discard them to load it.' : null;
 
   const buttons = state.dirty || state.changedOnDisk || state.saving;
   const shown = buttons || status !== '' || warning !== null || state.warnings.length > 0 || state.barErrors.length > 0;
@@ -335,4 +375,9 @@ export function bar(state: EditorState): BarView {
 
 export function pageView(state: EditorState): PageView {
   return (pageOf(state, state.page) ?? SESSIONS).view(state, state.page);
+}
+
+/** Whether the page shown belongs to the project Settings edits, so the bar names the project before it: not New project, nor a page for every project. */
+export function projectPage(state: EditorState): boolean {
+  return state.project !== null && state.page !== 'new-project' && pageOf(state, state.page)?.category === 'Project';
 }

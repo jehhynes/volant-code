@@ -166,7 +166,7 @@ describe('Settings sources', () => {
     entry('GitHub').click();
     await settle();
 
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('GitHub');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('GitHub');
     expect(headings()).toEqual(['Connection', 'Work', 'Advanced']);
     expect(texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)')).toEqual(['Repository', 'Logins', 'Require assignee', 'Wait for blockers', 'Include closed issues', 'Project owner', 'Project number', 'Status field', 'Assigned statuses', 'Namespace', 'Triage playbook', 'Worktree setup prompt', 'Ignored folders to show', 'Poll every']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Roles file, Branch pattern, gh path, Page limit');
@@ -195,7 +195,7 @@ describe('Settings sources', () => {
     kind.value = 'zoho';
     kind.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('personal (Zoho Desk)');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('personal (Zoho Desk)');
     expect(headings()).toEqual(['Connection', 'Work', 'Advanced']);
     expect(host.querySelector('[data-path="sources.personal.orgId"]')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
@@ -209,7 +209,7 @@ describe('Settings sources', () => {
 
     entry('+ New Zoho Desk source').click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Zoho Desk');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Zoho Desk');
     expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')?.textContent).toBe('sources.zoho.orgId must be set to the Desk organization ID, as a string.');
     expect(entry('Zoho Desk').querySelector('.settings-errors')).not.toBeNull();
     expect(entry('Zoho Desk').querySelector('.settings-nav-note')?.textContent).toBe('Off');
@@ -217,7 +217,7 @@ describe('Settings sources', () => {
 
     host.querySelector<HTMLButtonElement>('.settings-page-end button')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
     expect(texts('.settings-nav-entry .settings-nav-label')).toContain('+ New Zoho Desk source');
     expect(host.querySelector('.settings-bar')).toBeNull();
 
@@ -249,7 +249,7 @@ describe('Settings sources', () => {
     entry('+ New source').click();
     await settle();
 
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('New source');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('New source');
     expect([...host.querySelectorAll<HTMLOptionElement>('#settings-new-kind option')].map((one) => one.value)).toEqual(['github', 'zoho', 'forum']);
     expect(host.querySelector('[data-path="new-name"] .settings-field-error')).toBeNull();
 
@@ -277,7 +277,7 @@ describe('Settings sources', () => {
     kind.dispatchEvent(new Event('change', { bubbles: true }));
     create();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('widgets-dashboard (Forum)');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('widgets-dashboard (Forum)');
     expect((posts.at(-1)!.body['settings'] as { sources: Record<string, unknown> }).sources['widgets-dashboard']).toEqual({ kind: 'forum' });
   });
 });

@@ -8,12 +8,13 @@ import type { EditorState } from './settingsModel.js';
  * `source:<name>`, and its New pages.
  */
 export interface SettingsPage {
-  category: 'Work' | 'App';
+  /** The navigation's section: the project the picker chooses, every project, or the app. */
+  category: Category;
   /** Its page, or a list's navigation group. */
   key: string;
   /** Whether it shows `page`. */
   holds(page: string): boolean;
-  /** Its navigation entry: an item, or a list's group; null for pages reached from elsewhere, as Project settings is from the list's title. */
+  /** Its navigation entry: an item, or a list's group; null for a page with no entry, as General while the settings name no project. */
   entry(state: EditorState): NavEntry | null;
   /** The pages it offers whose fields show settings errors; none for the playbooks, whose pages place their own. */
   pages?(state: EditorState): string[];
@@ -41,8 +42,10 @@ export interface SettingsPage {
 
 export type NamePart = 'name' | 'kind' | 'namespace';
 
-/** A page of no list: its fields, under its title and the line saying what it is for. */
-export function fixedPage(category: SettingsPage['category'], key: string, title: string, lede: string, sections: (state: EditorState) => Section[], owns: readonly string[] = []): SettingsPage {
+export type Category = 'Project' | 'All projects' | 'App';
+
+/** A page of no list: its fields, with its title and the line saying what it is for. */
+export function fixedPage(category: Category, key: string, title: string, lede: string, sections: (state: EditorState) => Section[], owns: readonly string[] = []): SettingsPage {
   return {
     category,
     key,
@@ -81,9 +84,9 @@ function settingsPages(state: EditorState): string[] {
   return state.pages.flatMap((entry) => entry.pages?.(state) ?? []);
 }
 
-/** Every settings field path, with the page that shows it. */
+/** Every settings field path, and each path a block shows the errors of, with the page that shows it. */
 export function settingsPaths(state: EditorState): Array<{ path: string; page: string }> {
-  return settingsPages(state).flatMap((page) => pageSections(state, page).flatMap((section) => section.fields.map((field) => ({ path: field.path, page }))));
+  return settingsPages(state).flatMap((page) => pageSections(state, page).flatMap((section) => [...section.fields.map((field) => field.path), ...(section.errorPaths ?? [])].map((path) => ({ path, page }))));
 }
 
 /**
@@ -94,8 +97,8 @@ export function errorField(issue: Issue, paths: readonly string[]): string | nul
   const parts = issue.path.split('.');
   const entry = (parts[0] === 'sources' || parts[0] === 'schedules' || parts[0] === 'projects') && parts.length >= 2;
 
-  // A project's issue on a key no field edits, such as managedBy, shows on its page's first field.
-  const project = parts[0] === 'projects' && parts.length >= 2 ? paths.find((path) => path.startsWith(`projects.${parts[1]}.`)) : undefined;
+  // A project's issue inside a path its page shows, such as managedBy.id, shows there; one on a key no row shows, on its page's first field.
+  const project = parts[0] === 'projects' && parts.length >= 2 ? (paths.find((path) => issue.path.startsWith(`${path}.`)) ?? paths.find((path) => path.startsWith(`projects.${parts[1]}.`))) : undefined;
 
   return paths.find((path) => path === issue.path || (entry && path.startsWith(`${issue.path}.`))) ?? project ?? null;
 }
@@ -169,7 +172,7 @@ export interface NavEntry {
 
 /** A labelled part of the navigation. */
 export interface NavCategory {
-  label: string;
+  label: Category;
   entries: NavEntry[];
 }
 
@@ -259,7 +262,6 @@ export interface PageButton {
   disabled?: boolean;
 }
 
-/** One page: its title, the file it edits, its buttons, notes, the errors that name no field, a message in place of fields, and the sections. */
 /** A New page's name fields and the name's error, shown once a name is typed or Create was pressed; a source's has a kind of `kinds` too. */
 export interface NewNameView {
   label: string;
@@ -274,15 +276,15 @@ export interface NewNameView {
   namespaces?: readonly string[];
 }
 
+/** One page: its title, what it is for, its buttons, its warnings, the errors that name no field, a message in place of fields, and the sections. */
 export interface PageView {
   newName?: NewNameView;
   table?: PlaybookTable;
   title: string;
-  /** One line under the title saying what the page is for, or null. */
+  /** What the page is for, behind the info icon beside its title in the bar, or null. */
   lede: string | null;
   buttons: PageButton[];
-  /** Plain facts about the page, shown before its notes, which warn. */
-  details?: string[];
+  /** Warnings that ask for the operator's action, in the warning colour; a fact is a row and an explanation an info icon's help. */
   notes: string[];
   errors: string[];
   message: string | null;

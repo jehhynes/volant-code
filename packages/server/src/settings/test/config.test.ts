@@ -405,8 +405,8 @@ describe('saveSettings', () => {
   it('refuses a file changed since it was read, and invalid settings, leaving the file alone', () => {
     write(settingsFile(), '{}');
 
-    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'], version: null });
-    expect(saveSettings(configDir(), { triage: {} }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, null, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'], version: null });
     expect(saveSettings(configDir(), { triage: { timeoutSeconds: 0 } }, fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: ['triage.timeoutSeconds must be a whole number of at least 1.'], version: null });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
   });

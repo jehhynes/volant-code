@@ -114,10 +114,10 @@ describe('Settings playbooks', () => {
   it('nests each namespace with its playbooks under Playbooks, then New playbook, marking an entry it cannot read on every group around it', async () => {
     await open();
 
-    // Playbooks starts closed under Work, counting its playbooks and carrying the error mark of the one it cannot read.
+    // Playbooks starts closed in the project's section, counting its playbooks and carrying the error mark of the one it cannot read.
     const playbooks = host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="playbooks"]')!;
 
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
+    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
     expect(playbooks.getAttribute('aria-expanded')).toBe('false');
     expect(playbooks.querySelector('.settings-nav-count')?.textContent).toBe('3');
     expect(playbooks.querySelector('.settings-errors')).not.toBeNull();
@@ -129,13 +129,13 @@ describe('Settings playbooks', () => {
     // A namespace opens its table and its playbooks under it; pressed again there, it closes and the table stays.
     entry('dev').click();
     await settle();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev playbooks');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev playbooks');
     expect(texts('.settings-nav-children[aria-label="dev"] .settings-nav-label')).toEqual(['build', 'triage']);
     expect(entry('dev').classList.contains('current')).toBe(true);
     entry('dev').click();
     await settle();
     expect(host.querySelector('.settings-nav-children[aria-label="dev"]')).toBeNull();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev playbooks');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev playbooks');
     expect(entry('broken').querySelector('.settings-errors')).not.toBeNull();
     expect(entry('ops').querySelector('.settings-errors')).not.toBeNull();
     expect(entry('build').querySelector('.settings-errors')).toBeNull();
@@ -165,10 +165,10 @@ describe('Settings playbooks', () => {
     entry('build').click();
     await settle();
 
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Harness and model', 'Permission mode', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Harness and model', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
@@ -314,22 +314,22 @@ describe('Settings playbooks', () => {
     entry('dev').click();
     await settle();
 
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev playbooks');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev playbooks');
     expect(texts('.settings-table thead tr:first-child th')).toEqual(['', 'Start', 'Reports', '']);
-    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto', 'Needs worktree', 'Done', 'Approval', 'Publishes', 'Worktree', 'Playbook', 'Rate priority']);
+    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto-start', 'Needs a worktree', 'Done', 'Approval', 'Approve publishes', 'Worktree', 'Playbook', 'Rate priority']);
 
     const row = (name: string) => host.querySelector(`tbody[data-playbook="${name}"]`)!;
     const box = (name: string, label: string) => row(name).querySelector<HTMLInputElement>(`input[aria-label$=": ${label}"]`);
 
-    expect(box('dev:triage', 'Auto')).toBeNull();
+    expect(box('dev:triage', 'Auto-start')).toBeNull();
     expect(box('dev:build', 'Rate priority')).toBeNull();
-    expect(box('dev:build', 'Publishes')!.checked).toBe(true);
+    expect(box('dev:build', 'Approve publishes')!.checked).toBe(true);
 
     box('dev:build', 'Approval')!.click();
     await settle();
-    expect(box('dev:build', 'Publishes')!.checked).toBe(false);
-    expect(box('dev:build', 'Publishes')!.disabled).toBe(true);
-    box('dev:build', 'Needs worktree')!.click();
+    expect(box('dev:build', 'Approve publishes')!.checked).toBe(false);
+    expect(box('dev:build', 'Approve publishes')!.disabled).toBe(true);
+    box('dev:build', 'Needs a worktree')!.click();
     box('dev:triage', 'Rate priority')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toMatchObject({ reports: ['done'], requiresWorktree: true });
@@ -338,7 +338,7 @@ describe('Settings playbooks', () => {
 
     row('dev:triage').querySelector<HTMLButtonElement>('button.link')!.click();
     await settle();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:triage');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:triage');
   });
 
   it('New playbook takes a namespace and a name, keeps its fields out of the file until Create, and Delete asks naming the open work items', async () => {
@@ -365,25 +365,26 @@ describe('Settings playbooks', () => {
     type('#settings-new-name', 'review');
     press('Create');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:review');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:review');
     expect(checked().playbooks['dev:review']).toEqual({ description: 'Review it', autoStart: false, requiresWorktree: false, template: '' });
 
     entry('build').click();
     await settle();
-    press('Remove playbook');
+    press('Remove playbook…');
     await settle();
     expect(host.querySelector('.settings-ask .dialog-title')?.textContent).toBe('Remove playbook dev:build?');
     expect(host.querySelector('.settings-ask .dialog-detail')?.textContent).toBe('2 open work items use it. Save removes it from settings.json.');
     press('Cancel');
     await settle();
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');
-    expect(document.activeElement?.textContent).toBe('Remove playbook');
-    press('Remove playbook');
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
+    expect(document.activeElement?.textContent).toBe('Remove playbook…');
+    press('Remove playbook…');
     await settle();
     [...host.querySelectorAll<HTMLButtonElement>('.settings-ask button')].find((one) => one.textContent === 'Remove')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
-    expect(document.activeElement).toBe(host.querySelector('.settings-page-title h2'));
+    // The project's General page shows, Sessions while the settings name no project.
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
+    expect(document.activeElement).toBe(host.querySelector('.settings-page-heading'));
     expect('dev:build' in checked().playbooks).toBe(false);
   });
 });

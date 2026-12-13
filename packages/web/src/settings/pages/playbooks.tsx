@@ -66,9 +66,9 @@ const REPORT_FIELDS: ReadonlyArray<{ kind: string; label: string; help: string }
 /** The reports a task playbook can list. */
 const REPORT_KINDS = REPORT_FIELDS.map((report) => report.kind);
 
-const AUTO_START_HELP = 'Start the session after triage, unless nothing is newer than the ticket’s earlier work item. When off, the work item waits in Not started for you to start it.';
+const AUTO_START_HELP = 'Start the session after triage while its project’s auto-start is on. A ticket worked before starts only when it has activity newer than its earlier work item. When off, the work item waits in Not started for you to start it.';
 const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s worktree setup prompt first. When off, run in the folder of the ticket’s repository.';
-const FOCUS_HELP = 'The page an item window opens for this playbook’s work, at the earliest comment there that asks for it.';
+const FOCUS_HELP = 'The page the work item’s Read first link opens for this playbook’s work, at the earliest comment there that asks for it.';
 const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Rework also counts the ticket’s earlier work items with these playbooks.';
 const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you publish it yourself, such as by pasting a reply, and Approve finishes up.';
 const RATES_HELP = 'Triage stores urgency (its immediacy field) and severity, which these instructions must define. When off, it stores neither.';
@@ -215,14 +215,14 @@ function tableColumns(playbooks: readonly PlaybookFields[]): TableColumn[] {
   const columns: TableColumn[] = [];
 
   if (kinds.has('task')) {
-    columns.push({ path: 'autoStart', label: 'Auto', help: AUTO_START_HELP, group: 'Start' });
-    columns.push({ path: 'requiresWorktree', label: 'Needs worktree', help: REQUIRES_WORKTREE_HELP, group: 'Start' });
+    columns.push({ path: 'autoStart', label: 'Auto-start', help: AUTO_START_HELP, group: 'Start' });
+    columns.push({ path: 'requiresWorktree', label: 'Needs a worktree', help: REQUIRES_WORKTREE_HELP, group: 'Start' });
 
     for (const report of REPORT_FIELDS) {
       columns.push({ path: `reports.${report.kind}`, label: report.label, help: report.help, group: 'Reports' });
 
       if (report.kind === 'approval') {
-        columns.push({ path: 'approvalSends', label: 'Publishes', help: APPROVAL_SENDS_HELP, group: 'Reports' });
+        columns.push({ path: 'approvalSends', label: 'Approve publishes', help: APPROVAL_SENDS_HELP, group: 'Reports' });
       }
     }
   }
@@ -363,8 +363,8 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
       kind: 'select',
       help: 'A triage playbook holds a source’s classifier instructions and is never chosen for work.',
       options: [
-        { value: 'task', label: 'task' },
-        { value: 'triage', label: 'triage' },
+        { value: 'task', label: 'Task' },
+        { value: 'triage', label: 'Triage' },
       ],
     },
   ];
@@ -400,12 +400,12 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   const modes = declared?.permissionModes ?? [];
 
   // Each on/off setting is a switch row with its description, as on every other page.
-  fields.push({ path: 'autoStart', label: 'Start automatically', kind: 'boolean', help: AUTO_START_HELP });
+  fields.push({ path: 'autoStart', label: 'Auto-start', kind: 'boolean', help: AUTO_START_HELP });
   fields.push({ path: 'requiresWorktree', label: 'Needs a worktree', kind: 'boolean', help: REQUIRES_WORKTREE_HELP });
   fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
 
   if (playbook.reports.includes('approval')) {
-    fields.push({ path: 'approvalSends', label: 'Approve publishes the work', kind: 'boolean', help: APPROVAL_SENDS_HELP });
+    fields.push({ path: 'approvalSends', label: 'Approve publishes', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 
   fields.push({ path: 'model', label: 'Harness and model', kind: 'model', help: 'The harness this playbook’s sessions run in, and its model, effort and speed. Each part left to the default follows it.', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
@@ -523,7 +523,7 @@ export function setPlaybook(current: EditorState | null, name: string, changeOf:
 }
 
 export const PLAYBOOKS: SettingsPage = {
-  category: 'Work',
+  category: 'Project',
   key: 'playbooks',
   holds: (page) => page === 'new-playbook' || named(page, 'playbook:') !== null || named(page, 'namespace:') !== null,
   entry: (state) => {
@@ -614,7 +614,7 @@ function playbookPage(state: EditorState, name: string): PageView {
     return { title: name, lede: null, buttons: [], errors: [], message: 'This playbook no longer exists.', ...blank };
   }
 
-  const buttons: PageButton[] = [{ command: 'delete', label: 'Remove playbook', danger: true }];
+  const buttons: PageButton[] = [{ command: 'delete', label: 'Remove playbook…', danger: true }];
   const issues = playbookIssues(state, name);
   const read = readPlaybook(state.playbookEntry(name));
 

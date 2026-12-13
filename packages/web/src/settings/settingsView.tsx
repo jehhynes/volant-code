@@ -13,9 +13,10 @@ import { BrowserBlock } from './pages/browser.js';
 import { HARNESSES_PAGE, HarnessCard, HarnessHead } from './pages/harnesses.js';
 import { isPhone } from '../shell/layout.js';
 import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
-import { LinksBlock, ProjectLinkBlock, type LinkState } from './pages/links.js';
+import { LinksBlock, type LinkState } from './pages/links.js';
+import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
-import { EnvironmentRow } from './pages/environmentRow.js';
+import { EnvironmentBlock } from './pages/environmentRow.js';
 import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
 import { environmentName } from '../connection/environment.js';
@@ -26,11 +27,12 @@ import { ProjectTile } from '../list/projectsMenu.js';
 import type { ProjectLook } from '../list/listState.js';
 import { tileLetter } from '@volant/shared/list/workLook';
 import { Menu } from '../shell/menu.js';
-import { bar, EditorState, nav, pageView } from './settingsModel.js';
+import { bar, EditorState, nav, pageView, projectPage } from './settingsModel.js';
+import { HelpTip } from './helpTip.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
-type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean };
+type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean };
 
 /** What Settings shows besides the editor's state: whether it is open, which half a phone shows, and what the operator opened. */
 export interface View {
@@ -74,7 +76,6 @@ export interface Handlers {
   addSource(kind: string): void;
   editName(part: NamePart, text: string): void;
   save(): void;
-  saveStay(): void;
   discard(): void;
   answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'sign-out'): void;
   /** The new key typed in Rename key's dialog. */
@@ -96,8 +97,6 @@ export interface Handlers {
   cancelDeviceName(): void;
   /** Turns a device on or off, by its ID. */
   enableDevice(id: string, enabled: boolean): void;
-  /** Copies the pairing address. */
-  copyAddress(): void;
   /** Devices' Pair an environment…: a new link code. */
   pairEnvironment(): void;
   /** Ends another environment's pairing, by its ID. */
@@ -122,8 +121,6 @@ export interface Handlers {
   removeBackground(scheme: BackgroundScheme): void;
   /** Detects every harness again, or only `harness`, and shows the result. */
   checkHarnesses(harness?: string): void;
-  /** Puts a harness's install, update or sign-in command on the clipboard. */
-  copyCommand(command: string): void;
   /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
   setShown(harness: string, map: 'models' | 'providers', key: string, shown: 'shown' | 'hidden' | null): void;
   /** Sets each path in the draft, or removes it where undefined, as a Harness and model selector writes its keys together. */
@@ -201,10 +198,10 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
       </div>
       {shown.buttons ? (
         <div class="settings-bar-buttons">
-          <button type="button" class="dialog-button danger" title="Drop every unsaved change and close settings" disabled={!shown.canDiscard} onClick={on.discard}>
+          <button type="button" class="dialog-button danger" title="Drop every unsaved change" disabled={!shown.canDiscard} onClick={on.discard}>
             Discard
           </button>
-          <button type="button" class="dialog-button primary" title="Save settings and close (Ctrl+S saves and stays open)" disabled={!shown.canSave} onClick={on.save}>
+          <button type="button" class="dialog-button primary" title="Save settings (Ctrl+S)" disabled={!shown.canSave} onClick={on.save}>
             Save
           </button>
         </div>
@@ -214,8 +211,8 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
 }
 
 /**
- * Settings sidebar header in `.side-head`: on a phone, inside a group, Back up its lists; then the title and the project picker. The Settings
- * index has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
+ * Settings sidebar header in `.side-head`: on a phone, inside a group, Back up its lists; then the title, naming the environment Settings edits
+ * while the page reaches two or more. The Settings index has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
  */
 export function renderSettingsSideHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (
@@ -228,8 +225,8 @@ export function renderSettingsSideHead(state: EditorState | null, view: View, on
       {/* Focusable, so the focus has a place while the index reads the settings. */}
       <h1 id="settings-title" class="settings-title" tabIndex={-1}>
         Settings
+        <EnvironmentLabel state={state} />
       </h1>
-      {state === null ? null : <ProjectPicker state={state} on={on} />}
     </div>
   );
 }
@@ -246,17 +243,49 @@ export function renderSettingsSideNav(state: EditorState | null, view: View, on:
   );
 }
 
-/** Settings main pane header in `#head`: on a phone Back to the Settings index, then the page title; outside a phone the index shows beside it. */
-export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
-  const page = state === null ? null : pageView(state);
+/** The environment Settings edits, after its title, while the page reaches two or more environments. */
+function EnvironmentLabel({ state }: { state: EditorState | null }) {
+  const environment = state?.environmentLabel() ?? null;
 
+  return environment === null ? null : <span class="settings-title-environment">{` · ${environment}`}</span>;
+}
+
+/**
+ * Settings main pane header in `#head`: on a phone Back to the Settings index; then on a project's page the project's tile and name, on a phone
+ * its tile alone; then the page title, with what the page is for behind an info icon. Outside a phone the index shows beside it.
+ */
+export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (
     <div class="settings-head settings-main-head" data-drill={view.drill} data-depth={view.navPath.length}>
       <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <span class="settings-title">{page?.title ?? 'Settings'}</span>
+      <PageTitle state={state} />
     </div>
+  );
+}
+
+/** The page's title in its bar: a project's page's project first, then the page's name and the info icon of what it is for. */
+function PageTitle({ state }: { state: EditorState | null }) {
+  const page = state === null ? null : pageView(state);
+  const look = state !== null && projectPage(state) ? projectLook(state, state.project!) : null;
+
+  return (
+    <>
+      {look === null ? null : (
+        <span class="settings-crumb" title={look.name}>
+          <ProjectTile project={look} size="menu" />
+          <span class="settings-crumb-name">{look.name}</span>
+          <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+        </span>
+      )}
+      <span class="settings-title">{page?.title ?? 'Settings'}</span>
+      {page?.lede == null ? null : (
+        <HelpTip id="settings-page-lede" label={page.title}>
+          {page.lede}
+        </HelpTip>
+      )}
+    </>
   );
 }
 
@@ -296,8 +325,8 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
           </button>
           <h1 id="settings-title" class="settings-title">
             Settings
+            <EnvironmentLabel state={state} />
           </h1>
-          {state === null ? null : <ProjectPicker state={state} on={on} />}
           <button type="button" class="icon settings-close" aria-label="Close settings" title="Close settings" onClick={on.close}>
             <span class="codicon codicon-close" aria-hidden="true"></span>
           </button>
@@ -307,6 +336,9 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
             {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
           </nav>
           <div class="settings-page">
+            <div class="settings-head settings-main-head">
+              <PageTitle state={state} />
+            </div>
             <div class="settings-page-inner">
               {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
             </div>
@@ -336,22 +368,32 @@ function projectLook(state: EditorState, key: string): ProjectLook {
 }
 
 /**
- * The project picker in Settings' title bar, a quiet chip like the work list's range and Projects: the project Settings edits, with its tile,
- * its name and a chevron, opening a menu of the projects it offers and, on this computer, New project…. On a paired device, nothing while it
- * offers one.
+ * The project picker heading the project's pages, a quiet chip like the work list's range and Projects: the project Settings edits, with its
+ * tile, its name and a chevron, opening a menu of the projects it offers and, on this computer, New project…. On a paired device with one
+ * project, the project's tile and name alone; with none, the section's name.
  */
-function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNode | null {
+function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNode {
   const choices = state.projectChoices;
   const picked = state.project;
 
-  if (picked === null || (choices.length < 2 && !state.local)) {
-    return null;
+  if (picked === null) {
+    return <h2 class="settings-nav-heading">Project</h2>;
   }
 
   const look = projectLook(state, picked);
   const name = look.name;
 
+  if (choices.length < 2 && !state.local) {
+    return (
+      <h2 class="settings-nav-project-name">
+        <ProjectTile project={look} size="menu" />
+        <span class="quiet-chip-label">{name}</span>
+      </h2>
+    );
+  }
+
   return (
+    <div class="settings-nav-project">
     <Menu
       as="span"
       class="menu-anchor settings-project-anchor"
@@ -405,6 +447,7 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
         </div>
       )}
     </Menu>
+    </div>
   );
 }
 
@@ -438,8 +481,8 @@ function Nav({ state, view, on }: { state: EditorState; view: View; on: Handlers
   return (
     <>
       {categories.map((category) => (
-        <div class="settings-nav-category">
-          <h2 class="settings-nav-heading">{category.label}</h2>
+        <div class="settings-nav-category" data-category={category.label}>
+          {category.label === 'Project' ? <ProjectPicker state={state} on={on} /> : <h2 class="settings-nav-heading">{category.label}</h2>}
           <div class="settings-nav-list">
             {category.entries.map((entry) => (
               <NavRow entry={entry} view={view} on={on} />
@@ -510,25 +553,27 @@ function NavButton({ entry, open, on }: { entry: NavEntry; open: boolean; on: Ha
   );
 }
 
+/**
+ * A page: its title, which the bar shows, kept here only for the focus and screen readers; its head's buttons, such as Create; its warnings and
+ * the errors that name no field; then its fields, and at its end the removal of its own entry.
+ */
 function Page({ state, page, view, on }: { state: EditorState; page: PageView; view: View; on: Handlers }) {
+  const head = page.buttons.filter((button) => button.danger !== true);
+
   return (
     <>
-      <div class="settings-page-head">
-        <div class="settings-page-title">
-          <h2 tabIndex={-1}>{page.title}</h2>
-          {page.lede === null ? null : <p class="settings-lede">{page.lede}</p>}
-        </div>
+      <h2 class="settings-page-heading settings-hidden-text" tabIndex={-1}>
+        {page.title}
+      </h2>
+      {head.length === 0 ? null : (
         <div class="settings-buttons">
-          {page.buttons.filter((button) => button.danger !== true).map((button) => (
+          {head.map((button) => (
             <button type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} title={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
         </div>
-      </div>
-      {page.details?.map((detail) => (
-        <p class="settings-detail">{detail}</p>
-      ))}
+      )}
       {page.notes.map((note) => (
         <p class="settings-note">{note}</p>
       ))}
@@ -564,7 +609,9 @@ function JoinBlock({ joins, on }: { joins: readonly ProjectJoin[]; on: Handlers 
         <div class="settings-row join-row" data-key={one.key}>
           <div class="join-row-text">
             <span class="settings-label">{one.name}</span>
-            <span class="settings-help">{`${one.key}, managed by ${one.machine}`}</span>
+            <span class="settings-help">
+              <code>{one.key}</code>, managed by {one.machine}
+            </span>
           </div>
           <button type="button" class="dialog-button" data-action="join-project" onClick={() => on.button({ command: 'join-project', label: 'Join', argument: one.key })}>
             Join
@@ -602,9 +649,9 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {rows}
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
-          {section.block === 'project-link' && section.project !== undefined ? <ProjectLinkBlock links={view.links} project={section.project} on={on} /> : null}
+          {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
           {section.block === 'join' ? <JoinBlock joins={joinable(state)} on={on} /> : null}
-          {section.block === 'environment' && view.machine !== null ? <EnvironmentRow machine={shownMachine(state, view.machine())} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
+          {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
@@ -669,7 +716,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
           </>
         }
       >
-        <p class="dialog-detail">Settings on this machine no longer lists {ask.name}. Its done work stays stored. Remove its sources, repositories, playbooks and schedules first.</p>
+        <p class="dialog-detail">Removes it from settings.json on this environment; its done work stays stored.{ask.saves ? ' Your other changes are saved first.' : ''}</p>
         {ask.error === null ? null : (
           <p class="dialog-error" role="alert">
             {ask.error}
@@ -699,7 +746,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
           </>
         }
       >
-        <p class="dialog-detail">Machines that share this key stop sharing it. Its tickets and settings take the new key on this machine only.</p>
+        <p class="dialog-detail">Environments that share this key stop sharing it. Its tickets and settings take the new key on this environment only.{ask.saves ? ' Your other changes are saved first.' : ''}</p>
         <div class="dialog-field">
           <label class="dialog-label" for="settings-rename-key">
             New key

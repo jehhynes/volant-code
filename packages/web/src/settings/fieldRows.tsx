@@ -45,6 +45,27 @@ export function Caption({ id, label, help, labelFor, required = false, inline = 
   );
 }
 
+/**
+ * A row of a value that is not typed in: its label and help, the value (monospace for a key, an ID or a path, in the warning colour where it
+ * asks for action), then the actions on it, such as Rename… or Copy, and its errors under both.
+ */
+export function ValueRow({ id, label, help, value, mono = false, warning = false, errors = [], children }: { id: string; label: string; help: ComponentChildren; value: ComponentChildren; mono?: boolean; warning?: boolean; errors?: readonly string[]; children?: ComponentChildren }) {
+  return (
+    <div class="settings-row value-row" data-key={id}>
+      <Caption id={id} label={label} help={help} />
+      <div class="settings-input settings-value">
+        {value === null ? null : <span class={`settings-value-text${mono ? ' mono' : ''}${warning ? ' warning' : ''}`}>{value}</span>}
+        {children}
+      </div>
+      {errors.length === 0 ? null : (
+        <div class="settings-row-errors">
+          <Errors errors={errors} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Errors({ errors }: { errors: readonly string[] }) {
   return (
     <>
@@ -254,9 +275,9 @@ function KeyInput({ field, id, described, value, on }: { field: Field; id: strin
   );
 }
 
-/** What an empty field shows: its hint, such as an example or where its value comes from, else its default. */
+/** What an empty field shows: its hint, such as an example or where its value comes from, else its default, a number's as the number alone. */
 function hintOf(field: Field): string | undefined {
-  return field.hint ?? (field.placeholder === undefined ? undefined : `Default: ${field.placeholder}`);
+  return field.hint ?? (field.placeholder === undefined ? undefined : field.kind === 'integer' || field.kind === 'letter' ? field.placeholder : `Default: ${field.placeholder}`);
 }
 
 const KIND_FIELD: Field = { path: 'new-kind', label: 'Kind', kind: 'select', help: 'The plugin that reads the source. A second source of one kind, such as another GitHub repository, needs a name of its own.' };

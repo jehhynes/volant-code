@@ -6,6 +6,7 @@ import { ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY } from '@volant/domain
 import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
 import { GENERATIONS, type Generations, type ShownModel } from '@volant/shared/models';
 import { timeAt } from '@volant/shared/time';
+import { CopyValue } from '../../dialogs/copyValue.js';
 import { HarnessMark } from '../../shell/harnessIcons.js';
 import { FieldRow, inputId } from '../fieldRows.js';
 import { DefaultChoiceRow, FieldRows } from '../modelRow.js';
@@ -25,8 +26,6 @@ export interface HarnessesView {
   /** Whether a status read or Refresh is in flight. */
   busy: boolean;
   error: string | null;
-  /** The command Copy last put on the clipboard, and whether the browser allowed it. */
-  copied: { command: string; ok: boolean } | null;
   /**
    * The harnesses a save changed a setting of that detection reads, by the `checkedAt` they had then: each shows Checking until a read gives
    * a newer result, since the server detects it again once it reads the file.
@@ -34,7 +33,7 @@ export interface HarnessesView {
   awaiting: Map<string, { checkedAt: number | null; seq: number }>;
 }
 
-export const NO_HARNESSES = (): HarnessesView => ({ states: null, busy: false, error: null, copied: null, awaiting: new Map() });
+export const NO_HARNESSES = (): HarnessesView => ({ states: null, busy: false, error: null, awaiting: new Map() });
 
 /** Whether `page` is the harnesses' page or a harness's own. */
 export const isHarnessPage = (page: string): boolean => page === HARNESSES_PAGE || page.startsWith(PREFIX);
@@ -43,6 +42,9 @@ export const isHarnessPage = (page: string): boolean => page === HARNESSES_PAGE 
 export const harnessPage = (id: string): string => `${PREFIX}${id}`;
 
 const LABELS: Record<HarnessStatus, string> = { checking: 'Checking…', ready: 'Ready', 'not-found': 'Not found', outdated: 'Outdated', 'signed-out': 'Signed out', off: 'Off', error: 'Error' };
+
+/** What a status means for starts, the status label's tooltip, where it is not plain. */
+const MEANS: Partial<Record<HarnessStatus, string>> = { off: 'Not offered anywhere; its settings are kept.', 'signed-out': 'Offered with a warning; unattended starts wait.', outdated: 'Not offered for new sessions; running ones continue.' };
 
 /** Whether a start may pick a harness of this status by hand (domain `startAllowed`'s manual rule). */
 const offered = (status: HarnessStatus): boolean => status === 'ready' || status === 'signed-out' || status === 'checking';
@@ -115,10 +117,10 @@ function harnessSections(state: EditorState, page: string): Section[] {
   ];
 }
 
-const LEDE = 'The programs that run sessions on this computer, what Volant Code found of each, and their settings.';
+const LEDE = 'The programs that run sessions in this environment, what Volant Code found of each, and their settings.';
 
 export const HARNESSES: SettingsPage = {
-  category: 'Work',
+  category: 'All projects',
   key: HARNESSES_PAGE,
   owns: ['models', 'harnesses'],
   holds: isHarnessPage,
@@ -161,7 +163,7 @@ export function HarnessHead({ state, section, view, on }: { state: EditorState; 
       {field === undefined ? null : <DefaultChoiceRow state={state} shown={field} on={on} />}
       {chosen === undefined || status === null || offered(status) ? null : (
         <p class="settings-help settings-harness-warning-line" data-key="harness-default-warning">
-          <span class="settings-harness-warning">{shownReason(state, chosen) ?? `${harnessName(state, chosen)} cannot run.`}</span> New sessions fall back to another harness.{' '}
+          <span class="settings-harness-warning">{shownReason(state, chosen) ?? `${harnessName(state, chosen)} cannot run.`}</span>{' '}
           <button type="button" class="settings-link" onClick={() => on.navigate(harnessPage(chosen))}>
             Open its settings
           </button>
@@ -196,19 +198,9 @@ function Checked({ state, harness, on }: { state: EditorState; harness?: string;
 
 const WHERE: Record<NonNullable<HarnessState['found']>, string> = { override: 'at your path', path: 'found on PATH', location: 'found in its usual folder' };
 
-/** A command with Copy, which says Copied, or that the browser refused. */
-function Command({ command, state, on }: { command: string; state: EditorState; on: Handlers }) {
-  const copied = state.harnessStatus.copied;
-
-  return (
-    <span class="settings-harness-command">
-      <code>{command}</code>
-      <button type="button" class="dialog-button" title="Copy the command" onClick={() => on.copyCommand(command)}>
-        <span aria-live="polite">{copied?.command === command && copied.ok ? 'Copied' : 'Copy'}</span>
-      </button>
-      {copied?.command === command && !copied.ok ? <span class="settings-field-error">The browser did not allow the clipboard. Select the command and copy it.</span> : null}
-    </span>
-  );
+/** A command to run, with Copy. */
+function Command({ command }: { command: string }) {
+  return <CopyValue value={command} label="the command" />;
 }
 
 function Fact({ label, children }: { label: string; children: ComponentChildren }) {
@@ -221,7 +213,7 @@ function Fact({ label, children }: { label: string; children: ComponentChildren 
 }
 
 /** What detection found of a harness, as the card's rows for its status, with the commands and buttons that fix what keeps it from running. */
-function Facts({ state, id, status, found, on }: { state: EditorState; id: string; status: HarnessStatus; found: HarnessState; on: Handlers }) {
+function Facts({ state, id, status, found }: { state: EditorState; id: string; status: HarnessStatus; found: HarnessState }) {
   const name = found.program.name;
   const onComputer = state.local ? null : <span class="settings-help">Set its path on the computer itself.</span>;
   const program = (
@@ -246,7 +238,7 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
             <a href={install.url} target="_blank" rel="noreferrer">
               {install.url}
             </a>
-            {install.command === undefined ? null : <Command command={install.command} state={state} on={on} />}
+            {install.command === undefined ? null : <Command command={install.command} />}
           </Fact>
         </>
       );
@@ -257,12 +249,11 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
           <Fact label="Version">
             <span class="settings-harness-warning">
               {found.version} is older than {found.minVersion}, which Volant Code needs.
-            </span>{' '}
-            Not offered for new sessions; running ones continue.
+            </span>
           </Fact>
           {found.program.update === undefined ? null : (
             <Fact label="Update">
-              <Command command={found.program.update} state={state} on={on} />
+              <Command command={found.program.update} />
             </Fact>
           )}
           {program}
@@ -286,8 +277,8 @@ function Facts({ state, id, status, found, on }: { state: EditorState; id: strin
           <Fact label="Sign-in">
             {status === 'signed-out' ? (
               <>
-                <span class="settings-harness-warning">Signed out.</span> Offered with a warning; unattended starts wait.
-                {found.program.signIn === undefined ? null : <Command command={found.program.signIn} state={state} on={on} />}
+                <span class="settings-harness-warning">Signed out.</span>
+                {found.program.signIn === undefined ? null : <Command command={found.program.signIn} />}
               </>
             ) : signedIn === true ? (
               found.signIn === null ? 'Signed in' : `Signed in · ${found.signIn}`
@@ -323,7 +314,11 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
     <>
       <HarnessMark harness={id} mark={found?.mark} class="harness settings-harness-mark" />
       <span class="settings-harness-name">{name}</span>
-      {status === null ? null : <span class={`settings-harness-status ${status}`}>{LABELS[status]}</span>}
+      {status === null ? null : (
+        <span class={`settings-harness-status ${status}`} title={MEANS[status]}>
+          {LABELS[status]}
+        </span>
+      )}
       {version === null || status === 'off' || status === 'not-found' ? null : <span class="settings-harness-version">{version}</span>}
       {errors ? <span class="settings-harness-error-mark" title="A setting has an error">Error in its settings</span> : null}
     </>
@@ -345,7 +340,6 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
     <div class={`settings-harness${status === 'off' ? ' off' : ''}`} data-key={`harness-${id}`}>
       <div class="settings-harness-head">
         {head}
-        {status === 'off' ? <span class="settings-help settings-harness-off-note">Not offered anywhere; its settings are kept.</span> : null}
         <span class="settings-harness-head-space"></span>
         {enabled === undefined ? null : <HarnessSwitch shown={enabled} name={name} on={on} />}
       </div>
@@ -366,7 +360,7 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
       )}
       {status === 'off' || found === undefined || status === null || status === 'checking' ? null : (
         <div class="settings-harness-facts">
-          <Facts state={state} id={id} status={status} found={found} on={on} />
+          <Facts state={state} id={id} status={status} found={found} />
         </div>
       )}
       <FieldRows state={state} fields={shownSettings} view={view} on={on} />

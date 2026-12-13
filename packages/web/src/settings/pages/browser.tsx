@@ -1,5 +1,6 @@
 import { EXTENSION_DOWNLOAD } from '@volant/shared/routes/pageRoutes';
 import { AppShortcut } from '../../list/appShortcut.js';
+import { Caption } from '../fieldRows.js';
 import { getAt } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 
@@ -17,14 +18,15 @@ export function BrowserBlock({ state, local }: { state: EditorState; local: bool
   return (
     <>
       <div class="settings-browser-block" data-key="settings-extension">
-        <div class="settings-caption">
-          <span class="settings-label">Get the browser extension</span>
-          <p class="settings-help">
-            {remote
+        <Caption
+          id="settings-extension"
+          label="Get the browser extension"
+          help={
+            remote
               ? 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code through this page, signed in as this browser is, so load it in this browser.'
-              : 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code on this computer.'}
-          </p>
-        </div>
+              : 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code on this computer.'
+          }
+        />
         <ol class="settings-help extension-steps">
           <li>Download the extension and extract the zip.</li>
           <li>

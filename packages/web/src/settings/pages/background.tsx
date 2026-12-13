@@ -85,7 +85,7 @@ export function BackgroundBlock({ state, scheme, background, fields, on }: { sta
   return (
     <div class="settings-background" data-key={`settings-background-${scheme}`} data-scheme={scheme}>
       <div class="settings-row background-image">
-        <Caption id={`settings-background-${scheme}-image`} label="Image" help={`PNG, JPEG or WebP, up to ${MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the ${scheme} scheme.`} />
+        <Caption id={`settings-background-${scheme}-image`} label="Image" help={`PNG, JPEG or WebP, up to ${MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the ${scheme} scheme. A new or removed image applies at once.`} />
         <div class="settings-input">
           {background.image === null ? (
             <span class="background-thumb empty">No image</span>
