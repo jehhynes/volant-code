@@ -385,7 +385,9 @@ describe('a page that reaches two environments', () => {
       await both(own, laptop);
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
-      expect(root.querySelector('#composer [data-action="model-picker"]')?.querySelector('.mp-lock')?.getAttribute('title')).toBe('laptop needs a newer Volant Code to choose a model.');
+      await click('#composer [data-action="model-picker"]');
+      expect(root.querySelector('.mp-body')?.textContent).toContain('laptop needs a newer Volant Code to choose a model.');
+      await click('#composer [data-action="model-picker"]');
 
       // A snoozed ticket starts only in its managing environment: nothing to choose, so no Environment chip.
       const { startElsewhere: _gone, ...snoozed } = waiting;

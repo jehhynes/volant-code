@@ -257,9 +257,9 @@ describe("ModelPicker as a running session's chip", () => {
     expect(host.querySelector('.mp-lead .waits')?.textContent).toBe('Switching from the next turn.');
   });
 
-  it('shows a read-only session with a lock, and opens to its reason and the model alone, choosing nothing', () => {
+  it('shows a read-only session without a lock, and opens to its reason and the model alone, choosing nothing', () => {
     show({ scope: 'claude', variant: 'chip', inherited: null, readOnly: 'Switch in its console.', warning: 'Refused.', start: { harness: 'claude', model: { id: 'claude-opus-5-5' } } });
-    expect(host.querySelector('.mp-lock')).not.toBeNull();
+    expect(host.querySelector('.mp-lock')).toBeNull();
     expect(host.querySelector('.mp-warn')?.getAttribute('title')).toBe('Refused.');
     open();
     expect(host.querySelector('.mp-body')?.textContent).toContain('Switch in its console.');
