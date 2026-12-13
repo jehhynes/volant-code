@@ -55,6 +55,8 @@ export const COLLAPSED_GROUPS: readonly string[] = ['done', 'snoozed'];
 export const GROUPS_KEY = 'volant.groups';
 /** Where the page keeps whether the list shows ticket and link numbers on this device: '1'. */
 export const ITEM_NUMBERS_KEY = 'volant.showItemNumbers';
+/** Where the page keeps whether the list's rows leave out their projects' tiles on this device: '0'. */
+export const PROJECT_BADGES_KEY = 'volant.showProjectBadges';
 
 /** The collapsed groups: `COLLAPSED_GROUPS`, then each choice kept under `GROUPS_KEY`, `{<group>: open}`; a kept value that does not read is ignored. */
 export function collapsedGroups(kept: string | null): Set<string> {

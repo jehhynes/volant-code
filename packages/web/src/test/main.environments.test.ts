@@ -697,8 +697,8 @@ describe('a page that reaches two environments', () => {
     await click('.search-row [data-action="project-select"]');
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
     expect(names().map((one) => one.textContent)).toEqual(['ACACME', 'HLHome lab']);
-    // Only the projects: Settings holds Project and New project….
-    expect([...document.querySelectorAll('.project-menu > :not(.project-row, .menu-heading)')]).toEqual([]);
+    // Only the projects and, while several are checked, Show project badge: Settings holds Project and New project….
+    expect([...document.querySelectorAll('.project-menu > :not(.project-row, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual(['project-badges']);
 
     // A box unchecks its project and leaves the menu open; the last checked project's box is disabled.
     act(() => boxes()[0]!.click());
@@ -727,6 +727,48 @@ describe('a page that reaches two environments', () => {
     expect(names()).toEqual([]);
     expect(selector()?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
     expect(rows()).toEqual(['item:1']);
+    page.close();
+  });
+
+  it("draws each project's tile in the colour and abbreviation its environment lists, and Show project badge, kept on the device, takes them off the rows", async () => {
+    const { page, own, laptop } = await start();
+    const catalog = (key: string) => (key === 'acme' ? [{ key, name: 'ACME', managedBy: null, color: 'pink', abbreviation: 'A1', waiting: false }] : [{ key, name: 'Home lab', managedBy: null, waiting: false }]);
+
+    answer = (url) => (!url.endsWith('/page-projects') ? undefined : Promise.resolve({ status: 200, body: { projects: [url.startsWith(LAPTOP) ? 'home' : 'acme'] } }));
+
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'Desktop work', project: 'acme', order: [5] })])], header: header('acme'), projects: catalog('acme'), scope: null }));
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [listGroup('progress', [listRow(1, { title: 'Laptop work', project: 'home', order: [3] })])], header: header('home'), projects: catalog('home'), scope: null }));
+    await rendered();
+
+    const tiles = () => [...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => [tile.getAttribute('title'), tile.textContent, tile.classList.contains('tile-pink')]);
+    const badges = () => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-badges"]');
+
+    expect(tiles()).toEqual([
+      ['Home lab', 'HL', false],
+      ['ACME', 'A1', true],
+    ]);
+    await click('[data-action="list-search"]');
+    await click('.search-row [data-action="project-select"]');
+    expect([...document.querySelectorAll('.project-menu [data-action="project-only"] .project-tile')].map((tile) => tile.textContent)).toEqual(['A1', 'HL']);
+    expect([badges()?.textContent, badges()?.getAttribute('aria-checked')]).toEqual(['Show project badge', 'true']);
+
+    act(() => badges()!.click());
+    await rendered();
+    expect(badges()?.getAttribute('aria-checked')).toBe('false');
+    expect(tiles()).toEqual([]);
+    expect(localStorage.getItem('volant.showProjectBadges')).toBe('0');
+
+    // With one project checked, the rows show no tile, so the option goes.
+    act(() => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-check"]')!.click());
+    await rendered();
+    expect(badges()).toBeNull();
+
+    act(() => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-check"]')!.click());
+    await rendered();
+    act(() => badges()!.click());
+    await rendered();
+    expect(tiles()).toHaveLength(2);
+    expect(localStorage.getItem('volant.showProjectBadges')).toBeNull();
     page.close();
   });
 

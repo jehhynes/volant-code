@@ -55,6 +55,9 @@ export interface ProjectsMenuProps {
   toggle(key: string): void;
   /** Checks one project alone. */
   only(key: string): void;
+  /** Whether the list's rows show their projects' tiles on this device, which Show project badge toggles while several projects are checked. */
+  badges: boolean;
+  toggleBadges(): void;
   /** On a phone, the host the sheet is drawn into, whose dialogs the page's layers take in on `sync`; without one the sheet draws in place. */
   sheet?: { host: HTMLElement; sync(): void } | undefined;
 }
@@ -67,7 +70,7 @@ export function projectsHidden({ choices, checked }: Pick<ProjectsMenuProps, 'ch
 }
 
 /** The Projects button and its menu; nothing with fewer than two projects. */
-export function ProjectsMenu({ choices, checked, toggle, only, sheet: sheetHost }: ProjectsMenuProps): VNode | null {
+export function ProjectsMenu({ choices, checked, toggle, only, badges, toggleBadges, sheet: sheetHost }: ProjectsMenuProps): VNode | null {
   const [sheet, setSheet] = useState(false);
   const sync = sheetHost?.sync;
 
@@ -131,6 +134,18 @@ export function ProjectsMenu({ choices, checked, toggle, only, sheet: sheetHost 
         </div>
       );
     }),
+    // The rows show a tile only while several projects are checked.
+    ...(shown.length < 2
+      ? []
+      : [
+          <div class="menu-separator" role="separator"></div>,
+          <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={badges} data-action="project-badges" onClick={toggleBadges}>
+            <span class="menu-gutter" aria-hidden="true">
+              {badges ? <span class="codicon codicon-check"></span> : null}
+            </span>
+            <span class="title">Show project badge</span>
+          </button>,
+        ]),
   ];
 
   if (isPhone()) {

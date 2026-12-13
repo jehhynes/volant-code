@@ -130,7 +130,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * harness's mark right-aligned (`harnesses`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
  * A work item's tile, with its icon or letter, sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
  */
-function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, harnesses, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; harnesses: readonly HarnessDescriptor[]; dot?: boolean | undefined }) {
+function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, showProjectBadges, harnesses, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; showProjectBadges: boolean; harnesses: readonly HarnessDescriptor[]; dot?: boolean | undefined }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
   // Whether questions wait on the operator: a mark after the title on line 1, where only the title gives up room, so it is never cut or left out;
@@ -250,7 +250,8 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
     );
   /** The environment that runs the row, named while the list holds more than one environment's rows. */
   const environment = (row as ListRow).environmentName;
-  const project = (row as ListRow).shownProject;
+  // Its project's tile, unless Show project badge is off on this device.
+  const project = showProjectBadges ? (row as ListRow).shownProject : undefined;
   const hasLine2 = project !== undefined || repo !== null || ref !== null || playbook !== null || links !== null || end !== null;
   const details = row.details.map((detail, index) => [
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
@@ -467,17 +468,18 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
- * `closeOn(rowKey)` changes. `harnesses` are the registered harnesses, whose marks end the rows' line 3.
+ * `closeOn(rowKey)` changes. `harnesses` are the registered harnesses, whose marks end the rows' line 3. With `showProjectBadges` off, no row
+ * shows its project's tile.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = [], draft: DraftRow | null = null): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = [], draft: DraftRow | null = null, showProjectBadges = true): VNode | null {
   if (groups.every((group) => group.rows.length === 0) && draft === null) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
   }
 
-  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} harnesses={harnesses} draft={draft} />;
+  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} showProjectBadges={showProjectBadges} harnesses={harnesses} draft={draft} />;
 }
 
-function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, harnesses, draft }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: RowIcons; closeOn: (row: string) => string; showItemNumbers: boolean; harnesses: RowHarnesses; draft: DraftRow | null }) {
+function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, showProjectBadges, harnesses, draft }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: RowIcons; closeOn: (row: string) => string; showItemNumbers: boolean; showProjectBadges: boolean; harnesses: RowHarnesses; draft: DraftRow | null }) {
   const actions = ListActionsContext.use();
   // Each row's descriptors are its own environment's, so another computer's source or harness shows its own logo and mark.
   const iconsFor = typeof icons === 'function' ? icons : () => icons;
@@ -501,12 +503,12 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? `item:${selected}` : selected} renderRow={(row, index) => (
-              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={iconsFor(row)} showItemNumbers={showItemNumbers} harnesses={harnessesFor(row)} />
+              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={iconsFor(row)} showItemNumbers={showItemNumbers} showProjectBadges={showProjectBadges} harnesses={harnessesFor(row)} />
             )} />
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={iconsFor(row)} showItemNumbers={showItemNumbers} harnesses={harnessesFor(row)} dot={group.key === 'pinned' && dots.has(rowKey(row))} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={iconsFor(row)} showItemNumbers={showItemNumbers} showProjectBadges={showProjectBadges} harnesses={harnessesFor(row)} dot={group.key === 'pinned' && dots.has(rowKey(row))} />
               ))}
             </ul>
           );

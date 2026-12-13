@@ -95,7 +95,7 @@ export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf'>;
-  readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
+  readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
@@ -196,6 +196,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     checked: listed.checked(),
     toggle: header.toggleProject,
     only: header.onlyProject,
+    badges: list.showProjectBadges(),
+    toggleBadges: list.toggleProjectBadges,
     sheet: projectsSheet,
   });
   /** The list's header and its dialogs for the server's latest header and list. */

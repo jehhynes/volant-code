@@ -37,7 +37,7 @@ import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
 import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
-import { ITEM_NUMBERS_KEY, ListShownContext, rowKey, rowLink } from './listState.js';
+import { ITEM_NUMBERS_KEY, ListShownContext, PROJECT_BADGES_KEY, rowKey, rowLink } from './listState.js';
 import { rowActions } from './rowActions.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { RowActionPorts } from './rowActions.js';
@@ -106,6 +106,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
+  const projectBadges = store.own<'showProjectBadges', boolean>('showProjectBadges', device.read(PROJECT_BADGES_KEY) !== '0');
   const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
@@ -582,7 +583,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const pinned = pinnedGroup(shown.groups);
     const listedGroups = pinned === null ? shown.groups : [pinned, ...shown.groups];
 
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, newSession?.row() ?? null), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, newSession?.row() ?? null, projectBadges.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /**
    * The left vertical icon strip, drawn into its host by the page's tree; while the maximized column covers the page (`covered`) the list is a
@@ -712,6 +713,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       if (next) device.write(ITEM_NUMBERS_KEY, '1');
       else device.remove(ITEM_NUMBERS_KEY);
       itemNumbers.set(next);
+    },
+    /** Whether the list's rows show their projects' tiles on this device, while several projects are checked. */
+    showProjectBadges: (): boolean => projectBadges.get(),
+    /** Toggles whether the list's rows show their projects' tiles, keeping the choice on this device. */
+    toggleProjectBadges: (): void => {
+      const next = !projectBadges.get();
+
+      if (next) device.remove(PROJECT_BADGES_KEY);
+      else device.write(PROJECT_BADGES_KEY, '0');
+      projectBadges.set(next);
     },
   };
 }
