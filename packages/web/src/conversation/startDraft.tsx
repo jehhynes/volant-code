@@ -438,13 +438,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   }
 
   /**
-   * The Environment chip, while the row's ticket has a choice of place: each environment of the project, the ones that cannot take the ticket
-   * disabled with why; not pressable, its tooltip saying why, while only the row's own can.
+   * The Environment chip, while two or more environments can take the row's ticket, or the one chosen no longer can: each environment of the
+   * project, the ones that cannot take the ticket disabled with why. With one, there is nothing to choose and none shows (operator decision 2026-12-12).
    */
   function EnvironmentChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
     const choice = row.startIn;
 
-    if (choice === undefined) return null;
+    if (choice === undefined || (choice.places.length < 2 && gone(item, row) === null)) return null;
 
     const place = placeOf(item, row)!;
     const note = (one: StartPlace): string | null => [one.managing ? 'managing' : null, one.id === row.workedIn ? 'last worked here' : null].filter((part) => part !== null).join(', ') || null;
@@ -452,9 +452,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     // A chosen environment the page no longer reaches still names the chip.
     if (!values.some((one) => one.value === place.id)) values.push({ value: place.id, label: place.name, note: null, disabled: 'Not reached now' });
-    // A chosen environment that can no longer take the ticket keeps the chip open, so another can be chosen.
-    const fixed =
-      choice.places.length > 1 || gone(item, row) !== null ? undefined : choice.only !== null ? `Starts in ${place.name} only: ${choice.only}.` : `Starts in ${place.name} only: ${choice.refused.map((one) => `${one.name}: ${one.reason}`).join('; ')}.`;
 
     return (
       <ChoiceChip
@@ -464,7 +461,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         values={values}
         chosen={place.id}
         frozen={frozen}
-        {...(fixed === undefined ? {} : { fixed })}
         onChoose={(value) => {
           // Another environment's harness may switch modes otherwise; the same one keeps the mode chosen.
           choose(item, { environment: value === choice.default.id ? null : (choice.places.find((one) => one.id === value) ?? null), ...(value === place.id ? {} : { mode: null }) });

@@ -119,9 +119,8 @@ describe("the list header's New session draft", () => {
     expect(root.querySelector('.new-session-head .title')?.textContent).toBe('New session');
     expect(note()).toEqual(['New session. Kept on this device until you send it or cancel it.']);
     expect([draftRow()?.textContent, draftRow()?.classList.contains('selected')]).toEqual(['New sessionwidgetsDraft', true]);
-    expect(chips()).toEqual(['This computer', 'widgets', 'Default: Sonnet 5', 'Interactive']);
-    // One environment: its chip names it and does not open.
-    expect(root.querySelector('#composer [data-action="new-environment"]')?.getAttribute('title')).toBe('Runs in This computer, the only environment of this project the page reaches.');
+    // One environment: nothing to choose, so no Environment chip.
+    expect(chips()).toEqual(['widgets', 'Default: Sonnet 5', 'Interactive']);
     expect([box().placeholder, button()?.textContent, button()?.disabled]).toEqual(['First message…', 'Start', false]);
 
     await enter();
@@ -133,7 +132,7 @@ describe("the list header's New session draft", () => {
     expect([draftRow(), root.querySelector('.new-session-head'), localStorage.getItem('volant.composerDrafts')]).toEqual([null, null, '{}']);
     // The next draft starts at the defaults again.
     await click('[data-action="list-new-session"]');
-    expect(chips()[1]).toBe('widgets');
+    expect(chips()[0]).toBe('widgets');
     page.close();
   });
 
@@ -175,7 +174,7 @@ describe("the list header's New session draft", () => {
     await click('.row[data-work-item="1"]');
     expect([root.querySelector('.new-session-head'), draftRow()?.classList.contains('selected')]).toEqual([null, false]);
     await click('.draft-row');
-    expect([box().value, chips()[1]]).toEqual(['Look at the logs.', 'support']);
+    expect([box().value, chips()[0]]).toEqual(['Look at the logs.', 'support']);
     // Nothing but the text is on the device.
     expect(JSON.stringify(JSON.parse(localStorage.getItem('volant.composerDrafts')!))).not.toContain('support');
     first.page.close();
@@ -184,7 +183,7 @@ describe("the list header's New session draft", () => {
 
     expect(draftRow()?.textContent).toBe('New sessionDefault folderDraft');
     await click('.draft-row');
-    expect([box().value, chips()[1]]).toEqual(['Look at the logs.', 'widgets']);
+    expect([box().value, chips()[0]]).toEqual(['Look at the logs.', 'widgets']);
     // Its message counts at once: Cancel asks first.
     await click('[data-action="new-cancel"]');
     expect(note()).toEqual(['Discard this draft and its message?']);
@@ -230,7 +229,7 @@ describe("the list header's New session draft", () => {
     await flush();
     act(() => void vi.advanceTimersByTime(FOLDER_CHECK_MS));
     await flush();
-    expect([chips()[1], note()[1], button()?.disabled]).toEqual(['nowhere', 'D:/nowhere does not exist.', true]);
+    expect([chips()[0], note()[1], button()?.disabled]).toEqual(['nowhere', 'D:/nowhere does not exist.', true]);
 
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/tools', parent: 'D:/git', folders: [], more: false } };
     await click('#composer [data-action="new-folder"]');
@@ -241,7 +240,7 @@ describe("the list header's New session draft", () => {
     await click('[data-action="list-browse-use"]');
     act(() => void vi.advanceTimersByTime(FOLDER_CHECK_MS));
     await flush();
-    expect([root.querySelector('#list-dialog .dialog'), chips()[1], note(), button()?.disabled]).toEqual([null, 'tools', ['New session. Kept on this device until you send it or cancel it.'], false]);
+    expect([root.querySelector('#list-dialog .dialog'), chips()[0], note(), button()?.disabled]).toEqual([null, 'tools', ['New session. Kept on this device until you send it or cancel it.'], false]);
     page.close();
   });
 
@@ -329,7 +328,7 @@ describe("the list header's New session draft", () => {
     expect([draftRow()?.textContent, note()[1], button()?.disabled]).toEqual(['New sessionDefault folderDraft', 'This computer did not list its harnesses: The server is restarting. Try again in a moment.', true]);
     answers[HARNESS_LIST.path] = { status: 200, body: HARNESSES_ANSWER };
     await click('[data-action="new-retry"]');
-    expect([note(), chips()[1], button()?.disabled]).toEqual([['New session. Kept on this device until you send it or cancel it.'], 'widgets', false]);
+    expect([note(), chips()[0], button()?.disabled]).toEqual([['New session. Kept on this device until you send it or cancel it.'], 'widgets', false]);
     page.close();
   });
 });

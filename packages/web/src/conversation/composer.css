@@ -260,12 +260,10 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .hold-talk-note { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);
   .cancel > & { color: var(--vc-error); }
 }
-/* A start draft's Environment and Playbook chips, each name cut short (an Environment chip with one place takes no press), and the prompt strip above its box (startDraft.tsx): one line, or the whole prompt capped
+/* A start draft's Environment and Playbook chips, each name cut short, and the prompt strip above its box (startDraft.tsx): one line, or the whole prompt capped
    and scrolling with Edit prompt. */
 .start-chip { max-width: 16em;
   & > .start-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  /* A border means "opens a menu", so a chip that opens none has none. */
-  &.fixed { border-color: transparent; cursor: default; }
 }
 .start-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); font-size: var(--vc-text-secondary);
   & .mp-link { flex: none; }

@@ -384,15 +384,13 @@ describe('a page that reaches two environments', () => {
       await shows(own, 'Fix the cache');
       expect(root.querySelector('#composer [data-action="model-picker"]')?.querySelector('.mp-lock')?.getAttribute('title')).toBe('laptop needs a newer Volant Code to choose a model.');
 
-      // A snoozed ticket starts only in its managing environment, and the chip says why.
+      // A snoozed ticket starts only in its managing environment: nothing to choose, so no Environment chip.
       const { startElsewhere: _gone, ...snoozed } = waiting;
 
       act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
       await rendered();
 
-      const chip = root.querySelector<HTMLElement>('#composer [data-action="start-environment"]')!;
-
-      expect([chip.tagName, chip.textContent, chip.title, root.querySelector('#composer .send')?.textContent]).toEqual(['SPAN', 'This computer', 'Starts in This computer only: It is snoozed.', 'Start']);
+      expect([root.querySelector('#composer [data-action="start-environment"]'), root.querySelector('#composer .send')?.textContent]).toEqual([null, 'Start']);
       page.close();
     });
 

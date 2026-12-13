@@ -175,17 +175,10 @@ export function NewSessionChips({ session, form, frozen, text }: { session: NewS
 
   return (
     <>
-      {/* Shown with one environment too, so where the session runs is always in view. */}
-      <ChoiceChip
-        name="Environment"
-        icon="vm"
-        action="new-environment"
-        values={environments}
-        chosen={address}
-        frozen={frozen}
-        {...(environments.length < 2 ? { fixed: `Runs in ${session.nameOf(address)}, the only environment of this project the page reaches.` } : {})}
-        onChoose={(value) => value !== null && session.chooseEnvironment(value)}
-      />
+      {/* With one environment there is nothing to choose, and the page shows none (operator decision 2026-12-12). */}
+      {environments.length < 2 ? null : (
+        <ChoiceChip name="Environment" icon="vm" action="new-environment" values={environments} chosen={address} frozen={frozen} onChoose={(value) => value !== null && session.chooseEnvironment(value)} />
+      )}
       <FolderChip session={session} form={form} frozen={frozen} />
       <ModelPicker
         harnesses={harnesses}

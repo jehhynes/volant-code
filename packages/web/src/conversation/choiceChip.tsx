@@ -17,10 +17,10 @@ export interface ChipValue {
 
 /**
  * A composer draft's chip that chooses one of `values`, as the start draft's Environment and Playbook and Continue's target: a menu of radio rows, a sheet on a phone, whose chips scroll sideways and would clip a
- * menu. A row with `disabled` shows its reason and cannot be chosen. With `fixed`, the chip is not pressable and its tooltip says why.
+ * menu. A row with `disabled` shows its reason and cannot be chosen.
  */
-export function ChoiceChip(props: { name: string; icon: string; action: string; values: readonly ChipValue[]; chosen: string | null; frozen: boolean; fixed?: string; onChoose(value: string | null): void }) {
-  const { name, icon, action, values, chosen, frozen, fixed, onChoose } = props;
+export function ChoiceChip(props: { name: string; icon: string; action: string; values: readonly ChipValue[]; chosen: string | null; frozen: boolean; onChoose(value: string | null): void }) {
+  const { name, icon, action, values, chosen, frozen, onChoose } = props;
   const shownLabel = values.find((one) => one.value === chosen)?.label ?? chosen ?? '';
   const [sheet, setSheet] = useState(false);
   const rows = (close: () => void) =>
@@ -44,15 +44,6 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
         {one.note === null && one.disabled === undefined ? null : <span class="menu-note">{one.disabled ?? one.note}</span>}
       </button>,
     ]);
-
-  if (fixed !== undefined) {
-    return (
-      <span class="bar-dropdown start-chip fixed" role="img" aria-label={`${name}: ${shownLabel}`} data-action={action} title={fixed}>
-        <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-        <span class="start-chip-text">{shownLabel}</span>
-      </span>
-    );
-  }
 
   if (isPhone()) {
     return (
