@@ -47,6 +47,7 @@ import { listFeature } from '../list/listFeature.js';
 import type { List } from '../list/listFeature.js';
 import { remoteStarts } from '../list/remoteStarts.js';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
+import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { listSlice } from '../list/listSlice.js';
 import { newSession } from '../list/newSession.js';
 import { rowControl as rowControlSlice } from '../list/rowControl.js';
@@ -340,7 +341,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       cards,
       parts: () => ({ links }),
       keyOf: (workItemId) => shown.keyOf(workItemId),
-      starting: { row: () => listed.row(), subscribe: listed.subscribe, starts, environment: () => link.id() ?? link.environment.address },
+      starting: { row: () => listed.row(), subscribe: listed.subscribe, starts, environment: () => link.id() ?? link.environment.address, harnessListAt: (id) => environments.byId(id)?.callRoute(HARNESS_LIST, {}) ?? null },
     },
   );
   /** Whether Settings, Task Manager or the worktree browser takes the work item's place, on every layout. */

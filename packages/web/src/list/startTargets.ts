@@ -13,10 +13,21 @@ export interface StartPlace {
   readonly managing: boolean;
 }
 
-/** Where a row's ticket starts: the place Start uses, and the project the ticket is of. */
+/** The capability an environment names when its `start-ticket` takes a model choice. */
+export const START_CHOICE = 'start-choice';
+
+/** Where a row's ticket may start: the place Start uses by default, every place that can take it, the others with why not, and the project. */
 export interface StartChoice {
   readonly project: string;
   readonly default: StartPlace;
+  /** Every environment that can take the ticket, the managing one first. */
+  readonly places: readonly StartPlace[];
+  /** Each other environment of the project that cannot take it now, with the first reason that applies. */
+  readonly refused: readonly { readonly id: string; readonly name: string; readonly reason: string }[];
+  /** Why the ticket starts only in its managing environment, a reason of the ticket's or the project's; null otherwise. */
+  readonly only: string | null;
+  /** The places that take a model choice with the start (`start-choice`), by ID. */
+  readonly choosing: readonly string[];
 }
 
 /** One environment of the open project as the rule reads it. */
@@ -37,33 +48,35 @@ function looksUp(header: PageHeader | null, source: { source: string; kind: stri
 }
 
 /**
- * Where the ticket of a row of the environment `rowEnvironment` (by ID) may start, or null where only its own Start applies. The row must carry
- * `startElsewhere`, which only the managing environment gives, and every environment of the project must name that environment as its manager
- * explicitly. The places are the managing environment and each other connected environment of the project that names `start-elsewhere` and
- * looks up the row's source. Start defaults to where the ticket was last worked (`workedIn`) when that is a place, else to the managing
- * environment.
+ * Where the ticket of a row of the environment `rowEnvironment` (by ID) may start; null where the question does not arise: a row that is not a
+ * work item of the managing environment, or a project the page reaches in one environment. The places are the managing environment and each
+ * other environment of the project that is connected, names `start-elsewhere` and looks up the row's source; the row must carry
+ * `startElsewhere`, which only the managing environment gives, and every environment must name that environment as its manager explicitly.
+ * Start defaults to where the ticket was last worked (`workedIn`) when that is a place, else to the managing environment.
  */
-export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' | 'workedIn'>, rowEnvironment: string | null, environments: readonly ProjectEnvironment[]): StartChoice | null {
+export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' | 'workedIn' | 'onlyHere'>, rowEnvironment: string | null, environments: readonly ProjectEnvironment[]): StartChoice | null {
   const elsewhere = row.startElsewhere;
-  const manager = environments[0]?.header?.project?.managedBy ?? null;
+  const named = environments.map((one) => one.header?.project?.managedBy ?? null);
+  const manager = named.find((one) => one !== null && environments.some((each) => each.id === one)) ?? null;
   const project = environments[0]?.header?.project?.key ?? null;
-
-  if (elsewhere === undefined || row.workItemId === null || manager === null || project === null || rowEnvironment !== manager || environments.some((one) => (one.header?.project?.managedBy ?? null) !== manager)) {
-    return null;
-  }
-
   const managing = environments.find((one) => one.id === manager);
-  const peers = environments.filter((one) => one.id !== null && one.id !== manager && one.connected && one.capabilities.includes(START_ELSEWHERE) && looksUp(one.header, elsewhere));
 
-  if (managing === undefined || peers.length === 0) {
+  if (row.workItemId === null || environments.length < 2 || manager === null || project === null || managing === undefined || rowEnvironment !== manager) {
     return null;
   }
 
-  const place = (one: ProjectEnvironment): StartPlace => ({ address: one.address, id: one.id!, name: one.name, managing: one.id === manager });
+  const place = (one: ProjectEnvironment): StartPlace => ({ address: one.address, id: one.id ?? one.address, name: one.name, managing: one === managing });
+  const others = environments.filter((one) => one !== managing);
+  const leftOut = environments.filter((one) => (one.header?.project?.managedBy ?? null) !== manager).map((one) => one.name);
+  const only = leftOut.length > 0 ? `${leftOut.join(', ')} ${leftOut.length === 1 ? 'does' : 'do'} not name the managing environment` : elsewhere === undefined ? (row.onlyHere ?? 'Its source cannot start it elsewhere') : null;
+  const why = (one: ProjectEnvironment): string | null =>
+    one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_ELSEWHERE) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!) ? `Cannot look up ${elsewhere!.source} tickets` : null;
+  const peers = only === null ? others.filter((one) => why(one) === null) : [];
   const places = [place(managing), ...peers.map(place)];
+  const refused = only === null ? others.flatMap((one) => ((reason) => (reason === null ? [] : [{ id: one.id ?? one.address, name: one.name, reason }]))(why(one))) : [];
   const chosen = places.find((one) => !one.managing && one.id === row.workedIn) ?? places[0]!;
 
-  return { project, default: chosen };
+  return { project, default: chosen, places, refused, only, choosing: peers.filter((one) => one.capabilities.includes(START_CHOICE)).map((one) => one.id!) };
 }
 
 /** The playbook choice's first value, which leaves the playbook to triage in the environment that starts the ticket. */
@@ -74,10 +87,10 @@ const starts = (action: { id: string }): boolean => action.id === 'start';
 
 /**
  * The managing environment's row with where its ticket starts: while a start of its ticket is out to `starting`, no control starts it and its
- * third line says first where the start went; otherwise, with a choice, Start's tooltip names its place, where its start draft starts it. No
- * control offers the other places yet (operator decision 2026-12-12 in docs/multi-environment.md).
+ * third line says first where the start went; otherwise, with a choice, Start's tooltip names its default place, and its start draft's
+ * Environment chip offers the others; no control names each place (operator decision 2026-12-12 in docs/multi-environment.md).
  */
-export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, starting: string | null): R & { startIn?: StartChoice; startTitle?: string } {
+export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, starting: string | null): R & { startIn?: StartChoice } {
   if (starting !== null) {
     return { ...row, main: row.main === 'start' ? null : row.main, actions: row.actions.filter((action) => !starts(action)), details: [{ text: `Starting in ${starting}…`, title: null, tone: 'dim' }, ...row.details] };
   }
@@ -86,5 +99,5 @@ export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null
     return row;
   }
 
-  return { ...row, startIn: choice, startTitle: `Starts in ${choice.default.name}` };
+  return { ...row, startIn: choice };
 }

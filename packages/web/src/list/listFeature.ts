@@ -61,7 +61,7 @@ export interface ListOwners {
    * A work item's start draft (startDraft.tsx), which Start and Start with options… go through, with the key its draft is kept by for a row;
    * left out, Start runs as a plain row control.
    */
-  starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show'>; keyOf(row: ListRow): string | null };
+  starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show' | 'machine'>; keyOf(row: ListRow): string | null };
   /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
   session: Pick<SessionSlice, 'scope'>;
   /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */
@@ -407,7 +407,13 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       const row = rowOf(key);
       const item = draftKey(row);
 
-      return item === null ? 'Start' : starting!.draft.pending(item) ? null : startOpens(row!, item, list) ? 'Start…' : 'Start';
+      if (item === null) return 'Start';
+      if (starting!.draft.pending(item)) return null;
+
+      // Start names the machine it starts in when that is not the row's own environment.
+      const machine = starting!.draft.machine(item, row!);
+
+      return `${machine === null ? 'Start' : `Start in ${machine}`}${startOpens(row!, item, list) ? '…' : ''}`;
     },
     startWithOptions: (key) => (draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true)),
     command: (key) => forRow(key, () => void rowAction.runCommand()),

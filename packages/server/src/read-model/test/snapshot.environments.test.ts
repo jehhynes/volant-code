@@ -62,6 +62,9 @@ describe('a snapshot of a project several environments run', () => {
       expect(view(id).startElsewhere).toBeUndefined();
     }
 
+    // A never-started one that cannot start elsewhere says why; one that can, or a running one, says nothing.
+    expect([view(snoozed.id).onlyHere, view(keyless.id).onlyHere, view(waiting.id).onlyHere, view(running.id).onlyHere]).toEqual(['It is snoozed', 'Its source cannot start it elsewhere', undefined, undefined]);
+
     // Last worked here, it names no other environment; a source without a lookup starts nowhere else.
     store.link.setTicketWork(worked.id, DESK, T0 + 1);
     expect(view(elsewhere.id).workedIn).toBeUndefined();
@@ -81,5 +84,6 @@ describe('a snapshot of a project several environments run', () => {
     expect([desk.pool.map((one) => one.ticket.sourceKey), desk.schedules.map((one) => one.name)]).toEqual([['12'], ['weekly']]);
     expect([laptop.pool, laptop.schedules]).toEqual([[], []]);
     expect(laptop.workItems.find((one) => one.id === waiting.id)?.startElsewhere).toBeUndefined();
+    expect(laptop.workItems.find((one) => one.id === waiting.id)?.onlyHere).toBeUndefined();
   });
 });

@@ -90,6 +90,11 @@ export interface PageRow {
    * shows; only on the managing environment's row that may start elsewhere (docs/multi-environment.md § Starting a ticket in another environment).
    */
   startElsewhere?: { source: string; kind: string; sourceKey: string; url: string; shown: string | null };
+  /**
+   * Why the managing environment's unstarted work item's ticket can start only there, such as "It is snoozed"; only while the environment is
+   * named as a project's manager, so another environment may run it.
+   */
+  onlyHere?: string;
   /** The environment the ticket was last worked in, by ID, when that is another one, where Start runs it by default. */
   workedIn?: string;
   /** An unstarted ad-hoc work item's saved prompt, which its start draft's box starts with; absent otherwise. */
@@ -190,6 +195,7 @@ export const pageRowSchema = viewOf<PageRow>({
   search: stringSchema,
   order: absentOr(arrayOf(numberSchema)),
   startElsewhere: absentOr(viewOf<NonNullable<PageRow['startElsewhere']>>({ source: stringSchema, kind: stringSchema, sourceKey: stringSchema, url: stringSchema, shown: nullOr(stringSchema) })),
+  onlyHere: absentOr(stringSchema),
   workedIn: absentOr(stringSchema),
   adhocPrompt: absentOr(stringSchema),
 });

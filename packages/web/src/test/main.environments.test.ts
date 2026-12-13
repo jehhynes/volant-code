@@ -228,7 +228,7 @@ describe('a page that reaches two environments', () => {
 
       const main = root.querySelector<HTMLButtonElement>('.row-main')!;
 
-      expect([main.textContent, main.title]).toEqual(['Start', 'Starts in laptop']);
+      expect([main.textContent, main.title]).toEqual(['Start in laptop', 'Start in laptop']);
       // The guidance typed in the start draft goes with the start to the laptop.
       const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
 
@@ -238,7 +238,7 @@ describe('a page that reaches two environments', () => {
       });
       await rendered();
       expect(await menu()).toEqual([
-        ['start', 'Start'],
+        ['start', 'Start in laptop'],
         ['start-options', 'Start with options…'],
       ]);
       // The composer's start draft starts it there too, its model chip read-only, its strip saying the laptop's triage chooses the playbook.
@@ -265,7 +265,7 @@ describe('a page that reaches two environments', () => {
       // A refusal shows its reason, and Start comes back.
       answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so it cannot start.' } });
       await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start #7: #7 is not assigned to you, so it cannot start.'));
-      expect(root.querySelector('.row-main')?.textContent).toBe('Start');
+      expect(root.querySelector('.row-main')?.textContent).toBe('Start in laptop');
 
       // No answer says where to look, and the draft stays read-only with no Start until Cancel drops it; nothing is sent again by itself.
       await click('.row-main');
@@ -275,7 +275,120 @@ describe('a page that reaches two environments', () => {
       await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
       expect([root.querySelector('.row-main'), root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([null, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
       await click('#note [data-action="start-cancel"]');
-      expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start', 2]);
+      expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start in laptop', 2]);
+      page.close();
+    });
+
+    it('chooses the environment in the Environment chip, reads its harnesses, and sends the model choice to one that takes it', async () => {
+      const shown = (id: string, harness: string, label: string) => ({ harness, id, label, coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
+      const claude = { id: 'claude', label: 'Claude', icon: 'claude' };
+      const lists = (codex: boolean) => ({
+        defaultHarness: 'claude',
+        harnesses: codex ? [claude, { id: 'codex', label: 'Codex', icon: 'codex' }] : [claude],
+        models: {},
+        modelChoices: {},
+        modes: {},
+        lists: { claude: { providers: [], models: [shown('opus-9', 'claude', 'Opus 9')] }, ...(codex ? { codex: { providers: [], models: [shown('gpt-9', 'codex', 'GPT 9')] } } : {}) },
+        defaults: {},
+        ...(codex ? {} : { unavailable: { codex: 'Codex was not found.' } }),
+      });
+
+      answer = (url) =>
+        url.endsWith('/harnesses')
+          ? Promise.resolve({ status: 200, body: lists(!url.startsWith(LAPTOP)) })
+          : url.endsWith('/start-ticket')
+            ? Promise.resolve({ status: 200, body: { workItemId: 4 } })
+            : undefined;
+
+      const { page, own, laptop } = await start();
+
+      await both(own, laptop);
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+
+      const chip = () => root.querySelector<HTMLElement>('#composer [data-action="start-environment"]')!;
+
+      expect(chip().textContent).toBe('laptop');
+      await click('#composer [data-action="start-environment"]');
+      expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => [one.getAttribute('data-value'), one.textContent])).toEqual([
+        ['env-a', 'This computermanaging'],
+        ['env-b', 'laptoplast worked here'],
+      ]);
+      // Back in the managing environment, Start starts it there, and every Start says so.
+      await click('.start-choice-menu [data-value="env-a"]');
+      expect([chip().textContent, root.querySelector('#composer .send')?.textContent, root.querySelector('.row-main')?.textContent]).toEqual(['This computer', 'Start', 'Start']);
+
+      // A model that only this computer runs cannot start in the laptop, which does not offer its harness.
+      await click('#composer [data-action="model-picker"]');
+      await click('.mp-row[data-model="gpt-9"]');
+      await click('#composer [data-action="start-environment"]');
+      await click('.start-choice-menu [data-value="env-b"]');
+      await vi.waitFor(() => expect(posts.some((one) => one.url === `${LAPTOP}/v1/conversation/harnesses`)).toBe(true));
+      await rendered();
+      expect([root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('#composer .send')?.disabled]).toEqual(['Not on laptop: Codex was not found.', true]);
+
+      // One it runs goes with the start.
+      await click('#composer [data-action="model-picker"]');
+      await click('.mp-row[data-model="opus-9"]');
+      expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
+      await click('#composer .send');
+      await vi.waitFor(() => expect(starts()).toHaveLength(1));
+      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' } } });
+      page.close();
+    });
+
+    it('keeps a chosen environment that can no longer take the ticket, stopping Start until Reset, and never starts it here instead', async () => {
+      const { workedIn: _laptop, ...here } = waiting;
+      const { startElsewhere: _gone, ...snoozed } = here;
+
+      const { page, own, laptop } = await start();
+
+      act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('unstarted', [here])], header: managed('env-a'), scope: null }));
+      act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: managed('env-a'), scope: null }));
+      await rendered();
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+      expect(root.querySelector('#composer .send')?.textContent).toBe('Start');
+      await click('#composer [data-action="start-environment"]');
+      await click('.start-choice-menu [data-value="env-b"]');
+      expect(root.querySelector('#composer .send')?.textContent).toBe('Start in laptop');
+
+      // Snoozed meanwhile, the ticket starts only here: the draft keeps laptop, says why, and Start stays off.
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
+      await rendered();
+
+      const send = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
+
+      expect([send().textContent, send().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual(['Start in laptop', true, expect.stringContaining('laptop cannot take this ticket now: It is snoozed. Choose another environment.')]);
+      await click('#composer [data-action="row-action"], .row-main');
+      expect(posts.filter((one) => one.url.endsWith('/row-action') || one.url.endsWith('/start-ticket'))).toEqual([]);
+      await click('#note [data-action="start-environment-reset"]');
+      expect([send().textContent, send().disabled]).toEqual(['Start', false]);
+      page.close();
+    });
+
+    it('shows the one place a ticket can start with why, and keeps the model chip read-only for an environment that takes no model choice', async () => {
+      // The laptop names no `start-choice`, as an earlier build.
+      const older = { ...PROTOCOL, capabilities: ['notice', 'start-elsewhere'] };
+
+      answer = (url) => (url === `${LAPTOP}/page/ping` ? Promise.resolve({ status: 200, body: { build: '', signedIn: true, environment: 'env-b', protocol: older } }) : undefined);
+
+      const { page, own, laptop } = await start();
+
+      await both(own, laptop);
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+      expect(root.querySelector('#composer [data-action="model-picker"]')?.querySelector('.mp-lock')?.getAttribute('title')).toBe('laptop needs a newer Volant Code to choose a model.');
+
+      // A snoozed ticket starts only in its managing environment, and the chip says why.
+      const { startElsewhere: _gone, ...snoozed } = waiting;
+
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
+      await rendered();
+
+      const chip = root.querySelector<HTMLElement>('#composer [data-action="start-environment"]')!;
+
+      expect([chip.tagName, chip.textContent, chip.title, root.querySelector('#composer .send')?.textContent]).toEqual(['SPAN', 'This computer', 'Starts in This computer only: It is snoozed.', 'Start']);
       page.close();
     });
 

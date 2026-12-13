@@ -126,7 +126,7 @@ export interface ComposerOwners {
    * What a not-started work item's start draft reads: the selected work item's row and its changes, and the starts sent to other environments;
    * with none, no start draft shows.
    */
-  readonly starting?: Pick<StartDraftOwners, 'row' | 'starts' | 'environment'> & { subscribe(listener: () => void): () => void };
+  readonly starting?: Pick<StartDraftOwners, 'row' | 'starts' | 'environment' | 'harnessListAt'> & { subscribe(listener: () => void): () => void };
 }
 
 /** Adds the composer's slices to the store and draws it into its host. */
@@ -195,7 +195,7 @@ export function composerFeature(
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const kinds = kindDrafts(store, server.newOp, connection);
   const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf);
-  const start = startDraft(store, server, { session, connection, row: starting?.row ?? (() => null), starts: starting?.starts ?? null, recent: recentChoices(), environment: starting?.environment ?? (() => ''), keyOf }, kinds);
+  const start = startDraft(store, server, { session, connection, row: starting?.row ?? (() => null), starts: starting?.starts ?? null, recent: recentChoices(), environment: starting?.environment ?? (() => ''), keyOf, ...(starting?.harnessListAt === undefined ? {} : { harnessListAt: starting.harnessListAt }) }, kinds);
   /** The spec of the kind of draft the box holds for the work item shown, other than the reply; null for the reply. */
   const other = (): DraftKindSpec | null => (kinds.drafting(shown()) ? kinds.spec() : null);
   /** Whether the box's draft holds dictated words: its kind's draft's, or the work item's reply's. */
@@ -1038,7 +1038,9 @@ export function composerFeature(
   for (const one of [connection, kinds]) one.subscribe(() => followShown());
   // The selected row's changes decide whether the work item shown waits for Start.
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => followShown()));
+  // A change of the connection or of the selected row, which can move a start to another environment, reads what the draft then needs.
   connection.subscribe(() => start.follow());
+  if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => start.follow(true)));
   // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
   for (const one of [slice, list, meter, models, files, cards, newSession, start]) one.subscribe(() => draw());
   // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
@@ -1211,6 +1213,7 @@ export function composerFeature(
       summary: (): string | null => (shown() === null ? null : start.summary(shown()!)),
       pending: start.pending,
       changed: start.changed,
+      machine: start.machine,
       /** Whether the composer holds `item`'s start draft, editable, seen or not. */
       holds: (item: string): boolean => other()?.kind === 'start' && shown() === item && !kinds.frozen(),
       /** Whether the composer shows the start draft of `item` where the operator sees it. */

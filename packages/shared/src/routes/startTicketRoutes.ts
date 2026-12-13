@@ -2,7 +2,9 @@
 // a ticket of the managing environment's row, which that environment looks up, starts and tells the managing environment of.
 import type { Route } from './route.js';
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
-import { expecting, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo } from './schema.js';
+import { absentOr, expecting, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo } from './schema.js';
+import { modelPreferenceSchema } from '../models.js';
+import type { ModelPreference } from '../models.js';
 import { MAX_INPUT_CHARS } from './workItemActionRoutes.js';
 
 export type StartTicket = {
@@ -19,6 +21,8 @@ export type StartTicket = {
   /** The operator's choice; null to triage first, whose success starts the work item. */
   playbook: string | null;
   guidance: string | null;
+  /** The harness and model chosen for this start (absent fields inherited); sent only to an environment that names `start-choice`. */
+  model?: ModelPreference | null;
 };
 
 export interface TicketStarted {
@@ -34,7 +38,7 @@ export const START_TICKET: Route<StartTicket, TicketStarted> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}start-ticket`,
   input: expecting(
-    'Expected {opId, project, source, kind, sourceKey, url, shown, playbook, guidance}.',
+    'Expected {opId, project, source, kind, sourceKey, url, shown, playbook, guidance, model?}.',
     objectOf<StartTicket>({
       opId: opIdSchema,
       project: stringSchema,
@@ -45,6 +49,7 @@ export const START_TICKET: Route<StartTicket, TicketStarted> = {
       shown: nullOr(stringSchema),
       playbook: nullOr(stringSchema),
       guidance: nullOr(textUpTo(MAX_INPUT_CHARS)),
+      model: absentOr(nullOr(modelPreferenceSchema)),
     }),
   ),
   response: objectOf<TicketStarted>({ workItemId: numberSchema }),

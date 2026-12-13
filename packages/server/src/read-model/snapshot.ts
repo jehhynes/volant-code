@@ -118,6 +118,8 @@ export interface WorkItemView extends WorkItem {
   playbookChoices: string[];
   /** What another environment needs to start it (`PageRow.startElsewhere`); left out where it cannot start elsewhere. */
   startElsewhere?: StartElsewhere;
+  /** Why its ticket starts only here (`PageRow.onlyHere`); left out otherwise. */
+  onlyHere?: string;
   /** The environment its ticket was last worked in, by ID, when that is another one; left out otherwise. */
   workedIn?: string;
   /** Each registered harness's label by ID, for the texts that name a harness. */
@@ -253,6 +255,21 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
     manages && item.status === 'unstarted' && sessionCount === 0 && ticket.assigned && !ticket.snoozed && ticket.keyed === true && lookups.has(ticket.source) && settings.sources[ticket.source] !== undefined
       ? { source: ticket.source, kind: settings.sources[ticket.source]!.kind, sourceKey: ticket.sourceKey, url: ticket.url, shown: item.playbook }
       : null;
+  /** Whether this environment is named as a project's manager, so a second environment may run it and a row says why its ticket starts only here. */
+  const namedManager = own !== undefined && Object.values(settings.projects).some((project) => project.managedBy?.id === own);
+  /** Why a managing environment's unstarted work item's ticket cannot start elsewhere, the first reason that applies; null where it can or the question does not arise. */
+  const onlyHere = (item: WorkItem, ticket: Ticket, sessionCount: number): string | null =>
+    !namedManager || item.status !== 'unstarted'
+      ? null
+      : ticket.snoozed
+        ? 'It is snoozed'
+        : !ticket.assigned
+          ? 'It is not assigned to you'
+          : sessionCount > 0
+            ? 'It already had a session'
+            : ticket.keyed !== true || !lookups.has(ticket.source) || settings.sources[ticket.source] === undefined
+              ? 'Its source cannot start it elsewhere'
+              : null;
   const workedIn = (ticket: Ticket): string | null => {
     const worked = own === undefined || !manages ? null : store.link.ticketWork(ticket.id);
 
@@ -325,6 +342,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       reopenable: reopenRefusal(item, siblings, ticket) === null,
       playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
       ...((elsewhere) => (elsewhere === null ? {} : { startElsewhere: elsewhere }))(startElsewhere(item, ticket, stored.length)),
+      ...((why) => (why === null ? {} : { onlyHere: why }))(onlyHere(item, ticket, stored.length)),
       ...((worked) => (worked === null ? {} : { workedIn: worked }))(workedIn(ticket)),
       harnessLabels,
       harnessStatuses: inputs.harnessStatuses,

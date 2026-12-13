@@ -56,13 +56,29 @@ describe('start-ticket on an environment that does not manage the project', () =
     const r = setup();
 
     expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(r.events).toEqual([{ type: 'start-ticket', source: 'github', ticket: ASSIGNED.ticket, playbook: null, shown: 'dev:develop', guidance: null }]);
+    expect(r.events).toEqual([{ type: 'start-ticket', source: 'github', ticket: ASSIGNED.ticket, playbook: null, shown: 'dev:develop', guidance: null, choice: null }]);
     expect(r.notices).toEqual([{ project: 'acme', source: 'github', sourceKey: '4', url: INPUT.url, key: 'I4:a1' }]);
     expect(r.sends()).toBe(1);
 
     expect(await r.answer({}, 'k2')).toEqual({ status: 200, body: { workItemId: 9 } });
     expect(r.events).toHaveLength(1);
     expect(await r.answer({ guidance: 'other' })).toMatchObject({ status: 409 });
+  });
+
+  it('passes a model choice on, and keys the request as before for a start without one, so a repeat across the upgrade answers it', async () => {
+    const r = setup();
+    const model = { harness: 'codex', effort: 'high' };
+
+    expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
+    // No model, a null one and an empty one are the same request.
+    expect(await r.answer({ model: null })).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(await r.answer({ model: {} })).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(await r.answer({ model })).toMatchObject({ status: 409 });
+
+    const chose = setup();
+
+    expect(await chose.answer({ opId: 'op-2', model })).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(chose.events).toEqual([expect.objectContaining({ type: 'start-ticket', choice: model })]);
   });
 
   it('refuses a project managed here or left without managedBy, another source kind, and a ticket not assigned, keyless, missing or owned by another source', async () => {

@@ -11,6 +11,7 @@ import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { NoticeFields } from '../db/link.js';
+import type { ModelPreference } from '@volant/shared/models';
 
 export interface StartTicketDeps {
   settings(): Pick<Settings, 'projects' | 'sources'>;
@@ -30,6 +31,9 @@ export interface StartTicketDeps {
   now(): number;
 }
 
+/** A model choice that sets nothing is none. */
+const choiceOf = (model: ModelPreference | null | undefined): ModelPreference | null => (model == null || Object.keys(model).length === 0 ? null : model);
+
 const refused = (error: string): RouteReply<TicketStarted> => ({ status: 409, body: { error } });
 
 /** The `start-ticket` route. */
@@ -42,8 +46,9 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         return pageClosed();
       }
 
+      // A start with no model choice keeps the fields it hashed before `model` existed, so a repeat across the upgrade still answers it.
       // A success is kept by sign-in and request ID in the transaction that made the work item, so a repeat answers it; a refusal is not kept.
-      const operation = operationKey(actor, 'start-ticket', input.opId, [input.project, input.source, input.kind, input.sourceKey, input.url, input.shown, input.playbook, input.guidance]);
+      const operation = operationKey(actor, 'start-ticket', input.opId, [input.project, input.source, input.kind, input.sourceKey, input.url, input.shown, input.playbook, input.guidance, ...((choice) => (choice === null ? [] : [choice]))(choiceOf(input.model))]);
       const earlier = repeated<TicketStarted>(deps.operations, operation);
 
       if (earlier !== null) {
@@ -80,7 +85,7 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         if (owner !== null && owner.source !== input.source) return refused(`${ticket.ref} belongs to the ${owner.source} source here.`);
 
         let made: number | null = null;
-        const result = deps.send({ type: 'start-ticket', source: input.source, ticket, playbook: input.playbook, shown: input.shown, guidance: input.guidance }, (done) => {
+        const result = deps.send({ type: 'start-ticket', source: input.source, ticket, playbook: input.playbook, shown: input.shown, guidance: input.guidance, choice: choiceOf(input.model) }, (done) => {
           made = done.made?.workItemId ?? null;
 
           if (made !== null) {

@@ -286,6 +286,14 @@ describe('History', () => {
     expect(assignmentLine({ type: 'pool-retriaged' }, 4, key)).toEqual({ category: 'you', icon: 'filter', text: 'You asked to triage the pool ticket again', tone: 'accent' });
   });
 
+  it('words a start from another environment with the playbook and model the operator chose', () => {
+    expect(assignmentLine({ type: 'started-here', playbook: null, guidance: null }, 4, key)).toMatchObject({ text: 'You started it in this environment, after triage; its managing environment is told' });
+    expect(assignmentLine({ type: 'started-here', playbook: 'dev:fix', guidance: 'Mind the cache.', choice: { harness: 'codex', effort: 'high' } }, 4, key)).toMatchObject({
+      text: 'You started it in this environment as dev:fix, in codex with high; its managing environment is told, with guidance',
+      detail: 'Mind the cache.',
+    });
+  });
+
   it('words a released claim on its own ticket only, saying the key it cleared', () => {
     const fact = { type: 'claim-released', released: [{ ticketId: 5, reason: 'reassigned' }, { ticketId: 6, reason: 'unassigned' }] } as const satisfies AssignmentFact;
 

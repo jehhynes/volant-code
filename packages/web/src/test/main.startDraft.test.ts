@@ -108,7 +108,7 @@ describe("a not-started work item's start draft", () => {
     rowAnswers = [];
     await open(source);
     await click('#composer [data-action="start-playbook"]');
-    await click('.start-playbook-menu [data-playbook="dev:fix"]');
+    await click('.start-choice-menu [data-value="dev:fix"]');
     // The playbook's Run as is the model's default now, and its prompt shows.
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Sonnet 9');
     expect(root.querySelector('#note .start-strip')?.textContent).toContain('Fix #1.');

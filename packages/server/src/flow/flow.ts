@@ -254,6 +254,9 @@ class Flow {
         return;
       case 'start-ticket': {
         if (manages) throw new Refusal('This environment manages the project, so Start runs the ticket here.');
+        // A chosen harness that cannot run here refuses the start, as a local Start's does; an inherited one queues and waits.
+        const refusal = event.choice?.harness === undefined ? null : context.harnessRefusal(event.choice.harness);
+        if (refusal !== null) throw new Refusal(refusal);
         const started = applyStartTicket(store, event, now, context.playbooks);
         if ('refused' in started) throw new Refusal(started.refused);
         this.made = started.made;

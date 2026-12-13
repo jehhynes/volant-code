@@ -144,6 +144,8 @@ export interface PageRow {
   order: number[];
   /** What another environment needs to start the work item's ticket; left out where it cannot start elsewhere. */
   startElsewhere?: StartElsewhere;
+  /** Why the managing environment's unstarted work item's ticket starts only here, such as "It is snoozed". */
+  onlyHere?: string;
   /** The environment its ticket was last worked in, by ID, when that is another one. */
   workedIn?: string;
   /** An unstarted ad-hoc work item's saved prompt (`PageRow.adhocPrompt`). */
@@ -350,6 +352,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     ...(latest === undefined ? {} : { harness: { id: latest.harness, live: latest.state !== 'ended' && latest.state !== 'failed' } }),
     order: rowOrder(entry, group),
     ...('status' in entry && entry.startElsewhere !== undefined ? { startElsewhere: entry.startElsewhere } : {}),
+    ...('status' in entry && entry.onlyHere !== undefined ? { onlyHere: entry.onlyHere } : {}),
     ...('status' in entry && entry.workedIn !== undefined ? { workedIn: entry.workedIn } : {}),
     ...('status' in entry && entry.status === 'unstarted' && ownPrompt(entry) !== null ? { adhocPrompt: ownPrompt(entry)! } : {}),
   };

@@ -17,8 +17,6 @@ export type ListRow = Readonly<PageRow> & {
   readonly environmentName?: string;
   /** Where the managing environment's row may start its ticket, when another environment may (startTargets.ts). */
   readonly startIn?: StartChoice;
-  /** Start's tooltip, naming the environment it starts the ticket in. */
-  readonly startTitle?: string;
 };
 
 /**

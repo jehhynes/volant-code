@@ -120,7 +120,6 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
   const actions = row.actions;
   const commands = row.opens;
   const key = rowKey(row);
-  const { startTitle } = row as ListRow;
   const item = (attrs: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes = ''): VNode => (
     <li role="none">
       <MenuItem attrs={{ class: `menu-row${classes === '' ? '' : ` ${classes}`}`, 'data-row': key, ...attrs }} press={press} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? attrs['title']}>
@@ -134,7 +133,7 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     close();
     press(on, event);
   };
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id, ...(action.id === 'start' && startTitle !== undefined ? { title: startTitle } : {}) }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? (startLabel(key, list) ?? action.label) : action.label);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? (startLabel(key, list) ?? action.label) : action.label);
   // A work item's Start is followed by Start with options…, which opens its start draft; no Start shows while a start of it is on its way.
   const started = (one: PageAction): VNode[] =>
     one.id !== 'start' ? [act(one)] : startLabel(key, list) === null ? [] : row.workItemId === null ? [act(one)] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
@@ -219,7 +218,7 @@ function Actions({ row, dot, workItem, closeOn }: { row: PageRow | null; dot: Do
   return (
     <>
       {main === undefined || label === null ? null : (
-        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? (main.id === 'start' ? (row as ListRow).startTitle : undefined) ?? main.label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
+        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
           <span class="row-main-label">{label}</span>
         </button>

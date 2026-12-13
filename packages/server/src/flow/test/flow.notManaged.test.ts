@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOT_MANAGED, heldElsewhere } from '../../../../domain/src/transitions/triage.js';
+import type { ModelPreference } from '@volant/shared/models';
 import { Rig, issue, settings } from './flowRig.js';
 
 const MANAGER = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
@@ -108,8 +109,8 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
 
 describe('Start in another environment (multi-environment.md § Starting a ticket in another environment)', () => {
   const looked = (key: string, extra: Partial<ReturnType<typeof issue>> = {}) => ({ ...issue(key), number: key, keyed: true, blockers: [], ...extra });
-  const start = (h: Rig, extra: { playbook?: string | null; shown?: string | null; guidance?: string | null; ticket?: ReturnType<typeof looked> } = {}) =>
-    h.send({ type: 'start-ticket', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null });
+  const start = (h: Rig, extra: { playbook?: string | null; shown?: string | null; guidance?: string | null; ticket?: ReturnType<typeof looked>; choice?: ModelPreference } = {}) =>
+    h.send({ type: 'start-ticket', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null, ...(extra.choice === undefined ? {} : { choice: extra.choice }) });
 
   it('without a playbook, triages and then starts in one press, keeping the guidance', () => {
     const h = rig(HERE);
@@ -121,6 +122,19 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
     const triage = result.actions.find((action) => action.type === 'triage');
 
     expect(h.triaged(triage, 'dev:question')).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1 })]);
+  });
+
+  it("without a playbook, keeps the start's model choice through triage and launches the task session with it, and records it", () => {
+    const h = rig(HERE);
+    const choice = { harness: 'codex', model: { id: 'gpt-8' }, effort: 'low' } as const;
+
+    h.modelLists.set('codex', { from: 'listed', at: 0, providers: [], models: ['gpt-9', 'gpt-8'].map((id) => ({ harness: 'codex', id, label: id, family: 'gpt', coding: true, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const })) });
+
+    const result = start(h, { choice });
+
+    expect(h.store.work.workItem(1)).toMatchObject({ status: 'triaging', startChoice: choice });
+    expect(h.triaged(result.actions.find((action) => action.type === 'triage'), 'dev:question')).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1, kind: 'task', harness: 'codex', model: 'gpt-8', effort: 'low' })]);
+    expect(start(rig(HERE), { playbook: 'dev:develop', choice: { harness: 'gone' } }).refused).toBe('Choose Claude or Codex.');
   });
 
   it('with a playbook, queues at once, and an open blocker holds it', () => {

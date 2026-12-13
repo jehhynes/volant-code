@@ -227,7 +227,7 @@ export function listSlice(
           return withStarts(row, null, out.machine);
         }
 
-        return row.startElsewhere === undefined ? row : withStarts(row, startTargets(row, at, places), null);
+        return row.startElsewhere === undefined && row.onlyHere === undefined ? row : withStarts(row, startTargets(row, at, places), null);
       }),
     }));
   };

@@ -13,10 +13,12 @@ import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
-import type { PageKey } from '../connection/environment.js';
 import type { ListRow } from '../list/listState.js';
 import type { RemoteStarts } from '../list/remoteStarts.js';
 import { byTriage } from '../list/startTargets.js';
+import type { StartPlace } from '../list/startTargets.js';
+import type { Called } from '../connection/call.js';
+import type { Answer } from '../connection/request.js';
 import { effective, ModelPicker } from '../models/modelPicker.js';
 import type { Inherited } from '../models/modelPicker.js';
 import { choiceText } from '../models/pickerRows.js';
@@ -33,17 +35,22 @@ import type { KeptDraft } from './drafts.js';
 import type { DraftControls, DraftKindSpec, DraftOutcome, KindDrafts, ShownDraft } from './kindDrafts.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** A work item's chips as the operator set them: the playbook (null for triage's), and the model choice ({} for the playbook's). */
+/** A work item's chips as the operator set them: the environment (null for Start's default), the playbook (null for triage's), and the model choice ({} for the playbook's). */
 interface Choices {
+  readonly environment: StartPlace | null;
   readonly playbook: string | null;
   readonly model: Readonly<ModelPreference>;
 }
 
-/** What the harness lists give the chip. */
+/** What the harness lists give the chip and its notes. */
 interface Listed {
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly defaults: Readonly<NonNullable<HarnessList['defaults']>>;
+  /** An offered harness's warning, such as a Signed out one's. */
+  readonly warnings: Readonly<Record<string, string>>;
+  /** Why each harness that is not offered is not, naming it. */
+  readonly unavailable: Readonly<Record<string, string>>;
 }
 
 export interface StartDraftState {
@@ -55,8 +62,8 @@ export interface StartDraftState {
   readonly read: { readonly item: string; readonly playbook: string | null; readonly answer: Readonly<StartDraft> | null; readonly error: string | null } | null;
   /** The last answer for a work item, whose playbooks and Run as do not depend on the playbook asked. */
   readonly known: { readonly item: string; readonly answer: Readonly<StartDraft> } | null;
-  /** The harness lists read for a page key; null before. */
-  readonly lists: { readonly key: PageKey | null; readonly answer: Listed | null } | null;
+  /** The harness lists read for each environment, by the page key for the shown work item's own and by ID for another: the answer, or why none came; neither while it is read. */
+  readonly lists: ReadonlyMap<string, { readonly answer: Listed | null; readonly error: string | null }>;
   /** The box holds an edited prompt in place of the guidance, with the guidance to put back; null while it holds the guidance. */
   readonly edited: { readonly guidance: string } | null;
   /** Whether the prompt strip is expanded. */
@@ -65,7 +72,18 @@ export interface StartDraftState {
   readonly blank: boolean;
 }
 
-const NONE: Choices = { playbook: null, model: {} };
+/** One value of a start draft's chip: what it sets, its label, its note, and why it cannot be chosen, if it cannot. */
+interface ChipValue {
+  readonly value: string | null;
+  readonly label: string;
+  readonly note: string | null;
+  readonly disabled?: string;
+}
+
+/** Why a start in an environment that takes no model choice waits while one is set. */
+const MODEL_REFUSED = (machine: string): string => `${machine} needs a newer Volant Code to take a model choice. Reset the model to start there.`;
+
+const NONE: Choices = { environment: null, playbook: null, model: {} };
 const empty = (model: ModelPreference): boolean => Object.keys(model).length === 0;
 
 /** Whether a row offers Start: a work item's, not started, with no start out for it. */
@@ -83,12 +101,14 @@ export interface StartDraftOwners {
   /** The shown environment's ID, which Recent is kept by, since two environments may list the same harness with other models. */
   readonly environment: () => string;
   readonly keyOf: (workItemId: number) => string;
+  /** Calls `HARNESS_LIST` at the environment with the ID `id`; null when the page does not reach it. */
+  readonly harnessListAt?: (id: string) => Promise<Called<HarnessList, Answer>> | null;
 }
 
 /** Adds the `startDraft` slice to the store and the `start` kind to the composer's drafts. */
 export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute'>, owners: StartDraftOwners, drafts: KindDrafts) {
-  const { session, connection, row: selected, starts, recent, environment, keyOf } = owners;
-  const slice = store.own<'startDraft', StartDraftState>('startDraft', { shown: null, choices: new Map(), read: null, known: null, lists: null, edited: null, open: false, blank: true });
+  const { session, connection, row: selected, starts, recent, environment, keyOf, harnessListAt } = owners;
+  const slice = store.own<'startDraft', StartDraftState>('startDraft', { shown: null, choices: new Map(), read: null, known: null, lists: new Map(), edited: null, open: false, blank: true });
   const set = (change: Partial<StartDraftState>): void => slice.set({ ...slice.get(), ...change });
   /** The work items started from this page whose rows still offer Start, as before the list has their new status. */
   const started = new Set<string>();
@@ -105,13 +125,37 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const choices = new Map(slice.get().choices);
     const next = { ...choicesOf(item), ...change };
 
-    if (next.playbook === null && empty(next.model)) choices.delete(item);
+    if (next.environment === null && next.playbook === null && empty(next.model)) choices.delete(item);
     else choices.set(item, next);
 
     set({ choices });
   };
-  /** Where the row starts its ticket when that is another environment: its machine's name; null for the row's own. */
-  const elsewhere = (row: ListRow | null): string | null => (row?.startIn !== undefined && !row.startIn.default.managing ? row.startIn.default.name : null);
+  /**
+   * Where a start of `item` goes: the place its Environment chip chose, else Start's default; null where the row has no choice of place. A chosen
+   * environment stays chosen while it cannot take the ticket, or the page no longer reaches it, so the start never goes elsewhere unseen; `gone`
+   * says why it cannot.
+   */
+  const placeOf = (item: string, row: ListRow | null): StartPlace | null => {
+    const chosen = choicesOf(item).environment;
+
+    return chosen === null ? (row?.startIn?.default ?? null) : (row?.startIn?.places.find((one) => one.id === chosen.id) ?? chosen);
+  };
+  /** Why the environment chosen for `item` can no longer take its ticket; null while it can. */
+  const gone = (item: string, row: ListRow | null): string | null => {
+    const chosen = choicesOf(item).environment;
+
+    if (chosen === null || chosen.managing || row?.startIn?.places.some((one) => one.id === chosen.id) === true) return null;
+
+    const why = row?.startIn?.refused.find((one) => one.id === chosen.id)?.reason ?? row?.startIn?.only ?? 'Not reached now';
+
+    return `${chosen.name} cannot take this ticket now: ${why}. Choose another environment.`;
+  };
+  /** Where a start of `item` goes when that is another environment than the row's: its machine's name; null for the row's own. */
+  const elsewhere = (item: string, row: ListRow | null): string | null => ((place) => (place === null || place.managing ? null : place.name))(placeOf(item, row));
+  /** The key the harness lists of the environment a start of `item` goes to are kept by. */
+  const listKey = (item: string, row: ListRow | null): string => ((place) => (place === null || place.managing ? `own:${environment()}` : place.id))(placeOf(item, row));
+  /** Whether the environment a start of `item` goes to takes a model choice: the row's own always, another when it names `start-choice`. */
+  const takesModel = (item: string, row: ListRow | null): boolean => ((place) => place === null || place.managing || row?.startIn?.choosing.includes(place.id) === true)(placeOf(item, row));
   const adhoc = (row: ListRow | null): boolean => row?.adhocPrompt !== undefined;
   /** The last answer for `item`: its playbooks with their Run as, triage's playbook and an ad-hoc work item's own choice. */
   const readFor = (item: string): StartDraft | null => {
@@ -144,29 +188,48 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       });
     });
   };
-  /** Reads the harness lists once for the page key. */
-  const askLists = (): void => {
-    const key = connection.key();
-    const lists = slice.get().lists;
+  /** Reads the harness lists of the environment a start of the shown work item goes to, once per environment while the page lives, or again after a failure (Retry). */
+  const askLists = (retry = false): void => {
+    const shown = slice.get().shown;
 
-    if (!connection.connected() || (lists !== null && lists.key === key)) return;
+    if (shown === null) return;
 
-    set({ lists: { key, answer: null } });
-    void server.callRoute(HARNESS_LIST, {}).then((answer) => {
-      if (slice.get().lists?.key === key) set({ lists: { key, answer: 'value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {} } : null } });
-    });
+    const row = rowOf(shown.item);
+    const key = listKey(shown.item, row);
+    const known = slice.get().lists.get(key);
+
+    if ((known !== undefined && !(retry && known.error !== null)) || !takesModel(shown.item, row)) return;
+
+    const place = placeOf(shown.item, row);
+    const remote = place !== null && !place.managing;
+    const asked = remote ? (harnessListAt?.(place.id) ?? null) : connection.connected() ? server.callRoute(HARNESS_LIST, {}) : null;
+
+    if (asked === null) {
+      if (remote) setList(key, { answer: null, error: `${place.name} is not connected` });
+      return;
+    }
+
+    const lists = new Map(slice.get().lists);
+
+    lists.delete(key);
+    set({ lists });
+    // Marks the read as out, so a second call while it is waits.
+    setList(key, { answer: null, error: null });
+    void asked.then(
+      (answer) => setList(key, 'value' in answer ? { answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} }, error: null } : { answer: null, error: `${remote ? place.name : 'This environment'} did not list its harnesses` }),
+      () => setList(key, { answer: null, error: `${remote ? place.name : 'This environment'} did not list its harnesses` }),
+    );
   };
-  const listed = (): Listed | null => {
-    const lists = slice.get().lists;
-
-    return lists !== null && lists.key === connection.key() ? lists.answer : null;
-  };
+  const setList = (key: string, entry: { answer: Listed | null; error: string | null }): void => set({ lists: new Map(slice.get().lists).set(key, entry) });
+  /** The harness lists of the environment a start of `item` goes to; null while they are read or none came. */
+  const listedFor = (item: string, row: ListRow | null): Listed | null => slice.get().lists.get(listKey(item, row))?.answer ?? null;
+  const listError = (item: string, row: ListRow | null): string | null => slice.get().lists.get(listKey(item, row))?.error ?? null;
   const pickerHarnesses = (lists: Listed | null): PickerHarness[] => (lists?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, list: lists?.lists[mark.id] ?? null }));
   /** The playbook a start of `item` runs, by name; null for an ad-hoc work item or one another environment's triage chooses. */
   const playbookOf = (item: string, row: ListRow | null): string | null => {
     const chosen = choicesOf(item).playbook;
 
-    return elsewhere(row) !== null ? chosen : (chosen ?? readFor(item)?.playbook ?? (row === null || row.standIn === true ? null : row.playbook));
+    return elsewhere(item, row) !== null ? chosen : (chosen ?? readFor(item)?.playbook ?? (row === null || row.standIn === true ? null : row.playbook));
   };
   /** What the model chip inherits: the playbook's Run as, or an ad-hoc work item's own choice, over its harness's own defaults. */
   const inheritedOf = (item: string, row: ListRow | null, lists: Listed | null): Inherited | null => {
@@ -183,17 +246,57 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return { label: name === null ? 'Its own default' : `${name}'s default`, choice: { ...(harness === undefined ? {} : (lists?.defaults[harness] ?? {})), ...own } };
   };
+  /** Where the environment a start of `item` goes to is named in a note: "on laptop", or "here" for the row's own. */
+  const where = (item: string, row: ListRow | null): string => ((machine) => (machine === null ? 'here' : `on ${machine}`))(elsewhere(item, row));
+  /**
+   * The harness a start of `item` runs in, as far as the page knows it, and whether the operator chose it: the model choice's, else the inherited
+   * one's in the row's own environment; another environment resolves its inherited harness itself.
+   */
+  const harnessOf = (item: string, row: ListRow | null): { id: string; chosen: boolean } | null => {
+    const chosen = choicesOf(item).model.harness;
+
+    if (chosen !== undefined) return { id: chosen, chosen: true };
+
+    const inherited = elsewhere(item, row) === null ? inheritedOf(item, row, listedFor(item, row))?.choice.harness : undefined;
+
+    return inherited === undefined ? null : { id: inherited, chosen: false };
+  };
+  /**
+   * The harness's problem in the environment the start goes to: a chosen harness that is not offered there refuses the start; an inherited one
+   * warns, since the start then waits, queued, for it (as a queued start does); a Signed out one warns. Null with none, or before its list.
+   */
+  const harnessNote = (item: string, row: ListRow | null): { text: string; refuses: boolean } | null => {
+    const harness = harnessOf(item, row);
+    const lists = listedFor(item, row);
+
+    if (harness === null || lists === null) return null;
+
+    // A harness the environment does not offer: its reason when it has the harness, else that it has none of that name.
+    const missing = lists.harnesses.some((one) => one.id === harness.id) ? undefined : (lists.unavailable[harness.id] ?? `${harness.id} is not a harness there.`);
+    const warning = lists.warnings[harness.id];
+
+    if (missing !== undefined) {
+      return harness.chosen ? { text: `Not ${where(item, row)}: ${missing}`, refuses: true } : { text: `Not ${where(item, row)}: ${missing} The start waits, queued, until it is ready.`, refuses: false };
+    }
+
+    return warning === undefined ? null : { text: `${elsewhere(item, row) === null ? '' : `On ${elsewhere(item, row)}: `}${warning}`, refuses: false };
+  };
   /** Why the draft cannot start now with `text`; null when it can. */
   const problem = (item: string, text: string | null): string | null => {
     const row = rowOf(item);
-    const machine = elsewhere(row);
+    const machine = elsewhere(item, row);
 
     if (row === null) return 'This work item is not in the list.';
     if ((adhoc(row) || slice.get().edited !== null) && (text ?? (slice.get().blank ? '' : '-')).trim() === '') return 'The prompt is empty.';
     if (slice.get().edited !== null && machine !== null) return `${machine} takes no edited prompt. Use the generated prompt.`;
-    if (machine === null && !empty(choicesOf(item).model) && listed() === null) return 'Reading the harnesses…';
+    if (gone(item, row) !== null) return gone(item, row);
+    if (!empty(choicesOf(item).model) && !takesModel(item, row)) return MODEL_REFUSED(machine!);
+    // A chosen model waits for the list of the environment it is for, which shows whether that environment can run it.
+    if (!empty(choicesOf(item).model) && takesModel(item, row) && listedFor(item, row) === null) return listError(item, row) ?? `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`;
 
-    return null;
+    const harness = harnessNote(item, row);
+
+    return harness?.refuses === true ? harness.text : null;
   };
   /** The box's text as Start sends it: an ad-hoc or edited prompt in place of the guidance; a blank box sends no guidance. */
   const sent = (row: ListRow, text: string): RowControl => (adhoc(row) || slice.get().edited !== null ? { prompt: text } : text.trim() === '' ? {} : { text });
@@ -224,16 +327,30 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   };
   /** Sends the start to the environment the row starts its ticket in (`start-ticket`), with its playbook, or none for its triage, and the guidance. */
   const startThere = async (shown: ShownDraft, row: ListRow, text: string): Promise<DraftOutcome> => {
-    const place = row.startIn?.default;
+    const item = shown.target.item;
+    const place = placeOf(item, row);
     const ticket = row.startElsewhere;
+    const model = choicesOf(item).model;
 
-    if (place === undefined || ticket === undefined || starts === null) return { refused: 'This ticket can no longer start there.' };
+    if (place === null || place.managing || ticket === undefined || starts === null) return { refused: 'This ticket can no longer start there.' };
 
     return starts.start({
       destination: place.id,
       machine: place.name,
       ref: row.ref ?? row.ticket,
-      input: { opId: shown.opId, project: row.startIn!.project, source: ticket.source, kind: ticket.kind, sourceKey: ticket.sourceKey, url: ticket.url, shown: ticket.shown, playbook: choicesOf(shown.target.item).playbook, guidance: text.trim() || null },
+      input: {
+        opId: shown.opId,
+        project: row.startIn!.project,
+        source: ticket.source,
+        kind: ticket.kind,
+        sourceKey: ticket.sourceKey,
+        url: ticket.url,
+        shown: ticket.shown,
+        playbook: choicesOf(item).playbook,
+        guidance: text.trim() || null,
+        // Only an environment that names `start-choice` takes a model choice; the chip is read-only for any other.
+        ...(empty(model) || !takesModel(item, row) ? {} : { model }),
+      },
     });
   };
 
@@ -242,7 +359,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     label: 'Guidance',
     placeholder: (shown) => (adhoc(rowOf(shown.target.item)) || slice.get().edited !== null ? 'The prompt the session runs' : 'Guidance for the session (optional)'),
     button: (shown) => {
-      const machine = elsewhere(rowOf(shown.target.item));
+      const machine = elsewhere(shown.target.item, rowOf(shown.target.item));
       const label = machine === null ? 'Start' : `Start in ${machine}`;
 
       // No Start shows while a start is on its way or waits for an answer; the note says which.
@@ -257,7 +374,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
       if (row === null) return { refused: 'This work item is not in the list.' };
 
-      const outcome = await (elsewhere(row) === null ? startHere(shown, row, text) : startThere(shown, row, text));
+      const outcome = await (elsewhere(shown.target.item, row) === null ? startHere(shown, row, text) : startThere(shown, row, text));
 
       if ('done' in outcome) {
         // A start's choices apply to it alone; no Start shows for it until its row stops offering one.
@@ -291,21 +408,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
   drafts.register(spec);
 
-  /** The Playbook chip: the playbooks the start may run, the one it runs checked; another environment's triage first where it chooses. */
-  function PlaybookChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
-    const machine = elsewhere(row);
-    const read = readFor(item);
-    const names = read?.playbooks.map((one) => one.name) ?? [];
-    const triaged = read?.playbook ?? row.playbook;
-    const values: Array<{ value: string | null; label: string; note: string | null }> =
-      machine === null ? names.map((name) => ({ value: name, label: name, note: name === triaged ? "triage's choice" : null })) : [{ value: null, label: byTriage(machine), note: null }, ...names.map((name) => ({ value: name, label: name, note: null }))];
-    const chosen = machine === null ? (choicesOf(item).playbook ?? triaged) : choicesOf(item).playbook;
+  /**
+   * A chip of the start draft that chooses one of `values`: a menu of radio rows, a sheet on a phone, whose chips scroll sideways and would clip a
+   * menu. A row with `disabled` shows its reason and cannot be chosen. With `fixed`, the chip is not pressable and its tooltip says why.
+   */
+  function ChoiceChip(props: { name: string; icon: string; action: string; values: readonly ChipValue[]; chosen: string | null; frozen: boolean; fixed?: string; onChoose(value: string | null): void }) {
+    const { name, icon, action, values, chosen, frozen, fixed, onChoose } = props;
     const shownLabel = values.find((one) => one.value === chosen)?.label ?? chosen ?? '';
-
     const [sheet, setSheet] = useState(false);
-
-    if (values.length < 2) return null;
-
     const rows = (close: () => void) =>
       values.map((one) => (
         <button
@@ -313,31 +423,40 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           class="menu-row"
           role="menuitemradio"
           aria-checked={one.value === chosen}
-          data-playbook={one.value ?? ''}
+          data-value={one.value ?? ''}
+          disabled={one.disabled !== undefined}
+          title={one.disabled}
           onClick={() => {
             close();
-            choose(item, { playbook: machine === null && one.value === triaged ? null : one.value });
-            ask();
+            onChoose(one.value);
           }}
         >
           <span class="menu-gutter" aria-hidden="true">{one.value === chosen ? <span class="codicon codicon-check"></span> : null}</span>
           <span class="title">{one.label}</span>
-          {one.note === null ? null : <span class="menu-note">{one.note}</span>}
+          {one.note === null && one.disabled === undefined ? null : <span class="menu-note">{one.disabled ?? one.note}</span>}
         </button>
       ));
 
-    // On a phone the chips scroll sideways, which would clip a menu, so the playbooks open as a sheet, as the model chip's do.
+    if (fixed !== undefined) {
+      return (
+        <span class="bar-dropdown start-chip fixed" role="img" aria-label={`${name}: ${shownLabel}`} data-action={action} title={fixed}>
+          <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+          <span class="start-chip-text">{shownLabel}</span>
+        </span>
+      );
+    }
+
     if (isPhone()) {
       return (
         <>
-          <button type="button" class="bar-dropdown start-chip" aria-label="Playbook" aria-haspopup="dialog" aria-expanded={sheet} disabled={frozen} data-action="start-playbook" title={`Playbook: ${shownLabel}`} onClick={() => setSheet(true)}>
-            <span class="codicon codicon-book" aria-hidden="true"></span>
+          <button type="button" class="bar-dropdown start-chip" aria-label={name} aria-haspopup="dialog" aria-expanded={sheet} disabled={frozen} data-action={action} title={`${name}: ${shownLabel}`} onClick={() => setSheet(true)}>
+            <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
             <span class="start-chip-text">{shownLabel}</span>
             <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
           </button>
           {sheet ? (
-            <ModalFrame title="Playbook" titleId="start-playbook-title" dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-playbook-sheet" close>
-              <div class="start-playbook-menu" role="menu" aria-label="Playbook">
+            <ModalFrame title={name} titleId={`${action}-title`} dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
+              <div class="start-choice-menu" role="menu" aria-label={name}>
                 {rows(() => setSheet(false))}
               </div>
             </ModalFrame>
@@ -349,17 +468,17 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     return (
       <Menu
         as="span"
-        class="menu-anchor start-playbook"
+        class="menu-anchor start-choice"
         button={(open, toggle) => (
-          <button type="button" class={`bar-dropdown start-chip${open ? ' open' : ''}`} aria-label="Playbook" aria-haspopup="menu" aria-expanded={open} disabled={frozen} data-action="start-playbook" title={`Playbook: ${shownLabel}`} onClick={(event) => toggle(event)}>
-            <span class="codicon codicon-book" aria-hidden="true"></span>
+          <button type="button" class={`bar-dropdown start-chip${open ? ' open' : ''}`} aria-label={name} aria-haspopup="menu" aria-expanded={open} disabled={frozen} data-action={action} title={`${name}: ${shownLabel}`} onClick={(event) => toggle(event)}>
+            <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
             <span class="start-chip-text">{shownLabel}</span>
             <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
           </button>
         )}
       >
         {(close) => (
-          <div class="menu glass start-playbook-menu" role="menu" aria-label="Playbook">
+          <div class="menu glass start-choice-menu" role="menu" aria-label={name}>
             {rows(() => close(true))}
           </div>
         )}
@@ -367,17 +486,88 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     );
   }
 
-  /** The Harness and model chip before the start: selector B across the environment's harnesses, read-only where another environment starts it. */
+  /** The Playbook chip: the playbooks the start may run, the one it runs checked; another environment's triage first where it chooses. */
+  function PlaybookChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
+    const machine = elsewhere(item, row);
+    const read = readFor(item);
+    const names = read?.playbooks.map((one) => one.name) ?? [];
+    const triaged = read?.playbook ?? row.playbook;
+    const values: ChipValue[] =
+      machine === null ? names.map((name) => ({ value: name, label: name, note: name === triaged ? "triage's choice" : null })) : [{ value: null, label: byTriage(machine), note: null }, ...names.map((name) => ({ value: name, label: name, note: null }))];
+    const chosen = machine === null ? (choicesOf(item).playbook ?? triaged) : choicesOf(item).playbook;
+
+    if (values.length < 2) return null;
+
+    return (
+      <ChoiceChip
+        name="Playbook"
+        icon="book"
+        action="start-playbook"
+        values={values}
+        chosen={chosen}
+        frozen={frozen}
+        onChoose={(value) => {
+          choose(item, { playbook: machine === null && value === triaged ? null : value });
+          ask();
+        }}
+      />
+    );
+  }
+
+  /**
+   * The Environment chip, while the row's ticket has a choice of place: each environment of the project, the ones that cannot take the ticket
+   * disabled with why; not pressable, its tooltip saying why, while only the row's own can.
+   */
+  function EnvironmentChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
+    const choice = row.startIn;
+
+    if (choice === undefined) return null;
+
+    const place = placeOf(item, row)!;
+    const note = (one: StartPlace): string | null => [one.managing ? 'managing' : null, one.id === row.workedIn ? 'last worked here' : null].filter((part) => part !== null).join(', ') || null;
+    const values: ChipValue[] = [...choice.places.map((one) => ({ value: one.id, label: one.name, note: note(one) })), ...choice.refused.map((one) => ({ value: one.id, label: one.name, note: null, disabled: one.reason }))];
+
+    // A chosen environment the page no longer reaches still names the chip.
+    if (!values.some((one) => one.value === place.id)) values.push({ value: place.id, label: place.name, note: null, disabled: 'Not reached now' });
+    // A chosen environment that can no longer take the ticket keeps the chip open, so another can be chosen.
+    const fixed =
+      choice.places.length > 1 || gone(item, row) !== null ? undefined : choice.only !== null ? `Starts in ${place.name} only: ${choice.only}.` : `Starts in ${place.name} only: ${choice.refused.map((one) => `${one.name}: ${one.reason}`).join('; ')}.`;
+
+    return (
+      <ChoiceChip
+        name="Environment"
+        icon="vm"
+        action="start-environment"
+        values={values}
+        chosen={place.id}
+        frozen={frozen}
+        {...(fixed === undefined ? {} : { fixed })}
+        onChoose={(value) => {
+          choose(item, { environment: value === choice.default.id ? null : (choice.places.find((one) => one.id === value) ?? null) });
+          askLists();
+        }}
+      />
+    );
+  }
+
+  /**
+   * The Harness and model chip before the start: selector B across the harnesses of the environment the start goes to. In another environment the
+   * inherited value stays unresolved, since that environment's playbook settings decide it; one that does not name `start-choice` keeps it read-only.
+   */
   const modelChip = (item: string, row: ListRow, frozen: boolean): ComponentProps<typeof ModelPicker> => {
-    const machine = elsewhere(row);
-    const lists = listed();
+    const machine = elsewhere(item, row);
+    const lists = listedFor(item, row);
     const harnesses = pickerHarnesses(lists);
 
-    if (machine !== null) {
-      return { harnesses, value: {}, inherited: { label: "Playbook's default", choice: {} }, variant: 'chip', speeds: true, readOnly: `A start in ${machine} runs with the playbook's model there. Choosing one for it comes later.`, onChange: () => undefined };
+    if (machine !== null && !takesModel(item, row)) {
+      // A choice kept from another environment shows, so the operator sees what the note's Reset clears.
+      return { harnesses, value: choicesOf(item).model, inherited: { label: "Playbook's default", choice: {} }, variant: 'chip', speeds: true, readOnly: `${machine} needs a newer Volant Code to choose a model.`, onChange: () => undefined };
     }
 
-    const inherited = inheritedOf(item, row, lists);
+    const name = playbookOf(item, row);
+    // Unresolved in another environment, the chip reads "Playbook's default"; its list's first line says whose.
+    const inherited = machine === null ? inheritedOf(item, row, lists) : { label: "Playbook's default", choice: {} };
+    const source = machine === null ? (inherited?.label ?? "The playbook's default") : name === null ? `The playbook ${machine}'s triage chooses` : `${name}'s default in ${machine}`;
     const value = choicesOf(item).model;
 
     return {
@@ -388,9 +578,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       variant: 'chip',
       speeds: true,
       disabled: frozen || !connection.connected(),
-      recent: { choices: recent, environment: environment() },
+      recent: { choices: recent, environment: machine === null ? environment() : placeOf(item, row)!.id },
       note: empty(value) ? (
-        <span>{inherited?.label ?? "The playbook's default"}</span>
+        <span>{source}</span>
       ) : (
         <>
           <span>Your choice</span>
@@ -411,6 +601,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return (
       <>
+        <EnvironmentChip item={shown.target.item} row={row} frozen={frozen} />
         {adhoc(row) ? null : <PlaybookChip item={shown.target.item} row={row} frozen={frozen} />}
         <ModelPicker {...modelChip(shown.target.item, row, frozen)} />
       </>
@@ -427,19 +618,39 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         ? 'Starting…'
         : shown.phase === 'unknown'
           ? (shown.error ?? 'The start was sent with no answer, so it may have started.')
-          : (shown.error ?? (row === null ? null : problem(item, null)));
-    // "Reading the harnesses…" is a wait, not a problem to note.
-    const note = pending === 'Reading the harnesses…' ? null : pending;
+          : (shown.error ?? (row === null ? null : (problem(item, null) ?? harnessNote(item, row)?.text ?? null)));
+    const listing = row !== null && takesModel(item, row) && listedFor(item, row) === null;
+    const failed = listing ? listError(item, row) : null;
+    const machine = elsewhere(item, row);
+    // While the harness list is read, the note says so with a spinner; a failed read offers Retry.
+    const reading = shown.phase === 'editing' && listing && failed === null;
+    const note = shown.phase === 'editing' && listing ? (failed ?? `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`) : pending;
+    const spins = shown.phase === 'sending' || reading;
 
     return (
       <>
         {note === null ? null : (
           <div class="session-note start-note" role="status">
-            <span class={`codicon codicon-${shown.phase === 'sending' ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${shown.phase === 'sending' ? 'muted' : 'attention'}`} aria-hidden="true"></span>
+            <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${spins ? 'muted' : 'attention'}`} aria-hidden="true"></span>
             <span class="session-note-text">{note}</span>
             {shown.phase === 'unknown' ? (
               <button type="button" class="session-resume" data-action="start-cancel" onClick={controls.cancel}>
                 Cancel
+              </button>
+            ) : null}
+            {shown.phase === 'editing' && row !== null && gone(item, row) !== null ? (
+              <button type="button" class="session-resume primary" data-action="start-environment-reset" onClick={() => choose(item, { environment: null })}>
+                Reset
+              </button>
+            ) : null}
+            {shown.phase === 'editing' && failed !== null ? (
+              <button type="button" class="session-resume primary" data-action="start-lists-retry" onClick={() => askLists(true)}>
+                Retry
+              </button>
+            ) : null}
+            {shown.phase === 'editing' && machine !== null && note === MODEL_REFUSED(machine) ? (
+              <button type="button" class="session-resume primary" data-action="start-model-reset" onClick={() => choose(item, { model: {} })}>
+                Reset
               </button>
             ) : null}
           </div>
@@ -451,7 +662,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
   /** The prompt the playbook sends, above the box: one line, or the whole prompt with Edit prompt; or the edited prompt's way back. */
   function PromptStrip({ item, row, state, shown, controls }: { item: string; row: ListRow; state: StartDraftState; shown: ShownDraft; controls: DraftControls }) {
-    const machine = elsewhere(row);
+    const machine = elsewhere(item, row);
     const name = playbookOf(item, row);
     const frozen = shown.phase !== 'editing';
 
@@ -562,14 +773,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
       if (row === null || !offersStart(row)) return null;
 
-      const machine = elsewhere(row);
+      const machine = elsewhere(item, row);
       const name = playbookOf(item, row);
 
       if (machine !== null) {
         return `Not started. Start runs ${name === null ? `it in ${machine}, whose triage chooses the playbook` : `${name} in ${machine}`}. Add guidance below, or press Start.`;
       }
 
-      const lists = listed();
+      const lists = listedFor(item, row);
       const inherited = inheritedOf(item, row, lists);
       const harnesses = pickerHarnesses(lists);
       const runs = inherited === null ? null : choiceText(effective(choicesOf(item).model, inherited, undefined, lists?.defaults ?? {}), harnesses);
@@ -577,10 +788,12 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
       return adhoc(row) ? `Not started. Start runs its prompt${model}. Review it below, or press Start.` : `Not started. Start runs ${name ?? 'its playbook'}${model}. Add guidance below, or press Start.`;
     },
-    /** Reads what the shown draft needs again, as after a reconnect. */
-    follow(): void {
+    /** The machine a start of a work item goes to when that is not its row's own environment, for Start's label; null for the row's own. */
+    machine: (item: string, row: ListRow): string | null => elsewhere(item, row),
+    /** Reads what the shown draft needs again, as after a reconnect; `listsOnly` for a change of the selected row, which can move the start to another environment. */
+    follow(listsOnly = false): void {
       if (slice.get().shown !== null) {
-        ask();
+        if (!listsOnly) ask();
         askLists();
       }
     },

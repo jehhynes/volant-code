@@ -74,6 +74,10 @@
 /* A default button (emphasis where the note's action resumes or goes to a session), so the header's main control stays the page's one primary button. */
 .session-resume { flex: none; min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
+  /* The one action of a start draft's note, such as Retry or Reset (docs/product.md, Design rules). */
+  &.primary { color: var(--vc-button-foreground); background: var(--vc-button);
+    @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
+  }
   &:disabled { opacity: 0.6; cursor: default; }
 }
 /* The approval note's Approve: the page's primary button, as the header's main control is outside the phone. */
@@ -269,10 +273,12 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .hold-talk-note { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);
   .cancel > & { color: var(--vc-error); }
 }
-/* A start draft's Playbook chip, its name cut short, and the prompt strip above its box (startDraft.tsx): one line, or the whole prompt capped
+/* A start draft's Environment and Playbook chips, each name cut short (an Environment chip with one place takes no press), and the prompt strip above its box (startDraft.tsx): one line, or the whole prompt capped
    and scrolling with Edit prompt. */
 .start-chip { max-width: 16em;
   & > .start-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* A border means "opens a menu", so a chip that opens none has none. */
+  &.fixed { border-color: transparent; cursor: default; }
 }
 .start-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); font-size: var(--vc-text-secondary);
   & .mp-link { flex: none; }
