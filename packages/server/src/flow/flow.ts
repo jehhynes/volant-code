@@ -38,7 +38,7 @@ import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import type { AdhocEvent, ConversationTitleEvent } from '@volant/domain/transitions/adhoc';
 import { applyConversationTitle, applyNewSession } from '../transitions/adhocStore.js';
 import type { Store } from '../db/store.js';
-import { managesHere } from '@volant/domain/settings/settings';
+import { manages, soleProject } from '@volant/domain/settings/settings';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import type { TriageAction, TriageEvent } from '@volant/domain/transitions/triage';
 import { applyTriageEnd, scheduleTriages } from '../transitions/triageStore.js';
@@ -93,7 +93,7 @@ export type FlowAction = TriageAction | StartSession | StopSession | RecheckDone
 
 export interface FlowContext extends StartConfig {
   now: number;
-  /** This environment's ID, which decides whether it manages the project (`managesHere`); left out, it manages it. */
+  /** This environment's ID, which decides whether it manages the project (`manages`); left out, it manages it. */
   environment?: string;
   /**
    * Why a start of `kind` (manual unless named) in `harness` is refused: one that is not registered, or whose status that kind of start does
@@ -391,7 +391,7 @@ class Flow {
 
 /** Whether this environment manages the project now; a context without its ID manages it. */
 function managesNow(context: Pick<FlowContext, 'environment' | 'settings'>): boolean {
-  return context.environment === undefined || managesHere(context.settings.projects, context.environment);
+  return context.environment === undefined || manages(context.settings.projects, soleProject(context.settings.projects), context.environment);
 }
 
 /**

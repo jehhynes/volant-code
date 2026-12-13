@@ -1,4 +1,4 @@
-import { managesHere } from '@volant/domain/settings/settings';
+import { manages as managesProject, soleProject } from '@volant/domain/settings/settings';
 import { startTicketRoutes } from './link/startTicket.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -316,7 +316,13 @@ export function composeServices(parts: ServiceParts): Services {
   });
   const minute = new MinuteTimer({ send, harnesses, limits: { run: () => limits.run() }, track });
   const environment = parts.environment;
-  const manages = (): boolean => environment === undefined || managesHere(config.current().settings.projects, environment());
+  const manages = (): boolean => {
+    if (environment === undefined) return true;
+
+    const { projects } = config.current().settings;
+
+    return managesProject(projects, soleProject(projects), environment());
+  };
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
@@ -530,7 +536,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => pageEvents.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => pageEvents.notify(key, NOTICE, { notice }) });
   // The link between environments: the projects this environment manages, the grants it gives other environments and the notices it sends
   // the environments that manage its other projects.
-  const managed = (): string[] => Object.entries(settings().projects).filter(([, project]) => project.managedBy === null || project.managedBy.id === environment.id).map(([key]) => key);
+  const managed = (): string[] => {
+    const { projects } = settings();
+
+    return Object.keys(projects).filter((key) => managesProject(projects, key, environment.id));
+  };
   const linkAccess = new LinkAccess(store.link, () => environment.id, now);
   const linkSender = new LinkSender({ store: store.link, environment: () => environment.id, projects: () => settings().projects, now, log, changed: () => builder.schedule(), track: (work) => activity.run('notices are being sent', work), ...(options.linkPost === undefined ? {} : { post: options.linkPost }) });
   const link = linkRoutes({

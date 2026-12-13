@@ -3,6 +3,7 @@
 // queue, again with the same request ID until an answer settles it.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { LogLevel } from '@volant/domain/contract/log';
+import { manages } from '@volant/domain/settings/settings';
 import type { ManagedBy, ProjectSettings } from '@volant/domain/settings/settings';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
@@ -154,9 +155,9 @@ export class LinkSender {
 
   /** The managing environment of `project` when another environment manages it, or null when this one does or settings no longer name it. */
   #manager(project: string): ManagedBy | null {
-    const managedBy = this.deps.projects()[project]?.managedBy ?? null;
+    const projects = this.deps.projects();
 
-    return managedBy === null || managedBy.id === this.deps.environment() ? null : managedBy;
+    return manages(projects, project, this.deps.environment()) ? null : projects[project]!.managedBy;
   }
 
   async #round(): Promise<void> {

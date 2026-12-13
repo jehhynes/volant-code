@@ -5,6 +5,7 @@ import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { LinkState } from '@volant/domain/contract/linkKind';
 import type { InfoNotice, PageNotice, PageProject, PageRow as WirePageRow, PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import { soleProject } from '@volant/domain/settings/settings';
 import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, ownPrompt, turnOf } from '@volant/domain/list/group';
@@ -175,9 +176,10 @@ export function pageHeader(model: Omit<PageHeader, 'notices' | 'project'>, notic
 
 /** The environment's project as the page names it: the first the settings name (Settings › Projects creates one), null with none. */
 export function pageProject(projects: Readonly<Record<string, ProjectSettings>>): PageProject | null {
-  const [entry] = Object.entries(projects);
+  const key = soleProject(projects);
+  const project = key === null ? undefined : projects[key];
 
-  return entry === undefined ? null : { key: entry[0], name: entry[1].name, managedBy: entry[1].managedBy?.id ?? null };
+  return key === null || project === undefined ? null : { key, name: project.name, managedBy: project.managedBy?.id ?? null };
 }
 
 /** The row listed for `target`, or null when no group lists it. */

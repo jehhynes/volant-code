@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSettings as parseIssues } from '../settings.js';
+import { manages, parseSettings as parseIssues } from '../settings.js';
 import type { HarnessDeclarations } from '../../contract/harness.js';
 import { HARNESSES, STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 
@@ -604,5 +604,28 @@ describe('parseSettings issues', () => {
     expect(acme({ retries: 5, wait: 10 })).toMatchObject({ settings: { harnesses: { acme: { retries: 5, wait: 10 } } } });
     expect(acme({ retries: 6, wait: 9 })).toEqual({ errors: ['harnesses.acme.retries must be a whole number from 1 to 5.', 'harnesses.acme.wait must be a whole number of at least 10.'] });
     expect(acme({ retries: 0 })).toEqual({ errors: ['harnesses.acme.retries must be a whole number from 1 to 5.'] });
+  });
+});
+
+describe('manages', () => {
+  const HERE = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
+  const THERE = '0a1b2c3d-4e5f-4c3d-9e5f-6f0d2c4e8a1b';
+  const projects = {
+    acme: { name: 'Acme', managedBy: { id: HERE, address: null } },
+    'home-lab': { name: 'Home lab', managedBy: { id: THERE, address: 'https://laptop.example.ts.net' } },
+    side: { name: 'Side', managedBy: null },
+  };
+
+  it('answers for each project: one naming this environment or leaving managedBy out is managed here, one naming another is not', () => {
+    expect(manages(projects, 'acme', HERE)).toBe(true);
+    expect(manages(projects, 'home-lab', HERE)).toBe(false);
+    expect(manages(projects, 'side', HERE)).toBe(true);
+    expect(manages(projects, 'home-lab', THERE)).toBe(true);
+    expect(manages(projects, 'acme', THERE)).toBe(false);
+  });
+
+  it('manages a project settings do not name, and no project', () => {
+    expect(manages(projects, 'other', HERE)).toBe(true);
+    expect(manages({}, null, HERE)).toBe(true);
   });
 });

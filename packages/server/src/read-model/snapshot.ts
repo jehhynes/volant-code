@@ -5,7 +5,7 @@ import type { Approval, Comment, Link, Harness, QueueWait, Session, Ticket, Tria
 import type { ConversationState } from '@volant/domain/conversation/conversation';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { RepoEntry, Settings } from '@volant/domain/settings/settings';
-import { managesHere } from '@volant/domain/settings/settings';
+import { manages as managesProject, soleProject } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
@@ -241,7 +241,8 @@ function shown({ lastTree: _lastTree, harnessRecord: _record, ...session }: Sess
 export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: HarnessDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = [], defect?: (reason: string) => void): { views: WorkItemView[]; pool: PoolView[] } {
   const { settings } = inputs;
   const own = inputs.environment;
-  const manages = own === undefined || managesHere(settings.projects, own);
+  const project = own === undefined ? null : soleProject(settings.projects);
+  const manages = own === undefined || managesProject(settings.projects, project, own);
   const lookups = new Set(inputs.lookups ?? []);
   /**
    * Only the managing environment's work item that never had a session, waiting for Start, of a ticket assigned with an assignment key and not
@@ -252,7 +253,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       ? { source: ticket.source, kind: settings.sources[ticket.source]!.kind, sourceKey: ticket.sourceKey, url: ticket.url, shown: item.playbook }
       : null;
   /** Whether this environment is named as a project's manager, so a second environment may run it and a row says why its ticket starts only here. */
-  const namedManager = own !== undefined && Object.values(settings.projects).some((project) => project.managedBy?.id === own);
+  const namedManager = own !== undefined && project !== null && settings.projects[project]?.managedBy?.id === own;
   /** Why a managing environment's unstarted work item's ticket cannot start elsewhere, the first reason that applies; null where it can or the question does not arise. */
   const onlyHere = (item: WorkItem, ticket: Ticket, sessionCount: number): string | null =>
     !namedManager || item.status !== 'unstarted'
@@ -382,7 +383,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
   // Every work item not done is read, so a pool ticket with one shows as that work item instead.
   const open = new Set(items.filter((item) => item.status !== 'done').map((item) => item.ticketId));
   // A disabled source's pool is not read, so its tickets are not shown; an environment that does not manage the project has no pool or schedules.
-  const manages = inputs.environment === undefined || managesHere(settings.projects, inputs.environment);
+  const manages = inputs.environment === undefined || managesProject(settings.projects, soleProject(settings.projects), inputs.environment);
   const views = workItemViews(store, inputs, harnesses, items, (manages ? store.work.poolTickets() : []).filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)), defect);
   const held = inputs.held;
   const stored = store.work.reposBySource();

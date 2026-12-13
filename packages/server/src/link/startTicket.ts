@@ -2,6 +2,7 @@
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import type { TicketStarted } from '@volant/shared/routes/startTicketRoutes';
 import type { TicketLookup } from '@volant/domain/contract/source';
+import { manages } from '@volant/domain/settings/settings';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Ticket } from '@volant/domain/model';
 import { pageClosed } from '../access/pageScopes.js';
@@ -63,7 +64,7 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
       }
 
       // `managedBy` is required once a second environment runs the project, so every environment names the same manager.
-      if (project.managedBy === null || project.managedBy.id === deps.environment()) {
+      if (manages(settings.projects, input.project, deps.environment())) {
         return refused(project.managedBy === null ? `Settings › Projects here leaves out the managing environment of ${project.name}; name it before starting its tickets here.` : `This environment manages ${project.name}, so Start runs the ticket here.`);
       }
 

@@ -755,11 +755,18 @@ function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<stri
 export const ENVIRONMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * Whether this environment manages its project: with no project, or when the project's `managedBy` is left out or names this environment's ID.
- * One project holds every source for now, so the answer is the environment's (multi-environment.md § Managing a project).
+ * Whether the environment `environmentId` manages `project`: when the project's `managedBy` is left out or names that ID, or when settings
+ * name no such project, as with none (multi-environment.md § Managing a project).
  */
-export function managesHere(projects: Readonly<Record<string, ProjectSettings>>, environmentId: string): boolean {
-  return Object.values(projects).every((project) => project.managedBy === null || project.managedBy.id === environmentId);
+export function manages(projects: Readonly<Record<string, ProjectSettings>>, project: string | null, environmentId: string): boolean {
+  const managedBy = project === null ? null : (projects[project]?.managedBy ?? null);
+
+  return managedBy === null || managedBy.id === environmentId;
+}
+
+/** The project every ticket, source and schedule is in until each names its own: the first the settings name, null with none. */
+export function soleProject(projects: Readonly<Record<string, ProjectSettings>>): string | null {
+  return Object.keys(projects)[0] ?? null;
 }
 
 /** A project's name's longest length. */
