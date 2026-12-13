@@ -129,10 +129,14 @@ async function open(width: number, height: number, phone: boolean): Promise<View
     },
     doubleTap: async () => {
       const at = await centre();
+      // The page times a double tap by its events' own times, so each touch carries one, 100 ms apart, however slow its round trip.
+      const start = Date.now() / 1000;
+      const finger = [{ ...at, id: 1 }];
 
-      await page.touchscreen.tap(at.x, at.y);
-      await page.waitForTimeout(60);
-      await page.touchscreen.tap(at.x, at.y);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: finger, timestamp: start });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: start + 0.02 });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: finger, timestamp: start + 0.1 });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: start + 0.12 });
       await settled(page);
     },
   };
