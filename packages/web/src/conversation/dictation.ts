@@ -213,7 +213,8 @@ export class MicGroup {
  * A result's words, trimmed, after the words `given` of the recognition's last final result where it starts with them, ignoring case. A
  * workaround for Chrome on Android: Android's recognizer can flag each growing hypothesis final, and Blink appends each as a new final result
  * holding the phrase so far, so joining the final results' words, as the W3C Web Speech API's model allows, repeats the phrase (research M194).
- * A new phrase after a pause starts afresh; a phrase said again as its own result, as "go" then "go home", loses the repeated words.
+ * A new phrase after a pause starts afresh; a phrase said again as its own result, as "go" then "go home", loses the repeated words, so only
+ * Android's recognitions take it.
  */
 function afterGiven(given: string, text: string): string {
   const words = text.trim();
@@ -370,8 +371,12 @@ export class Dictation {
     const current = (): boolean => this.#recognition === recognition;
     // Whether the mic shows this recognition yet: the browser starts it before its subscribers hear of it, since one may end it.
     let shown = !first;
-    /** The words of this recognition's last final result, which a later result that repeats them adds to rather than repeats. */
+    /**
+     * The words of this recognition's last final result, which a later result that repeats them adds to rather than repeats; on Android only, the
+     * browser whose restarts relisten, elsewhere each final result is its own words.
+     */
     let given = '';
+    const repeats = this.deps.restarts?.relisten === true;
     /** The browser listens: the mic says so, unless it was stopped meanwhile. */
     const listening = (): void => {
       if (this.deps.state() === 'starting' || !shown) {
@@ -429,7 +434,7 @@ export class Dictation {
 
           this.#finals++;
           final = true;
-          given = text.trim();
+          given = repeats ? text.trim() : '';
 
           if (words !== '') {
             this.deps.final(words);

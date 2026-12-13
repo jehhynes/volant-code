@@ -233,9 +233,14 @@ describe('dictation with the browser speech recognition', () => {
   });
 
   describe('the words of recorded result sequences', () => {
-    /** Runs a recognition through events, each its `resultIndex` and every result so far; gives the final words added and the live words. */
-    const replay = (...events: Array<[resultIndex: number, ...results: Array<[text: string, final: boolean]>]>) => {
-      const one = deps();
+    /** Android's restarts, whose recognitions repeat a phrase's words in each final result. */
+    const ANDROID = { rollover: false, resume: false, relisten: true };
+    /**
+     * Runs a recognition through events, each its `resultIndex` and every result so far, in a browser with `restarts`, none by default; gives the
+     * final words added and the live words.
+     */
+    const replayIn = (restarts: Restarts | undefined, ...events: Array<[resultIndex: number, ...results: Array<[text: string, final: boolean]>]>) => {
+      const one = { ...deps(), ...(restarts === undefined ? {} : { restarts }) };
       const dictation = new Dictation(FakeRecognition, one);
 
       dictation.start();
@@ -243,18 +248,20 @@ describe('dictation with the browser speech recognition', () => {
 
       return { finals: one.final.mock.calls.map(([words]) => words), live: one.interim.mock.lastCall?.[0] };
     };
+    const replay = (...events: Array<[resultIndex: number, ...results: Array<[text: string, final: boolean]>]>) => replayIn(undefined, ...events);
+    const replayAndroid = (...events: Array<[resultIndex: number, ...results: Array<[text: string, final: boolean]>]>) => replayIn(ANDROID, ...events);
 
     it("gives Chrome on Android's phrase once, though it sends each update as a new final result holding the whole phrase so far", () => {
       const updates = ['this', 'this is', 'this is an', 'this is an example', 'this is an example of dictation on Android', 'this is an example of dictation on Android'];
       const events = updates.map((_, i) => [i, ...updates.slice(0, i + 1).map((text) => [text, true] as [string, boolean])] as [number, ...Array<[string, boolean]>]);
-      const { finals, live } = replay(...events);
+      const { finals, live } = replayAndroid(...events);
 
       expect(finals.join(' ')).toBe('this is an example of dictation on Android');
       expect(live).toBe('');
     });
 
     it('gives both sentences once each when Chrome on Android starts a new phrase after a pause, and live words without the final ones', () => {
-      const { finals, live } = replay(
+      const { finals, live } = replayAndroid(
         [0, ['first sentence', true]],
         [1, ['first sentence', true], ['first sentence here', true]],
         [2, ['first sentence', true], ['first sentence here', true], ['and then', true]],
@@ -280,9 +287,16 @@ describe('dictation with the browser speech recognition', () => {
     });
 
     it('keeps a result that starts with the last final words mid-word whole', () => {
-      const { finals } = replay([0, ['go', true]], [1, ['go', true], ['going home', true]]);
+      const { finals } = replayAndroid([0, ['go', true]], [1, ['go', true], ['going home', true]]);
 
       expect(finals).toEqual(['go', 'going home']);
+    });
+
+    it("keeps each final result's words whole outside Android, though one starts with the words of the one before", () => {
+      const { finals, live } = replay([0, ['stop', true]], [1, ['stop', true], ['stop the job', true]], [2, ['stop', true], ['stop the job', true], ['stop', false]]);
+
+      expect(finals).toEqual(['stop', 'stop the job']);
+      expect(live).toBe('stop');
     });
   });
 
