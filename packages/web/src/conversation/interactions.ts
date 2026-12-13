@@ -67,8 +67,6 @@ interface CardPosts {
   gen?: number;
   /** The message the answer became, once the server took it. */
   sentId?: string | null;
-  /** A draft not posted because the page reached another environment meanwhile, posted when its card shows again. */
-  skipped?: boolean;
 }
 
 /** The server's ports the interactions call through. */
@@ -217,11 +215,6 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       const local = shownCard(slot).local;
 
       if (local !== null || (posts.get(slot)?.pending ?? 0) > 0) {
-        // A comment whose post was skipped while the page reached another environment goes now that its card shows again.
-        if (local !== null && posts.get(slot)?.skipped === true && (posts.get(slot)?.pending ?? 0) === 0 && !commentTimers.has(slot) && questions.sessionId === shownId) {
-          void setDraft(card.key, local, true);
-        }
-
         continue;
       }
 
@@ -271,14 +264,13 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       commentTimers.delete(slot);
     }
 
-    // The page now reaches another environment, which may hold a session of the same ID: the draft is not sent there. The device keeps it.
+    // The page now reaches another environment, which may hold a session of the same ID: the draft is not sent there. The device keeps it, and
+    // the next edit or Send posts it.
     if (keyOf(target.sessionId) !== target.owner) {
-      sent.skipped = true;
       return Promise.resolve();
     }
 
     sent.unsent = false;
-    sent.skipped = false;
     setCard(slot, { local: draft, error: null }, silent);
     keepOnDevice(target.owner, target.sessionId, key, draft);
 

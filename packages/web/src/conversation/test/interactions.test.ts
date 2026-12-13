@@ -101,7 +101,7 @@ describe('the interactions slice (interactions.ts)', () => {
     expect(feature.shown().cards.get('reply:r1')).toMatchObject({ sending: false, error: 'The session moved on.' });
   });
 
-  it("sends a comment whose post the page skipped while it reached another environment once its card shows again", async () => {
+  it("keeps a comment whose post the page skipped while it reached another environment, and posts it with the next edit", async () => {
     const store = new Store();
     const shown = sessionSlice(store);
     const page = new AbortController();
@@ -134,11 +134,17 @@ describe('the interactions slice (interactions.ts)', () => {
       shown.clear();
       show();
       await vi.runAllTimersAsync();
+      // Showing the card again posts nothing; the comment stays on the card.
+      expect(drafts).toEqual([]);
+      expect(feature.shown().cards.get('reply:r1')?.local).toMatchObject({ picks: { port: expect.objectContaining({ other: 'Either works.' }) } });
+
+      feature.cards.comment('reply:r1', 'port', 'Either works, 8765 first.');
+      await vi.runAllTimersAsync();
     } finally {
       vi.useRealTimers();
     }
 
-    expect(drafts).toEqual([['env-a', expect.objectContaining({ picks: { port: expect.objectContaining({ other: 'Either works.' }) } })]]);
+    expect(drafts).toEqual([['env-a', expect.objectContaining({ picks: { port: expect.objectContaining({ other: 'Either works, 8765 first.' }) } })]]);
   });
 
   it("does not post its draft again over another device's newer one after its post got no answer", async () => {
