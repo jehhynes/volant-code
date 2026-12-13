@@ -126,6 +126,8 @@
 .composer-input { position: relative; }
 .live-showing .composer textarea::placeholder { color: transparent; }
 .composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-gap-tight); }
+/* Off a phone only the paper clip stays left; the context meter, the model chip and any chips after it sit by the mic and Send. */
+:where(html:not(.phone)) .composer-controls > .context-meter { margin-inline-start: auto; }
 .sending .composer { opacity: 0.7; }
 /* A message on its way shows in the conversation; the box hides its text until the send is taken, or shows it again with why it was not. */
 .message-out .composer textarea { color: transparent; }
