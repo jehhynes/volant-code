@@ -26,7 +26,7 @@ const SETTINGS: Settings = {
   ...DEFAULT_SETTINGS,
   triage: { ...DEFAULT_SETTINGS.triage, concurrency: 10 },
   repos: [{ name: 'app', folder: 'D:/git/app' }],
-  sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: 'app', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
+  sources: { github: { project: 'p', kind: 'github', pollIntervalSeconds: 300, repository: 'app', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
 };
 
 function playbooks(): Map<string, Playbook> {
@@ -39,7 +39,7 @@ function playbooks(): Map<string, Playbook> {
     'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees' },
   };
 
-  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { playbook: Playbook }).playbook]));
+  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { project: 'p', playbook: Playbook }).playbook]));
 }
 
 const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/77', assigned: true, pool: false, sortAt: null, enteredAt: null as number | null };
@@ -361,7 +361,7 @@ function adhocRun(): Run {
 }
 
 // Local times, because schedules run at their time where the operator is.
-const WEEKLY = { playbook: 'ops:cleanup', repo: 'app', every: 'week' as const, day: 'fri' as const, at: 12 * 60 };
+const WEEKLY = { project: 'p', playbook: 'ops:cleanup', repo: 'app', every: 'week' as const, day: 'fri' as const, at: 12 * 60 };
 
 /** A schedule's runs: due, skipped while one is open, run now, changed and removed. */
 function scheduleRun(): Run {

@@ -8,6 +8,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { credentialsOf, environmentUrl } from '../connection/environment.js';
 import { EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import { ProjectBar } from '../list/projectBar.js';
+import type { ProjectSelectorProps } from '../list/projectSelector.js';
 import type { DialogEnvironment } from '../connection/dialogEnvironment.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
 import { renderTaskManagerHeader, TaskManagerPane } from '../console/heldSessions.js';
@@ -183,10 +184,29 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
   const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
+  /**
+   * The project selector: Project settings… only where Settings edits the open project, on this computer's page whose own environment's
+   * header names it.
+   */
+  const projectSelector = (): ProjectSelectorProps => {
+    const open = listed.project();
+    const own = header.environments.own;
+    const ownKey = listed.headerOf(own.environment.address)?.project?.key ?? null;
+
+    return {
+      // An environment whose settings name no project stands for one of its own (`projectOf`): alone, the title stays the app's name; beside
+      // others it is listed, so the operator can switch to and from it.
+      choices: listed.projects().length > 1 ? listed.projects() : listed.projects().filter((one) => !one.key.startsWith('@')),
+      open,
+      choose: header.openProject,
+      ...(own.link.local() && open !== null && ownKey === open ? { settings: () => header.settings.open(`project:${open}`) } : {}),
+    };
+  };
   /** The list's header and its dialogs for the server's latest header and list. */
   const listHeaderTree = (): ComponentChild[] => [
     createPortal(
       h(Fragment, null, h(ListHeader, {
+        project: projectSelector(),
         list: listed,
         connection: header.headerLink(),
         now: ports.now(),
@@ -211,7 +231,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       // Each added environment that is not live, under the list header (environmentsDialog.tsx).
       h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open }),
       // The project switcher and the open project's warnings (projectBar.tsx).
-      h(ProjectBar, { list: { projects: listed.projects, project: listed.project, managedTwice: listed.managedTwice, managing: listed.managing, managerLeftOut: listed.managerLeftOut, openProject: header.openProject } })),
+      h(ProjectBar, { list: { projects: listed.projects, project: listed.project, managedTwice: listed.managedTwice, managing: listed.managing, managerLeftOut: listed.managerLeftOut } })),
       hosts.sideHead,
     ),
     createPortal(headerDialogs(), hosts.listDialog),

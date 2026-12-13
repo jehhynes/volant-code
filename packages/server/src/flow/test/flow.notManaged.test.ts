@@ -8,7 +8,7 @@ const HERE = 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b';
 
 /** A rig whose settings name the project's managing environment, and which runs as `environment`. */
 function rig(environment: string): Rig {
-  const h = new Rig({ settings: { ...settings(), projects: { acme: { name: 'Acme', managedBy: { id: MANAGER, address: null } } } } });
+  const h = new Rig({ settings: { ...settings(), projects: { p: { name: 'Acme', managedBy: { id: MANAGER, address: null } } } } });
 
   h.environment = environment;
   return h;
@@ -36,7 +36,7 @@ describe('an environment that does not manage the project (multi-environment.md 
   it('triages no pool ticket', () => {
     const h = rig(HERE);
 
-    h.store.work.insertTicket({ source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Pooled', url: 'u5', assigned: false, pool: true, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Pooled', url: 'u5', assigned: false, pool: true, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     expect(h.act({ type: 'tick' })).toEqual([]);
 
     h.environment = MANAGER;
@@ -81,7 +81,7 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
     const triage = h.poll(issue('1'))[0];
 
     h.store.link.setTicketWork(1, HERE, h.now);
-    h.store.link.saveGrant({ tokenHash: 'h', issuer: MANAGER, sender: HERE, machine: 'laptop', login: null, projects: ['acme'], secret: 's', createdAt: 1, usedAt: 1 });
+    h.store.link.saveGrant({ tokenHash: 'h', issuer: MANAGER, sender: HERE, machine: 'laptop', login: null, projects: ['p'], secret: 's', createdAt: 1, usedAt: 1 });
     expect(h.triaged(triage, 'support:defect')).toEqual([]);
     expect(h.store.work.workItem(1)).toMatchObject({ status: 'unstarted', error: heldElsewhere('laptop') });
   });
@@ -110,7 +110,7 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
 describe('Start in another environment (multi-environment.md § Starting a ticket in another environment)', () => {
   const looked = (key: string, extra: Partial<ReturnType<typeof issue>> = {}) => ({ ...issue(key), number: key, keyed: true, blockers: [], ...extra });
   const start = (h: Rig, extra: { playbook?: string | null; shown?: string | null; guidance?: string | null; ticket?: ReturnType<typeof looked>; choice?: ModelPreference; mode?: 'structured' | 'terminal' } = {}) =>
-    h.send({ type: 'start-ticket', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null, ...(extra.choice === undefined ? {} : { choice: extra.choice }), ...(extra.mode === undefined ? {} : { mode: extra.mode }) });
+    h.send({ type: 'start-ticket', project: 'p', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null, ...(extra.choice === undefined ? {} : { choice: extra.choice }), ...(extra.mode === undefined ? {} : { mode: extra.mode }) });
 
   it("keeps the start's mode on the work item it makes, as its task session's start reads it, and on one it takes over", () => {
     const h = rig(HERE);
@@ -164,7 +164,7 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
     expect(start(h, { playbook: 'dev:question', shown: null }).refused).toMatch(/is not a task playbook this environment can start/);
     expect(h.store.work.findTicket('github', '4')).toBeNull();
 
-    const claimed = h.store.work.insertTicket({ source: 'github', sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: 'u4', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const claimed = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: 'u4', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     h.store.work.updateTicket(claimed.id, { claimKey: 'k' });
     expect(start(h).refused).toBe("A session here claims the ticket's assignment.");
 

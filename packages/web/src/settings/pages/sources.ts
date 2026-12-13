@@ -1,6 +1,7 @@
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import type { EditorConfig, Json } from '@volant/shared/routes/settingsRoutes';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
+import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import { type Field, type Section, declaredAt, declaredField, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { repoOptions } from './repos.js';
@@ -9,8 +10,8 @@ import { type NavEntry, type SettingsPage, add, entryPages, group, item, named, 
 /** A source kind's name as the server gives it, else the kind. */
 const sourceLabel = (kind: string, config?: EditorConfig): string => config?.sourceLabels?.[kind] ?? kind;
 
-/** The settings every source has; a change of kind keeps only these, because each plugin rejects another's keys. */
-export const COMMON_SOURCE_KEYS = SOURCE_FIELDS.map((entry) => entry.key);
+/** The keys every source has, which a change of kind keeps because each plugin rejects another's: the declared fields, and its project, which no field shows. */
+export const COMMON_SOURCE_KEYS = [PROJECT_ENTRY_KEY, ...SOURCE_FIELDS.map((entry) => entry.key)];
 
 /** A source's `kind`, or its name when it sets none. */
 export function sourceKind(settings: Json | undefined | null, name: string): string {
@@ -123,7 +124,7 @@ export const SOURCES: SettingsPage = {
     const kind = newSourceKind(state);
 
     state.newSource = { name: '', kind: '', touched: false };
-    return { value: setAt(value, `sources.${name}`, kind === name ? {} : { kind }), page: `source:${name}` };
+    return { value: setAt(value, `sources.${name}`, state.inProject(kind === name ? {} : { kind })), page: `source:${name}` };
   },
   name: (state, part, text) => {
     state.newSource = { ...state.newSource, [part === 'kind' ? 'kind' : 'name']: text };

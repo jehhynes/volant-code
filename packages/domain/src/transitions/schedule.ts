@@ -82,7 +82,7 @@ export function scheduleTicket(ticket: ScheduleTicket | null, playbook: Schedule
 
   if (ticket === null) {
     return {
-      insert: { ...scheduleIdentity(name), ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null, repoRoot: folder },
+      insert: { ...scheduleIdentity(name), project: schedule.project, ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null, repoRoot: folder },
       state: { name, definition: scheduleText(schedule), checkedAt: now },
     };
   }
@@ -163,7 +163,7 @@ export interface ScheduleCheckRecords {
   /** The schedule's ticket has an open work item. */
   open: boolean;
   playbook: SchedulePlaybook;
-  /** `sessions.autoStart`: off, a due run waits for Start even when its playbook starts by itself. */
+  /** Whether the schedule's project's work starts by itself (`autoStartOf`): off, a due run waits for Start even when its playbook does. */
   autoStart: boolean;
 }
 

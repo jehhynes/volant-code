@@ -409,11 +409,22 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
 
-/* The project switcher and the open project's warnings, under the list header. */
+/* The open project's warnings, under the list header. */
 .project-bar { display: flex; flex-direction: column; gap: var(--vc-space); padding: 0 var(--vc-space) var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
-.project-switcher { display: flex; align-items: center; gap: var(--vc-space); }
-.project-waiting { width: 6px; height: 6px; border-radius: 50%; background: var(--vc-accent); }
 .project-notice { margin: 0; }
+/* The project selector, the list header's title: it takes the room the header's controls leave and ends its name in an ellipsis. */
+.list-header > .project-selector-anchor { display: flex; flex: 0 1 auto; min-width: 0; }
+.project-selector { max-width: 100%; font-weight: var(--vc-weight-strong); }
+.project-selector-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(html.phone) .project-selector { height: var(--vc-control-height); }
+/* A project's initials on a colour hashed from its key (projectSelector.tsx). */
+.project-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--vc-tile-foreground); font-weight: var(--vc-weight-strong); line-height: 1; letter-spacing: -0.02em; }
+.project-tile-title { width: 16px; height: 16px; border-radius: var(--vc-roundness); font-size: calc(var(--vc-font-size) * 8 / 13); }
+.project-tile-menu { width: 20px; height: 20px; border-radius: calc(var(--vc-roundness) * 1.25); font-size: calc(var(--vc-font-size) * 9 / 13); }
+/* The amber dot: an unselected project has work waiting on the operator. */
+.project-waiting { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-attention-badge); }
+.project-menu .project-waiting { margin-left: auto; }
+.project-menu > .menu-heading:first-child { margin-top: 0; border-top: none; }
 /* An added environment that is not live, under the list header. */
 .environment-notices { margin: 0; padding: 0 var(--vc-space) var(--vc-space); list-style: none; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 /* The picker of the environment a view of one environment shows (dialogEnvironment.tsx), and an environment's icon (machineIcon.tsx), a codicon

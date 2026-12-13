@@ -17,6 +17,8 @@ import type { BellNotice, ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
 import { useHeaderFit } from './headerFit.js';
 import { NoticeBell } from './noticeBell.js';
+import { ProjectSelector } from './projectSelector.js';
+import type { ProjectSelectorProps } from './projectSelector.js';
 import { Menu } from '../shell/menu.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
@@ -238,6 +240,8 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
 }
 
 export interface ListHeaderProps {
+  /** The project selector, the header's title. */
+  project: ProjectSelectorProps;
   /** The server's latest list header and list; the search takes a key of a listed row at once. */
   list: Pick<ListSlice, 'get' | 'notices'>;
   /** The connection's dot beside the title, and whether the page is this computer's, which offers Restart and resume. */
@@ -280,7 +284,7 @@ export interface ListHeaderProps {
  * is open. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
+export function ListHeader({ project, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
@@ -366,10 +370,16 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
       {/* The bar alone in its box, so its sticky position has no room to move (shell.css). */}
       <div class="bar-frame">
         <div ref={row} class={`list-header${fit.folded ? ' sources-folded' : ''}${fit.narrowed === null ? '' : ' narrowed'}`}>
-          {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
+          {/* The header's title on every layout; nothing before an environment names a project. */}
+          <ProjectSelector {...project} />
+          {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app; the project selector names it there once a project is known. */}
           <span class="list-title">
-            <img class="list-title-icon" src="icons/icon-32.png" srcset="icons/icon-72.png 2x, icons/icon-96.png 3x" alt="" width="28" height="28" />
-            <span class="list-title-text">Volant Code</span>
+            {project.choices.some((one) => one.key === project.open) ? null : (
+              <>
+                <img class="list-title-icon" src="icons/icon-32.png" srcset="icons/icon-72.png 2x, icons/icon-96.png 3x" alt="" width="28" height="28" />
+                <span class="list-title-text">Volant Code</span>
+              </>
+            )}
             <ConnectionDot dot={connection.dot()} />
           </span>
           {/* Folded, stand-ins out of sight keep the icons' width measured; their menus close as the buttons go. */}

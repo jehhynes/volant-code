@@ -144,9 +144,40 @@ export function runningSession(app: { services: Services; store: Store }, cwd: s
   return id;
 }
 
+/** The project `inProject` puts settings in. */
+export const TEST_PROJECT = { key: 'p', name: 'Test project' };
+
+/**
+ * `settings` as a migrated install holds them: each entry of `sources`, `schedules`, `playbooks` and `repos` without a `projectKey` names
+ * `TEST_PROJECT`, which settings with such entries but no `projects` gain.
+ */
+export function inProject<T extends Record<string, unknown>>(settings: T): T {
+  const isEntry = (entry: unknown): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null && !Array.isArray(entry);
+  const stamp = (entry: unknown): unknown => (isEntry(entry) && !('projectKey' in entry) ? { ...entry, projectKey: TEST_PROJECT.key } : entry);
+  const next: Record<string, unknown> = { ...settings };
+  let entries = 0;
+
+  for (const section of ['sources', 'schedules', 'playbooks']) {
+    const value = settings[section];
+
+    if (isEntry(value)) {
+      entries += Object.keys(value).length;
+      next[section] = Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, stamp(entry)]));
+    }
+  }
+
+  if (Array.isArray(settings['repos'])) {
+    entries += settings['repos'].length;
+    next['repos'] = settings['repos'].map(stamp);
+  }
+
+  return (settings['projects'] !== undefined || entries === 0 ? next : { ...next, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name } } }) as T;
+}
+
+/** Writes settings.json: a string as it is, an object `inProject`, since the test database is past the startup step that stamps projects. */
 export function writeSettings(settings: unknown): void {
   mkdirSync(join(temp.home, '.volant'), { recursive: true });
-  writeFileSync(join(temp.home, '.volant', 'settings.json'), typeof settings === 'string' ? settings : JSON.stringify(settings));
+  writeFileSync(join(temp.home, '.volant', 'settings.json'), typeof settings === 'string' ? settings : JSON.stringify(inProject(settings as Record<string, unknown>)));
 }
 
 

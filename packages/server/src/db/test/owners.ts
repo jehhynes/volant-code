@@ -20,7 +20,7 @@ export function ownersSql(workItems: readonly number[], sessions: Readonly<Recor
 export function storeOwners(store: Store, workItems: readonly number[], sessions: Readonly<Record<string, number>> = {}): void {
   // A ticket each, as a ticket has one work item that is not done.
   for (let id = 1; id <= Math.max(...workItems); id++) {
-    const ticket = store.work.insertTicket({ source: 'github', sourceKey: `owner ${id}`, ref: `#owner ${id}`, sourceId: null, title: 'Owner', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = store.work.insertTicket({ project: 'p', source: 'github', sourceKey: `owner ${id}`, ref: `#owner ${id}`, sourceId: null, title: 'Owner', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
     store.work.insertWorkItem({ ticketId: ticket.id, status: 'running', createdAt: 1 } as never);
   }

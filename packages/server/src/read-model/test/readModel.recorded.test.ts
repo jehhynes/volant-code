@@ -26,11 +26,12 @@ const WINDOWS = 'C:/w';
 function settings(): Settings {
   const file = {
     sessions: { concurrency: 2 },
+    projects: { p: { name: 'Pilot' } },
     repos: [
-      { name: 'app', folder: 'D:/git/app' },
-      { name: 'scratch', folder: 'D:/scratch' },
+      { name: 'app', folder: 'D:/git/app', projectKey: 'p' },
+      { name: 'scratch', folder: 'D:/scratch', projectKey: 'p' },
     ],
-    sources: { github: { pollIntervalSeconds: 300, repository: 'app', namespace: 'dev', triagePlaybook: 'triage:github' } },
+    sources: { github: { projectKey: 'p', pollIntervalSeconds: 300, repository: 'app', namespace: 'dev', triagePlaybook: 'triage:github' } },
   };
   const parsed = parseSettings(JSON.stringify(file), BUILT_IN_HARNESSES);
 
@@ -65,7 +66,7 @@ function seed(): Seed {
   return {
     store,
     ticket: (number, patch = {}) =>
-      store.work.insertTicket({ source: 'github', sourceKey: String(number), ref: `#${number}`, repo: 'acme/app', number: String(number), sourceId: null, title: `Ticket ${number}`, url: `https://github.com/acme/app/issues/${number}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: T0 - 2 * DAY, lastPolledAt: T0, repoRoot: 'D:/git/app', ...patch }),
+      store.work.insertTicket({ project: 'p', source: 'github', sourceKey: String(number), ref: `#${number}`, repo: 'acme/app', number: String(number), sourceId: null, title: `Ticket ${number}`, url: `https://github.com/acme/app/issues/${number}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: T0 - 2 * DAY, lastPolledAt: T0, repoRoot: 'D:/git/app', ...patch }),
     item: (ticket, patch = {}) =>
       store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0 - DAY, statusAt: T0 - HOUR, runStartedAt: T0 - HOUR, readyAt: null, arrivedAt: T0 - DAY, doneAt: null, doneReason: null, ...patch }),
     session: (item, id, patch = {}) =>

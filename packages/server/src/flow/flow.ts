@@ -38,7 +38,7 @@ import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import type { AdhocEvent, ConversationTitleEvent } from '@volant/domain/transitions/adhoc';
 import { applyConversationTitle, applyNewSession } from '../transitions/adhocStore.js';
 import type { Store } from '../db/store.js';
-import { manages, soleProject } from '@volant/domain/settings/settings';
+import { autoStartOf, manages, soleProject, sourceProject } from '@volant/domain/settings/settings';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import type { TriageAction, TriageEvent } from '@volant/domain/transitions/triage';
 import { applyTriageEnd, scheduleTriages } from '../transitions/triageStore.js';
@@ -142,7 +142,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
     // The server ticks every minute, so a schedule's run starts within a minute of its time; only the managing environment runs schedules.
     if (event.type === 'tick' && manages) {
-      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: context.settings.sessions.autoStart }, context.now);
+      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: (project) => autoStartOf(context.settings, project) }, context.now);
     }
 
     const record = eventRecord(store, event, context.now);
@@ -163,15 +163,16 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
     }
 
     releaseUnownedClaims(store, context.now, manages);
-    scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages }, flow.actions, context.now);
+    scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages: (project) => managesProject(context, project) }, flow.actions, context.now);
     scheduleStarts(store, flow.writes);
 
     // The managing environment remembers that it worked a ticket last once a session of it started, so a later return defaults here and starts by itself.
-    if (context.environment !== undefined && manages && event.type === 'session-started') {
+    if (context.environment !== undefined && event.type === 'session-started') {
       const session = store.sessions.session(event.sessionId);
       const item = session === null ? null : store.work.workItem(session.workItemId);
+      const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-      if (item !== null) store.link.setTicketWork(item.ticketId, context.environment, context.now);
+      if (ticket !== null && managesProject(context, ticket.project)) store.link.setTicketWork(ticket.id, context.environment, context.now);
     }
 
     // A transition that writes through the store, such as a poll's claim release, records its fact itself.
@@ -237,14 +238,14 @@ class Flow {
     }
 
     const command = sourceCommand(event);
-    if (command !== null) return this.applied(command.apply(store, event, { now, schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, harnessRefusal: (harness) => (harness === undefined ? null : context.harnessRefusal(harness)) }));
+    if (command !== null) return this.applied(command.apply(store, event, { now, project: soleProject(context.settings.projects) ?? '', schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, harnessRefusal: (harness) => (harness === undefined ? null : context.harnessRefusal(harness)) }));
     switch (event.type) {
       case 'poll':
-        return applyPoll(store, event, writes, manages);
+        return applyPoll(store, event, writes, sourceProject(context.settings, event.source), manages);
       case 'claim':
-        return refuseWith(applyClaim(store, event, now, manages));
+        return refuseWith(applyClaim(store, event, now, sourceProject(context.settings, event.source), manages));
       case 'environment-claim': {
-        const { answer, fact } = applyEnvironmentClaim(store, event, now);
+        const { answer, fact } = applyEnvironmentClaim(store, event, now, sourceProject(context.settings, event.source));
 
         this.notice = answer;
         this.fact = fact;
@@ -267,7 +268,7 @@ class Flow {
       case 'triage-succeeded':
       case 'triage-failed':
       case 'triage-cancelled':
-        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: context.settings.sessions.autoStart, manages, heldFor: (ticketId) => heldFor(store, context, ticketId) }, event, now);
+        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: (project) => autoStartOf(context.settings, project), manages: (project) => managesProject(context, project), heldFor: (ticketId) => heldFor(store, context, ticketId) }, event, now);
       case 'session-started':
       case 'session-start-pending':
       case 'session-start-unconfirmed':
@@ -309,7 +310,7 @@ class Flow {
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
-        this.applied(applyNewSession(store, event, context.harnessRefusal(harness) ?? context.interactiveRefusal(harness), now));
+        this.applied(applyNewSession(store, event, soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? context.interactiveRefusal(harness), now));
         startSession(store, writes, store.work.workItem(this.made!.workItemId)!);
         return;
       }
@@ -391,7 +392,12 @@ class Flow {
 
 /** Whether this environment manages the project now; a context without its ID manages it. */
 function managesNow(context: Pick<FlowContext, 'environment' | 'settings'>): boolean {
-  return context.environment === undefined || manages(context.settings.projects, soleProject(context.settings.projects), context.environment);
+  return managesProject(context, soleProject(context.settings.projects));
+}
+
+/** Whether this environment manages `project`, a ticket's; a context without its ID manages every project. */
+function managesProject(context: Pick<FlowContext, 'environment' | 'settings'>, project: string | null): boolean {
+  return context.environment === undefined || manages(context.settings.projects, project, context.environment);
 }
 
 /**

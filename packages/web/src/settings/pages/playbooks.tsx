@@ -6,6 +6,7 @@ import type { EditorState } from '../settingsModel.js';
 import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, group, item, named, newPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
+import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import type { ModelPreference } from '@volant/shared/models';
 
 /** A task playbook entry of settings.json's `playbooks` object. */
@@ -256,7 +257,7 @@ function tableCell(playbook: PlaybookFields, path: string): TableCell | null {
 }
 
 /** The keys of a playbook entry, which the server accepts and the page has fields for, in the order it writes them. */
-const PLAYBOOK_KEYS = ['description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
+const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
 
 /**
  * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON
@@ -504,12 +505,16 @@ export function setPlaybook(current: EditorState | null, name: string, changeOf:
     return false;
   }
 
-  let entry: JsonObject = playbookEntry(next);
+  // The entry keeps its project, which no field shows.
+  const drafted = getAt(value, `playbooks.${name}`);
+  const project = isObject(drafted) && typeof drafted[PROJECT_ENTRY_KEY] === 'string' ? { [PROJECT_ENTRY_KEY]: drafted[PROJECT_ENTRY_KEY] } : {};
+  let entry: JsonObject = { ...project, ...playbookEntry(next) };
   const file = current.fileEntry(name);
   const onDisk = readPlaybook(file).fields;
+  const fileProject = isObject(file) && typeof file[PROJECT_ENTRY_KEY] === 'string' ? { [PROJECT_ENTRY_KEY]: file[PROJECT_ENTRY_KEY] } : {};
 
   // Undoing an edit restores the entry as the file holds it, so the playbook is no longer marked unsaved.
-  if (onDisk !== null && JSON.stringify(playbookEntry(onDisk)) === JSON.stringify(entry)) {
+  if (onDisk !== null && JSON.stringify({ ...fileProject, ...playbookEntry(onDisk) }) === JSON.stringify(entry)) {
     entry = clone(file as JsonObject);
   }
 
@@ -566,7 +571,7 @@ export const PLAYBOOKS: SettingsPage = {
     }
 
     const name = newPlaybookName(state.newPlaybook);
-    const entry = playbookEntry(state.newPlaybook.playbook);
+    const entry = state.inProject(playbookEntry(state.newPlaybook.playbook));
 
     state.newPlaybook = emptyNewPlaybook();
     return { value: withPlaybook(value, name, entry), page: `playbook:${name}` };

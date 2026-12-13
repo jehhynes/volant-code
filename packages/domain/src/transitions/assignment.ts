@@ -38,6 +38,8 @@ export type AssignmentEvent = PollEvent | PickEvent | RetriagePoolEvent;
 export type KnownTicket = Pick<Ticket, 'id' | 'source' | 'sourceKey' | 'assigned' | 'pool' | 'arrivedAt' | 'claimKey'>;
 
 export interface PollRecords {
+  /** The project of the source's tickets, which a new one belongs to. */
+  project: string;
   /** The stored tickets the poll names by key or by claim, and the source's tickets assigned or in the pool. */
   tickets: readonly KnownTicket[];
 }
@@ -132,7 +134,7 @@ function arrivedAt(known: Pick<KnownTicket, 'arrivedAt'> | null, entry: PolledTi
  * stores what the poll read, and names each ticket that entered or left the assigned state or the pool. A ticket the
  * source holds as assigned or in the pool that the poll leaves out has left both, since the source confirmed it before the poll completed.
  */
-export function poll({ tickets }: PollRecords, event: PollEvent, now: number): { changes: PollChanges; fact: Extract<AssignmentFact, { type: 'claim-released' }> | null } {
+export function poll({ project, tickets }: PollRecords, event: PollEvent, now: number): { changes: PollChanges; fact: Extract<AssignmentFact, { type: 'claim-released' }> | null } {
   const released: PollChanges['released'] = [];
   const claimKeys = new Map(tickets.map((ticket) => [ticket.id, ticket.claimKey]));
 
@@ -174,7 +176,7 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
     current.set(entry.sourceKey, { id: known?.id ?? null, assigned: fields.assigned, pool: fields.pool, arrivedAt: fields.arrivedAt });
 
     if (known === null) {
-      writes.push({ insert: { source: event.source, sourceKey: entry.sourceKey, repoRoot: '', snoozed: false, snoozedUntil: null, ...fields }, pool: null, assignment: entry.assigned ? 'arrived' : null });
+      writes.push({ insert: { project, source: event.source, sourceKey: entry.sourceKey, repoRoot: '', snoozed: false, snoozedUntil: null, ...fields }, pool: null, assignment: entry.assigned ? 'arrived' : null });
       continue;
     }
 

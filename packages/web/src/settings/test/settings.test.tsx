@@ -1,3 +1,4 @@
+import { SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import qrcode from 'qrcode-generator';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../fields.js';
@@ -678,7 +679,7 @@ describe('Settings on the web page', () => {
     await settle();
     host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
     await settle();
-    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } } }, version: 'v1', configDir: 'C:/home/.volant', shape: 3 } }]);
+    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } } }, version: 'v1', configDir: 'C:/home/.volant', shape: SETTINGS_SHAPE } }]);
     expect(pane.isOpen()).toBe(true);
     expect(host.querySelector('.settings-status')?.textContent).toBe('Saved');
 

@@ -89,6 +89,17 @@ export class ConfigService {
     }
   }
 
+  /**
+   * Reads settings.json now and puts it in force with the plugins in force, for a write that must take effect before its command answers, such
+   * as Rename key; the watcher's reload of the same write then changes nothing.
+   */
+  loadNow(): void {
+    const read = readSettingsText(this.deps.configDir);
+
+    this.loadedText = 'text' in read ? read.text : this.loadedText;
+    this.apply(load(this.deps, read, this.config, this.deps.plugins.current));
+  }
+
   /** Watches settings.json, reloading it a moment after each change. */
   start(): void {
     this.watcher = watch(this.deps.configDir, (_event, file) => file === 'settings.json' && this.reload());

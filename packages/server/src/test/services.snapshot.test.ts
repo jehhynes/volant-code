@@ -89,7 +89,7 @@ describe('Services', () => {
 
   it("runs a schedule now in its repository's folder, accepts its done report without a source read, and counts no earlier run as a return", async () => {
     const cfg = config();
-    cfg.settings.schedules = { cleanup: { playbook: 'ops:cleanup', repo: 'acme/widgets', every: null, day: null, at: null } };
+    cfg.settings.schedules = { cleanup: { project: 'p', playbook: 'ops:cleanup', repo: 'acme/widgets', every: null, day: null, at: null } };
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
     const { store, holder, source, services, activity } = setup(cfg);
 

@@ -1,4 +1,4 @@
-import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { EnvironmentInfo, Json } from '@volant/shared/routes/settingsRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
@@ -13,6 +13,8 @@ import { checkIssues, pluginPaths, readSettingsFile, saveSettings } from './conf
 import { repoBaseIssues, repoBranches } from './repoBases.js';
 import type { Git } from '../git/command.js';
 import type { Config } from './config.js';
+import { renameProject } from './projectRename.js';
+import type { ProjectRenameDeps } from './projectRename.js';
 
 export interface SettingsRoutesDeps {
   /** The folder holding settings.json. */
@@ -31,6 +33,8 @@ export interface SettingsRoutesDeps {
   setIcon(icon: EnvironmentIcon): void;
   /** The git the repositories' bases are read with; tests replace it. */
   git?: Git;
+  /** The store Rename key writes the tickets' project in, and how it puts the renamed settings in force. */
+  rename: Pick<ProjectRenameDeps, 'store' | 'loadNow' | 'environment'>;
 }
 
 /** A page of an earlier build reads and writes settings.json in its earlier shape, so its Settings editor is refused until it reloads. */
@@ -42,7 +46,7 @@ const LOCAL_ONLY_REPLY = {
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git }: SettingsRoutesDeps): RouteHandler[] {
+export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename }: SettingsRoutesDeps): RouteHandler[] {
   const remoteAllow = buildRemoteAllowTree(harnesses);
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
@@ -139,6 +143,22 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
 
       return { status: 200, body: { saved: true, version: result.version } };
     }),
+    handleRoute(SETTINGS_PROJECT_RENAME, async ({ from, to, version, configDir: read, shape }): Promise<ReplyTo<typeof SETTINGS_PROJECT_RENAME>> => {
+      if (shape !== SETTINGS_SHAPE) {
+        return { status: 409, body: { errors: [OLDER_SETTINGS_SHAPE] } };
+      }
+
+      const moved = movedFrom(read);
+
+      if (moved !== null) {
+        return { status: 409, body: { errors: [moved] } };
+      }
+
+      const draft = await plugins.resolve(pluginPaths(readSettingsFile(configDir).value, harnesses) ?? []);
+      const result = renameProject({ configDir, harnesses, enabled, recorded, ...rename }, draft, from, to, version);
+
+      return result.version === null ? { status: 409, body: { errors: result.errors } } : { status: 200, body: { saved: true, version: result.version } };
+    }),
     handleRoute(ENVIRONMENT_ICON, async ({ icon }) => {
       setIcon(icon);
       return { status: 200, body: { done: true } };
@@ -147,8 +167,9 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
 }
 
 /**
- * Sets `sessions.autoStart` in settings.json, keeping every other key, with the checks of a save from Settings; returns why it could not, or null.
- * The reload that the write causes puts it in force and shows it in every page's list header.
+ * Sets the project's `autoStart` in settings.json (`sessions.autoStart` while settings name no project), keeping every other key, with the
+ * checks of a save from Settings; returns why it could not, or null. The reload that the write causes puts it in force and shows it in every
+ * page's list header.
  */
 export function autoStartSetter({ configDir, harnesses, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (on: boolean) => Promise<string | null> {
   return async (on) => {
@@ -164,14 +185,24 @@ export function autoStartSetter({ configDir, harnesses, plugins, enabled, record
     }
 
     const value = file.value;
+    const projects = value['projects'] ?? {};
     const sessions = value['sessions'] ?? {};
 
-    if (!isPlainObject(sessions)) {
-      return 'sessions must be an object in settings.json.';
+    if (!isPlainObject(projects) || !isPlainObject(sessions)) {
+      return 'projects and sessions must be objects in settings.json.';
+    }
+
+    const key = Object.keys(projects)[0];
+    const project = key === undefined ? undefined : projects[key];
+    const next =
+      key === undefined ? { ...value, sessions: { ...sessions, autoStart: on } } : isPlainObject(project) ? { ...value, projects: { ...projects, [key]: { ...project, autoStart: on } } } : null;
+
+    if (next === null) {
+      return `projects.${key!} must be an object in settings.json.`;
     }
 
     const draft = await plugins.resolve(pluginPaths(value, harnesses) ?? []);
-    const result = saveSettings(configDir, { ...value, sessions: { ...sessions, autoStart: on } }, file.version, harnesses, enabled(), recorded(), draft);
+    const result = saveSettings(configDir, next, file.version, harnesses, enabled(), recorded(), draft);
 
     return result.version === null ? result.errors.join(' ') : null;
   };

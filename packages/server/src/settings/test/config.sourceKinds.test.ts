@@ -23,6 +23,20 @@ const REPORT = { description: 'Write the report', template: 'Write the report.' 
 const SCHEDULE = { playbook: 'ops:report', repo: 'work', every: 'day', at: '09:00' };
 const REPOS = [{ name: 'work', folder: 'D:/work' }];
 
+/** `value` in project p, whose `projectKey` each of its sources, schedules, playbooks and repos names. */
+function inProject(value: Record<string, unknown>): Record<string, unknown> {
+  const stamp = (entry: object) => ({ ...entry, projectKey: 'p' });
+  const sections = ['sources', 'schedules', 'playbooks'].filter((key) => value[key] !== undefined);
+  const repos = value['repos'] as object[] | undefined;
+
+  return {
+    ...value,
+    projects: { p: { name: 'Project' } },
+    ...Object.fromEntries(sections.map((key) => [key, Object.fromEntries(Object.entries(value[key] as Record<string, object>).map(([name, entry]) => [name, stamp(entry)]))])),
+    ...(repos === undefined ? {} : { repos: repos.map(stamp) }),
+  };
+}
+
 const without = (options: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(options).filter(([name]) => name !== key));
 
 /** Each case's settings.json: every source kind valid, then with a required key missing, a value of the wrong type, and a key it does not have. */
@@ -80,7 +94,7 @@ const loaded = (made: { source: unknown } | { error: string } | null): unknown =
 
 describe('source kinds’ own keys', () => {
   it.each(Object.keys(CASES))('%s: loads the recorded values and gives the recorded issues at the recorded paths', async (name) => {
-    const value = CASES[name]!;
+    const value = inProject(CASES[name]!);
     const dir = join(temp.home, '.volant');
     const registry = new PluginRegistry(temp.home, async () => ({ default: FORUM }), BUILT_IN_PLUGINS);
     const plugins = await registry.use((value['plugins'] as string[] | undefined) ?? []);

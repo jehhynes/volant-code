@@ -47,20 +47,20 @@ describe('Store', () => {
     const path = join(dir, 'volant.db');
     const store = Store.open(path);
 
-    store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '' });
+    store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '' });
     store.close();
 
     const raw = new DatabaseSync(path);
-    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 131 });
+    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 132 });
     expect(raw.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' });
     raw.close();
 
     const reopened = Store.open(path);
-    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, claimKey: null, blockers: [], keyed: false });
+    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, project: 'p', source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, claimKey: null, blockers: [], keyed: false });
     reopened.close();
   });
 
-  it('migrates a database the removed migrations left at version 112 to version 131, keeping its rows, and gives its work items no name, icon, colour, pin or mode', () => {
+  it('migrates a database the removed migrations left at version 112 to version 132, keeping its rows, and gives its work items no name, icon, colour, pin or mode', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 112);
@@ -70,17 +70,17 @@ describe('Store', () => {
       INSERT INTO workItems (ticketId, status, createdAt) VALUES (1, 'unstarted', 5);`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     expect(store.work.findTicket('github', 'o/r#2')).toMatchObject({ id: 1, title: 'Two', assigned: true });
     expect(store.work.workItem(1)).toMatchObject({ id: 1, ticketId: 1, status: 'unstarted', name: null, icon: null, color: null, pinnedAt: null, mode: null });
     store.work.updateWorkItem(1, { name: 'Mine' });
     expect(store.work.workItem(1)?.name).toBe('Mine');
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it("migrates a database at version 113 to version 131, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
+  it("migrates a database at version 113 to version 132, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS[0]!}`);
@@ -90,7 +90,7 @@ describe('Store', () => {
       INSERT INTO workItems (ticketId, status, createdAt, name) VALUES (1, 'done', 5, 'Mine');`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     expect(store.work.workItem(1)).toMatchObject({ id: 1, status: 'done', name: 'Mine', icon: null, color: null, pinnedAt: null });
     expect(store.work.pinnedWorkItems()).toEqual([]);
     store.work.updateWorkItem(1, { icon: 'rocket', color: 'green', pinnedAt: 9 });
@@ -98,7 +98,7 @@ describe('Store', () => {
     expect(store.work.pinnedWorkItems()).toEqual([1]);
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
 
     // The column takes only a tile colour.
     const after = new DatabaseSync(path);
@@ -106,7 +106,7 @@ describe('Store', () => {
     after.close();
   });
 
-  it('migrates a database at version 114 to version 131, keeping its work items, and takes a mode of the two session modes only', () => {
+  it('migrates a database at version 114 to version 132, keeping its work items, and takes a mode of the two session modes only', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 114, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 2).join(' ')}`);
@@ -116,20 +116,20 @@ describe('Store', () => {
       INSERT INTO workItems (ticketId, status, createdAt, name, pinnedAt) VALUES (1, 'running', 5, 'Mine', 3);`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     expect(store.work.workItem(1)).toMatchObject({ id: 1, status: 'running', name: 'Mine', pinnedAt: 3, mode: null });
     store.work.updateWorkItem(1, { mode: 'structured' });
     expect(store.work.workItem(1)?.mode).toBe('structured');
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
 
     const after = new DatabaseSync(path);
     expect(() => after.exec("UPDATE workItems SET mode = 'both'")).toThrow(/CHECK constraint failed/);
     after.close();
   });
 
-  it('migrates a database at version 115 to version 131, making each session current once, from its start, so the work item keeps its latest-started session', () => {
+  it('migrates a database at version 115 to version 132, making each session current once, from its start, so the work item keeps its latest-started session', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 115, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 3).join(' ')}`);
@@ -142,7 +142,7 @@ describe('Store', () => {
       INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('first', 1, 'task', 'claude', 'C:/w', 'ended', 20, 10, 1);`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     expect(store.sessions.sessionsFor(1).map((one) => [one.id, one.currentAt, one.currents])).toEqual([
       ['first', 10, [10]],
       ['later', 30, [30]],
@@ -154,10 +154,10 @@ describe('Store', () => {
     expect(store.sessions.sessionsAmong([1]).map((one) => one.id)).toEqual(['later', 'first']);
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it('migrates a database at version 116 to version 131, clearing the error a turn that ended without a done report left and keeping every other', () => {
+  it('migrates a database at version 116 to version 132, clearing the error a turn that ended without a done report left and keeping every other', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 116, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 4).join(' ')}`);
@@ -169,17 +169,17 @@ describe('Store', () => {
       INSERT INTO workItems (ticketId, status, createdAt, error) VALUES (2, 'blocked', 6, 'The session ended without reporting done.');`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     expect([store.work.workItem(1), store.work.workItem(2)]).toMatchObject([
       { status: 'blocked', error: null },
       { status: 'blocked', error: 'The session ended without reporting done.' },
     ]);
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it("migrates a database at version 117 to version 131: each ticket's worktree is the first of its list, linked when its latest worktree report or link was, and viewed ticks move to that worktree", () => {
+  it("migrates a database at version 117 to version 132: each ticket's worktree is the first of its list, linked when its latest worktree report or link was, and viewed ticks move to that worktree", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 117, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 5).join(' ')}`);
@@ -197,7 +197,7 @@ describe('Store', () => {
       INSERT INTO viewedFiles (workItemId, range, path, hash, at) VALUES (1, '', 'src/a.ts', 'h1', 1), (1, 'b..c', 'src/a.ts', 'c1', 2), (3, '', 'src/c.ts', 'h3', 3);`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     expect(store.work.worktreesFor(1)).toEqual([{ id: 7, ticketId: 1, path: 'D:/wt/1', branch: '1-fix', linkedBy: 'report', linkedAt: 50 }]);
     expect(store.work.worktreesFor(2)).toEqual([{ id: 8, ticketId: 2, path: 'D:/wt/2', branch: '2-fix', linkedBy: 'convention', linkedAt: 30 }]);
     // A worktree whose report or link the log no longer has was linked at 0.
@@ -213,10 +213,10 @@ describe('Store', () => {
     expect(store.work.worktreesFor(1).map((one) => one.path)).toEqual(['D:/wt/1b', 'D:/wt/1']);
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it("migrates a database at version 118 to version 131, keeping each work item's pick and seen stamps, with no worktree's base changed", () => {
+  it("migrates a database at version 118 to version 132, keeping each work item's pick and seen stamps, with no worktree's base changed", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 118, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 6).join(' ')}`);
@@ -227,7 +227,7 @@ describe('Store', () => {
       INSERT INTO worktreeViews (workItemId, path, picked, seenStamp) VALUES (1, 'D:/wt/a', 1, 's1'), (1, 'D:/wt/b', 0, 's2');`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     expect(store.pageState.worktreeView(1)).toEqual({ pick: 'D:/wt/a', seen: new Map([['D:/wt/a', 's1'], ['D:/wt/b', 's2']]), bases: new Map() });
     store.pageState.setBase(1, 'D:/wt/b', 'origin/develop');
     expect(store.pageState.worktreeView(1).bases).toEqual(new Map([['D:/wt/b', 'origin/develop']]));
@@ -235,7 +235,7 @@ describe('Store', () => {
     expect(store.pageState.worktreeView(1)).toEqual({ pick: 'D:/wt/a', seen: new Map([['D:/wt/a', 's1'], ['D:/wt/b', 's2']]), bases: new Map() });
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
   it('leaves a database at version 113 unchanged when the migration to 114 fails', () => {
@@ -244,7 +244,7 @@ describe('Store', () => {
     // An index of the migration's name already there makes it fail after its columns were added.
     databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS[0]!} CREATE INDEX workItemsPinned ON workItems (status)`);
 
-    expect(() => Store.open(path)).toThrow(/index workItemsPinned already exists/);
+    expect(() => Store.open(path, { project: 'p' })).toThrow(/index workItemsPinned already exists/);
     expect(version(path)).toBe(113);
 
     const raw = new DatabaseSync(path);
@@ -253,7 +253,7 @@ describe('Store', () => {
     rmSync(path);
   });
 
-  it("migrates a database at version 121 to version 131, naming each work item's and session's harness, title origins, continuations and History's field changes", () => {
+  it("migrates a database at version 121 to version 132, naming each work item's and session's harness, title origins, continuations and History's field changes", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 121, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 9).join(' ')}`);
@@ -272,8 +272,8 @@ describe('Store', () => {
         (2, 3, 1, 1, '{"ticketId":1,"workItemId":1,"sessionId":null,"type":"field","entity":"workItem","field":"name","from":null,"to":"provider-auto"}');`);
     raw.close();
 
-    Store.open(path).close();
-    expect(version(path)).toBe(131);
+    Store.open(path, { project: 'p' }).close();
+    expect(version(path)).toBe(132);
 
     const after = new DatabaseSync(path);
     expect(after.prepare('SELECT id, harness, lastHarnessName, titleOrigin FROM workItems ORDER BY id').all()).toEqual([
@@ -294,7 +294,7 @@ describe('Store', () => {
     ]);
     after.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
     const entries = historyView(store.ticketHistory(1)!, 100, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries).map(({ text, lines }) => [text, ...lines]);
     expect(entries).toEqual([
       ['You continued it on Codex (gpt-6.2), carrying 3 messages (about 1,200 tokens)', 'Harness: claude → codex'],
@@ -303,7 +303,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it("migrates a database at version 123 to version 131, keeping each session's claim, and takes another environment's claim in its place", () => {
+  it("migrates a database at version 123 to version 132, keeping each session's claim, and takes another environment's claim in its place", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 123, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 11).join(' ')}`);
@@ -313,14 +313,14 @@ describe('Store', () => {
     raw.exec("INSERT INTO claims (ticketId, key, at, sessionId, workItemId, playbook) VALUES (1, 'k1', 5, 's1', 7, 'dev')");
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
 
     expect([store.claims.owner(1, 'k1'), store.claims.environmentOf(1, 'k1')]).toEqual([7, null]);
     store.claims.claimForEnvironment(2, 'k2', 'env-b', 6);
     expect([store.claims.owner(2, 'k2'), store.claims.environmentOf(2, 'k2'), store.claims.forTicket(2)]).toEqual([null, 'env-b', []]);
     store.close();
 
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
 
     // A claim names a session or an environment, never both or neither.
     const after = new DatabaseSync(path);
@@ -329,7 +329,7 @@ describe('Store', () => {
     after.close();
   });
 
-  it("migrates a database at version 125 to version 131, its sessions with no recorded model choice and its work items' model IDs kept as pinned references", () => {
+  it("migrates a database at version 125 to version 132, its sessions with no recorded model choice and its work items' model IDs kept as pinned references", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 125, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 13).join(' ')}`);
@@ -340,15 +340,15 @@ describe('Store', () => {
       INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'D:/x', 'running', 5, 5, 0);`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
 
     expect(store.work.workItem(1)).toMatchObject({ model: { id: 'opus' }, effort: null, speed: null, startChoice: null });
     expect(store.sessions.session('s1')).toMatchObject({ requested: null, launched: null, effort: null, speed: null });
     store.close();
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it('migrates a database at version 126 to version 131, its work items with no letter, and takes one', () => {
+  it('migrates a database at version 126 to version 132, its work items with no letter, and takes one', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 126, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 14).join(' ')}`);
@@ -358,16 +358,16 @@ describe('Store', () => {
       INSERT INTO workItems (ticketId, status, createdAt, icon) VALUES (1, 'running', 5, 'rocket');`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
 
     expect(store.work.workItem(1)).toMatchObject({ icon: 'rocket', letter: null });
     store.work.updateWorkItem(1, { icon: null, letter: 'V2' });
     expect(store.work.workItem(1)).toMatchObject({ icon: null, letter: 'V2' });
     store.close();
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it("migrates a database at version 127 to version 131, making each work item's model ID a pinned reference and leaving no model as none, with no start choice", () => {
+  it("migrates a database at version 127 to version 132, making each work item's model ID a pinned reference and leaving no model as none, with no start choice", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 127, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 15).join(' ')}`);
@@ -377,17 +377,17 @@ describe('Store', () => {
       INSERT INTO workItems (id, ticketId, status, createdAt, model, effort) VALUES (1, 1, 'running', 5, 'claude-opus-9', 'high'), (2, 1, 'done', 6, NULL, NULL);`);
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
 
     expect([store.work.workItem(1), store.work.workItem(2)]).toMatchObject([
       { model: { id: 'claude-opus-9' }, effort: 'high', startChoice: null },
       { model: null, effort: null, startChoice: null },
     ]);
     store.close();
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it('migrates a database at version 128 to version 131, keeping its sign-ins, each with no name of its own and turned on', () => {
+  it('migrates a database at version 128 to version 132, keeping its sign-ins, each with no name of its own and turned on', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 128, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 16).join(' ')}`);
@@ -396,14 +396,14 @@ describe('Store', () => {
     raw.exec("INSERT INTO pageSessions (hash, createdAt, usedAt, label, host, login) VALUES ('p', 1, 2, 'Android · Chrome', 'pc.example.com', 'someone@example.com')");
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
 
     expect(store.access.pageSession('p')).toEqual({ hash: 'p', createdAt: 1, usedAt: 2, label: 'Android · Chrome', host: 'pc.example.com', login: 'someone@example.com', pageOrigin: null, name: null, enabled: true });
     store.close();
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it('migrates a database at version 129 to version 131, its work items with no edited start prompt, and takes one', () => {
+  it('migrates a database at version 129 to version 132, its work items with no edited start prompt, and takes one', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 129, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 17).join(' ')}`);
@@ -413,16 +413,16 @@ describe('Store', () => {
     raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'unstarted', 1, 1)");
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
 
     expect(store.work.workItem(1)?.startPrompt).toBeNull();
     store.work.updateWorkItem(1, { startPrompt: 'Fix it this way.' });
     expect(store.work.workItem(1)?.startPrompt).toBe('Fix it this way.');
     store.close();
-    expect(version(path)).toBe(131);
+    expect(version(path)).toBe(132);
   });
 
-  it("migrates a database at version 130 to version 131, keeping this environment's identity with the default icon, and takes another", () => {
+  it("migrates a database at version 130 to version 132, keeping this environment's identity with the default icon, and takes another", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 130, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 18).join(' ')}`);
@@ -431,18 +431,42 @@ describe('Store', () => {
     raw.exec("INSERT INTO environment (only, id, machine, createdAt, copiedFrom) VALUES (1, 'env-a', 'hash', 5, NULL)");
     raw.close();
 
-    const store = Store.open(path);
+    const store = Store.open(path, { project: 'p' });
 
     expect([store.environment.get()?.id, store.environment.icon()]).toEqual(['env-a', 'vm']);
     store.environment.setIcon('laptop');
     expect(store.environment.icon()).toBe('laptop');
     store.close();
+    expect(version(path)).toBe(132);
+  });
+
+  it('migrates a database at version 131 to version 132, giving every stored ticket the project key it is given, and refuses to leave a ticket without one', () => {
+    const path = join(dir, 'volant.db');
+    const fill = () => {
+      databaseAt(path, 131, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 19).join(' ')}`);
+
+      const raw = new DatabaseSync(path);
+
+      raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u1', 1, ''), (2, 'retired-board', '2', 'Two', 'u2', 0, '')`);
+      raw.close();
+    };
+
+    fill();
+    expect(() => Store.open(path)).toThrow('Migration 132 gives each stored ticket its project, and no project key was given.');
+    // The refused migration left the database as it was.
     expect(version(path)).toBe(131);
+
+    const store = Store.open(path, { project: 'acme-shop' });
+
+    // A ticket whose source settings no longer name takes the key too.
+    expect([store.work.ticket(1)?.project, store.work.ticket(2)?.project]).toEqual(['acme-shop', 'acme-shop']);
+    store.close();
+    expect(version(path)).toBe(132);
   });
 
   it("keeps a work item's model reference and start choice as written, and clears them", () => {
     const store = migrated.open();
-    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
+    const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
     const { id } = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'unstarted', createdAt: 1 } as never);
 
     store.work.updateWorkItem(id, { model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high', speed: 'fast' } });
@@ -454,7 +478,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('opens a database at version 131 as it is', () => {
+  it('opens a database at version 132 as it is', () => {
     const path = join(dir, 'volant.db');
 
     migrated.write(path);
@@ -463,10 +487,10 @@ describe('Store', () => {
     const objects = raw.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all();
     raw.close();
 
-    Store.open(path).close();
+    Store.open(path, { project: 'p' }).close();
 
     const after = new DatabaseSync(path);
-    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([131, objects]);
+    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([132, objects]);
     after.close();
   });
 
@@ -476,7 +500,7 @@ describe('Store', () => {
     // A column of the migration's name already there makes it fail.
     databaseAt(path, 112, `${RECORDED_SCHEMA}; ALTER TABLE workItems ADD COLUMN name TEXT`);
 
-    expect(() => Store.open(path)).toThrow(/duplicate column name: name/);
+    expect(() => Store.open(path, { project: 'p' })).toThrow(/duplicate column name: name/);
     expect(version(path)).toBe(112);
     // The failed open closed its connection, so the file can be removed.
     rmSync(path);
@@ -487,7 +511,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 131. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 132. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -503,8 +527,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 131. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [132, 'The database is schema version 132, and this build needs version 131. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 132. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [133, 'The database is schema version 133, and this build needs version 132. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -526,17 +550,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 131\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 132\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-131 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-132 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 131, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 132, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.
@@ -608,7 +632,7 @@ describe('Store', () => {
 
   it('lists ad-hoc keys with the ones an earlier server moved to a source', () => {
     const store = migrated.open();
-    const ticket = { ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' };
+    const ticket = { project: 'p', ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' };
 
     store.work.insertTicket({ ...ticket, source: 'adhoc', sourceKey: '2' });
     store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '117', adhocKey: '5' });
@@ -619,7 +643,7 @@ describe('Store', () => {
 
   it('lists every native and retired ID of every session, ended ones too', () => {
     const store = migrated.open();
-    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
+    const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
     const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 1 } as never);
     const session = { workItemId: item.id, kind: 'task', harness: 'claude', shortId: null, cwd: 'C:/r', stateAt: 1, startedAt: 1, released: false } as const;
 
@@ -682,13 +706,13 @@ describe('Store', () => {
 
     expect(() =>
       store.transaction(() => {
-        store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+        store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
         throw new Error('boom');
       }),
     ).toThrow('boom');
     expect(store.work.tickets('github')).toEqual([]);
 
-    expect(store.transaction(() => store.work.insertTicket({ source: 'github', sourceKey: '2', ref: '#2', repo: '', sourceId: null, title: 'Two', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' }).id)).toBe(1);
+    expect(store.transaction(() => store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '2', ref: '#2', repo: '', sourceId: null, title: 'Two', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' }).id)).toBe(1);
     expect(store.work.tickets('github')).toHaveLength(1);
   });
 
@@ -734,7 +758,7 @@ describe('Store', () => {
 
   it("keeps a ticket's worktrees as a list, newest link first: a new path is added and a path linked again moves to the top", () => {
     const store = migrated.open();
-    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
     store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention', linkedAt: 10 });
     store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report', linkedAt: 20 });
@@ -768,7 +792,7 @@ describe('Store', () => {
 
   it("finds the newest work item at a linked worktree's path", () => {
     const store = migrated.open();
-    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null }) as const;
 
     store.work.insertWorkItem({ ...item(1), status: 'done' });
@@ -793,7 +817,7 @@ describe('Store', () => {
 
   it('tells apart worktree paths that differ only in case on Linux', () => {
     const store = migrated.open();
-    const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = (key: string, title: string) => store.work.insertTicket({ project: 'p', source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null }) as const;
     const upper = ticket('1', 'Upper');
     const lower = ticket('2', 'Lower');

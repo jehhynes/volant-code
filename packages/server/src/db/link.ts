@@ -92,8 +92,13 @@ export class LinkQueries {
   readonly #attempt: StatementSync;
   readonly #setWork: StatementSync;
   readonly #work: StatementSync;
+  readonly #linked: StatementSync;
 
   constructor(db: DatabaseSync) {
+    this.#linked = db.prepare(`SELECT
+      EXISTS (SELECT 1 FROM linkGrants, json_each(linkGrants.projects) WHERE issuer = :self AND json_each.value = :project) AS grants,
+      EXISTS (SELECT 1 FROM linkPeers, json_each(linkPeers.projects) WHERE self = :self AND json_each.value = :project) AS peers,
+      EXISTS (SELECT 1 FROM linkNotices WHERE self = :self AND project = :project AND answer IS NULL) AS notices`);
     this.#grant = db.prepare('SELECT * FROM linkGrants WHERE tokenHash = ? AND issuer = ?');
     this.#grants = db.prepare('SELECT * FROM linkGrants WHERE issuer = ? ORDER BY usedAt DESC, createdAt DESC');
     this.#saveGrant = db.prepare(`INSERT INTO linkGrants (tokenHash, issuer, sender, machine, login, projects, secret, createdAt, usedAt)
@@ -116,6 +121,16 @@ export class LinkQueries {
   }
 
   /** The grant `issuer` gave whose token has this SHA-256, or null. */
+  /**
+   * Which of environment `self`'s link rows name `project`: a grant or a pairing that covers it, or a notice for it still waiting for its
+   * answer; rows a copied store keeps under the original's ID do not count.
+   */
+  naming(self: string, project: string): ('grants' | 'peers' | 'notices')[] {
+    const row = this.#linked.get({ self, project }) as Record<'grants' | 'peers' | 'notices', number>;
+
+    return (['grants', 'peers', 'notices'] as const).filter((kind) => row[kind] === 1);
+  }
+
   grant(issuer: string, tokenHash: string): LinkGrant | null {
     const row = this.#grant.get(tokenHash, issuer);
 

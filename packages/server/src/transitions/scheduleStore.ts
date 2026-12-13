@@ -26,9 +26,9 @@ export interface ScheduleContext {
   playbooks: ReadonlyMap<string, NonNullable<SchedulePlaybook>>;
 }
 
-/** What the tick's due runs also read: `sessions.autoStart`. */
+/** What the tick's due runs also read: whether a project's work starts by itself (`autoStartOf`). */
 export interface ScheduleTickContext extends ScheduleContext {
-  autoStart: boolean;
+  autoStart(project: string): boolean;
 }
 
 function playbookOf(context: ScheduleContext, schedule: ScheduleSettings): SchedulePlaybook {
@@ -102,7 +102,7 @@ export function applySchedules(store: ScheduleStore, context: ScheduleTickContex
 
   for (const [name, schedule] of Object.entries(context.schedules)) {
     const ticket: Ticket | null = store.work.scheduleTicket(name);
-    const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule), autoStart: context.autoStart }, name, schedule, folderOf(context, schedule), now);
+    const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule), autoStart: context.autoStart(schedule.project) }, name, schedule, folderOf(context, schedule), now);
 
     store.beginEvent(scheduleEvent(now, ticket?.id ?? null), { logWithoutChanges: check.changed !== null });
 

@@ -63,7 +63,8 @@ export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { erro
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus'];
-const KEYS = ['description', 'kind', 'rates', 'template', ...TASK_KEYS];
+// `projectKey` is checked with the file's other entries (`parseSettings`).
+const KEYS = ['description', 'kind', 'rates', 'template', 'projectKey', ...TASK_KEYS];
 
 type Json = Record<string, unknown>;
 

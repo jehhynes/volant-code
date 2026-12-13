@@ -105,7 +105,7 @@ function triagedItem(store: TriageStore, attempt: Attempt): TriagedItem | null {
  * Loads the attempt the event names and its work item, runs the transition, and writes what it returns in order: the fact, the triage, its
  * links, the work item's playbook, then its status, so the status write reads the stored result. A dropped attempt writes nothing.
  */
-export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'> & { autoStart: boolean; manages: boolean; heldFor(ticketId: number): string | null }, event: TriageEvent, now: number): void {
+export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'> & { autoStart(project: string): boolean; manages(project: string): boolean; heldFor(ticketId: number): string | null }, event: TriageEvent, now: number): void {
   const records = { attempt: attempt(store, event.triageId) };
   // An ended or deleted attempt is dropped, so its work item is not read.
   const item = records.attempt?.endedAt === null ? triagedItem(store, records.attempt) : null;
@@ -114,8 +114,9 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
     case 'triage-succeeded': {
       const ticket = records.attempt === null ? null : triageTicket(store, records.attempt);
       const playbook = taskPlaybook(config.playbooks, event.playbook);
+      const project = ticket?.project ?? '';
 
-      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]), autoStart: config.autoStart, manages: config.manages, heldFor: ticket === null ? null : config.heldFor(ticket.id) }, event, now), now);
+      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]), autoStart: config.autoStart(project), manages: config.manages(project), heldFor: ticket === null ? null : config.heldFor(ticket.id) }, event, now), now);
     }
     case 'triage-failed':
       return write(store, triageFailed({ ...records, item }, event, now), now);
@@ -181,7 +182,7 @@ export interface TriageQueueStore extends TriageStore {
 }
 
 /** Triages work items, then pool tickets that have no triage yet, up to `triage.concurrency` at once; adds each attempt's effect to `actions`. */
-export function scheduleTriages(store: TriageQueueStore, config: TriageConfig & { triage: Pick<Settings['triage'], 'concurrency'>; manages: boolean }, actions: { push(action: TriageAction): void }, now: number): void {
+export function scheduleTriages(store: TriageQueueStore, config: TriageConfig & { triage: Pick<Settings['triage'], 'concurrency'>; manages(project: string): boolean }, actions: { push(action: TriageAction): void }, now: number): void {
   const running = store.work.runningTriages();
   const busy = new Set(running.map((triage) => triage.workItemId));
   // A work item waits for a pool triage still running on its ticket (`droppedPoolTriages`).
@@ -209,7 +210,7 @@ export function scheduleTriages(store: TriageQueueStore, config: TriageConfig & 
   }
 
   // Only the managing environment has a pool (multi-environment.md § Managing a project).
-  for (const ticket of config.manages ? store.work.poolTickets() : []) {
+  for (const ticket of store.work.poolTickets().filter((one) => config.manages(one.project))) {
     if (free <= 0) {
       return;
     }

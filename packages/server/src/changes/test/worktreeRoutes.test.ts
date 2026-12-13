@@ -11,7 +11,7 @@ import type { PageWorktreesDeps } from '../worktreeRoutes.js';
 /** A work item 1 of ticket 1 whose page `p1` shows it with `worktrees`, the last its session's folder. */
 function setup(worktrees: string[], { pick, states = {}, listed = [], whileReading }: { pick?: string; states?: Record<string, Partial<WorktreeState>>; listed?: string[]; whileReading?: (path: string) => Promise<void> | void } = {}) {
   const store = migrated.open();
-  const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+  const ticket = store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
   const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: 1, statusAt: 1, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null });
   const page = { worktrees, pick, open: new Set(['p1', 'p2']), gen: 3 };
   const scopeOf = (key: string): PageScope | null =>

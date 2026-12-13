@@ -52,7 +52,7 @@ describe('latestDue', () => {
 });
 
 // Thursday 15 October 2026, local time.
-const FRIDAY_NOON: ScheduleSettings = { playbook: 'ops:cleanup', repo: 'app', every: 'week', day: 'fri', at: 12 * 60 };
+const FRIDAY_NOON: ScheduleSettings = { project: 'p', playbook: 'ops:cleanup', repo: 'app', every: 'week', day: 'fri', at: 12 * 60 };
 const CLEANUP = { description: 'Remove finished worktrees', kind: 'task', autoStart: false } as const;
 
 describe("a schedule's ticket", () => {

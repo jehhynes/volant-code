@@ -188,7 +188,12 @@ export const MIGRATIONS: readonly string[] = [
   'ALTER TABLE workItems ADD COLUMN startPrompt TEXT;',
   // 131: the icon every device shows for this environment, null for the default.
   'ALTER TABLE environment ADD COLUMN icon TEXT;',
+  // 132: the project each ticket belongs to; `Store.open` stamps the tickets already stored with the key the startup preflight gives.
+  "ALTER TABLE tickets ADD COLUMN project TEXT NOT NULL DEFAULT '';",
 ];
+
+/** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
+export const TICKET_PROJECT_VERSION = 132;
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
 
@@ -215,6 +220,7 @@ export const SCHEMA = `
     repo TEXT NOT NULL DEFAULT '',
     number TEXT NOT NULL DEFAULT '',
     keyed INTEGER NOT NULL DEFAULT 0,
+    project TEXT NOT NULL DEFAULT '',
     UNIQUE (source, sourceKey)
   );
   CREATE INDEX ticketsBySnoozed ON tickets (snoozed);

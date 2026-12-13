@@ -49,13 +49,13 @@ describe('PluginRegistry', () => {
 
     expect(set.errors).toEqual([]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum', 'desk']);
-    expect(registry.makeSource('support', { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
+    expect(registry.makeSource('support', { project: 'p', kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
   });
 
   it('gives each source the bash it was made with, and bash on PATH without one', async () => {
     const ports: unknown[] = [];
     const importModule = async () => ({ default: { kind: 'forum', label: 'Forum', settings: { fields: [], parse: (options: unknown) => ({ value: options, issues: [] }) }, create: (name: string, _options: unknown, given: { bash: string }) => (ports.push(given.bash), { name }) } });
-    const settings = { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} };
+    const settings = { project: 'p', kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} };
     const found = new PluginRegistry(temp.home, importModule, [], 'C:\\Git\\bin\\bash.exe');
     const plain = new PluginRegistry(temp.home, importModule, []);
 
@@ -79,7 +79,7 @@ describe('PluginRegistry', () => {
       return { default: { kind, label: kind, settings: { fields: [], parse: () => answers[kind] }, create: () => { throw new Error('no connection'); } } };
     }, BUILT_IN_PLUGINS);
     await registry.use(['D:/plugins/issues.mjs', 'D:/plugins/novalue.mjs', 'D:/plugins/throws.mjs'].map((path) => (process.platform === 'win32' ? path : path.slice(2))));
-    const make = (kind: string) => registry.makeSource('help', { kind, pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS);
+    const make = (kind: string) => registry.makeSource('help', { project: 'p', kind, pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS);
 
     expect(make('issues')).toEqual({ error: 'sources.help.board must be set. sources.help.limit must be a number.' });
     expect(make('novalue')).toEqual({ error: "sources.help: the novalue plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a text." });

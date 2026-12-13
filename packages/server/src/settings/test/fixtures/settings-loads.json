@@ -1237,63 +1237,78 @@
   {
     "name": "playbooks",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "playbooks": {
         "dev:claude-plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
           "permissionMode": "plan",
           "model": "opus",
-          "harness": "claude"
+          "harness": "claude",
+          "projectKey": "p"
         },
         "dev:claude-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "manual"
+          "permissionMode": "manual",
+          "projectKey": "p"
         },
         "dev:codex-auto": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
           "permissionMode": "auto",
           "model": "gpt-6",
-          "harness": "codex"
+          "harness": "codex",
+          "projectKey": "p"
         },
         "dev:codex-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
           "permissionMode": "manual",
-          "harness": "codex"
+          "harness": "codex",
+          "projectKey": "p"
         },
         "dev:codex-accept": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
           "permissionMode": "acceptEdits",
-          "harness": "codex"
+          "harness": "codex",
+          "projectKey": "p"
         },
         "dev:unknown-provider": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "harness": "gemini"
+          "harness": "gemini",
+          "projectKey": "p"
         },
         "dev:unknown-mode": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "yolo"
+          "permissionMode": "yolo",
+          "projectKey": "p"
         },
         "dev:provider-number": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "harness": 3
+          "harness": 3,
+          "projectKey": "p"
         },
         "dev:triage-codex-manual": {
           "description": "Triage",
           "kind": "triage",
           "permissionMode": "manual",
           "template": "Choose",
-          "harness": "codex"
+          "harness": "codex",
+          "projectKey": "p"
         },
         "dev:no-provider": {
           "description": "Develop it",
-          "template": "Work on {{ticket.title}}"
+          "template": "Work on {{ticket.title}}",
+          "projectKey": "p"
         }
       }
     },
@@ -1347,7 +1362,12 @@
         "repos": [],
         "sources": {},
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -1497,29 +1517,38 @@
   {
     "name": "playbooks under codex by default",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sessions": {},
       "playbooks": {
         "dev:manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "manual"
+          "permissionMode": "manual",
+          "projectKey": "p"
         },
         "dev:plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "plan"
+          "permissionMode": "plan",
+          "projectKey": "p"
         },
         "dev:claude-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
           "permissionMode": "manual",
-          "harness": "claude"
+          "harness": "claude",
+          "projectKey": "p"
         },
         "dev:triage-manual": {
           "description": "Triage",
           "kind": "triage",
           "permissionMode": "manual",
-          "template": "Choose"
+          "template": "Choose",
+          "projectKey": "p"
         }
       },
       "models": {
@@ -1578,7 +1607,12 @@
         "repos": [],
         "sources": {},
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -1669,12 +1703,18 @@
   {
     "name": "invalid sessions with playbooks",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sessions": {},
       "playbooks": {
         "dev:plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "plan"
+          "permissionMode": "plan",
+          "projectKey": "p"
         }
       },
       "models": {

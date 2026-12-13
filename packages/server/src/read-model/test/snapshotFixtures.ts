@@ -38,7 +38,7 @@ export function storeWithItem(path?: string): Store {
   }
 
   const store = path === undefined ? migrated.open() : Store.open(path);
-  const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Built in a worker', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
+  const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Built in a worker', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
 
   store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: T0 } as never);
 
@@ -108,7 +108,7 @@ export function queueByEarlierServer(store: Store, at: number, sessionId: string
     if ('followUp' in outcome) {
       const { prompt, title, repoRoot } = outcome.followUp;
       const key = String(Math.max(0, ...store.work.adhocKeys().map(Number)) + 1);
-      const ticket = store.work.insertTicket({ ...adhocIdentity(key, repoRoot), ref: `#${key}`, sourceId: 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: at, lastPolledAt: null });
+      const ticket = store.work.insertTicket({ ...adhocIdentity(key, repoRoot), project: 'p', ref: `#${key}`, sourceId: 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: at, lastPolledAt: null });
 
       store.work.insertWorkItem({ ticketId: ticket.id, interactive: false, model: null, playbook: null, status: 'unstarted', taskPrompt: prompt, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: at, statusAt: at, readyAt: null, runStartedAt: null, arrivedAt: null, doneAt: null, doneReason: null });
       child = { childTicketId: ticket.id, childRef: ticket.ref, childTitle: ticket.title };

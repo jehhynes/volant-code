@@ -118,6 +118,7 @@ import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
 import { followsTurns, harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
 import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
+import { projectPreflight } from './settings/preflight.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { findBash } from './sources/bash.js';
 import { SourcesService } from './sources/service.js';
@@ -456,10 +457,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const volantFolder = volantFolderOf(options.home);
   const configDir = options.configDir ?? volantFolder;
   mkdirSync(configDir, { recursive: true });
-  const store = Store.open(join(volantFolder, 'volant.db'));
+  const { harnesses, linkKinds, workActions } = options.contributions;
+  const database = join(volantFolder, 'volant.db');
+  const project = projectPreflight({ configDir, database, harnesses, log: (line) => options.log(line) });
+  const store = Store.open(database, project === undefined ? {} : { project });
   const activity = new Activity();
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins, findBash());
-  const { harnesses, linkKinds, workActions } = options.contributions;
   const log = (line: string, level?: LogLevel) => options.log(labelSessions(line, workItemOfSession(store.sessions)), level);
   const recorded = () => store.work.defaultRepositories();
   const tools = reportTools();
@@ -760,6 +763,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       snapshot: () => services.snapshot(),
       environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom }),
       setIcon: (icon) => store.environment.setIcon(icon),
+      rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
     }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),

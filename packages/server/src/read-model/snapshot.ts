@@ -5,7 +5,7 @@ import type { Approval, Comment, Link, Harness, QueueWait, Session, Ticket, Tria
 import type { ConversationState } from '@volant/domain/conversation/conversation';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { RepoEntry, Settings } from '@volant/domain/settings/settings';
-import { manages as managesProject, soleProject } from '@volant/domain/settings/settings';
+import { autoStartOf, manages as managesProject, soleProject } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
@@ -162,7 +162,7 @@ export interface Snapshot {
   repos: RepoEntry[];
   /** The schedules Run now offers, in settings order. */
   schedules: { name: string; playbook: string }[];
-  /** `sessions.autoStart`: whether work from triage or a schedule queues by itself. */
+  /** Whether the project's work from triage or a schedule queues by itself (`autoStartOf`). */
   autoStart: boolean;
   /** Sources being polled. */
   sources: string[];
@@ -241,22 +241,22 @@ function shown({ lastTree: _lastTree, harnessRecord: _record, ...session }: Sess
 export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: HarnessDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = [], defect?: (reason: string) => void): { views: WorkItemView[]; pool: PoolView[] } {
   const { settings } = inputs;
   const own = inputs.environment;
-  const project = own === undefined ? null : soleProject(settings.projects);
-  const manages = own === undefined || managesProject(settings.projects, project, own);
+  /** Whether this environment manages the ticket's project. */
+  const manages = (ticket: Ticket): boolean => own === undefined || managesProject(settings.projects, ticket.project, own);
   const lookups = new Set(inputs.lookups ?? []);
   /**
    * Only the managing environment's work item that never had a session, waiting for Start, of a ticket assigned with an assignment key and not
    * snoozed, whose source looks up one ticket, can start in another environment (docs/multi-environment.md § Starting a ticket in another environment).
    */
   const startElsewhere = (item: WorkItem, ticket: Ticket, sessionCount: number): StartElsewhere | null =>
-    manages && item.status === 'unstarted' && sessionCount === 0 && ticket.assigned && !ticket.snoozed && ticket.keyed === true && lookups.has(ticket.source) && settings.sources[ticket.source] !== undefined
+    manages(ticket) && item.status === 'unstarted' && sessionCount === 0 && ticket.assigned && !ticket.snoozed && ticket.keyed === true && lookups.has(ticket.source) && settings.sources[ticket.source] !== undefined
       ? { source: ticket.source, kind: settings.sources[ticket.source]!.kind, sourceKey: ticket.sourceKey, url: ticket.url, shown: item.playbook }
       : null;
-  /** Whether this environment is named as a project's manager, so a second environment may run it and a row says why its ticket starts only here. */
-  const namedManager = own !== undefined && project !== null && settings.projects[project]?.managedBy?.id === own;
+  /** Whether this environment is named as the ticket's project's manager, so a second environment may run it and a row says why it starts only here. */
+  const namedManager = (ticket: Ticket): boolean => own !== undefined && settings.projects[ticket.project]?.managedBy?.id === own;
   /** Why a managing environment's unstarted work item's ticket cannot start elsewhere, the first reason that applies; null where it can or the question does not arise. */
   const onlyHere = (item: WorkItem, ticket: Ticket, sessionCount: number): string | null =>
-    !namedManager || item.status !== 'unstarted'
+    !namedManager(ticket) || item.status !== 'unstarted'
       ? null
       : ticket.snoozed
         ? 'It is snoozed'
@@ -268,7 +268,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
               ? 'Its source cannot start it elsewhere'
               : null;
   const workedIn = (ticket: Ticket): string | null => {
-    const worked = own === undefined || !manages ? null : store.link.ticketWork(ticket.id);
+    const worked = own === undefined || !manages(ticket) ? null : store.link.ticketWork(ticket.id);
 
     return worked === null || worked === own ? null : worked;
   };
@@ -383,8 +383,10 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
   // Every work item not done is read, so a pool ticket with one shows as that work item instead.
   const open = new Set(items.filter((item) => item.status !== 'done').map((item) => item.ticketId));
   // A disabled source's pool is not read, so its tickets are not shown; an environment that does not manage the project has no pool or schedules.
-  const manages = inputs.environment === undefined || managesProject(settings.projects, soleProject(settings.projects), inputs.environment);
-  const views = workItemViews(store, inputs, harnesses, items, (manages ? store.work.poolTickets() : []).filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)), defect);
+  const own = inputs.environment;
+  const manages = (project: string | null): boolean => own === undefined || managesProject(settings.projects, project, own);
+  const shown = soleProject(settings.projects);
+  const views = workItemViews(store, inputs, harnesses, items, store.work.poolTickets().filter((ticket) => manages(ticket.project) && sources.has(ticket.source) && !open.has(ticket.id)), defect);
   const held = inputs.held;
   const stored = store.work.reposBySource();
 
@@ -393,8 +395,8 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     pool: views.pool,
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
     repos: settings.repos.map(({ name, folder }) => ({ name, folder })),
-    schedules: Object.entries(manages ? settings.schedules : {}).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
-    autoStart: settings.sessions.autoStart,
+    schedules: Object.entries(manages(shown) ? settings.schedules : {}).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
+    autoStart: autoStartOf(settings, shown),
     sources: [...sources],
     harnesses: inputs.harnesses,
     sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name), ...(inputs.lookups?.includes(name) === true ? { lookup: true } : {}) })),

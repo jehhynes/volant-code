@@ -56,20 +56,18 @@ Two things connect environments, and no others:
 
 ### Projects
 
-- A project is a domain record, defined in settings and identified by its settings key, as a source and a playbook are. The key is a meaningful, hyphen-delimited name the operator chooses, never a generated ID. The shape below is an illustration, not a settled schema:
+- A project is a domain record, defined in settings and identified by its settings key, as a source and a playbook are. The key is a meaningful, hyphen-delimited name the operator chooses, never a generated ID. Every `sources`, `repos`, `playbooks` and `schedules` entry names its project as `projectKey` (not `project`, which a GitHub source uses for its board), and a source's or schedule's repository and playbook must be in its own project:
 
   ```json
   "projects": {
     "acme-storefront": {
       "name": "ACME Storefront",
       "managedBy": { "id": "6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f", "address": "https://desktop.example.ts.net" },
-      "sources": ["acme-board", "acme-support"]
-    },
-    "home-lab": {
-      "name": "Home lab",
-      "managedBy": { "id": "b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b", "address": "https://laptop.example.ts.net" },
-      "sources": ["personal-board"]
+      "autoStart": false
     }
+  },
+  "sources": {
+    "acme-board": { "kind": "github", "projectKey": "acme-storefront", "triagePlaybook": "triage:github" }
   }
   ```
 
@@ -77,7 +75,9 @@ Two things connect environments, and no others:
 - The key is all that relates a project across environments: each environment has its own store and IDs. Environments mean the same project because they load the same definition, from one settings file shared in git or from a copy.
 - Work item and session IDs are never compared across environments. A ticket is the same ticket in two environments by its source's identity for it, its source kind and key, which neither store assigns.
 - The page warns when two environments give one key a different `managedBy`, because two would then manage one project. It does not compare what their sources read: a source declares too little of that to compare. A project whose key is changed in one environment shows as two projects.
-- Each source belongs to exactly one project, so each source ticket does. A prompt or schedule ticket names its project.
+- **Rename key** (Project settings, this computer's page only) gives a project a new key on one machine: its tickets and settings.json together, behind a confirm that machines sharing the key stop sharing it. It is refused while this machine's pairing grants or peers name the key or a notice for it waits. It is how two machines that both took the key `default` part.
+- Each source belongs to exactly one project, so each source ticket does. A prompt or schedule ticket names its project. Each ticket keeps its project in `tickets.project`, set when it is made: a source's ticket takes its source's, a schedule's run its schedule's, a prompt or New session the one project, and Start in another environment the request's.
+- Auto-start is per project: `projects.<key>.autoStart`, else `sessions.autoStart`, else on, read at run time. The list header's switch sets the project's.
 - The list, its groups and search cover one project at a time.
 - Session slots (`sessions.concurrency`) stay per environment and are shared by its projects.
 - Customizing and pinning belong to the work item, so to the environment that holds it. The Pinned group shows the open project's pinned work items from every environment.
@@ -176,7 +176,7 @@ With one environment and one project, the page is as it is today: nothing below 
 
 | Place | Change |
 |---|---|
-| List header | A project switcher, shown with more than one project, which marks the projects that have work waiting on the operator. A filter by environment in a menu. The bell lists the notices of every environment of the open project, each naming its environment while two or more run it, and sends each notice's ×, Dismiss all and action to the environment that sent it; Restart and resume and Open Settings stay on that environment's own page. The source toggles and the auto-start switch (`sessions.autoStart`) act on the managing environment. An Environments dialog, outside Settings so that a paired device reaches it, to add an environment by its address and pairing code, see each one's state and remove it. |
+| List header | Its title is the project selector: the open project's tile and name, the amber dot while another project has work waiting on the operator, and a menu of the projects with Project settings… on this computer's page. A filter by environment in a menu. The bell lists the notices of every environment of the open project, each naming its environment while two or more run it, and sends each notice's ×, Dismiss all and action to the environment that sent it; Restart and resume and Open Settings stay on that environment's own page. The source toggles and the auto-start switch (the project's `autoStart`) act on the managing environment. An Environments dialog, outside Settings so that a paired device reaches it, to add an environment by its address and pairing code, see each one's state and remove it. |
 | List | A notice for each environment that is unreachable, not paired or incompatible, naming the environment, saying its work items are not shown, and what fixes it, such as which machine to update. Only the page's own environment takes over the page when it cannot be reached. |
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
 | Start | Start keeps one press and uses the default environment on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows; every Start, in the header, the row menu and the composer, reads "Start in laptop" when it starts in an environment other than the row's own. The start draft's Environment chip, on a managing environment's work item while two or more environments can take its ticket, lists the environments of the project the page reaches: those that can take the ticket ("managing", "last worked here"), and the others disabled with the first reason that applies (Needs a newer Volant Code, Cannot look up <source> tickets); an unreachable environment is left out, and the list's notice names it. A chosen environment that can no longer take the ticket stays chosen and stops Start with why, until another is chosen or Reset restores the default. When only the managing environment can take it, for a reason of the ticket's (snoozed, not assigned, already had a session, a source that cannot start it elsewhere) or the project's (an environment that does not name the managing environment), no chip shows, as with one environment (operator decision 2026-12-12). The Playbook chip leaves the playbook to the chosen environment's triage unless the operator chooses one; the Harness and model chip reads that environment's harnesses, with its notes naming the environment, and is read-only where the environment does not name `start-choice`. No control names each environment ([Operator decisions](#operator-decisions)). |

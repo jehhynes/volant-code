@@ -35,7 +35,7 @@ const STARTING = new Set(['queued', 'setup']);
  * Claims another ticket for the current session, replacing that ticket's unstarted work items, or
  * releases it, giving the ticket a work item again when the source still assigns it. Returns the refusal, or null; a repeat changes nothing.
  */
-export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number, creates = true): string | null {
+export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number, project: string, creates = true): string | null {
   const session = store.sessions.session(event.sessionId);
   if (session === null) return `Unknown session ${event.sessionId}.`;
   const origin = store.work.workItem(session.workItemId)!;
@@ -63,7 +63,7 @@ export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number, cr
   if (ticket !== null && (ticket.claimKey != null || store.claims.released(ticket.id, event.key))) return 'This assignment was already released or another assignment is claimed.';
   const items = ticket === null ? [] : store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
   if (items.some((item) => store.sessions.sessionsFor(item.id).length > 0)) return 'This ticket already has started work; resolve it before claiming the assignment.';
-  ticket ??= store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+  ticket ??= store.work.insertTicket({ project, source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
   for (const item of items) store.deleteWorkItem(item.id);
   store.work.updateTicket(ticket.id, { claimKey: event.key });
   store.claims.claim({ ticketId: ticket.id, key: event.key, at: now, sessionId: session.id, workItemId: origin.id, playbook: origin.playbook });
@@ -103,7 +103,7 @@ export function releaseUnownedClaims(store: ClaimStore, now: number, creates = t
  * changed or gone. It is refused when the ticket has started work here or another claim holds it, and changes nothing for an assignment that is
  * no longer current. The ticket's last environment is the sender's when it applies or when work here had started.
  */
-export function applyEnvironmentClaim(store: ClaimStore, event: EnvironmentClaimEvent, now: number): { answer: NoticeAnswer; fact: AssignmentFact } {
+export function applyEnvironmentClaim(store: ClaimStore, event: EnvironmentClaimEvent, now: number, project: string): { answer: NoticeAnswer; fact: AssignmentFact } {
   const answered = (answer: NoticeAnswer): { answer: NoticeAnswer; fact: AssignmentFact } => ({
     answer,
     fact: { type: 'environment-claimed', machine: event.machine, outcome: answer.answer, reason: answer.answer === 'refused' ? answer.reason : null },
@@ -131,7 +131,7 @@ export function applyEnvironmentClaim(store: ClaimStore, event: EnvironmentClaim
     return answered({ answer: 'refused', reason: 'Work on this ticket has started in the managing environment.' });
   }
 
-  ticket ??= store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+  ticket ??= store.work.insertTicket({ project, source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
   for (const item of items) store.deleteWorkItem(item.id);
 

@@ -79,7 +79,7 @@ describe('a code host and link kind Volant Code does not ship, with GitHub absen
     repo.git('checkout', '-q', '-b', 's2', 's0');
     commit('s2');
 
-    const ticket = store.work.insertTicket({ source: 'desk', sourceKey: '9', ref: '#9', sourceId: null, title: 'Case 9', url: 'https://desk.example.com/case/9', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: repo.root } as never);
+    const ticket = store.work.insertTicket({ project: 'p', source: 'desk', sourceKey: '9', ref: '#9', sourceId: null, title: 'Case 9', url: 'https://desk.example.com/case/9', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: repo.root } as never);
     const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status: 'running', createdAt: T0 } as never);
 
     store.work.addLink({ ticketId: ticket.id, label: 'Fix', target: mr(2, '/diffs'), reportedAt: T0, mentioned: false });

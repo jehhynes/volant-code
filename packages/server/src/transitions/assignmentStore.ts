@@ -42,9 +42,9 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
  * the arrival or departure it names, each reading what the writes before it stored, so a ticket the source lists twice ends as its last entry
  * says. A departing work item made done ends its held sessions, whose releases go to `context.actions`.
  */
-export function applyPoll(store: AssignmentStore, event: PollEvent, context: StatusContext, creates = true): void {
+export function applyPoll(store: AssignmentStore, event: PollEvent, context: StatusContext, project: string, creates = true): void {
   const { now } = context;
-  const { changes, fact } = poll({ tickets: pollTickets(store, event) }, event, now);
+  const { changes, fact } = poll({ project, tickets: pollTickets(store, event) }, event, now);
 
   for (const { ticketId } of changes.released) {
     store.work.updateTicket(ticketId, { claimKey: null });

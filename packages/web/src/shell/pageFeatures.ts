@@ -455,6 +455,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         },
       },
       catalog: () => projectJoins(environments, (address) => listed.headerOf(address)),
+      ownProject: () => listed.headerOf(own.environment.address)?.project?.key ?? null,
       root,
       local: own.link.local,
       focusAfterDraw: focus.after,

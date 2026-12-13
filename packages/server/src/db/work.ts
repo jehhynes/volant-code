@@ -103,6 +103,7 @@ function isBlockers(value: unknown): value is TicketBlocker[] {
 
 const TICKET: Columns<Ticket> = {
   id: number,
+  project: text,
   source: text,
   sourceKey: text,
   sourceId: optionalText,
@@ -463,6 +464,11 @@ export class WorkQueries {
 
   findTicket(source: string, sourceKey: string): Ticket | null {
     return this.#oneTicket(this.#findTicket, source, sourceKey);
+  }
+
+  /** Gives the tickets of project `from` the key `to`, as Rename key does. */
+  renameProject(from: string, to: string): void {
+    this.#statements.prepared('UPDATE tickets SET project = ? WHERE project = ?').run(to, from);
   }
 
   /** The schedule's ticket. */

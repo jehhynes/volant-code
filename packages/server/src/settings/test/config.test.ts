@@ -43,15 +43,31 @@ const FORUM_PLUGINS = pluginSet([['D:/plugins/forum.js', { plugin: FORUM }]], BU
 
 const GITHUB = { repo: 'o/r', logins: ['me'], project: { owner: 'o', number: 3 }, assignedStatuses: ['Dev'] };
 
+/**
+ * `value` in project p, which each of its sources, schedules, playbooks and repos entries names in `projectKey` unless it names its own.
+ */
+function inProject<T extends Record<string, unknown>>(value: T): T {
+  const stamp = (entry: unknown) => (typeof entry === 'object' && entry !== null && !Array.isArray(entry) && !('projectKey' in entry) ? { ...entry, projectKey: 'p' } : entry);
+  const sections = ['sources', 'schedules', 'playbooks'].filter((key) => typeof value[key] === 'object' && value[key] !== null && !Array.isArray(value[key]));
+  const repos = value['repos'];
+
+  return {
+    projects: { p: { name: 'Widgets' } },
+    ...value,
+    ...Object.fromEntries(sections.map((key) => [key, Object.fromEntries(Object.entries(value[key] as Record<string, unknown>).map(([name, entry]) => [name, stamp(entry)]))])),
+    ...(Array.isArray(repos) ? { repos: repos.map(stamp) } : {}),
+  };
+}
+
 const TASK = { description: 'Develop it', requiresWorktree: true, template: '/plan-feature {{ticket.sourceKey}}' };
 
 describe('checkSettings', () => {
   it('passes valid settings, and a disabled source whose own keys are incomplete', () => {
-    expect(checkSettings({ sessions: { concurrency: 3 }, sources: { github: GITHUB, zoho: {} } }, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual([]);
+    expect(checkSettings(inProject({ sessions: { concurrency: 3 }, sources: { github: GITHUB, zoho: {} } }), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual([]);
   });
 
   it('checks a second source of one kind by its kind and names it in errors', () => {
-    expect(checkSettings({ sources: { github: GITHUB, 'widgets-dashboard': { kind: 'github', repo: 'nope' } } }, BUILT_IN_HARNESSES, new Set(['github', 'widgets-dashboard']), undefined, TEST_PLUGINS)).toEqual([
+    expect(checkSettings(inProject({ sources: { github: GITHUB, 'widgets-dashboard': { kind: 'github', repo: 'nope' } } }), BUILT_IN_HARNESSES, new Set(['github', 'widgets-dashboard']), undefined, TEST_PLUGINS)).toEqual([
       'sources.widgets-dashboard.repo must be set to owner/name.',
     ]);
   });
@@ -59,7 +75,7 @@ describe('checkSettings', () => {
   it('refuses a source named after another kind, including a plugin kind, and two GitHub sources on one board, even when off', () => {
     expect(
       checkSettings(
-        {
+        inProject({
           sources: {
             github: GITHUB,
             zoho: { kind: 'github' },
@@ -68,7 +84,7 @@ describe('checkSettings', () => {
             personal: { kind: 'github', project: { owner: 'O', number: 3 } },
             other: { kind: 'github', project: { owner: 'o', number: 4 } },
           },
-        },
+        }),
         BUILT_IN_HARNESSES,
         new Set(),
         {},
@@ -87,13 +103,13 @@ describe('checkSettings', () => {
 
   it("reports an enabled source's own keys, unknown sources and unknown template variables", () => {
     expect(
-      checkSettings({
+      checkSettings(inProject({
         sources: {
           github: { ...GITHUB, repo: 'nope', setupPrompt: '/init {{ticket.key}}' },
           forum: { setupPrompt: '{{x}}' },
           jira: {},
         },
-      }, BUILT_IN_HARNESSES, new Set(['github', 'forum', 'jira']), {}, FORUM_PLUGINS),
+      }), BUILT_IN_HARNESSES, new Set(['github', 'forum', 'jira']), {}, FORUM_PLUGINS),
     ).toEqual([
       'sources.github.setupPrompt: Unknown template variable: ticket.key.',
       'sources.github.repo must be set to owner/name.',
@@ -112,7 +128,7 @@ describe('checkSettings', () => {
   it('reports each plugin that failed to load, and with it the kind it would have given', () => {
     const plugins = pluginSet([['D:/plugins/broken.js', { error: 'it could not be loaded: Cannot find module.' }], ['D:/plugins/forum2.js', { plugin: FORUM }]], BUILT_IN_PLUGINS);
 
-    expect(checkSettings({ sources: { jira: {} } }, BUILT_IN_HARNESSES, new Set(['jira']), {}, plugins)).toEqual([
+    expect(checkSettings(inProject({ sources: { jira: {} } }), BUILT_IN_HARNESSES, new Set(['jira']), {}, plugins)).toEqual([
       'plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
       'sources.jira: Volant Code has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
     ]);
@@ -122,11 +138,11 @@ describe('checkSettings', () => {
     const schedule = (playbook: string) => ({ playbook, repo: 'widgets', every: 'week', day: 'mon', at: '09:00' });
 
     expect(
-      checkSettings({
+      checkSettings(inProject({
         repos: [{ name: 'widgets', folder: 'D:/git/widgets' }],
         schedules: { ok: schedule('ops:cleanup'), gone: schedule('ops:gone'), triage: schedule('triage:github'), worktree: schedule('dev:develop') },
         playbooks: { 'ops:cleanup': { description: 'Clean up', template: '/cleanup-worktrees' }, 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': TASK },
-      }, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
+      }), BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
     ).toEqual([
       'schedules.gone.playbook names no task playbook: ops:gone.',
       'schedules.triage.playbook names no task playbook: triage:github.',
@@ -136,7 +152,7 @@ describe('checkSettings', () => {
 
   it("reports each playbook's errors and unknown template variables under its name", () => {
     expect(
-      checkSettings({
+      checkSettings(inProject({
         playbooks: {
           'dev:develop': TASK,
           'dev:x': { ...TASK, description: '', template: '{{nope}}' },
@@ -146,7 +162,7 @@ describe('checkSettings', () => {
           'dev:z': { ...TASK, template: '{{playbooks}}' },
           'Dev:x': TASK,
         },
-      }, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
+      }), BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
     ).toEqual([
       'playbooks.dev:x: description is required.',
       'playbooks.dev:x: Unknown template variable: nope.',
@@ -231,7 +247,7 @@ describe('readSettingsFile', () => {
 
 describe('loadConfig', () => {
   it('rejects unused failed or duplicate plugin modules at startup and preserves the active configuration on reload', () => {
-    write(settingsFile(), JSON.stringify({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': TASK } }));
+    write(settingsFile(), JSON.stringify(inProject({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': TASK } })));
     const valid = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
     const cases = [
       pluginSet([['D:/plugins/missing.js', { error: 'missing module' }]], BUILT_IN_PLUGINS),
@@ -250,7 +266,7 @@ describe('loadConfig', () => {
   });
 
   it('reads the playbooks from settings.json and leaves out invalid ones', () => {
-    write(settingsFile(), JSON.stringify({ playbooks: { 'dev:develop': TASK, 'dev:bad': { description: 'x' } } }));
+    write(settingsFile(), JSON.stringify(inProject({ playbooks: { 'dev:develop': TASK, 'dev:bad': { description: 'x' } } })));
 
     const config = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
 
@@ -261,7 +277,7 @@ describe('loadConfig', () => {
   });
 
   it("leaves out a playbook that models.default.harness runs in Codex in a mode Codex cannot finish in, and reports it on a check", () => {
-    const settings = { models: { default: { harness: 'codex' } }, playbooks: { 'dev:develop': TASK, 'dev:edits': { ...TASK, permissionMode: 'acceptEdits' }, 'dev:claude': { ...TASK, harness: 'claude', permissionMode: 'acceptEdits' } } };
+    const settings = inProject({ models: { default: { harness: 'codex' } }, playbooks: { 'dev:develop': TASK, 'dev:edits': { ...TASK, permissionMode: 'acceptEdits' }, 'dev:claude': { ...TASK, harness: 'claude', permissionMode: 'acceptEdits' } } });
 
     write(settingsFile(), JSON.stringify(settings));
 
@@ -275,7 +291,7 @@ describe('loadConfig', () => {
   });
 
   it('keeps the previous settings and playbooks when the file is invalid, and has none without a file', () => {
-    write(settingsFile(), JSON.stringify({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': TASK } }));
+    write(settingsFile(), JSON.stringify(inProject({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': TASK } })));
 
     const valid = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
 
@@ -295,19 +311,19 @@ describe('loadConfig', () => {
 describe('labels and default repositories between sources', () => {
   it('refuses a label that names a source or repeats for another repository', () => {
     expect(
-      checkSettings({ sources: { github: { ...GITHUB, labels: { 'o/dash': 'dash', 'o/x': 'personal', 'o/y': 'gh' } }, personal: { kind: 'github', labels: { 'o/other': 'dash', 'O/Dash': 'dash' } } } }, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
+      checkSettings(inProject({ sources: { github: { ...GITHUB, labels: { 'o/dash': 'dash', 'o/x': 'personal', 'o/y': 'gh' } }, personal: { kind: 'github', labels: { 'o/other': 'dash', 'O/Dash': 'dash' } } } }), BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS),
     ).toEqual(['sources.github.labels.o/x: personal names a source.', 'sources.github.labels.o/y: gh names a source.', 'sources.personal.labels.o/other: dash already labels o/dash.']);
   });
 
   it("refuses a default repository other than the one the source's tickets record, at check, save and load, and allows one for a source without tickets", () => {
-    const moved = { sources: { github: { ...GITHUB, repo: 'O/Elsewhere' } } };
+    const moved = inProject({ sources: { github: { ...GITHUB, repo: 'O/Elsewhere' } } });
     const error = 'sources.github.repo cannot change from o/r while the source has tickets; add another source for o/elsewhere.';
 
     expect(checkSettings(moved, BUILT_IN_HARNESSES, new Set(), { github: 'o/r' }, TEST_PLUGINS)).toEqual([error]);
-    expect(checkSettings({ sources: { github: { ...GITHUB, repo: 'O/R' } } }, BUILT_IN_HARNESSES, new Set(), { github: 'o/r' }, TEST_PLUGINS)).toEqual([]);
+    expect(checkSettings(inProject({ sources: { github: { ...GITHUB, repo: 'O/R' } } }), BUILT_IN_HARNESSES, new Set(), { github: 'o/r' }, TEST_PLUGINS)).toEqual([]);
     expect(checkSettings(moved, BUILT_IN_HARNESSES, new Set(), { personal: 'o/r' }, TEST_PLUGINS)).toEqual([]);
 
-    write(settingsFile(), JSON.stringify({ sources: { github: GITHUB } }));
+    write(settingsFile(), JSON.stringify(inProject({ sources: { github: GITHUB } })));
     const valid = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, { github: 'o/r' }, TEST_PLUGINS);
     write(settingsFile(), JSON.stringify(moved));
     expect(loadConfig(configDir(), BUILT_IN_HARNESSES, valid, { github: 'o/r' }, TEST_PLUGINS)).toMatchObject({ settingsError: error, settings: valid.settings });
@@ -319,7 +335,7 @@ describe("a plugin's describe", () => {
   it('accepts a plugin that describes no default repository, and rejects one that names its default repository home', () => {
     const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ defaultRepository: null, labels: [], claims: [] }) } }]], BUILT_IN_PLUGINS);
     const named = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ home: { repository: 'acme/app', setting: 'userId' }, labels: [], claims: [] }) as never } }]], BUILT_IN_PLUGINS);
-    const value = { sources: { forum: { userId: '1' } } };
+    const value = inProject({ sources: { forum: { userId: '1' } } });
 
     expect(checkSettings(value, BUILT_IN_HARNESSES, new Set(), {}, plugins)).toEqual([]);
     expect(checkSettings(value, BUILT_IN_HARNESSES, new Set(), {}, named)).toEqual(["sources.forum: the forum plugin's describe must give defaultRepository, labels and claims."]);
@@ -332,7 +348,7 @@ describe("a plugin's describe", () => {
 
   it('rejects the file when describe throws or gives a malformed identity, and loads the identity of one that answers', () => {
     const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe } }]], BUILT_IN_PLUGINS);
-    const value = { sources: { forum: { userId: '1' } } };
+    const value = inProject({ sources: { forum: { userId: '1' } } });
 
     expect(checkSettings(value, BUILT_IN_HARNESSES, new Set(), {}, withDescribe(() => { throw new Error('no default repository'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no default repository"]);
     expect(checkSettings(value, BUILT_IN_HARNESSES, new Set(), {}, withDescribe(() => ({ defaultRepository: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give defaultRepository, labels and claims."]);
@@ -352,7 +368,7 @@ describe("a plugin's describe", () => {
     let calls = 0;
     const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => answers[Math.min(calls++, 1)] as never } }]], BUILT_IN_PLUGINS);
 
-    write(settingsFile(), JSON.stringify({ sources: { forum: { userId: '1' } } }));
+    write(settingsFile(), JSON.stringify(inProject({ sources: { forum: { userId: '1' } } })));
 
     expect(loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, { forum: 'acme/app' }, plugins)).toMatchObject({
       settingsError: null,
@@ -365,9 +381,9 @@ describe("a plugin's describe", () => {
 
 describe('loadConfig between sources', () => {
   it('keeps the last valid settings when two GitHub sources read one board', () => {
-    write(settingsFile(), JSON.stringify({ sources: { github: GITHUB } }));
+    write(settingsFile(), JSON.stringify(inProject({ sources: { github: GITHUB } })));
     const valid = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
-    write(settingsFile(), JSON.stringify({ sources: { github: GITHUB, personal: { kind: 'github', project: GITHUB.project } } }));
+    write(settingsFile(), JSON.stringify(inProject({ sources: { github: GITHUB, personal: { kind: 'github', project: GITHUB.project } } })));
     const invalid = loadConfig(configDir(), BUILT_IN_HARNESSES, valid, undefined, TEST_PLUGINS);
 
     expect(invalid.settingsError).toBe('sources.personal.project: sources.github already reads project o/3.');
@@ -382,8 +398,8 @@ describe('saveSettings', () => {
 
     const version = readSettingsFile(configDir()).version;
 
-    expect(saveSettings(configDir(), { sources: { github: GITHUB } }, version, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
-    expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ sources: { github: GITHUB } });
+    expect(saveSettings(configDir(), inProject({ sources: { github: GITHUB } }), version, BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
+    expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual(inProject({ sources: { github: GITHUB } }));
   });
 
   it('refuses a file changed since it was read, and invalid settings, leaving the file alone', () => {
@@ -398,12 +414,12 @@ describe('saveSettings', () => {
   it('writes valid playbooks, and refuses an invalid one, leaving the file alone', () => {
     write(settingsFile(), '{}');
 
-    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': { ...TASK, template: '{{nope}}' } } }, fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({
+    expect(saveSettings(configDir(), inProject({ playbooks: { 'dev:develop': { ...TASK, template: '{{nope}}' } } }), fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({
       errors: ['playbooks.dev:develop: Unknown template variable: nope.'],
       version: null,
     });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
-    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': TASK } }, fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
-    expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ playbooks: { 'dev:develop': TASK } });
+    expect(saveSettings(configDir(), inProject({ playbooks: { 'dev:develop': TASK } }), fileVersion('{}'), BUILT_IN_HARNESSES, new Set(['github']), undefined, TEST_PLUGINS)).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
+    expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual(inProject({ playbooks: { 'dev:develop': TASK } }));
   });
 });

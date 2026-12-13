@@ -21,7 +21,10 @@ export interface SessionSettings {
   installHooks: boolean;
   /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for the agent's own scratch folder. */
   artifactsFolder: string;
-  /** Work that would queue without the operator's action, from triage or a schedule, queues; off, it waits in Not started. */
+  /**
+   * Work that would queue without the operator's action, from triage or a schedule, queues; off, it waits in Not started. The default for a
+   * project that sets no `autoStart` of its own (`autoStartOf`).
+   */
   autoStart: boolean;
 }
 
@@ -45,6 +48,8 @@ export interface TriageSettings {
 
 /** Fields every source has. The source plugin validates its own keys in `options`. */
 export interface SourceSettings {
+  /** The key of the project its tickets belong to. */
+  project: string;
   /** The plugin, such as `github`; the source's name when not set, so one plugin can read several sources. */
   kind: string;
   pollIntervalSeconds: number;
@@ -63,6 +68,8 @@ export interface SourceSettings {
 
 /** A playbook that runs on a calendar or by hand, with no ticket from a source. */
 export interface ScheduleSettings {
+  /** The key of the project its runs belong to. */
+  project: string;
   playbook: string;
   /** The `repos` entry its sessions run in. */
   repo: string;
@@ -86,6 +93,8 @@ export interface ProjectSettings {
   name: string;
   /** Null while left out, when the environment that loads the project manages it. */
   managedBy: ManagedBy | null;
+  /** Whether work from triage or a schedule starts by itself; left out, `sessions.autoStart` decides (`autoStartOf`). */
+  autoStart?: boolean;
 }
 
 export interface AlertSettings {
@@ -200,6 +209,15 @@ export interface Settings {
 
 /** A source's or schedule's name: it keys tickets in the store and History. */
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/** A project's key, which tickets carry: lowercase letters, digits and hyphens. */
+export const PROJECT_KEY = NAME;
+
+/**
+ * The key of a `sources`, `repos`, `playbooks` or `schedules` entry that names its project. Not `project`, which a GitHub source already uses
+ * for its project board.
+ */
+export const PROJECT_ENTRY_KEY = 'projectKey';
 
 /** Whether a folder path is plain and relative, with forward slashes, and names no `.git` or node_modules, which Explore never shows. */
 export function invalidExplorerFolder(folder: string): boolean {
@@ -459,6 +477,33 @@ class Reader {
     return formatKeyCombo(parseKeyCombo(value)!);
   }
 
+  /** An entry's `projectKey`, which must name a key of `projects`; null after an error. */
+  project(entry: Json, path: string, projects: Readonly<Record<string, ProjectSettings>>): string | null {
+    const value = entry[PROJECT_ENTRY_KEY];
+
+    if (typeof value !== 'string' || !Object.hasOwn(projects, value)) {
+      this.fail(`${path}.${PROJECT_ENTRY_KEY}`, `${path}.${PROJECT_ENTRY_KEY} must name a project in Settings › Projects.`);
+      return null;
+    }
+
+    return value;
+  }
+
+  /** Refuses a repository or playbook an entry of `project` names that is in another project. */
+  sameProject(path: string, project: string | null, owners: Owners, named: { repository?: string; repo?: string; triagePlaybook?: string; playbook?: string }): void {
+    if (project === null) {
+      return;
+    }
+
+    for (const [key, value] of Object.entries(named)) {
+      const owner = value === undefined || value === '' ? undefined : (key === 'repository' || key === 'repo' ? owners.repos : owners.playbooks).get(value);
+
+      if (owner !== undefined && owner !== project) {
+        this.fail(`${path}.${key}`, `${path}.${key} names ${value}, which is in project ${owner}, not ${project}.`);
+      }
+    }
+  }
+
   /** A non-empty string naming an executable. */
   path(section: Json, key: string, path: string, fallback: string): string {
     const value = section[key];
@@ -507,19 +552,22 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   const triage = readFields(read, triageIn, 'triage', TRIAGE_FIELDS, {
     harness: () => (triageIn['harness'] === undefined || triageIn['harness'] === '' ? '' : read.choice(triageIn, 'harness', 'triage', harnesses.map(([id]) => id), '')),
   }) as unknown as TriageSettings;
-  const repos = parseRepos(read, root['repos']);
-  const names = new Set(repos.map((entry) => entry.name));
-  const sources = parseSources(read, read.section(root, 'sources', 'sources'), names);
-  const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'), names);
   const projects = parseProjects(read, read.section(root, 'projects', 'projects'));
+  const repoProjects = new Map<string, string>();
+  const repos = parseRepos(read, root['repos'], projects, repoProjects);
+  const names = new Set(repos.map((entry) => entry.name));
+  const playbookProjects = parsePlaybookProjects(read, root['playbooks'], projects);
+  const owners: Owners = { repos: repoProjects, playbooks: playbookProjects };
+  const sources = parseSources(read, read.section(root, 'sources', 'sources'), names, projects, owners);
+  const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'), names, projects, owners);
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
   return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, alerts, web }, warnings: read.warnings };
 }
 
-/** `repos`: entries with a valid, distinct name and a distinct absolute folder. */
-function parseRepos(read: Reader, value: unknown): RepoEntry[] {
+/** `repos`: entries with a valid, distinct name, a distinct absolute folder and a project; `owners` takes each one's project by name. */
+function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<string, ProjectSettings>>, owners: Map<string, string>): RepoEntry[] {
   if (value === undefined) {
     return [];
   }
@@ -539,7 +587,9 @@ function parseRepos(read: Reader, value: unknown): RepoEntry[] {
       return;
     }
 
-    read.unknown(entry, REPO_FIELDS.map((field) => field.key), path);
+    read.unknown(entry, [...REPO_FIELDS.map((field) => field.key), PROJECT_ENTRY_KEY], path);
+
+    const project = read.project(entry, path, projects);
 
     const name = entry['name'];
     const folder = entry['folder'];
@@ -565,6 +615,10 @@ function parseRepos(read: Reader, value: unknown): RepoEntry[] {
 
     if (base !== '' && !validBaseName(base)) {
       read.fail(`${path}.base`, `${path}.base must be a branch as git names it, such as origin/develop, or empty for the remote's default branch.`);
+    }
+
+    if (named && project !== null) {
+      owners.set(name, project);
     }
 
     if (named && placed && (base === '' || validBaseName(base))) {
@@ -691,15 +745,18 @@ function parseHarnesses(read: Reader, harnessesIn: Json, harnesses: HarnessDecla
   );
 }
 
-/** `sources`: each configured source's common keys, its own keys left in `options` for its kind to check; `names` are the `repos` entries' names. */
-function parseSources(read: Reader, sourcesIn: Json, names: ReadonlySet<string>): Settings['sources'] {
+/**
+ * `sources`: each configured source's common keys and project, its own keys left in `options` for its kind to check; `names` are the `repos`
+ * entries' names.
+ */
+function parseSources(read: Reader, sourcesIn: Json, names: ReadonlySet<string>, projects: Readonly<Record<string, ProjectSettings>>, owners: Owners): Settings['sources'] {
   const sources: Record<string, SourceSettings> = {};
   const common = new Set(SOURCE_FIELDS.map((field) => field.key));
 
   for (const name of Object.keys(sourcesIn)) {
     const path = `sources.${name}`;
     const sourceIn = read.section(sourcesIn, name, path);
-    const { enabled, repoRoot, ...rest } = sourceIn;
+    const { enabled, repoRoot, [PROJECT_ENTRY_KEY]: _project, ...rest } = sourceIn;
     const own = Object.fromEntries(Object.entries(rest).filter(([key]) => common.has(key)));
     const options = Object.fromEntries(Object.entries(rest).filter(([key]) => !common.has(key)));
     const entry = builtInSource(name)?.sourcesEntry ?? null;
@@ -728,13 +785,16 @@ function parseSources(read: Reader, sourcesIn: Json, names: ReadonlySet<string>)
       read.fail(`${path}.repository`, unlisted);
     }
 
-    sources[name] = { kind: kind || name, pollIntervalSeconds, repository, triagePlaybook, setupPrompt, namespace, ...(explorerFolders.length > 0 ? { explorerFolders } : {}), options };
+    const project = read.project(sourceIn, path, projects);
+
+    read.sameProject(path, project, owners, { repository, triagePlaybook });
+    sources[name] = { project: project ?? '', kind: kind || name, pollIntervalSeconds, repository, triagePlaybook, setupPrompt, namespace, ...(explorerFolders.length > 0 ? { explorerFolders } : {}), options };
   }
 
   return sources;
 }
 
-function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<string>): Record<string, ScheduleSettings> {
+function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<string>, projects: Readonly<Record<string, ProjectSettings>>, owners: Owners): Record<string, ScheduleSettings> {
   const schedules: Record<string, ScheduleSettings> = {};
 
   for (const name of Object.keys(schedulesIn)) {
@@ -745,7 +805,12 @@ function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<stri
       continue;
     }
 
-    schedules[name] = parseSchedule(read, read.section(schedulesIn, name, path), path, names);
+    const entry = read.section(schedulesIn, name, path);
+    const schedule = parseSchedule(read, entry, path, names);
+    const project = read.project(entry, path, projects);
+
+    read.sameProject(path, project, owners, { repo: schedule.repo, playbook: schedule.playbook });
+    schedules[name] = { project: project ?? '', ...schedule };
   }
 
   return schedules;
@@ -764,9 +829,40 @@ export function manages(projects: Readonly<Record<string, ProjectSettings>>, pro
   return managedBy === null || managedBy.id === environmentId;
 }
 
-/** The project every ticket, source and schedule is in until each names its own: the first the settings name, null with none. */
+/** Whether work from triage or a schedule of `project` starts by itself: the project's `autoStart`, else `sessions.autoStart`. */
+export function autoStartOf(settings: Pick<Settings, 'projects' | 'sessions'>, project: string | null): boolean {
+  return (project === null ? undefined : settings.projects[project]?.autoStart) ?? settings.sessions.autoStart;
+}
+
+/** The project of the source `name`'s tickets: the source's, else the first project, else none, as for a source settings no longer name. */
+export function sourceProject(settings: Pick<Settings, 'projects' | 'sources'>, name: string): string {
+  return settings.sources[name]?.project ?? soleProject(settings.projects) ?? '';
+}
+
+/** The project every page and source shows until a page chooses among several: the first the settings name, null with none. */
 export function soleProject(projects: Readonly<Record<string, ProjectSettings>>): string | null {
   return Object.keys(projects)[0] ?? null;
+}
+
+/** Each `repos` entry's and each playbook's project, by name, for the check that an entry's references stay in its project. */
+interface Owners {
+  repos: ReadonlyMap<string, string>;
+  playbooks: ReadonlyMap<string, string>;
+}
+
+/** Each playbook's project, by name, after checking it; an invalid playbook's other keys are `parsePlaybooks`' to report. */
+function parsePlaybookProjects(read: Reader, playbooksIn: unknown, projects: Readonly<Record<string, ProjectSettings>>): Map<string, string> {
+  const owners = new Map<string, string>();
+
+  for (const [name, entry] of Object.entries(isObject(playbooksIn) ? playbooksIn : {})) {
+    const project = isObject(entry) ? read.project(entry, `playbooks.${name}`, projects) : null;
+
+    if (project !== null) {
+      owners.set(name, project);
+    }
+  }
+
+  return owners;
 }
 
 /** A project's name's longest length. */
@@ -793,7 +889,7 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       continue;
     }
 
-    read.unknown(entry, ['name', 'managedBy'], path);
+    read.unknown(entry, ['name', 'managedBy', 'autoStart'], path);
 
     const name = read.string(entry, 'name', path, '').trim();
 
@@ -807,12 +903,15 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       read.fail(`${path}.managedBy`, `${path}.managedBy must be an object.`);
     }
 
-    projects[key] = { name, managedBy: isObject(managedBy) ? parseManagedBy(read, managedBy, `${path}.managedBy`) : null };
+    projects[key] = {
+      name,
+      managedBy: isObject(managedBy) ? parseManagedBy(read, managedBy, `${path}.managedBy`) : null,
+      ...(entry['autoStart'] === undefined ? {} : { autoStart: read.boolean(entry, 'autoStart', path, true) }),
+    };
   }
 
-  // One project holds every source until a source names its project; more would each claim them all.
   if (Object.keys(projects).length > 1) {
-    read.warn('projects', `Settings lists ${Object.keys(projects).length} projects. Volant Code supports one project and does not assign sources to a project yet. Keep one project entry.`);
+    read.warn('projects', `Settings lists ${Object.keys(projects).length} projects. Volant Code supports one project for now. Keep one project entry.`);
   }
 
   return projects;
@@ -898,8 +997,8 @@ function parsePlugins(read: Reader, value: unknown): string[] {
 /** A schedule's `day` in the form its period reads: a weekday's choice or a day of the month. */
 const dayField = (type: Field['type']): Field => SCHEDULE_FIELDS.find((field) => field.key === 'day' && field.type === type)!;
 
-function parseSchedule(read: Reader, entry: Json, path: string, names: ReadonlySet<string>): ScheduleSettings {
-  const { repoRoot, ...rest } = entry;
+function parseSchedule(read: Reader, entry: Json, path: string, names: ReadonlySet<string>): Omit<ScheduleSettings, 'project'> {
+  const { repoRoot, [PROJECT_ENTRY_KEY]: _project, ...rest } = entry;
 
   read.unknown(rest, [...new Set(SCHEDULE_FIELDS.map((field) => field.key))], path);
 

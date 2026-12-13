@@ -33,6 +33,7 @@ const PLAYBOOKS = new Map<string, TaskEntry | TriageEntry>([
 
 const TICKET: Ticket = {
   id: 4,
+  project: 'p',
   source: 'acme',
   sourceKey: '12',
   ref: '#12',

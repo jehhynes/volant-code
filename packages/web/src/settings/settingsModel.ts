@@ -1,3 +1,4 @@
+import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import { type EditorConfig, type Issue, type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
 import { isObject, SEGMENT, withoutEmptyHarnesses } from './fields.js';
 import { ADVANCED } from './pages/advanced.js';
@@ -86,6 +87,16 @@ export class EditorState {
 
   /** The projects other environments the page reaches run, which the New project page offers to join. */
   catalog: () => readonly ProjectJoin[] = () => [];
+
+  /** The project this environment's list header names, which a paired device, reading no `projects`, gives its new entries. */
+  ownProject: () => string | null = () => null;
+
+  /** `entry` with the project a new source, repository, playbook or schedule belongs to: the one project of the settings being edited. */
+  inProject<T extends JsonObject>(entry: T): T {
+    const project = this.local ? (this.projectKeys[0] ?? null) : this.ownProject();
+
+    return project === null ? entry : { [PROJECT_ENTRY_KEY]: project, ...entry };
+  }
 
   /** The project keys in the settings being edited, in file order. */
   get projectKeys(): string[] {
@@ -243,7 +254,7 @@ export function typeNewName(state: EditorState, part: NamePart, text: string): v
 
 /** The navigation, in the order a ticket takes: its source, its playbook, the schedules that start playbooks; then the app's own pages. */
 export function nav(state: EditorState): NavCategory[] {
-  return (['Work', 'App'] as const).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).map((entry) => entry.entry(state)) }));
+  return (['Work', 'App'] as const).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).flatMap((entry) => entry.entry(state) ?? []) }));
 }
 
 /**

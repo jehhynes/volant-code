@@ -13,8 +13,8 @@ export interface SettingsPage {
   key: string;
   /** Whether it shows `page`. */
   holds(page: string): boolean;
-  /** Its navigation entry: an item, or a list's group. */
-  entry(state: EditorState): NavEntry;
+  /** Its navigation entry: an item, or a list's group; null for pages reached from elsewhere, as Project settings is from the list's title. */
+  entry(state: EditorState): NavEntry | null;
   /** The pages it offers whose fields show settings errors; none for the playbooks, whose pages place their own. */
   pages?(state: EditorState): string[];
   view(state: EditorState, page: string): PageView;
@@ -255,6 +255,8 @@ export interface PageButton {
   danger?: boolean;
   argument?: string;
   tip?: string;
+  /** Drawn but not pressable, its tip saying why. */
+  disabled?: boolean;
 }
 
 /** One page: its title, the file it edits, its buttons, notes, the errors that name no field, a message in place of fields, and the sections. */

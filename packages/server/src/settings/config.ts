@@ -172,7 +172,8 @@ export function fileVersion(text: string | null): string | null {
   return text === null ? null : createHash('sha256').update(text).digest('hex');
 }
 
-function readText(path: string): string | null {
+/** A file's text, null for a missing file; another read error throws. */
+export function readText(path: string): string | null {
   try {
     return readFileSync(path, 'utf8');
   } catch (error) {

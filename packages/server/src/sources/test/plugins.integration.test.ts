@@ -44,10 +44,11 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   writeFileSync(payload, JSON.stringify({ tickets: [assigned, pooled] }));
   const settings = {
     plugins: ['~/plugins/acme.mjs'], sessions: { installHooks: false },
-    sources: { requests: { kind: 'acme', queue: 'inbox', payload, triagePlaybook: 'triage:requests' } },
+    projects: { acme: { name: 'Acme' } },
+    sources: { requests: { projectKey: 'acme', kind: 'acme', queue: 'inbox', payload, triagePlaybook: 'triage:requests' } },
     playbooks: {
-      'triage:requests': { kind: 'triage', description: 'Classify requests', template: 'Classify.' },
-      'requests:handle': { description: 'Handle request', autoStart: false, template: 'Handle {{ticket.ref}}.' },
+      'triage:requests': { projectKey: 'acme', kind: 'triage', description: 'Classify requests', template: 'Classify.' },
+      'requests:handle': { projectKey: 'acme', description: 'Handle request', autoStart: false, template: 'Handle {{ticket.ref}}.' },
     },
   };
   writeSettings(settings);

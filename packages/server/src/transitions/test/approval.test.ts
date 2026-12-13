@@ -327,6 +327,7 @@ describe('a resumed session after an approval report', () => {
 describe('Snoozed', () => {
   const pool = (key: string): PolledTicket => ({ sourceKey: key, ref: `#${key}`, repo: '', sourceId: key, title: key, url: '', assigned: false, pool: true, sortAt: 1, enteredAt: null });
   const snoozedTicket = (patch: { source?: string; sourceKey?: string; pool?: boolean; snoozedUntil?: number | null; title?: string; url?: string } = {}) => ({
+    project: 'p',
     source: 'github',
     sourceKey: '1',
     ref: '#1',

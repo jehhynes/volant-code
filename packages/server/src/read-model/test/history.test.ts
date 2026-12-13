@@ -28,7 +28,7 @@ const MINUTE = 60_000;
 const SETTINGS: Settings = {
   ...DEFAULT_SETTINGS,
   repos: [{ name: 'widgets', folder: 'D:/git/widgets' }],
-  sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: 'widgets', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
+  sources: { github: { project: 'p', kind: 'github', pollIntervalSeconds: 300, repository: 'widgets', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
 };
 
 function playbooks(): Map<string, Playbook> {
@@ -37,7 +37,7 @@ function playbooks(): Map<string, Playbook> {
     'dev:question': { description: 'Answer a question', reports: ['approval'], template: 'Answer {{ticket.title}}.' },
   };
 
-  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { playbook: Playbook }).playbook]));
+  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { project: 'p', playbook: Playbook }).playbook]));
 }
 
 const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://github.com/o/r/issues/77', assigned: true, pool: false, sortAt: null, enteredAt: null };
@@ -130,7 +130,7 @@ describe('History model', () => {
   });
   it('says when a schedule came due and when its open run kept it from making another', () => {
     const store = migrated.open();
-    const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repo: 'widgets', every: 'day', day: null, at: 10 * 60 } } };
+    const settings: Settings = { ...SETTINGS, schedules: { cleanup: { project: 'p', playbook: 'dev:question', repo: 'widgets', every: 'day', day: null, at: 10 * 60 } } };
     const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, harnessWaits: {}, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
 
     tick(T0);
@@ -146,7 +146,7 @@ describe('History model', () => {
 
   it('says when a schedule changed, was removed from settings.json and came back', () => {
     const store = migrated.open();
-    const cleanup = { playbook: 'dev:question', repo: 'widgets', every: 'day' as const, day: null, at: 10 * 60 };
+    const cleanup = { project: 'p', playbook: 'dev:question', repo: 'widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };
       store.transaction(() => handle(store, { type: 'tick' }, { now, harnessWaits: {}, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));

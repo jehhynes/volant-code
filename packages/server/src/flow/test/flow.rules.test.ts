@@ -482,7 +482,7 @@ describe('in-queue times', () => {
 
     // A ticket with no scope entry, such as one done before migration 6 polled it, keeps the work item's creation.
     const g = new Rig();
-    g.store.work.insertTicket({ source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    g.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     g.store.work.insertWorkItem({ ...h.item(1), ticketId: 1, status: 'unstarted', createdAt: T0 - 7_000, arrivedAt: null, doneAt: null, doneReason: null });
     g.now = T0 + 9_000;
     g.act({ type: 'mark-done', workItemId: 1 });

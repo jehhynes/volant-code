@@ -86,7 +86,7 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         if (owner !== null && owner.source !== input.source) return refused(`${ticket.ref} belongs to the ${owner.source} source here.`);
 
         let made: number | null = null;
-        const result = deps.send({ type: 'start-ticket', source: input.source, ticket, playbook: input.playbook, shown: input.shown, guidance: input.guidance, choice: choiceOf(input.model), mode: input.mode ?? null }, (done) => {
+        const result = deps.send({ type: 'start-ticket', project: input.project, source: input.source, ticket, playbook: input.playbook, shown: input.shown, guidance: input.guidance, choice: choiceOf(input.model), mode: input.mode ?? null }, (done) => {
           made = done.made?.workItemId ?? null;
 
           if (made !== null) {

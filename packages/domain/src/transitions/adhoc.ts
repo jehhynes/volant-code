@@ -43,6 +43,7 @@ export function nextAdhocKey(keys: readonly string[]): string {
 
 /** An ad-hoc work item to add. */
 export interface NewAdhoc {
+  project: string;
   prompt: string | null;
   title: string;
   repoRoot: string;
@@ -62,11 +63,11 @@ export interface AdhocInsert {
  * session that starts or runs now.
  */
 export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocInsert {
-  const { prompt, title, repoRoot, status, harness, interactive = false } = adhoc;
+  const { project, prompt, title, repoRoot, status, harness, interactive = false } = adhoc;
   const queued = status === 'queued';
 
   return {
-    ticket: { ...adhocIdentity(key, repoRoot), ref: `#${key}`, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null },
+    ticket: { ...adhocIdentity(key, repoRoot), project, ref: `#${key}`, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null },
     item: {
       interactive,
       model: null,
@@ -95,6 +96,8 @@ export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocIns
 /** What a prompt or New session reads: the next ad-hoc key, and why the chosen harness cannot take it, or null. */
 export interface AdhocRecords {
   key: string;
+  /** The project the ticket belongs to. */
+  project: string;
   harnessRefusal: string | null;
 }
 
@@ -119,7 +122,7 @@ function modelSet({ model, effort, speed, mode }: Pick<PromptEvent, 'model' | 'e
 }
 
 /** a typed prompt becomes an ad-hoc ticket in the chosen repository, titled by its first line. */
-export function prompt({ key, harnessRefusal }: AdhocRecords, event: PromptEvent, now: number): Outcome<AdhocChanges, CommandFact> {
+export function prompt({ key, project, harnessRefusal }: AdhocRecords, event: PromptEvent, now: number): Outcome<AdhocChanges, CommandFact> {
   const title = firstLine(event.prompt);
   const refused =
     harnessRefusal ?? modelRefusal(event.model) ?? (title === '' ? 'The prompt is empty.' : null) ?? (event.repoRoot === '' ? 'Choose a repo for the prompt.' : null);
@@ -128,7 +131,7 @@ export function prompt({ key, harnessRefusal }: AdhocRecords, event: PromptEvent
     return { refused };
   }
 
-  const insert = adhocInsert(key, { prompt: event.prompt, title, repoRoot: event.repoRoot, status: event.start === true ? 'queued' : 'unstarted', harness: event.harness }, now);
+  const insert = adhocInsert(key, { project, prompt: event.prompt, title, repoRoot: event.repoRoot, status: event.start === true ? 'queued' : 'unstarted', harness: event.harness }, now);
 
   return { changes: { insert, set: event.model != null || event.effort != null || event.speed != null || event.mode !== undefined ? modelSet(event) : null }, fact: { type: 'adhoc-created' } };
 }
@@ -137,7 +140,7 @@ export function prompt({ key, harnessRefusal }: AdhocRecords, event: PromptEvent
  * a standalone session in its own running work item, empty or with its first message, which titles it until the harness names it.
  * The caller starts its session.
  */
-export function newSession({ key, harnessRefusal }: AdhocRecords, event: NewSessionEvent, now: number): Outcome<AdhocChanges> {
+export function newSession({ key, project, harnessRefusal }: AdhocRecords, event: NewSessionEvent, now: number): Outcome<AdhocChanges> {
   const refused = harnessRefusal ?? (event.repoRoot === '' ? 'Choose a folder for the session.' : null) ?? modelRefusal(event.model);
 
   if (refused !== null) {
@@ -146,7 +149,7 @@ export function newSession({ key, harnessRefusal }: AdhocRecords, event: NewSess
 
   const message = event.prompt?.trim() ?? '';
   const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
-  const insert = adhocInsert(key, { prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', harness: event.harness, interactive: true }, now);
+  const insert = adhocInsert(key, { project, prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', harness: event.harness, interactive: true }, now);
 
   return { changes: { insert, set: { ...modelSet(event), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }

@@ -210,6 +210,7 @@
       ],
       "schedules": {
         "daily": {
+          "project": "p",
           "playbook": "ops:report",
           "repo": "work",
           "every": "day",

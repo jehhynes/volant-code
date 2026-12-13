@@ -13,7 +13,7 @@ const OPS = {
   'ops:review': { description: 'Measure review outcomes', reports: ['done'], template: '/performance-self-review' },
 };
 
-const WEEKLY: ScheduleSettings = { playbook: 'ops:cleanup', repo: 'widgets', every: 'week', day: 'fri', at: 12 * 60 };
+const WEEKLY: ScheduleSettings = { project: 'p', playbook: 'ops:cleanup', repo: 'widgets', every: 'week', day: 'fri', at: 12 * 60 };
 
 function rig(schedules: Record<string, ScheduleSettings> = { cleanup: WEEKLY }): Rig {
   const h = new Rig({ settings: settings({ schedules }), playbooks: playbooks(undefined, OPS) });
@@ -32,7 +32,7 @@ const items = (h: Rig, name = 'cleanup') => h.store.work.workItemsForTicket(tick
 
 describe('schedules', () => {
   it('makes a ticket for each schedule, titled by its playbook, and no run for a time before it first saw the schedule', () => {
-    const h = rig({ cleanup: WEEKLY, review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
+    const h = rig({ cleanup: WEEKLY, review: { project: 'p', playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
 
     tick(h, at(15, 10));
 
@@ -56,7 +56,7 @@ describe('schedules', () => {
   });
 
   it('leaves a run of a playbook that does not start automatically unstarted', () => {
-    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
+    const h = rig({ review: { project: 'p', playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
     tick(h, at(15, 8));
 
     expect(tick(h, at(15, 9, 1))).toEqual([]);
@@ -64,7 +64,7 @@ describe('schedules', () => {
   });
 
   it('runs once for every time that passed while the server was stopped', () => {
-    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
+    const h = rig({ review: { project: 'p', playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } });
     tick(h, at(12, 8));
 
     tick(h, at(15, 10));
@@ -142,7 +142,7 @@ describe('schedules', () => {
   });
 
   it('runs a schedule by hand with Run now, whatever its playbook says, and refuses while a run is open', () => {
-    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
+    const h = rig({ review: { project: 'p', playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
 
     const actions = h.act({ type: 'run-schedule', name: 'review' });
 
@@ -171,11 +171,11 @@ describe('schedules', () => {
   });
 
   it('fails a run again on Retry until its playbook loads, then starts it', () => {
-    const h = rig({ review: { playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
+    const h = rig({ review: { project: 'p', playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
     h.act({ type: 'run-schedule', name: 'review' });
     h.act({ type: 'mark-done', workItemId: 1 });
     h.act({ type: 'session-start-failed', sessionId: 's1', message: 'Stopped.' });
-    h.settings = settings({ schedules: { review: { playbook: 'ops:missing', repo: 'research', every: null, day: null, at: null } } });
+    h.settings = settings({ schedules: { review: { project: 'p', playbook: 'ops:missing', repo: 'research', every: null, day: null, at: null } } });
     h.act({ type: 'run-schedule', name: 'review' });
 
     expect(h.item(2)).toMatchObject({ status: 'failed', error: 'Playbook ops:missing is not loaded.' });

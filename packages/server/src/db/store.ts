@@ -17,7 +17,7 @@ import { PageStateQueries } from './pageState.js';
 import { SessionQueries } from './sessions.js';
 import { WorkQueries } from './work.js';
 import type { Change, ChangeRecorder } from './changes.js';
-import { FIRST_VERSION, MIGRATIONS, SCHEMA, SCHEMA_VERSION } from './schema.js';
+import { FIRST_VERSION, MIGRATIONS, SCHEMA, SCHEMA_VERSION, TICKET_PROJECT_VERSION } from './schema.js';
 
 /** Clips the long texts of an event's detail, fact or change. */
 function loggedDetail(detail: object | null): string | null {
@@ -107,13 +107,25 @@ export class SchemaVersionRefused extends Error {
   }
 }
 
-/** Runs the migrations from `version` to `SCHEMA_VERSION`, each in its own transaction, so a failed one leaves the database at the version before it. */
-function migrate(db: DatabaseSync, version: number): void {
+/**
+ * Runs the migrations from `version` to `SCHEMA_VERSION`, each in its own transaction, so a failed one leaves the database at the version before it.
+ * The one that adds `tickets.project` stamps the stored tickets with `project`, and refuses to leave any without one.
+ */
+function migrate(db: DatabaseSync, version: number, project: string | undefined): void {
   for (let next = version + 1; next <= SCHEMA_VERSION; next++) {
     db.exec('BEGIN');
 
     try {
       db.exec(`${MIGRATIONS[next - FIRST_VERSION - 1]!} PRAGMA user_version = ${next};`);
+
+      if (next === TICKET_PROJECT_VERSION) {
+        if (project !== undefined) {
+          db.prepare('UPDATE tickets SET project = ?').run(project);
+        } else if (db.prepare('SELECT 1 FROM tickets LIMIT 1').get() !== undefined) {
+          throw new Error(`Migration ${next} gives each stored ticket its project, and no project key was given.`);
+        }
+      }
+
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
@@ -169,9 +181,9 @@ export class Store {
 
   /**
    * Opens the database, creating it at the current schema when the file is new and migrating one from `FIRST_VERSION` or later; a database at
-   * any other schema version is refused unchanged.
+   * any other schema version is refused unchanged. `project` is the key the migration to `TICKET_PROJECT_VERSION` stamps on stored tickets.
    */
-  static open(path: string): Store {
+  static open(path: string, { project }: { project?: string } = {}): Store {
     // Loaded on first use, so importing core does not load SQLite or print its experimental warning.
     const { DatabaseSync: Database } = process.getBuiltinModule('node:sqlite');
     const db = new Database(path);
@@ -191,7 +203,7 @@ export class Store {
       if (created) {
         db.exec(`BEGIN; ${SCHEMA}; PRAGMA user_version = ${SCHEMA_VERSION}; COMMIT;`);
       } else {
-        migrate(db, version);
+        migrate(db, version, project);
       }
 
       return new Store(db);

@@ -56,7 +56,7 @@ describe('start-ticket on an environment that does not manage the project', () =
     const r = setup();
 
     expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(r.events).toEqual([{ type: 'start-ticket', source: 'github', ticket: ASSIGNED.ticket, playbook: null, shown: 'dev:develop', guidance: null, choice: null, mode: null }]);
+    expect(r.events).toEqual([{ type: 'start-ticket', project: 'acme', source: 'github', ticket: ASSIGNED.ticket, playbook: null, shown: 'dev:develop', guidance: null, choice: null, mode: null }]);
     expect(r.notices).toEqual([{ project: 'acme', source: 'github', sourceKey: '4', url: INPUT.url, key: 'I4:a1' }]);
     expect(r.sends()).toBe(1);
 

@@ -83,7 +83,7 @@ export function useServicesHome(): void {
 
 /** Stores work item 1 of a ticket and its ended session `sessionId`, which a test's conversation rows belong to by foreign key. */
 export function sessionOwner(store: Store, sessionId = 's1'): void {
-  const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Owner', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+  const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 'Owner', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
   const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: T0 } as never);
 
   store.sessions.insertSession({ id: sessionId, workItemId: item.id, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/git/widgets', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: true, releasing: false, question: null, reports: [], retiredIds: [] });
@@ -112,7 +112,7 @@ export function config({ harness, harnesses, ...sessions }: Partial<Settings['se
       models: { default: { harness: harness ?? DEFAULT_SETTINGS.models.default.harness }, generations: DEFAULT_SETTINGS.models.generations },
       harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, ...harnesses?.[id] }])),
       repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
-      sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },
+      sources: { github: { project: 'p', kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },
     },
     settingsError: null,
     settingsWarnings: [],

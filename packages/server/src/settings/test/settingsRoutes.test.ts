@@ -39,6 +39,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       snapshot: () => ({ workItems: [] } as never),
       environment: () => ENVIRONMENT,
       setIcon,
+      rename: { store: {} as never, loadNow: () => undefined, environment: () => 'env-a' },
     });
 
     const route = (path: string) => pageRoute(routes, path);
@@ -173,11 +174,11 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
   it('refuses to save a repository whose folder holds no checkout, and only warns of one settings.json lists already', async () => {
     const missing = join(tmpdir(), 'volant-no-such-checkout').replaceAll('\\', '/');
-    const { configDir, read, check, save } = setup({ repos: [{ name: 'gone', folder: missing }] });
+    const { configDir, read, check, save } = setup({ projects: { app: { name: 'App' } }, repos: [{ name: 'gone', folder: missing, projectKey: 'app' }] });
     const app = join(configDir, 'app').replaceAll('\\', '/');
     const issues = async (settings: unknown) => ((await check.answer({ settings }, { key: 'p1', remote: false })).body as { issues: unknown[] }).issues;
     const { version } = ((await read.answer({}, { key: 'p1', remote: false })).body as { settings: { version: string } }).settings;
-    const added = { repos: [{ name: 'gone', folder: missing }, { name: 'app', folder: app }] };
+    const added = { projects: { app: { name: 'App' } }, repos: [{ name: 'gone', folder: missing, projectKey: 'app' }, { name: 'app', folder: app, projectKey: 'app' }] };
 
     expect(await issues(added)).toEqual([
       { path: 'repos[0].folder', message: `repos[0].folder: ${missing} is not a git checkout's top folder.`, scope: 'warning' },

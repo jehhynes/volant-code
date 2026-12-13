@@ -24,7 +24,7 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, notifier, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
+import { useAppHome, notifier, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start, inProject } from './appFixtures.js';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -446,7 +446,7 @@ describe('createServerApp', () => {
 
   it('logs an ignored task key, warns in Settings and allows saving', async () => {
     const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
-    const settings = { sessions: { installHooks: false }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } };
+    const settings = inProject({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
     const path = 'playbooks.dev:triage.autoStart';
     const message = `${path} is ignored on a triage playbook and can be removed.`;
     const logs: string[] = [];
@@ -459,14 +459,14 @@ describe('createServerApp', () => {
     expect(await check({ settings })).toEqual({ status: 200, body: { issues: [{ path, message, scope: 'warning' }] } });
 
     const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string }; configDir: string };
-    const value = { ...settings, playbooks: { 'dev:triage': { ...triage, autoStart: false } } };
+    const value = inProject({ ...settings, playbooks: { 'dev:triage': { ...triage, autoStart: false } } });
 
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: read.settings.version, configDir: read.configDir })).toMatchObject({ status: 200 });
     expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual(value);
   });
 
   it('reports no warning for a triage playbook with only triage keys', async () => {
-    const settings = { sessions: { installHooks: false }, playbooks: { 'dev:triage': { description: 'Triage', kind: 'triage', rates: true, template: 'Classify.' } } };
+    const settings = inProject({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { description: 'Triage', kind: 'triage', rates: true, template: 'Classify.' } } });
     const logs: string[] = [];
 
     writeSettings(settings);
@@ -631,7 +631,7 @@ describe('createServerApp', () => {
     const app = await start();
     expect(await toggleSource(app, { name: 'github', kind: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    const check = async (settings: unknown) => (await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] };
+    const check = async (settings: Record<string, unknown>) => (await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] };
     const board = { repo: 'acme/app', logins: ['ada'], project: { owner: 'acme', number: 1 } };
 
     const keys = await check({ sources: { github: { repo: 'acme/app', logins: ['ada'], project: { owner: 'acme' }, labels: { 'acme/tools': 'Tools' } }, zoho: { orgId: '1' } } });
@@ -650,7 +650,7 @@ describe('createServerApp', () => {
   it('checks an enabled source\'s own keys only while it is on, and refuses an enabled key in settings.json', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: {} } });
     const app = await start();
-    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
+    const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
     expect(await check({ sources: { zoho: {} } })).toEqual([]);
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -691,12 +691,12 @@ describe('createServerApp', () => {
     await until(() => ((app.services.snapshot() as { pool: { ticket: { title: string } }[] }).pool.find((entry) => entry.ticket.title === 'Topic 7') ?? null));
     expect((app.services.snapshot() as { pool: { ticket: { source: string; pool: boolean } }[] }).pool[0]!.ticket).toMatchObject({ source: 'forum', pool: true });
 
-    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
+    const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: { userId: '1' }, desk: {} } })).toEqual([]);
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: {} } })).toEqual(['sources.forum.userId must be set.']);
     // A plugin that answers with a message alone gives no key, so the issue is at the declared field the message names.
-    expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } } })).body).toEqual({ issues: [{ path: 'sources.forum.userId', message: 'sources.forum.userId must be set.', scope: 'source' }] });
+    expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject({ plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } }) })).body).toEqual({ issues: [{ path: 'sources.forum.userId', message: 'sources.forum.userId must be set.', scope: 'source' }] });
     expect(await check({ plugins: ['~/plugins/gone.mjs'], sources: { forum: {} } })).toEqual([
       expect.stringMatching(/^plugins: ~\/plugins\/gone\.mjs: it could not be loaded: /),
       expect.stringMatching(/^sources\.forum: Volant Code has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),
@@ -718,11 +718,11 @@ describe('createServerApp', () => {
     );
     const folder = join(temp.home, 'app').replaceAll('\\', '/');
     mkdirSync(join(folder, '.git'), { recursive: true });
-    const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } };
+    const value = inProject({ plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } });
     writeSettings(value);
     const app = await start();
-    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
-    const claimed = { ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } };
+    const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
+    const claimed = inProject({ ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } });
 
     expect(app.services.snapshot()).toMatchObject({ repos: [{ name: 'acme/app', folder }], repoKeys: { defaultRepositories: { board: 'acme/app' } } });
     // The board names its tickets' repository, so Settings offers it no Repository.

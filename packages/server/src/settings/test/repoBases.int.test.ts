@@ -17,7 +17,7 @@ describe("Settings › Repositories' Base", gitTimeout, () => {
     repo.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
     repo.git('update-ref', 'refs/remotes/upstream/orphan', repo.git('commit-tree', '-m', 'orphan', '4b825dc642cb6eb9a060e54bf8d69288fbee4904').trim());
 
-    const value = (bases: Array<string | undefined>) => ({ repos: bases.map((base, index) => ({ name: `r${index}`, folder: repo.root, ...(base === undefined ? {} : { base }) })) });
+    const value = (bases: Array<string | undefined>) => ({ projects: { p: { name: 'P' } }, repos: bases.map((base, index) => ({ name: `r${index}`, folder: repo.root, projectKey: 'p', ...(base === undefined ? {} : { base }) })) });
 
     // One folder listed thrice would be refused as a repeat, so each check names one entry.
     expect(await repoBaseIssues(value(['origin/develop']), BUILT_IN_HARNESSES, nodeGit)).toEqual([]);

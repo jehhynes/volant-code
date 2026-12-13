@@ -5,7 +5,7 @@ import { answers } from '@volant/core/folders/answers';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
 import { lockAddress } from '@volant/core/folders/hookFolders';
 import { logLine } from '@volant/core/log';
-import { SchemaVersionRefused } from '@volant/server';
+import { PreflightStop, SchemaVersionRefused } from '@volant/server';
 import { reportTools, reportUsage, usageLine } from '@volant/domain/reports/reports';
 import { claude } from '@volant/claude';
 import { codex } from '@volant/codex';
@@ -721,6 +721,10 @@ async function main(argv: readonly string[]): Promise<number> {
 function failedStart(error: unknown): string {
   if (error instanceof SchemaVersionRefused) {
     return `${error.message} Keep volant.db: it holds every work item.`;
+  }
+
+  if (error instanceof PreflightStop) {
+    return `${error.message} Nothing was changed.`;
   }
 
   return error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error);

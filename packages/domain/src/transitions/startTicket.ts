@@ -15,7 +15,7 @@ import { textOf } from './workItemCommands.js';
  * managing environment's row showed, whose namespace a chosen `playbook` must share; without `playbook` triage chooses one, and its success
  * carries out the Start.
  */
-export type StartTicketEvent = { type: 'start-ticket'; source: string; ticket: PolledTicket; playbook: string | null; shown: string | null; guidance: string | null; choice?: ModelPreference | null; mode?: SessionMode | null };
+export type StartTicketEvent = { type: 'start-ticket'; project: string; source: string; ticket: PolledTicket; playbook: string | null; shown: string | null; guidance: string | null; choice?: ModelPreference | null; mode?: SessionMode | null };
 
 export const ALREADY_HERE = 'The ticket already has work in this environment.';
 
@@ -58,7 +58,7 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
   const fields: Partial<NewTicket> = { ref: entry.ref, number: entry.number ?? '', repo: entry.repo, title: entry.title, url: entry.url, assigned: true, pool: false, lastPolledAt: now, blockers: entry.blockers ?? [], keyed: entry.keyed === true };
   const ticket: StartTicketChanges['ticket'] =
     records.ticket === null
-      ? { insert: { source: event.source, sourceKey: entry.sourceKey, sourceId: entry.sourceId, repoRoot: '', snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, ...fields } as NewTicket }
+      ? { insert: { project: event.project, source: event.source, sourceKey: entry.sourceKey, sourceId: entry.sourceId, repoRoot: '', snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, ...fields } as NewTicket }
       : { id: records.ticket.id, patch: fields };
   const guidance = textOf(event.guidance);
   const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;

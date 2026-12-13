@@ -27,7 +27,7 @@ function pollOf(tickets: PolledTicket[], assignments?: PollEvent['assignments'])
 
 /** Each ticket write's identity, pool change and assignment change. */
 function moves(records: KnownTicket[], event: PollEvent) {
-  return poll({ tickets: records }, event, NOW).changes.tickets.map((write) => ({ ticket: 'insert' in write ? write.insert.sourceKey : write.id, pool: write.pool, assignment: write.assignment }));
+  return poll({ project: 'p', tickets: records }, event, NOW).changes.tickets.map((write) => ({ ticket: 'insert' in write ? write.insert.sourceKey : write.id, pool: write.pool, assignment: write.assignment }));
 }
 
 function departing(id: number, change: Partial<DepartingItem> = {}): DepartingItem {
@@ -46,17 +46,17 @@ function pool(change: Partial<PickRecords> = {}): PickRecords {
 }
 
 describe('poll', () => {
-  it('inserts a new ticket with the poll time as its arrival time, and names it arrived only when assigned', () => {
-    const { changes } = poll({ tickets: [] }, pollOf([listed('1', 'assigned', { number: '1' }), listed('2', 'pool', { enteredAt: NOW - 50 })]), NOW);
+  it("inserts a new ticket in the source's project with the poll time as its arrival time, and names it arrived only when assigned", () => {
+    const { changes } = poll({ project: 'acme-shop', tickets: [] }, pollOf([listed('1', 'assigned', { number: '1' }), listed('2', 'pool', { enteredAt: NOW - 50 })]), NOW);
 
     expect(changes.released).toEqual([]);
     expect(changes.tickets).toEqual([
       {
-        insert: { source: 'acme', sourceKey: '1', ref: '#1', number: '1', repo: 'acme/app', sourceId: null, title: 'Issue 1', url: 'https://example.com/acme/app/issues/1', assigned: true, pool: false, sortAt: null, arrivedAt: NOW, lastPolledAt: NOW, repoRoot: '', snoozed: false, snoozedUntil: null },
+        insert: { project: 'acme-shop', source: 'acme', sourceKey: '1', ref: '#1', number: '1', repo: 'acme/app', sourceId: null, title: 'Issue 1', url: 'https://example.com/acme/app/issues/1', assigned: true, pool: false, sortAt: null, arrivedAt: NOW, lastPolledAt: NOW, repoRoot: '', snoozed: false, snoozedUntil: null },
         pool: null,
         assignment: 'arrived',
       },
-      expect.objectContaining({ insert: expect.objectContaining({ sourceKey: '2', pool: true, arrivedAt: NOW - 50 }), pool: null, assignment: null }),
+      expect.objectContaining({ insert: expect.objectContaining({ project: 'acme-shop', sourceKey: '2', pool: true, arrivedAt: NOW - 50 }), pool: null, assignment: null }),
     ]);
   });
 
@@ -69,7 +69,7 @@ describe('poll', () => {
   });
 
   it('names a ticket the source holds as assigned or in the pool, and the poll leaves out, departed and out of the pool', () => {
-    const { changes } = poll({ tickets: [known(1, 'assigned'), known(2, 'pool'), known(3, 'neither')] }, pollOf([]), NOW);
+    const { changes } = poll({ project: 'p', tickets: [known(1, 'assigned'), known(2, 'pool'), known(3, 'neither')] }, pollOf([]), NOW);
 
     expect(changes.tickets).toEqual([
       { id: 1, sourceKey: '1', patch: { assigned: false, pool: false, lastPolledAt: NOW, ...UNSNOOZED }, pool: null, assignment: 'departed' },
@@ -83,7 +83,7 @@ describe('poll', () => {
       { ticket: 1, pool: null, assignment: 'arrived' },
     ]);
 
-    const { changes } = poll({ tickets: [] }, pollOf([listed('2', 'pool', { enteredAt: NOW - 5 }), listed('2', 'assigned')]), NOW);
+    const { changes } = poll({ project: 'p', tickets: [] }, pollOf([listed('2', 'pool', { enteredAt: NOW - 5 }), listed('2', 'assigned')]), NOW);
 
     expect(changes.tickets).toMatchObject([
       { insert: { sourceKey: '2', arrivedAt: NOW - 5 }, assignment: null },
@@ -96,7 +96,7 @@ describe('poll', () => {
   });
 
   it('names pool entry and exit, and ends a snooze only for a ticket neither assigned nor in the pool', () => {
-    const { changes } = poll({ tickets: [known(1, 'pool'), known(2, 'neither'), known(3, 'pool')] }, pollOf([listed('1', 'neither'), listed('2', 'pool'), listed('3', 'pool')]), NOW);
+    const { changes } = poll({ project: 'p', tickets: [known(1, 'pool'), known(2, 'neither'), known(3, 'pool')] }, pollOf([listed('1', 'neither'), listed('2', 'pool'), listed('3', 'pool')]), NOW);
 
     expect(changes.tickets.map((write) => ('id' in write ? [write.id, write.pool, write.patch.snoozed] : null))).toEqual([
       [1, 'left', false],
@@ -106,7 +106,7 @@ describe('poll', () => {
   });
 
   it("keeps a ticket's arrival time, takes the source's when it gives one, and keeps blockers a read leaves out", () => {
-    const { changes } = poll({ tickets: [known(1, 'assigned'), known(2, 'assigned')] }, pollOf([listed('1', 'assigned'), listed('2', 'assigned', { enteredAt: NOW - 5, blockers: [] })]), NOW);
+    const { changes } = poll({ project: 'p', tickets: [known(1, 'assigned'), known(2, 'assigned')] }, pollOf([listed('1', 'assigned'), listed('2', 'assigned', { enteredAt: NOW - 5, blockers: [] })]), NOW);
 
     expect(changes.tickets.map((write) => ('id' in write ? write.patch : null))).toEqual([
       expect.not.objectContaining({ blockers: expect.anything() }),
@@ -129,7 +129,7 @@ describe('claims in a poll', () => {
   const claim = known(5, 'neither', { claimKey: 'k1' });
 
   it('releases an assignment the poll read as unassigned or reassigned, and a ticket assigned again returns as an arrival', () => {
-    const { changes, fact } = poll({ tickets: [claim, known(6, 'neither', { claimKey: 'k2' })] }, pollOf([listed('5', 'assigned')], [
+    const { changes, fact } = poll({ project: 'p', tickets: [claim, known(6, 'neither', { claimKey: 'k2' })] }, pollOf([listed('5', 'assigned')], [
       { ticketId: 5, expectedKey: 'k1', key: 'k9' },
       { ticketId: 6, expectedKey: 'k2', key: null },
     ]), NOW);
@@ -143,7 +143,7 @@ describe('claims in a poll', () => {
   });
 
   it('releases an assignment once when the poll reads it twice', () => {
-    const { changes } = poll({ tickets: [claim] }, pollOf([], [
+    const { changes } = poll({ project: 'p', tickets: [claim] }, pollOf([], [
       { ticketId: 5, expectedKey: 'k1', key: null },
       { ticketId: 5, expectedKey: 'k1', key: 'k9' },
     ]), NOW);
@@ -152,7 +152,7 @@ describe('claims in a poll', () => {
   });
 
   it('keeps an assignment whose key is unchanged, changed since the read, or of another source', () => {
-    const { changes, fact } = poll({ tickets: [claim, known(6, 'neither', { claimKey: 'k3', source: 'other' })] }, pollOf([], [
+    const { changes, fact } = poll({ project: 'p', tickets: [claim, known(6, 'neither', { claimKey: 'k3', source: 'other' })] }, pollOf([], [
       { ticketId: 5, expectedKey: 'k1', key: 'k1' },
       { ticketId: 5, expectedKey: 'k0', key: null },
       { ticketId: 6, expectedKey: 'k3', key: null },

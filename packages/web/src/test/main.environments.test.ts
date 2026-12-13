@@ -535,19 +535,28 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it('offers the projects of both environments when they differ, and shows the one chosen', async () => {
+  it("offers the projects of both environments in the list's title when they differ, and shows the one chosen, with Project settings only for this computer's", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop, { own: 'acme', laptop: 'home' });
 
-    const projects = root.querySelector<HTMLSelectElement>('[data-action="project-switch"]')!;
+    const selector = () => root.querySelector<HTMLButtonElement>('[data-action="project-select"]')!;
+    const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.project-menu .menu-row[data-value]')];
 
-    expect([...projects.options].map((one) => one.textContent)).toEqual(['ACME', 'Home lab']);
-    act(() => {
-      projects.value = 'home';
-      projects.dispatchEvent(new Event('change'));
-    });
+    expect(selector().getAttribute('aria-label')).toBe('Project: ACME');
+    await click('[data-action="project-select"]');
+    expect(rows().map((one) => [one.textContent, one.getAttribute('aria-checked')])).toEqual([
+      ['ACACME', 'true'],
+      ['HLHome lab', 'false'],
+    ]);
+    expect(document.querySelector('.project-menu [data-action="project-settings"]')).not.toBeNull();
+    act(() => rows()[1]!.click());
     await rendered();
+    expect(selector().getAttribute('aria-label')).toBe('Project: Home lab');
+    // Settings edit this computer's settings.json, which does not hold the laptop's project.
+    await click('[data-action="project-select"]');
+    expect(document.querySelector('.project-menu [data-action="project-settings"]')).toBeNull();
+    await click('[data-action="project-select"]');
     expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:env-b/1']);
     expect(localStorage.getItem('volant.project')).toBe('home');
     page.close();

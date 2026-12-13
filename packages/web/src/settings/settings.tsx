@@ -4,7 +4,7 @@ import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR } from '@volan
 import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -67,6 +67,8 @@ export interface SettingsDeps {
   machine?: { get(): Machine; setIcon(icon: EnvironmentIcon): Promise<string | null> };
   /** The projects other environments the page reaches run, which a machine with no project may join; none when left out. */
   catalog?(): readonly ProjectJoin[];
+  /** The project the page's own environment's list header names; none when left out. */
+  ownProject?(): string | null;
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -472,6 +474,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (state === null) {
       state = new EditorState(config, isLocal());
       state.catalog = () => deps.catalog?.() ?? [];
+      state.ownProject = () => deps.ownProject?.() ?? null;
     } else {
       state.refresh(config);
     }
@@ -643,7 +646,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const value = state?.value ?? null;
 
     if (value !== null) {
-      change(setAt(value, `sources.${kind}`, {}), `source:${kind}`);
+      change(setAt(value, `sources.${kind}`, state!.inProject({})), `source:${kind}`);
     }
   };
 
@@ -687,6 +690,36 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     host.querySelector<HTMLElement>('.settings-ask [data-dismiss]')?.focus();
   };
 
+  /** Rename key: the server renames the project's tickets and settings.json together; the dialog shows a refusal and stays open. */
+  const renameKey = async (from: string, to: string): Promise<void> => {
+    const current = state;
+
+    if (current === null || view.ask?.kind !== 'rename') {
+      return;
+    }
+
+    view.ask = { ...view.ask, busy: true };
+    draw();
+
+    const answer = await call(deps.post, SETTINGS_PROJECT_RENAME, { from, to, version: current.config.settings.version, configDir: current.config.configDir, shape: SETTINGS_SHAPE });
+
+    if (view.ask?.kind !== 'rename') {
+      return;
+    }
+
+    if ('failed' in answer) {
+      const { body } = answer.failed;
+
+      view.ask = { ...view.ask, busy: false, error: Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String).join(' ') : String(body['error'] ?? 'The server did not answer.') };
+      draw();
+      return;
+    }
+
+    view.ask = null;
+    current.page = `project:${to}`;
+    await load();
+  };
+
   /** The New page's name or kind as typed. */
   const editName = (part: NamePart, text: string): void => {
     if (state !== null) {
@@ -714,14 +747,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         // Its work items stay, and Discard restores it.
         change(setAt(value, `schedules.${pressed.argument!}`, undefined), SESSIONS_PAGE);
         break;
-      case 'remove-project': {
-        const rest = setAt(value, `projects.${pressed.argument!}`, undefined);
-        const saved = isObject(state?.config.settings.value) ? state.config.settings.value : {};
-
-        // Removing the last project the file did not hold leaves the file as it was.
-        change(isObject(rest['projects']) && Object.keys(rest['projects']).length === 0 && !Object.hasOwn(saved, 'projects') ? setAt(rest, 'projects', undefined) : rest, SESSIONS_PAGE);
-        break;
-      }
       case 'join-project': {
         const join = state?.catalog().find((one) => one.key === pressed.argument);
 
@@ -731,6 +756,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         }
         break;
       }
+      case 'rename-project':
+        view.ask = { kind: 'rename', from: pressed.argument!, to: '', error: null, busy: false };
+        draw();
+        focusLater(() => host.querySelector<HTMLInputElement>('[data-action="rename-project-key"]'));
+        break;
       case 'manage-here':
         if (state !== null && state.config.environment !== undefined) {
           change(setAt(value, `projects.${pressed.argument!}.managedBy`, managedHere(state.config.environment)), `project:${pressed.argument!}`);
@@ -741,7 +771,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         change(setAt(value, `sources.${pressed.argument!}`, undefined), SESSIONS_PAGE);
         break;
       case 'add-repo':
-        change(withRepos(value, [...repoEntries(value), { name: '', folder: '' }]), 'repos');
+        change(withRepos(value, [...repoEntries(value), state!.inProject({ name: '', folder: '' })]), 'repos');
         focusLater(() => [...queryRoot.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].at(-3) ?? null);
         break;
       case 'remove-repo':
@@ -1165,8 +1195,19 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         });
       }
     },
+    renameTyped: (text) => {
+      if (view.ask?.kind === 'rename') {
+        view.ask = { ...view.ask, to: text, error: null };
+        draw();
+      }
+    },
     answer: async (choice) => {
       const asked = view.ask;
+
+      if (asked?.kind === 'rename' && choice === 'rename') {
+        await renameKey(asked.from, asked.to.trim());
+        return;
+      }
 
       view.ask = null;
 

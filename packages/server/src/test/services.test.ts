@@ -199,7 +199,7 @@ describe('Services', () => {
       let now = T0;
       const { store, source, services, onChange } = setup(config(), () => now);
       source.result = { tickets: [issue('5')] };
-      store.work.insertTicket({ source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Issue 5', url: 'u', assigned: true, pool: false, snoozed: true, snoozedUntil: T0 + WAKE_MS, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+      store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Issue 5', url: 'u', assigned: true, pool: false, snoozed: true, snoozedUntil: T0 + WAKE_MS, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
       let changes = 0;
       onChange(() => changes++);
       services.start();

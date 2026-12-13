@@ -74,7 +74,7 @@ export interface SettingsSaved {
  * `effort` and `speed`, which an editor of shape 2 would drop. A page of an earlier build sends an earlier shape or none, and the server refuses
  * it rather than write its edits in the earlier shape.
  */
-export const SETTINGS_SHAPE = 3;
+export const SETTINGS_SHAPE = 4;
 
 /** Why the server refuses a Settings editor of an earlier shape. */
 export const OLDER_SETTINGS_SHAPE = 'Settings changed format. Reload the page, then re-enter your unsaved changes.';
@@ -194,6 +194,34 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
   }),
   response: object('Expected {saved, version}.', (body) => (body['saved'] === true && typeof body['version'] === 'string' ? { saved: true, version: body['version'] } : null)),
   access: { localOnly: false, scope: 'page' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** A project's new key, and the settings.json version and config folder the editor read. */
+export type ProjectRename = {
+  from: string;
+  to: string;
+  version: string | null;
+  configDir?: string;
+  shape?: number;
+};
+
+/**
+ * Renames a project's key on this machine: its tickets, `projects` and every entry's `project`. The server refuses with 409 and `{errors}`
+ * when the file changed since `version`, the key is taken or invalid, or a pairing or a waiting notice names the project.
+ */
+export const SETTINGS_PROJECT_RENAME: Route<ProjectRename, SettingsSaved> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}settings-project-rename`,
+  input: object('Expected {from, to, version, shape?}.', (body) => {
+    const { from, to, version } = body;
+
+    return typeof from === 'string' && typeof to === 'string' && (version === null || typeof version === 'string')
+      ? { from, to, version, ...(typeof body['configDir'] === 'string' ? { configDir: body['configDir'] } : {}), ...shapeOf(body) }
+      : null;
+  }),
+  response: SETTINGS_SAVE.response,
+  access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 

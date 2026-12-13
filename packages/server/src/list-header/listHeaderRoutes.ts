@@ -11,7 +11,7 @@ import type { SourcesService } from '../sources/service.js';
 
 export interface ListHeaderRoutesDeps {
   sources: Pick<SourcesService, 'setEnabled' | 'pollNow'>;
-  /** Sets `sessions.autoStart` in settings.json; returns why it could not, or null. */
+  /** Sets the project's `autoStart` in settings.json; returns why it could not, or null. */
   setAutoStart(enabled: boolean): Promise<string | null>;
   notices: Pick<Notices, 'dismiss'>;
   doneSearch: DoneSearch;

@@ -44,7 +44,7 @@ export const SESSIONS_FIELDS: readonly Field[] = [
     key: 'autoStart',
     label: 'Auto-start',
     type: 'boolean',
-    help: 'Work from triage or a schedule starts by itself when its playbook says so. When off, it waits in Not started for Start; the switch in the list header sets this too.',
+    help: "Work from triage or a schedule starts by itself when its playbook says so. When off, it waits in Not started for Start. The default for a project that sets none; the switch in the list header sets the project's own.",
     default: true,
   },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },

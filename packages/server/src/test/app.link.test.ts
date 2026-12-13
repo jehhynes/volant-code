@@ -56,7 +56,7 @@ describe('two environments', () => {
     const source = (assigned: boolean) => ({ name: 'github', poll: async () => ({ tickets: assigned ? [{ ...TICKET, sourceId: null, assigned: true, pool: false, sortAt: null, enteredAt: null }] : [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { ...TICKET, open: true }, assignmentKey: KEY, assigned: true }) });
 
     // The desk manages the project and polls issue #7, which is assigned.
-    writeSettings({ sessions: { installHooks: false }, sources: { github: {} }, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
     const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: withWhois, makeSource: () => ({ source: source(true) }) } });
 
@@ -78,7 +78,7 @@ describe('two environments', () => {
     closers.push(() => laptopHome.remove());
     mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
-    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { github: {} }, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
     const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
 
@@ -125,8 +125,8 @@ describe('two environments', () => {
       // The desk reads the claimed ticket's assignment, which the notice claimed.
       assignmentAt: async () => ({ ticket: { ...TICKET, open: true }, assignmentKey: assigned.on ? assigned.key : null, assigned: assigned.on }),
     });
-    const playbooks = { 'dev:triage': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { description: 'Develop', autoStart: true, template: 'Develop {{ticket.ref}}.' } };
-    const sources = { github: { repo: 'o/r', logins: ['alex'], project: { owner: 'o', number: 1 }, namespace: 'dev', triagePlaybook: 'dev:triage' } };
+    const playbooks = { 'dev:triage': { projectKey: 'acme', description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { projectKey: 'acme', description: 'Develop', autoStart: true, template: 'Develop {{ticket.ref}}.' } };
+    const sources = { github: { projectKey: 'acme', repo: 'o/r', logins: ['alex'], project: { owner: 'o', number: 1 }, namespace: 'dev', triagePlaybook: 'dev:triage' } };
     // The desk's classifier chooses dev:develop.
     const classify: Exec = async (file, args, options) => (args[0] === '-p' ? { code: 0, stdout: JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }), stderr: '', missing: false, timedOut: false } : withWhois(file, args, options));
 

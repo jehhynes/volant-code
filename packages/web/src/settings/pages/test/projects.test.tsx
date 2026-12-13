@@ -62,7 +62,15 @@ describe('Settings › Projects', () => {
 
     pane.open();
     await vi.advanceTimersByTimeAsync(0);
+    shown = pane;
     return pane;
+  };
+  /** The Settings pane `open` opened last. */
+  let shown: ReturnType<typeof settings> | null = null;
+  /** Shows a project's page, as the list title's Project settings… does. */
+  const projectPage = async (key: string) => {
+    shown!.open(`project:${key}`);
+    await vi.advanceTimersByTimeAsync(0);
   };
   const texts = (selector: string) => [...host.querySelectorAll(selector)].map((node) => node.textContent);
   const entry = (label: string) => {
@@ -95,16 +103,15 @@ describe('Settings › Projects', () => {
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
 
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'acme-storefront', managedBy: { id: HERE.id, address: HERE.address } } });
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('acme-storefront');
-    expect(texts('.settings-detail')).toEqual(['Key: acme-storefront, fixed once created.', 'It holds every source: github.', 'This environment: 6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f, https://pc.example.ts.net.']);
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Project settings');
+    expect(texts('.settings-detail')).toEqual(['Key: acme-storefront. Rename key changes it on this machine only.', 'This environment: 6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f, https://pc.example.ts.net.']);
     expect(texts('.settings-note')).toEqual(['Managed by this environment.']);
-    expect(texts('.settings-nav-children[aria-label="Projects"] .settings-nav-label')).toEqual(['acme-storefront']);
+    // A project's page opens from the list's title; the navigation no longer lists projects, or offers New project once one exists.
+    expect(texts('.settings-nav-entry .settings-nav-label')).not.toContain('Projects');
     expect(buttons()).not.toContain('Use this environment');
-
-    // Removing the project the file did not hold leaves nothing to save.
-    press('Remove project');
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('.settings-bar')).toBeNull();
+    // Rename key waits for the unsaved project to be saved; Remove project is not offered yet.
+    expect(host.querySelector<HTMLButtonElement>('[data-command="rename-project"]')?.disabled).toBe(true);
+    expect(buttons()).not.toContain('Remove project');
   });
 
   it("joins a project another environment runs on a machine with none: its key and name, managed by the environment its definition names", async () => {
@@ -133,7 +140,7 @@ describe('Settings › Projects', () => {
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
 
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('ACME Storefront');
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Project settings');
     expect(texts('.settings-note')[0]).toBe("Managed by desk (environment desk-id). Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.");
   });
 
@@ -161,13 +168,12 @@ describe('Settings › Projects', () => {
     expect(row().querySelector('.settings-error')?.textContent).toBe('The store is read-only.');
   });
 
-  it('shows a project managed elsewhere, and Use this environment names this one; a key stays fixed and Remove project takes it out', async () => {
+  it('shows a project managed elsewhere, and Use this environment names this one', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } }, { id: HERE.id, address: null, copiedFrom: OTHER.id });
-    entry('ACME Storefront').click();
-    await vi.advanceTimersByTimeAsync(0);
+    await projectPage('acme-storefront');
 
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('ACME Storefront');
-    expect(texts('.settings-detail')).toEqual(['Key: acme-storefront, fixed once created.', 'It holds every source; none is set up.', `This environment: ${HERE.id}, with no tailnet address while Tailscale is off or has not answered.`]);
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Project settings');
+    expect(texts('.settings-detail')).toEqual(['Key: acme-storefront. Rename key changes it on this machine only.', `This environment: ${HERE.id}, with no tailnet address while Tailscale is off or has not answered.`]);
     expect(texts('.settings-note')).toEqual([
       `Managed by laptop (environment ${OTHER.id}). Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.`,
       `This Volant Code folder was copied from environment ${OTHER.id} on another computer, so it has its own ID.`,
@@ -180,20 +186,13 @@ describe('Settings › Projects', () => {
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id } } });
     expect(texts('.settings-note')[0]).toBe('Managed by this environment.');
     expect(buttons()).not.toContain('Use this environment');
-
-    press('Remove project');
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().projects).toEqual({});
-    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
   });
 
   it('says a project with no managing environment named is managed here, and Use this environment names it', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront' } } });
-    entry('ACME Storefront').click();
-    await vi.advanceTimersByTimeAsync(0);
+    await projectPage('acme-storefront');
 
     expect(texts('.settings-note')[0]).toBe('No managing environment is named, so this environment manages the project.');
-    expect(texts('.settings-nav-children[aria-label="Projects"] .settings-nav-label')).toEqual(['ACME Storefront']);
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id, address: HERE.address } } });
@@ -201,8 +200,7 @@ describe('Settings › Projects', () => {
 
   it('offers Use this environment for its own ID at an old address, which it brings up to date', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id, address: 'https://old-name.example.ts.net' } } } });
-    entry('ACME Storefront').click();
-    await vi.advanceTimersByTimeAsync(0);
+    await projectPage('acme-storefront');
 
     expect(texts('.settings-note')[0]).toBe('Managed by this environment.');
     press('Use this environment');
@@ -214,8 +212,7 @@ describe('Settings › Projects', () => {
     const message = "projects.acme-storefront.managedBy.address must be an environment's page address.";
 
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id, address: 'http://x' } }, 'Bad.Key': { name: 'Bad' } } }, HERE, true, [{ path: 'projects.acme-storefront.managedBy.address', message, scope: 'file' }]);
-    entry('ACME Storefront').click();
-    await vi.advanceTimersByTimeAsync(0);
+    await projectPage('acme-storefront');
 
     const name = host.querySelector<HTMLInputElement>('[data-path="projects.acme-storefront.name"] input')!;
 
@@ -225,7 +222,6 @@ describe('Settings › Projects', () => {
 
     expect(host.querySelector('[data-path="projects.acme-storefront.name"] .settings-field-error')?.textContent).toBe(message);
     expect(texts('.settings-page .settings-error')).toEqual([]);
-    expect(texts('.settings-nav-children[aria-label="Projects"] .settings-nav-label')).toEqual(['Storefront']);
   });
 
   it('is not offered on a paired device', async () => {
@@ -239,8 +235,7 @@ describe('Settings › Projects', () => {
 
     links['links'] = { status: 200, body: { grants: [], peers: [peer] } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
-    entry('ACME Storefront').click();
-    await vi.advanceTimersByTimeAsync(0);
+    await projectPage('acme-storefront');
 
     const block = () => host.querySelector('[data-key="settings-project-link"]')!;
 
@@ -282,8 +277,7 @@ describe('Settings › Projects', () => {
 
   it('shows no pairing on a project this environment manages', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id } } } });
-    entry('ACME Storefront').click();
-    await vi.advanceTimersByTimeAsync(0);
+    await projectPage('acme-storefront');
 
     expect(host.querySelector('[data-key="settings-project-link"]')).toBeNull();
   });
@@ -291,8 +285,7 @@ describe('Settings › Projects', () => {
   it('says why the pairing could not be read and reads it again on Try again', async () => {
     links['links'] = { status: 500, body: { error: 'The store is busy.' } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
-    entry('ACME Storefront').click();
-    await vi.advanceTimersByTimeAsync(0);
+    await projectPage('acme-storefront');
 
     const block = () => host.querySelector('[data-key="settings-project-link"]')!;
 
@@ -301,6 +294,69 @@ describe('Settings › Projects', () => {
     press('Try again');
     await vi.advanceTimersByTimeAsync(0);
     expect(block().querySelector('.settings-help')?.textContent).toMatch(/^Paired with environment/);
+  });
+
+  it("gives a new repository and a new playbook the project, and keeps a playbook's project through an edit", async () => {
+    await open({ projects: { 'acme-shop': { name: 'ACME Shop' } }, playbooks: { 'dev:fix': { description: 'Fixes it.', template: 'Fix it.', projectKey: 'acme-shop' } } });
+    shown!.open('repos');
+    await vi.advanceTimersByTimeAsync(0);
+    press('Add repository');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect((checked() as { repos?: unknown }).repos).toEqual([{ projectKey: 'acme-shop', name: '', folder: '' }]);
+
+    shown!.open('playbook:dev:fix');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const description = host.querySelector<HTMLInputElement>('[data-path="description"] input')!;
+
+    description.value = 'Fixes it well.';
+    description.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect((checked() as { playbooks?: Record<string, unknown> }).playbooks?.['dev:fix']).toEqual({ projectKey: 'acme-shop', description: 'Fixes it well.', autoStart: false, requiresWorktree: false, template: 'Fix it.' });
+  });
+
+  it('gives a new entry on a paired device the project its own environment names', async () => {
+    await open({}, HERE, false, [], { ownProject: () => 'acme-shop' });
+    shown!.open('new-schedule');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const name = host.querySelector<HTMLInputElement>('#settings-new-name')!;
+
+    name.value = 'nightly';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    press('Create');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect((checked() as { schedules?: unknown }).schedules).toEqual({ nightly: { projectKey: 'acme-shop' } });
+  });
+
+  it('renames the key after a confirm that says machines sharing it stop sharing it, shows a refusal in the dialog, and opens the renamed project', async () => {
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront' } } });
+    await projectPage('acme-storefront');
+    press('Rename key…');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const dialog = () => document.querySelector('.settings-ask, [role="dialog"]');
+    const key = () => document.querySelector<HTMLInputElement>('[data-action="rename-project-key"]')!;
+    const typeKey = (text: string) => {
+      key().value = text;
+      key().dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    expect(dialog()?.textContent).toContain('Machines that share this key stop sharing it.');
+    expect(document.querySelector<HTMLButtonElement>('[data-action="rename-project-confirm"]')!.disabled).toBe(true);
+    links['settings-project-rename'] = { status: 409, body: { errors: ['A pairing another machine made with this one names acme-storefront, so its key cannot change.'] } };
+    typeKey('acme-shop');
+    document.querySelector<HTMLButtonElement>('[data-action="rename-project-confirm"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('.dialog-error')?.textContent).toBe('A pairing another machine made with this one names acme-storefront, so its key cannot change.');
+    expect(posts.filter((one) => one.name === 'settings-project-rename').map((one) => [one.body['from'], one.body['to'], one.body['version']])).toEqual([['acme-storefront', 'acme-shop', 'v1']]);
+
+    links['settings-project-rename'] = { status: 200, body: { saved: true, version: 'v2' } };
+    document.querySelector<HTMLButtonElement>('[data-action="rename-project-confirm"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('[data-action="rename-project-key"]')).toBeNull();
+    // The file is read again; this test's server still answers with the old key, whose page then says so.
+    expect(posts.filter((one) => one.name === 'page-settings-read')).toHaveLength(2);
   });
 });
 

@@ -32,6 +32,8 @@ export interface Ticket {
   id: number;
   /** The operator assignment claimed by another session; null until explicitly reported. */
   claimKey?: string | null;
+  /** The key of the project the ticket belongs to, fixed when it is made. */
+  project: string;
   source: string;
   /** The key people use, such as an issue number. */
   sourceKey: string;

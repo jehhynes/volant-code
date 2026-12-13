@@ -25,6 +25,14 @@ describe('auto-start off', () => {
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
   });
 
+  it("reads the ticket's project's own switch before the sessions default", () => {
+    const h = new Rig({ settings: { ...settings({ sessions: { autoStart: true } }), projects: { p: { name: 'P', managedBy: null, autoStart: false } } } });
+    const [triage] = h.poll(issue('1'));
+
+    expect(succeeded(h, triage)).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: AUTO_START_OFF });
+  });
+
   it('does not queue what waited while it was off once it is on again', () => {
     const h = new Rig({ settings: settings({ sessions: { autoStart: false } }) });
     const [triage] = h.poll(issue('1'));
@@ -60,7 +68,7 @@ describe('auto-start off', () => {
     // Local times, as schedules run at their time where the operator is. Thursday 15 October 2026.
     const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
     const OPS = { 'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees' } };
-    const WEEKLY: ScheduleSettings = { playbook: 'ops:cleanup', repo: 'widgets', every: 'week', day: 'fri', at: 12 * 60 };
+    const WEEKLY: ScheduleSettings = { project: 'p', playbook: 'ops:cleanup', repo: 'widgets', every: 'week', day: 'fri', at: 12 * 60 };
     const rig = () => {
       const h = new Rig({ settings: settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: false } }), playbooks: playbooks(undefined, OPS) });
 
@@ -76,6 +84,16 @@ describe('auto-start off', () => {
       h.now = at(16, 12);
       expect(h.act({ type: 'tick' })).toEqual([]);
       expect(items(h)).toMatchObject([{ playbook: 'ops:cleanup', status: 'unstarted', error: AUTO_START_OFF, queuedAt: null }]);
+    });
+
+    it("reads the schedule's project's own switch before the sessions default", () => {
+      const h = new Rig({ settings: { ...settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: true } }), projects: { p: { name: 'P', managedBy: null, autoStart: false } } }, playbooks: playbooks(undefined, OPS) });
+
+      h.now = at(15, 10);
+      h.act({ type: 'tick' });
+      h.now = at(16, 12);
+      expect(h.act({ type: 'tick' })).toEqual([]);
+      expect(items(h)).toMatchObject([{ status: 'unstarted', error: AUTO_START_OFF }]);
     });
 
     it('starts Run now, which the operator pressed', () => {

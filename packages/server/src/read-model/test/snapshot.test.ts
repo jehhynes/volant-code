@@ -51,7 +51,7 @@ const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Sessio
 
 function stored(patch: Partial<Session>, status: WorkItemStatus): { store: StoreType; session: Session } {
   const store = migrated.open();
-  const ticket = store.work.insertTicket({ source: 'github', sourceKey: '7', ref: '#7', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/git/app' } as never);
+  const ticket = store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '7', ref: '#7', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/git/app' } as never);
   const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status, createdAt: T0 } as never);
 
   store.sessions.insertSession({
@@ -152,13 +152,13 @@ describe("rows' line 2", () => {
         { name: 'fabrikam/portal', folder: 'D:/git/portal' },
       ],
       sources: {
-        github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: 'dev', options: {}, identity: { defaultRepository: { repository: 'acme/widgets', setting: 'repo' }, labels: [], claims: [] } },
-        zoho: { kind: 'zoho', pollIntervalSeconds: 300, repository: 'fabrikam/portal', triagePlaybook: '', setupPrompt: '', namespace: 'support', options: {} },
+        github: { project: 'p', kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: 'dev', options: {}, identity: { defaultRepository: { repository: 'acme/widgets', setting: 'repo' }, labels: [], claims: [] } },
+        zoho: { project: 'p', kind: 'zoho', pollIntervalSeconds: 300, repository: 'fabrikam/portal', triagePlaybook: '', setupPrompt: '', namespace: 'support', options: {} },
       },
     };
 
     for (const one of tickets) {
-      const ticket = store.work.insertTicket({ source: one.source, sourceKey: one.key, ref: one.ref ?? '', repo: one.repo ?? '', sourceId: null, title: one.key, url: one.source === 'adhoc' ? '' : `https://example.test/${one.key}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: one.repoRoot ?? '' } as never);
+      const ticket = store.work.insertTicket({ project: 'p', source: one.source, sourceKey: one.key, ref: one.ref ?? '', repo: one.repo ?? '', sourceId: null, title: one.key, url: one.source === 'adhoc' ? '' : `https://example.test/${one.key}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: one.repoRoot ?? '' } as never);
 
       store.work.insertWorkItem({ ticketId: ticket.id, playbook: one.playbook, status: one.status ?? 'unstarted', taskPrompt: one.prompt ?? null, interactive: one.interactive ?? false, createdAt: T0 } as never);
     }
@@ -220,7 +220,7 @@ describe('repoNamesOf', () => {
       ...base,
       repos: [{ name: 'acme/app', folder: 'D:/git/app' }, { name: 'notes', folder: 'D:/notes' }],
       sources: {
-        github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {}, identity: { defaultRepository: { repository: 'acme/widgets', setting: 'repo' }, labels: [{ repository: 'beta/app', setting: 'labels.beta/app', label: 'dash' }], claims: [] } },
+        github: { project: 'p', kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {}, identity: { defaultRepository: { repository: 'acme/widgets', setting: 'repo' }, labels: [{ repository: 'beta/app', setting: 'labels.beta/app', label: 'dash' }], claims: [] } },
       },
     };
 

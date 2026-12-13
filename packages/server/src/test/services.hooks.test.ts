@@ -76,7 +76,7 @@ describe('Services', () => {
   it('reconciles at startup and installs hooks when enabled', async () => {
     let now = T0;
     const { store, services, activity, holder } = setup(config({ installHooks: true }), () => now);
-    store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
+    store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
     services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
     await activity.settled();
     const native = store.sessions.session('s1')!.nativeSessionId!;

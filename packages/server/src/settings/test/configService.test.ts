@@ -43,7 +43,7 @@ describe('ConfigService.open', () => {
     );
     const app = join(temp.home, 'no-checkout').replaceAll('\\', '/');
 
-    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: ['~/plugins/board.mjs'], sources: { board: {} }, repos: [{ name: 'app', folder: app }] }));
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: ['~/plugins/board.mjs'], projects: { app: { name: 'App' } }, sources: { board: { projectKey: 'app' } }, repos: [{ name: 'app', folder: app, projectKey: 'app' }] }));
     const config = (await open()).current();
 
     expect(config).toMatchObject({ settingsError: null, settings: { sources: { board: { kind: 'board' } } } });

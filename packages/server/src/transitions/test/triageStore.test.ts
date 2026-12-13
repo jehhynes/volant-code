@@ -58,13 +58,13 @@ function at(now: number) {
 }
 
 describe('applyTriageStart and applyTriageEnd', () => {
-  const config: TriageConfig & { autoStart: boolean; manages: boolean; heldFor(ticketId: number): string | null } = { playbooks: playbooks(), sources: settings().sources, triage: settings().triage, autoStart: true, manages: true, heldFor: () => null };
+  const config: TriageConfig & { autoStart(project: string): boolean; manages(project: string): boolean; heldFor(ticketId: number): string | null } = { playbooks: playbooks(), sources: settings().sources, triage: settings().triage, autoStart: () => true, manages: () => true, heldFor: () => null };
 
   /** A triaging work item on ticket 1 with its triage started. */
   function triaging() {
     const records = open();
 
-    applyPoll(records.applier, pollOf([listed('1', 'assigned')]), at(NOW));
+    applyPoll(records.applier, pollOf([listed('1', 'assigned')]), at(NOW), 'p');
     const item = itemsOf(records.store, '1')[0]!;
     const action = applyTriageStart(records.applier, config, ticketOf(records.store, '1'), item, NOW)!;
 
@@ -129,7 +129,7 @@ describe('applyTriageStart and applyTriageEnd', () => {
   it('stores a triage that cannot start and fails its work item with the same error', () => {
     const { store, applier } = open();
 
-    applyPoll(applier, pollOf([listed('1', 'assigned')]), at(NOW));
+    applyPoll(applier, pollOf([listed('1', 'assigned')]), at(NOW), 'p');
     const item = itemsOf(store, '1')[0]!;
     const action = applyTriageStart(applier, { ...config, playbooks: playbooks(['dev:develop']) }, ticketOf(store, '1'), item, NOW);
     const [triage] = store.work.triagesFor(item.id);
@@ -145,7 +145,7 @@ describe('applyTriageStart and applyTriageEnd', () => {
     expect(() => applyTriageEnd(missing(triaged.applier, triaged.store, 'workItem'), config, failed(triaged.triageId), NOW + 1)).toThrow(`Work item ${triaged.item.id} of triage ${triaged.triageId} is missing.`);
 
     const { store, applier } = open();
-    applyPoll(applier, pollOf([listed('1', 'pool')]), at(NOW));
+    applyPoll(applier, pollOf([listed('1', 'pool')]), at(NOW), 'p');
     const ticket = ticketOf(store, '1');
     const pool = applyTriageStart(applier, config, ticket, null, NOW)!;
 

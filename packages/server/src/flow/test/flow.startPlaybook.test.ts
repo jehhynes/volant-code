@@ -95,7 +95,7 @@ describe('Start with guidance… chooses the playbook', () => {
     expect(adhoc.item(1)).toMatchObject({ status: 'unstarted', playbook: null });
 
     const ops = { 'ops:review': { description: 'Measure review outcomes', reports: ['done'], template: '/performance-self-review' }, 'ops:other': { description: 'Other', template: 'x' } };
-    const scheduled = new Rig({ settings: settings({ schedules: { review: { playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } } }), playbooks: playbooks(undefined, ops) });
+    const scheduled = new Rig({ settings: settings({ schedules: { review: { project: 'p', playbook: 'ops:review', repo: 'research', every: 'day', day: null, at: 9 * 60 } } }), playbooks: playbooks(undefined, ops) });
     // ops:review does not start automatically, so its 09:00 run waits for Start.
     scheduled.now = new Date(2026, 9, 15, 8).getTime();
     scheduled.act({ type: 'tick' });

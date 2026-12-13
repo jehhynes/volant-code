@@ -31,7 +31,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 - **Skills and CLIs do the work; Volant Code is the control plane.** The harness runs the agent and skills drive the work. When a capability requires writing to a source or repository, a session runs a skill rather than Volant Code writing directly.
 - **Least authority.** Unattended sessions get the least permission level under which they can finish.
-- **Auto-start local work, wait for external writes.** Playbooks that only read, draft, or commit locally can auto-start. Playbooks that push, post, assign, or act on unclear requests wait for operator Start or stop at an approval gate. The list header's auto-start switch (`sessions.autoStart`) turns all automatic starts off at once; it holds no work the operator starts.
+- **Auto-start local work, wait for external writes.** Playbooks that only read, draft, or commit locally can auto-start. Playbooks that push, post, assign, or act on unclear requests wait for operator Start or stop at an approval gate. The list header's auto-start switch (the project's `autoStart`, whose default is `sessions.autoStart`) turns all of its project's automatic starts off at once; it holds no work the operator starts.
 - **Work item first, sessions second.** The operator manages work items; sessions are how work runs.
 - **Observed state only.** Show what sources, harnesses, and session reports actually state. A failed or incomplete source poll changes nothing.
 - **Visible failure, no silent retries.** Every failure appears on its work item with its cause.

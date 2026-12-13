@@ -29,18 +29,19 @@ const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
 const WINDOWS = 'C:/w';
 
-const DAILY = { playbook: 'ops:cleanup', repo: 'app', every: 'day', at: '12:00' };
-const BY_HAND = { playbook: 'ops:review', repo: 'app' };
+const DAILY = { projectKey: 'p', playbook: 'ops:cleanup', repo: 'app', every: 'day', at: '12:00' };
+const BY_HAND = { projectKey: 'p', playbook: 'ops:review', repo: 'app' };
 
 /** Settings as settings.json holds them, with the folder prompts run in listed after the source's. */
 function settingsOf(schedules: Record<string, unknown>): Settings {
   const file = {
     sessions: { concurrency: 2 },
+    projects: { p: { name: 'Pilot' } },
     repos: [
-      { name: 'app', folder: 'D:/git/app' },
-      { name: 'scratch', folder: 'D:/scratch' },
+      { name: 'app', folder: 'D:/git/app', projectKey: 'p' },
+      { name: 'scratch', folder: 'D:/scratch', projectKey: 'p' },
     ],
-    sources: { github: { pollIntervalSeconds: 300, repository: 'app', triagePlaybook: 'triage:github' } },
+    sources: { github: { projectKey: 'p', pollIntervalSeconds: 300, repository: 'app', triagePlaybook: 'triage:github' } },
     schedules,
   };
   const parsed = parseSettings(JSON.stringify(file), BUILT_IN_HARNESSES);

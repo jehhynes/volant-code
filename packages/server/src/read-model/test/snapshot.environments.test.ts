@@ -18,9 +18,9 @@ const LAPTOP = 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b';
 function settings(managedBy: string): Settings {
   const parsed = parseSettings(
     JSON.stringify({
-      repos: [{ name: 'app', folder: 'D:/git/app' }],
-      sources: { github: { pollIntervalSeconds: 300, repository: 'app', namespace: 'dev', triagePlaybook: 'triage:github' } },
-      schedules: { weekly: { playbook: 'ops:review', repo: 'app' } },
+      repos: [{ name: 'app', folder: 'D:/git/app', projectKey: 'acme' }],
+      sources: { github: { projectKey: 'acme', pollIntervalSeconds: 300, repository: 'app', namespace: 'dev', triagePlaybook: 'triage:github' } },
+      schedules: { weekly: { projectKey: 'acme', playbook: 'ops:review', repo: 'app' } },
       projects: { acme: { name: 'ACME', managedBy: { id: managedBy, address: 'https://desk.example.ts.net' } } },
     }),
     BUILT_IN_HARNESSES,
@@ -35,7 +35,7 @@ function settings(managedBy: string): Settings {
 
 /** A GitHub ticket, assigned to an operator assignee unless `patch` says otherwise. */
 const ticket = (store: Store, key: string, patch: Partial<Ticket> = {}): Ticket =>
-  store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title: `Issue ${key}`, url: `https://github.com/acme/app/issues/${key}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '', keyed: true, ...patch } as never);
+  store.work.insertTicket({ project: 'acme', source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title: `Issue ${key}`, url: `https://github.com/acme/app/issues/${key}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '', keyed: true, ...patch } as never);
 
 /** The snapshot of the environment `environment`, reading the GitHub source, with or without its lookup. */
 const snapshotOf = (store: Store, environment: string, managedBy = DESK, lookup = true) =>

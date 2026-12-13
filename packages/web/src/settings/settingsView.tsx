@@ -25,7 +25,7 @@ import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
-type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string };
+type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean };
 
 /** What Settings shows besides the editor's state: whether it is open, which half a phone shows, and what the operator opened. */
 export interface View {
@@ -71,7 +71,9 @@ export interface Handlers {
   save(): void;
   saveStay(): void;
   discard(): void;
-  answer(choice: 'save' | 'discard' | 'keep' | 'delete'): void;
+  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename'): void;
+  /** The new key typed in Rename key's dialog. */
+  renameTyped(text: string): void;
   editCell(name: string, path: string, checked: boolean): void;
   /** A `repos` entry's name or folder as typed. */
   editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
@@ -412,7 +414,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
         </div>
         <div class="settings-buttons">
           {page.buttons.filter((button) => button.danger !== true).map((button) => (
-            <button type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} title={button.tip} onClick={() => on.button(button)}>
+            <button type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} title={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
@@ -541,6 +543,42 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
 
 /** Asks before closing over unsaved changes: Save closes once the file holds them, Discard closes, and Keep editing stays. */
 function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
+  if (ask.kind === 'rename') {
+    return (
+      <ModalFrame
+        title={`Rename key ${ask.from}`}
+        titleId="settings-ask-title"
+        dismiss={() => on.answer('keep')}
+        escape={() => on.answer('keep')}
+        backdrop="settings-ask"
+        role="dialog"
+        buttons={
+          <>
+            <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
+              Cancel
+            </button>
+            <button type="button" class="dialog-button primary" data-action="rename-project-confirm" disabled={ask.busy || ask.to.trim() === ''} onClick={() => on.answer('rename')}>
+              Rename
+            </button>
+          </>
+        }
+      >
+        <p class="dialog-detail">Machines that share this key stop sharing it. Its tickets and settings take the new key on this machine only.</p>
+        <div class="dialog-field">
+          <label class="dialog-label" for="settings-rename-key">
+            New key
+          </label>
+          <input type="text" id="settings-rename-key" class="dialog-input" data-action="rename-project-key" value={ask.to} placeholder={ask.from} autocomplete="off" spellcheck={false} onInput={(event) => on.renameTyped(event.currentTarget.value)} />
+          {ask.error === null ? null : (
+            <p class="dialog-error" role="alert">
+              {ask.error}
+            </p>
+          )}
+        </div>
+      </ModalFrame>
+    );
+  }
+
   if (ask.kind === 'delete') {
     return (
       <ModalFrame

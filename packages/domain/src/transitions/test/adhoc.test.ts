@@ -4,7 +4,7 @@ import { newSession, nextAdhocKey, prompt } from '../adhoc.js';
 // The transitions run on records built here: no store, no settings, no rig.
 
 const NOW = 1_000_000_000;
-const OPEN = { key: '4', harnessRefusal: null };
+const OPEN = { key: '4', project: 'p', harnessRefusal: null };
 
 describe('the next ad-hoc key', () => {
   it('follows the highest key in use, a moved ticket\'s included, and starts at 1', () => {
@@ -44,7 +44,7 @@ describe('a typed prompt', () => {
   it("refuses the harness first, then the model, an empty prompt and a missing repo", () => {
     const event = { type: 'adhoc', prompt: ' ', repoRoot: '', model: { id: ' ' } } as const;
 
-    expect(prompt({ key: '4', harnessRefusal: 'Choose Claude or Codex.' }, event, NOW)).toEqual({ refused: 'Choose Claude or Codex.' });
+    expect(prompt({ key: '4', project: 'p', harnessRefusal: 'Choose Claude or Codex.' }, event, NOW)).toEqual({ refused: 'Choose Claude or Codex.' });
     expect(prompt(OPEN, event, NOW)).toEqual({ refused: 'Choose a model name under 200 characters.' });
     expect(prompt(OPEN, { ...event, model: { follow: 'x'.repeat(201) } }, NOW)).toEqual({ refused: 'Choose a model name under 200 characters.' });
     expect(prompt(OPEN, { ...event, model: null }, NOW)).toEqual({ refused: 'The prompt is empty.' });
@@ -69,7 +69,7 @@ describe('a standalone session', () => {
   it('refuses the harness first, then a missing folder, then the model', () => {
     const event = { type: 'new-session', repoRoot: '', model: { id: '' } } as const;
 
-    expect(newSession({ key: '4', harnessRefusal: 'Hooks are off.' }, event, NOW)).toEqual({ refused: 'Hooks are off.' });
+    expect(newSession({ key: '4', project: 'p', harnessRefusal: 'Hooks are off.' }, event, NOW)).toEqual({ refused: 'Hooks are off.' });
     expect(newSession(OPEN, event, NOW)).toEqual({ refused: 'Choose a folder for the session.' });
     expect(newSession(OPEN, { ...event, repoRoot: 'D:/scratch' }, NOW)).toEqual({ refused: 'Choose a model name under 200 characters.' });
   });

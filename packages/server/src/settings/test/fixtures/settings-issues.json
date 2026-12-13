@@ -1661,11 +1661,21 @@
   {
     "name": "source names",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
-        "Bad_Name": {},
-        "schedule": {},
+        "Bad_Name": {
+          "projectKey": "p"
+        },
+        "schedule": {
+          "projectKey": "p"
+        },
         "adhoc": {
-          "kind": "github"
+          "kind": "github",
+          "projectKey": "p"
         },
         "gh2": {
           "kind": "github",
@@ -1677,7 +1687,8 @@
           "project": {
             "owner": "acme",
             "number": 1
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -1877,7 +1888,7 @@
           }
         }
       },
-      "settingsError": "sources.github must be an object.",
+      "settingsError": "sources.github must be an object. sources.github.projectKey must name a project in Settings › Projects.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1887,6 +1898,11 @@
         "path": "sources.github",
         "message": "sources.github must be an object.",
         "scope": "file"
+      },
+      {
+        "path": "sources.github.projectKey",
+        "message": "sources.github.projectKey must name a project in Settings › Projects.",
+        "scope": "file"
       }
     ],
     "disabled": []
@@ -1894,6 +1910,11 @@
   {
     "name": "source common keys",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "github": {
           "pollIntervalSeconds": 5,
@@ -1912,7 +1933,8 @@
           "project": {
             "owner": "acme",
             "number": 1
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -2043,17 +2065,24 @@
   {
     "name": "source names an unlisted repository, and an old repo root",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "repos": [
         {
           "name": "a",
-          "folder": "D:/git/a"
+          "folder": "D:/git/a",
+          "projectKey": "p"
         }
       ],
       "sources": {
         "zoho": {
           "repository": "web",
           "orgId": "1",
-          "agentId": "2"
+          "agentId": "2",
+          "projectKey": "p"
         },
         "github": {
           "repoRoot": "D:/git/{name}",
@@ -2064,7 +2093,8 @@
           "project": {
             "owner": "acme",
             "number": 1
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -2170,36 +2200,48 @@
   {
     "name": "repos issues",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "repos": [
         {
           "name": "Acme/App",
-          "folder": "D:/a"
+          "folder": "D:/a",
+          "projectKey": "p"
         },
         {
           "name": "git",
-          "folder": "git/app"
+          "folder": "git/app",
+          "projectKey": "p"
         },
         {
           "name": "app",
-          "folder": "D:/b"
+          "folder": "D:/b",
+          "projectKey": "p"
         },
         {
           "name": "web",
-          "folder": "d:\\b"
+          "folder": "d:\\b",
+          "projectKey": "p"
         },
         3,
         {
           "name": "x",
           "folder": "D:/x",
-          "extra": 1
+          "extra": 1,
+          "projectKey": "p"
         },
         {
           "name": "a/b/c",
-          "folder": "D:/c"
+          "folder": "D:/c",
+          "projectKey": "p"
         },
         {
           "name": "app",
-          "folder": "D:/e"
+          "folder": "D:/e",
+          "projectKey": "p"
         }
       ]
     },
@@ -2330,6 +2372,11 @@
   {
     "name": "explorer folders not a list",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "github": {
           "explorerFolders": "out",
@@ -2340,7 +2387,8 @@
           "project": {
             "owner": "acme",
             "number": 1
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -2441,14 +2489,21 @@
   {
     "name": "github options",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "github": {
-          "repo": "acme"
+          "repo": "acme",
+          "projectKey": "p"
         },
         "gh-two": {
           "kind": "github",
           "repo": "acme/app",
-          "logins": []
+          "logins": [],
+          "projectKey": "p"
         },
         "gh-three": {
           "kind": "github",
@@ -2460,7 +2515,8 @@
             "owner": "acme",
             "number": 1
           },
-          "maxPages": 0
+          "maxPages": 0,
+          "projectKey": "p"
         },
         "gh-four": {
           "kind": "github",
@@ -2472,7 +2528,8 @@
             "owner": "acme",
             "number": 2
           },
-          "nope": 1
+          "nope": 1,
+          "projectKey": "p"
         }
       }
     },
@@ -2542,7 +2599,8 @@
               },
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           },
           "gh-two": {
             "kind": "github",
@@ -2562,7 +2620,8 @@
               },
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           },
           "gh-three": {
             "kind": "github",
@@ -2594,7 +2653,8 @@
                   "setting": "project"
                 }
               ]
-            }
+            },
+            "project": "p"
           },
           "gh-four": {
             "kind": "github",
@@ -2626,11 +2686,17 @@
                   "setting": "project"
                 }
               ]
-            }
+            },
+            "project": "p"
           }
         },
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -2717,15 +2783,22 @@
   {
     "name": "zoho options",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "zoho": {
-          "orgId": 1
+          "orgId": 1,
+          "projectKey": "p"
         },
         "desk": {
           "kind": "zoho",
           "orgId": "1",
           "agentId": "2",
-          "maxPages": -1
+          "maxPages": -1,
+          "projectKey": "p"
         }
       }
     },
@@ -2792,7 +2865,8 @@
               "defaultRepository": null,
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           },
           "desk": {
             "kind": "zoho",
@@ -2810,11 +2884,17 @@
               "defaultRepository": null,
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           }
         },
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -2879,9 +2959,15 @@
   {
     "name": "unknown kind",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "helpdesk": {
-          "kind": "nokind"
+          "kind": "nokind",
+          "projectKey": "p"
         }
       }
     },
@@ -2946,11 +3032,17 @@
               "defaultRepository": null,
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           }
         },
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -3005,12 +3097,20 @@
     "name": "forum plugin errors",
     "plugins": "forum",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
-        "forum": {},
+        "forum": {
+          "projectKey": "p"
+        },
         "boards": {
           "kind": "forum",
           "board": "x",
-          "limit": "many"
+          "limit": "many",
+          "projectKey": "p"
         }
       }
     },
@@ -3075,7 +3175,8 @@
               "defaultRepository": null,
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           },
           "boards": {
             "kind": "forum",
@@ -3092,11 +3193,17 @@
               "defaultRepository": null,
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           }
         },
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -3162,8 +3269,15 @@
     "name": "plugin load failure",
     "plugins": "broken",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
-        "forum": {}
+        "forum": {
+          "projectKey": "p"
+        }
       }
     },
     "load": {
@@ -3268,6 +3382,11 @@
   {
     "name": "source named for another kind",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "zoho": {
           "kind": "github",
@@ -3278,7 +3397,8 @@
           "project": {
             "owner": "acme",
             "number": 1
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -3379,6 +3499,11 @@
   {
     "name": "labels and claims",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "github": {
           "repo": "acme/app",
@@ -3392,7 +3517,8 @@
           "labels": {
             "acme/web": "github",
             "acme/api": "api"
-          }
+          },
+          "projectKey": "p"
         },
         "gh-two": {
           "kind": "github",
@@ -3406,7 +3532,8 @@
           },
           "labels": {
             "acme/other": "api"
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -3520,6 +3647,11 @@
       "github": "acme/old"
     },
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "github": {
           "repo": "acme/app",
@@ -3529,7 +3661,8 @@
           "project": {
             "owner": "acme",
             "number": 1
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -3630,6 +3763,11 @@
   {
     "name": "setup prompt variable",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sources": {
         "github": {
           "setupPrompt": "Set up {{ticket.nope}}",
@@ -3640,7 +3778,8 @@
           "project": {
             "owner": "acme",
             "number": 1
-          }
+          },
+          "projectKey": "p"
         }
       }
     },
@@ -3722,11 +3861,17 @@
                   "setting": "project"
                 }
               ]
-            }
+            },
+            "project": "p"
           }
         },
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -3773,51 +3918,66 @@
   {
     "name": "schedule names and keys",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "repos": [
         {
           "name": "a",
-          "folder": "D:/git/a"
+          "folder": "D:/git/a",
+          "projectKey": "p"
         }
       ],
       "schedules": {
-        "Bad": {},
+        "Bad": {
+          "projectKey": "p"
+        },
         "nightly": {
-          "extra": 1
+          "extra": 1,
+          "projectKey": "p"
         },
         "weekly": {
           "playbook": "dev:x",
           "repo": "missing",
-          "every": "week"
+          "every": "week",
+          "projectKey": "p"
         },
         "monthly": {
           "playbook": "dev:x",
           "repo": "a",
           "every": "month",
           "day": 40,
-          "at": "25:00"
+          "at": "25:00",
+          "projectKey": "p"
         },
         "hand": {
           "playbook": "dev:x",
           "repo": "a",
           "day": "mon",
-          "at": "09:00"
+          "at": "09:00",
+          "projectKey": "p"
         },
         "often": {
           "playbook": "dev:x",
           "repo": "a",
-          "every": "hour"
+          "every": "hour",
+          "projectKey": "p"
         },
         "entry": 3,
         "old": {
           "playbook": "dev:x",
           "repoRoot": "D:/git/a",
-          "repo": "a"
+          "repo": "a",
+          "projectKey": "p"
         }
       },
       "playbooks": {
         "dev:x": {
           "description": "X",
-          "template": "Do it"
+          "template": "Do it",
+          "projectKey": "p"
         }
       }
     },
@@ -3901,7 +4061,7 @@
           }
         }
       },
-      "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repo must name a repository in Settings › Repositories. schedules.weekly.repo names missing, which is not in Settings › Repositories. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repo must name a repository in Settings › Repositories. schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
+      "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repo must name a repository in Settings › Repositories. schedules.weekly.repo names missing, which is not in Settings › Repositories. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repo must name a repository in Settings › Repositories. schedules.entry.projectKey must name a project in Settings › Projects. schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -3988,6 +4148,11 @@
         "scope": "file"
       },
       {
+        "path": "schedules.entry.projectKey",
+        "message": "schedules.entry.projectKey must name a project in Settings › Projects.",
+        "scope": "file"
+      },
+      {
         "path": "schedules.old.repoRoot",
         "message": "schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
         "scope": "file"
@@ -3998,47 +4163,60 @@
   {
     "name": "schedule playbooks",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "repos": [
         {
           "name": "a",
-          "folder": "D:/git/a"
+          "folder": "D:/git/a",
+          "projectKey": "p"
         }
       ],
       "schedules": {
         "a": {
           "playbook": "dev:triage",
-          "repo": "a"
+          "repo": "a",
+          "projectKey": "p"
         },
         "b": {
           "playbook": "dev:tree",
-          "repo": "a"
+          "repo": "a",
+          "projectKey": "p"
         },
         "c": {
           "playbook": "dev:gone",
-          "repo": "a"
+          "repo": "a",
+          "projectKey": "p"
         },
         "d": {
           "playbook": "dev:x",
           "repo": "a",
           "every": "week",
           "day": "tue",
-          "at": "09:30"
+          "at": "09:30",
+          "projectKey": "p"
         }
       },
       "playbooks": {
         "dev:x": {
           "description": "X",
-          "template": "Do it"
+          "template": "Do it",
+          "projectKey": "p"
         },
         "dev:triage": {
           "description": "T",
           "kind": "triage",
-          "template": "Choose"
+          "template": "Choose",
+          "projectKey": "p"
         },
         "dev:tree": {
           "description": "W",
           "template": "Do",
-          "requiresWorktree": true
+          "requiresWorktree": true,
+          "projectKey": "p"
         }
       }
     },
@@ -4102,31 +4280,40 @@
             "repo": "a",
             "every": null,
             "day": null,
-            "at": null
+            "at": null,
+            "project": "p"
           },
           "b": {
             "playbook": "dev:tree",
             "repo": "a",
             "every": null,
             "day": null,
-            "at": null
+            "at": null,
+            "project": "p"
           },
           "c": {
             "playbook": "dev:gone",
             "repo": "a",
             "every": null,
             "day": null,
-            "at": null
+            "at": null,
+            "project": "p"
           },
           "d": {
             "playbook": "dev:x",
             "repo": "a",
             "every": "week",
             "day": "tue",
-            "at": 570
+            "at": 570,
+            "project": "p"
           }
         },
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -4225,29 +4412,39 @@
   {
     "name": "playbook errors",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "playbooks": {
         "dev:a": {
           "description": "A",
-          "template": "Do {{ticket.nope}}"
+          "template": "Do {{ticket.nope}}",
+          "projectKey": "p"
         },
         "dev:b": {
-          "template": "Do"
+          "template": "Do",
+          "projectKey": "p"
         },
         "dev:c": 3,
         "dev:d": {
           "description": "D",
           "template": "Do",
           "kind": "other",
-          "extra": 1
+          "extra": 1,
+          "projectKey": "p"
         },
         "dev:e": {
           "description": "E",
           "kind": "triage",
-          "template": "Choose {{ticket.title}}"
+          "template": "Choose {{ticket.title}}",
+          "projectKey": "p"
         },
         "bad name": {
           "description": "B",
-          "template": "Do"
+          "template": "Do",
+          "projectKey": "p"
         }
       }
     },
@@ -4301,7 +4498,12 @@
         "repos": [],
         "sources": {},
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -4416,6 +4618,11 @@
     "name": "valid everything",
     "plugins": "forum",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "plugins": [
         "D:/plugins/forum.js"
       ],
@@ -4448,19 +4655,23 @@
       "repos": [
         {
           "name": "acme/app",
-          "folder": "D:/git/acme/app"
+          "folder": "D:/git/acme/app",
+          "projectKey": "p"
         },
         {
           "name": "acme/help",
-          "folder": "D:\\git\\help"
+          "folder": "D:\\git\\help",
+          "projectKey": "p"
         },
         {
           "name": "a",
-          "folder": "D:/git/a"
+          "folder": "D:/git/a",
+          "projectKey": "p"
         },
         {
           "name": "scratch",
-          "folder": "D:/git/scratch"
+          "folder": "D:/git/scratch",
+          "projectKey": "p"
         }
       ],
       "sources": {
@@ -4482,16 +4693,19 @@
           "explorerFolders": [
             "out/reports/",
             "out/reports"
-          ]
+          ],
+          "projectKey": "p"
         },
         "zoho": {
           "orgId": "1",
           "agentId": "2",
-          "repository": "acme/help"
+          "repository": "acme/help",
+          "projectKey": "p"
         },
         "forum": {
           "board": "general",
-          "limit": 5
+          "limit": 5,
+          "projectKey": "p"
         }
       },
       "schedules": {
@@ -4499,29 +4713,34 @@
           "playbook": "dev:x",
           "repo": "a",
           "every": "day",
-          "at": "08:15"
+          "at": "08:15",
+          "projectKey": "p"
         },
         "monthly": {
           "playbook": "dev:x",
           "repo": "a",
           "every": "month",
           "day": 31,
-          "at": "23:59"
+          "at": "23:59",
+          "projectKey": "p"
         },
         "manual": {
           "playbook": "dev:x",
-          "repo": "a"
+          "repo": "a",
+          "projectKey": "p"
         }
       },
       "playbooks": {
         "dev:x": {
           "description": "X",
-          "template": "Do {{ticket.title}}"
+          "template": "Do {{ticket.title}}",
+          "projectKey": "p"
         },
         "dev:triage": {
           "description": "T",
           "kind": "triage",
-          "template": "Choose"
+          "template": "Choose",
+          "projectKey": "p"
         }
       },
       "models": {
@@ -4652,7 +4871,8 @@
                   "setting": "project"
                 }
               ]
-            }
+            },
+            "project": "p"
           },
           "zoho": {
             "kind": "zoho",
@@ -4669,7 +4889,8 @@
               "defaultRepository": null,
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           },
           "forum": {
             "kind": "forum",
@@ -4686,7 +4907,8 @@
               "defaultRepository": null,
               "labels": [],
               "claims": []
-            }
+            },
+            "project": "p"
           }
         },
         "schedules": {
@@ -4695,24 +4917,32 @@
             "repo": "a",
             "every": "day",
             "day": null,
-            "at": 495
+            "at": 495,
+            "project": "p"
           },
           "monthly": {
             "playbook": "dev:x",
             "repo": "a",
             "every": "month",
             "day": 31,
-            "at": 1439
+            "at": 1439,
+            "project": "p"
           },
           "manual": {
             "playbook": "dev:x",
             "repo": "a",
             "every": null,
             "day": null,
-            "at": null
+            "at": null,
+            "project": "p"
           }
         },
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "system",
           "needsYouSound": false
@@ -4795,74 +5025,92 @@
   {
     "name": "playbook field errors",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "playbooks": {
         "dev:a": {
-          "template": "Do"
+          "template": "Do",
+          "projectKey": "p"
         },
         "dev:b": {
           "description": "B",
-          "template": "   "
+          "template": "   ",
+          "projectKey": "p"
         },
         "dev:c": {
           "description": "C",
           "template": "Do",
-          "kind": "other"
+          "kind": "other",
+          "projectKey": "p"
         },
         "dev:d": {
           "description": "D",
           "template": "Do",
-          "rates": true
+          "rates": true,
+          "projectKey": "p"
         },
         "dev:f": {
           "description": "F",
           "template": "Do",
           "reports": [
             "nope"
-          ]
+          ],
+          "projectKey": "p"
         },
         "dev:g": {
           "description": "G",
           "template": "Do",
-          "approvalSends": true
+          "approvalSends": true,
+          "projectKey": "p"
         },
         "dev:h": {
           "description": "H",
           "template": "Do",
           "returnOf": [
             "dev:h"
-          ]
+          ],
+          "projectKey": "p"
         },
         "dev:i": {
           "description": "I",
           "template": "Do",
-          "focus": "nowhere"
+          "focus": "nowhere",
+          "projectKey": "p"
         },
         "dev:j": {
           "description": "J",
           "template": "Do",
-          "model": 3
+          "model": 3,
+          "projectKey": "p"
         },
         "dev:k": {
           "description": "K",
           "template": "Do",
           "permissionMode": "manual",
-          "harness": "codex"
+          "harness": "codex",
+          "projectKey": "p"
         },
         "dev:l": {
           "description": "L",
           "template": "Do",
-          "permissionMode": "nope"
+          "permissionMode": "nope",
+          "projectKey": "p"
         },
         "dev:m": {
           "description": "M",
           "kind": "triage",
           "template": "Choose {{ticket.title}}",
-          "rates": "yes"
+          "rates": "yes",
+          "projectKey": "p"
         },
         "dev:n": {
           "description": "N",
           "template": "Do",
-          "autoStart": "yes"
+          "autoStart": "yes",
+          "projectKey": "p"
         },
         "dev:o": {
           "description": "O",
@@ -4870,26 +5118,31 @@
           "template": "Choose",
           "reports": [
             "done"
-          ]
+          ],
+          "projectKey": "p"
         },
         "dev:p": {
           "description": "P\nQ",
-          "template": "Do"
+          "template": "Do",
+          "projectKey": "p"
         },
         "dev:q": {
           "description": "Q",
           "template": "Do",
-          "returnOf": 3
+          "returnOf": 3,
+          "projectKey": "p"
         },
         "dev:r": {
           "description": "R",
-          "template": "Do {{nope}}"
+          "template": "Do {{nope}}",
+          "projectKey": "p"
         },
         "dev:t": {
           "description": "T",
           "kind": "triage",
           "template": "Choose",
-          "focus": "changes"
+          "focus": "changes",
+          "projectKey": "p"
         },
         "dev:u": {
           "description": "U",
@@ -4897,17 +5150,20 @@
           "template": "Choose",
           "returnOf": [
             "dev:a"
-          ]
+          ],
+          "projectKey": "p"
         },
         "dev:v": {
           "description": "V",
           "template": "Do",
-          "harness": "gemini"
+          "harness": "gemini",
+          "projectKey": "p"
         },
         "dev:w": {
           "description": "W",
           "template": "Do",
-          "extra": 1
+          "extra": 1,
+          "projectKey": "p"
         }
       }
     },
@@ -4961,7 +5217,12 @@
         "repos": [],
         "sources": {},
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -5212,12 +5473,18 @@
   {
     "name": "playbook under the default agent",
     "value": {
+      "projects": {
+        "p": {
+          "name": "Project"
+        }
+      },
       "sessions": {},
       "playbooks": {
         "dev:s": {
           "description": "S",
           "template": "Do",
-          "permissionMode": "manual"
+          "permissionMode": "manual",
+          "projectKey": "p"
         }
       },
       "models": {
@@ -5276,7 +5543,12 @@
         "repos": [],
         "sources": {},
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true

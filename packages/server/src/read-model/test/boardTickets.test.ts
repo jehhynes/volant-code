@@ -8,7 +8,7 @@ import { HARNESS_LABELS, HARNESS_STATUSES, HARNESSES } from '../../test/helpers.
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
-  return { id, source, sourceKey: String(id), ref: `#${id}`, number: String(id), repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
+  return { id, project: 'p', source, sourceKey: String(id), ref: `#${id}`, number: String(id), repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
 }
 
 function session(state: Session['state']): ShownSession {

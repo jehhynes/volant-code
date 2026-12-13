@@ -167,7 +167,7 @@ export interface PageHeader {
   readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string }>;
   /** The schedules the New session form can run now. */
   readonly schedules: Array<{ name: string; playbook: string }>;
-  /** `sessions.autoStart`: whether work from triage or a schedule starts by itself, which the header's switch shows and sets. */
+  /** Whether the project's work from triage or a schedule starts by itself (`autoStartOf`), which the header's switch shows and sets. */
   readonly autoStart: boolean;
   /** The registered harnesses in display order. */
   readonly harnesses: readonly HarnessDescriptor[];
@@ -232,7 +232,7 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
   timeoutMs: COMMAND_MS,
 };
 
-/** Turns `sessions.autoStart` on or off in settings.json; 409 with the server's refusal, such as a settings.json that cannot be saved. */
+/** Turns the project's `autoStart` on or off in settings.json; 409 with the server's refusal, such as a settings.json that cannot be saved. */
 export const AUTO_START_SET: Route<{ enabled: boolean }, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-auto-start`,

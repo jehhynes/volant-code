@@ -48,7 +48,7 @@ export function projectJoins(environments: { all(): readonly CatalogEnvironment[
 /** What a joined project's page asks for: the project's sources, which Join does not copy. */
 export const JOINED_SOURCES = "Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.";
 
-const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together. Volant Code runs one project for now; it holds every source.';
+const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together. Each of them names its project. Volant Code runs one project for now.';
 
 function projectFields(state: EditorState, key: string): Section[] {
   const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
@@ -104,15 +104,8 @@ export const PROJECTS: SettingsPage = {
   category: 'Work',
   key: 'projects',
   holds: (page) => page === 'new-project' || named(page, 'project:') !== null,
-  entry: (state) => {
-    const items = state.projectKeys.map((key) => {
-      const name = getAt(state.value ?? undefined, `projects.${key}.name`);
-
-      return item(state, `project:${key}`, typeof name === 'string' && name.trim() !== '' ? name : key);
-    });
-
-    return group(state, 'projects', 'Projects', state.projectKeys.length === 0 ? [add(state, 'New project', 'new-project')] : items, undefined, 'projects');
-  },
+  // A project's page opens from the list's title (Project settings…); the navigation offers New project only while settings name none.
+  entry: (state) => (state.projectKeys.length === 0 ? group(state, 'projects', 'Projects', [add(state, 'New project', 'new-project')], undefined, 'projects') : null),
   ...entryPages('projects', (state) => state.projectKeys, projectFields),
   view: (state, page) => {
     const key = named(page, 'project:');
@@ -126,14 +119,17 @@ export const PROJECTS: SettingsPage = {
       const manager = managerNote(state, key);
       const buttons: PageButton[] = [
         ...(environment !== undefined && manager.stale ? [{ command: 'manage-here', label: 'Use this environment', argument: key, primary: true, tip: "Name this environment's ID and address as the project's managing environment." }] : []),
-        { command: 'remove-project', label: 'Remove project', argument: key, danger: true },
+        {
+          command: 'rename-project',
+          label: 'Rename key…',
+          argument: key,
+          ...(state.dirty ? { disabled: true, tip: 'Save or discard your changes first.' } : { tip: 'Give the project a new key on this machine.' }),
+        },
       ];
 
-      const name = getAt(state.value ?? undefined, `projects.${key}.name`);
-
       return {
-        ...settingsPage(state, typeof name === 'string' && name.trim() !== '' ? name : key, projectFields(state, key), buttons, [manager.note, ...copiedNotes(environment)], LEDE),
-        details: [`Key: ${key}, fixed once created.`, sourcesNote(state), ...environmentLines(environment)],
+        ...settingsPage(state, 'Project settings', projectFields(state, key), buttons, [manager.note, ...copiedNotes(environment)], LEDE),
+        details: [`Key: ${key}. Rename key changes it on this machine only.`, ...environmentLines(environment)],
       };
     }
 

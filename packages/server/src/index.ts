@@ -37,4 +37,5 @@ export * from './work-item-actions/workActions.js';
 export * from './work-item-actions/builtInActions.js';
 export * from './contributions.js';
 export { SchemaVersionRefused } from './db/store.js';
+export { PreflightStop } from './settings/preflight.js';
 export { FIRST_VERSION, SCHEMA_VERSION } from './db/schema.js';

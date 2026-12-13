@@ -3,6 +3,10 @@ import { manages, parseSettings as parseIssues } from '../settings.js';
 import type { HarnessDeclarations } from '../../contract/harness.js';
 import { HARNESSES, STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 
+/** The project every entry of these tests names. */
+const PROJECTS = { projects: { p: { name: 'Widgets' } } };
+const PROJECT_SETTINGS = { p: { name: 'Widgets', managedBy: null } };
+
 /** The parse with each issue as its message, as most of these tests read it; the paths and scopes have tests of their own. */
 function parseSettings(text: string, harnesses: HarnessDeclarations) {
   const result = parseIssues(text, harnesses);
@@ -95,7 +99,7 @@ describe('parseSettings', () => {
   });
 
   it('allows all as a source name after volume reporting was removed', () => {
-    expect(parseSettings(JSON.stringify({ sources: { all: { kind: 'zoho' } } }), HARNESSES)).toMatchObject({ settings: { sources: { all: { kind: 'zoho' } } } });
+    expect(parseSettings(JSON.stringify({ ...PROJECTS, sources: { all: { projectKey: 'p', kind: 'zoho' } } }), HARNESSES)).toMatchObject({ settings: { sources: { all: { project: 'p', kind: 'zoho' } } } });
   });
 
   it('refuses plugins that are not a list of absolute or ~ paths', () => {
@@ -112,9 +116,10 @@ describe('parseSettings', () => {
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', effort: 'high', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true, models: { 'claude-opus-5': 'shown' } }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6', speed: 'priority', providers: { google: 'hidden' } } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
-        repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
+        repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets', projectKey: 'p' }],
+        ...PROJECTS,
         sources: {
-          github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
+          github: { projectKey: 'p', pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
@@ -131,6 +136,7 @@ describe('parseSettings', () => {
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
           github: {
+            project: 'p',
             kind: 'github',
             pollIntervalSeconds: 300,
             repository: '',
@@ -140,7 +146,7 @@ describe('parseSettings', () => {
             options: { repo: 'acme/widgets', logins: ['work-login'] },
           },
         },
-        projects: {},
+        projects: PROJECT_SETTINGS,
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
@@ -250,9 +256,9 @@ describe('parseSettings', () => {
   });
 
   it('fills defaults for a source that sets nothing', () => {
-    expect(parseSettings('{"sources":{"forum":{}}}', HARNESSES)).toEqual({
+    expect(parseSettings(JSON.stringify({ ...PROJECTS, sources: { forum: { projectKey: 'p' } } }), HARNESSES)).toEqual({
       settings: expect.objectContaining({
-        sources: { forum: { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
+        sources: { forum: { project: 'p', kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
       }),
       warnings: [],
     });
@@ -260,7 +266,7 @@ describe('parseSettings', () => {
 
   it('refuses sources.adhoc, whose folder moved to repos, and the old repoRoot keys', () => {
     expect(parseSettings(JSON.stringify({ sources: { adhoc: {} } }), HARNESSES)).toEqual({ errors: ['sources.adhoc: list its folder in Settings › Repositories.'] });
-    expect(parseSettings(JSON.stringify({ sources: { github: { repoRoot: 'D:/git/widgets' } }, schedules: { nightly: { playbook: 'ops:x', repoRoot: 'D:/git/widgets' } } }), HARNESSES)).toEqual({
+    expect(parseSettings(JSON.stringify({ ...PROJECTS, sources: { github: { projectKey: 'p', repoRoot: 'D:/git/widgets' } }, schedules: { nightly: { projectKey: 'p', playbook: 'ops:x', repoRoot: 'D:/git/widgets' } } }), HARNESSES)).toEqual({
       errors: [
         'sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
         'schedules.nightly.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
@@ -270,7 +276,9 @@ describe('parseSettings', () => {
   });
 
   describe('repos', () => {
-    const repos = (entries: unknown, rest: Record<string, unknown> = {}) => parseIssues(JSON.stringify({ repos: entries, ...rest }), HARNESSES);
+    /** `entries`, each object given project p. */
+    const repos = (entries: unknown, rest: Record<string, unknown> = {}) =>
+      parseIssues(JSON.stringify({ ...PROJECTS, repos: Array.isArray(entries) ? entries.map((entry) => (typeof entry === 'object' && entry !== null ? { projectKey: 'p', ...entry } : entry)) : entries, ...rest }), HARNESSES);
 
     it('reads each entry in order, and lets sources and schedules name one', () => {
       const listed = [
@@ -279,7 +287,7 @@ describe('parseSettings', () => {
         { name: 'notes', folder: 'D:/notes' },
       ];
 
-      expect(repos(listed, { sources: { desk: { repository: 'notes' } }, schedules: { nightly: { playbook: 'ops:x', repo: 'acme/app' } } })).toMatchObject({
+      expect(repos(listed, { sources: { desk: { projectKey: 'p', repository: 'notes' } }, schedules: { nightly: { projectKey: 'p', playbook: 'ops:x', repo: 'acme/app' } } })).toMatchObject({
         settings: { repos: listed, sources: { desk: { repository: 'notes', options: {} } }, schedules: { nightly: { repo: 'acme/app' } } },
       });
     });
@@ -324,7 +332,7 @@ describe('parseSettings', () => {
     });
 
     it("refuses a source's repository or a schedule's repo that names no entry", () => {
-      expect(repos([{ name: 'acme/app', folder: 'D:/git/app' }], { sources: { desk: { repository: 'notes' } }, schedules: { nightly: { playbook: 'ops:x', repo: 'acme/site' } } })).toEqual({
+      expect(repos([{ name: 'acme/app', folder: 'D:/git/app' }], { sources: { desk: { projectKey: 'p', repository: 'notes' } }, schedules: { nightly: { projectKey: 'p', playbook: 'ops:x', repo: 'acme/site' } } })).toEqual({
         errors: [
           { path: 'sources.desk.repository', message: 'sources.desk.repository names notes, which is not in Settings › Repositories.', scope: 'file' },
           { path: 'schedules.nightly.repo', message: 'schedules.nightly.repo names acme/site, which is not in Settings › Repositories.', scope: 'file' },
@@ -334,14 +342,14 @@ describe('parseSettings', () => {
   });
 
   it('keeps plain relative folders without trailing slashes or repeats', () => {
-    const parsed = parseSettings('{"sources":{"github":{"explorerFolders":["out/reports/", "tmp", "tmp"]}}}', HARNESSES);
+    const parsed = parseSettings(JSON.stringify({ ...PROJECTS, sources: { github: { projectKey: 'p', explorerFolders: ['out/reports/', 'tmp', 'tmp'] } } }), HARNESSES);
 
     expect('settings' in parsed && parsed.settings.sources['github']).toMatchObject({ explorerFolders: ['out/reports', 'tmp'], options: {} });
   });
 
   it('refuses folders that are not plain or are hidden', () => {
     for (const folders of ['"out"', '["../x"]', '["/abs"]', '["C:/x"]', '["a\\\\b"]', '["a//b"]', '[".git"]', '["pkg/node_modules"]', '[""]', '[1]']) {
-      expect(parseSettings(`{"sources":{"github":{"explorerFolders":${folders}}}}`, HARNESSES)).toEqual({ errors: [expect.stringMatching(/^sources\.github\.explorerFolders must be a list of folders relative to the worktree/)] });
+      expect(parseSettings(`{"projects":{"p":{"name":"Widgets"}},"sources":{"github":{"projectKey":"p","explorerFolders":${folders}}}}`, HARNESSES)).toEqual({ errors: [expect.stringMatching(/^sources\.github\.explorerFolders must be a list of folders relative to the worktree/)] });
     }
   });
 
@@ -357,7 +365,8 @@ describe('parseSettings', () => {
         sessions: { concurrency: 11, dailyLimit: 20, nodePath: '', installHooks: 'yes', autoStart: 'off', other: true },
         harnesses: { claude: { permissionMode: 'yolo', model: 3, path: 7, codeMode: 'on' }, codex: { permissionMode: 'manual', model: 1, sandbox: 'x' } },
         triage: { concurrency: 0, timeoutSeconds: 1.5 },
-        sources: { github: { enabled: 'true', pollIntervalSeconds: 5 }, zoho: 'on' },
+        ...PROJECTS,
+        sources: { github: { projectKey: 'p', enabled: 'true', pollIntervalSeconds: 5 }, zoho: 'on' },
       }), HARNESSES
     );
 
@@ -383,6 +392,7 @@ describe('parseSettings', () => {
         "sources.github.enabled is not a setting; turn a source on and off in the list's header.",
         'sources.github.pollIntervalSeconds must be a whole number of at least 10.',
         'sources.zoho must be an object.',
+        'sources.zoho.projectKey must name a project in Settings › Projects.',
       ],
     });
   });
@@ -401,7 +411,7 @@ describe('parseSettings', () => {
   });
 
   it('takes a source\'s kind from its name unless it sets one, so one plugin can read several sources', () => {
-    const result = parseSettings(JSON.stringify({ sources: { github: {}, 'widgets-dashboard': { kind: 'github' } } }), HARNESSES);
+    const result = parseSettings(JSON.stringify({ ...PROJECTS, sources: { github: { projectKey: 'p' }, 'widgets-dashboard': { projectKey: 'p', kind: 'github' } } }), HARNESSES);
     const sources = 'settings' in result ? result.settings.sources : {};
 
     expect(sources['github']?.kind).toBe('github');
@@ -409,7 +419,7 @@ describe('parseSettings', () => {
   });
 
   it('rejects a source name that is not lowercase letters, digits and hyphens, or is a built-in source', () => {
-    expect(parseSettings(JSON.stringify({ sources: { 'Widgets Dashboard': {}, schedule: {}, adhoc: { kind: 'github' }, kindless: { kind: 3 } } }), HARNESSES)).toEqual({
+    expect(parseSettings(JSON.stringify({ ...PROJECTS, sources: { 'Widgets Dashboard': { projectKey: 'p' }, schedule: {}, adhoc: { kind: 'github' }, kindless: { projectKey: 'p', kind: 3 } } }), HARNESSES)).toEqual({
       errors: [
         "sources.Widgets Dashboard: a source's name must be lowercase letters, digits and hyphens.",
         'sources.schedule: schedules are set under schedules.',
@@ -426,7 +436,7 @@ describe('parseSettings', () => {
   });
 
   it('accepts playbooks without reading them, so an invalid playbook does not reject the file', () => {
-    expect(parseSettings('{"playbooks":{"dev:x":{"reports":"done"}}}', HARNESSES)).toEqual(parseSettings('{}', HARNESSES));
+    expect(parseSettings(JSON.stringify({ ...PROJECTS, playbooks: { 'dev:x': { projectKey: 'p', reports: 'done' } } }), HARNESSES)).toEqual(parseSettings(JSON.stringify(PROJECTS), HARNESSES));
   });
 
   describe('projects', () => {
@@ -450,6 +460,29 @@ describe('parseSettings', () => {
       expect(projects({ 'acme-storefront': { name: 'ACME Storefront' } })).toMatchObject({ settings: { projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: null } } } });
     });
 
+    it("reads a project's autoStart, and refuses an entry that names no project or a repository of another project", () => {
+      expect(projects({ p: { name: 'Widgets', autoStart: false } })).toMatchObject({ settings: { projects: { p: { name: 'Widgets', managedBy: null, autoStart: false } } } });
+      expect(
+        parseIssues(
+          JSON.stringify({
+            projects: { p: { name: 'Widgets' }, q: { name: 'Gadgets' } },
+            repos: [{ name: 'widgets', folder: 'D:/git/widgets', projectKey: 'p' }, { name: 'notes', folder: 'D:/notes' }],
+            playbooks: { 'ops:x': { projectKey: 'nowhere' } },
+            sources: { desk: { projectKey: 'q', repository: 'widgets' } },
+            schedules: { nightly: { projectKey: 'q', playbook: 'ops:y', repo: 'widgets' } },
+          }),
+          HARNESSES,
+        ),
+      ).toMatchObject({
+        errors: [
+          { path: 'repos[1].projectKey', message: 'repos[1].projectKey must name a project in Settings › Projects.' },
+          { path: 'playbooks.ops:x.projectKey', message: 'playbooks.ops:x.projectKey must name a project in Settings › Projects.' },
+          { path: 'sources.desk.repository', message: 'sources.desk.repository names widgets, which is in project p, not q.' },
+          { path: 'schedules.nightly.repo', message: 'schedules.nightly.repo names widgets, which is in project p, not q.' },
+        ],
+      });
+    });
+
     it.each<[string, unknown, string]>([
       ['a key that is not lowercase letters, digits and hyphens', { 'ACME store': { name: 'ACME' } }, "projects.ACME store: a project's key must be lowercase letters, digits and hyphens."],
       ['an empty name', { acme: { name: '  ' } }, 'projects.acme.name must be a name of 1 to 80 characters.'],
@@ -469,11 +502,13 @@ describe('parseSettings', () => {
 
   describe('schedules', () => {
     const listed = [
-      { name: 'widgets', folder: 'D:/git/widgets' },
-      { name: 'research', folder: 'D:/git/research' },
-      { name: 'r', folder: 'D:/r' },
+      { name: 'widgets', folder: 'D:/git/widgets', projectKey: 'p' },
+      { name: 'research', folder: 'D:/git/research', projectKey: 'p' },
+      { name: 'r', folder: 'D:/r', projectKey: 'p' },
     ];
-    const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ repos: listed, schedules: entries }), HARNESSES);
+    /** `entries`, each object given project p. */
+    const schedules = (entries: Record<string, unknown>) =>
+      parseSettings(JSON.stringify({ ...PROJECTS, repos: listed, schedules: Object.fromEntries(Object.entries(entries).map(([name, entry]) => [name, typeof entry === 'object' && entry !== null ? { projectKey: 'p', ...entry } : entry])) }), HARNESSES);
 
     it('reads daily, weekly, monthly and by-hand schedules, with the time in minutes after midnight', () => {
       expect(
@@ -486,10 +521,10 @@ describe('parseSettings', () => {
       ).toEqual({
         settings: expect.objectContaining({
           schedules: {
-            daily: { playbook: 'ops:a', repo: 'widgets', every: 'day', day: null, at: 0 },
-            weekly: { playbook: 'ops:b', repo: 'widgets', every: 'week', day: 'fri', at: 750 },
-            monthly: { playbook: 'ops:c', repo: 'research', every: 'month', day: 31, at: 1439 },
-            'by-hand': { playbook: 'ops:d', repo: 'research', every: null, day: null, at: null },
+            daily: { project: 'p', playbook: 'ops:a', repo: 'widgets', every: 'day', day: null, at: 0 },
+            weekly: { project: 'p', playbook: 'ops:b', repo: 'widgets', every: 'week', day: 'fri', at: 750 },
+            monthly: { project: 'p', playbook: 'ops:c', repo: 'research', every: 'month', day: 31, at: 1439 },
+            'by-hand': { project: 'p', playbook: 'ops:d', repo: 'research', every: null, day: null, at: null },
           },
         }),
         warnings: [],
@@ -516,7 +551,7 @@ describe('parseSettings', () => {
 
     it('refuses a name that is not lowercase letters, digits and hyphens, and a schedule that is not an object', () => {
       expect(schedules({ 'Self Review': { playbook: 'ops:a', repo: 'r' }, y: 'weekly' })).toEqual({
-        errors: ["schedules.Self Review: a schedule's name must be lowercase letters, digits and hyphens.", 'schedules.y must be an object.', 'schedules.y.playbook must name a task playbook.', 'schedules.y.repo must name a repository in Settings › Repositories.'],
+        errors: ["schedules.Self Review: a schedule's name must be lowercase letters, digits and hyphens.", 'schedules.y must be an object.', 'schedules.y.playbook must name a task playbook.', 'schedules.y.repo must name a repository in Settings › Repositories.', 'schedules.y.projectKey must name a project in Settings › Projects.'],
       });
     });
   });
@@ -524,7 +559,7 @@ describe('parseSettings', () => {
 
 describe('parseSettings issues', () => {
   it('gives each error the settings path it concerns, with the file as its scope', () => {
-    const result = parseIssues(JSON.stringify({ extra: 1, web: [], triage: { concurrency: 0 }, harnesses: { codex: { sandbox: 'x' } }, sources: { Bad: {}, gh: { repoRoot: 'D:/{owner}', enabled: true } }, schedules: { s: { every: 'week' } } }), HARNESSES);
+    const result = parseIssues(JSON.stringify({ extra: 1, web: [], triage: { concurrency: 0 }, harnesses: { codex: { sandbox: 'x' } }, ...PROJECTS, sources: { Bad: { projectKey: 'p' }, gh: { projectKey: 'p', repoRoot: 'D:/{owner}', enabled: true } }, schedules: { s: { projectKey: 'p', every: 'week' } } }), HARNESSES);
 
     expect(result).toEqual({
       errors: [

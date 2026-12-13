@@ -11,6 +11,7 @@ import { migrated } from './migrated.js';
 const TICKET_ROW = {
   id: 1,
   keyed: 0,
+  project: 'p',
   source: 'acme',
   sourceKey: '7',
   sourceId: null,
@@ -36,6 +37,7 @@ const TICKET_ROW = {
 const NEW_SESSION: Session = { id: 's1', workItemId: 1, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/acme/app', state: 'running', stateAt: 10, turnAt: 10, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 10, endedAt: null, released: false, releasing: false, question: null, reports: ['done'], retiredIds: [] };
 
 const NEW_TICKET: NewTicket = {
+  project: 'p',
   source: 'acme',
   sourceKey: '7',
   ref: '#7',

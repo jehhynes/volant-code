@@ -60,7 +60,7 @@ export const SCHEDULES: SettingsPage = {
     const name = state.newSchedule.name.trim();
 
     state.newSchedule = { name: '', touched: false };
-    return { value: setAt(value, `schedules.${name}`, {}), page: `schedule:${name}` };
+    return { value: setAt(value, `schedules.${name}`, state.inProject({})), page: `schedule:${name}` };
   },
   name: (state, _part, text) => {
     state.newSchedule = { ...state.newSchedule, name: text };
