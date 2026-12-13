@@ -129,8 +129,6 @@ import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { backgroundImages, backgroundRoutes, backgroundVersions } from './settings/background.js';
-import { announceFolderArtifacts } from './conversation/folderArtifacts.js';
-import { draftArtifacts } from './conversation/draftArtifacts.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
@@ -710,16 +708,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // its view settings.
   const background = backgroundImages(volantFolder, () => pageSettings.viewsChanged(), log);
   const pageSettings = new PageSettings(pageEvents, () => settings().web, () => backgroundVersions(background));
-
-  // The artifacts each work item's artifact folder listed before artifacts were announced stay listed, once.
-  if (announceFolderArtifacts({ conversations: store.conversations, sessions: store.sessions, work: store.work, pageState: store.pageState, transaction: (fn) => store.transaction(fn), log })) {
-    builder.schedule();
-  }
-
-  // Approval drafts stored as file paths, from before drafts were artifacts, become their files' artifacts.
-  if (draftArtifacts({ work: store.work, sessions: store.sessions, pending: new Set(store.conversations.folderMoves()), artifactNamed: (workItemId, cwd, path) => conversation.artifactNamed(workItemId, cwd, path), log })) {
-    builder.schedule();
-  }
 
   config.onReload((next) => {
     remote.read(next.settings.web);

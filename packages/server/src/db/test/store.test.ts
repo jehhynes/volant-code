@@ -845,18 +845,6 @@ describe('Store', () => {
     store.close();
   });
 
-  it("imports a file the artifact folder listed under its former name, keeping an announced one's row, and takes each work item's folder move once", () => {
-    const store = migrated.open();
-
-    storeOwners(store, [7]);
-    store.conversations.announceArtifact(7, 'D:\\r\\plan.md', 'Plan', null, 20);
-    expect(store.conversations.importArtifact(7, 'D:\\r\\plan.md', 'chat/plan.md', 5)).toEqual({ id: 1, path: 'D:\\r\\plan.md', title: 'Plan', kind: null, at: 20, announcedAt: 20, legacyName: 'chat/plan.md' });
-    expect(store.conversations.importArtifact(7, 'D:\\r\\notes.md', 'chat/notes.md', 6)).toEqual({ id: expect.any(Number), path: 'D:\\r\\notes.md', title: null, kind: null, at: 6, announcedAt: 6, legacyName: 'chat/notes.md' });
-    // A new database has no folder to move; a migrated one lists each work item it had (folderArtifacts.test.ts).
-    expect(store.conversations.folderMoves()).toEqual([]);
-    store.close();
-  });
-
   it('keeps folders learned twice once per worktree and sorts them', () => {
     const store = migrated.open();
 

@@ -8,8 +8,8 @@ export interface PageOpen {
   /** Open report's draft, the name of the work item's artifact. */
   artifact?: string;
   /**
-   * Open report's draft stored as a file path, whose file was gone when the server started, or the file of the draft's artifact: the page opens
-   * it in a file tab, which says the file is gone, when the work item no longer lists the artifact.
+   * Open report's draft stored as a file path, from before drafts were artifacts, or the file of the draft's artifact: the page opens it in a
+   * file tab, which says the file is gone, when the work item no longer lists the artifact.
    */
   file?: string;
 }

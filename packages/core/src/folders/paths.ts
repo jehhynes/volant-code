@@ -44,11 +44,6 @@ export function artifactsDir(cwd: string, workItemId: number, folder: string): s
   return set === '' ? null : isAbsolute(set) ? join(set, `w${workItemId}`) : join(cwd, set, `w${workItemId}`);
 }
 
-/** The artifact folder every work item had before it was a setting, `<session folder>/.wip/artifacts/w<work item ID>`, whose files were listed as written. */
-export function legacyArtifactsDir(cwd: string, workItemId: number): string {
-  return join(cwd, '.wip', 'artifacts', `w${workItemId}`);
-}
-
 /** Where a handoff writes the conversation it carries when no artifact folder is set: `<session folder>/.wip/handoffs/w<work item ID>`. */
 export function handoffsDir(cwd: string, workItemId: number): string {
   return join(cwd, '.wip', 'handoffs', `w${workItemId}`);

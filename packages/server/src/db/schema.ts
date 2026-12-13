@@ -93,8 +93,8 @@ export const MIGRATIONS: readonly string[] = [
       '$.to', CASE WHEN json_extract(change, '$.to') IN ('provider-manual', 'provider-auto') THEN 'harness-' || substr(json_extract(change, '$.to'), 10) ELSE json_extract(change, '$.to') END)
     WHERE json_extract(change, '$.type') = 'field' AND json_extract(change, '$.entity') = 'workItem' AND json_extract(change, '$.field') = 'titleOrigin';`,
   // 123: every artifact is a file a reply or report announced: the external artifacts become the artifacts, each with when it was last
-  // announced and, for one the artifact folder listed before, its `<owner>/<file>` name there; each existing work item's folder is read once at
-  // start (`announceFolderArtifacts`).
+  // announced and, for one the artifact folder listed before, its `<owner>/<file>` name there; each existing work item's folder was read once at
+  // start, by a pass since removed.
   `ALTER TABLE externalArtifacts RENAME TO artifacts;
   ALTER TABLE artifacts ADD COLUMN announcedAt INTEGER NOT NULL DEFAULT 0;
   UPDATE artifacts SET announcedAt = at;
@@ -488,6 +488,7 @@ export const SCHEMA = `
     legacyName TEXT,
     UNIQUE (workItemId, path)
   );
+  -- Unused: the start pass that read each work item's old artifact folder is gone; kept because the schema has no migration to drop it.
   CREATE TABLE artifactFolderMoves (workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE);
 
   CREATE TABLE checkpoints (

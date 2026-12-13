@@ -319,7 +319,6 @@ export class WorkQueries {
   readonly #deleteWorkItem: StatementSync;
   readonly #addComment: StatementSync;
   readonly #approval: StatementSync;
-  readonly #drafted: StatementSync;
   readonly #setApproval: StatementSync;
   readonly #setApprovalState: StatementSync;
   readonly #setApproved: StatementSync;
@@ -388,7 +387,6 @@ export class WorkQueries {
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
     this.#deleteWorkItem = db.prepare('DELETE FROM workItems WHERE id = ?');
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
-    this.#drafted = db.prepare('SELECT * FROM approvals WHERE draft IS NOT NULL ORDER BY workItemId');
     this.#setApproval = db.prepare(
       'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state, approved) VALUES (:workItemId, :prompt, :summary, :draft, :state, :approved)',
     );
@@ -731,11 +729,6 @@ export class WorkQueries {
     const row = this.#approval.get(workItemId);
 
     return row === undefined ? null : decodeApproval(row);
-  }
-
-  /** The approvals that name a draft. */
-  draftedApprovals(): Approval[] {
-    return this.#drafted.all().map(decodeApproval);
   }
 
   /** Records the work item's approval, replacing an earlier one. */

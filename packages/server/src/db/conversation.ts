@@ -660,26 +660,6 @@ export class ConversationQueries implements ConversationStore {
     return true;
   }
 
-  /**
-   * Keeps a file the artifact folder listed before artifacts were announced, under its `<owner>/<file>` name there, as announced at `at`; a file
-   * already announced keeps its row and takes the name. Its artifact.
-   */
-  importArtifact(workItemId: number, path: string, legacyName: string, at: number): StoredArtifact {
-    this.#run('INSERT INTO artifacts (workItemId, path, title, kind, at, announcedAt, legacyName) VALUES (?, ?, NULL, NULL, ?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET legacyName = COALESCE(legacyName, excluded.legacyName)', workItemId, path, at, at, legacyName);
-
-    return decodeArtifact(this.#get('SELECT id, path, title, kind, at, announcedAt, legacyName FROM artifacts WHERE workItemId = ? AND path = ?', workItemId, path)!);
-  }
-
-  /** The work items whose artifact folder start has not read yet (`announceFolderArtifacts`). */
-  folderMoves(): number[] {
-    return this.#all('SELECT workItemId FROM artifactFolderMoves ORDER BY workItemId').map((row) => number.read(row['workItemId'], 'artifactFolderMoves', 'workItemId'));
-  }
-
-  /** Marks a work item's artifact folder read. */
-  folderMoved(workItemId: number): void {
-    this.#run('DELETE FROM artifactFolderMoves WHERE workItemId = ?', workItemId);
-  }
-
   /** Advances every session's revision after a deleted work item took its sessions' conversations with it. */
   forgetDeleted(): void {
     this.#revisionEpoch++;

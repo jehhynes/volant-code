@@ -29,11 +29,6 @@ export interface Artifact {
   was?: string;
 }
 
-/** A folder segment or file name: no segment starts with a dot, so neither `..` nor a dotfile such as `.gitignore` is an artifact. */
-const SEGMENT = '[\\w-][\\w.-]*';
-/** A name in a work item's artifact folder before artifacts were announced, `<owner>/<file>`, which the migration reads (`announceFolderArtifacts`). */
-export const FOLDER_NAME = new RegExp(`^${SEGMENT}/${SEGMENT}$`);
-
 const TYPES: Record<string, ArtifactType> = {
   md: 'markdown',
   markdown: 'markdown',

@@ -544,7 +544,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c7', workItemId: 1 })).toEqual({ status: 409, body: { error: 'The workspace file was not written: access denied' } });
   });
 
-  it("names a stored approval's draft path by its artifact at the next start, which the row's Open report opens, and leaves a missing one a file", async () => {
+  it("opens an approval's draft artifact from the row's Open report, and a draft stored as a file path as that file", async () => {
     writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const start = () => createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const first = await start();
@@ -559,7 +559,8 @@ describe('createServerApp', () => {
 
     mkdirSync(drafts, { recursive: true });
     writeFileSync(reply, '# Reply\n');
-    for (const [workItemId, draft] of [[1, reply], [2, join(drafts, 'gone.md')]] as const) {
+    writer.conversations.announceArtifact(1, realpathSync.native(reply), null, null, Date.now());
+    for (const [workItemId, draft] of [[1, '@1/reply.md'], [2, join(drafts, 'gone.md')]] as const) {
       writer.work.updateWorkItem(workItemId, { status: 'awaiting-approval' });
       writer.work.setApproval({ workItemId, prompt: '/publish', summary: null, draft, state: 'none', approved: false });
     }

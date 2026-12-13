@@ -29,7 +29,6 @@ import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { LOCAL_RAW_MAX_BYTES, openPageFile } from '../../files/localFiles.js';
-import { draftArtifacts } from '../draftArtifacts.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, pageEventsOf, onWorkItem, select } from './conversationFixtures.js';
 import { declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
 import { declared } from '../../routes/test/declared.js';
@@ -242,47 +241,6 @@ describe('ConversationService artifacts', () => {
     // A dotfile is no name the artifact route serves.
     writeFileSync(join(real, 'drafts', '.reply.md'), '# Hidden');
     expect(service.artifactNamed(2, w12, join(real, 'drafts', '.reply.md'))).toEqual({ why: 'its file name cannot name an artifact' });
-    service.stop();
-  });
-
-  it("names each stored approval's draft path by its artifact at start, leaves a draft whose file is gone as it is, and names none twice", () => {
-    const { service, store, put, w12 } = setup();
-    const real = realpathSync.native(dir);
-    const review = put(w12, 2, 'review-pr/review.md', '# Review', 1_000_000);
-    const reply = join(real, 'drafts', 'reply.md');
-    const gone = join(real, 'drafts', 'gone.md');
-    const lines: string[] = [];
-    const approval = (workItemId: number, draft: string) => ({ workItemId, prompt: '/publish', summary: null, draft, state: 'none' as const, approved: false });
-    const run = () => draftArtifacts({ work: store.work, sessions: store.sessions, artifactNamed: (workItemId, cwd, path) => service.artifactNamed(workItemId, cwd, path), log: (line) => lines.push(line) });
-
-    mkdirSync(join(real, 'drafts'));
-    writeFileSync(reply, '# Reply');
-    store.work.setApproval(approval(1, gone));
-    store.work.setApproval(approval(2, review));
-    store.work.setApproval(approval(3, reply));
-
-    expect(run()).toBe(true);
-    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, '@1/review.md', '@2/reply.md']);
-    expect(store.conversations.artifacts(3).map((one) => one.path)).toEqual([reply]);
-    expect(readFileSync(reply, 'utf8')).toBe('# Reply');
-    expect(lines).toEqual([
-      `work item 1: approval draft ${gone} is not an artifact: no such file`,
-      `work item 2: approval draft ${review} is now the artifact @1/review.md`,
-      `work item 3: approval draft ${reply} is now the artifact @2/reply.md`,
-    ]);
-
-    // A work item whose artifact folder the start could not read yet keeps its draft for that folder's move.
-    store.work.setApproval(approval(2, 'review-pr/review.md'));
-    lines.length = 0;
-    expect(draftArtifacts({ work: store.work, sessions: store.sessions, pending: new Set([2]), artifactNamed: (workItemId, cwd, path) => service.artifactNamed(workItemId, cwd, path), log: (line) => lines.push(line) })).toBe(false);
-    expect(store.work.approval(2)?.draft).toBe('review-pr/review.md');
-    store.work.setApproval(approval(2, '@1/review.md'));
-
-    // A later start names nothing again, and tries the draft whose file is gone once more.
-    lines.length = 0;
-    expect(run()).toBe(false);
-    expect([1, 2, 3].map((id) => store.work.approval(id)?.draft)).toEqual([gone, '@1/review.md', '@2/reply.md']);
-    expect(lines).toEqual([`work item 1: approval draft ${gone} is not an artifact: no such file`]);
     service.stop();
   });
 
