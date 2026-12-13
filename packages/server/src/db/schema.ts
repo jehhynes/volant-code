@@ -186,6 +186,8 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE pageSessions ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;`,
   // 130: the prompt Start edited for a playbook's next task session.
   'ALTER TABLE workItems ADD COLUMN startPrompt TEXT;',
+  // 131: the icon every device shows for this environment, null for the default.
+  'ALTER TABLE environment ADD COLUMN icon TEXT;',
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -586,7 +588,8 @@ export const SCHEMA = `
     id TEXT NOT NULL,
     machine TEXT,
     createdAt INTEGER NOT NULL,
-    copiedFrom TEXT
+    copiedFrom TEXT,
+    icon TEXT
   );
 
   CREATE TABLE linkGrants (

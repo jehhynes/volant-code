@@ -20,6 +20,8 @@ export interface PageAppDeps {
   link?: PageRoutes['link'];
   /** This environment's ID. */
   environment?(): string;
+  /** This environment's icon, which `/page/ping` answers. */
+  icon?(): string;
   now(): number;
   remote: Pick<RemoteAccessReader, 'current' | 'onChange'>;
   address: Pick<PageAddress, 'attach'>;
@@ -65,6 +67,7 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
         }
       }),
       ...(deps.environment === undefined ? {} : { environment: deps.environment }),
+      ...(deps.icon === undefined ? {} : { icon: deps.icon }),
       remote: () => deps.remote.current(),
       asset: deps.asset,
       opened: (installed, _remote, signIn) => {

@@ -6,7 +6,7 @@ import type { Post } from '../connection/call.js';
 import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { credentialsOf, environmentUrl } from '../connection/environment.js';
-import { EnvironmentSwitcher } from '../connection/dialogEnvironment.js';
+import { EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import { ProjectBar } from '../list/projectBar.js';
 import type { DialogEnvironment } from '../connection/dialogEnvironment.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
@@ -91,7 +91,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing' | 'managerLeftOut'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing' | 'managerLeftOut'>;
   readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -165,15 +165,16 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
   };
-  /** The environment switcher of Task Manager and New session. */
-  const switcher = (): ComponentChild => h(EnvironmentSwitcher, { choice: header.dialogEnvironment });
+  /** The environment picker of Task Manager. */
+  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment });
   /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
   const headerDialogs = (): ComponentChild => {
     return h(HeaderDialogs, {
       dialogs: header.dialogs,
       newSession: header.newSession,
       restart: header.restart,
-      header: listed.get().header,
+      // The holder's question is that of the environment whose notice opened it.
+      header: ((address) => (address === null ? null : listed.headerOf(address)) ?? listed.get().header)(header.restart.get().address),
       local: header.headerLink().local(),
       environmentsDialog: header.environmentsDialog,
       environments: header.environments,
@@ -200,6 +201,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         held: header.held,
         restart: header.restart,
         post: header.post,
+        postAt: (address) => header.environments.of(address)?.post ?? header.post,
+        showEnvironment: header.dialogEnvironment.choose,
         toast: header.toast,
         settings: header.settings,
         openInExtension: owners.links.hostLaunch() ?? undefined,

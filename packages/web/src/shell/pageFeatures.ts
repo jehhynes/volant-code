@@ -6,8 +6,10 @@ import { h } from 'preact';
 import { itemKey, ownEnvironment } from '../connection/environment.js';
 import { pageEnvironments } from '../connection/environments.js';
 import { shownClient } from '../connection/shownClient.js';
-import { dialogEnvironment, EnvironmentSwitcher } from '../connection/dialogEnvironment.js';
+import { dialogEnvironment, EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import { environmentName } from '../connection/environment.js';
+import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
+import { projectJoins } from '../settings/pages/projects.js';
 import type { Environment } from '../connection/environment.js';
 import { keptEnvironments } from '../connection/deviceEnvironments.js';
 import { environmentsDialog } from '../list/environmentsDialog.js';
@@ -360,7 +362,10 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const away = (): boolean => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen();
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
-    { store, moments, requests: timers, post, newOp, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
+    {
+      store, moments, requests: timers, post, newOp, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs,
+      machine: () => (listed.projectEnvironments().length < 2 ? null : { name: environmentName(shown.environment), icon: link.icon() }),
+    },
     { connection: link, session, tabs, composer, away, parts: () => ({ documents }) },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
@@ -439,6 +444,17 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     {
       // Settings edit the page's own environment, whichever work item is open.
       post: own.post,
+      machine: {
+        get: () => ({ name: environmentName(own.environment), icon: own.link.icon() }),
+        setIcon: async (icon) => {
+          const answer = await own.callRoute(ENVIRONMENT_ICON, { icon });
+
+          if ('failed' in answer) return String(answer.failed.body['error'] ?? 'The icon was not kept.');
+          own.link.iconChosen(icon);
+          return null;
+        },
+      },
+      catalog: () => projectJoins(environments, (address) => listed.headerOf(address)),
       root,
       local: own.link.local,
       focusAfterDraw: focus.after,
@@ -556,8 +572,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       return client === null ? [] : [{ own: client.environment.own, address, id: client.link.id(), name: environmentName(client.environment), post: client.post }];
     }),
   );
-  // The environment Task Manager and the worktree browser show (dialogEnvironment.tsx), chosen in their switcher.
-  const dialogs = dialogEnvironment(store, environments, () => listed.shownEnvironments());
+  // The environment Task Manager and the worktree browser show (dialogEnvironment.tsx), chosen in their picker.
+  const dialogs = dialogEnvironment(store, environments, () => listed.projectEnvironments());
   /** The commands of the environment the dialogs show. */
   const dialogPost: typeof post = (...args) => dialogs.client().post(...args);
   /** The environments of the open project New session can start in: each the page can send commands to, the page's own first. */
@@ -565,7 +581,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     listed.shownEnvironments().flatMap((address) => {
       const client = environments.of(address);
 
-      return client === null || (!client.environment.own && !client.link.connected()) ? [] : [{ address, name: environmentName(client.environment) }];
+      return client === null || (!client.environment.own && !client.link.connected()) ? [] : [{ address, name: environmentName(client.environment), icon: client.link.icon() }];
     });
   /**
    * A draft in the conversation's place, a project's New session or a pool ticket's start, shows: over the phone's list, as a work item's screen
@@ -635,7 +651,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // With the managing environment not reached, its sources and auto-start cannot change from here.
   const headerPost: typeof post = async (...args) =>
     listed.managing() === null && listed.projects().length > 0 ? { status: 0, body: { error: 'The environment that manages this project is not reached.' }, failure: 'refused' } : headerClient().post(...args);
-  const holderRestart = restartHolder(store, headerPost, headerDialogs);
+  const holderRestart = restartHolder(store, (address) => (address === null ? null : environments.of(address))?.post ?? headerPost, headerDialogs);
   // The Environments dialog (environmentsDialog.tsx): the environments this page reaches, added by address and pairing code.
   const environmentsView = environmentsDialog(store, {
     environments,
@@ -666,7 +682,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     key: () => dialogs.client().link.key(),
     local: () => dialogs.client().link.local(),
     post: dialogPost,
-    switcher: () => h(EnvironmentSwitcher, { choice: dialogs }),
+    switcher: () => h(EnvironmentPicker, { choice: dialogs }),
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     signal,
     goTo: (workItemId, path, environment) => {

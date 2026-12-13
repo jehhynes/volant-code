@@ -48,7 +48,9 @@ export function shownClient(environments: Pick<PageEnvironments, 'own' | 'of' | 
 
       return () => ends.forEach((end) => end());
     },
-    hello: (key, id) => current().link.hello(key, id),
+    icon: () => current().link.icon(),
+    iconChosen: (icon) => current().link.iconChosen(icon),
+    hello: (key, id, icon) => current().link.hello(key, id, icon),
     check: () => current().link.check(),
     start: () => current().link.start(),
     retryNow: () => current().link.retryNow(),

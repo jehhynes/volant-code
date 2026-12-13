@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import { OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { pageRoute } from '../../test/appFixtures.js';
 import { pluginSet } from '../../sources/plugins.js';
@@ -27,6 +28,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
     const resolved = pluginSet();
     const resolve = vi.fn(async (_paths: readonly string[]) => resolved);
+    const setIcon = vi.fn();
     const routes = settingsRoutes({
       configDir,
       harnesses: BUILT_IN_HARNESSES,
@@ -36,6 +38,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       recorded: () => ({}),
       snapshot: () => ({ workItems: [] } as never),
       environment: () => ENVIRONMENT,
+      setIcon,
     });
 
     const route = (path: string) => pageRoute(routes, path);
@@ -46,8 +49,19 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       read: route(SETTINGS_READ.path),
       check: route(SETTINGS_CHECK.path),
       save: route(SETTINGS_SAVE.path),
+      icon: route(ENVIRONMENT_ICON.path),
+      setIcon,
     };
   }
+
+  it("keeps the icon a paired device's page chooses for this environment, and refuses one outside the set", async () => {
+    const { icon, setIcon } = setup({});
+
+    expect(await icon.answer({ icon: 'laptop' }, { key: 'p2', remote: true })).toEqual({ status: 200, body: { done: true } });
+    expect(setIcon).toHaveBeenCalledWith('laptop');
+    expect(await icon.answer({ icon: 'rocket' }, { key: 'p1', remote: false })).toMatchObject({ status: 400 });
+    expect(setIcon).toHaveBeenCalledTimes(1);
+  });
 
   it('never calls plugins.resolve on remote-supplied plugin paths and resolves only locally stored plugins', async () => {
     const { resolve, read, check, save } = setup({

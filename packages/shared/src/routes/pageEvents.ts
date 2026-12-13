@@ -68,6 +68,8 @@ export interface Hello {
   key?: string;
   /** The environment's ID (docs/multi-environment.md § Environment identity), which names its work items in what the page keeps. */
   environment?: string;
+  /** The environment's icon (`ENVIRONMENT_ICONS`), which its page and every other show beside its name. */
+  icon?: string;
   groups?: PageGroup[];
   header?: PageHeader;
   scope?: ScopeView | null;
@@ -90,6 +92,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     protocol: absentOr(numberSchema),
     key: absentOr(stringSchema),
     environment: absentOr(stringSchema),
+    icon: absentOr(stringSchema),
     groups: absentOr(arrayOf(pageGroupSchema)),
     header: absentOr(pageHeaderSchema),
     scope: absentOr(nullOr(scopeSchema)),

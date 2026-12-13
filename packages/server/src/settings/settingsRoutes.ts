@@ -1,6 +1,8 @@
 import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { EnvironmentInfo, Json } from '@volant/shared/routes/settingsRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
+import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
+import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { TEMPLATE_VARIABLES } from '@volant/domain/settings/template';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Snapshot } from '../read-model/snapshot.js';
@@ -25,6 +27,8 @@ export interface SettingsRoutesDeps {
   snapshot(): Snapshot;
   /** This environment's ID, address and the ID it was copied from, which Settings › Projects shows. */
   environment(): EnvironmentInfo;
+  /** Keeps the icon every device shows for this environment, which Settings › Sessions chooses. */
+  setIcon(icon: EnvironmentIcon): void;
   /** The git the repositories' bases are read with; tests replace it. */
   git?: Git;
 }
@@ -38,7 +42,7 @@ const LOCAL_ONLY_REPLY = {
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, git }: SettingsRoutesDeps): RouteHandler[] {
+export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git }: SettingsRoutesDeps): RouteHandler[] {
   const remoteAllow = buildRemoteAllowTree(harnesses);
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
@@ -134,6 +138,10 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
       }
 
       return { status: 200, body: { saved: true, version: result.version } };
+    }),
+    handleRoute(ENVIRONMENT_ICON, async ({ icon }) => {
+      setIcon(icon);
+      return { status: 200, body: { done: true } };
     }),
   ];
 }

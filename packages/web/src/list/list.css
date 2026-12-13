@@ -93,6 +93,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .notice-body { flex: 1; min-width: 0; }
 .notice-text { margin: 0; overflow-wrap: anywhere; }
 .notice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--vc-space) * 3); margin: calc(var(--vc-space) * 0.5) 0 0; color: var(--vc-muted); }
+/* The machine that sent a notice, while two or more run the open project. */
+.notice-machine { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); }
 .notice-link { display: inline-flex; align-items: center; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { color: var(--vc-link-hover); text-decoration: underline; } }
   @media (hover: none), (pointer: coarse) { justify-content: center; }
@@ -414,5 +416,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .project-notice { margin: 0; }
 /* An added environment that is not live, under the list header. */
 .environment-notices { margin: 0; padding: 0 var(--vc-space) var(--vc-space); list-style: none; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
-/* The switcher of the environment a dialog of one environment shows (dialogEnvironment.tsx). */
-.environment-switcher { display: flex; align-items: center; gap: var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+/* The picker of the environment a view of one environment shows (dialogEnvironment.tsx), and an environment's icon (machineIcon.tsx), a codicon
+   or Lucide's shapes at a codicon's size. */
+.environment-picker { flex: none; min-width: 0; }
+.machine-icon { flex: none; width: 16px; height: 16px; }

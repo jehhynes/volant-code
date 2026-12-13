@@ -1,18 +1,27 @@
-// The environment the dialogs of one environment show (docs/multi-environment.md § The web UI): Task Manager's Open sessions and server log, and the
-// worktree browser, each read from and act on one environment, chosen in an environment switcher they share, which shows while
-// the page reaches more than one environment it can send commands to. The page's own until the operator chooses another.
+// The environment the views of one environment show (docs/multi-environment.md § The web UI): Task Manager's Open sessions and server log, and
+// the worktree browser, each read from and act on one environment, chosen in an environment picker they share, which shows while two or more
+// environments run the open project. The page's own until the operator chooses another.
 import type { VNode } from 'preact';
+import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { environmentName } from './environment.js';
 import type { EnvironmentClient, PageEnvironments } from './environments.js';
+import { MachineIcon } from './machineIcon.js';
+import { Menu } from '../shell/menu.js';
 import type { Store } from '../shell/store.js';
 
-/** An environment a switcher offers: its address and its name. */
+/** An environment a picker offers: its address, its name and icon, whether the page is on its computer, and whether commands can go to it now. */
 export interface EnvironmentChoice {
   readonly address: string;
   readonly name: string;
+  readonly icon: EnvironmentIcon;
+  readonly local: boolean;
+  readonly reached: boolean;
 }
 
-/** Adds the `dialogEnvironment` slice: the address of the environment chosen, null for the page's own. */
+/**
+ * Adds the `dialogEnvironment` slice: the address of the environment chosen, null for the page's own. `project` gives the addresses of the
+ * environments whose last list named the open project, reached now or not.
+ */
 export function dialogEnvironment(store: Store, environments: Pick<PageEnvironments, 'own' | 'of' | 'all'>, project: () => readonly string[] = () => environments.all().map((one) => one.environment.address)) {
   const slice = store.own<'dialogEnvironment', string | null>('dialogEnvironment', null);
   /**
@@ -27,12 +36,12 @@ export function dialogEnvironment(store: Store, environments: Pick<PageEnvironme
     client,
     /** The address of the environment the dialogs show, null for the page's own. */
     address: (): string | null => (client().environment.own ? null : client().environment.address),
-    /** The environments a switcher offers: the page's own, then each other one of the open project commands can go to, and the one chosen. */
+    /** The environments a picker offers: the page's own, then each other one of the open project, reached or not, and the one chosen. */
     choices: (): readonly EnvironmentChoice[] =>
       environments
         .all()
-        .filter((one) => one.environment.own || one.environment.address === slice.get() || (one.link.connected() && project().includes(one.environment.address)))
-        .map((one) => ({ address: one.environment.address, name: environmentName(one.environment) })),
+        .filter((one) => one.environment.own || one.environment.address === slice.get() || project().includes(one.environment.address))
+        .map((one) => ({ address: one.environment.address, name: environmentName(one.environment), icon: one.link.icon(), local: one.link.local(), reached: one.environment.own || one.link.connected() })),
     /** Shows the environment at `address` in the dialogs. */
     choose: (address: string): void => slice.set(environments.of(address)?.environment.own === false ? address : null),
   };
@@ -40,24 +49,55 @@ export function dialogEnvironment(store: Store, environments: Pick<PageEnvironme
 
 export type DialogEnvironment = ReturnType<typeof dialogEnvironment>;
 
-/** The switcher of the environment a dialog shows; nothing while the page reaches one environment. */
-export function EnvironmentSwitcher({ choice, disabled = false }: { choice: Pick<DialogEnvironment, 'choices' | 'client' | 'choose'>; disabled?: boolean }): VNode | null {
+/**
+ * The picker of the environment a view shows: its icon, its name and a chevron, with no label, opening a menu that marks this computer and
+ * disables an environment the page does not reach. Nothing while it offers one environment.
+ */
+export function EnvironmentPicker({ choice, disabled = false }: { choice: Pick<DialogEnvironment, 'choices' | 'client' | 'choose'>; disabled?: boolean }): VNode | null {
   const choices = choice.choices();
+  const shown = choice.client().environment.address;
+  const current = choices.find((one) => one.address === shown);
 
-  if (choices.length < 2) {
+  if (choices.length < 2 || current === undefined) {
     return null;
   }
 
   return (
-    <label class="environment-switcher">
-      <span class="environment-switcher-label">Environment</span>
-      <select data-action="environment-switch" disabled={disabled} value={choice.client().environment.address} onChange={(event) => choice.choose((event.currentTarget as HTMLSelectElement).value)}>
-        {choices.map((one) => (
-          <option key={one.address} value={one.address}>
-            {one.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Menu
+      as="span"
+      class="menu-anchor environment-picker"
+      button={(open, toggle) => (
+        <button type="button" class={`bar-dropdown environment-picker-button${open ? ' open' : ''}`} data-action="environment-switch" aria-haspopup="menu" aria-expanded={open} disabled={disabled} title={`Environment: ${current.name}`} aria-label={`Environment: ${current.name}`} onClick={(event) => toggle(event)}>
+          <MachineIcon icon={current.icon} />
+          <span class="bar-dropdown-label">{current.name}</span>
+          <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
+        </button>
+      )}
+    >
+      {(close) => (
+        <div class="menu glass environment-menu" role="menu" aria-label="Environment">
+          {choices.map((one) => (
+            <button
+              type="button"
+              class="menu-row"
+              role="menuitemradio"
+              aria-checked={one.address === shown}
+              data-value={one.address}
+              disabled={!one.reached}
+              onClick={() => {
+                close(true);
+                choice.choose(one.address);
+              }}
+            >
+              <span class="menu-gutter" aria-hidden="true">{one.address === shown ? <span class="codicon codicon-check"></span> : null}</span>
+              <MachineIcon icon={one.icon} />
+              <span class="title">{one.name}</span>
+              {/* A page at a loopback address already names its own environment "This computer". */}
+              {!one.reached ? <span class="menu-note">Not reached</span> : one.local && one.name !== 'This computer' ? <span class="menu-note">this computer</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </Menu>
   );
 }

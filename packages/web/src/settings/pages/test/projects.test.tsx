@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
+import type { SettingsDeps } from '../../settings.js';
+import { projectJoins } from '../projects.js';
 import { harnessSettings } from '../../test/harnessSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
@@ -39,7 +41,7 @@ describe('Settings › Projects', () => {
     vi.useRealTimers();
   });
 
-  const open = async (file: Record<string, unknown>, environment: Record<string, unknown> = HERE, local = true, issues: unknown[] = []) => {
+  const open = async (file: Record<string, unknown>, environment: Record<string, unknown> = HERE, local = true, issues: unknown[] = [], extra: Partial<SettingsDeps> = {}) => {
     const answers: Record<string, Answer> = {
       'page-settings-read': { status: 200, body: config({ sessions: { installHooks: false }, ...file }, local ? { environment } : {}) },
       'page-settings-check': { status: 200, body: { issues } },
@@ -55,6 +57,7 @@ describe('Settings › Projects', () => {
         posts.push({ name, body });
         return answers[name] ?? links[name] ?? { status: 404, body: {} };
       },
+      ...extra,
     });
 
     pane.open();
@@ -104,6 +107,60 @@ describe('Settings › Projects', () => {
     expect(host.querySelector('.settings-bar')).toBeNull();
   });
 
+  it("joins a project another environment runs on a machine with none: its key and name, managed by the environment its definition names", async () => {
+    // The laptop runs ACME, which names the desk as its manager, and the build box runs Home lab, which names none, so the build box manages it.
+    const header = (project: { key: string; name: string; managedBy: string | null }) => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project });
+    const reached = (address: string, id: string, own = false, connected = true) => ({ environment: { address, own }, link: { id: () => id, connected: () => connected } });
+    const headers: Record<string, ReturnType<typeof header>> = {
+      [OTHER.address]: header({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: 'desk-id' }),
+      'https://build.example.ts.net': header({ key: 'home-lab', name: 'Home lab', managedBy: null }),
+      // A key in another form, which Join refuses.
+      'https://odd.example.ts.net': header({ key: 'odd.key', name: 'Odd', managedBy: 'nas-id' }),
+    };
+    const catalog = projectJoins({ all: () => [reached('https://pc.example.ts.net', HERE.id, true), reached(OTHER.address, OTHER.id), reached('https://desk.example.ts.net', 'desk-id'), reached('https://build.example.ts.net', 'build-id'), reached('https://odd.example.ts.net', 'odd-id'), reached('https://nas.example.ts.net', 'nas-id', false, false)] }, (address) => headers[address] ?? null);
+
+    await open({}, HERE, true, [], { catalog: () => catalog });
+    entry('+ New project').click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    // A manager the page does not reach is named by its ID alone, with no remembered address.
+    expect(catalog.find((one) => one.key === 'odd.key')?.managedBy).toEqual({ id: 'nas-id' });
+    expect(texts('.join-row .join-row-text')).toEqual(['ACME Storefrontacme-storefront, managed by desk', 'Home labhome-lab, managed by build', 'Oddodd.key, managed by environment nas-id']);
+    host.querySelector<HTMLButtonElement>('.join-row[data-key="odd.key"] [data-action="join-project"]')!.click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect([host.querySelector('.settings-page-title h2')?.textContent, host.querySelector('.settings-bar')]).toEqual(['New project', null]);
+    host.querySelector<HTMLButtonElement>('.join-row[data-key="acme-storefront"] [data-action="join-project"]')!.click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+
+    expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('ACME Storefront');
+    expect(texts('.settings-note')[0]).toBe("Managed by desk (environment desk-id). Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.");
+  });
+
+  it("shows this environment's tailnet name and icon on Sessions, and keeps the icon chosen, or says why not", async () => {
+    let icon: 'vm' | 'house' = 'vm';
+    const setIcon = vi.fn(async (chosen: 'house') => (chosen === 'house' && setIcon.mock.calls.length > 1 ? 'The store is read-only.' : ((icon = chosen), null)));
+
+    await open({}, HERE, true, [], { machine: { get: () => ({ name: 'This computer', icon }), setIcon: setIcon as never } });
+    const row = () => host.querySelector('.environment-row')!;
+
+    expect([row().querySelector('.environment-row-name')?.textContent, row().querySelector('[data-action="environment-icon"]')?.textContent]).toEqual(['pc', 'Computer']);
+    (row().querySelector('[data-action="environment-icon"]') as HTMLButtonElement).click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(texts('.environment-row .menu-row .title')).toEqual(['Computer', 'Laptop', 'Desktop', 'Server', 'Cloud', 'Home']);
+    host.querySelector<HTMLButtonElement>('.environment-row .menu-row[data-value="house"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(setIcon).toHaveBeenCalledWith('house');
+    expect(row().querySelector('.settings-error')).toBeNull();
+
+    // A refusal shows under the row.
+    (row().querySelector('[data-action="environment-icon"]') as HTMLButtonElement).click();
+    await vi.advanceTimersByTimeAsync(0);
+    host.querySelector<HTMLButtonElement>('.environment-row .menu-row[data-value="house"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(row().querySelector('.settings-error')?.textContent).toBe('The store is read-only.');
+  });
+
   it('shows a project managed elsewhere, and Use this environment names this one; a key stays fixed and Remove project takes it out', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } }, { id: HERE.id, address: null, copiedFrom: OTHER.id });
     entry('ACME Storefront').click();
@@ -112,7 +169,7 @@ describe('Settings › Projects', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('ACME Storefront');
     expect(texts('.settings-detail')).toEqual(['Key: acme-storefront, fixed once created.', 'It holds every source; none is set up.', `This environment: ${HERE.id}, with no tailnet address while Tailscale is off or has not answered.`]);
     expect(texts('.settings-note')).toEqual([
-      `Names environment ${OTHER.id} at https://laptop.example.ts.net as the managing one; for now this environment still polls and starts the project's work.`,
+      `Managed by laptop (environment ${OTHER.id}). Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.`,
       `This Volant Code folder was copied from environment ${OTHER.id} on another computer, so it has its own ID.`,
     ]);
     // The key is the page's own, not a field.

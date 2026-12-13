@@ -15,6 +15,11 @@ import { isPhone } from '../shell/layout.js';
 import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
 import { LinksBlock, ProjectLinkBlock, type LinkState } from './pages/links.js';
 import { ReposBlock } from './pages/repos.js';
+import { EnvironmentRow } from './pages/environmentRow.js';
+import type { ProjectJoin } from './pages/projects.js';
+import { environmentName } from '../connection/environment.js';
+import type { Machine } from '../connection/machineIcon.js';
+import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { Table } from './pages/playbooks.js';
 import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
@@ -47,6 +52,9 @@ export interface View {
   links: LinkState;
   /** Appearance's background image for each colour scheme. */
   background: BackgroundView;
+  /** The machine of the page's own environment, which Sessions' This environment row shows, and why its icon was not kept; null outside the page. */
+  machine: (() => Machine) | null;
+  machineError: string | null;
 }
 
 export interface Handlers {
@@ -103,6 +111,8 @@ export interface Handlers {
   setShown(harness: string, map: 'models' | 'providers', key: string, shown: 'shown' | 'hidden' | null): void;
   /** Sets each path in the draft, or removes it where undefined, as a Harness and model selector writes its keys together. */
   setValues(values: Readonly<Record<string, Json | undefined>>): void;
+  /** Keeps the icon every device shows for this environment. */
+  setEnvironmentIcon(icon: EnvironmentIcon): void;
   /** Sets the shown playbook's Harness and model: its harness, model, effort and speed, each it leaves out removed. */
   editPlaybookChoice(choice: ModelPreference): void;
 }
@@ -438,6 +448,32 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
   );
 }
 
+/** New project's Join: each project another environment runs, its key and managing machine, and Join, which names that machine as its manager. */
+function JoinBlock({ joins, on }: { joins: readonly ProjectJoin[]; on: Handlers }) {
+  return (
+    <>
+      {joins.map((one) => (
+        <div class="settings-row join-row" data-key={one.key}>
+          <div class="join-row-text">
+            <span class="settings-label">{one.name}</span>
+            <span class="settings-help">{`${one.key}, managed by ${one.machine}`}</span>
+          </div>
+          <button type="button" class="dialog-button" data-action="join-project" onClick={() => on.button({ command: 'join-project', label: 'Join', argument: one.key })}>
+            Join
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** The machine as This environment names it: by its tailnet name where Settings knows it, since a page at a loopback address names it "This computer". */
+const shownMachine = (state: EditorState, machine: Machine): Machine => {
+  const address = state.config.environment?.address ?? null;
+
+  return address === null ? machine : { ...machine, name: environmentName({ address }) };
+};
+
 function SectionBlock({ state, section, view, on }: { state: EditorState; section: SectionView; view: View; on: Handlers }) {
   if (section.block === 'harness' || section.block === 'harness-head') {
     return (
@@ -459,6 +495,8 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-link' && section.project !== undefined ? <ProjectLinkBlock links={view.links} project={section.project} on={on} /> : null}
+          {section.block === 'join' ? <JoinBlock joins={state.catalog()} on={on} /> : null}
+          {section.block === 'environment' && view.machine !== null ? <EnvironmentRow machine={shownMachine(state, view.machine())} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}

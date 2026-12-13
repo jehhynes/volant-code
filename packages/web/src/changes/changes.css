@@ -366,6 +366,8 @@
    the operator has not seen, the branch dim, then the uncommitted files as a badge, or `session` for the session's own folder. */
 .tree-item.worktree-row .tree-label { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; }
 .tree-item.worktree-row .worktree-name { overflow: hidden; text-overflow: ellipsis; }
+/* The machine REPOSITORIES names while two or more run the open project: its icon and name, in the tree's own case and weight. */
+.repos-machine { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); margin-left: calc(var(--vc-space) * 2); font-size: var(--vc-text-secondary); font-weight: normal; letter-spacing: normal; color: var(--vc-muted); }
 .worktree-branch { display: inline-flex; align-items: center; gap: var(--vc-gap-tight); min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--vc-text-secondary); color: var(--vc-muted);
   & .codicon { font-size: var(--vc-icon); }
 }

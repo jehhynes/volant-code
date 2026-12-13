@@ -6,6 +6,7 @@
 import { launchedId } from '@volant/domain/harnesses/models';
 import type { ModelPreference } from '@volant/shared/models';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
+import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { HarnessDescriptor, HarnessList, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
@@ -176,6 +177,8 @@ export type NewSessionCover = ReturnType<typeof newSessionCover>;
 export interface NewSessionPlace {
   readonly address: string;
   readonly name: string;
+  /** The icon the environment shows for itself; the default when left out. */
+  readonly icon?: EnvironmentIcon;
 }
 
 /** What the draft reads and commands. */

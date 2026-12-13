@@ -62,6 +62,8 @@ export interface PageRoutes {
   access: PageAccess;
   /** This environment's ID, which `/page/ping` and a page's pairing answer. */
   environment?(): string;
+  /** This environment's icon, which `/page/ping` answers. */
+  icon?(): string;
   /** The remote hosts and logins the page is served to through `tailscale serve`; none without it. */
   remote?(): RemoteAccess;
   /** A file of the page itself, by its name under `/page/`, `index.html` for the page; null for none. */
@@ -189,10 +191,11 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const streamRoutes = new Map<string, StreamHandler>();
   const controlRoutes = new Map<string, RouteHandler & { route: ControlRoute<unknown, unknown> }>();
   /** This environment's ID for the ping, left out before the store gave one. */
-  const environmentOf = (): { environment?: string } => {
+  const environmentOf = (): { environment?: string; icon?: string } => {
     const id = page?.environment?.() ?? null;
+    const icon = page?.icon?.() ?? null;
 
-    return id === null ? {} : { environment: id };
+    return { ...(id === null ? {} : { environment: id }), ...(icon === null ? {} : { icon }) };
   };
   const pageRoutes = page === undefined ? [] : [
     handleRoute(PAGE_PING, (_input, { page: caller }) => ({ status: 200, body: { build: options.build ?? '', signedIn: caller!.signedIn, ...environmentOf(), protocol: PROTOCOL, local: caller!.local, ...(caller!.off === true ? { deviceOff: true } : {}) } })),

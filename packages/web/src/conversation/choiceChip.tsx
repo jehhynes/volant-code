@@ -1,6 +1,7 @@
 // A composer draft's chip that chooses one value: a menu of radio rows on a desktop, a sheet on a phone (startDraft.tsx, continueDraft.tsx,
 // newSessionChips.tsx).
 import { useState } from 'preact/hooks';
+import type { VNode } from 'preact';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { Menu } from '../shell/menu.js';
@@ -13,6 +14,8 @@ export interface ChipValue {
   readonly disabled?: string;
   /** Whether a separator goes before it, as before New session's schedules. */
   readonly separated?: boolean;
+  /** Its own icon, as an environment's, drawn before its label and on the chip while it is chosen. */
+  readonly icon?: VNode;
 }
 
 /**
@@ -22,6 +25,7 @@ export interface ChipValue {
 export function ChoiceChip(props: { name: string; icon: string; action: string; values: readonly ChipValue[]; chosen: string | null; frozen: boolean; onChoose(value: string | null): void }) {
   const { name, icon, action, values, chosen, frozen, onChoose } = props;
   const shownLabel = values.find((one) => one.value === chosen)?.label ?? chosen ?? '';
+  const shownIcon = values.find((one) => one.value === chosen)?.icon ?? <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>;
   const [sheet, setSheet] = useState(false);
   const rows = (close: () => void) =>
     values.map((one) => [
@@ -40,6 +44,7 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
         }}
       >
         <span class="menu-gutter" aria-hidden="true">{one.value === chosen ? <span class="codicon codicon-check"></span> : null}</span>
+        {one.icon ?? null}
         <span class="title">{one.label}</span>
         {one.note === null && one.disabled === undefined ? null : <span class="menu-note">{one.disabled ?? one.note}</span>}
       </button>,
@@ -49,7 +54,7 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
     return (
       <>
         <button type="button" class="bar-dropdown start-chip" aria-label={name} aria-haspopup="dialog" aria-expanded={sheet} disabled={frozen} data-action={action} title={`${name}: ${shownLabel}`} onClick={() => setSheet(true)}>
-          <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+          {shownIcon}
           <span class="start-chip-text">{shownLabel}</span>
           <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
         </button>
@@ -70,7 +75,7 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
       class="menu-anchor start-choice"
       button={(open, toggle) => (
         <button type="button" class={`bar-dropdown start-chip${open ? ' open' : ''}`} aria-label={name} aria-haspopup="menu" aria-expanded={open} disabled={frozen} data-action={action} title={`${name}: ${shownLabel}`} onClick={(event) => toggle(event)}>
-          <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+          {shownIcon}
           <span class="start-chip-text">{shownLabel}</span>
           <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
         </button>

@@ -2,8 +2,8 @@
 // paired device. The page owns its stream: it closes it on any error and opens a new one with backoff, never leaving it to the browser's own
 // reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped server behave the same. It never reloads the page.
 
-import { PAGE_PING, PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
-import type { PagePing } from '@volant/shared/routes/pageRoutes';
+import { environmentIcon, PAGE_PING, PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
+import type { EnvironmentIcon, PagePing } from '@volant/shared/routes/pageRoutes';
 import { credentialsOf, environmentUrl } from './environment.js';
 import type { Environment } from './environment.js';
 
@@ -85,6 +85,8 @@ export class Connection {
   deviceOff = false;
   /** The environment's ID as its server last gave it; null before it answered. */
   environmentId: string | null = null;
+  /** The environment's icon as its server last gave it, kept while it is not reached; the default before it answered. */
+  icon: EnvironmentIcon = 'vm';
   /** The capabilities the server's protocol names, such as `start-elsewhere`, as of its last ping; none before one. */
   capabilities: readonly string[] = [];
   #source: Stream | null = null;
@@ -349,6 +351,12 @@ export class Connection {
       }
 
       this.environmentId = answer.environment ?? null;
+
+      if (environmentIcon(answer.icon) !== this.icon) {
+        this.icon = environmentIcon(answer.icon);
+        this.deps.changed();
+      }
+
       this.deviceOff = answer.signedIn === false && answer.deviceOff === true;
 
       const capabilities = answer.protocol?.capabilities ?? [];

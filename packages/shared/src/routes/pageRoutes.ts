@@ -1,5 +1,6 @@
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { DownloadRoute, PublicReadRoute, Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, integerSchema, objectOf, oneOf, stringSchema, type Schema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, isObject, objectOf, oneOf, stringSchema, type Schema } from './schema.js';
 
 /**
  * The protocol a page and an environment speak (docs/multi-environment.md § The page and its environments): each side states its own version,
@@ -29,11 +30,20 @@ export function protocolFit(page: Protocol, environment: Protocol | null): 'fits
   return page.version < environment.oldest ? 'page' : 'fits';
 }
 
+/** The icons an environment may show for itself, chosen in its Settings: codicons `vm` (Computer), the default, then Lucide's. */
+export const ENVIRONMENT_ICONS = ['vm', 'laptop', 'monitor', 'server', 'cloud', 'house'] as const;
+export type EnvironmentIcon = (typeof ENVIRONMENT_ICONS)[number];
+
+/** An environment's icon as a page reads it: one it does not know, or none from an older server, is the default. */
+export const environmentIcon = (value: unknown): EnvironmentIcon => (ENVIRONMENT_ICONS as readonly unknown[]).includes(value) ? (value as EnvironmentIcon) : 'vm';
+
 export interface PagePing {
   build: string;
   signedIn: boolean;
   /** The environment's ID (step 1), and its protocol; absent from a server older than both. */
   environment?: string | undefined;
+  /** The environment's icon; absent from an older server. */
+  icon?: string | undefined;
   protocol?: Protocol | undefined;
   /** The request came from the environment's own computer, which may pair devices and open VS Code. */
   local?: boolean | undefined;
@@ -45,7 +55,7 @@ export const PAGE_PING = {
   method: 'GET',
   path: '/page/ping',
   input: objectOf({}),
-  response: objectOf<PagePing>({ build: stringSchema, signedIn: booleanSchema, environment: absentOr(stringSchema), protocol: absentOr(protocolSchema), local: absentOr(booleanSchema), deviceOff: absentOr(booleanSchema) }),
+  response: objectOf<PagePing>({ build: stringSchema, signedIn: booleanSchema, environment: absentOr(stringSchema), icon: absentOr(stringSchema), protocol: absentOr(protocolSchema), local: absentOr(booleanSchema), deviceOff: absentOr(booleanSchema) }),
   access: { scope: 'none', localOnly: false, cookie: 'optional' },
   cache: 'no-store',
   timeoutMs: 5_000,
@@ -69,6 +79,16 @@ export const PAGE_PAIR_PAGE = {
   access: { scope: 'none', localOnly: false },
   timeoutMs: 10_000,
 } satisfies Route<{ code: string }, PagePaired, 'POST'>;
+
+/** Sets the icon every device shows for this environment. */
+export const ENVIRONMENT_ICON: Route<{ icon: EnvironmentIcon }, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-environment-icon`,
+  input: expecting(`Expected {pageKey, icon}, one of ${ENVIRONMENT_ICONS.join(', ')}.`, objectOf<{ icon: EnvironmentIcon }>({ icon: oneOf(...ENVIRONMENT_ICONS) })),
+  response: { parse: (value) => (isObject(value) && value['done'] === true ? { value: { done: true } } : { error: 'Expected {done}.' }) },
+  access: { localOnly: false, scope: 'page' },
+  timeoutMs: COMMAND_MS,
+};
 
 const shortcutBrowser = oneOf('chrome', 'edge');
 const shortcutInstallation = oneOf('standard', 'user', 'program-files', 'program-files-x86');

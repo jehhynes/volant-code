@@ -13,6 +13,7 @@ import { isPhone } from '../shell/layout.js';
 import { Menu } from '../shell/menu.js';
 import { samePath } from '@volant/domain/git/repo';
 import type { NewSessionApi, NewSessionForm } from './newSession.js';
+import { MachineIcon } from '../connection/machineIcon.js';
 
 /** How a first message runs: an interactive session now, a task when there is room, or a task that waits for Start. */
 export type RunAs = 'now' | 'queue' | 'wait';
@@ -168,7 +169,7 @@ export function NewSessionChips({ session, form, frozen, text }: { session: NewS
   const harness = session.harnessOf(form);
   const base = listed?.base ?? '';
   const modes = listed?.modes[harness];
-  const environments: ChipValue[] = places.map((one) => ({ value: one.address, label: one.name, note: null }));
+  const environments: ChipValue[] = places.map((one) => ({ value: one.address, label: one.name, note: null, icon: <MachineIcon icon={one.icon ?? 'vm'} /> }));
 
   // A kept environment the page no longer reaches still names the chip, so another can be chosen.
   if (!places.some((one) => one.address === address)) environments.push({ value: address, label: session.nameOf(address), note: null, disabled: 'Not reached now' });

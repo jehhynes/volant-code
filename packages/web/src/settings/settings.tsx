@@ -6,6 +6,8 @@ import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
 import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
+import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import type { Machine } from '../connection/machineIcon.js';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';
@@ -19,7 +21,7 @@ import { NO_LINKS } from './pages/links.js';
 import { LINK_CODE, LINK_FORGET, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
-import { managedHere } from './pages/projects.js';
+import { managedHere, type ProjectJoin } from './pages/projects.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
@@ -58,6 +60,13 @@ export interface SettingsDeps {
     set(scheme: BackgroundScheme, file: File): Promise<string | null>;
     remove(scheme: BackgroundScheme): Promise<string | null>;
   };
+  /**
+   * The page's own environment as Sessions' This environment row shows it, and keeping the icon chosen for it, which gives why it was not kept,
+   * or null; left out, the row is not drawn.
+   */
+  machine?: { get(): Machine; setIcon(icon: EnvironmentIcon): Promise<string | null> };
+  /** The projects other environments the page reaches run, which a machine with no project may join; none when left out. */
+  catalog?(): readonly ProjectJoin[];
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -109,7 +118,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND() };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -462,6 +471,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (state === null) {
       state = new EditorState(config, isLocal());
+      state.catalog = () => deps.catalog?.() ?? [];
     } else {
       state.refresh(config);
     }
@@ -710,6 +720,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
         // Removing the last project the file did not hold leaves the file as it was.
         change(isObject(rest['projects']) && Object.keys(rest['projects']).length === 0 && !Object.hasOwn(saved, 'projects') ? setAt(rest, 'projects', undefined) : rest, SESSIONS_PAGE);
+        break;
+      }
+      case 'join-project': {
+        const join = state?.catalog().find((one) => one.key === pressed.argument);
+
+        // A key in another form, or one the file holds, is not joined.
+        if (join !== undefined && state?.entryNameError('projects', join.key) === null) {
+          change(setAt(value, `projects.${join.key}`, { name: join.name, managedBy: { ...join.managedBy } }), `project:${join.key}`);
+        }
         break;
       }
       case 'manage-here':
@@ -1059,6 +1078,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       state.setDraft(setAt(value, path, Object.keys(next).length === 0 ? undefined : next));
       edited();
+    },
+    setEnvironmentIcon: (icon) => {
+      view.machineError = null;
+      void deps.machine?.setIcon(icon).then((error) => {
+        view.machineError = error;
+        draw();
+      });
     },
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
     pair: () => void devices({ pair: true }),

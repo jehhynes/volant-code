@@ -701,8 +701,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   }
 
   pageEvents.register(questions);
-  // Each stream's `hello` names this environment, so a page keeps its work items under its ID.
-  pageEvents.register({ hello: () => ({ environment: environment.id }) });
+  // Each stream's `hello` names this environment, so a page keeps its work items under its ID, and gives its icon.
+  pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon() }) });
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
   // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
@@ -749,6 +749,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       recorded,
       snapshot: () => services.snapshot(),
       environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom }),
+      setIcon: (icon) => store.environment.setIcon(icon),
     }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
@@ -873,7 +874,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     routes,
     activity,
-    ...pageApp({ access: store.access, link, environment: () => environment.id, now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+    ...pageApp({ access: store.access, link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), now }),
     busy: () => store.sessions.activeSessions().length > 0,

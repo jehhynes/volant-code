@@ -343,7 +343,7 @@ describe('the dialogs over the page', () => {
     const post = async () => ({ status: 200, body: {} });
     const signal = new AbortController().signal;
     const dialogs = headerDialog(store);
-    const props = { dialogs, newSession: {} as unknown as NewSession, restart: restartHolder(store, post, dialogs), header: null, local: true, environmentsDialog: {} as unknown as EnvironmentsDialog, environments: {} as unknown as PageEnvironments };
+    const props = { dialogs, newSession: {} as unknown as NewSession, restart: restartHolder(store, () => post, dialogs), header: null, local: true, environmentsDialog: {} as unknown as EnvironmentsDialog, environments: {} as unknown as PageEnvironments };
 
     for (const kind of tools) {
       dialogs.open(kind);

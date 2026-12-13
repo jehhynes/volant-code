@@ -5,9 +5,10 @@ import { fixedPage } from '../settingsPage.js';
 /** The page Settings opens on, and shows after a page's own entry is removed. */
 export const SESSIONS_PAGE = 'sessions';
 
-/** The Sessions page: how many sessions run at once, whether queued work starts by itself, and where artifacts go. */
+/** The Sessions page: this environment's name and icon, how many sessions run at once, whether queued work starts by itself, and where artifacts go. */
 function sessionsFields(): Section[] {
   return [
+    { heading: '', block: 'environment', fields: [] },
     {
       heading: '',
       fields: [declaredAt(SESSIONS_FIELDS, 'sessions', 'concurrency'), declaredAt(SESSIONS_FIELDS, 'sessions', 'autoStart'), declaredAt(SESSIONS_FIELDS, 'sessions', 'artifactsFolder')],

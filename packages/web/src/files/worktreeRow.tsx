@@ -4,14 +4,17 @@ import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { Ref, VNode } from 'preact';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
+import { MachineIcon } from '../connection/machineIcon.js';
+import type { Machine } from '../connection/machineIcon.js';
 import { isOpen } from './repositoryModel.js';
 import type { TreeChoices } from './repositoryModel.js';
 import { ToggleRow, TreeRow } from './repositoryTree.js';
 
-/** The worktrees a work item's tabs choose among, the one they show, and choosing another. */
+/** The worktrees a work item's tabs choose among, the one they show, the machine they are on while it needs naming, and choosing another. */
 export interface WorktreeChoice {
   readonly rows: readonly WorktreeRow[];
   readonly selected: string | null;
+  readonly machine?: Machine | null;
   choose(path: string): void;
 }
 
@@ -128,7 +131,26 @@ export function RepositoriesSection({ state }: { state: TreeChoices }): VNode | 
   return (
     <>
       <div class="tree-section-head" data-section="repos">
-        <ToggleRow depth={0} rowKey="repos" open={open} label="REPOSITORIES" sub={String(choice.rows.length)} className="section" />
+        <ToggleRow
+          depth={0}
+          rowKey="repos"
+          open={open}
+          label={
+            choice.machine == null ? (
+              'REPOSITORIES'
+            ) : (
+              <>
+                REPOSITORIES
+                <span class="repos-machine" title={`On ${choice.machine.name}`}>
+                  <MachineIcon icon={choice.machine.icon} />
+                  {choice.machine.name}
+                </span>
+              </>
+            )
+          }
+          sub={String(choice.rows.length)}
+          className="section"
+        />
       </div>
       {!open ? null : (
         <div class="tree-section repos-section" role="group" aria-label="Repositories">

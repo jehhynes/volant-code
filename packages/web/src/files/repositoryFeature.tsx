@@ -20,6 +20,7 @@ import { ALL_CHANGES } from './repositoryModel.js';
 import { ITEM_ROUTES } from './repoTarget.js';
 import { worktrees, WORKTREES_POLL_MS } from './worktrees.js';
 import type { PanePorts } from './repositoryPane.js';
+import type { Machine } from '../connection/machineIcon.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -45,6 +46,8 @@ export interface RepositoryPorts {
   signal: AbortSignal;
   /** How often the Files tab's file on disk is read again while in view. */
   pollMs: number;
+  /** The machine that holds the work item, which REPOSITORIES names while two or more run the open project; null otherwise. */
+  machine?(): Machine | null;
 }
 
 /** The owners whose selectors the tabs read and whose commands they call, each passed whole. */
@@ -145,7 +148,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       const rows = list.get().rows;
 
       // The choice shows at once, while the tabs still show the worktree before until it has been read.
-      return rows === null ? null : { rows, selected: list.selected(), choose: (path) => void list.choose(path) };
+      return rows === null ? null : { rows, selected: list.selected(), machine: ports.machine?.() ?? null, choose: (path) => void list.choose(path) };
     },
   };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */

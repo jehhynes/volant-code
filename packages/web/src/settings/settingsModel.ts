@@ -7,7 +7,7 @@ import { DISPLAY } from './pages/display.js';
 import { EMBEDDED_BROWSER } from './pages/embeddedBrowser.js';
 import { HARNESSES, type HarnessesView, NO_HARNESSES } from './pages/harnesses.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
-import { PROJECTS } from './pages/projects.js';
+import { PROJECTS, type ProjectJoin } from './pages/projects.js';
 import { REPOS } from './pages/repos.js';
 import { SCHEDULES } from './pages/schedules.js';
 import { SESSIONS, SESSIONS_PAGE } from './pages/sessions.js';
@@ -83,6 +83,9 @@ export class EditorState {
 
   /** The key typed on the New project page, and whether Create was pressed, so an empty key shows its error. */
   newProject = { name: '', touched: false };
+
+  /** The projects other environments the page reaches run, which the New project page offers to join. */
+  catalog: () => readonly ProjectJoin[] = () => [];
 
   /** The project keys in the settings being edited, in file order. */
   get projectKeys(): string[] {

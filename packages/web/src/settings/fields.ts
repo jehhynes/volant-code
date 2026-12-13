@@ -42,7 +42,7 @@ export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  block?: 'devices' | 'links' | 'project-link' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head';
+  block?: 'devices' | 'links' | 'project-link' | 'join' | 'environment' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head';
   scheme?: BackgroundScheme;
   /** A `harness` block's harness. */
   harness?: string;

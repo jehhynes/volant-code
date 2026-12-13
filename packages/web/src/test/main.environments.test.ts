@@ -408,24 +408,69 @@ describe('a page that reaches two environments', () => {
     });
   });
 
-  it("reads Task Manager from the environment its switcher chooses, and draws the project switcher and each row's environment", async () => {
+  it("reads Task Manager from the environment its picker chooses, each with the icon its hello gave, and draws each row's environment", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop);
+    act(() => laptop.emit('hello', { key: 'k', icon: 'laptop' }));
+    await rendered();
     expect([...root.querySelectorAll('#list .row .row-environment')].map((one) => one.textContent)).toEqual(['laptop', 'This computer']);
     expect(root.querySelector('[data-action="project-switch"]')).toBeNull();
 
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
     await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list']));
+    expect(root.querySelector('[data-action="environment-switch"]')?.textContent).toBe('This computer');
 
-    const switcher = root.querySelector<HTMLSelectElement>('[data-action="environment-switch"]')!;
-
-    act(() => {
-      switcher.value = LAPTOP;
-      switcher.dispatchEvent(new Event('change'));
-    });
-    await rendered();
+    await click('[data-action="environment-switch"]');
+    expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => [one.textContent, one.getAttribute('aria-checked'), one.querySelector('.machine-icon')?.getAttribute('data-icon')])).toEqual([
+      ['This computer', 'true', 'vm'],
+      ['laptop', 'false', 'laptop'],
+    ]);
+    await click(`.environment-menu [data-value="${LAPTOP}"]`);
     await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list', `${LAPTOP}/v1/conversation/held-list`]));
+    expect(root.querySelector('[data-action="environment-switch"] .machine-icon')?.getAttribute('data-icon')).toBe('laptop');
+    page.close();
+  });
+
+  it("lists both environments' notices in the bell, each naming its machine, and sends each notice's × and action to its own environment", async () => {
+    answer = (url) => (url.endsWith('/page-notice-dismiss') ? Promise.resolve({ status: 200, body: { done: true } }) : url.endsWith('/page-holder-restart') ? Promise.resolve({ status: 200, body: { started: true } }) : undefined);
+    const { page, own, laptop } = await start();
+    const older = (text: string, detail: string) => ({ id: 'holder-older:b1', class: 'action' as const, text, at: 9_000, dismissible: true, action: { kind: 'holder-restart' as const, label: 'Restart and resume', confirm: { question: 'Restart open sessions?', detail, action: 'Restart' } } });
+    // The laptop manages the project, so the header's commands go there; each notice's go to its own environment.
+    const managed = { ...header('acme'), project: { key: 'acme', name: 'ACME', managedBy: 'env-b' } };
+
+    await hellos(own, laptop);
+    act(() => laptop.emit('hello', { key: 'k', icon: 'server' }));
+    act(() => own.emit('list', { header: { ...managed, notices: [older('Desk sessions run an older build.', 'desk-detail')] } }));
+    act(() => laptop.emit('list', { header: { ...managed, notices: [older('Laptop sessions run an older build.', 'laptop-detail')] } }));
+    await rendered();
+
+    expect(root.querySelector('.notice-bell')?.getAttribute('aria-label')).toBe('Notices: 2');
+    await click('.notice-bell');
+    const notices = () => [...root.querySelectorAll('.notice-panel .notice')];
+    expect(notices().map((one) => [one.querySelector('.notice-text')?.textContent, one.querySelector('.notice-machine')?.textContent, one.querySelector('.notice-machine .machine-icon')?.getAttribute('data-icon'), one.querySelector('[data-action="list-notice-action"]')?.textContent ?? null])).toEqual([
+      // Restart and resume runs on this computer only, so the laptop's notice offers none here.
+      ['Desk sessions run an older build.', 'This computer', 'vm', 'Restart and resume'],
+      ['Laptop sessions run an older build.', 'laptop', 'server', null],
+    ]);
+
+    act(() => notices()[1]!.querySelector<HTMLElement>('[data-action="list-notice-dismiss"]')!.click());
+    await rendered();
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-notice-dismiss')).map((one) => [one.url, one.body['id']])).toEqual([[`${LAPTOP}/v1/conversation/page-notice-dismiss`, 'holder-older:b1']]));
+
+    await click('.notice-panel [data-action="list-notice-action"]');
+    await click('[data-action="list-dialog-go"]');
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-holder-restart')).map((one) => [one.url, one.body['detail']])).toEqual([['/v1/conversation/page-holder-restart', 'desk-detail']]));
+    page.close();
+  });
+
+  it('draws no environment picker while one environment runs the open project', async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop, { own: 'acme', laptop: 'home' });
+    await click('.icon-strip [data-action="icon-strip-task-manager"]');
+    await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list']));
+    expect(root.querySelector('[data-action="environment-switch"]')).toBeNull();
     page.close();
   });
 
@@ -605,13 +650,8 @@ describe('a page that reaches two environments', () => {
     const { page, own, laptop } = await start();
     const worktreeTitles = () => [...root.querySelectorAll('[data-action="worktree-go-to"]')].map((one) => one.getAttribute('title'));
     const switchTo = async (address: string) => {
-      act(() => {
-        const switcher = root.querySelector<HTMLSelectElement>('[data-action="environment-switch"]')!;
-
-        switcher.value = address;
-        switcher.dispatchEvent(new Event('change'));
-      });
-      await rendered();
+      await click('[data-action="environment-switch"]');
+      await click(`.environment-menu [data-value="${address}"]`);
     };
 
     await hellos(own, laptop);

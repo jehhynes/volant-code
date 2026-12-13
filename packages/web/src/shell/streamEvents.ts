@@ -129,7 +129,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const link = own.link;
     const keyBefore = link.key();
 
-    if (data.type === 'hello') link.hello(data.key, data.environment);
+    if (data.type === 'hello') link.hello(data.key, data.environment, data.icon);
     list.apply(environment, data);
 
     // The page's look and its Settings are its own environment's.

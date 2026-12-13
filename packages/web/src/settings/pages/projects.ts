@@ -1,7 +1,52 @@
 import type { EnvironmentInfo, JsonObject } from '@volant/shared/routes/settingsRoutes';
 import { type Section, getAt, isObject, setAt } from '../fields.js';
+import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
+import { environmentName } from '../../connection/environment.js';
 import type { EditorState } from '../settingsModel.js';
 import { type PageButton, type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
+
+/**
+ * A project another environment the page reaches runs, which a machine with no project may join: its key, its name, its managing environment
+ * as `managedBy` names it (the address only while the page reaches it), and that environment's machine name.
+ */
+export interface ProjectJoin {
+  readonly key: string;
+  readonly name: string;
+  readonly managedBy: { readonly id: string; readonly address?: string };
+  readonly machine: string;
+}
+
+/** An environment as the catalog reads it: its address, whether it served the page, and its connection's ID and state. */
+interface CatalogEnvironment {
+  readonly environment: { readonly address: string; readonly own: boolean };
+  readonly link: { id(): string | null; connected(): boolean };
+}
+
+/**
+ * The projects the other environments the page reaches name in their list header, each once: its managing environment is the one its
+ * `managedBy` names, else the environment that reports it, and its address is where the page reaches that environment.
+ */
+export function projectJoins(environments: { all(): readonly CatalogEnvironment[] }, headerOf: (address: string) => PageHeader | null): ProjectJoin[] {
+  const found = new Map<string, ProjectJoin>();
+  const all = environments.all();
+
+  for (const one of all) {
+    const project = one.environment.own || !one.link.connected() ? null : (headerOf(one.environment.address)?.project ?? null);
+    const id = project?.managedBy ?? one.link.id();
+
+    if (project == null || id === null || found.has(project.key)) continue;
+
+    // An address only where the page reaches the manager now; one remembered for an environment not reached may be stale.
+    const manager = all.find((each) => !each.environment.own && each.link.connected() && each.link.id() === id) ?? null;
+
+    found.set(project.key, { key: project.key, name: project.name, managedBy: { id, ...(manager === null ? {} : { address: manager.environment.address }) }, machine: manager === null ? `environment ${id}` : environmentName(manager.environment) });
+  }
+
+  return [...found.values()];
+}
+
+/** What a joined project's page asks for: the project's sources, which Join does not copy. */
+export const JOINED_SOURCES = "Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.";
 
 const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together. Volant Code runs one project for now; it holds every source.';
 
@@ -46,7 +91,7 @@ function managerNote(state: EditorState, key: string): { note: string; stale: bo
     return { note: 'Managed by this environment.', stale: environment.address !== null && address !== environment.address };
   }
 
-  return { note: `Names environment ${id}${address === null ? '' : ` at ${address}`} as the managing one; for now this environment still polls and starts the project's work.`, stale: true };
+  return { note: `Managed by ${address === null ? `environment ${id}` : `${environmentName({ address })} (environment ${id})`}. ${JOINED_SOURCES}`, stale: true };
 }
 
 function sourcesNote(state: EditorState): string {
@@ -93,12 +138,15 @@ export const PROJECTS: SettingsPage = {
     }
 
     const { name: typed, touched } = state.newProject;
+    const joins = state.catalog();
 
     return {
       ...newPage('New project'),
       lede: LEDE,
       notes: copiedNotes(environment),
       details: environmentLines(environment),
+      // Join, while another environment the page reaches runs a project; only a machine with no project reaches this page.
+      sections: joins.length === 0 ? [] : [{ heading: 'Join a project another environment runs', advanced: false, summary: '', block: 'join', fields: [] }],
       newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens, fixed once created. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: typed === '' && !touched ? null : state.entryNameError('projects', typed.trim()) },
     };
   },

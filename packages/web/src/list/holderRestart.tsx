@@ -20,21 +20,24 @@ export function holderRestart(header: PageHeader | null): Extract<NoticeAction, 
 }
 
 interface Restart {
+  /** The address of the environment whose holder notice opened the dialog. */
+  readonly address: string | null;
   readonly busy: boolean;
   readonly error: string | null;
 }
 
-const READY: Restart = { busy: false, error: null };
+const READY: Restart = { address: null, busy: false, error: null };
 
-/** Adds the holderRestart slice to the store; `dialogs` shows the dialog. */
-export function restartHolder(store: Store, post: Post, dialogs: HeaderDialog) {
+/** Adds the holderRestart slice to the store; `post` gives the commands of the environment at an address, and `dialogs` shows the dialog. */
+export function restartHolder(store: Store, post: (address: string | null) => Post, dialogs: HeaderDialog) {
   const slice = store.own<'holderRestart', Restart>('holderRestart', READY);
 
   return {
     get: (): Restart => slice.get(),
     subscribe: slice.subscribe,
-    open: (): void => {
-      slice.set(READY);
+    /** Opens the dialog for the holder of the environment at `address`, whose notice asked. */
+    open: (address: string | null = null): void => {
+      slice.set({ ...READY, address });
       dialogs.open('holder');
     },
     /** Closes the dialog, unless the restart is on its way. */
@@ -44,11 +47,11 @@ export function restartHolder(store: Store, post: Post, dialogs: HeaderDialog) {
     /** Restart and resume: posts the detail the dialog showed; the dialog closes once the server takes it, and keeps its refusal. */
     go: async (detail: string): Promise<void> => {
       if (slice.get().busy) return;
-      slice.set({ busy: true, error: null });
+      slice.set({ ...slice.get(), busy: true, error: null });
 
-      const answer = await call(post, HOLDER_RESTART, { detail });
+      const answer = await call(post(slice.get().address), HOLDER_RESTART, { detail });
 
-      slice.set({ busy: false, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The server did not answer.') });
+      slice.set({ ...slice.get(), busy: false, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The server did not answer.') });
 
       if ('value' in answer && dialogs.shown() === 'holder') {
         dialogs.close();

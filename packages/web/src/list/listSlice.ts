@@ -1,7 +1,9 @@
 // The list slice: the list each environment sends the page, its groups of rows and its header, from each stream's `hello` and `list` events,
 // merged into the one list of the open project (docs/multi-environment.md § The page and its environments), and the row selectors other
 // features read. Only this module writes it.
-import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { SourceIcon, PageGroup, PageHeader, PageNotice, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import type { Machine } from '../connection/machineIcon.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
@@ -47,7 +49,18 @@ export interface ProjectChoice {
 /** One environment as the list reads it: its connection's locality, whether commands can go to it, and its ID. */
 export interface ListEnvironment {
   readonly environment: Environment;
-  readonly link: { local(): boolean; connected(): boolean; id(): string | null; capabilities?(): readonly string[] };
+  readonly link: { local(): boolean; connected(): boolean; id(): string | null; capabilities?(): readonly string[]; icon?(): EnvironmentIcon };
+}
+
+/**
+ * A notice of the bell, with the environment that sent it, by its address, whose commands its ×, Dismiss all and action go to; `local` when the
+ * page is on that environment's computer; and the machine it names, null while one environment runs the open project.
+ */
+export interface BellNotice {
+  readonly notice: PageNotice;
+  readonly address: string;
+  readonly local: boolean;
+  readonly machine: Machine | null;
 }
 
 /** The starts out to other environments (remoteStarts.ts), which withhold Start from their tickets' rows. */
@@ -173,6 +186,16 @@ export function listSlice(
     const open = openProject(all);
 
     return all.filter((one) => one.project.key === open);
+  };
+  /** The addresses of the environments whose last list named the open project, reached now or not, the page's own first. */
+  const projectEnvironments = (): readonly string[] => {
+    const open = openProject(reached());
+
+    return environments.all().flatMap((one) => {
+      const list = sent.get().lists.get(one.environment.address);
+
+      return list !== undefined && projectOf(one.environment, list.header).key === open ? [one.environment.address] : [];
+    });
   };
   /** The environment an environment's definition of the open project names as its manager: one that leaves it out names itself. */
   const namedBy = (one: ReturnType<typeof ofProject>[number]): string | null => one.list.header?.project?.managedBy ?? one.link.id();
@@ -314,6 +337,15 @@ export function listSlice(
     project: (): string | null => openProject(reached()),
     /** The addresses of the environments whose rows the list shows, the page's own first: with more than one, each row names its environment. */
     shownEnvironments: (): readonly string[] => ofProject().map((one) => one.environment.address),
+    /** The bell's notices: those of every environment of the open project the page reaches, the page's own first, each in its server's order. */
+    notices: (): readonly BellNotice[] => {
+      const all = ofProject();
+      const named = projectEnvironments().length >= 2;
+
+      return all.flatMap((one) => (one.list.header?.notices ?? []).map((notice) => ({ notice, address: one.environment.address, local: one.link.local(), machine: !named ? null : { name: environmentName(one.environment), icon: one.link.icon?.() ?? 'vm' } })));
+    },
+    /** The addresses of the environments whose last list named the open project, reached now or not, the page's own first. */
+    projectEnvironments: (): readonly string[] => projectEnvironments(),
     /**
      * The address of the open project's managing environment, whose header the list shows and on whose sources its toggles act; null while the
      * page reaches none that a definition names, when the header is the first environment's.

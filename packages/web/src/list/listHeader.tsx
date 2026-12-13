@@ -13,10 +13,10 @@ import { ConnectionDot } from '../connection/connectionView.js';
 import type { Settings } from '../settings/settings.js';
 import type { Toast } from '../shell/toast.js';
 import type { RestartHolder } from './holderRestart.js';
-import type { ListSlice } from './listSlice.js';
+import type { BellNotice, ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
 import { useHeaderFit } from './headerFit.js';
-import { bellShows, NoticeBell } from './noticeBell.js';
+import { NoticeBell } from './noticeBell.js';
 import { Menu } from '../shell/menu.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
@@ -239,7 +239,7 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
 
 export interface ListHeaderProps {
   /** The server's latest list header and list; the search takes a key of a listed row at once. */
-  list: Pick<ListSlice, 'get'>;
+  list: Pick<ListSlice, 'get' | 'notices'>;
   /** The connection's dot beside the title, and whether the page is this computer's, which offers Restart and resume. */
   connection: Pick<ConnectionSlice, 'dot' | 'local'>;
   now: number;
@@ -257,6 +257,10 @@ export interface ListHeaderProps {
   restart: RestartHolder;
   /** Posts a page command with the page key. */
   post: Post;
+  /** The commands of the environment at an address, which a bell notice's ×, Dismiss all and action go to. */
+  postAt(address: string): Post;
+  /** Shows the environment at an address in Task Manager, before a notice's Review opens it. */
+  showEnvironment(address: string): void;
   /** The page's toast, which shows why the header's action failed. */
   toast: Pick<Toast, 'refuse'>;
   /** Settings, which a notice opens. */
@@ -276,7 +280,7 @@ export interface ListHeaderProps {
  * is open. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
+export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
@@ -284,7 +288,6 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
   const focusNext = useRef<{ readonly current: HTMLElement | null } | null>(null);
   const { header } = list.get();
-  const local = connection.local();
   const refused = toast.refuse;
   const openSettings = (page?: string): void => settings.open(page);
   const sources = header?.sources ?? [];
@@ -310,7 +313,7 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
   };
   /** Sets auto-start for every device; the server's next list header shows the change. Whether the server took it. */
   const setAutoStart = (enabled: boolean): Promise<boolean> => command(() => call(post, AUTO_START_SET, { enabled }), 'Auto-start was not changed.');
-  const poll = (): void => void command(() => call(post, SOURCES_POLL, {}), 'The sources were not checked.');
+  const poll = (at: Post = post): void => void command(() => call(at, SOURCES_POLL, {}), 'The sources were not checked.');
   /** Opens Volant Code in the extension's host; why it could not shows in the toast. */
   const launchHost = (launch: () => Promise<string | null>): void => {
     refused(null);
@@ -318,13 +321,25 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
       if (error !== null) refused(error);
     });
   };
-  /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out. */
-  const dismiss = (id: string | null): void => void command(() => call(post, NOTICE_DISMISS, id === null ? { all: true } : { id }), 'The notice was not dismissed.');
-  const act = (action: NoticeAction): void => {
-    if (action.kind === 'holder-restart') restart.open();
+  /**
+   * The bell's × on a notice, at the environment that sent it, or Dismiss all, at each environment with a notice to dismiss: each server keeps
+   * it for every device and its next list leaves the notice out.
+   */
+  const dismiss = (one: BellNotice | null): void => {
+    const at = one === null ? [...new Set(list.notices().filter((entry) => entry.notice.dismissible).map((entry) => entry.address))] : [one.address];
+
+    for (const address of at) {
+      void command(() => call(postAt(address), NOTICE_DISMISS, one === null ? { all: true } : { id: one.notice.id }), 'The notice was not dismissed.');
+    }
+  };
+  /** A notice's action, on the environment that sent it. */
+  const act = (action: NoticeAction, address: string): void => {
+    if (action.kind === 'holder-restart') restart.open(address);
     else if (action.kind === 'settings') openSettings();
-    else if (action.kind === 'held') held.open();
-    else if (action.kind === 'poll') poll();
+    else if (action.kind === 'held') {
+      showEnvironment(address);
+      held.open();
+    } else if (action.kind === 'poll') poll(postAt(address));
   };
   /** Shows or hides the box, which takes the focus as it shows; hiding it clears the search and gives the focus back to Search. */
   const setSearch = (open: boolean): void => {
@@ -366,7 +381,7 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
           {/* Ends the header's left part: what follows keeps to the right (list.css). */}
           {header === null ? null : <AutoStartSwitch on={header.autoStart} set={setAutoStart} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
-          <NoticeBell header={header} local={local} now={now} act={act} dismiss={dismiss} />
+          <NoticeBell notices={list.notices()} now={now} act={act} dismiss={dismiss} />
           <button ref={toggleButton} type="button" class="icon search-toggle" data-action="list-search" aria-pressed={searched.open} title="Search" aria-label="Search" onClick={() => setSearch(!search.get().open)}>
             <span class="codicon codicon-search" aria-hidden="true"></span>
           </button>
