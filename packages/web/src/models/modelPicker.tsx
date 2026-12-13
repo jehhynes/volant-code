@@ -99,7 +99,7 @@ function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
       <HarnessMark harness={shown.harness} mark={text.harness?.mark} class="harness mp-mark" />
       <span class={`mp-closed-text${from === '' ? '' : ' inherited'}`}>
         {props.before === undefined ? null : <span class="mp-before">{props.before} → </span>}
-        {from}
+        {from === '' ? null : <span class="mp-from">{from}</span>}
         {unknown ? inherited!.label : text.model}
         {text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
         {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}

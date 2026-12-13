@@ -93,8 +93,8 @@
   @media (max-width: 600px) {
     /* A narrow screen gives the conversation its width: less padding round the timeline and the composer. */
     /* On a phone the composer is as wide as the screen and sits on its bottom edge, and the notes above it share its edges. Rather than keep a
-       strip as tall as the home indicator's inset below it, its footer's end buttons keep in from the screen's rounded corners by that inset,
-       less the side's own inset (0 in portrait), and its buttons sit 14 px up, just clear of the home indicator (5 px tall, 8 px above the edge),
+       strip as tall as the home indicator's inset below it, its footer's end buttons keep in from the screen's rounded corners by half that inset,
+       less the side's own inset (0 in portrait), which with the 14 px inside their 44 px targets keeps their icons clear of the corners, and its buttons sit 14 px up, just clear of the home indicator (5 px tall, 8 px above the edge),
        which lies under the footer's middle. */
     --vc-composer-pad: 0px;
   }
@@ -104,7 +104,7 @@
   &.drop-target .composer { outline: 2px dashed var(--vc-active); outline-offset: 2px; }
   @media (max-width: 600px) {
     & .composer { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-    & .composer-footer { padding-left: max(var(--vc-space), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(var(--vc-space), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(var(--vc-space), min(calc(var(--vc-space) * 3.5), env(safe-area-inset-bottom))); }
+    & .composer-footer { padding-left: max(var(--vc-space), calc((env(safe-area-inset-bottom) - env(safe-area-inset-left)) / 2)); padding-right: max(var(--vc-space), calc((env(safe-area-inset-bottom) - env(safe-area-inset-right)) / 2)); padding-bottom: max(var(--vc-space), min(calc(var(--vc-space) * 3.5), env(safe-area-inset-bottom))); }
   }
 }
 .composer { position: relative;
@@ -278,6 +278,13 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .start-strip-body { flex: 1 1 100%; box-sizing: border-box; max-height: min(180px, 30vh); overflow: auto; overscroll-behavior: contain; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-code-doc); }
 .start-strip-foot { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); }
 .start-strip-hint { flex: 1; min-width: 0; color: var(--vc-muted); }
+/* On a phone the footer's controls stay on one row, the model chip's text cut short with an ellipsis before the mic and Send give way; a start
+   draft keeps its own two rows (below). */
+:where(html.phone) .composer:not([data-draft-kind="start"], [data-draft-kind="change-start"], [data-draft-kind="pool-start"]) {
+  & .composer-footer { flex-wrap: nowrap; }
+  & .composer-controls { flex: 1 1 auto; min-width: 0; }
+  & .composer-end { flex: none; }
+}
 /* On a phone a start draft's chips scroll sideways in their row, and Start (or Change start…'s Save) takes the full width below them, naming where it starts. */
 :where(html.phone) .composer:is([data-draft-kind="start"], [data-draft-kind="change-start"], [data-draft-kind="pool-start"]) {
   & .composer-footer { flex-wrap: wrap; row-gap: var(--vc-space); }

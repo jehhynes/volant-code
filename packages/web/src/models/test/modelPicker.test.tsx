@@ -222,6 +222,18 @@ describe('ModelPicker', () => {
     expect(host.querySelector('.mp-sheet')).toBeNull();
   });
 
+  it("keeps an inherited value's prefix in its own span, which a phone's composer chip hides, while the sheet's inherited row names the harness's default and its model", () => {
+    vi.stubGlobal('screen', { width: 390, height: 844 });
+    window.innerWidth = 390;
+    show({ variant: 'chip', inherited: { label: "Claude's default", choice: { harness: 'claude', model: { id: 'claude-opus-5-5' } } } });
+
+    expect(host.querySelector('.mp-chip-field .mp-from')?.textContent).toBe("Claude's default: ");
+    expect(host.querySelector('.mp-chip-field .mp-closed-text')?.textContent).toMatch(/^Claude's default: Opus 5\.5/);
+    open();
+    expect(host.querySelector('.mp-sheet [data-inherit] .mp-name')?.textContent).toBe("Claude's default");
+    expect(host.querySelector('.mp-sheet [data-inherit] .mp-sub')?.textContent).toContain('Opus 5.5');
+  });
+
   it('offers Show all for the hidden models, and Manage harnesses and models… where the host can open Settings', () => {
     const manage = vi.fn();
 

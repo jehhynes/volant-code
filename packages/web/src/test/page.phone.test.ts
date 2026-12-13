@@ -46,9 +46,18 @@ describe('the page on a phone', () => {
     // No strip as tall as the home indicator's inset below the composer.
     expect(phone).toContain('#composer .composer { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }');
     expect(css).not.toMatch(/#composer[^{]*\{[^}]*padding-bottom: env\(safe-area-inset-bottom\)/);
-    expect(phone).toContain('#composer .composer-footer { padding-left: max(4px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(4px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(4px, min(14px, env(safe-area-inset-bottom))); }');
+    expect(phone).toContain('#composer .composer-footer { padding-left: max(4px, calc((env(safe-area-inset-bottom) - env(safe-area-inset-left)) / 2)); padding-right: max(4px, calc((env(safe-area-inset-bottom) - env(safe-area-inset-right)) / 2)); padding-bottom: max(4px, min(14px, env(safe-area-inset-bottom))); }');
     expect(phone).toContain('.session-note { border-left: none; border-right: none; border-radius: 0; }');
     expect(phone).not.toContain('off-conversation');
+  });
+
+  it("keeps the composer's controls on one row, the model chip's text cut short before the mic and Send give way, and leaves out an inherited value's prefix", () => {
+    const notStart = ':where(html.phone) .composer:not([data-draft-kind="start"], [data-draft-kind="change-start"], [data-draft-kind="pool-start"])';
+
+    expect(css).toContain(`${notStart} .composer-footer { flex-wrap: nowrap; }`);
+    expect(css).toContain(`${notStart} .composer-controls { flex: 1 1 auto; min-width: 0; }`);
+    expect(css).toContain(`${notStart} .composer-end { flex: none; }`);
+    expect(css).toContain(':where(html.phone) .mp-chip-field .mp-from { display: none; }');
   });
 
   it('runs every scroller to the bottom edge, padding the end of its content by the home indicator\'s inset unless a composer is below it', () => {

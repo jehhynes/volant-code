@@ -10,6 +10,8 @@
   &.inherited { color: var(--vc-muted); }
 }
 .mp-levels, .mp-in { color: var(--vc-muted); }
+/* On a phone the composer's chip leaves out an inherited value's "<harness>'s default: "; its muted text marks it inherited, and the sheet names it. */
+:where(html.phone) .mp-chip-field .mp-from { display: none; }
 .mp-warn { flex: none; color: var(--vc-warning); }
 .mp-before { color: var(--vc-muted); }
 .mp-lock { flex: none; font-size: var(--vc-icon-small); color: var(--vc-muted); }
