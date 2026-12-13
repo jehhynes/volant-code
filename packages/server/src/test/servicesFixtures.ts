@@ -473,7 +473,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     osHome: home,
     env: {},
     configDir,
-    config: new ConfigService({ configDir, harnesses, plugins: new PluginRegistry(home, undefined, []), recorded: () => store.work.defaultRepositories(), stored: () => store.work.reposBySource(), log }, cfg),
+    config: new ConfigService({ configDir, harnesses, plugins: new PluginRegistry(home, undefined, []), recorded: () => store.work.defaultRepositories(), log }, cfg),
     store,
     exec: cli.exec,
     git: cli.git,

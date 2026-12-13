@@ -3,7 +3,7 @@ import type { PageStateQueries } from '../db/pageState.js';
 import type { Snapshot } from './snapshot.js';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import { isClientTerminal } from '../sessions/held.js';
-import { errorNotices, movedNotices, setupNotices } from './rows.js';
+import { errorNotices, setupNotices } from './rows.js';
 
 /**
  * The list header's notices: one list the server sends every page, each notice by a stable ID, with the
@@ -241,7 +241,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 export function noticesOf(snapshot: Snapshot, now: number): { notices: Notice[]; info: InfoNotice[] } {
   const holder = holderNotices(snapshot);
 
-  return { notices: [...errorNotices(snapshot), ...movedNotices(snapshot), ...setupNotices(snapshot), ...linkNotices(snapshot, now), ...orphanNotices(snapshot.held ?? []), ...holder.notices], info: holder.info };
+  return { notices: [...errorNotices(snapshot), ...setupNotices(snapshot), ...linkNotices(snapshot, now), ...orphanNotices(snapshot.held ?? []), ...holder.notices], info: holder.info };
 }
 
 /** How long a notice waits unanswered before the bell says so. */

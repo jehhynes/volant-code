@@ -320,7 +320,7 @@ describe('createServerApp', () => {
   });
 
   it('serves actions and reports, refusing what does not apply', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await start();
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
@@ -521,7 +521,7 @@ describe('createServerApp', () => {
   });
 
   it('claims and releases an assignment through the HTTP route, refusing bad requests', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
     const url = 'https://github.com/o/r/issues/7';
     const source = { name: 'github', poll: async () => ({ tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: 'I:A', assigned: false }) };
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
@@ -551,7 +551,7 @@ describe('createServerApp', () => {
   });
 
   it("polls the sources that are on at the page's Refresh sources, and refuses when none is", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
     let polls = 0;
     const makeSource = () => ({ source: { name: 'github', poll: async () => (polls++, { tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }) } });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
@@ -570,7 +570,7 @@ describe('createServerApp', () => {
   });
 
   it('polls an enabled source without asking the code host about a linked pull request', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
     const poll = vi.fn(async () => ({ tickets: [] }));
     const makeSource = () => ({ source: { name: 'github', poll, keyOfBranch: () => null, context: async () => ({ context: '' }) } });
     const gh = vi.fn(async () => ({ error: 'Unexpected code host request' }));
@@ -616,7 +616,7 @@ describe('createServerApp', () => {
   });
 
   it("tells an open page's Settings to read again after a toggle, and not after a refused one", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { zoho: {} } });
     const app = await start();
     const frames: string[] = [];
     const configs = () => frames.filter((frame) => frame.includes('\nevent: settings-reloaded\n')).length;
@@ -629,7 +629,7 @@ describe('createServerApp', () => {
   });
 
   it('gives each source error with the settings path it names: a GitHub or Zoho key, a claimed board and a setup prompt', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: 'D:/git/app' }, zoho: { repoRoot: 'D:/support' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: {}, zoho: {} } });
     const app = await start();
     expect(await toggleSource(app, { name: 'github', kind: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });

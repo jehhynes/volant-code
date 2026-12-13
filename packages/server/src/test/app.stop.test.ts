@@ -77,7 +77,7 @@ function closing(app: { close(): Promise<void> | void }) {
 
 describe('stopping the server', () => {
   it('waits for a running source poll before it closes the store', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
     const lines: string[] = [];
     const poll = deferred();
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
@@ -156,7 +156,7 @@ describe('stopping the server', () => {
   });
 
   it('waits for a running triage, which the next server runs again', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '', triagePlaybook: 'triage:github' } }, playbooks: { 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { description: 'Build it', template: 'Build.' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: { triagePlaybook: 'triage:github' } }, playbooks: { 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { description: 'Build it', template: 'Build.' } } });
     const context = deferred();
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: gatedSource(Promise.resolve(), context.promise) }) } });
 
@@ -184,7 +184,7 @@ describe('stopping the server', () => {
   });
 
   it('waits for a running session start and records the started session', async () => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ sessions: { installHooks: true }, repos: [{ name: 'home', folder: temp.home }] });
     const started = deferred();
     const runner = fakeRunner({
       start: async (action) => {
@@ -241,7 +241,7 @@ describe('stopping the server', () => {
   });
 
   it('stops 30 seconds into a stop whose operation has not ended, naming it, and closes the store once it ends', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: '' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
     const lines: string[] = [];
     const poll = deferred();
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });

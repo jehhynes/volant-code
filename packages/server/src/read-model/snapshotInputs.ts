@@ -51,14 +51,12 @@ export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs
   };
 
   return () => {
-    const { settings, playbooks, settingsError, playbookErrors, repoMove } = deps.config();
+    const { settings, playbooks, settingsError, playbookErrors } = deps.config();
 
     return {
       settings,
       playbooks: [...playbooks],
-      // Settings loaded from memory because their moved file could not be written show why as the settings error.
-      settingsError: settingsError ?? (repoMove !== undefined && 'unwritten' in repoMove ? repoMove.unwritten : null),
-      reposMoved: repoMove !== undefined && 'written' in repoMove,
+      settingsError,
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
       enabled: [...deps.sources.enabled()],
       ...deps.sources.view(),

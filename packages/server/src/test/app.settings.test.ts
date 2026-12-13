@@ -180,7 +180,7 @@ describe('createServerApp', () => {
   it('reads, reloads and writes settings and playbooks in a configDir outside the Volant Code folder', async () => {
     const configDir = join(temp.home, 'repo', 'volant');
     mkdirSync(configDir, { recursive: true });
-    writeFileSync(join(configDir, 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } } }));
+    writeFileSync(join(configDir, 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } }));
     writeSettings({ sessions: { installHooks: false } });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
@@ -190,7 +190,7 @@ describe('createServerApp', () => {
 
     writeFileSync(
       join(configDir, 'settings.json'),
-      JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } }),
+      JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } }),
     );
     await until(() => ((app.services.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
 

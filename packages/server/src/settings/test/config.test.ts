@@ -237,17 +237,6 @@ describe('readSettingsFile', () => {
     write(settingsFile(), JSON.stringify({ web: { remoteHosts: ['old.tail.ts.net'], allowedHosts: ['new.tail.ts.net'] } }));
     expect(readSettingsFile(configDir(), BUILT_IN_HARNESSES).value).toEqual({ web: { allowedHosts: ['new.tail.ts.net'] } });
   });
-
-  it('leaves out a removed setting, so a file that does not load saves once corrected, at the version of its text', () => {
-    const text = JSON.stringify({ primaryRepo: 'acme/app', sessions: { concurrency: 'many' } });
-
-    write(settingsFile(), text);
-    const file = readSettingsFile(configDir(), BUILT_IN_HARNESSES);
-
-    expect(file).toMatchObject({ value: { sessions: { concurrency: 'many' } }, version: fileVersion(text), error: null });
-    expect(saveSettings(configDir(), { sessions: { concurrency: 3 } }, file.version, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS).errors).toEqual([]);
-    expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ sessions: { concurrency: 3 } });
-  });
 });
 
 describe('older settings keys', () => {

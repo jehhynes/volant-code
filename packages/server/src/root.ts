@@ -459,7 +459,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const log = (line: string, level?: LogLevel) => options.log(labelSessions(line, workItemOfSession(store.sessions)), level);
   const recorded = () => store.work.defaultRepositories();
   const tools = reportTools();
-  const config = await ConfigService.open({ configDir, harnesses, plugins, recorded, stored: () => store.work.reposBySource(), log });
+  const config = await ConfigService.open({ configDir, harnesses, plugins, recorded, log });
   const settings = () => config.current().settings;
   const codeHosts = options.codeHosts(() => settings().sources);
   const now = options.deps?.now ?? Date.now;

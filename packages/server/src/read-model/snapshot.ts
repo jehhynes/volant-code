@@ -36,8 +36,6 @@ export interface SnapshotInputs {
   playbooks: Array<[string, Playbook]>;
   settingsError: string | null;
   playbookErrors: Array<{ name: string; error: string }>;
-  /** Whether this server moved settings.json's repo roots into `repos`. */
-  reposMoved?: boolean;
   /** Sources the operator turned on. */
   enabled: string[];
   /** Sources being polled. */
@@ -189,8 +187,6 @@ export interface Snapshot {
   holder?: HolderState;
   /** Linked pull requests' and issues' states by their link's canonical key; absent with none read. */
   linkStates?: Record<string, LinkState>;
-  /** This server moved settings.json's repo roots into `repos`; absent otherwise. */
-  reposMoved?: true;
 }
 
 
@@ -415,7 +411,6 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
     ...(inputs.linkStates === undefined || inputs.linkStates.length === 0 ? {} : { linkStates: Object.fromEntries(inputs.linkStates) }),
-    ...(inputs.reposMoved === true ? { reposMoved: true as const } : {}),
   };
 }
 

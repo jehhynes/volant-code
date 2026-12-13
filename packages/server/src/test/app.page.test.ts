@@ -55,7 +55,7 @@ async function reopened() {
 
 describe('createServerApp', () => {
   it('searches Done rows before the Done list for the page', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await start();
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
@@ -84,7 +84,7 @@ describe('createServerApp', () => {
   });
 
   it('offers to open none of the sessions an earlier server ended or registered without a harness record', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const path = join(temp.home, '.volant', 'volant.db');
     const first = await reopened();
 
@@ -120,7 +120,7 @@ describe('createServerApp', () => {
   });
 
   it('creates one standalone session or task from the page and keeps its recent folders, the newest first', async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
     const other = join(temp.home, 'other');
     mkdirSync(other, { recursive: true });
     const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
@@ -153,7 +153,7 @@ describe('createServerApp', () => {
   });
 
   it('answers two overlapping New session requests with one operation ID with one work item', async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
     const session = { opId: 'one', folder: temp.home, harness: 'codex' };
     // The page retried before the first answer came: the second request starts before the first has answered, from the page reconnected.
@@ -175,7 +175,7 @@ describe('createServerApp', () => {
   });
 
   it('creates one work item for a New session or task request repeated after a lost answer, a reconnect and a server restart, and refuses its operation ID with other details', async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
     const session = { opId: 'one', folder: temp.home, harness: 'codex' };
     const task = { opId: 'two', folder: temp.home, harness: 'codex', prompt: 'Sweep the logs', run: 'wait' };
@@ -212,7 +212,7 @@ describe('createServerApp', () => {
   });
 
   it("starts New session in this work item… once for a request repeated after a reconnect and a server restart, and refuses its operation ID with other details", async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
     const page = app.page!.opened(false, false, 'sign-in-a');
 
@@ -246,7 +246,7 @@ describe('createServerApp', () => {
   });
 
   it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one", async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
@@ -271,7 +271,7 @@ describe('createServerApp', () => {
   });
 
   it("refuses the page's Resume of an ended session its harness cannot reach with the reason the harness's view gives", async () => {
-    writeSettings({ sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
     const app = await start();
     const page = app.page!.opened(false, false, 'sign-in-a');
 
@@ -292,7 +292,7 @@ describe('createServerApp', () => {
   });
 
   it("takes the page console's keys on the page's routes, refusing a session its harness shows no console for", async () => {
-    writeSettings({ sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
     const app = await start();
     const page = app.page!.opened(false, false, 'sign-in-a');
 
@@ -314,7 +314,7 @@ describe('createServerApp', () => {
   });
 
   it("opens the console on an earlier held session the page shows and types its keys into it, not the current one's", async () => {
-    writeSettings({ sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
 
     const live = (session: string): SessionEntry => ({ session, label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false });
     const typed: Array<[string, string, boolean | undefined]> = [];
@@ -389,7 +389,7 @@ describe('createServerApp', () => {
   });
 
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const opened: string[] = [];
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
@@ -423,7 +423,7 @@ describe('createServerApp', () => {
   });
 
   it("opens VS Code on the work item's window for the page with no command queued, and reads no draft outside the work item's folders", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const opened: CodeWindow[] = [];
     let fail: string | null = null;
     let late: string | null = null;
@@ -545,7 +545,7 @@ describe('createServerApp', () => {
   });
 
   it("names a stored approval's draft path by its artifact at the next start, which the row's Open report opens, and leaves a missing one a file", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const start = () => createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const first = await start();
 
@@ -600,7 +600,7 @@ describe('createServerApp', () => {
   });
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
@@ -650,7 +650,7 @@ describe('createServerApp', () => {
   });
 
   it("customizes the selected work item through its row's Customize… and Pin, refuses a sixth pin, and resets it, on every page's list", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
@@ -692,7 +692,7 @@ describe('createServerApp', () => {
   });
 
   it('shows an action registered at the composition root in its menu group and runs it on a row that offers it', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const ran: Array<{ ticket: string; text: string }> = [];
     // A plugin's action: offered on an unstarted work item only, it asks for a reason, and adds it as a comment through the flow.
     const archive = workAction<string>('acme-archive', {

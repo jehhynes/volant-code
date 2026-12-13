@@ -2,8 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { samePath } from '@volant/domain/git/repo';
-import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
-import { BUILT_IN_SOURCES, builtInSource } from '@volant/domain/sources/builtInSources';
+import { BUILT_IN_SOURCES } from '@volant/domain/sources/builtInSources';
 import { parsePlaybook, parsePlaybooks } from '@volant/domain/settings/playbook';
 import { parseSettings, withCurrentKeys } from '@volant/domain/settings/settings';
 import { TEMPLATE_VARIABLES, templateError, TRIAGE_VARIABLES } from '@volant/domain/settings/template';
@@ -18,9 +17,6 @@ import type { Result } from '@volant/shared/routes/schema';
 import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 import { hasCheckout } from '../sessions/sessionStarts.js';
-import { moveBackgroundLook } from './moveBackgroundLook.js';
-import { dropRemovedSettings } from './dropRemovedSettings.js';
-import { moveRepoRoots, withoutRepoRoots } from './moveRepoRoots.js';
 
 export interface Config {
   settings: Settings;
@@ -31,11 +27,6 @@ export interface Config {
   playbooks: Map<string, Playbook>;
   /** The playbooks left out, each invalid on its own. */
   playbookErrors: PlaybookError[];
-  /**
-   * Set once the server moved settings.json's repo roots into `repos`: `written`, or why the moved file could not be written, its settings in
-   * force from memory.
-   */
-  repoMove?: { written: true } | { unwritten: string };
 }
 
 
@@ -317,7 +308,7 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/** Reads settings.json for the settings editor, valid or not, with older keys under their current names and removed ones left out, so a save writes those. */
+/** Reads settings.json for the settings editor, valid or not, with older keys under their current names, so a save writes those. */
 export function readSettingsFile(configDir: string, harnesses: HarnessDeclarations): SettingsFile {
   const path = settingsPath(configDir);
   const text = readText(path);
@@ -328,10 +319,7 @@ export function readSettingsFile(configDir: string, harnesses: HarnessDeclaratio
   }
 
   try {
-    // A removed setting's key is left out, so a save, which a file that does not load needs, drops it.
-    const parsed: unknown = JSON.parse(text);
-
-    return { ...file, value: withCurrentKeys(dropRemovedSettings(parsed)?.value ?? parsed, harnesses) as Json };
+    return { ...file, value: withCurrentKeys(JSON.parse(text), harnesses) as Json };
   } catch (error) {
     return { ...file, value: null, error: `settings.json is not valid JSON: ${(error as Error).message}` };
   }
@@ -355,10 +343,7 @@ export function readSettingsText(configDir: string): SettingsText {
   }
 }
 
-/**
- * The plugin paths settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. Old repo roots are ignored here:
- * the plugins' repositories are needed to move them.
- */
+/** The plugin paths settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. */
 export function filePluginPaths(read: SettingsText, harnesses: HarnessDeclarations): string[] | null {
   if ('error' in read) {
     return null;
@@ -369,12 +354,7 @@ export function filePluginPaths(read: SettingsText, harnesses: HarnessDeclaratio
   }
 
   try {
-    // As the file loads once its old keys move, so a file that still holds them names its plugins.
-    const file: unknown = JSON.parse(read.text);
-
-    const looked = moveBackgroundLook(file)?.value ?? file;
-
-    return pluginPaths(withoutRepoRoots(dropRemovedSettings(looked)?.value ?? looked), harnesses);
+    return pluginPaths(JSON.parse(read.text), harnesses);
   } catch {
     return null;
   }
@@ -471,79 +451,4 @@ export function configOf(
   const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, harnesses, parsed.settings.models.default.harness);
 
   return { settings: sources.settings, settingsError: null, settingsWarnings: [...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
-}
-
-/** Each source's default repository as its kind describes it from settings.json's own keys, for a file the parse may still refuse. */
-function fileIdentities(file: unknown, plugins: PluginSet): Record<string, string> {
-  const sourcesIn = typeof file === 'object' && file !== null ? (file as { sources?: unknown }).sources : undefined;
-  const common = new Set(['enabled', 'repoRoot', ...SOURCE_FIELDS.map((field) => field.key)]);
-  const identities: Record<string, string> = {};
-
-  if (typeof sourcesIn !== 'object' || sourcesIn === null) {
-    return identities;
-  }
-
-  for (const [name, entry] of Object.entries(sourcesIn as Record<string, unknown>)) {
-    if (typeof entry !== 'object' || entry === null || builtInSource(name) !== null) {
-      continue;
-    }
-
-    const fields = entry as Record<string, unknown>;
-    const kind = typeof fields['kind'] === 'string' && fields['kind'] !== '' ? fields['kind'] : name;
-    const options = Object.fromEntries(Object.entries(fields).filter(([key]) => !common.has(key)));
-    const described = identityOf({ kind, options } as SourceSettings, plugins);
-
-    identities[name] = 'value' in described ? (described.value.defaultRepository?.repository ?? '') : '';
-  }
-
-  return identities;
-}
-
-/**
- * settings.json's text with the one background's Dim and Blur moved to the dark scheme's ({@link moveBackgroundLook}), removed settings dropped
- * ({@link dropRemovedSettings}) and its repo roots moved into `repos` ({@link moveRepoRoots}), formatted as a save writes it, with a line for
- * each moved or dropped key and whether repo roots moved; or why the repo roots are not moved, which a result that would not load is too; null
- * when the text holds no old key, or only the background's or removed ones in a file that would not load, whose parse then says why.
- */
-export function movedSettings(
-  read: SettingsText,
-  harnesses: HarnessDeclarations,
-  recorded: Readonly<Record<string, string>>,
-  plugins: PluginSet,
-  stored: Readonly<Record<string, readonly string[]>>,
-  home: string,
-): { text: string; lines: string[]; repos: boolean } | { refused: string } | null {
-  if ('error' in read || read.text === null) {
-    return null;
-  }
-
-  let file: unknown;
-
-  try {
-    file = JSON.parse(read.text);
-  } catch {
-    return null;
-  }
-
-  const look = moveBackgroundLook(file);
-  const dropped = dropRemovedSettings(look?.value ?? file);
-  const kept = dropped?.value ?? look?.value ?? file;
-  const moved = moveRepoRoots(kept, fileIdentities(file, plugins), stored, home);
-
-  if (moved !== null && 'refused' in moved) {
-    return { refused: `Repo roots were not moved to Settings › Repositories: ${moved.refused}` };
-  }
-
-  if (moved === null && look === null && dropped === null) {
-    return null;
-  }
-
-  const text = `${JSON.stringify(moved?.value ?? kept, null, 2)}\n`;
-  const loaded = configOf({ text }, harnesses, undefined, recorded, plugins);
-
-  if (loaded.settingsError === null) {
-    return { text, lines: [...(look?.lines ?? []), ...(dropped?.lines ?? []), ...(moved?.lines ?? [])], repos: moved !== null };
-  }
-
-  return moved === null ? null : { refused: `Repo roots were not moved to Settings › Repositories: ${loaded.settingsError}` };
 }
