@@ -1,5 +1,5 @@
-// The list header's New session draft's chips and note (newSession.ts): Environment, Folder, Harness and model with Runs as, and Run as with
-// each schedule's Run now; the note says what the draft is, what stops it and how it is going, with Cancel.
+// The list header's New session draft's chips and note (newSession.ts): Project while several are checked, Environment, Folder, Harness and model
+// with Runs as, and Run as with each schedule's Run now; the note says what the draft is, what stops it and how it is going, with Cancel.
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
@@ -14,6 +14,7 @@ import { Menu } from '../shell/menu.js';
 import { samePath } from '@volant/domain/git/repo';
 import type { NewSessionApi, NewSessionForm } from './newSession.js';
 import { MachineIcon } from '../connection/machineIcon.js';
+import { ProjectTile } from './projectSelector.js';
 
 /** How a first message runs: an interactive session now, a task when there is room, or a task that waits for Start. */
 export type RunAs = 'now' | 'queue' | 'wait';
@@ -138,10 +139,38 @@ function FolderChip({ session, form, frozen }: { session: NewSessionApi; form: N
 }
 
 /**
- * The chips: Environment first, since the folders and harnesses offered are that environment's, then Folder, Harness and model, and Run as; a
- * schedule's Run now, which runs in the managing environment, leaves Run as alone.
+ * The chips: Project first while several projects are checked, empty until chosen, with no other chip before it; then Environment, since the
+ * folders and harnesses offered are that environment's, then Folder, Harness and model, and Run as; a schedule's Run now, which runs in the
+ * managing environment, leaves Run as alone.
  */
 export function NewSessionChips({ session, form, frozen, text }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean; text: string }) {
+  const projects = session.projects();
+  const chip =
+    projects.length === 0 ? null : (
+      <ChoiceChip
+        name="Project"
+        icon="project"
+        action="new-project"
+        placeholder="Choose a project"
+        values={projects.map((one) => ({ value: one.key, label: one.name, note: null, icon: <ProjectTile project={one} size="menu" /> }))}
+        chosen={session.projectOf(form)}
+        frozen={frozen}
+        onChoose={(value) => value !== null && session.chooseProject(value)}
+      />
+    );
+
+  if (session.projectOf(form) === null) return chip;
+
+  return (
+    <>
+      {chip}
+      <ProjectChips session={session} form={form} frozen={frozen} text={text} />
+    </>
+  );
+}
+
+/** The chips after Project, once the draft has its project. */
+function ProjectChips({ session, form, frozen, text }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean; text: string }) {
   const places = session.places();
   const address = session.addressOf(form);
   const scheduled = form.schedule !== '';
@@ -217,6 +246,7 @@ export function NewSessionNote({ session, form, draft, text }: { session: NewSes
   const [asking, setAsking] = useState(false);
   const manager = session.manager();
   const address = session.addressOf(form);
+  const chosen = session.projectOf(form) !== null;
   const cancel = (
     <button type="button" class="session-resume" data-action="new-cancel" disabled={draft.phase === 'sending'} onClick={() => (text.trim() === '' ? session.discard() : setAsking(true))}>
       Cancel
@@ -248,7 +278,7 @@ export function NewSessionNote({ session, form, draft, text }: { session: NewSes
   if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention" buttons={cancel}>{draft.error ?? 'It was sent with no answer, so it may have been made.'}</NoteLine>;
 
   const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? session.problem(form);
-  const reading = form.schedule === '' && form.listed === null && form.failed === null;
+  const reading = chosen && form.schedule === '' && form.listed === null && form.failed === null;
   // A schedule runs in its own way, so the harness's warning is not for it.
   const warning = problem === null && !reading && form.schedule === '' ? session.warning(form) : null;
 
@@ -258,7 +288,7 @@ export function NewSessionNote({ session, form, draft, text }: { session: NewSes
         <span class="session-note-sentence">
           {form.schedule === ''
             ? 'New session. Kept on this device until you send it or cancel it.'
-            : `Runs ${form.schedule} in ${manager.name}, the managing environment, with its own playbook and folder.${text.trim() === '' ? '' : ' Your message is kept.'}`}
+            : `Runs ${form.schedule} in ${manager?.name ?? 'the managing environment'}, the managing environment, with its own playbook and folder.${text.trim() === '' ? '' : ' Your message is kept.'}`}
         </span>
       </NoteLine>
       {reading ? <NoteLine icon="loading" spin>{`Reading ${session.nameOf(address)}'s harnesses and folders…`}</NoteLine> : null}

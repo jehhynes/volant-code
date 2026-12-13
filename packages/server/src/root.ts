@@ -669,7 +669,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const listStream = new PageListStream(pageEvents, {
     list: listNow,
     header: (shown) => pageHeader(views().model, views().snapshot, notices.header(views().model.notices), settings(), shown),
-    projects: (groups) => projectCatalog(settings().projects, groups),
+    projects: (groups) => projectCatalog(settings(), groups),
     projectsOf: (key) => scopes.projectsOf(key),
     isPage: (key) => scopes.isPage(key),
   });
@@ -777,15 +777,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...linkCommands({ access: linkAccess, sender: linkSender, remote: () => remote.current(), managed }),
     ...newSessionRoutes({
       harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
-      folderRoots: (key) => {
-        const shown = scopes.projectsOf(key);
+      folderRoots: (project) => {
         const { repos, workItems } = views().snapshot;
 
-        return folderRootsOf(store.pageState.recentFolders(), { repos: repos.filter((repo) => repo.project === undefined || shown.includes(repo.project)), workItems: workItems.filter((item) => shown.includes(item.ticket.project)) });
+        return folderRootsOf(store.pageState.recentFolders(project), { repos: repos.filter((repo) => repo.project === undefined || repo.project === project), workItems: workItems.filter((item) => item.ticket.project === project) });
       },
       project: (key) => scopes.projectsOf(key)[0] ?? null,
       computerPlaces: computerPlaces(),
-      rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameSessionFolder),
+      rememberFolder: (project, folder) => store.pageState.rememberFolders(project, [folder], sameSessionFolder),
       operations: store.operations,
       actor: (key) => scopes.signInOf(key),
       now,

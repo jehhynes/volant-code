@@ -19,7 +19,7 @@ export const COMPOSER_DRAFTS = 'volant.composerDrafts';
  */
 export type DraftKind = 'reply' | 'new-session' | 'start' | 'continue' | 'new-work-item' | 'change-start' | 'pool-start';
 /**
- * What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`), a project's New session (`newWorkOwner`),
+ * What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`), the New session (`NEW_WORK_OWNER`),
  * or a pool ticket's start (`poolOwner`).
  */
 export type DraftTarget = { readonly item: string; readonly kind: Exclude<DraftKind, 'reply'> };
@@ -93,10 +93,8 @@ const write = (all: Record<string, unknown>, key: string, owner: KeptOwner): voi
   device.writeJson(COMPOSER_DRAFTS, all);
 };
 
-/** The owner the list header's New session draft of a project is kept by, one per project. */
-export function newWorkOwner(project: string): string {
-  return `new:${project}`;
-}
+/** The owner the list header's New session draft is kept by, one per device. */
+export const NEW_WORK_OWNER = 'new';
 
 /** The owner a pool ticket's start draft is kept by, from its row's key. */
 export function poolOwner(row: string): string {

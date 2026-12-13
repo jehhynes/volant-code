@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { NameFields } from './fieldRows.js';
 import { FieldRows } from './modelRow.js';
-import { type Field, type SectionView } from './fields.js';
+import { type Field, getAt, type SectionView } from './fields.js';
 import { FileBlock } from './pages/advanced.js';
 import { BackgroundBlock, type BackgroundView } from './pages/background.js';
 import { BrowserBlock } from './pages/browser.js';
@@ -16,11 +16,14 @@ import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
 import { LinksBlock, ProjectLinkBlock, type LinkState } from './pages/links.js';
 import { ReposBlock } from './pages/repos.js';
 import { EnvironmentRow } from './pages/environmentRow.js';
+import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
 import { environmentName } from '../connection/environment.js';
 import type { Machine } from '../connection/machineIcon.js';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { Table } from './pages/playbooks.js';
+import { ProjectTile } from '../list/projectSelector.js';
+import { Menu } from '../shell/menu.js';
 import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
 
@@ -74,6 +77,8 @@ export interface Handlers {
   answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project'): void;
   /** The new key typed in Rename key's dialog. */
   renameTyped(text: string): void;
+  /** Settings' project picker: Settings edits this project. */
+  pickProject(key: string): void;
   editCell(name: string, path: string, checked: boolean): void;
   /** A `repos` entry's name or folder as typed. */
   editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
@@ -223,7 +228,7 @@ export function renderSettingsSideNav(state: EditorState | null, view: View, on:
   return (
     <div class="settings-nav-pane" data-drill={view.drill} data-depth={view.navPath.length}>
       <nav class="settings-nav" aria-label="Settings pages">
-        {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
+        {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <NavBody state={state} view={view} on={on} />}
       </nav>
       {showBar ? <SettingsBar state={state} on={on} /> : null}
     </div>
@@ -287,7 +292,7 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
         </div>
         <div class="settings-body">
           <nav class="settings-nav" aria-label="Settings pages">
-            {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
+            {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <NavBody state={state} view={view} on={on} />}
           </nav>
           <div class="settings-page">
             <div class="settings-page-inner">
@@ -298,6 +303,76 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
         {state === null || !shown.shown ? null : <SettingsBar state={state} on={on} />}
         {renderSettingsAsk(view, on)}
       </div>
+    </div>
+  );
+}
+
+/** The navigation under Settings' project picker. */
+function NavBody({ state, view, on }: { state: EditorState; view: View; on: Handlers }) {
+  return (
+    <>
+      <ProjectPicker state={state} on={on} />
+      <Nav state={state} view={view} on={on} />
+    </>
+  );
+}
+
+/** A project's name in the settings being edited, else its key, as on a paired device, which reads no `projects`. */
+function projectName(state: EditorState, key: string): string {
+  const name = getAt(state.value ?? undefined, `projects.${key}.name`);
+
+  return typeof name === 'string' && name !== '' ? name : key;
+}
+
+/**
+ * The project picker at the top of the navigation: the project Settings edits, with its tile, its name and a chevron, opening a menu of the
+ * projects it offers. Nothing while it offers one.
+ */
+function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNode | null {
+  const choices = state.projectChoices;
+  const picked = state.project;
+
+  if (choices.length < 2 || picked === null) {
+    return null;
+  }
+
+  const name = projectName(state, picked);
+
+  return (
+    <div class="settings-project-picker">
+      <Menu
+        as="span"
+        class="menu-anchor"
+        button={(open, toggle) => (
+          <button type="button" class={`bar-dropdown${open ? ' open' : ''}`} data-action="settings-project" aria-haspopup="menu" aria-expanded={open} title={`Project: ${name}`} aria-label={`Project: ${name}`} onClick={(event) => toggle(event)}>
+            <ProjectTile project={{ key: picked, name }} size="menu" />
+            <span class="bar-dropdown-label">{name}</span>
+            <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
+          </button>
+        )}
+      >
+        {(close) => (
+          <div class="menu glass project-menu" role="menu" aria-label="Project">
+            {choices.map((key) => (
+              <button
+                type="button"
+                class="menu-row"
+                role="menuitemradio"
+                aria-checked={key === picked}
+                data-value={key}
+                onClick={() => {
+                  close(true);
+                  on.pickProject(key);
+                }}
+              >
+                <span class="menu-gutter" aria-hidden="true">{key === picked ? <span class="codicon codicon-check"></span> : null}</span>
+                <ProjectTile project={{ key, name: projectName(state, key) }} size="menu" />
+                <span class="title">{projectName(state, key)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Menu>
     </div>
   );
 }
@@ -497,7 +572,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-link' && section.project !== undefined ? <ProjectLinkBlock links={view.links} project={section.project} on={on} /> : null}
-          {section.block === 'join' ? <JoinBlock joins={state.catalog()} on={on} /> : null}
+          {section.block === 'join' ? <JoinBlock joins={joinable(state)} on={on} /> : null}
           {section.block === 'environment' && view.machine !== null ? <EnvironmentRow machine={shownMachine(state, view.machine())} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}

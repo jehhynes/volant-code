@@ -85,12 +85,15 @@ const listing = objectOf<FolderListing>({ path: stringSchema, parent: nullOr(str
  * Without `path`, the starting places; with one, its subfolders, or 400 with why the folder cannot be used. A paired device's page reaches only
  * the recent folders, listed repositories and worktrees.
  */
-export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListing> = {
+export const FOLDERS: Route<{ path: string | null; project?: string }, FolderPlaces | FolderListing> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-folders`,
-  input: expecting('Expected {pageKey, path?}.', objectOf<{ path: string | null }>({ path: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
+  input: expecting(
+    'Expected {pageKey, path?, project?}.',
+    objectOf<{ path: string | null; project?: string }>({ path: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) }, project: absentOr(stringSchema) }),
+  ),
   response: { parse: (value) => (isObject(value) && 'path' in value ? listing.parse(value) : places.parse(value)) },
-  access: { localOnly: false, scope: 'page', project: 'page' },
+  access: { localOnly: false, scope: 'page', project: { inProject: 'project' } },
   timeoutMs: COMMAND_MS,
 };
 
@@ -120,6 +123,8 @@ export type NewSession = {
   speed?: string;
   /** The model as chosen, which wins over `model` on a build that reads it: a pinned ID, its family's newest, or the harness's default. */
   modelRef?: ModelRef;
+  /** The project the work is made in; the page's first project when left out. */
+  project?: string;
 };
 
 export interface NewSessionMade {
@@ -137,7 +142,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
   input: expecting(
-    'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?}.',
+    'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?, project?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
       folder: stringSchema,
@@ -149,10 +154,11 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       effort: levelSchema,
       speed: levelSchema,
       modelRef: absentOr(modelRefSchema),
+      project: absentOr(stringSchema),
     }),
   ),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
-  access: { localOnly: false, scope: 'page', project: 'page' },
+  access: { localOnly: false, scope: 'page', project: { inProject: 'project' } },
   timeoutMs: COMMAND_MS,
 };
 

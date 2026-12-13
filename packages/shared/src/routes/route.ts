@@ -27,12 +27,12 @@ export interface Access {
 /**
  * What of a project's a `page` or `browse` route acts on, which the router checks against the projects the page shows
  * (docs/multi-environment.md § Projects). `machine`: nothing of a project's, as the machine's devices, its harnesses or its Settings. `page`:
- * the page's own project, which it creates in or acts on, as New session and the auto-start switch do; refused where this environment runs none
- * of the page's projects. Otherwise each key names the input field that holds a work item's ID (`workItem`), a session's (`session`), a
- * ticket's (`ticket`), a source's name (`source`), a schedule's (`schedule`) or a project's key (`key`), whose project must be one the page
- * shows.
+ * the page's own project; refused where this environment runs none of the page's projects. Otherwise each key names the input field that holds
+ * a work item's ID (`workItem`), a session's (`session`), a ticket's (`ticket`), a source's name (`source`), a schedule's (`schedule`) or a
+ * project's key (`key`), whose project must be one the page shows. `inProject` names the field of the project the route creates in or acts on,
+ * as New session and the auto-start switch do: it must be one this environment runs and the page shows; left out of the input, `page` applies.
  */
-export type ProjectInput = 'machine' | 'page' | { workItem?: string; session?: string; ticket?: string; source?: string; schedule?: string; key?: string };
+export type ProjectInput = 'machine' | 'page' | { workItem?: string; session?: string; ticket?: string; source?: string; schedule?: string; key?: string; inProject?: string };
 
 /**
  * What a route acts on. `none`: no page key, the page's sign-in being the whole access, as for opening the

@@ -52,7 +52,7 @@ describe('PageStateQueries', () => {
     page.setViewedFile(7, '', 'src/a.ts', 'h1', 10);
     page.setViewedFile(7, '', 'src/a.ts', 'c1', 11, 'b..c');
     page.setPagePref('sample', 'browser');
-    page.rememberFolders(['D:/acme/app'], (a, b) => a === b);
+    page.rememberFolders('acme', ['D:/acme/app'], (a, b) => a === b);
     expect(page.addExplorerFolder('D:/acme/app', 'out/reports', 12)).toBe(true);
     expect(page.addExplorerFolder('D:/acme/app', 'out/reports', 13)).toBe(false);
 
@@ -60,7 +60,7 @@ describe('PageStateQueries', () => {
     expect(page.viewedFiles(7, '')).toEqual(new Map([['src/a.ts', 'h1']]));
     expect(page.viewedFiles(7, '', 'b..c')).toEqual(new Map([['src/a.ts', 'c1']]));
     expect(page.pagePref('sample')).toBe('browser');
-    expect(page.recentFolders()).toEqual(['D:/acme/app']);
+    expect(page.recentFolders('acme')).toEqual(['D:/acme/app']);
     expect(page.explorerFolders('D:/acme/app')).toEqual(['out/reports']);
   });
 

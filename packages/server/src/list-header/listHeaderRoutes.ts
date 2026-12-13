@@ -45,7 +45,7 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
     }),
     // settings.json's reload puts the change in force and sends every page's list header.
     // The empty key, a page's while settings name no project, sets `sessions.autoStart`.
-    handleRoute(AUTO_START_SET, async ({ enabled }, { key }) => doneOr(await deps.setAutoStart(enabled, deps.projectsOf(key)[0] || null))),
+    handleRoute(AUTO_START_SET, async ({ enabled, project }, { key }) => doneOr(await deps.setAutoStart(enabled, (project ?? deps.projectsOf(key)[0]) || null))),
     handleRoute(SOURCES_POLL, async () => doneOr(deps.sources.pollNow())),
     handleRoute(NOTICE_DISMISS, async (input) => {
       const why = deps.notices.dismiss(deps.views().model.notices, 'id' in input ? input.id : null);

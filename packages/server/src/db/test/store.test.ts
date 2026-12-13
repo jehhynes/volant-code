@@ -900,19 +900,38 @@ describe('Store', () => {
     store.close();
   });
 
-  it('keeps the recent folders newest first, each once, up to RECENT_FOLDER_COUNT', () => {
+  it("keeps each project's recent folders newest first, each once, up to RECENT_FOLDER_COUNT", () => {
     const store = migrated.open();
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-    expect(store.pageState.recentFolders()).toEqual([]);
-    store.pageState.rememberFolders(['D:/a', 'D:/b'], same);
-    store.pageState.rememberFolders(['d:/B'], same);
-    expect(store.pageState.recentFolders()).toEqual(['d:/B', 'D:/a']);
-    store.pageState.rememberFolders(Array.from({ length: 12 }, (_, i) => `D:/f${i}`), same);
-    expect(store.pageState.recentFolders()).toHaveLength(RECENT_FOLDER_COUNT);
-    expect(store.pageState.recentFolders()[0]).toBe('D:/f0');
-    store.pageState.setPagePref('recentFolders', '{broken');
-    expect(store.pageState.recentFolders()).toEqual([]);
+    expect(store.pageState.recentFolders('acme')).toEqual([]);
+    store.pageState.rememberFolders('acme', ['D:/a', 'D:/b'], same);
+    store.pageState.rememberFolders('acme', ['d:/B'], same);
+    expect(store.pageState.recentFolders('acme')).toEqual(['d:/B', 'D:/a']);
+    expect(store.pageState.recentFolders('contoso')).toEqual([]);
+    store.pageState.rememberFolders('acme', Array.from({ length: 12 }, (_, i) => `D:/f${i}`), same);
+    expect(store.pageState.recentFolders('acme')).toHaveLength(RECENT_FOLDER_COUNT);
+    expect(store.pageState.recentFolders('acme')[0]).toBe('D:/f0');
+    store.pageState.setPagePref('recentFolders:acme', '{broken');
+    expect(store.pageState.recentFolders('acme')).toEqual([]);
+    store.close();
+  });
+
+  it("offers the recent folders kept before projects kept their own to a project with none, and moves a project's on Rename key", () => {
+    const store = migrated.open();
+    const same = (a: string, b: string) => a === b;
+
+    store.pageState.setPagePref('recentFolders', JSON.stringify(['D:/old']));
+    expect(store.pageState.recentFolders('acme')).toEqual(['D:/old']);
+    store.pageState.rememberFolders('acme', ['D:/new'], same);
+    expect(store.pageState.recentFolders('acme')).toEqual(['D:/new', 'D:/old']);
+    store.pageState.moveRecentFolders('acme', 'acme-shop');
+    expect(store.pageState.recentFolders('acme-shop')).toEqual(['D:/new', 'D:/old']);
+    expect(store.pageState.pagePref('recentFolders:acme')).toBeNull();
+    // A key a removed project left recent folders under takes none of them from a project that had none.
+    store.pageState.setPagePref('recentFolders:gone', JSON.stringify(['D:/removed']));
+    store.pageState.moveRecentFolders('acme', 'gone');
+    expect(store.pageState.pagePref('recentFolders:gone')).toBeNull();
     store.close();
   });
 

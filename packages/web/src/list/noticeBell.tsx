@@ -1,4 +1,4 @@
-// The list header's bell: the notices of every environment of the open project, each with its time, its machine while two or more run the
+// The list header's bell: the notices of every environment of a checked project, each with its time, its machine while two or more run the
 // project, its action and, where its server allows it, ×.
 import type { NoticeAction, PageNotice } from '@volant/shared/routes/listHeaderRoutes';
 import { timeAgo, timeAt } from '@volant/shared/time';

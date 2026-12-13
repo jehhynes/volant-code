@@ -112,6 +112,20 @@ describe("a page's projects", () => {
     expect(scopes.projectRefusal(key, 'page', {})).toEqual({ status: 403, body: { error: NO_PROJECT_HERE, code: 'out-of-scope' } });
   });
 
+  it('checks the project a creating route names: one this environment runs and the page shows; left out, as a route of the page\'s project', () => {
+    const { scopes, key } = scopesOf();
+    const declared = { inProject: 'project' };
+
+    scopes.bindProjects(key, ['acme', 'contoso']);
+    expect(scopes.projectRefusal(key, declared, { project: 'contoso' })).toBeNull();
+    expect(scopes.projectRefusal(key, declared, { project: 'home-lab' })).toEqual({ status: 403, body: { error: NO_PROJECT_HERE, code: 'out-of-scope' } });
+    expect(scopes.projectRefusal(key, declared, {})).toBeNull();
+    scopes.bindProjects(key, ['acme']);
+    expect(scopes.projectRefusal(key, declared, { project: 'contoso' })).toEqual({ status: 403, body: { error: OTHER_PROJECT, code: 'out-of-scope' } });
+    scopes.bindProjects(key, ['home-lab']);
+    expect(scopes.projectRefusal(key, declared, {})).toEqual({ status: 403, body: { error: NO_PROJECT_HERE, code: 'out-of-scope' } });
+  });
+
   it("says whether a work item is in one of the page's projects", () => {
     const { scopes, key } = scopesOf();
 

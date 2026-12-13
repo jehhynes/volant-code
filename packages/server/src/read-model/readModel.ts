@@ -205,12 +205,13 @@ export function pageProject(projects: Readonly<Record<string, ProjectSettings>>,
 
 /**
  * The projects this environment runs, as every page's menu lists them: each with whether a row of it is the operator's turn, which its stripe
- * says, as a needs-you alert does; the selector's amber dot shows it for a project the page does not show.
+ * says, as a needs-you alert does (the selector's amber dot shows it for a project the page does not show), and its auto-start, which the
+ * header's switch shows for several projects.
  */
-export function projectCatalog(projects: Readonly<Record<string, ProjectSettings>>, groups: readonly PageListGroup[]): ProjectEntry[] {
+export function projectCatalog(settings: Pick<Settings, 'projects' | 'sessions'>, groups: readonly PageListGroup[]): ProjectEntry[] {
   const waiting = new Set(groups.flatMap((group) => group.rows.filter((row) => row.stripe !== null).map((row) => row.project)));
 
-  return Object.keys(projects).map((key) => ({ ...pageProject(projects, key)!, waiting: waiting.has(key) }));
+  return Object.keys(settings.projects).map((key) => ({ ...pageProject(settings.projects, key)!, waiting: waiting.has(key), autoStart: autoStartOf(settings, key) }));
 }
 
 /** The groups of `groups` with only the rows of the projects `shown`. */

@@ -107,8 +107,8 @@ export const NO_SEARCH: Search = { open: false, query: '', filter: '', range: 0,
  * Adds the search slice to the store; `list` gives the rows whose keys the box takes at once, read as it is typed in; `post` asks the server for
  * older Done rows, and `signal` ends the search's timer with the page.
  */
-export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe'>, post: Post, now: () => number, signal: AbortSignal, targets?: () => readonly SearchTarget[]) {
-  /** The environments searched: the open project's, else the one `post` reaches. */
+export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe' | 'checked' | 'nameOf'>, post: Post, now: () => number, signal: AbortSignal, targets?: () => readonly SearchTarget[]) {
+  /** The environments searched: the checked projects', else the one `post` reaches. */
   const searched = (): readonly SearchTarget[] => targets?.() ?? [{ own: true, address: '', id: null, name: '', post }];
   const slice = store.own<'search', Search>('search', NO_SEARCH);
   const update = (change: Partial<Search>): void => slice.set({ ...slice.get(), ...change });
@@ -129,8 +129,8 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
   const repoSettings = (): string => {
     const header = list.get().header;
 
-    // The environments searched too: another project or an environment gone or back asks again.
-    return header === null ? '' : JSON.stringify([header.repos, searched().map((one) => one.address)]);
+    // The environments and projects searched too: another project checked, or an environment gone or back, asks again.
+    return header === null ? '' : JSON.stringify([header.repos, searched().map((one) => one.address), list.checked()]);
   };
   let named = repoSettings();
   const unsubscribe = list.subscribe(() => {
@@ -178,8 +178,10 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
     const rows = answers.flatMap((answer, at) => {
       const one = environments[at]!;
       const name = environments.length > 1 ? { environmentName: one.name } : {};
+      // With several projects checked, each row names its project, as the list's rows do.
+      const project = (row: PageRow) => (row.project === undefined || list.checked().length < 2 ? {} : { shownProject: { key: row.project, name: list.nameOf(row.project) } });
 
-      return 'failed' in answer ? [] : answer.value.rows.map((row): ListRow => (one.own ? { ...row, ...name } : { ...row, environment: one.address, environmentId: one.id ?? '', ...name }));
+      return 'failed' in answer ? [] : answer.value.rows.map((row): ListRow => (one.own ? { ...row, ...name, ...project(row) } : { ...row, environment: one.address, environmentId: one.id ?? '', ...name, ...project(row) }));
     });
 
     update({

@@ -40,15 +40,19 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
   const events: Array<Record<string, unknown>> = [];
   const created: Array<Record<string, unknown>> = [];
   const remembered: string[] = [];
+  const asked: string[] = [];
   const shown: Array<[string, number]> = [];
   const roots = { recent: [] as string[], repos: [] as Array<{ name: string; folder: string }>, worktrees: [] as string[] };
   let changed = 0;
   const store = migrated.open();
   const routes = newSessionRoutes({
     harnesses: () => HARNESSES,
-    folderRoots: () => roots,
+    folderRoots: (project) => {
+      asked.push(project);
+      return roots;
+    },
     computerPlaces: async () => ['/'],
-    rememberFolder: (folder) => remembered.push(folder),
+    rememberFolder: (project, folder) => remembered.push(`${project} ${folder}`),
     operations: store.operations,
     // Page keys k1 and k2 are one sign-in's, as a page reconnected under a new key is; no open page holds `gone`.
     actor: (key) => (key === 'gone' ? null : key === 'k3' ? 'sign-in-b' : 'sign-in-a'),
@@ -88,7 +92,7 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
     return handler.answer({ pageKey: page, ...body }, { key: page, remote: false, ...context }).then((reply) => declared(handler.route, reply));
   };
 
-  return { answer, page, events, created, remembered, shown, roots, store, changed: () => changed };
+  return { answer, page, events, created, remembered, asked, shown, roots, store, changed: () => changed };
 }
 
 describe("the New session form's routes", () => {
@@ -121,7 +125,7 @@ describe("the New session form's routes", () => {
     // Empty: a session now; the page shows it.
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, harness: 'codex', model: ' gpt-6.2-sol ' })).toEqual({ status: 200, body: { workItemId: 51, folder: realpathSync.native(folder), run: 'now' } });
     expect(created.at(-1)).toEqual({ kind: 'session', project: 'acme', folder: realpathSync.native(folder), harness: 'codex', model: { id: 'gpt-6.2-sol' }, prompt: null });
-    expect(remembered).toEqual([realpathSync.native(folder)]);
+    expect(remembered).toEqual([`acme ${realpathSync.native(folder)}`]);
     expect(shown).toEqual([[page, 51]]);
     expect(changed()).toBe(1);
     // A repeat, from the page reconnected under a new key too, answers the first; with other details it is refused; another sign-in's is its own.
@@ -147,7 +151,7 @@ describe("the New session form's routes", () => {
     // A task needs a message; bad fields, a harness that is not registered, a missing or relative folder and the flow's refusal create nothing.
     expect(await answer(NEW_SESSION.path, { opId: 's5', folder, harness: 'claude', prompt: ' ', run: 'wait' })).toEqual({ status: 400, body: { error: 'A task needs a first message.' } });
     for (const bad of [{ run: 'later' }, { model: ' ' }, { model: 'm'.repeat(201) }, { modelRef: { id: ' ' } }, { modelRef: 'opus' }, { modelRef: { follow: 'f'.repeat(201) } }, { effort: ' ' }, { effort: 'e'.repeat(41) }, { speed: 7 }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
-      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?}.', code: 'invalid-input' } });
+      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?, project?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     // A folder deleted after the form listed it, and a file, are each refused in the words a start and a resume use.
@@ -199,6 +203,22 @@ describe("the New session form's routes", () => {
     expect(levels).toHaveLength(2);
   });
 
+  it('makes the work, reads the folders and remembers the folder in the project the form names, else the page\'s first', async () => {
+    const { answer, created, remembered, asked } = setup();
+    const folder = join(dir, 'named');
+
+    mkdirSync(folder, { recursive: true });
+    expect(await answer(NEW_SESSION.path, { opId: 'p1', folder, harness: 'codex', project: 'contoso' })).toMatchObject({ status: 200 });
+    expect(created.at(-1)).toMatchObject({ kind: 'session', project: 'contoso' });
+    expect(remembered).toEqual([`contoso ${realpathSync.native(folder)}`]);
+    // The project keys a repeat, so the same opId with another project is another form's.
+    expect((await answer(NEW_SESSION.path, { opId: 'p1', folder, harness: 'codex', project: 'acme' })).status).toBe(409);
+
+    expect((await answer(FOLDERS.path, { project: 'contoso' })).status).toBe(200);
+    expect((await answer(FOLDERS.path, {})).status).toBe(200);
+    expect(asked).toEqual(['contoso', 'acme']);
+  });
+
   it('keeps a paired device to folders in the recent folders, repo roots and worktrees, and lists folders without dot folders, build output or links out', async () => {
     const { answer, created, roots } = setup();
     const root = join(dir, 'repo');
@@ -246,7 +266,7 @@ describe("the New session form's routes", () => {
     expect(((await answer(FOLDERS.path, { path: join(root, 'src') }, remote)).body as { parent: string }).parent).toBe(realpathSync.native(root));
     expect(await answer(FOLDERS.path, { path: outside }, remote)).toMatchObject({ status: 400 });
     expect(await answer(FOLDERS.path, { path: join(root, 'README.md') })).toMatchObject({ status: 400, body: { error: expect.stringContaining('not a folder') } });
-    expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, path?}.', code: 'invalid-input' } });
+    expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, path?, project?}.', code: 'invalid-input' } });
   });
 
   it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId", async () => {

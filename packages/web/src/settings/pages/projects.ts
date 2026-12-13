@@ -50,10 +50,13 @@ export function projectJoins(environments: { all(): readonly CatalogEnvironment[
   return [...found.values()];
 }
 
+/** The projects New project offers to join: those other environments run that the settings being edited do not name. */
+export const joinable = (state: Pick<EditorState, 'catalog' | 'projectKeys'>): ProjectJoin[] => state.catalog().filter((one) => !state.projectKeys.includes(one.key));
+
 /** What a joined project's page asks for: the project's sources, which Join does not copy. */
 export const JOINED_SOURCES = "Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.";
 
-const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together. Each of them names its project, and the list shows one project at a time.';
+const LEDE = "A project groups the sources, repositories, playbooks and schedules whose work shows together. Each of them names its project. Check several projects in the list's selector to show their work together; Settings then edits the project its picker shows.";
 
 function projectFields(state: EditorState, key: string): Section[] {
   const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
@@ -146,15 +149,15 @@ export const PROJECTS: SettingsPage = {
     }
 
     const { name: typed, touched } = state.newProject;
-    const joins = state.catalog();
+    const joins = joinable(state);
 
     return {
       ...newPage('New project'),
       lede: LEDE,
       notes: copiedNotes(environment),
       details: environmentLines(environment),
-      // Join, while another environment the page reaches runs a project, on a machine with no project yet.
-      sections: joins.length === 0 || state.projectKeys.length > 0 ? [] : [{ heading: 'Join a project another environment runs', advanced: false, summary: '', block: 'join', fields: [] }],
+      // Join, while another environment the page reaches runs a project this machine does not.
+      sections: joins.length === 0 ? [] : [{ heading: 'Join a project another environment runs', advanced: false, summary: '', block: 'join', fields: [] }],
       newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens, fixed once created. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: typed === '' && !touched ? null : state.entryNameError('projects', typed.trim()) },
     };
   },

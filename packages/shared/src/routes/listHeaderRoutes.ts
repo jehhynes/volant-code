@@ -180,12 +180,16 @@ export interface PageHeader {
   readonly project?: PageProject | null;
 }
 
-/** A project an environment runs, as the selector's menu lists it, with whether a row of it is the operator's turn. */
+/**
+ * A project an environment runs, as the selector's menu lists it, with whether a row of it is the operator's turn and whether its work starts
+ * by itself there (`autoStartOf`; absent from an older server).
+ */
 export interface ProjectEntry extends PageProject {
   readonly waiting: boolean;
+  readonly autoStart?: boolean;
 }
 
-export const projectEntrySchema = viewOf<ProjectEntry>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), waiting: booleanSchema });
+export const projectEntrySchema = viewOf<ProjectEntry>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), waiting: booleanSchema, autoStart: absentOr(booleanSchema) });
 
 /** An environment's project as its list header names it: its key, its name and the ID of the environment that manages it, null when left out. */
 export interface PageProject {
@@ -244,15 +248,21 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
   timeoutMs: COMMAND_MS,
 };
 
-/** Turns the project's `autoStart` on or off in settings.json; 409 with the server's refusal, such as a settings.json that cannot be saved. */
-export const AUTO_START_SET: Route<{ enabled: boolean }, { done: true }> = {
+/**
+ * Turns `project`'s `autoStart` on or off in settings.json, the page's first project's when left out; 409 with the server's refusal, such as a
+ * settings.json that cannot be saved.
+ */
+export const AUTO_START_SET: Route<{ enabled: boolean; project?: string }, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-auto-start`,
   input: {
-    parse: (value) => (isObject(value) && typeof value['enabled'] === 'boolean' ? { value: { enabled: value['enabled'] } } : { error: 'Expected {pageKey, enabled}.' }),
+    parse: (value) =>
+      isObject(value) && typeof value['enabled'] === 'boolean' && (value['project'] === undefined || typeof value['project'] === 'string')
+        ? { value: { enabled: value['enabled'], ...(typeof value['project'] === 'string' ? { project: value['project'] } : {}) } }
+        : { error: 'Expected {pageKey, enabled, project?}.' },
   },
   response: done,
-  access: { localOnly: false, scope: 'page', project: 'page' },
+  access: { localOnly: false, scope: 'page', project: { inProject: 'project' } },
   timeoutMs: COMMAND_MS,
 };
 

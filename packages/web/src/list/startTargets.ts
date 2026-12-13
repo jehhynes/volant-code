@@ -30,7 +30,7 @@ export interface StartChoice {
   readonly choosing: readonly string[];
 }
 
-/** One environment of the open project as the rule reads it. */
+/** One environment of the row's project as the rule reads it. */
 export interface ProjectEnvironment {
   readonly address: string;
   /** Its ID, from its `hello` or its pairing; null before either. */
@@ -40,11 +40,13 @@ export interface ProjectEnvironment {
   readonly connected: boolean;
   readonly capabilities: readonly string[];
   readonly header: PageHeader | null;
+  /** The managing environment its definition of the project names; null when left out. */
+  readonly managedBy: string | null;
 }
 
-/** Whether an environment's header lists the source by name and kind as one it looks up one ticket of. */
-function looksUp(header: PageHeader | null, source: { source: string; kind: string }): boolean {
-  return header?.sources.some((group) => group.kind === source.kind && group.sources.some((one) => one.name === source.source && one.lookup === true)) === true;
+/** Whether an environment's header lists the source by name and kind, in the row's project, as one it looks up one ticket of. */
+function looksUp(header: PageHeader | null, source: { source: string; kind: string }, project: string): boolean {
+  return header?.sources.some((group) => group.kind === source.kind && group.sources.some((one) => one.name === source.source && one.lookup === true && (one.project === undefined || one.project === project))) === true;
 }
 
 /**
@@ -54,23 +56,22 @@ function looksUp(header: PageHeader | null, source: { source: string; kind: stri
  * `startElsewhere`, which only the managing environment gives, and every environment must name that environment as its manager explicitly.
  * Start defaults to where the ticket was last worked (`workedIn`) when that is a place, else to the managing environment.
  */
-export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' | 'workedIn' | 'onlyHere'>, rowEnvironment: string | null, environments: readonly ProjectEnvironment[]): StartChoice | null {
+export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' | 'workedIn' | 'onlyHere'>, rowEnvironment: string | null, project: string, environments: readonly ProjectEnvironment[]): StartChoice | null {
   const elsewhere = row.startElsewhere;
-  const named = environments.map((one) => one.header?.project?.managedBy ?? null);
+  const named = environments.map((one) => one.managedBy);
   const manager = named.find((one) => one !== null && environments.some((each) => each.id === one)) ?? null;
-  const project = environments[0]?.header?.project?.key ?? null;
   const managing = environments.find((one) => one.id === manager);
 
-  if (row.workItemId === null || environments.length < 2 || manager === null || project === null || managing === undefined || rowEnvironment !== manager) {
+  if (row.workItemId === null || environments.length < 2 || manager === null || managing === undefined || rowEnvironment !== manager) {
     return null;
   }
 
   const place = (one: ProjectEnvironment): StartPlace => ({ address: one.address, id: one.id ?? one.address, name: one.name, managing: one === managing });
   const others = environments.filter((one) => one !== managing);
-  const leftOut = environments.filter((one) => (one.header?.project?.managedBy ?? null) !== manager).map((one) => one.name);
+  const leftOut = environments.filter((one) => one.managedBy !== manager).map((one) => one.name);
   const only = leftOut.length > 0 ? `${leftOut.join(', ')} ${leftOut.length === 1 ? 'does' : 'do'} not name the managing environment` : elsewhere === undefined ? (row.onlyHere ?? 'Its source cannot start it elsewhere') : null;
   const why = (one: ProjectEnvironment): string | null =>
-    one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_ELSEWHERE) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!) ? `Cannot look up ${elsewhere!.source} tickets` : null;
+    one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_ELSEWHERE) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!, project) ? `Cannot look up ${elsewhere!.source} tickets` : null;
   const peers = only === null ? others.filter((one) => why(one) === null) : [];
   const places = [place(managing), ...peers.map(place)];
   const refused = only === null ? others.flatMap((one) => ((reason) => (reason === null ? [] : [{ id: one.id ?? one.address, name: one.name, reason }]))(why(one))) : [];

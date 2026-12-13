@@ -25,7 +25,7 @@ import { managedHere, type ProjectJoin } from './pages/projects.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
-import { type NamePart, navEntry, navPathTo, pageOf, type PageButton, pageSections } from './settingsPage.js';
+import { type NamePart, named, navEntry, navPathTo, pageOf, type PageButton, pageSections } from './settingsPage.js';
 import { type Handlers, navOpen, renderSettings, renderSettingsAsk, renderSettingsMainBody, renderSettingsMainHead, renderSettingsSideHead, renderSettingsSideNav, type View } from './settingsView.js';
 
 
@@ -65,10 +65,10 @@ export interface SettingsDeps {
    * or null; left out, the row is not drawn.
    */
   machine?: { get(): Machine; setIcon(icon: EnvironmentIcon): Promise<string | null> };
-  /** The projects other environments the page reaches run, which a machine with no project may join; none when left out. */
+  /** The projects other environments the page reaches run, which New project offers to join; none when left out. */
   catalog?(): readonly ProjectJoin[];
-  /** The project the page's own environment's list header names; none when left out. */
-  ownProject?(): string | null;
+  /** The projects the list shows, in the selector's order, among which Settings' project picker chooses; none when left out. */
+  shownProjects?(): readonly string[];
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -474,7 +474,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (state === null) {
       state = new EditorState(config, isLocal());
       state.catalog = () => deps.catalog?.() ?? [];
-      state.ownProject = () => deps.ownProject?.() ?? null;
+      state.shownProjects = () => deps.shownProjects?.() ?? [];
     } else {
       state.refresh(config);
     }
@@ -991,7 +991,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
-    const target = pageOf(state, page) !== null ? page : SESSIONS_PAGE;
+    // `project` is the project the picker shows; opening another project's page picks it.
+    const asked = page === 'project' ? (state.project === null ? 'new-project' : `project:${state.project}`) : page;
+    const key = named(asked, 'project:');
+
+    if (key !== null && state.projectChoices.includes(key)) state.picked = key;
+
+    const target = pageOf(state, asked) !== null ? asked : SESSIONS_PAGE;
 
     state.page = target;
     view.drill = 'page';
@@ -1233,6 +1239,18 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
           }
         });
       }
+    },
+    pickProject: (key) => {
+      if (state === null || state.project === key) return;
+      state.picked = key;
+
+      const page = state.page;
+      const entry = named(page, 'source:') ?? named(page, 'schedule:') ?? named(page, 'playbook:');
+
+      // A project's page follows the pick; an entry of the project no longer edited gives way to Sessions.
+      if (named(page, 'project:') !== null) navigate(`project:${key}`);
+      else if (entry !== null && !(named(page, 'source:') !== null ? state.sourceNames : named(page, 'schedule:') !== null ? state.scheduleNames : state.playbookNames).includes(entry)) navigate(SESSIONS_PAGE);
+      else redraw();
     },
     renameTyped: (text) => {
       if (view.ask?.kind === 'rename') {

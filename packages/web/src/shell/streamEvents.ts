@@ -41,7 +41,7 @@ export interface StreamOwners {
   readonly environments: { of(address: string): StreamEnvironment | null };
   /** The address of the shown environment, whose stream alone changes the work item shown; null for the page's own. */
   shown(): string | null;
-  readonly list: Pick<ListSlice, 'apply' | 'projectOf' | 'project'>;
+  readonly list: Pick<ListSlice, 'apply' | 'projectOf' | 'checked'>;
   readonly webSettings: Pick<WebSettingsSlice, 'apply'>;
   readonly session: Pick<SessionSlice, 'apply' | 'scope' | 'state'>;
   readonly tabs: Pick<TabCommands, 'apply'>;
@@ -78,13 +78,13 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
   const routeIdOf = (environment: Environment, id: string | null): string | null => (environment.own ? null : (id ?? environment.id));
 
   /**
-   * Says the work items that became the operator's turn, from any environment; each server sends only those of the project the page shows,
-   * and one of an earlier build, which runs one project, is heard only while that is the project shown.
+   * Says the work items that became the operator's turn, from any environment; each server sends only those of the projects the page checked,
+   * and one of an earlier build, which runs one project, is heard only while that project is checked.
    */
   const announceNeeds = (environment: Environment, items: ReadonlyArray<{ workItemId: number; message: string }>, sound: boolean): void => {
     const shows = list.projectOf(environment.address);
 
-    if (shows !== null && shows.key !== list.project()) {
+    if (shows !== null && !list.checked().includes(shows.key)) {
       return;
     }
 

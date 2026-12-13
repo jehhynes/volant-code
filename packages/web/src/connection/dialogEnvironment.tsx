@@ -1,6 +1,6 @@
 // The environment the views of one environment show (docs/multi-environment.md § The web UI): Task Manager's Open sessions and server log, and
 // the worktree browser, each read from and act on one environment, chosen in an environment picker they share, which shows while two or more
-// environments run the open project. The page's own until the operator chooses another.
+// environments run a checked project. The page's own until the operator chooses another.
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { environmentName } from './environment.js';
@@ -20,7 +20,7 @@ export interface EnvironmentChoice {
 
 /**
  * Adds the `dialogEnvironment` slice: the address of the environment chosen, null for the page's own. `project` gives the addresses of the
- * environments whose last list named the open project, reached now or not.
+ * environments whose last list named a checked project, reached now or not.
  */
 export function dialogEnvironment(store: Store, environments: Pick<PageEnvironments, 'own' | 'of' | 'all'>, project: () => readonly string[] = () => environments.all().map((one) => one.environment.address)) {
   const slice = store.own<'dialogEnvironment', string | null>('dialogEnvironment', null);
@@ -36,7 +36,7 @@ export function dialogEnvironment(store: Store, environments: Pick<PageEnvironme
     client,
     /** The address of the environment the dialogs show, null for the page's own. */
     address: (): string | null => (client().environment.own ? null : client().environment.address),
-    /** The environments a picker offers: the page's own, then each other one of the open project, reached or not, and the one chosen. */
+    /** The environments a picker offers: the page's own, then each other one of a checked project, reached or not, and the one chosen. */
     choices: (): readonly EnvironmentChoice[] =>
       environments
         .all()

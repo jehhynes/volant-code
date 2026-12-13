@@ -383,14 +383,20 @@ export class PageScopes implements ScopeSource {
       return null;
     }
 
-    if (declared === 'page') {
-      return this.projectsOf(key).length > 0 ? null : { status: 403, body: { error: NO_PROJECT_HERE, code: REFUSAL.outOfScope } };
-    }
-
     const fields = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
     const value = (field: string | undefined): unknown => (field === undefined ? undefined : fields[field]);
     const number = (field: string | undefined): number | null => (typeof value(field) === 'number' ? (value(field) as number) : null);
     const text = (field: string | undefined): string | null => (typeof value(field) === 'string' ? (value(field) as string) : null);
+    const inProject = declared === 'page' ? null : text(declared.inProject);
+
+    if (declared === 'page' || (declared.inProject !== undefined && inProject === null)) {
+      return this.projectsOf(key).length > 0 ? null : { status: 403, body: { error: NO_PROJECT_HERE, code: REFUSAL.outOfScope } };
+    }
+
+    // The project a route creates in or acts on must be one this environment runs, as well as one the page shows.
+    if (inProject !== null && !lookup.keys().includes(inProject)) {
+      return { status: 403, body: { error: NO_PROJECT_HERE, code: REFUSAL.outOfScope } };
+    }
     const workItem = number(declared.workItem) ?? (text(declared.session) === null ? null : lookup.session(text(declared.session)!));
     const item = workItem === null ? null : this.deps.store.workItem(workItem);
     // Each named thing the store or settings do not have, and a project key this environment does not run, is left to the route's own
@@ -402,6 +408,7 @@ export class PageScopes implements ScopeSource {
       text(declared.source) === null ? null : lookup.source(text(declared.source)!),
       text(declared.schedule) === null ? null : lookup.schedule(text(declared.schedule)!),
       projectKey !== null && lookup.keys().includes(projectKey) ? projectKey : null,
+      inProject,
     ].filter((project): project is string => project !== null);
 
     return named.every((project) => this.#shows(key, project)) ? null : { status: 403, body: { error: OTHER_PROJECT, code: REFUSAL.outOfScope } };

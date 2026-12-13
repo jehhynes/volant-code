@@ -339,7 +339,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       // An environment of an earlier build runs one project and takes no bind: another project's work item is refused here.
       const shows = listed.catalogOf(client.environment.address) === null ? listed.projectOf(client.environment.address) : null;
 
-      if (shows !== null && shows.key !== listed.project()) {
+      if (shows !== null && !listed.checked().includes(shows.key)) {
         return { status: 403, error: OTHER_PROJECT };
       }
 
@@ -511,7 +511,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         },
       },
       catalog: () => projectJoins(environments, (address) => listed.headerOf(address), (address) => listed.catalogOf(address)),
-      ownProject: () => listed.headerOf(own.environment.address)?.project?.key ?? null,
+      shownProjects: () => listed.checked(),
       root,
       local: own.link.local,
       focusAfterDraw: focus.after,
@@ -621,7 +621,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   );
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
-  // Done search asks every environment of the open project.
+  // Done search asks every environment of a checked project.
   const search = listSearch(store, listed, post, () => deps.now(), signal, () =>
     listed.shownEnvironments().flatMap((address) => {
       const client = environments.of(address);
@@ -633,9 +633,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const dialogs = dialogEnvironment(store, environments, () => listed.projectEnvironments());
   /** The commands of the environment the dialogs show. */
   const dialogPost: typeof post = (...args) => dialogs.client().post(...args);
-  /** The environments of the open project New session can start in: each the page can send commands to, the page's own first. */
-  const newPlaces = () =>
-    listed.shownEnvironments().flatMap((address) => {
+  /** The environments of a project, or of every checked one for null, New session can start in: each the page can send commands to, the page's own first. */
+  const newPlaces = (project: string | null) =>
+    (project === null ? listed.shownEnvironments() : listed.environmentsOf(project)).flatMap((address) => {
       const client = environments.of(address);
 
       return client === null || (!client.environment.own && !client.link.connected()) ? [] : [{ address, name: environmentName(client.environment), icon: client.link.icon() }];
@@ -660,12 +660,21 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   };
   const sessionForm = newSession(store, {
     cover,
-    // Each environment's repositories, and the managing environment's schedules, which only it runs.
-    list: { project: () => listed.project(), headerOf: (address) => listed.headerOf(address), schedules: () => listed.get().header?.schedules ?? [] },
+    // Each environment's repositories, and each project's schedules from its managing environment, which only it runs.
+    list: {
+      checked: () => listed.checked(),
+      nameOf: (project) => listed.nameOf(project),
+      headerOf: (address) => listed.headerOf(address),
+      schedules: (project) => (listed.get().header?.schedules ?? []).filter((one) => (one.project ?? listed.checked()[0]) === project),
+    },
     where: {
       places: newPlaces,
       post: (address) => environments.of(address)?.post ?? null,
-      manager: () => ({ post: headerPost, address: headerClient().environment.own ? null : headerClient().environment.address, name: environmentName(headerClient().environment) }),
+      manager: (project) => {
+        const client = clientOf(project) ?? own;
+
+        return { post: postOf(project), address: client.environment.own ? null : client.environment.address, name: environmentName(client.environment) };
+      },
     },
     own: () => own.environment.address,
     selecting,
@@ -677,8 +686,14 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   });
   // A pool ticket's draft goes once the phone's list shows in its place, as by Back, so no changed draft waits behind its row's Start.
   signal.addEventListener('abort', shownLayout.subscribe(() => cover.pool() !== null && shownLayout.listing() && cover.end()));
-  // The draft of another project goes from view as that project closes, and stays kept; a pool ticket's goes once its row left the list.
-  signal.addEventListener('abort', listed.subscribe(() => ((cover.project() !== null && cover.project() !== listed.project()) || (cover.pool() !== null && listed.rowByKey(cover.pool()!) === null)) && cover.end()));
+  // New session follows the checked projects; a pool ticket's draft goes once its row left the list.
+  signal.addEventListener(
+    'abort',
+    listed.subscribe(() => {
+      sessionForm.projectsChanged();
+      if (cover.pool() !== null && listed.rowByKey(cover.pool()!) === null) cover.end();
+    }),
+  );
   const held = heldSessions(store, dialogPost, signal, {
     onOpen: () => {
       listView.drawer.close();
@@ -699,16 +714,31 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       });
     },
   });
-  // The bell and its holder restart act on the environment whose header the list shows: the open project's managing one.
-  const headerClient = (): typeof own => {
-    const address = listed.managing();
+  /** The client of `project`'s managing environment; null while the page reaches none a definition names. */
+  const clientOf = (project: string): typeof own | null => ((address) => (address === null ? null : environments.of(address)))(listed.managingOf(project));
+  // The holder restart acts on the environment whose header the list shows first: the first checked project's managing one.
+  const headerClient = (): typeof own => clientOf(listed.checked()[0] ?? '') ?? own;
+  /** The commands of `project`'s managing environment, on its sources, schedules and auto-start; refused while it is not reached. */
+  const postOf = (project: string): typeof post => {
+    const client = clientOf(project);
 
-    return (address === null ? null : environments.of(address)) ?? own;
+    return client !== null ? client.post : async () => ({ status: 0, body: { error: `The environment that manages ${listed.nameOf(project)} is not reached.` }, failure: 'refused' });
   };
-  // With the managing environment not reached, its sources and auto-start cannot change from here.
-  const headerPost: typeof post = async (...args) =>
-    listed.managing() === null && listed.projects().length > 0 ? { status: 0, body: { error: 'The environment that manages this project is not reached.' }, failure: 'refused' } : headerClient().post(...args);
-  const holderRestart = restartHolder(store, (address) => (address === null ? null : environments.of(address))?.post ?? headerPost, headerDialogs);
+  const holderRestart = restartHolder(store, (address) => (address === null ? null : environments.of(address))?.post ?? headerClient().post, headerDialogs);
+  /** Changes the checked projects; a work item of a project no longer checked, or open in an environment that runs none of them, is left for none. */
+  const showProjects = (change: () => void): void => {
+    const shownIn = listed.row()?.project;
+
+    change();
+
+    const address = selection.wantedEnvironment() ?? own.environment.address;
+
+    if (selection.wanted() !== null && ((shownIn !== undefined && shownIn !== '' && !listed.checked().includes(shownIn)) || !listed.shownEnvironments().includes(address))) {
+      selection.clear();
+      session.clear();
+      history.replaceState(history.state, '', '#');
+    }
+  };
   // The Environments dialog (environmentsDialog.tsx): the environments this page reaches, added by address and pairing code.
   const environmentsView = environmentsDialog(store, {
     environments,
@@ -966,21 +996,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     resuming,
     settings: settingsPane,
     header: {
-      /** Shows another project; a work item of another project, or open in an environment that does not run it, is left for none. */
-      openProject: (key: string): void => {
-        const shownIn = listed.row()?.project;
-
-        listed.openProject(key);
-
-        const address = selection.wantedEnvironment() ?? own.environment.address;
-
-        if (selection.wanted() !== null && ((shownIn !== undefined && shownIn !== key) || !listed.shownEnvironments().includes(address))) {
-          selection.clear();
-          session.clear();
-          history.replaceState(history.state, '', '#');
-        }
-      },
-      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, post: headerPost, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
+      toggleProject: (key: string): void => showProjects(() => listed.toggle(key)),
+      onlyProject: (key: string): void => showProjects(() => listed.only(key)),
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
     documents,
     list: listView,
     interactions: asked,

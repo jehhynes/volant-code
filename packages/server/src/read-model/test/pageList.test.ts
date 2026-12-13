@@ -165,10 +165,12 @@ describe('rowsOf and projectCatalog', () => {
     expect(rowsOf(groups, []).flatMap((group) => group.rows)).toEqual([]);
   });
 
-  it("lists every project settings name, with whether a row of it is the operator's turn", () => {
-    expect(projectCatalog({ acme: { name: 'ACME', managedBy: null }, contoso: { name: 'Contoso', managedBy: null } }, groups)).toEqual([
-      { key: 'acme', name: 'ACME', managedBy: null, waiting: true },
-      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false },
+  it("lists every project settings name, with whether a row of it is the operator's turn and its auto-start", () => {
+    const settings = { projects: { acme: { name: 'ACME', managedBy: null }, contoso: { name: 'Contoso', managedBy: null, autoStart: true } }, sessions: { autoStart: false } } as never;
+
+    expect(projectCatalog(settings, groups)).toEqual([
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: true, autoStart: false },
+      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false, autoStart: true },
     ]);
   });
 });

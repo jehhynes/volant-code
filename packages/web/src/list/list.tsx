@@ -11,6 +11,7 @@ import { HarnessMark } from '../shell/harnessIcons.js';
 import { WindowRows } from './windowRows.js';
 import { GroupHead } from './groupHead.js';
 import { WorkTile } from './workIcon.js';
+import { ProjectTile } from './projectSelector.js';
 import { pinnedEntries, pinnedNeedsYou, unpinnedRows } from './iconStrip.js';
 import { kept } from '../shell/island.js';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -37,7 +38,7 @@ export interface ListActions {
   draft(): void;
 }
 
-/** The open project's New session draft's row at the top of the list: its folder's label and path, and whether the draft shows. */
+/** The New session draft's row at the top of the list: its folder's label and path, and whether the draft shows. */
 export interface DraftRow {
   readonly label: string;
   readonly title: string;
@@ -249,7 +250,8 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
     );
   /** The environment that runs the row, named while the list holds more than one environment's rows. */
   const environment = (row as ListRow).environmentName;
-  const hasLine2 = repo !== null || ref !== null || playbook !== null || links !== null || end !== null;
+  const project = (row as ListRow).shownProject;
+  const hasLine2 = project !== undefined || repo !== null || ref !== null || playbook !== null || links !== null || end !== null;
   const details = row.details.map((detail, index) => [
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} title={detail.title ?? undefined}>{detail.text}</span>,
@@ -341,6 +343,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
             </span>
             {!hasLine2 ? null : (
               <span class="row-line">
+                {project === undefined ? null : <ProjectTile project={project} size="row" title={project.name} />}
                 {repo}
                 {ref}
                 {links}

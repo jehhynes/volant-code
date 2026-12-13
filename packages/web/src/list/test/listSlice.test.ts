@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { Store } from '../../shell/store.js';
-import { listSlice, mergeGroups, PROJECT_KEY } from '../listSlice.js';
+import { checkedProjects, listSlice, mergeGroups, mergeSources, PROJECTS_KEY } from '../listSlice.js';
+import { autoStartPress } from '../listHeader.js';
 import { rowKey } from '../listState.js';
 import { otherEnvironment } from '../../connection/environment.js';
 import { OWN, ownOnly } from '../../test/pageKeys.js';
 import { GITHUB_ICON, listGroup, listRow, scope } from '../../test/pageFixtures.js';
 
-const header = (icon = GITHUB_ICON): PageHeader => ({ notices: [], sources: [{ kind: 'github', icon, enabled: true, title: 'GitHub', sources: [] }], repos: [], schedules: [], autoStart: true, harnesses: [] });
+const header = (icon = GITHUB_ICON): PageHeader => ({ notices: [], sources: [{ kind: 'github', icon, enabled: true, title: 'GitHub', sources: [{ name: 'board', enabled: true }] }], repos: [], schedules: [], autoStart: true, harnesses: [] });
 const vsCode = { label: 'Open in VS Code', icon: 'vscode' };
 const notes = { label: 'notes.md', icon: 'file', file: 'D:/w/notes.md' };
 
@@ -115,78 +116,163 @@ describe('the list slice', () => {
       expect(list.rowByKey('item:env-b/7')).not.toBeNull();
     });
 
-    it('shows one project at a time, the page\'s own first, marks the one whose rows are the operator\'s turn, and keeps the choice', () => {
+    /** A device's storage, as a map. */
+    const storageOf = (kept = new Map<string, string>()) => ({ kept, read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => void kept.set(key, value) });
+    const catalog = [
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: false },
+      { key: 'contoso', name: 'CONTOSO', managedBy: null, waiting: true },
+    ];
+    const rowsOf = (list: ReturnType<typeof listSlice>) => list.get().groups.flatMap((group) => group.rows.map(rowKey));
+
+    it('checks every project on a device with no saved set, keeps the set whole, never pruned, and keeps one project checked', () => {
       const { environments } = two({ on: true });
-      const kept = new Map<string, string>();
-      const storage = { read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => void kept.set(key, value) };
+      const storage = storageOf();
       const list = listSlice(new Store(), environments, { scope: () => null }, () => null, storage);
 
-      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(1)])], header: project('acme') });
-      list.apply(LAPTOP, { type: 'list', groups: [listGroup('review', [listRow(4, { stripe: 'turn' })])], header: project('home') });
+      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(1, { project: 'acme' }), listRow(2, { project: 'contoso' })])], header: project('acme'), projects: catalog });
+      list.apply(LAPTOP, { type: 'list', groups: [listGroup('review', [listRow(4, { project: 'home', stripe: 'turn' })])], header: project('home'), projects: [{ key: 'home', name: 'HOME', managedBy: null, waiting: true }] });
 
-      expect(list.projects()).toEqual([
-        { key: 'acme', name: 'ACME', waiting: false },
-        { key: 'home', name: 'HOME', waiting: true },
-      ]);
-      expect(list.project()).toBe('acme');
-      expect(list.get().groups.flatMap((group) => group.rows.map(rowKey))).toEqual(['item:1']);
-      expect(list.projectOf(LAPTOP.address)).toEqual({ key: 'home', name: 'HOME' });
+      expect(list.checked()).toEqual(['acme', 'contoso', 'home']);
+      expect(rowsOf(list)).toEqual(['item:env-b/4', 'item:1', 'item:2']);
+      // Each row names its project while several are checked.
+      expect(list.rowByKey('item:1')?.shownProject).toEqual({ key: 'acme', name: 'ACME' });
 
-      list.openProject('home');
-      expect(list.get().groups.flatMap((group) => group.rows.map(rowKey))).toEqual(['item:env-b/4']);
-      expect(kept.get(PROJECT_KEY)).toBe('home');
-      expect(listSlice(new Store(), environments, { scope: () => null }, () => null, storage).project()).toBeNull();
+      list.toggle('home');
+      expect(list.checked()).toEqual(['acme', 'contoso']);
+      expect(JSON.parse(storage.kept.get(PROJECTS_KEY)!)).toEqual(['acme', 'contoso']);
+      expect(rowsOf(list)).toEqual(['item:1', 'item:2']);
+
+      list.only('acme');
+      expect(list.checked()).toEqual(['acme']);
+      expect(list.rowByKey('item:1')?.shownProject).toBeUndefined();
+      // The last checked project stays checked.
+      list.toggle('acme');
+      expect(list.checked()).toEqual(['acme']);
+
+      // A saved key no machine reports now is kept, and comes back when its machine does.
+      const later = listSlice(new Store(), environments, { scope: () => null }, () => null, storageOf(new Map([[PROJECTS_KEY, JSON.stringify(['home', 'acme'])]])));
+
+      later.apply(OWN, { type: 'list', groups: [], header: project('acme'), projects: catalog });
+      expect(later.checked()).toEqual(['acme']);
+      expect(later.binding(OWN.address)).toEqual(['home', 'acme']);
+      later.toggle('contoso');
+      expect(later.binding(OWN.address)).toEqual(['home', 'acme', 'contoso']);
+
+      // While none of the saved set is reached every project shows; a box changes that and keeps the saved keys.
+      const asleep = storageOf(new Map([[PROJECTS_KEY, JSON.stringify(['home'])]]));
+      const fallback = listSlice(new Store(), environments, { scope: () => null }, () => null, asleep);
+
+      fallback.apply(OWN, { type: 'list', groups: [], header: project('acme'), projects: catalog });
+      expect(fallback.checked()).toEqual(['acme', 'contoso']);
+      fallback.toggle('contoso');
+      expect(fallback.checked()).toEqual(['acme']);
+      expect(JSON.parse(asleep.kept.get(PROJECTS_KEY)!)).toEqual(['home', 'acme']);
     });
 
-    it("lists every project an environment runs, shows the chosen one, and binds each environment that shows another to it", () => {
-      const { environments } = two({ on: true });
-      const kept = new Map<string, string>([[PROJECT_KEY, 'contoso']]);
-      const storage = { read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => void kept.set(key, value) };
-      const list = listSlice(new Store(), environments, { scope: () => null }, () => null, storage);
-      const catalog = [
-        { key: 'acme', name: 'ACME', managedBy: null, waiting: false },
-        { key: 'contoso', name: 'CONTOSO', managedBy: null, waiting: true },
-      ];
+    it('checks the projects of the saved set that are reached, else every reached one', () => {
+      expect(checkedProjects(null, ['acme', 'contoso'])).toEqual(['acme', 'contoso']);
+      expect(checkedProjects(['contoso', 'home'], ['acme', 'contoso'])).toEqual(['contoso']);
+      expect(checkedProjects(['home'], ['acme', 'contoso'])).toEqual(['acme', 'contoso']);
+    });
 
-      // Before the page chose there, the own environment shows its first project; the laptop runs acme alone.
-      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(1)])], header: project('acme'), projects: catalog });
-      list.apply(LAPTOP, { type: 'list', groups: [listGroup('progress', [listRow(4)])], header: project('acme'), projects: [catalog[0]!] });
+    it('marks a project whose rows are the operator\'s turn, and binds each environment that lists its projects to the checked ones', () => {
+      const { environments } = two({ on: true });
+      const list = listSlice(new Store(), environments, { scope: () => null }, () => null, storageOf(new Map([[PROJECTS_KEY, JSON.stringify(['contoso'])]])));
+
+      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(2, { project: 'contoso' })])], header: project('contoso'), projects: catalog });
+      // An older server lists no projects and takes no bind.
+      list.apply(LAPTOP, { type: 'list', groups: [listGroup('progress', [listRow(4)])], header: project('acme') });
 
       expect(list.projects()).toEqual([
         { key: 'acme', name: 'ACME', waiting: false },
         { key: 'contoso', name: 'CONTOSO', waiting: true },
       ]);
-      expect(list.project()).toBe('contoso');
-      expect(list.binding(OWN.address)).toEqual(['contoso']);
-      // The laptop runs none of the page's projects, so it is told to show none.
-      expect(list.binding(LAPTOP.address)).toEqual(['contoso']);
+      expect([list.binding(OWN.address), list.binding(LAPTOP.address)]).toEqual([['contoso'], null]);
+      expect(rowsOf(list)).toEqual(['item:2']);
 
-      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(2)])], header: project('contoso'), projects: catalog });
-      list.apply(LAPTOP, { type: 'list', groups: [listGroup('progress', [])], header: { ...header(), project: null }, projects: [catalog[0]!] });
-      expect([list.binding(OWN.address), list.binding(LAPTOP.address)]).toEqual([null, null]);
-      expect(list.get().groups.flatMap((group) => group.rows.map(rowKey))).toEqual(['item:2']);
-      expect(list.projectOf(LAPTOP.address)).toBeNull();
-      expect(list.projects().map((one) => one.key)).toEqual(['acme', 'contoso']);
-
-      // A click on another name shows it alone.
-      list.openProject('acme');
-      expect([list.binding(OWN.address), list.binding(LAPTOP.address)]).toEqual([['acme'], ['acme']]);
+      list.toggle('acme');
+      expect(list.binding(OWN.address)).toEqual(['contoso', 'acme']);
+      expect(rowsOf(list)).toEqual(['item:2', 'item:env-b/4']);
     });
 
-    it('takes the header of the environment the project names as its manager, else one that names none, and says when they disagree', () => {
+    it("merges the header from each checked project's managing environment, names each source's project, and shows auto-start mixed", () => {
       const { environments } = two({ on: true });
       const list = listSlice(new Store(), environments, { scope: () => null });
-      const laptopHeader = { ...project('acme', 'env-b'), autoStart: false };
+      const source = (name: string, project: string) => ({ kind: 'github', icon: GITHUB_ICON, enabled: project === 'acme', title: 'GitHub', sources: [{ name, enabled: project === 'acme', project }] });
+      const both = [
+        { key: 'acme', name: 'ACME', managedBy: 'env-a', waiting: false, autoStart: true },
+        { key: 'contoso', name: 'CONTOSO', managedBy: 'env-b', waiting: false, autoStart: false },
+      ];
+      // Each environment sends both projects' entries; only the managing one's count.
+      const entries = (at: string): PageHeader => ({
+        ...project('acme', 'env-a'),
+        sources: [source(`acme-board-${at}`, 'acme'), source(`contoso-board-${at}`, 'contoso')],
+        schedules: [{ name: `acme-nightly-${at}`, playbook: 'dev:fix', project: 'acme' }, { name: `contoso-nightly-${at}`, playbook: 'dev:fix', project: 'contoso' }],
+      });
 
-      list.apply(OWN, { type: 'list', groups: [], header: project('acme', 'env-b') });
-      list.apply(LAPTOP, { type: 'list', groups: [], header: laptopHeader });
-      expect(list.managing()).toBe(LAPTOP.address);
-      expect(list.get().header).toBe(laptopHeader);
-      expect(list.managedTwice()).toBe(false);
+      list.apply(OWN, { type: 'list', groups: [], header: entries('a'), projects: both });
+      list.apply(LAPTOP, { type: 'list', groups: [], header: entries('b'), projects: both });
 
-      list.apply(OWN, { type: 'list', header: project('acme') });
-      expect(list.managing()).toBe(OWN.address);
-      expect(list.managedTwice()).toBe(true);
+      expect(list.managingOf('acme')).toBe(OWN.address);
+      expect(list.managingOf('contoso')).toBe(LAPTOP.address);
+      expect(list.get().header?.sources).toEqual([
+        { ...source('acme-board-a', 'acme'), enabled: true, title: 'acme-board-a (ACME): on\ncontoso-board-b (CONTOSO): off\nClick to choose which are on.', sources: [{ name: 'acme-board-a', enabled: true, project: 'acme' }, { name: 'contoso-board-b', enabled: false, project: 'contoso' }] },
+      ]);
+      expect(list.get().header?.schedules.map((one) => one.name)).toEqual(['acme-nightly-a', 'contoso-nightly-b']);
+      expect(list.autoStart()).toBe('mixed');
+      expect(list.projectNotices()).toEqual([]);
+
+      list.only('contoso');
+      expect(list.autoStart()).toBe('off');
+      // One project checked: its source keeps the server's tooltip.
+      expect(list.get().header?.sources[0]?.title).toBe('GitHub');
+    });
+
+    it('says, for each checked project, when its environments disagree on its manager or it is not reached', () => {
+      const laptop = { on: true };
+      const { environments, changed } = two(laptop);
+      const list = listSlice(new Store(), environments, { scope: () => null });
+
+      // The own environment names itself; the laptop leaves managedBy out, so it names itself too.
+      list.apply(OWN, { type: 'list', groups: [], header: project('acme'), projects: [{ ...catalog[0]!, managedBy: 'env-a' }] });
+      list.apply(LAPTOP, { type: 'list', groups: [], header: project('acme'), projects: [catalog[0]!] });
+      expect(list.managingOf('acme')).toBe(OWN.address);
+      expect(list.projectNotices()).toEqual([{ key: 'acme', name: 'ACME', managedTwice: true, managerLeftOut: ['laptop'], unmanaged: false }]);
+
+      list.apply(OWN, { type: 'list', projects: [{ ...catalog[0]!, managedBy: 'env-b' }] });
+      list.apply(LAPTOP, { type: 'list', projects: [{ ...catalog[0]!, managedBy: 'env-b' }] });
+      expect(list.managingOf('acme')).toBe(LAPTOP.address);
+      expect(list.projectNotices()).toEqual([]);
+      laptop.on = false;
+      changed();
+      expect(list.projectNotices()).toEqual([{ key: 'acme', name: 'ACME', managedTwice: false, managerLeftOut: [], unmanaged: true }]);
+    });
+
+    it("names the sources and schedules of an earlier build's header, which name no project, by that environment's one project", () => {
+      const { environments } = two({ on: true });
+      const list = listSlice(new Store(), environments, { scope: () => null });
+      const github = (name: string, project?: string) => ({ kind: 'github', icon: GITHUB_ICON, enabled: true, title: 'GitHub', sources: [{ name, enabled: true, ...(project === undefined ? {} : { project }) }] });
+
+      list.apply(OWN, { type: 'list', groups: [], header: { ...project('acme'), sources: [github('board', 'acme')] }, projects: [catalog[0]!] });
+      list.apply(LAPTOP, { type: 'list', groups: [], header: { ...project('home'), sources: [github('board')], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] } });
+
+      expect(list.checked()).toEqual(['acme', 'home']);
+      expect(list.get().header?.sources[0]?.sources).toEqual([
+        { name: 'board', enabled: true, project: 'acme' },
+        { name: 'board', enabled: true, project: 'home' },
+      ]);
+      expect(list.get().header?.schedules).toEqual([{ name: 'nightly', playbook: 'dev:sweep', project: 'home' }]);
+      expect(list.managingOf('home')).toBe(LAPTOP.address);
+    });
+
+    it('presses the auto-start switch on from all off, else off', () => {
+      expect([autoStartPress('off'), autoStartPress('on'), autoStartPress('mixed')]).toEqual([true, false, false]);
+    });
+
+    it('merges source groups of one kind from several headers', () => {
+      const group = (name: string, enabled: boolean) => ({ kind: 'zoho', enabled, title: '', sources: [{ name, enabled }] });
+
+      expect(mergeSources([group('desk', false), group('forum', true)])).toEqual([{ kind: 'zoho', enabled: true, title: 'desk: off\nforum: on\nClick to choose which are on.', sources: [{ name: 'desk', enabled: false }, { name: 'forum', enabled: true }] }]);
     });
 
     it("gives each row the source logos and harness marks of the environment that supplied it, whatever the managing one's header declares", () => {
@@ -202,7 +288,7 @@ describe('the list slice', () => {
       const own = list.rowByKey('item:1')!;
       const laptop = list.rowByKey('item:env-b/2')!;
 
-      expect(list.managing()).toBe(OWN.address);
+      expect(list.managingOf('acme')).toBe(OWN.address);
       expect(list.icons()).toEqual({ github: GITHUB_ICON });
       expect([list.iconsOf(own), list.iconsOf(laptop)]).toEqual([{ github: GITHUB_ICON }, { github: laptopIcon }]);
       expect([list.harnessesOf(own), list.harnessesOf(laptop)]).toEqual([[], [antigravity]]);
@@ -220,7 +306,7 @@ describe('the list slice', () => {
       expect(list.shownHeader()).toBe(ownHeader);
       shownEnvironment = LAPTOP.address;
       expect(list.shownHeader()).toBe(laptopHeader);
-      expect(list.get().header).toBe(ownHeader);
+      expect(list.get().header?.harnesses).toBe(ownHeader.harnesses);
     });
 
     it("bands merged Done rows by the page's clock from their done time", () => {

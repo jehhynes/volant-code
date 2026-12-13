@@ -3,6 +3,7 @@ import type { EnvironmentInfo, Json } from '@volant/shared/routes/settingsRoutes
 import { REFUSAL } from '@volant/shared/routes/route';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import { TEMPLATE_VARIABLES } from '@volant/domain/settings/template';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Snapshot } from '../read-model/snapshot.js';
@@ -344,14 +345,14 @@ function mergeRemote(current: Record<string, unknown>, draft: Record<string, unk
   return out;
 }
 
-/** The `repos` entries of settings.json's value that hold a name and a folder. */
-function listedRepos(value: unknown): Array<{ name: string; folder: string; base?: string }> {
+/** The `repos` entries of settings.json's value that hold a name and a folder, each with its project. */
+function listedRepos(value: unknown): Array<{ name: string; folder: string; base?: string; projectKey?: string }> {
   const repos = isPlainObject(value) ? value['repos'] : undefined;
 
   return Array.isArray(repos)
     ? repos.flatMap((entry) =>
         isPlainObject(entry) && typeof entry['name'] === 'string' && typeof entry['folder'] === 'string'
-          ? [{ name: entry['name'], folder: entry['folder'], ...(typeof entry['base'] === 'string' && entry['base'] !== '' ? { base: entry['base'] } : {}) }]
+          ? [{ name: entry['name'], folder: entry['folder'], ...(typeof entry['base'] === 'string' && entry['base'] !== '' ? { base: entry['base'] } : {}), ...(typeof entry[PROJECT_ENTRY_KEY] === 'string' ? { projectKey: entry[PROJECT_ENTRY_KEY] } : {}) }]
           : [],
       )
     : [];

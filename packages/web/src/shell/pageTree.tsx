@@ -76,13 +76,15 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly dialogs: HeaderDialog;
   readonly environmentsDialog: EnvironmentsDialog;
   readonly environments: PageEnvironments;
-  readonly post: Post;
-  /** The connection of the environment whose header the list shows, on which its toggles and the bell act. */
+  /** The commands of a project's managing environment, on its sources, schedules and auto-start. */
+  postOf(project: string): Post;
+  /** The connection of the environment whose header the list shows first. */
   headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;
   /** The environment Task Manager, the worktree browser and New session show, and its switcher's choices. */
   readonly dialogEnvironment: DialogEnvironment;
-  /** Shows another project, leaving a work item of an environment that does not run it. */
-  openProject(key: string): void;
+  /** Checks or unchecks a project, or checks one alone, leaving a work item of a project no longer checked. */
+  toggleProject(key: string): void;
+  onlyProject(key: string): void;
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
   /** The worktree browser, in the list's column and the conversation's place while open. */
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get' | 'back' | 'SideHead' | 'List' | 'MainBody'>;
@@ -92,7 +94,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing' | 'managerLeftOut'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'environmentsOf' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf'>;
   readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -185,21 +187,22 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
   const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
   /**
-   * The project selector: Project settings… only where Settings edits the open project, on this computer's page whose own environment's
-   * header names it; Add project… on this computer's page.
+   * The project selector: Project settings… on this computer's page while its own environment runs a checked project, opening the one Settings
+   * edits; Add project… on this computer's page.
    */
   const projectSelector = (): ProjectSelectorProps => {
-    const open = listed.project();
     const own = header.environments.own;
-    const ownKey = listed.headerOf(own.environment.address)?.project?.key ?? null;
+    const checked = listed.checked();
+    const ownRuns = checked.some((key) => listed.environmentsOf(key).includes(own.environment.address));
 
     return {
       // An environment whose settings name no project stands for one of its own (`projectOf`): alone, the title stays the app's name; beside
       // others it is listed, so the operator can switch to and from it.
       choices: listed.projects().length > 1 ? listed.projects() : listed.projects().filter((one) => !one.key.startsWith('@')),
-      open,
-      choose: header.openProject,
-      ...(own.link.local() && open !== null && ownKey === open ? { settings: () => header.settings.open(`project:${open}`) } : {}),
+      checked,
+      toggle: header.toggleProject,
+      only: header.onlyProject,
+      ...(own.link.local() && ownRuns ? { settings: () => header.settings.open('project') } : {}),
       ...(own.link.local() ? { add: () => header.settings.open('new-project') } : {}),
     };
   };
@@ -221,8 +224,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         newSession: header.newSession,
         held: header.held,
         restart: header.restart,
-        post: header.post,
-        postAt: (address) => header.environments.of(address)?.post ?? header.post,
+        postOf: header.postOf,
+        postAt: (address) => header.environments.of(address)?.post ?? header.postOf(listed.checked()[0] ?? ''),
         showEnvironment: header.dialogEnvironment.choose,
         toast: header.toast,
         settings: header.settings,
@@ -231,8 +234,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       }),
       // Each added environment that is not live, under the list header (environmentsDialog.tsx).
       h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open }),
-      // The project switcher and the open project's warnings (projectBar.tsx).
-      h(ProjectBar, { list: { projects: listed.projects, project: listed.project, managedTwice: listed.managedTwice, managing: listed.managing, managerLeftOut: listed.managerLeftOut } })),
+      // The checked projects' warnings (projectBar.tsx).
+      h(ProjectBar, { list: listed })),
       hosts.sideHead,
     ),
     createPortal(headerDialogs(), hosts.listDialog),

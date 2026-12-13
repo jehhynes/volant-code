@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import type { SettingsDeps } from '../../settings.js';
-import { projectJoins } from '../projects.js';
+import { joinable, projectJoins } from '../projects.js';
 import { harnessSettings } from '../../test/harnessSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
@@ -142,6 +142,13 @@ describe('Settings › Projects', () => {
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Project settings');
     expect(texts('.settings-note')[0]).toBe("Managed by desk (environment desk-id). Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.");
+  });
+
+  it('offers to join, beside the projects this machine runs, only those it does not run', () => {
+    const join = (key: string) => ({ key, name: key, managedBy: { id: 'desk-id' }, machine: 'desk' });
+    const state = { catalog: () => [join('acme-storefront'), join('contoso')], projectKeys: ['contoso'] };
+
+    expect(joinable(state).map((one) => one.key)).toEqual(['acme-storefront']);
   });
 
   it("shows this environment's tailnet name and icon on Sessions, and keeps the icon chosen, or says why not", async () => {
@@ -318,8 +325,8 @@ describe('Settings › Projects', () => {
     expect((checked() as { playbooks?: Record<string, unknown> }).playbooks?.['dev:fix']).toEqual({ projectKey: 'acme-shop', description: 'Fixes it well.', autoStart: false, requiresWorktree: false, template: 'Fix it.' });
   });
 
-  it('gives a new entry on a paired device the project its own environment names', async () => {
-    await open({}, HERE, false, [], { ownProject: () => 'acme-shop' });
+  it('gives a new entry on a paired device the project the list shows', async () => {
+    await open({}, HERE, false, [], { shownProjects: () => ['acme-shop'] });
     shown!.open('new-schedule');
     await vi.advanceTimersByTimeAsync(0);
 
@@ -382,5 +389,95 @@ describe('Settings › Projects', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(confirm()).toBeNull();
     expect(posts.filter((one) => one.name === 'page-settings-read')).toHaveLength(2);
+  });
+
+  describe("Settings' project picker", () => {
+    const two = {
+      projects: { 'acme-shop': { name: 'ACME Shop' }, contoso: { name: 'Contoso' } },
+      repos: [
+        { name: 'acme/app', folder: 'D:/git/app', projectKey: 'acme-shop' },
+        { name: 'contoso/site', folder: 'D:/git/site', projectKey: 'contoso' },
+      ],
+      sources: { board: { kind: 'github', projectKey: 'acme-shop' }, desk: { kind: 'zoho', projectKey: 'contoso' } },
+      playbooks: {
+        'acme:triage': { description: 'Sorts it.', kind: 'triage', template: 'Sort it.', projectKey: 'acme-shop' },
+        'contoso:triage': { description: 'Sorts it.', kind: 'triage', template: 'Sort it.', projectKey: 'contoso' },
+      },
+      schedules: { nightly: { playbook: 'contoso:triage', repo: 'contoso/site', projectKey: 'contoso' } },
+    };
+    const picker = () => host.querySelector<HTMLButtonElement>('[data-action="settings-project"]');
+    const pick = async (key: string) => {
+      picker()!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      document.querySelector<HTMLButtonElement>(`.project-menu [data-value="${key}"]`)!.click();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    /** The navigation's labels with every group open, each up to its first space, as "board (GitHub)" shows as board. */
+    const labels = () => {
+      let closed: HTMLButtonElement | null;
+
+      while ((closed = host.querySelector<HTMLButtonElement>('.settings-nav-entry.group[aria-expanded="false"]')) !== null) closed.click();
+      return texts('.settings-nav-entry .settings-nav-label').map((one) => one!.split(' ')[0]);
+    };
+
+    it('is drawn only while the list shows several projects that the settings name', async () => {
+      await open(two, HERE, true, [], { shownProjects: () => ['contoso'] });
+      expect(picker()).toBeNull();
+      // Only Contoso's entries are listed and edited.
+      expect(labels()).toContain('desk');
+      expect(labels()).not.toContain('board');
+
+      await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop', 'demo-app'] });
+      expect(picker()?.getAttribute('aria-label')).toBe('Project: Contoso');
+      picker()!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([...document.querySelectorAll('.project-menu [data-value]')].map((one) => one.getAttribute('data-value'))).toEqual(['contoso', 'acme-shop']);
+    });
+
+    it("lists the picked project's entries and offers only its playbooks and repositories in a source's selects", async () => {
+      await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop'] });
+      await pick('acme-shop');
+      expect(labels()).toContain('board');
+      expect(labels()).not.toContain('desk');
+      expect(labels()).not.toContain('nightly');
+
+      shown!.open('source:board');
+      await vi.advanceTimersByTimeAsync(0);
+
+      const options = (field: string) => [...host.querySelectorAll<HTMLOptionElement>(`[data-path="sources.board.${field}"] option`)].map((one) => one.value);
+
+      expect(options('triagePlaybook')).toEqual(['', 'acme:triage']);
+      expect(options('repository')).toEqual(['', 'acme/app']);
+
+      shown!.open('repos');
+      await vi.advanceTimersByTimeAsync(0);
+      expect([...host.querySelectorAll('.settings-row.repo[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['repos[0]']);
+    });
+
+    it('gives a new entry the picked project, and leaves an entry of the other project for Sessions on a pick', async () => {
+      await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop'] });
+      shown!.open('schedule:nightly');
+      await vi.advanceTimersByTimeAsync(0);
+      await pick('acme-shop');
+      expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+
+      shown!.open('repos');
+      await vi.advanceTimersByTimeAsync(0);
+      press('Add repository');
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+      expect((checked() as { repos?: unknown[] }).repos?.at(-1)).toEqual({ projectKey: 'acme-shop', name: '', folder: '' });
+      expect([...host.querySelectorAll('.settings-row.repo[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['repos[0]', 'repos[2]']);
+    });
+
+    it("opens Project settings… at the picked project's page, and a project's page picks it", async () => {
+      await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop'] });
+      await pick('acme-shop');
+      shown!.open('project');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(texts('.settings-detail')[0]).toBe('Key: acme-shop. Rename key changes it on this machine only.');
+
+      await projectPage('contoso');
+      expect(picker()?.getAttribute('aria-label')).toBe('Project: Contoso');
+    });
   });
 });

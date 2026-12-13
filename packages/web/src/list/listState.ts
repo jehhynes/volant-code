@@ -15,6 +15,8 @@ export type ListRow = Readonly<PageRow> & {
   readonly environmentId?: string;
   /** The name of the environment that runs it, while the list holds more than one environment's rows. */
   readonly environmentName?: string;
+  /** Its project, whose tile starts its second line while several projects are checked. */
+  readonly shownProject?: { readonly key: string; readonly name: string };
   /** Where the managing environment's row may start its ticket, when another environment may (startTargets.ts). */
   readonly startIn?: StartChoice;
 };

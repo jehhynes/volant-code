@@ -23,14 +23,14 @@ const KEPT = 100;
 export interface NewSessionDeps {
   /** The registered harnesses, in order; `switches`: its sessions run in one mode at a time, which the operator chooses. */
   harnesses(): ReadonlyArray<{ id: string; label: string; switches?: boolean }>;
-  /** The folders the form offers first on the page that holds `key`, of the projects it shows, which bound a paired device's folders. */
-  folderRoots(key: string): FolderRoots;
-  /** The project the page that holds `key` makes new work in: the first it shows; null when this environment runs none of them. */
+  /** The folders the form offers first for project `project`, which bound a paired device's folders. */
+  folderRoots(project: string): FolderRoots;
+  /** The project the page that holds `key` makes new work in when it names none: the first it shows; null when this environment runs none of them. */
   project(key: string): string | null;
   /** The places this computer's page offers besides the home folder, such as its drives. */
   computerPlaces: ComputerPlaces;
-  /** Puts a folder new work was created in first among the recent folders. */
-  rememberFolder(folder: string): void;
+  /** Puts a folder new work was created in first among project `project`'s recent folders. */
+  rememberFolder(project: string, folder: string): void;
   /** The stored operations of New session, so a repeated one creates nothing more. */
   operations: Operations;
   /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
@@ -99,8 +99,9 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
   return [
     // Without `path`, the starting places, the home folder and drives only on this computer's page; with one, its subfolders.
-    handleRoute(FOLDERS, async ({ path }, { key, remote }) => {
-      const roots = deps.folderRoots(key);
+    // The router let a route that names no project through only where this environment runs one of the page's projects.
+    handleRoute(FOLDERS, async ({ path, project }, { key, remote }) => {
+      const roots = deps.folderRoots(project ?? deps.project(key) ?? '');
 
       if (path === null || path.trim() === '') {
         return { status: 200, body: await folderPlaces(roots, !remote, deps.computerPlaces) };
@@ -112,7 +113,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     }),
     // Without a first message, or with `run` `now`, a standalone session that starts at once; with `queue` or `wait`, an ad-hoc task
     // started when a slot is free or waiting for Start. The folder must pass `allowedFolder`; the work item opens on the page.
-    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, run, mode, effort, speed }, { key, remote }) => {
+    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, run, mode, effort, speed, project: named }, { key, remote }) => {
       const harnesses = deps.harnesses();
 
       if (!harnesses.some((one) => one.id === harness)) {
@@ -138,14 +139,15 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
       // Without a mode, effort or speed the key is the one it had before they could be chosen.
       const levels = levelsOf(effort, speed);
-      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, run, ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef)]);
+      const project = named ?? deps.project(key) ?? '';
+      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, run, ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef), ...(named === undefined ? [] : [named])]);
       const earlier = repeated<NewSessionMade>(deps.operations, operation);
 
       if (earlier !== null) {
         return earlier;
       }
 
-      const allowed = allowedFolder(folder, remote ? rootList(deps.folderRoots(key)) : null);
+      const allowed = allowedFolder(folder, remote ? rootList(deps.folderRoots(project)) : null);
 
       if ('error' in allowed) {
         return { status: 400, body: { error: allowed.error } };
@@ -154,15 +156,13 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       const chosen = chosenRef(model, modelRef);
       const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder, run });
       const made = (workItemId: number): void => record(deps.operations, operation, answer(workItemId), deps.now());
-      // The router let the route through only where this environment runs one of the page's projects.
-      const project = deps.project(key) ?? '';
       const result = run === 'now' ? deps.newStandalone(project, allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels) : deps.newTask(project, allowed.folder, harness, chosen, message, run === 'queue', made, mode, levels);
 
       if ('refused' in result) {
         return { status: 409, body: { error: result.refused } };
       }
 
-      deps.rememberFolder(allowed.folder);
+      deps.rememberFolder(project, allowed.folder);
       deps.show(key, result.workItemId);
       deps.workItemChanged();
       return { status: 200, body: answer(result.workItemId) };

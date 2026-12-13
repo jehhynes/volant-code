@@ -9,8 +9,11 @@ export interface PageTabs {
   closed: Array<{ path: string; updatedAt: number }>;
 }
 
-/** The `pagePrefs` entry that keeps the recent folders. */
+/** The `pagePrefs` entry that kept the recent folders before each project kept its own, which a project with none of its own still offers. */
 const RECENT_FOLDERS = 'recentFolders';
+
+/** The `pagePrefs` entry that keeps project `key`'s recent folders. */
+export const recentFoldersPref = (key: string): string => `${RECENT_FOLDERS}:${key}`;
 /** How many folders `PageStateQueries.recentFolders` keeps. */
 export const RECENT_FOLDER_COUNT = 10;
 
@@ -104,6 +107,7 @@ export class PageStateQueries {
   readonly #clearViewed: StatementSync;
   readonly #pref: StatementSync;
   readonly #savePref: StatementSync;
+  readonly #dropPref: StatementSync;
   readonly #explorerFolders: StatementSync;
   readonly #addExplorerFolder: StatementSync;
   readonly #worktreeView: StatementSync;
@@ -123,6 +127,7 @@ export class PageStateQueries {
     this.#clearViewed = db.prepare('DELETE FROM viewedFiles WHERE workItemId = ? AND worktree = ? AND range = ? AND path = ?');
     this.#pref = db.prepare('SELECT value FROM pagePrefs WHERE name = ?');
     this.#savePref = db.prepare('INSERT INTO pagePrefs (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value');
+    this.#dropPref = db.prepare('DELETE FROM pagePrefs WHERE name = ?');
     this.#explorerFolders = db.prepare('SELECT path FROM explorerFolders WHERE root = ? ORDER BY path');
     this.#addExplorerFolder = db.prepare('INSERT INTO explorerFolders (root, path, at) VALUES (?, ?, ?) ON CONFLICT (root, path) DO NOTHING');
     this.#worktreeView = db.prepare('SELECT path, picked, seenStamp, baseOverride FROM worktreeViews WHERE workItemId = ? ORDER BY path');
@@ -209,10 +214,10 @@ export class PageStateQueries {
     this.#savePref.run(name, value);
   }
 
-  /** The folders new work was last created in, newest first, which the New session form offers on every page. */
-  recentFolders(): string[] {
+  /** The folders new work of project `key` was last created in, newest first, which the New session form offers for that project. */
+  recentFolders(key: string): string[] {
     try {
-      const kept = JSON.parse(this.pagePref(RECENT_FOLDERS) ?? '[]') as unknown;
+      const kept = JSON.parse(this.pagePref(recentFoldersPref(key)) ?? this.pagePref(RECENT_FOLDERS) ?? '[]') as unknown;
 
       return Array.isArray(kept) ? kept.filter((one): one is string => typeof one === 'string' && one !== '') : [];
     } catch {
@@ -220,17 +225,29 @@ export class PageStateQueries {
     }
   }
 
-  /** Puts `folders` first in the recent folders, in order, each once by `same`, keeping `RECENT_FOLDER_COUNT`. */
-  rememberFolders(folders: readonly string[], same: (a: string, b: string) => boolean): void {
+  /** Puts `folders` first in project `key`'s recent folders, in order, each once by `same`, keeping `RECENT_FOLDER_COUNT`. */
+  rememberFolders(key: string, folders: readonly string[], same: (a: string, b: string) => boolean): void {
     const kept: string[] = [];
 
-    for (const folder of [...folders, ...this.recentFolders()]) {
+    for (const folder of [...folders, ...this.recentFolders(key)]) {
       if (folder !== '' && !kept.some((one) => same(one, folder))) {
         kept.push(folder);
       }
     }
 
-    this.setPagePref(RECENT_FOLDERS, JSON.stringify(kept.slice(0, RECENT_FOLDER_COUNT)));
+    this.setPagePref(recentFoldersPref(key), JSON.stringify(kept.slice(0, RECENT_FOLDER_COUNT)));
+  }
+
+  /** Moves project `from`'s recent folders to `to`, as Rename key does, replacing any `to` kept from a removed project of that key. */
+  moveRecentFolders(from: string, to: string): void {
+    const kept = this.pagePref(recentFoldersPref(from));
+
+    if (kept === null) {
+      this.#dropPref.run(recentFoldersPref(to));
+    } else {
+      this.setPagePref(recentFoldersPref(to), kept);
+      this.#dropPref.run(recentFoldersPref(from));
+    }
   }
 
   /** The folders git ignores that Explore shows in the worktree at `root`, a real path, because an artifact tag named a file in them. */

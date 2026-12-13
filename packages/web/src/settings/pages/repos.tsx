@@ -13,22 +13,29 @@ export interface RepoRow {
   folder: string;
   /** The branch its changes are compared against; empty for the remote's default branch. */
   base: string;
+  /** Its place in `repos`, which its fields' paths and errors name. */
+  index: number;
 }
 
 const LEDE = 'The repositories sessions run in, each with its main checkout and the branch its changes are compared against. Sources and schedules name them.';
 
 const BASE_HELP = "A branch as git names it, such as origin/develop or upstream/main. Empty uses the remote's default branch: origin/HEAD, else origin/main, else origin/master. Nothing is fetched.";
 
-/** The repositories of the settings being edited; on a paired device, which reads no `repos`, the file's as the server gave them. */
+/**
+ * The repositories of the project Settings edits, each with its place in `repos`; on a paired device, which reads no `repos`, the file's as the
+ * server gave them.
+ */
 export function repoRows(state: EditorState): RepoRow[] {
   if (!state.local) {
-    return (state.config.repos ?? []).map((entry) => ({ name: entry.name, folder: entry.folder, base: entry.base ?? '' }));
+    return (state.config.repos ?? []).flatMap((entry, index) => (state.inEdited(entry as Json) ? [{ name: entry.name, folder: entry.folder, base: entry.base ?? '', index }] : []));
   }
 
   const repos = state.value?.['repos'];
   const text = (value: Json | undefined): string => (typeof value === 'string' ? value : '');
 
-  return Array.isArray(repos) ? repos.map((entry) => (isObject(entry) ? { name: text(entry['name']), folder: text(entry['folder']), base: text(entry['base']) } : { name: '', folder: '', base: '' })) : [];
+  return Array.isArray(repos)
+    ? repos.flatMap((entry, index) => (!state.inEdited(entry) ? [] : [isObject(entry) ? { name: text(entry['name']), folder: text(entry['folder']), base: text(entry['base']), index } : { name: '', folder: '', base: '', index }]))
+    : [];
 }
 
 /** The `repos` entry an issue names, such as 2 for `repos[2].folder`; null for an issue of the whole list or of another setting. */
@@ -61,7 +68,8 @@ export const REPOS: SettingsPage = {
       state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [],
       [],
       LEDE,
-      (issue) => repoIndex(issue) !== null,
+      // A hidden repository's errors show with the page's own, as its row is not drawn.
+      (issue) => repoRows(state).some((row) => row.index === repoIndex(issue)),
     ),
 };
 
@@ -99,7 +107,8 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
           </HelpTip>
         </span>
       </div>
-      {rows.map((row, index) => {
+      {rows.map((row) => {
+        const index = row.index;
         const own = errors.filter((issue) => repoIndex(issue) === index).map((issue) => issue.message);
         const warned = warnings.filter((issue) => repoIndex(issue) === index);
         const suggested = branches[row.folder] ?? [];

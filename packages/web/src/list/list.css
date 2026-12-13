@@ -44,6 +44,11 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .auto-start-track { background: color-mix(in srgb, var(--vc-status-warning) 16%, transparent); box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
   & .auto-start-knob.codicon { left: 2px; background: var(--vc-status-warning); color: var(--vc-content); }
 }
+/* Mixed: on for some checked projects, off for others; the knob sits in the middle, in the off colour. */
+.auto-start[aria-checked="mixed"] {
+  & .auto-start-track { box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
+  & .auto-start-knob.codicon { left: 10px; background: var(--vc-status-warning); color: var(--vc-content); }
+}
 /* The search box and its range under the title row while the search is open. */
 .search-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
 .search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input);
@@ -409,7 +414,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
 
-/* The open project's warnings, under the list header. */
+/* The checked projects' warnings, under the list header. */
 .project-bar { display: flex; flex-direction: column; gap: var(--vc-space); padding: 0 var(--vc-space) var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .project-notice { margin: 0; }
 /* The project selector, the list header's title: it takes the room the header's controls leave and ends its name in an ellipsis. */
@@ -425,6 +430,15 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .project-waiting { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-attention-badge); }
 .project-menu .project-waiting { margin-left: auto; }
 .project-menu > .menu-heading:first-child { margin-top: 0; border-top: none; }
+/* A project's row: its box, which checks or unchecks it, then its name, which shows it alone. */
+.project-row { display: flex; align-items: center; }
+.project-row > .project-check { flex: none; width: auto; padding: 0; }
+.project-row > .project-check[aria-disabled="true"] { cursor: default; opacity: 0.6; }
+.project-row > .project-only { flex: 1 1 auto; min-width: 0; }
+/* The checked projects past the face's tiles, as "+N". */
+.project-more { flex: none; font-size: var(--vc-text-caption); color: var(--vc-muted); }
+/* A row's project, at the start of its second line while several projects are checked. */
+.project-tile-row { width: 14px; height: 14px; border-radius: var(--vc-roundness); font-size: calc(var(--vc-font-size) * 7 / 13); }
 /* An added environment that is not live, under the list header. */
 .environment-notices { margin: 0; padding: 0 var(--vc-space) var(--vc-space); list-style: none; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 /* The picker of the environment a view of one environment shows (dialogEnvironment.tsx), and an environment's icon (machineIcon.tsx), a codicon

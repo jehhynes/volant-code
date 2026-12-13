@@ -88,18 +88,56 @@ export class EditorState {
   /** The projects other environments the page reaches run, which the New project page offers to join. */
   catalog: () => readonly ProjectJoin[] = () => [];
 
-  /** The project the list shows in this environment, as its header names it, which new entries belong to. */
-  ownProject: () => string | null = () => null;
+  /** The projects the list shows, in the selector's order. */
+  shownProjects: () => readonly string[] = () => [];
+
+  /** The project the operator picked in Settings' project picker, kept while Settings is in memory; null before a pick. */
+  picked: string | null = null;
 
   /**
-   * `entry` with the project a new source, repository, playbook or schedule belongs to: the project the list shows, else on this computer the
-   * first of the settings being edited.
+   * The projects Settings' picker offers: on this computer, those the list shows that the settings being edited name, else every one they name;
+   * on a paired device, those the list shows.
    */
+  get projectChoices(): string[] {
+    const shown = this.shownProjects();
+
+    if (!this.local) {
+      return [...shown];
+    }
+
+    const keys = this.projectKeys;
+    const both = shown.filter((key) => keys.includes(key));
+
+    return both.length > 0 ? both : keys;
+  }
+
+  /** The one project Settings edits: the picked one while it is offered, else the first offered; null with none. */
+  get project(): string | null {
+    const choices = this.projectChoices;
+
+    return this.picked !== null && choices.includes(this.picked) ? this.picked : (choices[0] ?? null);
+  }
+
+  /** Whether an entry belongs to the project Settings edits; one that names no project, or any entry with no project edited, does. */
+  inEdited(entry: Json | undefined): boolean {
+    const project = this.project;
+    const named = isObject(entry) ? entry[PROJECT_ENTRY_KEY] : undefined;
+
+    return project === null || typeof named !== 'string' || named === project;
+  }
+
+  /** `entry` with the project a new source, repository, playbook or schedule belongs to: the one Settings edits. */
   inProject<T extends JsonObject>(entry: T): T {
-    const shown = this.ownProject();
-    const project = !this.local ? shown : shown !== null && this.projectKeys.includes(shown) ? shown : (this.projectKeys[0] ?? null);
+    const project = this.project;
 
     return project === null ? entry : { [PROJECT_ENTRY_KEY]: project, ...entry };
+  }
+
+  /** The names of a section's entries that belong to the project Settings edits, in file order. */
+  private edited(section: string): string[] {
+    const entries = this.value?.[section];
+
+    return isObject(entries) ? Object.keys(entries).filter((name) => this.inEdited(entries[name])) : [];
   }
 
   /** The project keys in the settings being edited, in file order. */
@@ -108,9 +146,9 @@ export class EditorState {
     return this.names('projects').filter((key) => SEGMENT.test(key));
   }
 
-  /** The schedule names in the settings being edited, in file order. */
+  /** The schedule names of the project Settings edits, in file order. */
   get scheduleNames(): string[] {
-    return this.names('schedules');
+    return this.edited('schedules');
   }
 
   entryNameError(section: string, name: string): string | null {
@@ -151,9 +189,9 @@ export class EditorState {
     return this.errors.filter((issue) => issue.scope !== 'playbook' || !paths.some((path) => issue.path === path || issue.path.startsWith(`${path}.`)));
   }
 
-  /** The playbook names in the settings being edited, sorted. */
+  /** The playbook names of the project Settings edits, sorted. */
   get playbookNames(): string[] {
-    return this.names('playbooks').sort(ordinal);
+    return this.edited('playbooks').sort(ordinal);
   }
 
   playbookEntry(name: string): Json | undefined {
@@ -176,9 +214,9 @@ export class EditorState {
     return [...new Set(this.playbookNames.map((name) => name.split(':')[0]!))];
   }
 
-  /** The source names in the settings being edited, in file order. */
+  /** The source names of the project Settings edits, in file order. */
   get sourceNames(): string[] {
-    return this.names('sources');
+    return this.edited('sources');
   }
 
   /** The settings being edited: the draft, else the file's object, else null when the file holds no object. */

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Store } from '../db/store.js';
 import { OTHER_PROJECT, PAGE_FOCUS, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { until } from './helpers.js';
 import { closers, routeOf, start, temp, useAppHome, writeSettings } from './appFixtures.js';
@@ -110,6 +111,23 @@ describe('several projects in one environment', () => {
 
     await until(() => (waiting()?.every(([, on]) => on === true) === true ? true : null));
     expect(waiting()).toEqual([['acme', true], ['contoso', true]]);
+  });
+
+  it("shows a page that checked both projects both projects' rows, and sets the auto-start of the project the switch names", async () => {
+    const { app, ids } = await twoProjects();
+    const page = pageOf(app);
+
+    await routeOf(app, PAGE_PROJECTS.path)({ pageKey: page.key, projects: ['acme', 'contoso'] });
+    expect(page.rows(page.hellos().at(-1)).sort()).toEqual([[ids.acme, 'acme'], [ids.contoso, 'contoso']].sort());
+
+    expect(await routeOf(app, AUTO_START_SET.path)({ pageKey: page.key, enabled: false, project: 'contoso' })).toEqual({ status: 200, body: { done: true } });
+    await until(() => (app.services.config.current().settings.projects['contoso']?.autoStart === false ? true : null));
+    expect(app.services.config.current().settings.projects['acme']?.autoStart).toBeUndefined();
+
+    const catalog = () => (page.frames.filter((frame) => frame.type === 'list' || frame.type === 'hello').at(-1)?.['projects'] as Array<{ key: string; autoStart: boolean }>).map((one) => [one.key, one.autoStart]);
+
+    await until(() => (catalog().some(([, on]) => on === false) ? true : null));
+    expect(catalog()).toEqual([['acme', true], ['contoso', false]]);
   });
 
   it('declares what of a project every page and browse route acts on', async () => {

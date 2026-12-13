@@ -41,7 +41,7 @@ const LINK_ROWS = { grants: 'a pairing another machine made with this one', peer
 export interface ProjectRenameDeps {
   configDir: string;
   harnesses: HarnessDeclarations;
-  store: Pick<Store, 'transaction' | 'work' | 'link'>;
+  store: Pick<Store, 'transaction' | 'work' | 'link' | 'pageState'>;
   enabled(): ReadonlySet<string>;
   recorded(): Readonly<Record<string, string>>;
   /** Puts the saved settings in force before the command answers. */
@@ -51,7 +51,7 @@ export interface ProjectRenameDeps {
 }
 
 /**
- * Renames project `from` to `to` on this machine: its tickets and settings.json together, in one store transaction that a refused save rolls
+ * Renames project `from` to `to` on this machine: its tickets, its recent folders and settings.json together, in one store transaction that a refused save rolls
  * back, then puts the settings in force. Refuses while this machine's link rows name the project, or when the file changed since `version`.
  */
 export function renameProject(deps: ProjectRenameDeps, plugins: PluginSet, from: string, to: string, version: string | null): SaveResult {
@@ -84,6 +84,7 @@ export function renameProject(deps: ProjectRenameDeps, plugins: PluginSet, from:
   try {
     const saved = deps.store.transaction(() => {
       deps.store.work.renameProject(from, to);
+      deps.store.pageState.moveRecentFolders(from, to);
 
       const result = saveSettings(deps.configDir, renamedSettings(value, from, to), version, deps.harnesses, deps.enabled(), deps.recorded(), plugins);
 

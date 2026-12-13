@@ -46,7 +46,7 @@ export interface RepositoryPorts {
   signal: AbortSignal;
   /** How often the Files tab's file on disk is read again while in view. */
   pollMs: number;
-  /** The machine that holds the work item, which REPOSITORIES names while two or more run the open project; null otherwise. */
+  /** The machine that holds the work item, which REPOSITORIES names while two or more run a checked project; null otherwise. */
   machine?(): Machine | null;
 }
 

@@ -1,7 +1,7 @@
 // The list slice: the list each environment sends the page, its groups of rows and its header, from each stream's `hello` and `list` events,
-// merged into the one list of the open project (docs/multi-environment.md § The page and its environments), and the row selectors other
-// features read. Only this module writes it.
-import type { SourceIcon, PageGroup, PageHeader, PageNotice, PageRow, ProjectEntry } from '@volant/shared/routes/listHeaderRoutes';
+// merged into the one list of the projects checked in the selector (docs/multi-environment.md § The page and its environments), with a header
+// made of each project's entries from its managing environment, and the row selectors other features read. Only this module writes it.
+import type { SourceGroup, SourceIcon, PageGroup, PageHeader, PageNotice, PageRow, ProjectEntry } from '@volant/shared/routes/listHeaderRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
@@ -19,8 +19,32 @@ import type { RemoteStart } from './remoteStarts.js';
 
 const NO_HARNESSES: readonly HarnessDescriptor[] = [];
 
-/** Where this device keeps the project it shows. */
-export const PROJECT_KEY = 'volant.project';
+/** Where this device keeps the projects checked in the selector, as a JSON array of keys, never pruned; none kept checks every project. */
+export const PROJECTS_KEY = 'volant.projects';
+
+/** The keys kept under {@link PROJECTS_KEY}; null for none, or a value that is not an array of keys. */
+function savedProjects(text: string | null): readonly string[] | null {
+  try {
+    const kept = JSON.parse(text ?? 'null') as unknown;
+
+    return Array.isArray(kept) && kept.length > 0 && kept.every((one) => typeof one === 'string') ? (kept as string[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The projects checked of those the page reaches, in the menu's order: the saved set's, or every one while none is saved or none of the saved
+ * set is reached, so the page never shows nothing while a machine sleeps.
+ */
+export function checkedProjects(saved: readonly string[] | null, reached: readonly string[]): string[] {
+  const checked = saved === null ? reached : reached.filter((key) => saved.includes(key));
+
+  return checked.length > 0 ? [...checked] : [...reached];
+}
+
+/** The auto-start switch across the checked projects: on while every one is on, off while none is, else mixed. */
+export type AutoStartState = 'on' | 'off' | 'mixed';
 
 /** A group of the merged list, whose rows name another environment's. */
 export interface ListGroup extends Omit<PageGroup, 'rows'> {
@@ -29,7 +53,10 @@ export interface ListGroup extends Omit<PageGroup, 'rows'> {
 
 export interface Listed {
   readonly groups: readonly ListGroup[];
-  /** What the list's header shows: the managing environment's header for the open project; null before it sent one. */
+  /**
+   * What the list's header shows: each checked project's sources and schedules from its managing environment's header, the first one's other
+   * fields, and auto-start on only while every checked project's is; null before an environment sent one.
+   */
   readonly header: PageHeader | null;
 }
 
@@ -47,6 +74,39 @@ export interface ProjectChoice {
   readonly waiting: boolean;
 }
 
+/** A checked project's notices for the project bar: its environments name different managers, those that leave `managedBy` out, or its manager is not reached. */
+export interface ProjectNotice {
+  readonly key: string;
+  readonly name: string;
+  readonly managedTwice: boolean;
+  readonly managerLeftOut: readonly string[];
+  readonly unmanaged: boolean;
+}
+
+/**
+ * Source groups from several environments' headers merged by kind, in order of first appearance: a kind of one group with its server's tooltip
+ * (not '') whose sources name no project keeps that tooltip; any other has its tooltip made again as the server makes it. `name` gives the project a source's line names, or null
+ * for none.
+ */
+export function mergeSources(groups: readonly SourceGroup[], name: (project: string | undefined) => string | null = () => null): SourceGroup[] {
+  const kinds = [...new Set(groups.map((group) => group.kind))];
+
+  return kinds.map((kind) => {
+    const same = groups.filter((group) => group.kind === kind);
+    const sources = same.flatMap((group) => group.sources);
+
+    if (same.length === 1 && same[0]!.title !== '' && sources.every((one) => name(one.project) === null)) {
+      return same[0]!;
+    }
+
+    const only = sources.length === 1 ? sources[0]! : null;
+    const action = only === null ? 'Click to choose which are on.' : only.enabled ? 'Click to turn it off.' : 'Click to turn it on.';
+    const lines = sources.map((one) => ((project) => `${one.name}${project === null ? '' : ` (${project})`}: ${one.enabled ? 'on' : 'off'}`)(name(one.project)));
+
+    return { ...same[0]!, enabled: sources.some((one) => one.enabled), title: [...lines, action].join('\n'), sources };
+  });
+}
+
 /** One environment as the list reads it: its connection's locality, whether commands can go to it, and its ID. */
 export interface ListEnvironment {
   readonly environment: Environment;
@@ -55,7 +115,7 @@ export interface ListEnvironment {
 
 /**
  * A notice of the bell, with the environment that sent it, by its address, whose commands its ×, Dismiss all and action go to; `local` when the
- * page is on that environment's computer; and the machine it names, null while one environment runs the open project.
+ * page is on that environment's computer; and the machine it names, null while one environment runs the checked projects.
  */
 export interface BellNotice {
   readonly notice: PageNotice;
@@ -173,9 +233,9 @@ export function listSlice(
   now: () => number = () => Date.now(),
   starts: ListStarts | null = null,
 ) {
-  const sent = store.own<'environmentLists', { readonly lists: ReadonlyMap<string, Sent>; readonly project: string | null }>('environmentLists', { lists: new Map(), project: storage?.read(PROJECT_KEY) ?? null });
+  const sent = store.own<'environmentLists', { readonly lists: ReadonlyMap<string, Sent>; readonly saved: readonly string[] | null }>('environmentLists', { lists: new Map(), saved: savedProjects(storage?.read(PROJECTS_KEY) ?? null) });
   /** Each project the environments the page reaches run, once, the page's own first; one name for each key, the first environment's. */
-  const choices = (all: ReturnType<typeof reached>): ProjectChoice[] => {
+  const choices = (all: ReadonlyArray<Readonly<ReturnType<typeof reached>[number]>>): ProjectChoice[] => {
     const found = new Map<string, ProjectChoice>();
 
     for (const one of all) {
@@ -192,45 +252,96 @@ export function listSlice(
     return [...found.values()];
   };
   const slice = store.own<'list', Listed>('list', { groups: [], header: null });
-  /** Each environment the page reaches with what it sent, the page's own first; another shows only while commands can go to it. */
+  /**
+   * Each environment the page reaches with what it sent and the keys of the projects it runs, the page's own first; another shows only while
+   * commands can go to it. One that lists none runs one: an older server's, or one of its own named by its machine (`projectOf`).
+   */
   const reached = () =>
     environments.all().flatMap((one) => {
       const list = sent.get().lists.get(one.environment.address);
 
-      return list === undefined || (!one.environment.own && !one.link.connected()) ? [] : [{ ...one, list, project: projectOf(one.environment, list) }];
+      if (list === undefined || (!one.environment.own && !one.link.connected())) {
+        return [];
+      }
+
+      const project = projectOf(one.environment, list);
+
+      return [{ ...one, list, project, runs: (list.projects ?? []).length > 0 ? list.projects!.map((entry) => entry.key) : project === null ? [] : [project.key] }];
     });
-  /** The project shown: the one chosen, while an environment runs it, else the one the page's own environment shows, else the first. */
-  const openProject = (all: ReturnType<typeof reached>): string | null => {
-    const chosen = sent.get().project;
-    const keys = choices(all).map((one) => one.key);
+  type Reached = Readonly<ReturnType<typeof reached>[number]>;
+  /** The checked projects of those the page reaches, in the menu's order (`checkedProjects`). */
+  const checked = (all: readonly Reached[] = reached()): string[] => checkedProjects(sent.get().saved, choices(all).map((one) => one.key));
+  /** The environments that run a checked project, the page's own first. */
+  const ofChecked = (all: readonly Reached[] = reached()) => {
+    const keys = checked(all);
 
-    return chosen !== null && keys.includes(chosen) ? chosen : (all.find((one) => one.environment.own)?.project?.key ?? keys[0] ?? null);
+    return all.filter((one) => one.runs.some((key) => keys.includes(key)));
   };
-  /** The environments of the open project, the page's own first. */
-  const ofProject = () => {
-    const all = reached();
-    const open = openProject(all);
+  /** The project of a row of `one`'s: its own, else the one project an older server runs. */
+  const projectOfRow = (row: Pick<PageRow, 'project'>, one: Pick<Reached, 'runs'>): string | undefined => row.project || one.runs[0];
+  /** The definition of `project` an environment's list gives: from its catalog, else an older server's header. */
+  const definition = (one: Reached, project: string): { managedBy: string | null; autoStart: boolean | undefined } | null => {
+    const entry = one.list.projects?.find((each) => each.key === project);
 
-    return all.flatMap((one) => (one.project !== null && one.project.key === open ? [{ ...one, project: one.project }] : []));
+    if (entry !== undefined) return { managedBy: entry.managedBy, autoStart: entry.autoStart };
+
+    return one.list.header?.project?.key === project ? { managedBy: one.list.header.project.managedBy, autoStart: one.list.header.autoStart } : null;
   };
-  /** The addresses of the environments whose last list named the open project, reached now or not, the page's own first. */
+  /** The environment a definition of `project` names as its manager: one that leaves it out names itself. */
+  const namedBy = (one: Reached, project: string): string | null => definition(one, project)?.managedBy ?? one.link.id();
+  /** The environments that run `project`, the page's own first. */
+  const runningIn = (project: string, all: readonly Reached[] = reached()) => all.filter((one) => one.runs.includes(project));
+  /** The managing environment of `project`: one a definition names, the page's own first; null while none named is reached. */
+  const managingOf = (project: string, all: readonly Reached[] = reached()): Reached | null => {
+    const running = runningIn(project, all);
+    const named = new Set(running.map((one) => namedBy(one, project)));
+
+    return running.find((one) => named.has(one.link.id())) ?? null;
+  };
+  /** The addresses of the environments whose last list named a checked project, reached now or not, the page's own first. */
   const projectEnvironments = (): readonly string[] => {
-    const open = openProject(reached());
+    const keys = checked();
 
     return environments.all().flatMap((one) => {
       const list = sent.get().lists.get(one.environment.address);
+      const runs = list === undefined ? [] : (list.projects ?? []).length > 0 ? list.projects!.map((entry) => entry.key) : [projectOf(one.environment, list)?.key];
 
-      return list !== undefined && projectOf(one.environment, list)?.key === open ? [one.environment.address] : [];
+      return runs.some((key) => key !== undefined && keys.includes(key)) ? [one.environment.address] : [];
     });
   };
-  /** The environment an environment's definition of the open project names as its manager: one that leaves it out names itself. */
-  const namedBy = (one: ReturnType<typeof ofProject>[number]): string | null => one.list.header?.project?.managedBy ?? one.link.id();
-  /** The managing environment of the open project: one a definition names, the page's own first; null while none named is reached. */
-  const managing = () => {
-    const all = ofProject();
-    const named = new Set(all.map(namedBy));
+  /** A project's name as the menu lists it. */
+  const nameOf = (project: string | undefined, all: readonly Reached[]): string | null => (project === undefined ? null : (choices(all).find((one) => one.key === project)?.name ?? project));
+  /**
+   * The header the list shows: each checked project's sources and schedules from its managing environment's header (the first environment's
+   * while none named is reached), with its repositories, harnesses, notices and project from the first checked project's.
+   */
+  const mergedHeader = (all: readonly Reached[]): PageHeader | null => {
+    const keys = checked(all);
+    const parts = keys.flatMap((key) => {
+      const at = managingOf(key, all) ?? runningIn(key, all)[0];
+      const header = at?.list.header ?? null;
 
-    return all.find((one) => named.has(one.link.id())) ?? null;
+      return at === undefined || header === null ? [] : [{ key, at, header }];
+    });
+    const first = parts[0];
+
+    if (first === undefined) {
+      return null;
+    }
+
+    // Each entry of the project, named by it, so a source or schedule of an earlier build's header, which names none, goes to its own project's manager.
+    const mine = <T extends { project?: string }>(entries: readonly T[], part: (typeof parts)[number]): T[] =>
+      entries.filter((entry) => (entry.project ?? part.at.runs[0]) === part.key).map((entry) => (entry.project === undefined ? { ...entry, project: part.key } : entry));
+    // A group keeps its server's tooltip while none of its sources is another project's; one it lost a source of has none, so it is made again.
+    const sources = parts.flatMap((part) => part.header.sources.map((group) => ((own) => ({ ...group, sources: own, ...(own.length === group.sources.length ? {} : { title: '' }) }))(mine(group.sources, part))).filter((group) => group.sources.length > 0));
+
+    return {
+      ...first.header,
+      sources: mergeSources(sources, (project) => (keys.length > 1 ? nameOf(project, all) : null)),
+      repos: parts.flatMap((part) => mine(part.header.repos, part)),
+      schedules: parts.flatMap((part) => mine(part.header.schedules, part)),
+      autoStart: parts.every((part) => definition(part.at, part.key)?.autoStart ?? part.header.autoStart),
+    };
   };
   /** The shown environment's address, null for the page's own. */
   const shownAddress = (): string | null => {
@@ -238,12 +349,14 @@ export function listSlice(
 
     return address === null || environments.all().find((one) => one.environment.address === address)?.environment.own === true ? null : address;
   };
-  /** What the last merge was made of: each environment shown, its list, whether the page is on its computer, and its ID. */
+  /** What the last merge was made of: each environment shown, its list, whether the page is on its computer, its ID, and the checked projects. */
   let made: readonly unknown[] = [];
   /** Merges the lists again; `sent` for an environment's own event, which every listener hears as a list event, changed or not. */
   const merge = (sent = false): void => {
-    const shownNow = ofProject();
-    const inputs = [starts?.get(), ...shownNow.flatMap((one) => [one.environment.address, one.list, one.link.local(), one.link.id(), one.link.connected(), one.link.capabilities?.()])];
+    const all = reached();
+    const shownNow = ofChecked(all);
+    const keys = checked(all);
+    const inputs = [starts?.get(), keys.join('\n'), ...shownNow.flatMap((one) => [one.environment.address, one.list, one.link.local(), one.link.id(), one.link.connected(), one.link.capabilities?.()])];
 
     // A change of another environment's connection that shows or hides nothing leaves the list as it was.
     if (!sent && inputs.length === made.length && inputs.every((one, at) => one === made[at])) {
@@ -252,23 +365,36 @@ export function listSlice(
 
     made = inputs;
 
-    const lists = shownNow.map((one) => ({ own: one.environment.own, address: one.environment.address, id: one.link.id(), groups: one.link.local() ? one.list.groups : withoutVsCode(one.list.groups) }));
+    // Rows of a project no longer checked go at once, before the environment's next list leaves them out.
+    const lists = shownNow.map((one) => ({
+      own: one.environment.own,
+      address: one.environment.address,
+      id: one.link.id(),
+      groups: (one.link.local() ? one.list.groups : withoutVsCode(one.list.groups)).map((group) => ({
+        ...group,
+        rows: group.rows.flatMap((row) => {
+          const project = projectOfRow(row, one) ?? '';
 
-    slice.set({ groups: withStartChoices(mergeGroups(lists, now()), shownNow), header: (managing() ?? shownNow[0])?.list.header ?? null });
+          return !keys.includes(project) ? [] : keys.length > 1 ? [{ ...row, shownProject: { key: project, name: nameOf(project, all) ?? project } }] : [row];
+        }),
+      })),
+    }));
+
+    slice.set({ groups: withStartChoices(mergeGroups(lists, now()), all), header: mergedHeader(all) });
   };
   /**
-   * The merged groups with where each managing environment's row may start its ticket (startTargets.ts), and Start withheld from a row whose
-   * ticket has a start out.
+   * The merged groups with where each managing environment's row may start its ticket (startTargets.ts), among the environments of its project,
+   * and Start withheld from a row whose ticket has a start out.
    */
-  const withStartChoices = (groups: readonly ListGroup[], shownNow: ReturnType<typeof ofProject>): ListGroup[] => {
-    const places = shownNow.map((one) => ({ address: one.environment.address, id: one.link.id(), name: environmentName(one.environment), connected: one.link.connected(), capabilities: one.link.capabilities?.() ?? [], header: one.list.header }));
-    const ownId = shownNow.find((one) => one.environment.own)?.link.id() ?? null;
-    const project = shownNow[0]?.project.key ?? '';
+  const withStartChoices = (groups: readonly ListGroup[], all: readonly Reached[]): ListGroup[] => {
+    const ownId = all.find((one) => one.environment.own)?.link.id() ?? null;
+    const ownRuns = all.find((one) => one.environment.own)?.runs ?? [];
 
     return groups.map((group) => ({
       ...group,
       rows: group.rows.map((row) => {
         const at = row.environmentId ?? ownId;
+        const project = row.project || ((row.environment === undefined ? ownRuns[0] : all.find((one) => one.environment.address === row.environment)?.runs[0]) ?? '');
         // By the ticket's URL, so a row that stopped offering a start elsewhere, as once snoozed, still withholds Start; the destination's own row keeps its controls.
         const out = row.workItemId === null || row.url === '' ? null : (starts?.of(project, row.url) ?? null);
 
@@ -276,7 +402,13 @@ export function listSlice(
           return withStarts(row, null, out.machine);
         }
 
-        return row.startElsewhere === undefined && row.onlyHere === undefined ? row : withStarts(row, startTargets(row, at, places), null);
+        if (row.startElsewhere === undefined && row.onlyHere === undefined) {
+          return row;
+        }
+
+        const places = runningIn(project, all).map((one) => ({ address: one.environment.address, id: one.link.id(), name: environmentName(one.environment), connected: one.link.connected(), capabilities: one.link.capabilities?.() ?? [], header: one.list.header, managedBy: definition(one, project)?.managedBy ?? null }));
+
+        return withStarts(row, startTargets(row, at, project, places), null);
       }),
     }));
   };
@@ -297,13 +429,20 @@ export function listSlice(
     return id === null ? null : (rows().find((one) => one.workItemId === id && inShown(one)) ?? null);
   };
 
+  /** Keeps the checked projects on this device, whole, and merges the list again. */
+  const keep = (keys: readonly string[]): void => {
+    sent.set({ ...sent.get(), saved: [...keys] });
+    storage?.write(PROJECTS_KEY, JSON.stringify(keys));
+    merge();
+  };
+
   // A connection that goes or comes back hides or shows its environment's rows, and a start sent or answered changes its ticket's row.
   environments.subscribe(() => merge());
   starts?.subscribe(() => merge());
 
   return {
     // ---- Selectors ----
-    /** The merged list's groups and the open project's header. */
+    /** The merged list's groups and its header. */
     get: slice.get,
     /** Runs `listener` after each change of the list, as a `list` event's, with the value before it. */
     subscribe: slice.subscribe,
@@ -338,6 +477,10 @@ export function listSlice(
     },
     /** The projects the environments the page reaches run, the page's own first; one name for each key, the first environment's. */
     projects: (): readonly ProjectChoice[] => choices(reached()),
+    /** The keys of the checked projects the page reaches, in the menu's order (`checkedProjects`). */
+    checked: (): readonly string[] => checked(),
+    /** The name of a project the page reaches, else its key. */
+    nameOf: (project: string): string => nameOf(project, reached()) ?? project,
     /** The project the environment at `address` shows, as its header names it; null before it sent its list, or while it shows none. */
     projectOf: (address: string): { key: string; name: string } | null => {
       const one = environments.all().find((each) => each.environment.address === address);
@@ -346,54 +489,69 @@ export function listSlice(
       return one === undefined || list === undefined ? null : projectOf(one.environment, list);
     },
     /**
-     * The projects to bind the environment at `address` to (`page-projects`): the open project, while the environment lists its projects and
-     * shows another, or one while it runs none of the page's; null while it shows the open project, or names no projects.
+     * The projects to bind the environment at `address` to (`page-projects`), for an environment that lists its projects: the saved set whole,
+     * which each environment narrows to those it runs, else the checked ones; null before it sent its list, or from an older server.
      */
     binding: (address: string): string[] | null => {
       const list = sent.get().lists.get(address);
-      const open = openProject(reached());
+      const saved = sent.get().saved;
+      const keys = checked();
 
-      if (list === undefined || list.projects === null || open === null) {
+      if (list === undefined || list.projects === null || keys.length === 0) {
         return null;
       }
 
-      const shows = list.header?.project?.key ?? null;
-      const runs = list.projects.some((one) => one.key === open);
-
-      return (runs ? shows === open : shows === null) ? null : [open];
+      return saved !== null && keys.every((key) => saved.includes(key)) ? [...saved] : keys;
     },
     /** The projects the environment at `address` runs, as it last listed them; null before it sent its list, or from an older server. */
     catalogOf: (address: string): readonly ProjectEntry[] | null => sent.get().lists.get(address)?.projects ?? null,
     /** The header the environment at `address` last sent; null before it sent one. */
     headerOf: (address: string): PageHeader | null => sent.get().lists.get(address)?.header ?? null,
-    /** The open project's key; null before any environment sent its list. */
-    project: (): string | null => openProject(reached()),
     /** The addresses of the environments whose rows the list shows, the page's own first: with more than one, each row names its environment. */
-    shownEnvironments: (): readonly string[] => ofProject().map((one) => one.environment.address),
-    /** The bell's notices: those of every environment of the open project the page reaches, the page's own first, each in its server's order. */
+    shownEnvironments: (): readonly string[] => ofChecked().map((one) => one.environment.address),
+    /** The addresses of the environments the page reaches that run `project`, the page's own first. */
+    environmentsOf: (project: string): readonly string[] => runningIn(project).map((one) => one.environment.address),
+    /** The bell's notices: those of every environment of a checked project the page reaches, the page's own first, each in its server's order. */
     notices: (): readonly BellNotice[] => {
-      const all = ofProject();
+      const all = ofChecked();
       const named = projectEnvironments().length >= 2;
 
       return all.flatMap((one) => (one.list.header?.notices ?? []).map((notice) => ({ notice, address: one.environment.address, local: one.link.local(), machine: !named ? null : { name: environmentName(one.environment), icon: one.link.icon?.() ?? 'vm' } })));
     },
-    /** The addresses of the environments whose last list named the open project, reached now or not, the page's own first. */
+    /** The addresses of the environments whose last list named a checked project, reached now or not, the page's own first. */
     projectEnvironments: (): readonly string[] => projectEnvironments(),
     /**
-     * The address of the open project's managing environment, whose header the list shows and on whose sources its toggles act; null while the
-     * page reaches none that a definition names, when the header is the first environment's.
+     * The address of `project`'s managing environment, whose header gives its sources, schedules and auto-start and on which its toggles act;
+     * null while the page reaches none that a definition names.
      */
-    managing: (): string | null => managing()?.environment.address ?? null,
-    /** Whether the environments of the open project give it different managing environments. */
-    managedTwice: (): boolean => new Set(ofProject().map(namedBy)).size > 1,
-    /**
-     * The machine names of the open project's environments whose definition leaves `managedBy` out, while more than one runs the project: a
-     * ticket starts in another environment only once every one names its manager (startTargets.ts).
-     */
-    managerLeftOut: (): readonly string[] => {
-      const all = ofProject();
+    managingOf: (project: string): string | null => managingOf(project)?.environment.address ?? null,
+    /** The auto-start switch across the checked projects, each as its managing environment runs it; null before a header. */
+    autoStart: (): AutoStartState | null => {
+      const all = reached();
+      const states = checked(all).flatMap((key) => {
+        const at = managingOf(key, all) ?? runningIn(key, all)[0];
+        const on = at === undefined ? undefined : (definition(at, key)?.autoStart ?? at.list.header?.autoStart);
 
-      return all.length < 2 ? [] : all.filter((one) => (one.list.header?.project?.managedBy ?? null) === null).map((one) => environmentName(one.environment));
+        return on === undefined ? [] : [on];
+      });
+
+      return states.length === 0 ? null : states.every((on) => on) ? 'on' : states.some((on) => on) ? 'mixed' : 'off';
+    },
+    /**
+     * Each checked project whose environments disagree on its manager, leave `managedBy` out while more than one runs it (a ticket starts in another
+     * environment only once every one names its manager, startTargets.ts), or whose manager is not reached.
+     */
+    projectNotices: (): readonly ProjectNotice[] => {
+      const all = reached();
+
+      return checked(all).flatMap((key) => {
+        const running = runningIn(key, all);
+        const managedTwice = new Set(running.map((one) => namedBy(one, key))).size > 1;
+        const managerLeftOut = running.length < 2 ? [] : running.filter((one) => (definition(one, key)?.managedBy ?? null) === null).map((one) => environmentName(one.environment));
+        const unmanaged = running.length > 0 && managingOf(key, all) === null;
+
+        return managedTwice || managerLeftOut.length > 0 || unmanaged ? [{ key, name: nameOf(key, all) ?? key, managedTwice, managerLeftOut, unmanaged }] : [];
+      });
     },
 
     // ---- Writes ----
@@ -416,11 +574,20 @@ export function listSlice(
       sent.set({ ...sent.get(), lists });
       merge();
     },
-    /** Shows a project, kept on this device. */
-    openProject: (key: string): void => {
-      sent.set({ ...sent.get(), project: key });
-      storage?.write(PROJECT_KEY, key);
-      merge();
+    /** Checks only `key`, kept on this device. */
+    only: (key: string): void => keep([key]),
+    /** Checks or unchecks `key`, kept on this device; the last checked project stays checked. */
+    toggle: (key: string): void => {
+      const keys = checked();
+      const saved = sent.get().saved;
+      // The saved set, with keys no machine reports now, and the checked ones while none of it is reached.
+      const base = saved === null ? keys : keys.every((one) => saved.includes(one)) ? saved : [...saved, ...keys];
+
+      if (!keys.includes(key)) {
+        keep([...base, key]);
+      } else if (keys.length > 1) {
+        keep(base.filter((one) => one !== key));
+      }
     },
   };
 }
